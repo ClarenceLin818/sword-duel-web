@@ -6,7 +6,7 @@ import { Inspector } from './inspect.js';
 import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
-export const MAPS=[['The Saltworks','map-saltworks.jpg'],['The Meadow','map-meadow.jpg']];
+export const MAPS=[['The Saltworks','map-saltworks.jpg',24],['The Meadow','map-meadow.jpg',24],['The Birdcage','map-birdcage.jpg',12],['The Roost','map-roost.jpg',12]];
 const LINES={ quillblade:'Fast and even. The best one to start with.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
 export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
@@ -88,7 +88,7 @@ export class UI {
     if (r.head) return el('div','head',r.head); if (r.note) return el('p','note'+(r.warn?' warn':''),r.note); if (r.link) return el('div','row link',r.link);
     if (r.fix) { const e=el('div','row fix'); e.append(el('span','',r.t),el('kbd','',r.fix)); return e; }
     if (r.text) { const e=el('label','row'), n=el('input'); n.type='text'; n.maxLength=16; n.placeholder='Your friend sees this'; n.value=S[r.text]; n.autocomplete='off'; n.spellcheck=false; n.oninput=() => { S[r.text]=n.value.trim(); G.save(); }; e.append(el('span','',r.t),n); e.firstChild.style.flex='none'; return e; }
-    if (r.map!=null) { const e=el('button','row map'), i=el('img'), b=el('span','',MAPS[r.map][0]); e.type='button'; e.r=r; i.src='img/'+MAPS[r.map][1]; i.alt=''; e.append(i,b); if (r.on) b.append(el('small','',G.mode==='title'?'Chosen':'Playing now')); if (r.no) e.setAttribute('aria-disabled',true);
+    if (r.map!=null) { const e=el('button','row map'), i=el('img'), b=el('span','',MAPS[r.map][0]); b.append(el('small','size',MAPS[r.map][2]+' m across')); e.type='button'; e.r=r; i.src='img/'+MAPS[r.map][1]; i.alt=''; e.append(i,b); if (r.on) b.append(el('small','',G.mode==='title'?'Chosen':'Playing now')); if (r.no) e.setAttribute('aria-disabled',true);
       else e.onclick=() => { if (G.mode==='title') { S.map=r.map; G.save(); G.apply(); return this.draw(); } if (r.on) return this.toast(`You’re already on ${MAPS[r.map][0]}.`); this.want=r.map; this.go('mapask'); }; return e; }
     if (r.wpn) { const e=el('button','row wpn'), i=el('img'); e.type='button'; e.r=r; i.src=`img/${r.wpn}_${G.me?'Heron':'Rooster'}.png`; i.alt=''; e.append(el('span','',wname(r.wpn))); if (r.hand) e.append(el('small','tag','In hand')); if (r.next) e.append(el('small','tag next',G.mode==='ai'?'Next':'From '+this.when())); e.append(i); e.onclick=() => this.choose(r.wpn); e.onmouseenter=e.onfocus=() => this.info(r.wpn); return e; }
     const dis=r.k&&this.off(r.k);

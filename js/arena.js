@@ -1,5 +1,6 @@
 // Draws an arena from its layout file, with the toon light, fog and sky the arena design asks for.
 import * as T from 'three';
+import { crowdData, CROWD_HEAD, CROWD_BODY } from './crowd.js';
 import { worldPolys } from './geom.js';
 const S=.01, D=Math.PI/180;
 // Unreal (left-handed, z up) to three.js (right-handed, y up): swap y and z.
@@ -28,19 +29,23 @@ function pattern(t) {
     const v=Math.max(0,Math.min(255,k*242)); a.set([v,v,v,255],(y*N+x)*4); }
   const m=new T.DataTexture(a,N,N); m.wrapS=m.wrapT=T.RepeatWrapping; m.magFilter=T.NearestFilter; m.minFilter=T.LinearMipmapLinearFilter; m.generateMipmaps=true; m.anisotropy=4; m.colorSpace=T.SRGBColorSpace; m.needsUpdate=true; return m;
 }
+// The crowd's clock and mood, shared by every arena. The view moves them on each frame.
+export const crowd={ uTime:{value:0}, uCheer:{value:0} };
 export function buildArena(J, ramp) {
   const group=new T.Group(), F=J.fog, bins={};
   const fog={ fCol:{value:new T.Color(F.color)}, fD:{value:F.fogDensity/1000}, fH:{value:F.fogHeightFalloff/1000}, fZ:{value:F.location.z}, fS:{value:F.startDistance}, fM:{value:F.fogMaxOpacity} };
-  const toon=(hex,map,unlit) => { const m=unlit?new T.MeshBasicMaterial({ color:hex }):new T.MeshToonMaterial({ color:hex, gradientMap:ramp, map }); if (map) m.color.multiplyScalar(1/Math.pow(242/255,2.2));
-    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog); s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
-  for (const p of J.pieces) if (p.visible) (bins[p.material+'|'+p.castShadow]??=[]).push(p);
-  for (const ps of Object.values(bins)) { const pos=[], nor=[], uv=[], mat=J.materials[ps[0].material], tile=mat.texture?.cmPerTile||100;
+  const toon=(hex,map,unlit,moves) => { const m=unlit?new T.MeshBasicMaterial({ color:hex }):new T.MeshToonMaterial({ color:hex, gradientMap:ramp, map }); if (map) m.color.multiplyScalar(1/Math.pow(242/255,2.2));
+    if (moves) m.customProgramCacheKey=() => 'crowd';
+    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog); if (moves) { Object.assign(s.uniforms,crowd); s.vertexShader=CROWD_HEAD+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CROWD_BODY); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
+  for (const p of J.pieces) if (p.visible) (bins[p.material+'|'+p.castShadow+'|'+!!p.crowd]??=[]).push(p);
+  for (const ps of Object.values(bins)) { const pos=[], nor=[], uv=[], cr=[], mat=J.materials[ps[0].material], tile=mat.texture?.cmPerTile||100;
     for (const p of ps) for (const f of worldPolys(p)) { const n=d3(f.normal), v=f.verts.map(v3), w=f.normal;
       for (let i=1;i<v.length-1;i++) { const c=v[i].clone().sub(v[0]).cross(v[i+1].clone().sub(v[0]));
-        for (const k of c.dot(n)<0?[0,i+1,i]:[0,i,i+1]) { pos.push(v[k].x,v[k].y,v[k].z); nor.push(n.x,n.y,n.z); const q=f.verts[k];
+        for (const k of c.dot(n)<0?[0,i+1,i]:[0,i,i+1]) { pos.push(v[k].x,v[k].y,v[k].z); nor.push(n.x,n.y,n.z); const q=f.verts[k]; if (p.crowd) cr.push(...crowdData(p,q));
           if (mat.texture?.world) Math.abs(w[2])>.9?uv.push((q[0]+50)/tile,(q[1]+50)/tile):uv.push((Math.abs(w[0])>.5?q[1]+50:q[0]+50)/tile,q[2]/tile); else uv.push(f.uv[k][0]/tile,f.uv[k][1]/tile); } } }
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    const m=new T.Mesh(g,toon(mat.hex,mat.texture?pattern(mat.texture):null,mat.unlit)); m.castShadow=ps[0].castShadow; m.receiveShadow=true; m.matrixAutoUpdate=false; group.add(m); }
+    if (cr.length) g.setAttribute('aCrowd',new T.Float32BufferAttribute(cr,3));
+    const m=new T.Mesh(g,toon(mat.hex,mat.texture?pattern(mat.texture):null,mat.unlit,cr.length>0)); m.castShadow=ps[0].castShadow; m.receiveShadow=true; m.matrixAutoUpdate=false; group.add(m); }
   const K=J.sky, sky=new T.Mesh(new T.SphereGeometry(K.radius*S,32,24),new T.ShaderMaterial({ side:T.BackSide, depthWrite:false,
     uniforms:{ a:{value:new T.Color(K.horizonColor)}, b:{value:new T.Color(K.zenithColor)}, m:{value:new T.Color(K.midColor)}, e:{value:new T.Vector4(K.horizonElevation,K.midElevation,K.zenithElevation,K.steps)} },
     vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

@@ -486,7 +486,7 @@ return { name:'Spear', fits:['longbill'],
 // Fade every one in over blend seconds from whatever pose the fighter is in.
 const SPECIAL = { blend:.08, from:{ dash:.22, roll:.50 }, sprintSpeed:5.5, press:[.10,.50],
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
-  hits:{ quillblade:[[12,16],[6,9],[8,12],[16,24]], broadwing:[[27,35],[14,19],[19,26],[33,45]], longbill:[[16,16],[9,9],[12,12],[20,24]] },
+  hits:{ quillblade:[[12,16],[6,9],[8,12],[16,24]], broadwing:[[21,28],[11,15],[15,21],[22,30]], longbill:[[16,16],[9,9],[12,12],[20,24]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
   reach:{ quillblade:[1.96,2.05,1.96,2.02], broadwing:[1.96,1.86,1.90,1.99], longbill:[2.58,2.57,2.53,2.54] } };
 const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
@@ -649,7 +649,7 @@ const THROW = {
   rest:{ hit:-.90, block:-1.10, parry:2.50, lie:.06 }, // where it lies then, metres beyond the defender as seen from the thrower
   // speed m/s, range m along the floor, spin turns per second (0 flies point first)
   quillblade:{ speed:14, range:10, spin:2.5, damage:20, posture:20 },
-  broadwing:{ speed:12, range:8, spin:2, damage:36, posture:40 }, longbill:{ speed:19, range:13, spin:0, damage:28, posture:24 } };
+  broadwing:{ speed:12, range:8, spin:2, damage:30, posture:33 }, longbill:{ speed:19, range:13, spin:0, damage:28, posture:24 } };
 // Height and tilt of the thrown weapon, s seconds after release. It flies level at first and reaches the floor at range.
 const flight = (weapon, s) => { const w=THROW[weapon], T=w.range/w.speed, u=Math.min(1,s/T);
   return { along:THROW.ahead+w.speed*Math.min(s,T), up:.06+(THROW.height-.06)*(1-u*u), turn:w.spin*360*Math.min(s,T), fall:Math.atan2(2*(THROW.height-.06)*u/T, w.speed)*180/Math.PI, done:s>=T }; };
@@ -778,4 +778,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };

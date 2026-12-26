@@ -9,7 +9,7 @@ export function polys(p){ // local convex polygons
   if(p.shape==='box'){
     const v=(a,b,c)=>[a*sx,b*sy,c*sz],o=[];
     for(const s of[-1,1]){o.push([v(s,-1,-1),v(s,1,-1),v(s,1,1),v(s,-1,1)],[v(-1,s,-1),v(1,s,-1),v(1,s,1),v(-1,s,1)],[v(-1,-1,s),v(1,-1,s),v(1,1,s),v(-1,1,s)]);}
-    return o;
+    return p.faces==='-x'?[o[0]]:o; // '-x' draws only the face on the piece's own -X side
   }
   const n=p.sides,ring=z=>Array.from({length:n},(_,k)=>[sx*Math.cos(2*Math.PI*k/n),sy*Math.sin(2*Math.PI*k/n),z]);
   const b=ring(-sz),o=[b];
