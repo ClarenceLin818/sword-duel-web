@@ -1,0 +1,157 @@
+// The duel itself, with no drawing and no network. Everything that matters is in one plain object (sim.s), so it can be
+// copied, sent to the other player, and wound back and replayed when a late button press arrives.
+// Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
+// Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
+import { MOVES, EXTRA, MOVE_SETS, REACT, curve } from './moves.js';
+
+export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
+export const RULES = {
+  health:100, posture:100, recoverDelay:1.5, recover:10, recoverHurt:4, hurtBelow:25,
+  parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
+  hitPause:.10, parryPause:.06, recoil:.40, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
+  run:5, walk:1.3, accel:24, radius:.42, arena:12.0, spawn:5,
+  count:2.4, roundEnd:3.6, wins:3,
+};
+export const WEAPON_IDS = ['quillblade','talon','broadwing','longbill'], MAP_IDS = ['saltworks','meadow'];
+export const ATTACKS = ['slash1','slash2','slash3','thrust'];
+export const ARMS = {}; // filled by loadWeapons: timings, reach and damage for each weapon, already at the weapon's own speed
+const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
+
+export function loadWeapons(stats) {
+  for (const id of WEAPON_IDS) {
+    const s = stats.weapons[id], type = s.set, a = { id, type, speed:s.speed, parried:s.parried, M:{} };
+    ATTACKS.forEach((mv,i) => {
+      const c = type==='sword' ? MOVES[mv] : EXTRA[type+'_'+mv], t = x => x==null ? null : x/s.speed;
+      a.M[mv] = { clip:type==='sword' ? mv : type+'_'+mv, hit:t(c.hit), end:t(c.end), chain:t(c.chain), guard:t(c.guard), total:t(c.total), glint:t(c.glint),
+        next:i<2 ? ATTACKS[i+1] : null, damage:s.damage[i], posture:s.posture[i], reach:s.reach[i], near:s.near[i], travel:s.reach[i]+c.ch.root.at(-1)[1],
+        parry:c.side || PARRY[mv], heavy:i>1, root:c.ch.root.map(([x,y]) => [t(x),y]) };
+    });
+    ARMS[id] = a;
+  }
+}
+
+// ---------- packed input ----------
+export const BTN = { attack:1, block:2, rematch:4, map:8 };
+const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
+export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | (i.map?8:0) | ((i.weapon||0)&3)<<4 | axis(i.forward)<<6 | axis(i.side)<<11;
+export const NEUTRAL = pack({});
+const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:n>>3&1, weapon:n>>4&3, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, soft:false });
+// What to assume about a player whose next input has not arrived: they keep doing the same.
+export const held = n => n;
+
+const fighter = (i, w) => ({ w, x:i?RULES.spawn:-RULES.spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
+  stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
+  calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, combo:0 });
+
+export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[{...s.f[0]},{...s.f[1]}] });
+
+export class Sim {
+  // opts: practice (weapon changes apply at once), endless (nobody loses health)
+  constructor(opts={}) { this.opts = opts; this.events = []; this.s = null; this.begin([0,0],0); }
+  begin(weapons, map) { this.s = { tick:0, now:0, freeze:0, phase:'count', t:0, winner:-1, last:-1, wins:[0,0], again:[false,false], map, f:weapons.map((w,i) => fighter(i,WEAPON_IDS[w])) }; }
+  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=[false,false]; s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon])); this.emit('round',0); }
+  match(input) { this.s.wins=[0,0]; this.round(input); }
+  emit(kind, by, data) { this.events.push({ kind, by, tick:this.s.tick, ...data }); }
+
+  dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
+  move(f) { return ARMS[f.w].M[f.move]; }
+  free(f) { return f.state==='free' || (f.state==='attack' && f.t>=this.move(f).guard) || (f.state==='hit' && f.t>=f.hitGuard); }
+  guarding(f) { return this.free(f) && (f.block || this.s.now<f.guardUntil); }
+
+  // a and b are packed inputs. think, if given, is the AI: it is asked before every half tick and plays fighter 1.
+  tick(a, b, think) {
+    const s=this.s, input=[unpack(a),unpack(b)];
+    s.tick++;
+    // The host's map choice. A change starts the duel again from round 1.
+    if (input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
+    if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (s.again[0]&&s.again[1]) { this.match(input); return; } }
+    if (this.opts.practice) s.f.forEach((f,i) => { const w=WEAPON_IDS[input[i].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; } });
+    for (let k=0;k<SUB;k++) { if (think) Object.assign(input[1],think()); this.step(input); }
+    s.t+=TICK;
+    if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
+    else if (s.phase==='end' && s.t>=RULES.roundEnd) { if (s.wins.some(w => w>=RULES.wins)) { s.phase='over'; s.t=0; s.again=[false,false]; this.emit('over',s.last); } else this.round(input); }
+  }
+  step(input) {
+    const s=this.s, idle=s.phase!=='fight', f=s.f;
+    f.forEach(q => { q.flash+=STEP; });
+    if (s.freeze>0) { s.freeze-=STEP; f.forEach((q,i) => this.buttons(q,input[i],idle)); return; }
+    s.now+=STEP;
+    f.forEach((q,i) => this.buttons(q,input[i],idle));
+    f.forEach((q,i) => this.advance(q,f[1-i],input[i],idle));
+    this.separate();
+    // Both blades are checked before either result is applied, so two hits in the same step trade.
+    if (s.phase==='fight') { const lands=f.map(q => this.lands(q)&&q.move); lands.forEach((mv,i) => { if (mv) this.resolve(i,mv); }); this.finish(); }
+  }
+  buttons(f, i, idle) {
+    if (idle) { f.held=i.attack; f.block=false; f.queued=-9; f.opening=false; return; }
+    if (i.attack && !f.held) { f.queued=this.s.now; f.heldFor=0; }
+    if (i.attack) f.heldFor+=STEP;
+    f.held=i.attack; if (!f.held) f.opening=false; // letting go makes it a tap, even if the button is pressed again
+    if (i.block && !f.block) {
+      // soft is only used by the AI: that block can never count as a parry
+      f.window = i.soft ? -1 : this.s.now-f.lastBlockAt<RULES.mashGap ? RULES.mashedWindow : RULES.parryWindow;
+      f.blockAt=f.lastBlockAt=this.s.now; f.guardUntil=this.s.now+f.window; // a quick tap still covers the parry window
+    }
+    f.block=i.block;
+  }
+  start(f, move) { Object.assign(f,{ state:'attack', move, t:0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'' }); this.emit('swing',this.s.f.indexOf(f),{ move }); }
+  set(f, state, extra) { f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
+  advance(f, foe, i, idle) {
+    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; f.t+=STEP; f.clipT+=STEP;
+    if (f.state==='attack') { let m=M[f.move];
+      // Tap or hold: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
+      if (f.move==='slash1' && f.opening && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move='thrust'; m=M.thrust; this.emit('charge',me); } }
+      if (m.next && f.t>=m.chain && f.t<m.guard && f.queued>s.now-RULES.buffer) { f.combo++; this.start(f,m.next); }
+      else if (f.t>=m.total) this.set(f,'free'); }
+    else if (f.state==='recoil' && f.t>=RULES.recoil) this.set(f,'free');
+    else if (f.state==='hit' && f.t>=f.hitFor) this.set(f,'free');
+    else if (f.state==='stagger' && f.t>=RULES.stagger) { f.posture=0; this.set(f,'free'); }
+    if (!idle && f.state!=='dead' && this.free(f) && f.queued>s.now-RULES.buffer && !(f.block&&f.queued<f.blockAt)) { f.combo=1; f.opening=f.held; this.start(f,'slash1'); }
+    // Posture drains after a quiet spell, but never while block is held.
+    if (f.state!=='stagger' && !this.guarding(f) && f.posture>0 && s.now-f.calmAt>RULES.recoverDelay)
+      f.posture=Math.max(0, f.posture-(f.health<RULES.hurtBelow?RULES.recoverHurt:RULES.recover)*STEP);
+    // Fighters always face each other unless locked in an attack, a stagger or defeat.
+    const ang=Math.atan2(foe.x-f.x, foe.z-f.z), free=f.state==='free'||(this.free(f)&&f.state!=='attack');
+    if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>.3)) f.face=ang;
+    let wx=0, wz=0;
+    if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
+      const top=this.guarding(f)?RULES.walk:RULES.run; wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
+    const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,RULES.accel*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
+    f.x+=f.vx*STEP; f.z+=f.vz*STEP;
+    if (f.state==='attack'&&!f.stopped) { const r=curve(M[f.move].root,f.t); this.push(f,f.face,r-f.rootWas); f.rootWas=r; }
+    if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,ang+Math.PI,q); }
+  }
+  push(f, a, d) { f.x+=Math.sin(a)*d; f.z+=Math.cos(a)*d; }
+  separate() { const [a,b]=this.s.f, d=this.dist()||.001, over=2*RULES.radius-d;
+    if (over>0 && a.state!=='dead' && b.state!=='dead') { const ux=(b.x-a.x)/d, uz=(b.z-a.z)/d; a.x-=ux*over/2; a.z-=uz*over/2; b.x+=ux*over/2; b.z+=uz*over/2; }
+    for (const f of this.s.f) { const r=Math.hypot(f.x,f.z); if (r>RULES.arena) { f.x*=RULES.arena/r; f.z*=RULES.arena/r; } } }
+  lands(f) { if (f.state!=='attack'||f.landed) return false; const m=this.move(f); return f.t>=m.hit-1e-6 && f.t<=m.end+1e-6 && this.dist()<=m.reach; }
+  resolve(i, move) {
+    const s=this.s, f=s.f[i], foe=s.f[1-i], m=ARMS[f.w].M[move], shaft=this.dist()<m.near; f.landed=true;
+    const damage=shaft?Math.round(m.damage/2):m.damage, posture=shaft?Math.round(m.posture/2):m.posture; // inside a spear's point only the shaft hits
+    if (this.guarding(foe)) {
+      foe.calmAt=s.now; f.stopped=true;
+      if (s.now-foe.blockAt<=foe.window) { // parry
+        foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=ARMS[f.w].parried; s.freeze=Math.max(s.freeze,RULES.parryPause);
+        foe.clip=m.parry; foe.clipT=0; const broke=f.posture>=RULES.posture;
+        this.emit('parry',1-i,{ move, broke }); f.slide=broke?.2:.25;
+        if (broke) this.breaks(i); else this.set(f,'recoil',{ from:m.parry }); }
+      else { foe.posture+=posture; foe.clip='jolt'; foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
+        this.emit('block',1-i,{ move, broke }); if (broke) this.breaks(1-i); }
+      return; }
+    if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
+    s.freeze=RULES.hitPause; foe.flash=0; const [dur,guard]=m.heavy?RULES.heavy:RULES.light;
+    this.emit('hit',1-i,{ move, damage, heavy:m.heavy });
+    if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return; }
+    if (foe.state==='stagger') return;
+    foe.slide=m.heavy?.30:.20; this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 });
+  }
+  breaks(i) { const f=this.s.f[i]; f.posture=RULES.posture; f.slide=.2; this.set(f,'stagger'); f.block=false; this.emit('break',i); }
+  finish() {
+    const s=this.s, dead=s.f.map(f => f.state==='dead'); if (!dead[0]&&!dead[1]) return;
+    s.winner=dead[0]&&dead[1]?-1:dead[0]?1:0; s.last=s.winner; if (s.winner>=0) s.wins[s.winner]++; // if both fall together the round is played again
+    s.phase='end'; s.t=0; this.emit('ko',s.winner);
+  }
+}
+export const roundNumber = s => s.wins[0]+s.wins[1]+((s.phase==='end'&&s.winner>=0)||s.phase==='over'?0:1);
+export const TIMES = REACT; // reaction clip lengths, for the view

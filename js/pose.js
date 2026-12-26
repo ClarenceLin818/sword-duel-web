@@ -1,0 +1,65 @@
+// Turns a sampled pose from moves.js into one matrix per bone for the real fighter models.
+// A port of solve() in the character build script, so both must agree. It works in the models' own space:
+// centimetres divided by SC, z up, facing -y, left is +x.
+import { Vector3 as V, Matrix4 as M } from 'three';
+export const SC = 1.06;
+const D2 = Math.PI/180, P = (l,f,u) => new V(l,-f,u), cm = 100/SC;
+const S = Math.sin(48*D2), C = Math.cos(48*D2), UP = 29, FO = 27, HA = 13;
+const J = { pelvis:P(0,0,70), spine_01:P(0,0,76), spine_02:P(0,0,84), spine_03:P(0,0,92), spine_04:P(0,0,100), spine_05:P(0,0,107), neck_01:P(0,0,118), neck_02:P(0,0,121), head:P(0,0,124) };
+for (const [s,k] of [['l',1],['r',-1]]) { const sh=P(21*k,0,113), d=new V(S*k,0,-C), at=n => sh.clone().addScaledVector(d,n);
+  Object.assign(J,{ ['clavicle_'+s]:P(5*k,0,114), ['upperarm_'+s]:sh, ['lowerarm_'+s]:at(UP), ['hand_'+s]:at(UP+FO), ['end_'+s]:at(UP+FO+HA), ['thigh_'+s]:P(10*k,0,66), ['calf_'+s]:P(11*k,1,38), ['foot_'+s]:P(12*k,0,11) }); }
+J.weapon_r = J.hand_r.clone().add(new V(-S,0,-C).multiplyScalar(8));
+const HC = P(0,1,142), FW = P(0,1,0), ZU = new V(0,0,1);
+const sub = (a,b) => a.clone().sub(b), add = (a,b) => a.clone().add(b), dirTo = (a,b) => sub(b,a).normalize();
+const flatTo = (a,n) => a.clone().addScaledVector(n,-a.dot(n)).normalize(); // a without its part along n
+const basis = (x,y) => { x=x.clone().normalize(); y=flatTo(y,x); return new M().makeBasis(x,y,x.clone().cross(y)); };
+const rot = (a0,b0,a1,b1) => basis(a1,b1).multiply(basis(a0,b0).transpose());
+const rigid = (R,src,dst) => R.clone().setPosition(dst.clone().sub(src.clone().applyMatrix4(R)));
+const Rz = a => new M().makeRotationZ(a*D2), Rx = a => new M().makeRotationX(a*D2), zx = (z,x) => Rz(z).multiply(Rx(x));
+const at = (m,v) => v.clone().applyMatrix4(m);
+const ik = (a,t,l1,l2,pole) => { const d=sub(t,a), L=Math.min(Math.max(d.length(),Math.abs(l1-l2)+.5),l1+l2-.05); d.normalize();
+  const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(l1*l1-x*x,0)), n=flatTo(pole,d); return [a.clone().addScaledVector(d,x).addScaledVector(n,h), a.clone().addScaledVector(d,L)]; };
+const REST = basis(dirTo(J.hand_r,J.end_r),FW).setPosition(J.weapon_r);
+const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in metres
+
+// q must have its forward travel taken out (root 0). turns: extra { crest, tail } degrees.
+export function solve(q, turns={}) {
+  const B={}, c=q.c, yaw=c[1]*.45, twist=c[1]*.55, lean=c[0], lying=Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
+  const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
+  B.root=new M(); B.pelvis=rigid(zx(yaw,lean*ps),J.pelvis,pel);
+  let par='pelvis';
+  ['spine_01','spine_02','spine_03','spine_04','spine_05'].forEach((b,i) => { const t=(i+1)/5; B[b]=rigid(zx(yaw+twist*t,lean*(ps+(1-ps)*t)),J[b],at(B[par],J[b])); par=b; });
+  const look=c[1]*.15, nod=lean*(.25+.75*lying)+(q.look||0), Rh=zx(look,nod);
+  B.neck_01=rigid(zx((yaw+twist)*.5+look*.5,lean*(.6+.4*lying)),J.neck_01,at(B.spine_05,J.neck_01));
+  B.neck_02=rigid(Rh,J.neck_02,at(B.neck_01,J.neck_02)); B.head=rigid(Rh,J.head,at(B.neck_02,J.head));
+  const tj=add(J.pelvis,P(0,-12,4));
+  B.crest_01=B.head.clone().multiply(rigid(Rx(turns.crest||0),HC,HC)); B.tail_01=B.pelvis.clone().multiply(rigid(Rx(turns.tail||0),tj,tj));
+  const chest=B.spine_05, g=W(q.g), d=W(q.d).normalize(), e=flatTo(W(q.e),d), span=q.hs!=null?q.hs*cm:17;
+  for (const [s,k] of [['l',1],['r',-1]]) {
+    const n=b => b+'_'+s, free=s==='l'&&lw<.5;
+    const grip=s==='r'?g:g.clone().addScaledVector(d,-span).multiplyScalar(lw).addScaledVector(q.l?W(q.l):new V(),1-lw);
+    const A=dirTo(J[n('hand')],J[n('end')]), sh0=at(chest,J[n('upperarm')]), cl=at(chest,J[n('clavicle')]), reach=sub(grip,sh0), push=Math.max(0,Math.min(7,reach.length()-48));
+    let sh=sh0.clone().addScaledVector(reach.normalize(),push); // shoulders follow a long reach
+    B[n('clavicle')]=rigid(rot(sub(J[n('upperarm')],J[n('clavicle')]),ZU,sub(sh,cl),ZU),J[n('clavicle')],cl); sh=at(B[n('clavicle')],J[n('upperarm')]);
+    let kn=s==='r'?e.clone():flatTo(sub(grip,sh),d), dl;
+    if (s==='l'&&kn.dot(e)<-.2) kn=flatTo(kn.addScaledVector(e,1.2),d);
+    if (free) { kn=sub(grip,sh).normalize(); dl=flatTo(Math.abs(kn.y)<.8?FW:ZU,kn); }
+    const wrist=grip.clone().addScaledVector(kn,-8), pole=turnRaw(chest,new V(k*.9,.35,-.8)), [el,w2]=ik(sh,wrist,UP,FO,pole);
+    B[n('upperarm')]=rigid(rot(A,FW,sub(el,sh),add(turnRaw(chest,FW),new V(0,0,.6))),J[n('upperarm')],sh);
+    B[n('lowerarm')]=rigid(rot(A,FW,sub(w2,el),add(d,new V(0,0,.01))),J[n('lowerarm')],el);
+    if (free) { kn=sub(w2,el).normalize(); dl=flatTo(dl,kn); }
+    B[n('hand')]=rigid(rot(FW,A,free?dl:d,kn),J[n('hand')],w2);
+    const foot=q[s==='l'?'fl':'fr'], up=foot[1]*cm, an=P(-foot[0]*cm,foot[2]*cm,11+up), Rf=Rx(up*2.2*(1-lying)-69*lying);
+    const hip=at(B.pelvis,J[n('thigh')]), l1=J[n('calf')].distanceTo(J[n('thigh')]), l2=J[n('foot')].distanceTo(J[n('calf')]), toe=turnRaw(Rf,FW);
+    const [k2,a2]=ik(hip,an,l1,l2,add(toe,new V(k*.15,0,0)));
+    B[n('thigh')]=rigid(rot(sub(J[n('calf')],J[n('thigh')]),FW,sub(k2,hip),toe),J[n('thigh')],hip);
+    B[n('calf')]=rigid(rot(sub(J[n('foot')],J[n('calf')]),FW,sub(a2,k2),toe),J[n('calf')],k2);
+    B[n('foot')]=B[n('ball')]=rigid(Rf,J[n('foot')],a2);
+  }
+  B.weapon_r=B.hand_r; B.w=B.hand_r.clone().multiply(REST);
+  for (const m of new Set(Object.values(B))) { const x=m.elements; x[12]*=SC; x[13]*=SC; x[14]*=SC; } // positions in real centimetres
+  return B;
+}
+function turnRaw(m,v) { const e=m.elements; return new V(e[0]*v.x+e[4]*v.y+e[8]*v.z, e[1]*v.x+e[5]*v.y+e[9]*v.z, e[2]*v.x+e[6]*v.y+e[10]*v.z); }
+// Where the victory finger sits, in the resting model's space (real centimetres).
+export const FINGER = (() => { const a=J.hand_l, d=dirTo(J.hand_l,J.end_l), o=a.clone().addScaledVector(d,8+4+(3+9/SC)/2).addScaledVector(FW,4); return { m:basis(d,FW).setPosition(o.multiplyScalar(SC)), size:[(3+9/SC)*SC,4.3*SC,4.3*SC] }; })();

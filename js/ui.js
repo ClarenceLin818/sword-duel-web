@@ -1,0 +1,164 @@
+// The fight screen and the menu. Layout, wording and rules follow the game's menu design; the title and invite pages are new.
+import { ARMS, ATTACKS, WEAPON_IDS, RULES, roundNumber } from './sim.js';
+import { PRESETS } from './bot.js';
+import { FACE } from './view.js';
+import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
+
+const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
+export const MAPS=[['The Saltworks','map-saltworks.jpg'],['The Meadow','map-meadow.jpg']];
+const LINES={ quillblade:'Fast and even. The best one to start with.', talon:'Short axe. Get close and hit hard.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
+export const wname=id => id[0].toUpperCase()+id.slice(1);
+const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks and parries like a player.'] };
+const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Charged attack':'thrust' };
+const TUNE=['react','parry','blockc','pause','combo','thrust'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100 }; };
+export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', keys:structuredClone(DEFAULT_KEYS) });
+export const botSettings=S => { const p=PRESETS[S.diff.toLowerCase()]||PRESETS.normal; return { ...p, mode:BEHAVE[S.beh][0], attackChoice:ATTACK[S.atk], hold:S.hold==='On', reaction:+S.react, parry:S.parry/100, block:S.blockc/100, pause:+S.pause, combo:+S.combo, thrust:S.thrust/100 }; };
+
+export class UI {
+  // G is the game: its state (mode, me, sim, net...) and the things the menu can ask it to do
+  constructor(G) {
+    this.G=G; this.open=true; this.path=['title']; this.dev='key'; this.capture=null; this.want=0; this.seen={};
+    const bars='<div class="hp"><div class="late"></div><div class="now"></div><u></u></div><div class="po"><i></i><i></i><u></u></div>';
+    $('#foe').innerHTML=bars; $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span></div>${bars}</div>`;
+    this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
+  }
+  get S() { return this.G.S; }
+  get over() { return this.G.mode!=='title'&&(this.G.left||this.G.sim.s.phase==='over'); }
+  // ---------- pages ----------
+  makePages() {
+    const G=this.G, ui=this, S=() => G.S, go=(t,p,cur) => ({ t, go:p, cur }), act=(t,f,cur) => ({ t, act:f, cur }), pick=(t,k,o) => ({ t, k, o }), slide=(t,k,a,b,st,f) => ({ t, k, a, b, st, f }), onoff=(t,k) => pick(t,k,['Off','On']), head=t => ({ head:t }), note=(t,warn) => ({ note:t, warn });
+    const pct=v => Math.round(v)+'%', back=() => ui.back(), ask=(h,sub,no,yes,f) => ({ h, sub, big:1, rows:[act(no,back),act(yes,f)] });
+    const inHand=() => G.mode==='title'?S().wep:G.sim.s.f[G.me].w, weapon=() => go('Weapon','wpn',S().wep===inHand()?wname(S().wep):`${wname(S().wep)}, ${ui.when()}`), map=() => go('Map','map',MAPS[G.mode==='title'?S().map:G.sim.s.map][0]);
+    const name={ t:'Your name', text:'name' }, foe=() => G.foeName||'your friend', Foe=() => G.foeName||'Your friend';
+    const over=() => { const w=G.sim.s.wins, me=G.me; return { h:w[me]>w[1-me]?'You win':'You lose', sub:`${w[me]} – ${w[1-me]}. Best of five against ${G.mode==='ai'?'the AI':foe()}.`, big:1,
+      rows:[act(G.again?`Waiting for ${foe()}…`:'Rematch',() => G.rematch()),weapon(),...(G.mode==='net'&&G.me===1?[]:[map()]),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] }; };
+    return {
+      title:() => ({ h:'Sword Duel', sub:'A test version. First to three rounds wins.', big:1, rows:[act('Practice against the AI',() => G.practice()),go('Duel a friend','friend'),weapon(),map(),go('How to play','how'),go('Controls','keys'),go('Settings','sound')] }),
+      how:() => ({ h:'How to play', big:1, rows:[note('Attack: tap up to three times in a row. Hold for a slower charged attack that hits much harder.'),note('Block: hold it to stop attacks. Each one fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back and fills their posture bar.'),note('Posture only drains while you aren’t blocking.'),act('Back',back)] }),
+      friend:() => G.hosting?{ h:'Duel a friend', big:1, rows:[note(G.link?'Send your friend this link. The duel starts as soon as they join.':'Making your link…'),...(G.link?[{ link:G.link },act('Copy the link',() => ui.copy()),act('Practise while you wait',() => G.practice())]:[]),act('Cancel the invite',() => G.cancel())] }
+        :{ h:'Duel a friend', sub:'You both play in your own browser.', big:1, rows:[...(G.problem?[note(G.problem,1)]:[]),name,act('Make an invite link',() => G.host()),note('Your browsers connect directly, so each can see the other’s internet address. Play with people you trust.')] },
+      join:() => G.joining?{ h:'Joining…', sub:'Connecting to your friend’s browser.', big:1, rows:[act('Cancel',() => G.cancel())] }
+        :{ h:G.problem?'Couldn’t join':'You’re invited', sub:G.problem?'':'A friend wants to duel you.', big:1, rows:[...(G.problem?[note(G.problem,1)]:[]),name,act(G.problem?'Try again':'Join the duel',() => G.join()),go('How to play','how'),act('Not now',() => { G.problem=''; ui.root('title'); })] },
+      main:() => ui.over?(G.left?{ h:'Opponent left', sub:`The duel is over. ${Foe()} has disconnected.`, big:1, rows:[...(G.hosting?[note('Your invite link still works, so they can join again.')]:[]),act('Leave duel',() => G.leave()),go('Settings','sound')] }:over())
+        :{ h:G.mode==='ai'?'Paused':'Menu', big:1, rows:[act(G.mode==='ai'?'Resume':'Back to the duel',() => ui.close()),...(G.mode==='ai'?[go('Opponent','foe'),weapon(),map(),act('Restart duel',() => G.restart('The duel starts again from round 1.'))]:[weapon(),map()]),go('How to play','how'),go('Controls','keys'),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] },
+      wpn:() => ({ h:'Weapon', info:1, rows:WEAPON_IDS.map(k => ({ wpn:k, hand:k===inHand(), next:k===S().wep&&k!==inHand() })) }),
+      map:() => { const guest=G.mode==='net'&&G.me===1; return { h:'Map', rows:[...(guest?[note('The host picks the map.')]:[]),...MAPS.map((m,i) => ({ map:i, on:i===(G.mode==='title'?S().map:G.sim.s.map), no:guest }))] }; },
+      mapask:() => ask(`Change to ${MAPS[ui.want][0]}?`,G.mode==='net'?'The duel starts again from round 1, for both of you.':'The duel starts again from round 1.','Stay','Change map',() => { S().map=ui.want; G.save(); if (G.mode==='ai') G.restart(`Now on ${MAPS[ui.want][0]}.`); else ui.close(); }),
+      foe:() => ({ h:'Opponent', rows:[pick('Behaviour','beh',Object.keys(BEHAVE)),note(BEHAVE[S().beh][1]),pick('Difficulty','diff',['Easy','Normal','Hard']),pick('Attack it uses','atk',Object.keys(ATTACK)),pick('Its weapon','botw',['Same as yours',...WEAPON_IDS.map(wname)]),onoff('Stay in place','hold'),onoff('Endless health for both','endless'),
+        head('Fine tuning'),slide('Reaction time','react',.1,.6,.01,v => (+v).toFixed(2)+' s'),slide('Parry chance','parry',0,100,5,pct),slide('Block chance if no parry','blockc',0,100,5,pct),slide('Pause between attacks','pause',.3,4,.1,v => (+v).toFixed(1)+' s'),slide('Longest combo','combo',1,3,1,v => v),slide('Charged attack chance','thrust',0,100,5,pct),
+        act('Reset opponent',() => { const d=defaults(); for (const k of ['beh','diff','atk','botw','hold','endless',...TUNE]) S()[k]=d[k]; G.apply(); ui.draw(); ui.toast('Opponent is back to Full duel, Normal.'); })] }),
+      keys:() => ({ h:'Controls', rows:[note(ui.dev==='pad'?'Showing controller buttons. Select one to change it.':'Showing keyboard and mouse. Select one to change it.'),...(ui.dev==='pad'?[{ t:'Move', fix:'Left stick' }]:[]),
+        ...Object.keys(S().keys).filter(k => ui.dev!=='pad'||k==='Attack'||k==='Block').map(k => ({ t:{ Attack:'Attack. Hold for a charged attack', Block:'Block. Press just in time to parry' }[k]||k, key:k })),{ t:'Open or close this menu', fix:ui.dev==='pad'?'Menu button':'Esc' },
+        ...(ui.dev==='pad'?[]:[note('J attacks and K blocks too, and the arrow keys move. You always face your opponent.')]),act('Reset controls',() => { S().keys=defaults().keys; G.save(); ui.draw(); ui.toast('Controls are back to their defaults.'); })] }),
+      sound:() => ({ h:'Settings', rows:[slide('Sound','master',0,100,5,pct),pick('Graphics quality','qual',['Low','Medium','High']),...(document.fullscreenEnabled?[act('Full screen',() => { document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(() => {}); },document.fullscreenElement?'On':'Off')]:[]),slide('Camera shake','shake',0,100,10,pct),pick('Red flash when hit','flash',['Full','Soft']),slide('Health bar size','hud',80,130,10,pct),onoff('Show ping online','ping')] }),
+      leave:() => ask('Leave the duel?',`${Foe()} wins if you leave now.`,'Stay','Leave duel',() => G.leave()),
+    };
+  }
+  when() { return this.G.sim.s.phase==='over'?'next duel':'round '+(this.G.sim.s.phase==='count'?roundNumber(this.G.sim.s)+1:this.G.sim.s.phase==='end'?roundNumber(this.G.sim.s)+(this.G.sim.s.winner>=0?1:0):roundNumber(this.G.sim.s)+1); }
+  off(k) { const S=this.S, b=S.beh, fights=b==='Full duel'||b==='Attack only'; if (k==='atk'||k==='pause') return !fights; if (k==='combo'||k==='thrust') return !fights||S.atk!=='Any'; if (k==='react'||k==='parry') return b!=='Full duel'&&b!=='Parry only'; return k==='blockc'&&b!=='Full duel'; }
+  choose(k) {
+    const G=this.G, S=this.S, n=wname(k), hand=G.mode==='title'?S.wep:G.sim.s.f[G.me].w, had=S.wep!==hand; S.wep=k; G.save();
+    this.draw(); if (G.mode==='title') return this.toast(`You’ll hold ${n}.`);
+    if (k===hand) return this.toast(had?`You’re keeping ${n}.`:`You’re already holding ${n}.`);
+    this.toast(G.mode==='ai'?`${n} is yours as soon as you carry on.`:this.over?`You’ll hold ${n} in the next duel.`:`You’ll hold ${n} from ${this.when()}. Your opponent finds out then.`);
+  }
+  info(k) {
+    const at=id => { const m=ARMS[id].M.slash1; return [m.travel,m.hit,m.damage,m.posture]; }, w=at(k), o=at(this.S.wep), B=[['Reach',v => (v-1.8)/1.2,v => v.toFixed(2)+' m'],['Speed',v => .4/v,v => v.toFixed(2)+' s'],['Damage',v => v/20,v => v],['Posture on block',v => v/26,v => v]];
+    $('#info').innerHTML=`<p>${LINES[k]}</p>`+B.map(([t,f,p],i) => `<div><span>${t}</span><i><b style="width:${f(w[i])*100}%"></b><u style="left:${f(o[i])*100}%"></u></i><output>${p(w[i])}</output></div>`).join('');
+  }
+  // ---------- rows ----------
+  row(r) {
+    const G=this.G, S=this.S;
+    if (r.head) return el('div','head',r.head); if (r.note) return el('p','note'+(r.warn?' warn':''),r.note); if (r.link) return el('div','row link',r.link);
+    if (r.fix) { const e=el('div','row fix'); e.append(el('span','',r.t),el('kbd','',r.fix)); return e; }
+    if (r.text) { const e=el('label','row'), n=el('input'); n.type='text'; n.maxLength=16; n.placeholder='Your friend sees this'; n.value=S[r.text]; n.autocomplete='off'; n.spellcheck=false; n.oninput=() => { S[r.text]=n.value.trim(); G.save(); }; e.append(el('span','',r.t),n); e.firstChild.style.flex='none'; return e; }
+    if (r.map!=null) { const e=el('button','row map'), i=el('img'), b=el('span','',MAPS[r.map][0]); e.type='button'; e.r=r; i.src='img/'+MAPS[r.map][1]; i.alt=''; e.append(i,b); if (r.on) b.append(el('small','',G.mode==='title'?'Chosen':'Playing now')); if (r.no) e.setAttribute('aria-disabled',true);
+      else e.onclick=() => { if (G.mode==='title') { S.map=r.map; G.save(); G.apply(); return this.draw(); } if (r.on) return this.toast(`You’re already on ${MAPS[r.map][0]}.`); this.want=r.map; this.go('mapask'); }; return e; }
+    if (r.wpn) { const e=el('button','row wpn'), i=el('img'); e.type='button'; e.r=r; i.src=`img/${r.wpn}_${G.me?'Heron':'Rooster'}.png`; i.alt=''; e.append(el('span','',wname(r.wpn))); if (r.hand) e.append(el('small','tag','In hand')); if (r.next) e.append(el('small','tag next',G.mode==='ai'?'Next':'From '+this.when())); e.append(i); e.onclick=() => this.choose(r.wpn); e.onmouseenter=e.onfocus=() => this.info(r.wpn); return e; }
+    const dis=r.k&&this.off(r.k);
+    if (r.f) { const e=el('label','row'), n=el('input'), o=el('output','',r.f(S[r.k])), p=() => n.style.setProperty('--p',(n.value-r.a)/(r.b-r.a)*100+'%'); Object.assign(n,{ type:'range', min:r.a, max:r.b, step:r.st, value:S[r.k], disabled:dis }); p(); if (dis) e.setAttribute('aria-disabled',true); n.oninput=() => { this.set(r,+n.value); p(); o.textContent=r.f(n.value); }; e.append(el('span','',r.t),n,o); e.r=r; return e; }
+    const e=el('button','row'); e.type='button'; e.r=r; e.append(el('span','',r.t)); if (dis) e.setAttribute('aria-disabled',true);
+    if (r.o) { const v=el('span','val'), l=el('s','','‹'), g=el('s','','›'); l.dataset.d=-1; g.dataset.d=1; v.append(l,el('em','',S[r.k]),g); e.append(v); e.onclick=x => { if (!dis) this.step(r,+(x.target.dataset.d||1)); }; }
+    if (r.key) { e.append(el('kbd','',this.capture===r.key?'Press a key…':S.keys[r.key][this.dev==='pad'?1:0])); e.onclick=() => { this.capture=r.key; this.draw(); }; }
+    if (r.cur) e.append(el('span','cur',r.cur)); if (r.go) e.onclick=() => this.go(r.go); if (r.act) e.onclick=r.act; return e;
+  }
+  items() { return [...$('#list').querySelectorAll('button.row:not([aria-disabled]),input:not(:disabled)')]; }
+  // at: a number focuses that item, otherwise the place is kept
+  draw(at) {
+    const G=this.G, ui=$('#ui'), list=$('#list'), end=this.over, title=G.mode==='title'; if (end||title) this.open=true;
+    ui.classList.toggle('title',title); ui.classList.toggle('menu-open',this.open); ui.classList.toggle('paused',this.open&&G.mode==='ai'&&!end); $('#menu').hidden=!this.open; ui.style.setProperty('--hud',ui.classList.contains('slim')||ui.classList.contains('touch')?Math.min(1,this.S.hud/100):this.S.hud/100);
+    if (!this.open) return;
+    const had=list.contains(document.activeElement), k=this.items().indexOf(document.activeElement), top=list.scrollTop, p=this.pages[this.path.at(-1)]();
+    $('#ttl').textContent=p.h; $('#sub').textContent=p.sub||''; $('#sub').hidden=!p.sub; this.live(); $('#tabs').hidden=true;
+    list.className=(p.big?'big':'')+(p.rows.length>7&&p.big?' many':''); $('#info').hidden=!p.info; if (p.info) this.info(this.S.wep); list.replaceChildren(...p.rows.map(r => this.row(r)));
+    const root=this.path.length<2, can=p.rows.some(r => r.o||r.f), fixed=root&&(end||title), pad=this.dev==='pad';
+    $('#keys').replaceChildren(...[[pad?'A':'Enter','Select'],...(fixed?[]:[[pad?'B':'Esc',root?'Close':'Back']]),...(can?[[pad?'◄ ►':'← →','Change']]:[])].map(([a,b]) => { const s=el('span'); s.append(el('b','',a),b); return s; }));
+    if (at!=null||had) { list.scrollTop=at!=null?0:top; this.focusAt(at??Math.max(0,k)); }
+  }
+  live() { const G=this.G, on=G.mode==='net'&&!this.over&&G.sim.s.phase!=='end', e=$('#live'); if (e.hidden===on) e.hidden=!on; if (on&&!e.textContent) e.textContent='The duel is still running. You can be hit.'; }
+  focusAt(i) { const a=this.items(), list=$('#list'); if (!a.length) return; const e=a[(i+a.length)%a.length]; if (e.type==='text'&&this.dev!=='pad'&&!this.moved) return $('#stage').focus({ preventScroll:true }); e.focus({ preventScroll:true }); const r=e.closest('.row'), t=r.offsetTop-list.offsetTop; if (t<list.scrollTop) list.scrollTop=i?t-40:0; else if (t+r.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=t+r.offsetHeight-list.clientHeight+8; }
+  go(p) { this.path.push(p); this.draw(0); }
+  root(p) { this.path=[p]; this.open=true; this.capture=null; this.draw(0); }
+  show() { this.root(this.G.mode==='title'?'title':'main'); }
+  close() { this.open=false; this.path=['main']; this.capture=null; this.draw(); $('#stage').focus({ preventScroll:true }); this.G.resumed(); }
+  back() {
+    if (this.capture) { this.capture=null; return this.draw(); }
+    if (this.path.length>1) { const from=this.path.pop(), rows=this.pages[this.path.at(-1)]().rows.filter(r => !r.head&&!r.note&&!r.fix&&!r.link&&!r.no), i=rows.findIndex(r => r.go===from||from==='mapask'&&r.map===this.want); return this.draw(Math.max(0,i)); }
+    if (this.G.mode!=='title'&&!this.over) this.close();
+  }
+  toast(t) { const e=$('#toast'); e.textContent=t; e.hidden=false; clearTimeout(this.tt); this.tt=setTimeout(() => e.hidden=true,3500); }
+  async copy() { try { await navigator.clipboard.writeText(this.G.link); this.toast('Copied. Now send it to your friend.'); } catch { const r=document.createRange(); r.selectNodeContents($('.row.link')); getSelection().removeAllRanges(); getSelection().addRange(r); this.toast('Your browser wouldn’t copy it. The link is selected, so copy it yourself.'); } }
+  set(r,v) {
+    const S=this.S; S[r.k]=v; if (TUNE.includes(r.k)) { S.diff='Custom'; const e=[...$('#list').children].find(x => x.r?.k==='diff'); if (e) e.querySelector('em').textContent='Custom'; }
+    if (r.k==='diff') Object.assign(S,level(v)); this.G.apply(); if (r.k==='hud') $('#ui').style.setProperty('--hud',v/100);
+  }
+  step(r,d) { const i=r.o.indexOf(this.S[r.k]); this.set(r,r.o[i<0?(d>0?0:r.o.length-1):(i+d+r.o.length)%r.o.length]); this.draw(); }
+  bind(name) { const j=this.dev==='pad'?1:0, K=this.S.keys, k=this.capture, old=K[k][j], clash=Object.keys(K).find(x => x!==k&&K[x][j]===name); if (clash) K[clash][j]=old; K[k][j]=name; this.capture=null; this.G.save(); this.draw(); this.toast(clash?`${name} was used for ${clash}, so the two have swapped.`:`${k} is now ${name}.`); }
+  move(d) { const a=this.items(), i=a.indexOf(document.activeElement); this.moved=true; this.focusAt(i<0?0:i+d); this.moved=false; }
+  side(d) { const e=document.activeElement, r=e.closest?.('.row')?.r; if (!r||r.k&&this.off(r.k)) return; if (r.o) this.step(r,d); else if (r.f) { d>0?e.stepUp():e.stepDown(); e.oninput(); } }
+  device(d) { if (this.dev!==d) { this.dev=d; if (this.open) this.draw(); } }
+  // ---------- keys, mouse and controller while the menu is open ----------
+  events() {
+    const list=$('#list');
+    addEventListener('keydown',e => {
+      const typing=document.activeElement?.type==='text'; if ((e.ctrlKey||e.metaKey)&&!this.capture) return;
+      if (e.key==='Escape') { e.preventDefault(); this.device('key'); return this.open?this.back():this.show(); }
+      if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); return this.bind(nice(e)); } if (!this.open) return;
+      if (typing&&e.key==='Enter') { e.preventDefault(); return this.move(1); }
+      const f={ ArrowUp:() => this.move(-1), ArrowDown:() => this.move(1), ...(typing?{}:{ w:() => this.move(-1), s:() => this.move(1), ArrowLeft:() => this.side(-1), ArrowRight:() => this.side(1), a:() => this.side(-1), d:() => this.side(1) }) }[e.key.length===1?e.key.toLowerCase():e.key];
+      if (f) { e.preventDefault(); this.device('key'); f(); } });
+    list.addEventListener('mousedown',e => { if (!this.capture) return; e.preventDefault(); e.stopPropagation(); this.bind(MOUSE[e.button]); if (e.button) return; const eat=x => { x.stopPropagation(); x.preventDefault(); }; list.addEventListener('click',eat,{ capture:true, once:true }); setTimeout(() => list.removeEventListener('click',eat,true),300); },true);
+    list.addEventListener('mousemove',() => { if (this.dev==='pad') this.device('key'); }); $('#esc').onclick=() => this.show();
+    document.addEventListener('fullscreenchange',() => this.draw());
+  }
+  poll(pad) {
+    if (!pad) return; const b=pad.buttons.map(x => x.pressed), was=this.was||[], ax=pad.axes, now=performance.now(), up=b[12]||ax[1]<-.6, dn=b[13]||ax[1]>.6, lf=b[14]||ax[0]<-.6, rt=b[15]||ax[0]>.6, hit=i => b[i]&&!was[i], any=up||dn||lf||rt; this.was=b;
+    if (b.some((x,i) => x&&!was[i])||any) this.device('pad');
+    if (this.capture) { const i=b.findIndex((x,i) => x&&!was[i]&&i<12); if (i===9) this.back(); else if (i>=0) this.bind(PAD[i]); return; }
+    if (hit(9)) return this.open?(this.G.mode!=='title'&&!this.over&&this.close()):this.show(); if (!this.open) return;
+    if (hit(0)) { const e=document.activeElement; if (list_has(e)) e.click(); else this.move(1); } if (hit(1)) this.back();
+    if (any) { if (!this.rep||now>this.rep) { this.rep=now+(this.rep?120:380); up?this.move(-1):dn?this.move(1):lf?this.side(-1):this.side(1); } } else this.rep=0;
+  }
+  // ---------- the fight screen, every frame ----------
+  put(key, v, f) { if (this.seen[key]!==v) { this.seen[key]=v; f(v); } }
+  bars(id, f, name, wins, face) {
+    const e=$(id), q=s => e.querySelector(s), hp=f.health, po=Math.min(100,f.posture);
+    this.put(id+'hp',hp,() => { q('.now').style.width=q('.late').style.width=`calc(${hp}% - ${hp/10}px)`; }); this.put(id+'po',Math.round(po*4)/4,p => { for (const i of e.querySelectorAll('.po i')) i.style.width=`calc(${p/2}% - ${p>=100?5:p/20}px)`; q('.po').className='po'+(p>=100?' gone':p>=75?' hot':''); });
+    if (!q('.face')) return; this.put('face',FACE[face],n => { q('.face').style.backgroundPosition=`${n%4*100/3}% ${(n>>2)*100/3}%`; }); this.put('name',name,n => { q('b').textContent=n; }); this.put('wins',wins,w => [...e.querySelectorAll('.pips i')].forEach((p,i) => { p.className=i<w?'on':''; }));
+  }
+  frame(view) {
+    const G=this.G, s=G.sim.s, me=G.me, ui=$('#ui'); if (G.mode==='title') return; const you=s.f[me], foe=s.f[1-me], left=s.wins[me], right=s.wins[1-me];
+    this.put('col',me,() => { $('#you').style.setProperty('--c',me?'#1c9c98':'#d8412f'); $('#foe').style.setProperty('--c',me?'#d8412f':'#1c9c98'); });
+    this.bars('#you',you,this.S.name||'You',left,view.F[me].face||'focus'); this.bars('#foe',foe); this.put('low',you.health<25&&you.health>0&&s.phase==='fight',v => ui.classList.toggle('low',v));
+    const a=view.above(1-me), show=foe.health>0&&!G.left&&a.seen, f=$('#foe'); this.put('foe',show,v => { f.hidden=!v; }); if (show) { f.style.left=a.x*this.w+'px'; f.style.top=Math.max(96,a.y*this.h)+'px'; f.style.setProperty('--far',Math.min(1,Math.max(.75,1-(a.d-8)*.04)).toFixed(3)); }
+    this.put('rnd','Round '+roundNumber(s),t => { $('#rnd').textContent=t; });
+    this.put('tag',G.mode==='ai'?(G.hosting?'Practice. Your invite is open':`Practice: ${this.S.beh}, ${this.S.diff}`):this.S.ping==='On'?`Ping ${Math.round(G.session.rtt)} ms`:'',t => { $('#tag').textContent=t; $('#tag').hidden=!t; });
+    const n=Math.min(3,Math.ceil((RULES.count-s.t)/(RULES.count/3))), won=s.winner===me, big=this.open?'':s.phase==='count'?`${n}|${wname(you.w)} against ${wname(foe.w)}`:s.phase==='end'&&s.t>.7?(s.winner<0?'Both down|This round is played again':`Round ${won?'won':'lost'}|${left} – ${right}`):'';
+    this.put('say',big,t => { const [x,y]=t.split('|'); $('#say').innerHTML=t?`<b>${x}</b><span>${y}</span>`:''; });
+    const quiet=G.mode==='net'&&!G.left&&G.session.waiting>700; this.put('wait',quiet,v => { $('#wait').hidden=!v; $('#wait span').textContent=`Waiting for ${G.foeName||'your friend'}…`; });
+    this.put('over',this.over+'/'+G.left+'/'+G.again,() => { if (this.over) { if (!this.open||this.path[0]!=='main') this.path=['main']; this.open=true; this.draw(this.path.length<2&&this.dev!=='touch'?0:undefined); } });
+    if (this.open) this.live();
+  }
+  fit() { const st=$('#stage'), w=st.clientWidth, h=st.clientHeight, touch=matchMedia('(pointer:coarse)').matches, s=Math.max(touch?.55:.7,Math.min(w/1280,h/720)), ui=$('#ui'); this.w=w/s; this.h=h/s; ui.style.transform=`scale(${s})`; ui.style.width=this.w+'px'; ui.style.height=this.h+'px'; ui.classList.toggle('slim',this.w<900); ui.classList.toggle('mid',this.w>=900&&this.w<1240); ui.classList.toggle('touch',touch); $('#esc').textContent=touch?'Menu':'Esc\u2002Menu'; }
+}
+const list_has=e => $('#list').contains(e);

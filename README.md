@@ -1,0 +1,33 @@
+# Sword Duel, browser version
+
+A test build of the 1v1 sword duel for play testing with friends. Three.js, no build step, no server of its own.
+
+- **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
+- Keyboard and mouse, controller, or touch.
+
+## Run it on your computer
+The page needs a web server, even locally: `npx serve` or `python -m http.server` in this folder, then open the address it prints.
+
+## Put it online
+Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`. Raise `VERSION` in `js/net.js` whenever the rules, moves or stats change, so that two different versions can't be matched.
+
+## How online play works
+- Two browsers connect directly (WebRTC). The free public [PeerJS](https://peerjs.com) service introduces them, and its relay is the fallback when a network blocks direct links. It has no uptime guarantee. To use your own, pass its address to `new Peer` in `js/net.js`.
+- Players who connect directly can see each other's internet address.
+- Both browsers run the whole duel (`js/session.js`): your buttons act at once, the other player's are predicted, and late ones are replayed. The host's copy settles any difference. This is for friends and does nothing against cheating.
+
+## Files
+| File | What it does |
+|---|---|
+| `js/sim.js` | Combat rules. No drawing, no network |
+| `js/bot.js` | The AI opponent |
+| `js/session.js`, `js/net.js` | Online play |
+| `js/moves.js`, `js/pose.js` | Move data, and the solver that turns it into bone positions |
+| `js/view.js`, `js/arena.js`, `js/geom.js` | Drawing |
+| `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls, stand-in sounds |
+| `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
+
+Tests: `node --test "test/*.test.mjs"`
+
+## Other people's work in here
+three.js and PeerJS (MIT) and the Rubik font (OFL). Licences are in `vendor/`.
