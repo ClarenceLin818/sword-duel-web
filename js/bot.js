@@ -71,7 +71,7 @@ class Bot {
     if (e.kind==='break' && e.by===me) this.string=null;
   }
   // Is there floor left to travel this far? turn is measured from the direction of the opponent, in radians.
-  room(me, foe, turn, far) { const a=Math.atan2(foe.x-me.x,foe.z-me.z)+turn; return Math.hypot(me.x+Math.sin(a)*far,me.z+Math.cos(a)*far)<RULES.arena-.5; }
+  room(duel, me, foe, turn, far) { const a=Math.atan2(foe.x-me.x,foe.z-me.z)+turn; return duel.open(me.x+Math.sin(a)*far,me.z+Math.cos(a)*far)>.5; }
   // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
   planDodge(duel, me, foe, now, hit, move) {
     const s=this.set, clear=JUMP_CLEARS[foe.w][ATTACKS.indexOf(move)], late=Math.max(now,this.lockedTill)+.02;
@@ -81,7 +81,7 @@ class Bot {
     // the hit for the roll, and 0.04 to 0.10 s for the dash, so a dash straight through is a last resort or a flourish.
     if (late>hit-.07 || this.rnd()<s.through) return late>hit-.045 ? null : { key:'dash', at:Math.max(late, hit-this.between(.05,.09)), forward:1, side:this.rnd()<.5?-1:1, reply:true };
     const back=this.rnd()>s.counter, side=this.rnd()<.5?-1:1; // half forward and past them to strike back, or half back to get away
-    const forward=back&&this.room(me,foe,Math.PI*.75*side,ROLL.distance)?-1:1;
+    const forward=back&&this.room(duel,me,foe,Math.PI*.75*side,ROLL.distance)?-1:1;
     return { key:'roll', at:Math.max(late, hit-this.between(.10,.22)), forward, side, reply:forward>0 };
   }
   dodge(o, duel, me, now, g) {
@@ -132,7 +132,7 @@ class Bot {
       else if (g.begun||now>g.until) { this.string=null; this.wait(now); return; }
       // After its last swing it may dash back out, as soon as the attack lets it move.
       const last=g.thrust||me.move==='slash'+g.slashes;
-      if (me.state==='attack'&&last&&me.t>=M[me.move].guard&&g.back==null) { g.back=s.mode==='full'&&!s.hold&&foe.state!=='stagger'&&s.dash>0&&this.rnd()<s.dash&&this.room(me,foe,Math.PI,DASH.distance)&&duel.canMove(me,'dash');
+      if (me.state==='attack'&&last&&me.t>=M[me.move].guard&&g.back==null) { g.back=s.mode==='full'&&!s.hold&&foe.state!=='stagger'&&s.dash>0&&this.rnd()<s.dash&&this.room(duel,me,foe,Math.PI,DASH.distance)&&duel.canMove(me,'dash');
         if (g.back) { o.dash=true; o.forward=-1; this.string=null; this.wait(now); this.thought='Dashing back out'; return; } }
       if (g.thrust) { o.attack=me.state!=='attack'||me.t<.2; return; }
       if (me.state!=='attack') { o.attack=true; return; }
@@ -163,7 +163,7 @@ class Bot {
     if (s.hold||threatened) return;
     if (s.mode==='full'&&!o.block) { // keep just outside slash range and circle, until it is ready
       if (now>this.sideAt) { this.side=this.rnd()<.5?-1:1; this.sideAt=now+this.between(1.2,3); }
-      const edge=Math.hypot(me.x,me.z)>RULES.arena-1.5;
+      const edge=duel.open(me.x,me.z)<1.5;
       o.forward=d>arm(foe).M.slash1.reach+2.1?1:d>arm(foe).M.slash1.reach+1?.26:d<arm(foe).M.slash1.reach+.5&&!edge?-.2:0; o.side=d<4.5?.18*this.side:0;
       if (!this.seen) this.thought='Circling'; }
   }

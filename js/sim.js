@@ -12,10 +12,14 @@ export const RULES = {
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json; wait between one dash or roll and the next
   hitArc:Math.PI/3, guardArc:Math.PI/2, turn:12, // how far to either side of straight ahead an attack lands and a guard covers; how fast someone not locked on turns
-  run:5, walk:1.3, accel:24, radius:.42, arena:12.0, spawn:5,
+  run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
-export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow'];
+export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost'];
+// The room a fighter has on each map, and how far from the middle they start. walls: that many straight walls round the
+// middle, at distance arena. Without it the edge is a circle. Everything is already less the fighter's own radius.
+export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 }];
+const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
 export const ARMS = {}; // filled by loadWeapons: timings, reach and damage for each weapon, already at the weapon's own speed
 // Moves that get out of the way, by the name of the state. Forward, right and so on follow the order of HEADINGS, 45 degrees apart.
@@ -41,17 +45,17 @@ export function loadWeapons(stats) {
 
 // ---------- packed input ----------
 // loose means not locked on: yaw is then where the player's camera looks, and directions are counted from that.
-export const BTN = { attack:1, block:2, rematch:4, map:8, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = (1<<30)-1, SOFT = 1<<30, YAWS = 512; // soft marks an AI block that can't parry, and is never sent
+export const BTN = { attack:1, block:2, rematch:4, map:8, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20, far:1<<30 }, BITS = 0x7fffffff, SOFT = 1<<31, YAWS = 512; // soft marks an AI block that can't parry, and is never sent
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
-export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | (i.map?8:0) | ((i.weapon||0)&3)<<4 | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:0) | (i.soft?SOFT:0);
+export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | (i.map&1?8:0) | (i.map&2?BTN.far:0) | ((i.weapon||0)&3)<<4 | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:0) | (i.soft?SOFT:0);
 export const NEUTRAL = pack({});
-const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:n>>3&1, weapon:(n>>4&3)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!!(n&SOFT) });
+const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:n>>3&1|(n&BTN.far?2:0), weapon:(n>>4&3)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!!(n&SOFT) });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.
 export const thought = n => { const { attack, block, dash, roll, jump, sprint, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, sprint, forward, side, soft }; };
 // What to assume about a player whose next input has not arrived: they keep doing the same.
 export const held = n => n;
 
-const fighter = (i, w) => ({ w, x:i?RULES.spawn:-RULES.spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
+const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, combo:0,
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, gap:99, slip:'', sprint:false, asked:false, loose:false, aim:0, homing:false }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
@@ -61,12 +65,14 @@ export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[
 export class Sim {
   // opts: practice (weapon changes apply at once), endless (nobody loses health)
   constructor(opts={}) { this.opts = opts; this.events = []; this.s = null; this.begin([0,0],0); }
-  begin(weapons, map) { this.s = { tick:0, now:0, freeze:0, phase:'count', t:0, winner:-1, last:-1, wins:[0,0], again:[false,false], map, f:weapons.map((w,i) => fighter(i,WEAPON_IDS[w%WEAPON_IDS.length])) }; }
-  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=[false,false]; s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon])); this.emit('round',0); }
+  begin(weapons, map) { this.s = { tick:0, now:0, freeze:0, phase:'count', t:0, winner:-1, last:-1, wins:[0,0], again:[false,false], map, f:weapons.map((w,i) => fighter(i,WEAPON_IDS[w%WEAPON_IDS.length],map)) }; }
+  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=[false,false]; s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon], s.map)); this.emit('round',0); }
   match(input) { this.s.wins=[0,0]; this.round(input); }
   emit(kind, by, data) { this.events.push({ kind, by, tick:this.s.tick, ...data }); }
 
   dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
+  // How much room is left between a fighter standing here and the edge of the floor, measured square to the nearest wall.
+  open(x, z) { const F=FLOORS[this.s.map]; return F.arena-(F.walls?Math.max(...NORMALS[F.walls].map(([a,b]) => x*a+z*b)):Math.hypot(x,z)); }
   move(f) { return ARMS[f.w].M[f.move]; }
   // Someone who was parried can do nothing until the winner's first attack has had time to land. That hit gives back the block,
   // but attacking, dodging and walking still wait for the lock to end. Landing a parry ends it early.
@@ -169,7 +175,9 @@ export class Sim {
   separate() { const [a,b]=this.s.f, d=this.dist()||.001, over=2*RULES.radius-d;
     if (over>0 && a.state!=='dead' && b.state!=='dead') { const ux=(b.x-a.x)/d, uz=(b.z-a.z)/d; // Someone dashing, rolling, jumping or lunging is stopped by the other fighter and doesn't shove them.
       const mover=f => !!MOBILE[f.state]||f.state==='attack', ma=mover(a), mb=mover(b), ka=ma===mb?.5:ma?1:0, kb=1-ka; a.x-=ux*over*ka; a.z-=uz*over*ka; b.x+=ux*over*kb; b.z+=uz*over*kb; }
-    for (const f of this.s.f) { const r=Math.hypot(f.x,f.z); if (r>RULES.arena) { f.x*=RULES.arena/r; f.z*=RULES.arena/r; } } }
+    const { arena, walls }=FLOORS[this.s.map];
+    for (const f of this.s.f) { if (walls) { for (let n=0;n<2;n++) for (const [x,z] of NORMALS[walls]) { const over=f.x*x+f.z*z-arena; if (over>0) { f.x-=over*x; f.z-=over*z; } } continue; } // twice, so that a corner settles
+      const r=Math.hypot(f.x,f.z); if (r>arena) { f.x*=arena/r; f.z*=arena/r; } } }
   lands(f) { if (f.state!=='attack'||f.landed) return false; const m=this.move(f); return f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6 && this.dist()<=m.reach && this.off(f,this.s.f[1-this.s.f.indexOf(f)])<=RULES.hitArc && !this.dodged(f,m); }
   // A wide sweep gives ahead, when it reaches someone straight in front. Fighters face each other, so that is when it can hit.
   // Notes why a swing hit nobody, for the inspect mode and the fight log. It changes nothing in the fight.

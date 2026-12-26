@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES } from '../js/sim.js';
 import { Bot, PRESETS } from '../js/bot.js';
 import { Recorder, replay, write, read, logOnline } from '../js/log.js';
-import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, thought } from '../js/sim.js';
+import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, BITS, thought } from '../js/sim.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, opts) => { const d=new Sim(opts); while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; return d; };
 const run = (d,n,a=NEUTRAL,b=NEUTRAL) => { for (let i=0;i<n;i++) d.tick(typeof a==='function'?a(i):a, typeof b==='function'?b(i):b); return d; };
@@ -31,12 +31,12 @@ test('online weapon picks wait for the countdown; the host changes the map', () 
   const d=ready(4), p=pack({weapon:1}); run(d,5,NEUTRAL,p); assert.equal(d.s.f[1].w,'quillblade'); run(d,1,pack({map:1}),p); assert.equal(d.s.map,1); assert.equal(d.s.phase,'count'); assert.equal(d.s.f[1].w,'broadwing');
   const e=ready(4,{practice:true}); run(e,2,NEUTRAL,p); assert.equal(e.s.f[1].w,'broadwing'); });
 test('winding back and replaying gives the same result', () => {
-  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,dash:rnd()<.05,roll:rnd()<.05,jump:rnd()<.04,sprint:rnd()<.8,loose:rnd()<.7,yaw:rnd()*7-3,forward:rnd()*2-1,side:rnd()*2-1}), log=[];
+  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,dash:rnd()<.05,roll:rnd()<.05,jump:rnd()<.04,sprint:rnd()<.8,loose:rnd()<.7,yaw:rnd()*7-3,forward:rnd()*2-1,side:rnd()*2-1,map:3}), log=[];
   const d=ready(3); let snap; for (let i=0;i<900;i++) { if (i===300) snap=copyState(d.s); const p=[keys(),keys()]; if (i>=300) log.push(p); d.tick(...p); }
   const e=new Sim(); e.s=JSON.parse(JSON.stringify(snap)); log.forEach(p=>e.tick(...p)); assert.deepEqual(e.s,d.s); });
 test('every AI mode and weapon plays a round without errors', () => {
-  for (const mode of ['idle','block','parry','dodge','attack','full']) for (const w of WEAPON_IDS) { const d=ready(5), b=new Bot({...PRESETS.hard,mode}); d.s.f[1].w=w;
-    for (let i=0;i<1500;i++) { d.tick(pack({attack:i%50<5,forward:.6,weapon:WEAPON_IDS.indexOf(w)}),NEUTRAL,()=>b.step(d,d.s.f[1])); for (const f of d.s.f) assert.ok(Number.isFinite(f.x+f.z+f.posture)&&Math.hypot(f.x,f.z)<=RULES.arena+1e-6); }
+  for (const mode of ['idle','block','parry','dodge','attack','full']) for (const w of WEAPON_IDS) for (const map of [0,2,3]) { const d=ready(5), b=new Bot({...PRESETS.hard,mode}); d.s.map=map; d.s.f[1].w=w;
+    for (let i=0;i<1500;i++) { d.tick(pack({attack:i%50<5,forward:.6,weapon:WEAPON_IDS.indexOf(w),map}),NEUTRAL,()=>b.step(d,d.s.f[1])); for (const f of d.s.f) assert.ok(Number.isFinite(f.x+f.z+f.posture)&&d.open(f.x,f.z)>=-1e-6); }
     if (mode==='attack') assert.ok(d.events.some(e=>e.kind==='swing'&&e.by===1),w);
     if (mode==='parry') assert.ok(d.events.some(e=>e.kind==='parry'),w); } });
 const once=(k,o={})=>i=>i<3?pack({[k]:1,...o}):NEUTRAL;
@@ -100,3 +100,11 @@ test('a guard covers the front only', () => {
   for (const [turn,safe] of [[0,true],[1.3,true],[1.9,false],[Math.PI,false]]) { const d=ready(1.9); run(d,45,tap,look(-Math.PI/2+turn,{block:1})); assert.equal(kinds(d).includes('hit'),!safe,'turned '+turn); } });
 test('the first attack after a parry finds the enemy wherever the camera looks', () => {
   const d=ready(1.9); run(d,24,tap,i=>look(-Math.PI/2+1,i>=17?{block:1}:{})); while (!kinds(d).includes('parry')) d.tick(NEUTRAL,look(-Math.PI/2+1,{block:1})); run(d,45,NEUTRAL,i=>look(1,i>4&&i<9?{attack:1}:{})); assert.ok(d.events.some(e=>e.kind==='hit'&&e.by===0)); });
+test('every map number, weapon and direction survives being sent', () => {
+  for (let map=0;map<4;map++) for (const weapon of [0,1,2]) { const n=pack({map,weapon,attack:1,forward:1,side:-1,loose:1,yaw:6.2,sprint:1}); assert.equal(n&BITS,n); const d=ready(4); d.s.map=(map+1)%4; d.tick(n,NEUTRAL); assert.equal(d.s.map,map); assert.equal(d.s.f[0].w,WEAPON_IDS[weapon]); }
+  assert.ok(thought(pack({soft:1,block:1})).soft); });
+test('nobody leaves the small arenas, by any move or at any corner', () => {
+  for (const [map,corner] of [[2,6.31],[3,8.25]]) { const start=new Sim(); start.begin([0,1],map); assert.equal(start.dist(),6); let far=0;
+    for (const [k,o] of [['dash',{}],['roll',{}],['sprint',{}],['attack',{}],['jump',{sprint:1}]]) for (let a=0;a<24;a++) { const yaw=a*Math.PI/12, d=ready(4); d.s.map=map; const f=d.s.f[0]; f.x=Math.sin(yaw)*4.5; f.z=Math.cos(yaw)*4.5; d.s.f[1].x=-f.x; d.s.f[1].z=-f.z;
+      for (let i=0;i<110;i++) { d.tick(look(yaw,{map,forward:1,...o,[k]:k==='sprint'||k==='attack'||i<3}),pack({map})); assert.ok(d.open(f.x,f.z)>-1e-6,k); far=Math.max(far,Math.hypot(f.x,f.z)); } }
+    assert.ok(Math.abs(far-corner)<.06,map+' reaches '+far); } });

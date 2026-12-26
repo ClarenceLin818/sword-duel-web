@@ -4,7 +4,8 @@ import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thoug
 import { Bot } from './bot.js';
 import { View } from './view.js';
 import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
-import { UI, restore, defaults, botSettings } from './ui.js';
+import { CHEER } from './crowd.js';
+import { UI, MAPS, restore, defaults, botSettings } from './ui.js';
 import { Net, newCode, codeIn, VERSION } from './net.js';
 import { Recorder, logOnline, write } from './log.js';
 import { Session } from './session.js';
@@ -15,10 +16,10 @@ const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<sm
 const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 async function start() {
-  const [salt,meadow,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json`)),new TextureLoader().loadAsync('img/faces.png')]);
+  const [salt,meadow,cage,ring,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','birdcage','roost','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json`)),new TextureLoader().loadAsync('img/faces.png')]);
   loadWeapons(stats);
-  let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=S.map?1:0; } catch {}
-  let view; try { view=new View($('#c'),{ maps:[salt,meadow], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
+  let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=MAPS[S.map]?+S.map:0; } catch {}
+  let view; try { view=new View($('#c'),{ maps:[salt,meadow,cage,ring], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
@@ -72,7 +73,8 @@ async function start() {
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
     if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); setTimeout(() => sound.play(what,{ exact:true }),700); } } if (e.kind==='go') sound.play('go',{ exact:true });
-    if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${['The Saltworks','The Meadow'][s.map]}.`:`Now on ${['The Saltworks','The Meadow'][s.map]}.`); }
+    view.mood.cheer({ go:CHEER.start, hit:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
+    if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
     if (e.kind==='round') { G.front(); if (!s.wins[0]&&!s.wins[1]) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
   };
   let cues=[], beat=0;
