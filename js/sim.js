@@ -3,6 +3,7 @@
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
 import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
+import { BLADES } from './blades.js';
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
@@ -11,7 +12,7 @@ export const RULES = {
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json; wait between one dash or roll and the next
-  hitArc:Math.PI/3, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // how far to either side of straight ahead an attack lands and a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
+  aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the camera, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
@@ -53,6 +54,7 @@ export function loadWeapons(stats) {
     for (const [mv,next] of [['punchR','punchL'],['punchL','punchR']]) { const c = EXTRA['bare_'+mv], far = c.ch.root.at(-1)[1];
       a.M[mv] = { clip:'bare_'+mv, speed:1, hit:c.hit, end:c.end, chain:c.chain, guard:c.guard, total:c.total, next, damage:PUNCH.damage, posture:PUNCH.posture, reach:1.38-far, near:0, travel:1.38, parry:c.side, heavy:false, root:c.ch.root, punch:true }; }
     a.M.punch = a.M.punchR; // for the AI
+    for (const mv in a.M) { const m = a.M[mv], rows = m.blade = BLADES[id][mv]||null, edge = Math.asin(RULES.radius/Math.max(1,m.reach)), at = rows ? rows.map(r => Math.atan2(r[2],r[3])) : [0]; m.arc = [Math.min(...at)-edge,Math.max(...at)+edge]; } // arc: roughly how wide it is, for the inspect mode
     ARMS[id] = a;
   }
 }
@@ -161,10 +163,21 @@ export class Sim {
   }
   toward(f, foe) { return Math.atan2(foe.x-f.x,foe.z-f.z); }
   off(f, foe) { const a=this.toward(f,foe)-f.face; return Math.abs(Math.atan2(Math.sin(a),Math.cos(a))); } // how far to the side of f the other fighter is
+  // Is the enemy close enough to where the camera points for an attack to turn to them? The ring turns gold by the same rule.
+  aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc) || front>0&&Math.abs(Math.sin(a))*this.dist()<=RULES.aimLine; }
+  // Where an attack goes: to the enemy if they are near the aim or were just parried, otherwise exactly where the camera points. Throws get no help.
+  goes(f, foe, ang) { return f.homing||f.move!=='throw'&&this.aims(f,foe,ang) ? this.toward(f,foe) : ang; }
+  // Does the weapon touch the enemy? Straight ahead that is a matter of reach. To the side it has to pass through them.
+  touches(f, foe, m) {
+    if (this.dist()>m.reach || f.t>m.end+1e-6) return false; const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), left=x*c-z*s, ahead=x*s+z*c;
+    if (ahead>0 && Math.abs(left)<=RULES.radius) return f.t>=(m.ahead??m.hit)-1e-6;
+    const row=f.t>=m.hit-1e-6&&m.blade?.[Math.min(m.blade.length-1,Math.round((f.t-m.hit)/STEP))]; if (!row) return false;
+    for (let k=0;k<row.length;k+=4) { const ax=row[k]/100, az=row[k+1]/100, dx=row[k+2]/100-ax, dz=row[k+3]/100-az, u=Math.max(0,Math.min(1,((left-ax)*dx+(ahead-az)*dz)/(dx*dx+dz*dz||1))); if (Math.hypot(left-ax-dx*u,ahead-az-dz*u)<=RULES.radius) return true; }
+    return false; }
   turn(f, to, most) { const d=Math.atan2(Math.sin(to-f.face),Math.cos(to-f.face)); f.face+=Math.max(-most,Math.min(most,d)); }
   start(f, move) {
     const foe=this.s.f[1-this.s.f.indexOf(f)], after=move==='slash1'&&this.s.now<f.riposteTill, away=(foe.x-f.x)*f.vx+(foe.z-f.z)*f.vz<0;
-    if (f.loose&&move==='jumpAttack') f.face=f.aim; // its time to turn has passed
+    if (f.loose&&move==='jumpAttack') f.face=this.aims(f,foe,f.aim)?this.toward(f,foe):f.aim; // its time to turn has passed
     if (after&&away) f.vx=f.vz=0; // sliding back would use up the step
     const extra=after?riposteStep(f.w,this.dist()+foe.slide):0; if (move==='sprintAttack') f.vx=f.vz=0; // its own travel replaces the slide
     Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?f.t:0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after }); this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t }); }
@@ -198,7 +211,7 @@ export class Sim {
     const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
     if (f.sprint&&(idle||this.guarding(f)||!free&&f.state!=='jump')) f.sprint=false; // a jump carries the sprint through, anything else ends it
     if (past) { if (f.t>=MOBILE[f.state].block) this.turn(f,ang,24*STEP); }
-    else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.homing&&f.state==='attack'?this.toward(f,foe):ang,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
+    else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,ang):ang,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>this.steers(f))) f.face=ang;
     let wx=0, wz=0;
     if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
@@ -236,11 +249,11 @@ export class Sim {
   keep(p, inside) { const { arena, walls }=FLOORS[this.s.map], far=arena-inside;
     if (walls) { for (let n=0;n<2;n++) for (const [x,z] of NORMALS[walls]) { const over=p.x*x+p.z*z-far; if (over>0) { p.x-=over*x; p.z-=over*z; } } return; } // twice, so that a corner settles
     const r=Math.hypot(p.x,p.z); if (r>far) { p.x*=far/r; p.z*=far/r; } }
-  lands(f) { if (f.state!=='attack'||f.landed||f.move==='throw') return false; const m=this.move(f); return f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6 && this.dist()<=m.reach && this.off(f,this.s.f[1-this.s.f.indexOf(f)])<=RULES.hitArc && !this.dodged(f,m); }
+  lands(f) { if (f.state!=='attack'||f.landed||f.move==='throw') return false; const m=this.move(f); return this.touches(f,this.s.f[1-this.s.f.indexOf(f)],m) && !this.dodged(f,m); }
   // A wide sweep gives ahead, when it reaches someone straight in front. Fighters face each other, so that is when it can hit.
   // Notes why a swing hit nobody, for the inspect mode and the fight log. It changes nothing in the fight.
   missed(f, i) { if (f.state!=='attack'||f.landed||f.gap<0||f.move==='throw') return; const m=this.move(f), d=this.dist(), foe=this.s.f[1-i];
-    if (f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6) { f.gap=Math.min(f.gap,d); if (d<=m.reach) f.slip=this.off(f,foe)>RULES.hitArc?'wide':this.dodged(f,m)?foe.state:f.slip; }
+    if (f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6) { f.gap=Math.min(f.gap,d); if (d<=m.reach) f.slip=this.dodged(f,m)?foe.state:f.slip||'wide'; }
     else if (f.t>m.end) { this.emit('miss',i,{ move:f.move, dist:f.gap, reach:m.reach, through:f.slip }); f.gap=-1; } }
   dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit)); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }

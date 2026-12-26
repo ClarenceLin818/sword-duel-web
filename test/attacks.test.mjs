@@ -126,3 +126,6 @@ test('the host\'s picture of a flying or fallen weapon is accepted by the other 
     let bad; for (let i=0;i<900;i++) { now+=1000/60; for (const me of [0,1]) for (const m of wire[me].splice(0)) P[me].receive(JSON.parse(m)); const s=P[1].sim.s; if (!bad&&!s.f[0].armed&&(wait?s.f[0].restAt>0&&s.now>s.f[0].restAt+.2:s.f[0].flyFor>.1)) { bad=true; s.f[1].health=55; }
       P[0].update(1/60,()=>i>200&&i<224?pack({block:1,attack:i>=221}):NEUTRAL); P[1].update(1/60,()=>NEUTRAL); }
     assert.ok(bad,'thrown'); assert.ok(P[1].stats.repairs>=1,'put right'); assert.equal(P[1].sim.s.f[1].health,P[0].sim.s.f[1].health); assert.equal(P[0].sim.s.f[0].armed,false); } });
+
+test('a throw is decided at the click, so letting go of block or pressing it again changes nothing', () => {
+  for (const block of [i=>i<26,i=>i<27,i=>i<26||i>=29]) { const d=run(ready(5),75,i=>pack({block:block(i),attack:i>=25&&i<27})); assert.deepEqual(swings(d),['throw']); assert.ok(find(d,'release')&&find(d,'hit')); } });

@@ -67,10 +67,10 @@ export class View {
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
     this.rings??=[0,1].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
     sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'&&f.move!=='throw'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
-      for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,half) => { r.rotation.y=f.face-half; r.geometry.setDrawRange(0,Math.round(half*64/Math.PI)*6); }; // only as wide as the attack or the guard is
+      for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,lo,hi) => { r.rotation.y=f.face+lo; r.geometry.setDrawRange(0,Math.round((hi-lo)*32/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
-      if (m&&f.t<=m.end) { reach.visible=true; arc(reach,RULES.hitArc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,RULES.hitArc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
-      else if (sim.guarding(f)) { near.visible=true; arc(near,RULES.guardArc); near.scale.setScalar(.8); near.material.color.set(INK.guard); } });
+      if (m&&f.t<=m.end) { reach.visible=true; arc(reach,...m.arc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,...m.arc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
+      else if (sim.guarding(f)) { near.visible=true; arc(near,-RULES.guardArc,RULES.guardArc); near.scale.setScalar(.8); near.material.color.set(INK.guard); } });
   }
   quality(q) { const k={ Low:[1,1024,false,6], Medium:[1.5,2048,true,8], High:[2,4096,true,12] }[q]||[2,4096,true,12]; this.shots=k[3]; this.ratio=k[0]; this.sun.shadow.mapSize.set(k[1],k[1]); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; this.sun.castShadow=k[2]; this.size=''; }
   setMap(i) { if (this.map===i) return; this.map=i; this.arenas[i]??=buildArena(this.data.maps[i],this.ramp); for (const k in this.arenas) { const g=this.arenas[k]; if (+k===i) this.S.add(g); else this.S.remove(g); } this.snap=true; }

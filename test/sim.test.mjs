@@ -95,7 +95,7 @@ test('without the lock, directions follow the camera and the fighter turns to wh
   const d=ready(10), f=d.s.f[0]; run(d,40,look(0,{forward:1})); assert.ok(f.z>2&&Math.abs(f.x+5)<.05); assert.ok(Math.abs(Math.sin(f.face))<.02&&Math.cos(f.face)>0);
   const z=f.z; run(d,40,look(0,{side:1})); assert.ok(f.x<-7,'right of north is west'); assert.ok(f.z-z<.8); run(d,40,NEUTRAL); assert.ok(d.off(f,d.s.f[1])<.01,'faces the enemy again when locked on'); });
 test('an attack goes where the player looks, and misses to the side', () => {
-  for (const [turn,hits] of [[0,true],[.8,true],[1.3,false],[Math.PI,false]]) { const d=ready(1.9); run(d,45,i=>look(Math.PI/2+turn,i<4?{attack:1}:{})); assert.equal(kinds(d).includes('hit'),hits,'turned '+turn); if (turn===1.3) assert.ok(d.events.some(e=>e.kind==='miss'&&e.through==='wide')); } });
+  for (const [turn,hits] of [[0,true],[-.7,true],[.7,false],[-1.4,false],[Math.PI,false]]) { const d=ready(1.44); run(d,45,i=>look(Math.PI/2+turn,i<4?{attack:1}:{})); assert.equal(kinds(d).includes('hit'),hits,'turned '+turn); if (turn===.7) assert.ok(d.events.some(e=>e.kind==='miss'&&e.through==='wide')); } });
 test('a guard covers the front only', () => {
   for (const [turn,safe] of [[0,true],[1.3,true],[1.9,false],[Math.PI,false]]) { const d=ready(1.9); run(d,45,tap,look(-Math.PI/2+turn,{block:1})); assert.equal(kinds(d).includes('hit'),!safe,'turned '+turn); } });
 test('the first attack after a parry finds the enemy wherever the camera looks', () => {
@@ -108,3 +108,9 @@ test('nobody leaves the small arenas, by any move or at any corner', () => {
     for (const [k,o] of [['dash',{}],['roll',{}],['sprint',{}],['attack',{}],['jump',{sprint:1}]]) for (let a=0;a<24;a++) { const yaw=a*Math.PI/12, d=ready(4); d.s.map=map; const f=d.s.f[0]; f.x=Math.sin(yaw)*4.5; f.z=Math.cos(yaw)*4.5; d.s.f[1].x=-f.x; d.s.f[1].z=-f.z;
       for (let i=0;i<110;i++) { d.tick(look(yaw,{map,forward:1,...o,[k]:k==='sprint'||k==='attack'||i<3}),pack({map})); assert.ok(d.open(f.x,f.z)>-1e-6,k); far=Math.max(far,Math.hypot(f.x,f.z)); } }
     assert.ok(Math.abs(far-corner)<.06,map+' reaches '+far); } });
+test('aiming feels as it was measured in Unreal, to within a dozen degrees', () => {
+  const hits=(w,gap,deg)=>{ const d=ready(gap); d.s.f[0].w=w; run(d,60,i=>look(Math.PI/2-deg*Math.PI/180,i<4?{attack:1}:{})); return kinds(d).includes('hit'); };
+  for (const [w,gap,lo,hi] of [['quillblade',1.44,-20,50],['quillblade',2.23,-15,20],['broadwing',1.44,-20,55],['broadwing',2.39,-15,20],['longbill',2.05,-15,15],['longbill',2.83,-15,15]]) { for (const a of [lo+1,0,hi-1]) assert.ok(hits(w,gap,a),`${w} ${gap} ${a}`); for (const a of [lo-12,hi+12]) assert.ok(!hits(w,gap,a),`${w} ${gap} ${a}`); } });
+test('an attack turns to an enemy near the aim and nowhere else, and a throw never does', () => {
+  const faces=(deg,gap,o)=>{ const d=ready(gap), yaw=Math.PI/2+deg*Math.PI/180; run(d,o?45:20,i=>look(yaw,o?o(i):i<4?{attack:1}:{})); return Math.round((d.s.f[0].face-Math.PI/2)*180/Math.PI); };
+  assert.equal(faces(14,6),0); assert.equal(faces(17,6),17); assert.equal(faces(17,1.6),0,'within half a metre of the line'); assert.equal(faces(25,1.6),25); assert.equal(faces(10,5,i=>i<40?{block:1,attack:i>=25&&i<28}:{}),10); });
