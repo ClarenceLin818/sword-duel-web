@@ -64,7 +64,7 @@ async function start() {
     const s=G.sim.s, [a,b]=s.f, mine=e.by===G.me;
     if (e.kind==='swing') sound.play('swing',{ heavy:ARMS[s.f[e.by].w].type==='axe'||e.move==='slash3' }); if (e.kind==='charge') glints.push(s.now+ARMS[s.f[e.by].w].M.thrust.glint-RULES.tapHold);
     if (['dash','roll','jump','land'].includes(e.kind)) sound.play(e.kind);
-    if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine||e.kind==='parry'?1:.6)); }
+    if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
     if (e.kind==='ko') { sound.play('ko'); setTimeout(() => sound.play(e.by===G.me?'won':'lost'),700); } if (e.kind==='go') sound.play('go');
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${['The Saltworks','The Meadow'][s.map]}.`:`Now on ${['The Saltworks','The Meadow'][s.map]}.`); }
     if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }

@@ -10,7 +10,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 The page needs a web server, even locally: `npx serve` or `python -m http.server` in this folder, then open the address it prints.
 
 ## Put it online
-Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`. Raise `VERSION` in `js/net.js` whenever the rules, moves or stats change, so that two different versions can't be matched.
+Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`. Raise `VERSION` in `js/net.js` whenever the rules, moves or stats change, so that two different versions can't be matched. Change the same number after every `?v=` in `index.html`, so that nobody's browser mixes old and new files; a test checks this.
 
 ## How online play works
 - Two browsers connect directly (WebRTC). The free public [PeerJS](https://peerjs.com) service introduces them, and its relay is the fallback when a network blocks direct links. It has no uptime guarantee. To use your own, pass its address to `new Peer` in `js/net.js`.

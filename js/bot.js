@@ -1,6 +1,6 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ARMS, ATTACKS, RULES, SPRINT, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
+import { ARMS, ATTACKS, RULES, RIPOSTE, SPRINT, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = m => m.ahead ?? m.hit;
@@ -17,7 +17,7 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; this.far=null; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
@@ -59,14 +59,14 @@ class Bot {
     if (e.kind==='charge' && this.seen) this.seen.thrustAt=e.t+this.seen.r;
     if (e.by===me && e.kind==='block') this.blocks++;
     if (e.by===me && e.kind==='hit') { this.blocks=0; if (this.string) { this.string=null; this.wait(now); } } // an interrupted attack still costs the pause
-    if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.thought='Parried, so striking back'; } }
+    if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.sure=e.broke?-9:now+RIPOSTE.window-.05; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
     // Nobody can block between landing from a jump and 0.91 s, so a jump can be answered with a slash timed for the landing.
     if (e.kind==='jump' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+.86-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
     // The end of a roll can be blocked in time, so this only keeps up the pressure.
     if (e.kind==='roll' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.readyAt=Math.min(this.readyAt, e.t+Math.max(s.reaction,.35));
-    if (e.kind==='parry' && e.by===foe) { this.string=null; this.wait(now); // no attack, dash, roll or jump for a while, but it can block
-      if (!e.broke) { this.lockedTill=now+RULES.parryLock; this.readyAt=Math.max(this.readyAt,this.lockedTill+.02); } }
+    if (e.kind==='parry' && e.by===foe) { this.string=null; this.wait(now); // locked until the winner's first attack has had time to land
+      if (!e.broke) { this.lockedTill=now+arm(foe).M.slash1.hit+RIPOSTE.window; this.readyAt=Math.max(this.readyAt,this.lockedTill+.02); } }
     if (e.kind==='break' && e.by===foe) this.staggerAt=now+s.reaction;
     if (e.kind==='break' && e.by===me) this.string=null;
   }
@@ -126,7 +126,7 @@ class Bot {
   attack(o, duel, me, foe, now) {
     const s=this.set, d=duel.dist(), M=arm(me).M, down=foe.state==='stagger'&&this.staggerAt!=null&&now>=this.staggerAt;
     if (foe.state!=='stagger') this.staggerAt=null;
-    if (now<this.lockedTill) return; // just parried: only a block or a parry works
+    if (now<this.lockedTill) return; // just parried
     if (this.string) { const g=this.string; // carry out the attack it chose
       if (me.state==='attack') g.begun=true;
       else if (g.begun||now>g.until) { this.string=null; this.wait(now); return; }
@@ -146,6 +146,8 @@ class Bot {
     if (!threatened && !o.block && (down||now>=this.readyAt) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       const next=this.next??=this.pick(false,me);
+      // Right after its own parry the first slash is sure to land from any distance, so it doesn't step in or out first.
+      if (now<this.sure&&!next.thrust) { this.sure=-9; this.next=null; this.string={ ...next, begun:false, until:now+.1 }; this.thought='Striking back'; o.attack=true; return; }
       // Someone running away is followed right up close, and then slashed at the speed it has.
       const chase=s.mode==='full'&&s.sprint&&!s.hold&&s.attackChoice==='any'&&this.chaseReach(me,foe,d,SPRINT.forward)!=null;
       const lead=chase?this.chaseReach(me,foe,d)??0:null; if (chase&&next.thrust) { delete next.thrust; next.slashes=1; }

@@ -91,8 +91,9 @@ const DEFENCE = {
 // Reactions. Times start after the 0.06 s parry freeze for the recoil, and at contact for the rest.
 const off = () => ({ ...hold(0,0), lw:0, l:[-.2,1.05,.34] });
 const REACT = {
-  // block = can block or parry from, act = can attack, dash, roll, jump and walk from.
-  recoilR: { name:'Recoil, sword thrown right', total:.80, block:.40, act:.80, keys:[
+  // block = can block or parry from, act = can attack, dash, roll, jump and walk from. Both are for a winner with the
+  // sword. With other weapons the lock is as long as lockAfterParry says, and the clip is slowed down to fill it.
+  recoilR: { name:'Recoil, sword thrown right', total:.80, block:.80, act:.80, keys:[
     { ...off(), c:[8,0,0] },
     { t:.09, root:-.10, p:[0,-.03,-.10], c:[-16,-30,4], g:[.48,1.30,.10], d:[.62,.70,-.35], e:[.6,-.7,-.3], lw:0, l:[-.45,1.18,.24], fr:[.13,.08,.08], fl:[-.15,0,-.24] },
     { t:.20, root:-.20, p:[0,-.09,-.10], c:[-12,-34,4], g:[.52,1.16,.02], d:[.80,.45,-.40], e:[.4,-.9,-.2], lw:0, l:[-.47,1.05,.18], fr:[.13,0,-.02], fl:[-.17,.07,-.36] },
@@ -100,7 +101,7 @@ const REACT = {
     { t:.52, root:-.25, p:[.01,-.13,-.02], c:[12,-24,0], g:[.47,.90,.25], d:[.66,-.20,.70], e:[.1,-.9,-.2], lw:0, l:[-.32,.88,.32], fr:[.13,0,-.05], fl:[-.15,0,-.45] },
     { t:.67, root:-.25, p:[0,-.10,0], c:[9,-6,0], g:[.22,.93,.41], d:[.24,.18,.95], e:[0,-.95,.18], lw:0, l:[-.10,.96,.36], fr:[.13,0,-.05], fl:[-.15,0,-.45] },
     guard(.80,-.25) ] },
-  recoilL: { name:'Recoil, sword thrown left', total:.80, block:.40, act:.80, keys:[
+  recoilL: { name:'Recoil, sword thrown left', total:.80, block:.80, act:.80, keys:[
     { ...hold(0,0), c:[8,0,0] },
     { t:.09, root:-.10, p:[0,-.03,-.10], c:[-12,16,-4], g:[-.12,1.12,.36], d:[-.74,.62,-.2], e:[-.6,-.7,-.3], lw:1, fr:[.13,.08,.08], fl:[-.15,0,-.24] },
     { t:.20, root:-.20, p:[0,-.09,-.10], c:[-11,40,-4], g:[-.27,1.08,.24], d:[-.86,.40,-.3], e:[-.4,-.9,-.2], lw:1, fr:[.13,0,-.02], fl:[-.17,.07,-.36] },
@@ -216,6 +217,12 @@ const SPRINT = { cycle:.40, planted:.20, speed:7, hips:-.085, lean:27, twist:13,
   sprintForward:[0,7], sprintForwardRight:[4.95,4.95], sprintRight:[6,0], sprintBackRight:[4.243,-4.243],
   sprintBack:[0,-6], sprintBackLeft:[-4.243,-4.243], sprintLeft:[-6,0], sprintForwardLeft:[-4.95,4.95] } };
 const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
+// A parry guarantees a hit. The parried fighter can do nothing until the winner's first attack has had time to land, even
+// if it starts window seconds after the parry freeze. An attack started within the lock also steps up to step metres
+// further than usual, just enough to reach. reach = how far apart two fighters can stand for the first attack to land.
+const RIPOSTE = { window:.40, step:.70, spare:.05, reach:{ quillblade:2.28, talon:2.16, broadwing:2.46, longbill:2.94 } };
+const lockAfterParry = firstHit => firstHit+RIPOSTE.window; // firstHit = the winner's first attack, press to hit, at its own speed
+const riposteStep = (weapon, gap) => Math.min(RIPOSTE.step, Math.max(0, gap-RIPOSTE.reach[weapon]+RIPOSTE.spare));
 const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR' };
 const HIT_SIDE = { slash1:'hitL', slash2:'hitR', slash3:'hitH', thrust:'hitH' };
 const PARRY_SIDE = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
@@ -515,4 +522,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, WEAPONS as MOVE_SETS };

@@ -83,7 +83,7 @@ export class View {
     if (!q) { v.point=false;
       if (f.state==='attack') { q=samplePose(ARMS[f.w].M[f.move].clip,t*ARMS[f.w].speed); id=f.move; }
       else if (f.state==='hit') { q=clip(f.from,t); id=f.from; }
-      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t); }
+      else if (f.state==='recoil') { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[TEAMS[i].toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
