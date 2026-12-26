@@ -74,8 +74,8 @@ const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, combo:0,
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, gap:99, slip:'', sprint:false, asked:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
-  // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw.
-  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1 }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
+  // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
+  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[{...s.f[0]},{...s.f[1]}] });
 
@@ -212,7 +212,7 @@ export class Sim {
   }
   steers(f) { return f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
-  release(f) { f.armed=false; f.thrown=true; f.toss=false; f.slip=''; f.flyFor=0; f.flyA=f.face; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; this.emit('release',this.s.f.indexOf(f)); }
+  release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; this.emit('release',this.s.f.indexOf(f)); }
   // It falls to a spot this far along its path, always where its owner can get to it.
   drops(f, along) {
     const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), c={ x:f.flyX+sn*along, z:f.flyZ+cs*along }, at=flight(f.w,f.flyFor); this.keep(c,THROW.inside);
@@ -221,8 +221,8 @@ export class Sim {
     const s=this.s, f=s.f[i], foe=s.f[1-i]; if (f.flyFor<0||f.restAt>=0) return;
     const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor).along; f.flyFor+=STEP; const now=flight(f.w,f.flyFor), dx=foe.x-f.flyX, dz=foe.z-f.flyZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn;
     if (s.phase==='fight'&&foe.state!=='dead'&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+THROW.body) { const safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&JUMP.launch*foe.air-JUMP.gravity*foe.air*foe.air/2>=now.up+THROW.size;
-      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.slip=over?'jump':foe.state; else { const how=this.resolve(i,'throw'); this.drops(f,along+THROW.rest[how]); return; } }
-    if (now.done||this.open(f.flyX+sn*now.along,f.flyZ+cs*now.along)<=0) { this.emit('miss',i,{ move:'throw', through:f.slip }); this.drops(f,now.along+(now.done?THROW.skid:0)); }
+      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const how=this.resolve(i,'throw'); this.drops(f,along+THROW.rest[how]); return; } }
+    if (now.done||this.open(f.flyX+sn*now.along,f.flyZ+cs*now.along)<=0) { this.emit('miss',i,{ move:'throw', through:f.passed }); this.drops(f,now.along+(now.done?THROW.skid:0)); }
   }
   // Only the owner can pick it up: by walking over it, or in passing with a roll.
   fetch(f) { if (f.armed||f.restAt<0||this.s.now<f.restAt||f.air>=0||this.locked(f)||Math.hypot(f.x-f.restX,f.z-f.restZ)>THROW.pick) return; const rolls=f.state==='roll'; if (!rolls&&f.state!=='free') return;

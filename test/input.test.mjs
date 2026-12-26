@@ -17,3 +17,6 @@ test('pressing the left stick in while pushing it sprints', () => {
   const i=make(), pad=(y,p) => ({ axes:[0,y], buttons:Array.from({ length:12 },(_,n) => ({ pressed:n===10&&p })) }); i.fake=pad(-.6,true); assert.ok(i.read().sprint); i.fake=pad(-.6,false); assert.ok(i.read().sprint); i.fake=pad(0,false); assert.ok(!i.read().sprint);
   const j=make(); j.fake=pad(0,true); assert.ok(!j.read().sprint); });
 test('opening or closing the menu forgets the last tap', () => { const i=make(); i.press('W',0); i.release('W'); i.clear(); i.press('W',100); assert.ok(!i.read().sprint); });
+test('the touch Throw button holds block until a throw is ready, then attacks', () => {
+  const i=make(); let ready=false; i.throw(() => ready); for (let n=0;n<20;n++) { const o=i.read(); assert.ok(o.block&&!o.attack); } ready=true; const o=i.read(); assert.ok(o.block&&o.attack); for (let n=0;n<5;n++) i.read(); const p=i.read(); assert.ok(!p.block&&!p.attack);
+  const j=make(); j.throw(() => false); j.read(); j.press('V'); assert.ok(!j.read().block,'another move calls it off'); const k=make(); k.throw(() => false); for (let n=0;n<95;n++) k.read(); assert.ok(!k.read().block,'gives up'); });

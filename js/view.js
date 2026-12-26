@@ -1,7 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
-import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose } from './moves.js';
-import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH } from './sim.js';
+import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight } from './moves.js';
+import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
@@ -9,6 +9,7 @@ import { Mood } from './crowd.js';
 const TEAMS=['Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
+const TEAM_COLOURS=['#ff6a4d','#35d6cf'], PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
 const linear=(ks,t) => { if (t<=ks[0][0]) return ks[0][1]; for (let i=1;i<ks.length;i++) if (t<=ks[i][0]) return lerp(ks[i-1][1],ks[i][1],(t-ks[i-1][0])/(ks[i][0]-ks[i-1][0])); return ks.at(-1)[1]; };
@@ -43,9 +44,10 @@ export class View {
       const body=[], cols=[], skin=[]; f.c.forEach((c,j) => { const v=f.v.slice(j*9,j*9+9); if (c<0) skin.push(...v); else { body.push(...v); cols.push(pal[c]); } });
       if (body.length) g.add(this.mesh(body,cols,null,paint)); if (skin.length) g.add(this.mesh(skin,null,f.uv,face)); });
     const finger=new T.Mesh(new T.BoxGeometry(...FINGER.size),this.toon({ color:'#'+colours.light },hit)); finger.matrixAutoUpdate=false; finger.matrix.copy(FINGER.m); bones.hand_l.add(finger);
-    const hand=new T.Group(); hand.matrixAutoUpdate=false; up.add(hand); const held={};
-    for (const id of WEAPON_IDS) { const w=W.weapons[id]; held[id]=this.mesh(w.f.flatMap(i => [w.v[i*3],w.v[i*3+1],w.v[i*3+2]]),w.c.map(c => pal[c]),null,steel,1); hand.add(held[id]); }
-    return { root, up, bones, hand, held, finger, hit, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
+    const hand=new T.Group(), loose=new T.Group(), out={}; loose.visible=false; this.S.add(loose); hand.matrixAutoUpdate=false; up.add(hand); const held={};
+    for (const id of WEAPON_IDS) { const w=W.weapons[id]; held[id]=this.mesh(w.f.flatMap(i => [w.v[i*3],w.v[i*3+1],w.v[i*3+2]]),w.c.map(c => pal[c]),null,steel,1); hand.add(held[id]);
+      const o=out[id]=held[id].clone(); o.scale.setScalar(.01); o.position.y=-PIVOT[ARMS[id].type]; loose.add(o); }
+    return { root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   effects() {
     const S=this.S, star=new T.OctahedronGeometry(.05,0), UP=new T.Vector3(0,1,0);
@@ -54,6 +56,9 @@ export class View {
       this.sparks.push({ g, m, t:1 }); }
     this.glint=[0,1].map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13,0),new T.MeshBasicMaterial({ color:'#fff' })); m.visible=false; S.add(m); return m; });
     this.trails=[0,1].map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(8*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
+    const N=64, dot=new Uint8Array(N*N*4); for (let i=0;i<N*N;i++) { const r=Math.hypot(i%N-31.5,(i/N|0)-31.5)/31.5; dot.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4); } const soft=new T.DataTexture(dot,N,N); soft.magFilter=soft.minFilter=T.LinearFilter; soft.needsUpdate=true;
+    const pad=new T.BufferGeometry(); pad.setAttribute('position',new T.Float32BufferAttribute([-1.2,0,1.2,1.2,0,1.2,1.2,0,-1.2,-1.2,0,1.2,1.2,0,-1.2,-1.2,0,-1.2],3)); pad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
+    this.glow=[0,1].map(i => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ color:TEAM_COLOURS[i], map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
   }
   // Rings on the floor for the inspect mode: body size, and how far the current attack reaches.
   marks(sim, at) {
@@ -61,7 +66,7 @@ export class View {
     const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.sin(k*Math.PI/32)*r,0,Math.cos(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
     this.rings??=[0,1].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
-    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
+    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'&&f.move!=='throw'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
       for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,half) => { r.rotation.y=f.face-half; r.geometry.setDrawRange(0,Math.round(half*64/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
       if (m&&f.t<=m.end) { reach.visible=true; arc(reach,RULES.hitArc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,RULES.hitArc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
@@ -76,7 +81,7 @@ export class View {
 
   // ---------- which pose ----------
   pose(sim, i, dt, extra) {
-    const s=sim.s, f=s.f[i], v=this.F[i], type=ARMS[f.w].type, pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
+    const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
     const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), won=s.phase==='end'&&s.winner===i||s.phase==='over'&&s.last===i;
     const foot=Math.floor(v.phase*2);
@@ -86,12 +91,13 @@ export class View {
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; }
+      else if (f.state==='pickup') q=clip('pickup',t);
       else if (f.state==='hit') { q=clip(f.from,t); id=f.from; }
       else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[TEAMS[i].toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
-      else if (f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
+      else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (f.clip==='jolt'&&f.clipT<RULES.jolt&&guard) { q=clip('jolt',f.clipT+extra); id='jolt'; }
       else if (guard&&sp<.05) { q=clip('block',.08); id='guard'; }
       else { const cap=Math.min(1,1.6/(sp||1)); q=W.walkPose(v.phase,v.vr*cap,v.vf*cap,v.relax);
@@ -100,10 +106,10 @@ export class View {
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    if (v.id!==id) { v.from=v.now; v.id=id; v.blend=0; } v.blend+=dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
-    if (v.from&&v.blend<.07&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) q=mix(v.from,q,ease(v.blend/.07)); v.now=q;
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { v.from=v.now; v.id=id; v.blend=0; v.fade=swap?.12:.07; } v.kit=kit; v.blend+=dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) q=mix(v.from,q,ease(v.blend/v.fade)); v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=id==='victory'?'smirk':{ attack:f.move==='thrust'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
+    v.face=id==='victory'?'smirk':{ attack:f.move==='thrust'||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
   }
   // ---------- one frame ----------
@@ -113,10 +119,10 @@ export class View {
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
     s.f.forEach((f,i) => { const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra), B=solve(q,turns);
       const jolt=s.freeze>0&&f.flash<.12?Math.sin(this.time*190)*.014:0; const up=f.air>=0?Math.max(0,f.air+extra):0; v.root.position.set(at[i].x+jolt,Math.max(0,JUMP.launch*up-JUMP.gravity*up*up/2),at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=id===f.w; v.finger.visible=v.point;
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; const c=FACE[v.face]; v.tex.offset.set(.25*(c%4),-.25*(c>>2));
-      this.trail(sim,i,extra); });
+      this.trail(sim,i,extra); this.toss(s,i,extra); });
     this.marks(sim,at);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/.3; const u=Math.min(1,k.t), z=(k.big?1:.55)*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar((k.big?.7:.3)*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
@@ -153,12 +159,31 @@ export class View {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra;
     const g=m&&m.glint&&t>m.glint&&t<m.glint+.16; gl.visible=!!g;
     if (g) { const k=Math.sin((t-m.glint)/.16*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
-    tr.visible=!!m&&!f.stopped&&t>m.hit-.06&&t<m.end+.05; if (!tr.visible) return;
+    tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-.06&&t<m.end+.05; if (!tr.visible) return;
     const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), t0=Math.max(m.hit-.06,t1-.075); let n=0, last=null;
     const root=x => samplePose(m.clip,x*m.speed), now=root(t), z0=now.root||0;
     for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=(q.root||0)-z0; q.fr[2]-=q.root||0; q.fl[2]-=q.root||0; if (q.go) q.go=[0,q.go[1]-now.go[1],0]; const e=this.edge(f.w,q).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
       if (last) { const u=last[0].clone().lerp(last[1],.75*(1-(j-1)/N)), w=e[0].clone().lerp(e[1],.75*(1-j/N)); for (const x of [u,last[1],e[1],u,e[1],w]) { p[n++]=x.x; p[n++]=x.y; p[n++]=x.z; } } last=e; }
     tr.geometry.attributes.position.needsUpdate=true;
+  }
+  // ---------- a weapon out of the hand ----------
+  // Where it is at the moment of the throw, seen from the thrower: so that it leaves the hand without a jump. tilt 0 points it forwards, 90 straight down.
+  grip(w) {
+    if ((this.grips??={})[w]) return this.grips[w]; const a=ARMS[w], q=samplePose(a.M.throw.clip,THROW.release), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0;
+    const B=solve(q).w, at=y => { const p=new T.Vector3(0,y,0).applyMatrix4(B).multiplyScalar(.01); return new T.Vector3(p.x,p.z,-p.y); }, p=at(PIVOT[a.type]*100), d=at(100).sub(at(0));
+    return this.grips[w]={ p, tilt:Math.atan2(-d.y,d.z) };
+  }
+  toss(s, i, extra) {
+    const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
+    for (const id in v.out) v.out[id].visible=id===f.w;
+    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=flight(f.w,t), e=Math.min(1,t/.08), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
+    let tilt=(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e), roll=-Math.PI/2;
+    if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.up,e),f.flyZ+cs*far-sn*side); }
+    else { // it bounces off what it hit, or slides on, and ends up flat on the floor
+      const u=clamp((now-f.restAt+THROW.fall)/THROW.fall,0,1), struck=f.fallY>.2, end=(Math.round(tilt/Math.PI+(struck?.8:0)))*Math.PI, hop=struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0;
+      o.position.set(lerp(f.fallX,f.restX,u),lerp(f.fallY,THROW.rest.lie,struck?u*u:u)+hop,lerp(f.fallZ,f.restZ,u)); tilt=lerp(tilt,end,struck?u:ease(u)); roll*=1-ease(u);
+      if (u>=1) { glow.visible=true; glow.position.set(f.restX,.025+i*.004,f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
+    o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=roll; // the edge leads while it spins, and it comes to lie flat
   }
   camera(sim, at, me, dt) {
     const s=sim.s, cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
@@ -175,6 +200,8 @@ export class View {
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
   above(i) { return this.onScreen(this.F[i].head.clone(),.62); }
+  // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
+  lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,0,f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
   spot(i) { return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
   // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
   ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=0; return this.onScreen(p,1.1); }

@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought, FLOORS, MAP_IDS } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought, FLOORS, MAP_IDS, THROW } from './sim.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
 import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
@@ -23,7 +23,7 @@ async function start() {
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
-  const G={ S, sound:sound.play, mode:'title', me:0, sim:null, session:null, net:null, foeName:'', hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0,
+  const G={ S, sound:sound.play, mode:'title', me:0, sim:null, session:null, net:null, foeName:'', hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
@@ -33,7 +33,7 @@ async function start() {
     front() { input.yaw=G.me?-Math.PI/2:Math.PI/2; input.pitch=LEVEL; }, // looking straight at the other fighter's starting place
     practice() { G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
     justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
-    restart(text) { G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
+    restart(text) { G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
     host() { G.problem=''; G.hosting=true; G.link=''; ui.draw(0); connect().host(newCode()); },
@@ -68,10 +68,16 @@ async function start() {
     const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move||'thrust', name, o }); };
-    if (e.kind==='swing') { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1-e.since,{ pitch:pitch(e.by,e.move) }); }
+    const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
+    if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
     if (e.kind==='charge') { const w=m(e.by,'thrust'); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,'thrust') }); }
+    // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
+    if (e.kind==='release') { sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); }
+    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+THROW.fall, by:e.kind==='miss'?e.by:1-e.by, drop:true, name:'block', o:{ pitch:.7, loud:.4 } });
+    if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
-    if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
+    // A thrown weapon sparks where it struck, not halfway to the thrower.
+    if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); if (thrown||G.sim.dist()>3) { const by=s.f[1-e.by], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
     if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); const crowded=!!FLOORS[s.map].walls; setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
     view.mood.cheer({ go:CHEER.start, hit:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
     const loudly={ go:[2,{ loud:.6, after:0 }], hit:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
@@ -79,12 +85,14 @@ async function start() {
     if (e.kind==='round') { G.front(); if (!s.wins[0]&&!s.wins[1]) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
   };
   let cues=[], beat=0;
-  const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); } return pack({ ...i, weapon:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
+  const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
+    // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
+    if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; return pack({ ...i, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
   const advance=dt => {
     if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; if (G.session.waiting>9000) G.net?.drop(); if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); bot.logAt=0; }
-    const s=G.sim.s; sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; if (s.f[c.by].move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
+    const s=G.sim.s; sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) input.turn(dt,S.stick,tilt()); hold(); advance(dt); return dt; };
   let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; sound.music(G.mode==='title'?'title':'duel'); const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
@@ -116,7 +124,7 @@ async function start() {
   addEventListener('mouseup',e => input.release(MOUSE[e.button])); stage.addEventListener('contextmenu',e => { if (!e.target.closest('input,.link')) e.preventDefault(); });
   addEventListener('blur',() => { input.clear(); if (G.mode==='ai'&&!ui.open) ui.show(); }); document.addEventListener('visibilitychange',() => { input.clear(); if (document.hidden&&G.mode==='ai'&&!ui.open) ui.show(); });
   addEventListener('pagehide',() => G.net?.send({ t:'bye' })); addEventListener('hashchange',() => { const c=codeIn(location.hash); if (c&&G.mode==='title') { room=c; G.problem=''; ui.root('join'); } });
-  for (const b of document.querySelectorAll('#pads button')) { const n='touch '+b.dataset.a; b.onpointerdown=e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); input.press(n); }; b.onpointerup=b.onpointercancel=() => { b.classList.remove('on'); input.release(n); }; }
+  for (const b of document.querySelectorAll('#pads button')) { const n='touch '+b.dataset.a; b.onpointerdown=e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (b.dataset.a!=='Throw') return input.press(n); if (G.sim.s.f[G.me].armed) input.throw(() => G.sim.throws(G.sim.s.f[G.me])); else ui.pulse(); }; b.onpointerup=b.onpointercancel=() => { b.classList.remove('on'); input.release(n); }; }
   const st=$('#stick'), knob=st.firstElementChild, drag=e => { const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n; input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
   st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); }; st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };
 

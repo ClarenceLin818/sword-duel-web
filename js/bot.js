@@ -4,6 +4,8 @@ import { ARMS, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = m => m.ahead ?? m.hit;
+// The thrown weapon is still in the air. flyFor keeps its last value while the weapon lies on the floor.
+const flying = f => f.flyFor>=0 && f.restAt<0;
 const PRESETS = {
   easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false, moving:0,   throws:0 },
   normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05, sprint:true, moving:.50, throws:.25 },
@@ -19,12 +21,13 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=0; this.toss=null; this.chance=false; this.mercy=0; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=0; this.toss=null; this.chance=false; this.mercy=0; this.last=null; this.going={ vx:0, vz:0 }; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
     const s=this.set, foe=duel.s.f[0], now=duel.s.now, o=this.out={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0 };
     if (duel.s.phase!=='fight') return o;
+    this.watch(foe, now);
     for (; this.logAt<duel.events.length; this.logAt++) this.notice(duel.events[this.logAt], me, foe, now);
     if (s.mode==='idle') { this.thought='Standing still'; return o; }
     if (s.mode==='block') { this.thought='Holding block'; o.block=true; return o; }
@@ -43,10 +46,15 @@ class Bot {
     if (d>edge+.5||(chase&&d>edge-1)) this.far??=now+s.reaction; else if (d<=edge&&!chase) this.far=null;
     if (this.far!=null&&now>=this.far) { o.sprint=true; o.forward=1; this.thought='Sprinting in'; }
   }
+  // How fast the opponent really moves. Someone running into a wall still has their running speed, but gets nowhere.
+  watch(foe, now) {
+    const L=this.last, dt=L?now-L.now:0; if (L&&dt<=0) return;
+    const x=L?(foe.x-L.x)/dt:0, z=L?(foe.z-L.z)/dt:0; this.last={ x:foe.x, z:foe.z, now }; this.going=L&&Math.hypot(x,z)<.7*Math.hypot(foe.vx,foe.vz) ? { vx:x, vz:z } : { vx:foe.vx, vz:foe.vz };
+  }
   // How close it must be for a slash to land on someone running away, or null if they are not, or can't be caught that way.
   // The speed it has when it swings carries it on for a moment. The fighters can't get closer than two radii.
   chaseReach(me, foe, d, speed) {
-    const m=arm(me).M.slash1, along=f=>((foe.x-me.x)*f.vx+(foe.z-me.z)*f.vz)/(d||1), away=along(foe), mine=speed??Math.max(0,along(me));
+    const m=arm(me).M.slash1, along=f=>((foe.x-me.x)*f.vx+(foe.z-me.z)*f.vz)/(d||1), away=along(this.going), mine=speed??Math.max(0,along(me));
     const reach=m.travel-.15+mine*mine/(2*RULES.accel)-away*m.hit;
     return away>2&&reach>=2*RULES.radius ? reach : null;
   }
@@ -82,7 +90,7 @@ class Bot {
   arrival(duel, me, foe, now, w) {
     const T=THROW[foe.w], d=duel.dist(), touch=THROW.size+THROW.body, close=-((foe.x-me.x)*(foe.vx-me.vx)+(foe.z-me.z)*(foe.vz-me.vz))/(d||1);
     const own=((foe.x-me.x)*me.vx+(foe.z-me.z)*me.vz)/(d||1); // how fast this fighter walks into it
-    if (foe.flyFor>=0) return now+Math.max(0,Math.hypot(me.x-foe.flyX,me.z-foe.flyZ)-THROW.ahead-T.speed*foe.flyFor-touch)/(T.speed+own);
+    if (flying(foe)) return now+Math.max(0,Math.hypot(me.x-foe.flyX,me.z-foe.flyZ)-THROW.ahead-T.speed*foe.flyFor-touch)/(T.speed+own);
     const wait=Math.max(0,w.start+THROW.release-now); return now+wait+Math.max(0,d-close*wait-THROW.ahead-touch)/(T.speed+own);
   }
   // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
@@ -105,7 +113,7 @@ class Bot {
   }
   defend(o, duel, me, foe, now) {
     const s=this.set, w=this.seen;
-    const w0=this.seen, thrown=w0?.move==='throw', far=thrown&&foe.flyFor>=0;
+    const w0=this.seen, thrown=w0?.move==='throw', far=thrown&&flying(foe);
     const swinging=far || (foe.state==='attack' && foe.t<arm(foe).M[foe.move].end+.05);
     if (!w || !swinging) { if (w && (w.roll||w.dodge)) this.seen=null; return; }
     const lands=move=>move==='throw'?this.arrival(duel,me,foe,now,w):w.start+contact(arm(foe).M[move]);
@@ -137,7 +145,7 @@ class Bot {
   }
   // Easy lets you fetch your weapon, for up to 4 s. Hard attacks at once.
   sparing(foe, now) {
-    if (foe.armed||foe.flyFor>=0) { this.mercy=0; return false; }
+    if (foe.armed||flying(foe)) { this.mercy=0; return false; }
     if (!this.mercy) { this.mercy=now; if (this.set.counter>=.9) this.readyAt=Math.min(this.readyAt,now+this.set.reaction); }
     if (this.set.counter>0||now-this.mercy>4) return false; this.thought='Letting you fetch your weapon'; return true;
   }
@@ -196,7 +204,7 @@ class Bot {
       if (now<j.from||d>M.slash1.travel-.05) { if (!s.hold&&d>M.slash1.near+.5) o.forward=1; return; }
       this.landing=null; this.string={ slashes:s.combo, begun:false, until:now+.1 }; o.attack=true; this.thought='Catching your landing'; return; } }
     // Someone in the air can come down on its swing, so it waits for the landing once it has seen that they do that.
-    const above=foe.state==='jump'&&this.jumps>0&&foe.t>=s.reaction, threatened=s.mode==='full'&&(above||foe.flyFor>=0||(this.seen&&now>=this.seen.at&&foe.state==='attack'));
+    const above=foe.state==='jump'&&this.jumps>0&&foe.t>=s.reaction, threatened=s.mode==='full'&&(above||flying(foe)||(this.seen&&now>=this.seen.at&&foe.state==='attack'));
     if (!threatened && !o.block && (down||now>=this.readyAt) && !this.sparing(foe,now) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       const next=this.next??=this.pick(false,me);
@@ -206,7 +214,7 @@ class Bot {
       if (s.mode==='full'&&s.sprint&&!s.hold&&s.attackChoice==='any'&&s.moving>0&&!down) {
         next.moving??=this.rnd()<s.moving?(this.rnd()<.7?'sprint':'jump'):'';
         // A slow weapon can only catch someone running away with the sprint attack.
-        const flee=((foe.x-me.x)*foe.vx+(foe.z-me.z)*foe.vz)/(d||1), S=M.sprintAttack;
+        const flee=((foe.x-me.x)*this.going.vx+(foe.z-me.z)*this.going.vz)/(d||1), S=M.sprintAttack;
         next.run=flee>2&&this.chaseReach(me,foe,d,SPRINT.forward)==null&&S.travel-.2-flee*S.hit>=2*RULES.radius; if (next.run) next.moving='sprint';
         const speed=((foe.x-me.x)*me.vx+(foe.z-me.z)*me.vz)/(d||1), m=M[next.moving+'Attack']; if (next.run) { o.forward=1; next.thrust=false; next.slashes??=1; }
         if (m&&speed>SPECIAL.sprintSpeed) { const gain=next.moving==='sprint'?m.travel-m.reach:speed*(m.hit-.10), land=d-gain+Math.max(0,flee)*m.hit; // the gap when it hits
@@ -218,7 +226,8 @@ class Bot {
       const lead=chase?this.chaseReach(me,foe,d)??0:null; if (chase&&next.thrust) { delete next.thrust; next.slashes=1; }
       // The thrust is slow, so it starts from beyond the reach of a slash, and up to 0.37 m inside its own full travel.
       if (next.thrust&&s.attackChoice==='any'&&d<arm(me).M.thrust.reach+.28&&!s.hold) { o.forward=-.4; if (now>(next.giveUp??=now+1)) this.next=null; return; }
-      if (!chase && arm(me).M.slash1.near>1 && d<arm(me).M.slash1.near+.45) { o.forward=-1; return; } // a spear steps back when crowded
+      // A spear steps back when crowded. Someone who keeps running after it is hit with the shaft instead.
+      if (chase||M.slash1.near<=1||d>=M.slash1.near+.45) next.crowded=null; else if (now-(next.crowded??=now)<.6) { o.forward=-1; return; }
       if (d<=(lead??next.reach)) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
         this.thought=next.thrust?'Charging a thrust':`Attacking, ${next.slashes} slash${next.slashes>1?'es':''}`; o.attack=true; return; }
       // Too far to walk in quickly: a dash ends inside its reach, but not on top of the opponent.

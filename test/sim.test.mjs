@@ -22,7 +22,7 @@ test('posture does not recover while block is held, and does after letting go', 
   const d=ready(6); d.s.f[1].posture=50; run(d,180,NEUTRAL,pack({block:1})); assert.equal(d.s.f[1].posture,50); run(d,180); assert.ok(d.s.f[1].posture<50); });
 test('a posture break staggers and costs no health', () => {
   const d=ready(1.9); d.s.f[1].posture=95; run(d,40,tap,pack({block:1})); assert.ok(kinds(d).includes('break')); assert.equal(d.s.f[1].state,'stagger'); assert.equal(d.s.f[1].health,100); assert.equal(d.s.phase,'fight'); });
-test('inside a spear\'s point the shaft does half', () => { const d=ready(1.3); d.s.f[0].w='longbill'; d.s.f[0].x=-.5; d.s.f[1].x=.5; run(d,35,tap); assert.equal(d.s.f[1].health,94); });
+test('inside a spear\'s point the shaft does half', () => { const d=ready(1.3); d.s.f[0].w='longbill'; d.s.f[0].x=-.5; d.s.f[1].x=.5; run(d,35,tap); assert.equal(d.s.f[1].health,100-Math.round(ARMS.longbill.M.slash1.damage/2)); });
 test('first to three wins, then a rematch needs both', () => {
   const d=ready(1.9); for (let r=0;r<3;r++) { while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-.95; d.s.f[1].x=.95; d.s.f[1].health=1; run(d,40,tap); while (d.s.phase==='end') d.tick(NEUTRAL,NEUTRAL); }
   assert.equal(d.s.phase,'over'); assert.deepEqual(d.s.wins,[3,0]); run(d,10,pack({rematch:1})); assert.equal(d.s.phase,'over'); run(d,1,NEUTRAL,pack({rematch:1})); assert.equal(d.s.phase,'count'); assert.deepEqual(d.s.wins,[0,0]); });
@@ -76,8 +76,8 @@ test('an attack pressed during the parry pause is kept, and a held charged attac
 test('the hit after a parry gives back the block but not the attack', () => {
   const d=parried(), t0=d.s.now, f=d.s.f[0]; let guard, swing; for (let i=0;i<90;i++) { d.tick(swing==null&&guard!=null?(i%2?pack({attack:1}):NEUTRAL):pack({block:1}),i<4?pack({attack:1}):NEUTRAL); if (guard==null&&d.guarding(f)) guard=d.s.now-t0; if (swing==null&&f.state==='attack') swing=d.s.now-t0; }
   assert.ok(guard<.66,'guard '+guard); assert.ok(swing>=.79,'swing '+swing); });
-test('a charged attack reaches half a metre further, and never shoves someone standing still', () => {
-  for (const [w,far] of [['quillblade',3.43],['broadwing',3.53],['longbill',4.15]]) for (const [gap,hits] of [[far-.2,true],[far+.2,false],[1,true]]) { const d=ready(gap); d.s.f[0].w=w; const x=d.s.f[1].x; let at; for (let i=0;i<130&&at==null;i++) { d.tick(i<30?pack({attack:1}):NEUTRAL,NEUTRAL); if (kinds(d).includes('hit')) at=d.s.f[1].x; } assert.equal(at!=null,hits,w+' '+gap); if (hits) assert.ok(Math.abs(at-x)<1e-9,w+' shoved'); } });
+test('a charged attack reaches as far as its leap, and never shoves someone standing still', () => {
+  for (const [w,far] of WEAPON_IDS.map(w=>[w,ARMS[w].M.thrust.travel-.05])) for (const [gap,hits] of [[far-.2,true],[far+.2,false],[1,true]]) { const d=ready(gap); d.s.f[0].w=w; const x=d.s.f[1].x; let at; for (let i=0;i<130&&at==null;i++) { d.tick(i<30?pack({attack:1}):NEUTRAL,NEUTRAL); if (kinds(d).includes('hit')) at=d.s.f[1].x; } assert.equal(at!=null,hits,w+' '+gap); if (hits) assert.ok(Math.abs(at-x)<1e-9,w+' shoved'); } });
 test('being hit does not end the wait after a parry, landing a parry does', () => {
   const d=ready(1.9), [a,b]=d.s.f; a.state='recoil'; a.from='parryL'; a.lockUntil=d.s.now+.8; const t0=d.s.now; b.state='attack'; b.move='slash1'; b.t=.2; let at; for (let i=0;i<120&&at==null;i++) { d.tick(i%2?pack({attack:1}):NEUTRAL,NEUTRAL); if (a.state==='attack') at=d.s.now-t0; } assert.ok(kinds(d).includes('hit')); assert.ok(at>=.79,'attacked at '+at);
   const e=ready(1.9), [p,q]=e.s.f; p.state='recoil'; p.from='parryL'; p.t=.42; p.lockUntil=e.s.now+.38; p.state='free'; q.state='attack'; q.move='slash1'; q.t=.35; e.tick(pack({block:1}),NEUTRAL); run(e,9,pack({block:1})); assert.ok(e.events.some(x=>x.kind==='parry'&&x.by===0)); assert.ok(e.free(p)); });

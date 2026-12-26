@@ -21,7 +21,7 @@ export function replay(log, each) {
   return sim;
 }
 
-const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', thrust:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack' }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
+const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', thrust:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack', throw:'the throw', punchR:'a punch', punchL:'a punch' }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
 const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'Your':n+'’s', verb=(n,v) => n==='You'?v:v==='miss'?'misses':v==='parry'?'parries':v==='dash'?'dashes':v+'s';
 export const attackName=k => NAMES[k];
 // One event in words, or '' for those not worth a line. who(i) names a fighter.
@@ -32,7 +32,8 @@ export function describe(e, who) {
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;
-    case 'miss': return e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
+    case 'release': return `${D} ${verb(D,'throw')} ${D==='You'?'your':'their'} weapon.`; case 'pickup': return `${D} ${verb(D,'pick')} up ${D==='You'?'your':'their'} weapon.`;
+    case 'miss': return e.move==='throw'&&!e.through?`${D} ${verb(D,'miss')} with the throw.`:e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
     case 'dash': case 'roll': case 'sprint': return `${D} ${verb(D,e.kind)} ${TO[e.way]}.`; case 'jump': return `${D} ${verb(D,'jump')}.`;
     case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'map': return 'The map changes.';
     default: return ''; }

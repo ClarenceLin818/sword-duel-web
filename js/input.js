@@ -12,14 +12,16 @@ class Flick {
 }
 export const LEVEL=-14*Math.PI/180; // the camera's usual tilt
 export class Input {
-  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.rest(); }
-  rest() { this.last=null; this.dart=''; this.anew=false; this.darting=false; this.pads.on=this.thumb.on=false; }
+  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.toss=null; this.rest(); }
+  rest() { this.last=null; this.toss=null; this.dart=''; this.anew=false; this.darting=false; this.pads.on=this.thumb.on=false; }
   // The names on the keyboard for an action: the player's own key, and the spare ones not bound to something else.
   names(a) { const K=this.keys(), used=new Set(Object.values(K).map(k => k[0])); return [K[a][0],...Object.keys(ALSO).filter(n => ALSO[n]===a&&!used.has(n))]; }
   press(name, now=performance.now()) {
     if (!this.down.has(name)) { const l=this.last, steers=STEER.some(a => this.names(a).includes(name)); if (steers&&l?.name===name&&now-l.at<=TWICE) { this.dart=name; this.anew=true; this.last=null; } else this.last=steers?{ name, at:now }:null; }
     this.down.add(name); this.tapped.add(name); }
   tilt(x, y, now=performance.now()) { this.stick.x=x; this.stick.y=y; if (this.thumb.move(x,y,now)) this.anew=true; } // the stick on a touch screen
+  // The touch screen's Throw button: holds block until ready() says that attack would throw, then presses attack. Gives up after 1.5 s.
+  throw(ready) { this.toss??={ ready, for:0, go:0 }; }
   release(name) { this.down.delete(name); if (this.dart===name) this.dart=''; }
   clear() { this.rest(); this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
   pad() { try { return [...navigator.getGamepads()].find(g => g&&g.connected); } catch { return null; } }
@@ -39,6 +41,7 @@ export class Input {
     // A new double tap has to be seen as a new press, so if the last one never seemed to end there is one tick without it.
     o.sprint=!!(this.dart||this.pads.on||this.thumb.on)&&!(this.anew&&this.darting); this.darting=o.sprint; this.anew=false;
     const lock=on('Lock'); if (lock&&!this.wasLock) { this.locked=!this.locked; this.used=true; } this.wasLock=lock; Object.assign(o,this.still());
+    const T=this.toss; if (T) { if (o.attack||o.dash||o.roll||o.jump||++T.for>90||T.go>3) this.toss=null; else { o.block=true; if (T.go||T.ready()) o.attack=++T.go>0; } }
     this.tapped.clear(); return o;
   }
 }

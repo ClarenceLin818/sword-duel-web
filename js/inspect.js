@@ -1,5 +1,5 @@
 // The inspect mode's panel: what each fighter is doing, which windows are open, why hits landed or missed, and the online delay.
-import { ARMS, MOBILE, RULES, TICK } from './sim.js';
+import { ARMS, MOBILE, PICKUP, RULES, TICK } from './sim.js';
 import { INK } from './view.js';
 import { describe, attackName } from './log.js';
 const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
@@ -7,14 +7,15 @@ const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
 // What a fighter is doing, as a bar: how long it lasts, where it is now, and the stretches that matter.
 export function doing(sim, f) {
   const s=sim.s, held=s.now-f.blockAt;
-  if (f.state==='attack') { const m=ARMS[f.w].M[f.move], hit=m.ahead??m.hit, n=attackName(f.move).replace('the ',''); return { name:n[0].toUpperCase()+n.slice(1), t:f.t, total:m.total, parts:[[0,hit,INK.wind],[hit,m.end,INK.hit],[m.guard,m.total,INK.guard]] }; }
+  if (f.state==='attack') { const m=ARMS[f.w].M[f.move], hit=m.ahead??m.hit, n=attackName(f.move).replace(/^(the|a) /,''), empty=f.move==='throw'||m.punch; return { name:n[0].toUpperCase()+n.slice(1), t:f.t, total:m.total, parts:[[0,hit,INK.wind],[hit,m.end,INK.hit],...(empty?[]:[[m.guard,m.total,INK.guard]])] }; } // nobody can block without a weapon
   if (MOBILE[f.state]) { const m=MOBILE[f.state]; return { name:{ dash:'Dash', roll:'Roll', jump:'Jump' }[f.state], t:f.t, total:m.total, parts:[...(m.safe?[[...m.safe,INK.safe]]:[]),[m.block,m.total,INK.guard]] }; }
+  if (f.state==='pickup') return { name:'Picking up the weapon', t:f.t, total:PICKUP.total, parts:[[PICKUP.block,PICKUP.total,INK.guard]] };
   if (f.state==='hit') return { name:'Hit', t:f.t, total:f.hitFor, parts:[[f.hitGuard,f.hitFor,INK.guard]] };
   if (f.state==='recoil') return { name:'Thrown back by a parry', t:f.t, total:f.lockFor, parts:[] };
   if (f.state==='stagger') return { name:'Staggered', t:f.t, total:RULES.stagger, parts:[] };
   if (f.state==='dead') return { name:'Down', t:0, total:1, parts:[] };
   if (sim.guarding(f)) { const w=Math.max(0,f.window), total=.6; return { name:held<=w?'Block, can parry':'Block', t:Math.min(held,total), total, parts:[[0,w,INK.parry],[w,total,INK.guard]] }; }
-  return { name:f.sprint?'Sprint':'Free', t:0, total:1, parts:[] };
+  return { name:f.sprint?'Sprint':f.armed?'Free':'Unarmed', t:0, total:1, parts:[] };
 }
 export class Inspector {
   constructor(ui) {
@@ -36,9 +37,9 @@ export class Inspector {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;
     const sim=G.sim, s=sim.s, ai=G.mode==='ai', d=sim.dist(); ui.put('ictl',ai+'/'+G.held+'/'+G.speed,() => { this.ctl[0].parentElement.hidden=!ai; this.ctl[0].textContent=G.held?'Resume':'Pause'; this.ctl[0].classList.toggle('on',G.held); this.ctl[2].textContent=`Speed ${G.speed*100}%`; });
     [G.me,1-G.me].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
-      ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(x.name==='Free'||x.name==='Sprint'||x.name==='Down'?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
+      ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(['Free','Unarmed','Sprint','Down'].includes(x.name)?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
       ui.put('ib'+k,x.name+f.w+x.parts.map(p => p[1]).join(),() => { q('.line div').innerHTML=x.parts.map(([a,b,c]) => `<i style="left:${pc(a)};width:${pc(b-a)};background:${c}"></i>`).join(''); }); q('.line u').style.left=pc(Math.min(x.t,x.total));
-      const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${RULES.posture}`+(m?`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
+      const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${RULES.posture}`+(m?f.move==='throw'?`, flies ${m.travel} m`:`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
     const S=G.session, st=S?.stats; ui.put('inet',`${d.toFixed(2)} m apart`+(ai||!S?'':`. Ping ${Math.round(S.rtt)} ms, your buttons act after ${Math.round(S.delay*TICK*1000)} ms. Corrected for late buttons ${st.rollbacks} times, by up to ${Math.round(st.deepest*TICK*1000)} ms.`),t => { this.net.textContent=t; });
     if (this.fresh) { this.fresh=false; this.list.replaceChildren(...this.lines.map(([t,x]) => { const li=document.createElement('li'), b=document.createElement('b'); b.textContent=t; li.append(b,x); return li; })); }
   }
