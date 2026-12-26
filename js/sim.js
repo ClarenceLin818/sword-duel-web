@@ -9,7 +9,7 @@ export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
 export const RULES = {
   health:100, posture:100, recoverDelay:1.5, recover:10, recoverHurt:4, hurtBelow:25,
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
-  hitPause:.10, parryPause:.06, recoil:.40, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
+  hitPause:.10, parryPause:.06, recoil:REACT.recoilR.total, recoilGuard:REACT.recoilR.block, parryLock:REACT.recoilR.act, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json; wait between one dash or roll and the next
   run:5, walk:1.3, accel:24, radius:.42, arena:12.0, spawn:5,
   count:2.4, roundEnd:3.6, wins:3,
@@ -52,7 +52,7 @@ export const held = n => n;
 const fighter = (i, w) => ({ w, x:i?RULES.spawn:-RULES.spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, combo:0,
-  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, air:-1, gap:99, slip:'' }); // keys: dash, roll and jump buttons now down; air: seconds since leaving the ground, or -1; gap and slip: how close this swing came and what it passed through
+  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, air:-1, gap:99, slip:'' }); // keys: dash, roll and jump buttons now down; air: seconds since leaving the ground, or -1; gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[{...s.f[0]},{...s.f[1]}] });
 
@@ -66,10 +66,14 @@ export class Sim {
 
   dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
   move(f) { return ARMS[f.w].M[f.move]; }
-  free(f) { return f.air<0 && (f.state==='free' || (f.state==='attack' && f.t>=this.move(f).guard) || (f.state==='hit' && f.t>=f.hitGuard) || (!!MOBILE[f.state] && f.t>=MOBILE[f.state].block)); }
+  // Someone who was parried can block and parry again after a short recoil, but can't attack, dodge or walk until the lock is
+  // over. Being hit doesn't end it early, landing a parry does.
+  locked(f) { return this.s.now<f.lockUntil-1e-6; }
+  free(f) { return this.ready(f) && !this.locked(f); }
+  ready(f) { return f.air<0 && (f.state==='free' || (f.state==='attack' && f.t>=this.move(f).guard) || (f.state==='hit' && f.t>=f.hitGuard) || (!!MOBILE[f.state] && f.t>=MOBILE[f.state].block)); }
   // Can this dash, roll or jump start now? Not during a parry; dash and roll share a wait.
   canMove(f, k) { return this.free(f) && !(f.clip.startsWith('parry') && f.clipT<RULES.parryMove) && (k==='jump' || this.s.now>=f.coolAt); }
-  guarding(f) { return this.free(f) && (f.block || this.s.now<f.guardUntil); }
+  guarding(f) { return (this.ready(f) || (f.state==='recoil' && f.t>=RULES.recoilGuard)) && (f.block || this.s.now<f.guardUntil); }
 
   // a and b are packed inputs. think, if given, is the AI: it is asked before every half tick and plays fighter 1.
   tick(a, b, think) {
@@ -134,7 +138,7 @@ export class Sim {
       f.posture=Math.max(0, f.posture-(f.health<RULES.hurtBelow?RULES.recoverHurt:RULES.recover)*STEP);
     // Fighters always face each other unless locked in an attack, a stagger or defeat. A dash or roll can go past the other
     // fighter, so it keeps its facing until it can block again and then turns.
-    const past=f.state==='dash'||f.state==='roll', free=f.air<0&&!MOBILE[f.state]&&(f.state==='free'||(this.free(f)&&f.state!=='attack'));
+    const past=f.state==='dash'||f.state==='roll', free=f.air<0&&!this.locked(f)&&!MOBILE[f.state]&&(f.state==='free'||(this.free(f)&&f.state!=='attack'));
     if (past) { if (f.t>=MOBILE[f.state].block) { const d=Math.atan2(Math.sin(ang-f.face),Math.cos(ang-f.face)), most=24*STEP; f.face+=Math.max(-most,Math.min(most,d)); } }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>.3)) f.face=ang;
     let wx=0, wz=0;
@@ -148,8 +152,8 @@ export class Sim {
   }
   push(f, a, d) { f.x+=Math.sin(a)*d; f.z+=Math.cos(a)*d; }
   separate() { const [a,b]=this.s.f, d=this.dist()||.001, over=2*RULES.radius-d;
-    if (over>0 && a.state!=='dead' && b.state!=='dead') { const ux=(b.x-a.x)/d, uz=(b.z-a.z)/d; // Someone dashing, rolling or jumping is stopped by the other fighter and doesn't shove them.
-      const ma=!!MOBILE[a.state], mb=!!MOBILE[b.state], ka=ma===mb?.5:ma?1:0, kb=1-ka; a.x-=ux*over*ka; a.z-=uz*over*ka; b.x+=ux*over*kb; b.z+=uz*over*kb; }
+    if (over>0 && a.state!=='dead' && b.state!=='dead') { const ux=(b.x-a.x)/d, uz=(b.z-a.z)/d; // Someone dashing, rolling, jumping or lunging is stopped by the other fighter and doesn't shove them.
+      const mover=f => !!MOBILE[f.state]||f.state==='attack', ma=mover(a), mb=mover(b), ka=ma===mb?.5:ma?1:0, kb=1-ka; a.x-=ux*over*ka; a.z-=uz*over*ka; b.x+=ux*over*kb; b.z+=uz*over*kb; }
     for (const f of this.s.f) { const r=Math.hypot(f.x,f.z); if (r>RULES.arena) { f.x*=RULES.arena/r; f.z*=RULES.arena/r; } } }
   lands(f) { if (f.state!=='attack'||f.landed) return false; const m=this.move(f); return f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6 && this.dist()<=m.reach && !this.dodged(f,m); }
   // A wide sweep gives ahead, when it reaches someone straight in front. Fighters face each other, so that is when it can hit.
@@ -166,9 +170,9 @@ export class Sim {
       foe.calmAt=s.now; f.stopped=true;
       if (s.now-foe.blockAt<=foe.window) { // parry
         foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=ARMS[f.w].parried; s.freeze=Math.max(s.freeze,RULES.parryPause);
-        foe.clip=m.parry; foe.clipT=0; const broke=f.posture>=RULES.posture;
+        foe.clip=m.parry; foe.clipT=0; foe.lockUntil=-9; if (foe.state==='recoil') this.set(foe,'free'); const broke=f.posture>=RULES.posture;
         this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:ARMS[f.w].parried }); f.slide=broke?.2:.25;
-        if (broke) this.breaks(i); else this.set(f,'recoil',{ from:m.parry }); }
+        if (broke) this.breaks(i); else this.set(f,'recoil',{ from:m.parry, lockUntil:s.now+RULES.parryLock }); }
       else { foe.posture+=posture; foe.clip='jolt'; foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return; }

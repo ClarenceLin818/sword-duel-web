@@ -16,7 +16,7 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
@@ -41,13 +41,14 @@ class Bot {
     if (e.kind==='charge' && this.seen) this.seen.thrustAt=e.t+this.seen.r;
     if (e.by===me && e.kind==='block') this.blocks++;
     if (e.by===me && e.kind==='hit') { this.blocks=0; if (this.string) { this.string=null; this.wait(now); } } // an interrupted attack still costs the pause
-    if (e.by===me && e.kind==='parry') { this.blocks=0; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.thought='Parried, so striking back'; } }
+    if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
     // Nobody can block between landing from a jump and 0.91 s, so a jump can be answered with a slash timed for the landing.
     if (e.kind==='jump' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+.86-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
     // The end of a roll can be blocked in time, so this only keeps up the pressure.
     if (e.kind==='roll' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.readyAt=Math.min(this.readyAt, e.t+Math.max(s.reaction,.35));
-    if (e.kind==='parry' && e.by===foe) { this.string=null; this.wait(now); }
+    if (e.kind==='parry' && e.by===foe) { this.string=null; this.wait(now); // no attack, dash, roll or jump for a while, but it can block
+      if (!e.broke) { this.lockedTill=now+RULES.parryLock; this.readyAt=Math.max(this.readyAt,this.lockedTill+.02); } }
     if (e.kind==='break' && e.by===foe) this.staggerAt=now+s.reaction;
     if (e.kind==='break' && e.by===me) this.string=null;
   }
@@ -55,7 +56,7 @@ class Bot {
   room(me, foe, turn, far) { const a=Math.atan2(foe.x-me.x,foe.z-me.z)+turn; return Math.hypot(me.x+Math.sin(a)*far,me.z+Math.cos(a)*far)<RULES.arena-.5; }
   // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
   planDodge(duel, me, foe, now, hit, move) {
-    const s=this.set, clear=JUMP_CLEARS[foe.w][ATTACKS.indexOf(move)], late=now+.02;
+    const s=this.set, clear=JUMP_CLEARS[foe.w][ATTACKS.indexOf(move)], late=Math.max(now,this.lockedTill)+.02;
     if (clear && this.rnd()<s.jump && late<=hit-clear[0]-.02) return { key:'jump', at:Math.max(late, hit-this.between(clear[0]+.02,clear[1]-.02)), forward:0, side:0 };
     if (me.coolAt>hit-.12) return null; // still waiting from the last dash or roll
     // The hit has to fall inside the safe time for as long as the weapon can hit, 0.10 s. That leaves 0.05 to 0.25 s before
@@ -98,15 +99,16 @@ class Bot {
     o.block=now>=w.pressAt;
   }
   wait(now) { this.readyAt=now+this.set.pause*this.between(.7,1.3); }
-  // Which attack next? A staggered opponent gets the longest combo allowed. Someone who keeps blocking gets more thrusts.
+  // Which attack next? A staggered or just parried opponent gets the longest combo allowed. Someone who keeps blocking gets more thrusts.
   pick(down,me) { const s=this.set, c=s.attackChoice, reply=this.reply; this.reply=false; const reach=arm(me).M.slash1.reach+this.between(-.04,.21);
-    if (c==='thrust') return { thrust:true, reach:arm(me).M.thrust.reach+.58 };
+    if (c==='thrust') return { thrust:true, reach:arm(me).M.thrust.travel-.37 };
     if (c!=='any') return { slashes:+c, reach };
-    if (!down&&!reply&&this.rnd()<s.thrust*(this.guarded?2:1)) return { thrust:true, reach:arm(me).M.thrust.reach+.58 };
-    return { slashes:down?s.combo:1+Math.floor(this.rnd()*s.combo), reach }; }
+    if (!down&&!reply&&this.rnd()<s.thrust*(this.guarded?2:1)) return { thrust:true, reach:arm(me).M.thrust.travel-.37 };
+    return { slashes:down||reply?s.combo:1+Math.floor(this.rnd()*s.combo), reach }; }
   attack(o, duel, me, foe, now) {
     const s=this.set, d=duel.dist(), M=arm(me).M, down=foe.state==='stagger'&&this.staggerAt!=null&&now>=this.staggerAt;
     if (foe.state!=='stagger') this.staggerAt=null;
+    if (now<this.lockedTill) return; // just parried: only a block or a parry works
     if (this.string) { const g=this.string; // carry out the attack it chose
       if (me.state==='attack') g.begun=true;
       else if (g.begun||now>g.until) { this.string=null; this.wait(now); return; }
@@ -126,7 +128,7 @@ class Bot {
     if (!threatened && !o.block && (down||now>=this.readyAt) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       const next=this.next??=this.pick(false,me);
-      // The thrust is slow, so it starts from beyond the reach of a slash.
+      // The thrust is slow, so it starts from beyond the reach of a slash, and up to 0.37 m inside its own full travel.
       if (next.thrust&&s.attackChoice==='any'&&d<arm(me).M.thrust.reach+.28&&!s.hold) { o.forward=-.4; if (now>(next.giveUp??=now+1)) this.next=null; return; }
       if (arm(me).M.slash1.near>1 && d<arm(me).M.slash1.near+.45) { o.forward=-1; return; } // a spear steps back when crowded
       if (d<=next.reach) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
