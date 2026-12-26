@@ -12,13 +12,14 @@ export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
 const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Charged attack':'thrust' };
 const TUNE=['react','parry','blockc','pause','combo','thrust','dodge','dash'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100, dodge:p.dodge*100, dash:p.dash*100 }; };
-export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, fx:90, music:60, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', inspect:'Off', keyset:2, keys:structuredClone(DEFAULT_KEYS) });
+export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, fx:90, music:60, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', inspect:'Off', keyset:3, keys:structuredClone(DEFAULT_KEYS) });
 // Settings saved by an older version. New buttons get their usual key, or none if the player already uses that key for something else.
 export function restore(old) {
   const S=defaults(); if (!old||typeof old!=='object') return S;
   for (const k in S) if (k!=='keys'&&k!=='keyset'&&typeof old[k]===typeof S[k]) S[k]=old[k];
   if (!('dodge' in old)&&PRESETS[S.diff.toLowerCase()]) Object.assign(S,level(S.diff));
-  const mine=old.keys&&typeof old.keys==='object'?{ ...old.keys }:{}; if (old.keyset!==S.keyset) for (const k of ['Dash','Roll','Jump']) delete mine[k]; // their usual keys changed
+  const mine=old.keys&&typeof old.keys==='object'?{ ...old.keys }:{}; if (!(old.keyset>=2)) for (const k of ['Dash','Roll','Jump']) delete mine[k]; // their usual keys changed
+  if (old.keyset===2&&mine.Dash?.[0]==='Tab') mine.Dash=[Object.values(mine).some(x => x?.[0]==='V')?'':'V',mine.Dash[1]]; // dash was on Tab for a short while
   const ok=k => Array.isArray(mine[k])&&mine[k].length===2&&mine[k].every(x => typeof x==='string')&&mine[k][1]!=='Left stick press';
   for (const k in S.keys) if (ok(k)) S.keys[k]=[...mine[k]]; for (const k in S.keys) if (!ok(k)) S.keys[k]=S.keys[k].map((n,j) => Object.keys(mine).some(x => ok(x)&&mine[x][j]===n&&n!=='Left stick')?'':n);
   return S;
