@@ -1,26 +1,31 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ARMS, RULES } from './sim.js';
+import { ARMS, ATTACKS, RULES, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
 const arm = f => ARMS[f.w];
+// When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
+const contact = m => m.ahead ?? m.hit;
 const PRESETS = {
-  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0  },
-  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.10, counter:.5 },
-  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9 },
+  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0   },
+  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05 },
+  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9, dodge:.45, dash:.60, jump:.35, through:.20 },
 };
-// mode: idle | block | parry | attack | full
+// dodge: chance to roll or jump away from a charged attack it has recognised. jump and through: how many of those are
+// jumps, or a dash straight through at the last moment. The rest are rolls.
+// dash: chance to dash in when a gap is too long to walk, and to dash back after its own attack.
+// mode: idle | block | parry | dodge | attack | full
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
-    const s=this.set, foe=duel.s.f[0], now=duel.s.now, o=this.out={ attack:false, block:false, forward:0, side:0 };
+    const s=this.set, foe=duel.s.f[0], now=duel.s.now, o=this.out={ attack:false, block:false, dash:false, roll:false, jump:false, forward:0, side:0 };
     if (duel.s.phase!=='fight') return o;
     for (; this.logAt<duel.events.length; this.logAt++) this.notice(duel.events[this.logAt], me, foe, now);
     if (s.mode==='idle') { this.thought='Standing still'; return o; }
     if (s.mode==='block') { this.thought='Holding block'; o.block=true; return o; }
-    if (s.mode!=='attack') this.defend(o, me, foe, now);
+    if (s.mode!=='attack') this.defend(o, duel, me, foe, now);
     if (s.mode==='attack'||s.mode==='full') this.attack(o, duel, me, foe, now);
     const off={ recoil:'Thrown back by the parry', stagger:'Staggered', hit:'Hit' }[me.state]; if (off) this.thought=off;
     return o;
@@ -38,15 +43,44 @@ class Bot {
     if (e.by===me && e.kind==='hit') { this.blocks=0; if (this.string) { this.string=null; this.wait(now); } } // an interrupted attack still costs the pause
     if (e.by===me && e.kind==='parry') { this.blocks=0; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
+    // Nobody can block between landing from a jump and 0.91 s, so a jump can be answered with a slash timed for the landing.
+    if (e.kind==='jump' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+.86-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
+    // The end of a roll can be blocked in time, so this only keeps up the pressure.
+    if (e.kind==='roll' && e.by===foe && s.mode==='full' && this.rnd()<s.counter) this.readyAt=Math.min(this.readyAt, e.t+Math.max(s.reaction,.35));
     if (e.kind==='parry' && e.by===foe) { this.string=null; this.wait(now); }
     if (e.kind==='break' && e.by===foe) this.staggerAt=now+s.reaction;
     if (e.kind==='break' && e.by===me) this.string=null;
   }
-  defend(o, me, foe, now) {
+  // Is there floor left to travel this far? turn is measured from the direction of the opponent, in radians.
+  room(me, foe, turn, far) { const a=Math.atan2(foe.x-me.x,foe.z-me.z)+turn; return Math.hypot(me.x+Math.sin(a)*far,me.z+Math.cos(a)*far)<RULES.arena-.5; }
+  // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
+  planDodge(duel, me, foe, now, hit, move) {
+    const s=this.set, clear=JUMP_CLEARS[foe.w][ATTACKS.indexOf(move)], late=now+.02;
+    if (clear && this.rnd()<s.jump && late<=hit-clear[0]-.02) return { key:'jump', at:Math.max(late, hit-this.between(clear[0]+.02,clear[1]-.02)), forward:0, side:0 };
+    if (me.coolAt>hit-.12) return null; // still waiting from the last dash or roll
+    // The hit has to fall inside the safe time for as long as the weapon can hit, 0.10 s. That leaves 0.05 to 0.25 s before
+    // the hit for the roll, and 0.04 to 0.10 s for the dash, so a dash straight through is a last resort or a flourish.
+    if (late>hit-.07 || this.rnd()<s.through) return late>hit-.045 ? null : { key:'dash', at:Math.max(late, hit-this.between(.05,.09)), forward:1, side:this.rnd()<.5?-1:1, reply:true };
+    const back=this.rnd()>s.counter, side=this.rnd()<.5?-1:1; // half forward and past them to strike back, or half back to get away
+    const forward=back&&this.room(me,foe,Math.PI*.75*side,ROLL.distance)?-1:1;
+    return { key:'roll', at:Math.max(late, hit-this.between(.10,.22)), forward, side, reply:forward>0 };
+  }
+  dodge(o, duel, me, now, g) {
+    if (g.done||now<g.at) return; if (!duel.canMove(me,g.key)) return;
+    o[g.key]=true; o.forward=g.forward; o.side=g.side; g.done=true; this.thought={ jump:'Jumping over it', roll:'Rolling through it', dash:'Dashing through it' }[g.key];
+    if (g.reply) { this.readyAt=now; this.reply=true; this.next=null; }
+  }
+  defend(o, duel, me, foe, now) {
     const s=this.set, w=this.seen;
     const swinging=foe.state==='attack' && foe.t<arm(foe).M[foe.move].end+.05;
     if (!w || !swinging) { if (w && w.roll) this.seen=null; return; }
     if (now<w.at || this.string) return;
+    const known=w.thrustAt && now>=w.thrustAt, only=s.mode==='dodge';
+    // Only a charged attack it has recognised is dodged. Dodge only tries it on every swing.
+    if ((known&&!w.asked)||(only&&!w.dodge&&!w.tried)) { if (known) w.asked=true; else w.tried=true;
+      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<s.dodge)) { const move=known?'thrust':w.move; w.dodge=this.planDodge(duel,me,foe,now,w.start+contact(arm(foe).M[move]),move); } }
+    if (w.dodge) { this.dodge(o,duel,me,now,w.dodge); return; }
+    if (only) { this.thought='Too late to dodge'; return; }
     if (!w.roll) { // one decision per swing, made when it is noticed
       const p=s.mode==='full' ? Math.max(s.parry, Math.min(.95, s.parry+s.sharpen*this.blocks)) : s.parry;
       w.roll = this.rnd()<p?'parry' : s.mode==='full'&&this.rnd()<s.block?'block' : 'miss';
@@ -57,7 +91,7 @@ class Bot {
     if (w.roll==='block') { o.block=o.soft=true; return; }
     // Parry: press so the hit lands inside the window. The bot knows the timing of each attack, not its outcome.
     if (w.thrustAt && now>=w.thrustAt && !w.known) { w.known=true; w.pressAt=null; w.let=now+.03; this.thought='It is a thrust, so waiting'; }
-    if (w.pressAt==null) { const hit=w.start+arm(foe).M[w.known?'thrust':w.move].hit;
+    if (w.pressAt==null) { const hit=w.start+contact(arm(foe).M[w.known?'thrust':w.move]);
       const mashed=(w.let??now)-me.lastBlockAt<RULES.mashGap && hit-me.lastBlockAt<RULES.mashGap+.1, win=mashed?RULES.mashedWindow:RULES.parryWindow;
       w.pressAt=hit-win*(.2+.6*w.lead); }
     if (w.let && now<w.let) return;
@@ -71,15 +105,23 @@ class Bot {
     if (!down&&!reply&&this.rnd()<s.thrust*(this.guarded?2:1)) return { thrust:true, reach:arm(me).M.thrust.reach+.58 };
     return { slashes:down?s.combo:1+Math.floor(this.rnd()*s.combo), reach }; }
   attack(o, duel, me, foe, now) {
-    const s=this.set, d=duel.dist(), down=foe.state==='stagger'&&this.staggerAt!=null&&now>=this.staggerAt;
+    const s=this.set, d=duel.dist(), M=arm(me).M, down=foe.state==='stagger'&&this.staggerAt!=null&&now>=this.staggerAt;
     if (foe.state!=='stagger') this.staggerAt=null;
     if (this.string) { const g=this.string; // carry out the attack it chose
       if (me.state==='attack') g.begun=true;
       else if (g.begun||now>g.until) { this.string=null; this.wait(now); return; }
+      // After its last swing it may dash back out, as soon as the attack lets it move.
+      const last=g.thrust||me.move==='slash'+g.slashes;
+      if (me.state==='attack'&&last&&me.t>=M[me.move].guard&&g.back==null) { g.back=s.mode==='full'&&!s.hold&&foe.state!=='stagger'&&s.dash>0&&this.rnd()<s.dash&&this.room(me,foe,Math.PI,DASH.distance)&&duel.canMove(me,'dash');
+        if (g.back) { o.dash=true; o.forward=-1; this.string=null; this.wait(now); this.thought='Dashing back out'; return; } }
       if (g.thrust) { o.attack=me.state!=='attack'||me.t<.2; return; }
       if (me.state!=='attack') { o.attack=true; return; }
       const m=arm(me).M[me.move], n={slash1:1,slash2:2,slash3:3}[me.move];
       o.attack=n<g.slashes && m.next && me.t>m.chain-.06; return; }
+    if (MOBILE[me.state]&&me.t<MOBILE[me.state].block) return;
+    const j=this.landing; if (j) { if (now>j.last||d>M.slash1.reach+1.5) this.landing=null; else if (now>=j.seen&&duel.free(me)&&me.state!=='attack'&&!o.block) {
+      if (now<j.from||d>M.slash1.travel-.05) { if (!s.hold&&d>M.slash1.near+.5) o.forward=1; return; }
+      this.landing=null; this.string={ slashes:s.combo, begun:false, until:now+.1 }; o.attack=true; this.thought='Catching your landing'; return; } }
     const threatened=this.seen&&now>=this.seen.at&&foe.state==='attack'&&s.mode==='full';
     if (!threatened && !o.block && (down||now>=this.readyAt) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
@@ -89,6 +131,9 @@ class Bot {
       if (arm(me).M.slash1.near>1 && d<arm(me).M.slash1.near+.45) { o.forward=-1; return; } // a spear steps back when crowded
       if (d<=next.reach) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
         this.thought=next.thrust?'Charging a thrust':`Attacking, ${next.slashes} slash${next.slashes>1?'es':''}`; o.attack=true; return; }
+      // Too far to walk in quickly: a dash ends inside its reach, but not on top of the opponent.
+      const end=d-DASH.distance; next.dash??=s.mode==='full'&&s.dash>0&&this.rnd()<s.dash;
+      if (next.dash&&!next.thrust&&!s.hold&&end>=Math.max(1,M.slash1.near+.1)&&end<=M.slash1.reach&&duel.canMove(me,'dash')) { next.dash=false; o.dash=true; o.forward=1; this.thought='Dashing in'; return; }
       if (!s.hold) { o.forward=d>3.5?1:.5; this.thought='Closing in'; } return; }
     if (s.hold||threatened) return;
     if (s.mode==='full'&&!o.block) { // keep just outside slash range and circle, until it is ready

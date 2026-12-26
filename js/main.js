@@ -1,11 +1,12 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought } from './sim.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
 import { Input, MOUSE, nice as nameOf } from './input.js';
-import { UI, defaults, botSettings } from './ui.js';
-import { Net, newCode, codeIn } from './net.js';
+import { UI, restore, defaults, botSettings } from './ui.js';
+import { Net, newCode, codeIn, VERSION } from './net.js';
+import { Recorder, logOnline, write } from './log.js';
 import { Session } from './session.js';
 import * as sound from './audio.js';
 
@@ -16,32 +17,37 @@ const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); 
 async function start() {
   const [salt,meadow,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json`)),new TextureLoader().loadAsync('img/faces.png')]);
   loadWeapons(stats);
-  let S=defaults(); try { const old=JSON.parse(localStorage.getItem('sword-duel')); for (const k in S) if (old&&typeof old[k]===typeof S[k]) S[k]=old[k]; if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=S.map?1:0; } catch {}
+  let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=S.map?1:0; } catch {}
   let view; try { view=new View($('#c'),{ maps:[salt,meadow], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
-  const G={ S, mode:'title', me:0, sim:null, session:null, net:null, foeName:'', hosting:false, joining:false, link:'', problem:'', left:false, again:false,
+  const G={ S, mode:'title', me:0, sim:null, session:null, net:null, foeName:'', hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0,
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
-      G.save(); sound.volume.master=S.master/100; view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
+      G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } sound.volume.master=S.master/100; view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=botSettings(S); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=G.mode==='ai'&&S.endless==='On'; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.sim=new Sim(); G.sim.begin([wid(),3],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
     fresh(opts,weapons,map) { G.sim=new Sim(opts); G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); },
     practice() { G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
-    restart(text) { G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); ui.close(); if (text) ui.toast(text); },
+    restart(text) { G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
     host() { G.problem=''; G.hosting=true; G.link=''; ui.draw(0); connect().host(newCode()); },
     join() { G.problem=''; G.joining=true; ui.draw(0); connect().join(room); },
     cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; if (!quiet) ui.draw(0); },
     resumed() { input.clear(); },
+    // While inspecting a fight against the AI, time can be stopped, slowed down or moved on one tick.
+    rate() { return G.mode==='ai'&&S.inspect==='On' ? G.held?0:G.speed : 1; },
+    canLog() { return G.mode==='net'?!!G.session:G.mode==='ai'; },
+    saveLog() { const log=G.mode==='net'?logOnline(G.session,G.start):G.log?.done(botSettings(S)); if (!log||!log.a.length) return ''; const d=new Date(), two=x => String(x).padStart(2,'0'), name=`sword-duel-log-${d.getFullYear()}${two(d.getMonth()+1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([write(log,VERSION)],{ type:'application/json' })); a.download=name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href),10000); return name; },
   };
   const connect=() => { G.net?.end(); if (!window.Peer) { setTimeout(() => lost('The part that connects players didn’t load. Reload the page.')); return { host() {}, join() {} }; }
     const net=G.net=new Net({
       open() { G.link=location.origin+location.pathname+location.search+'#'+net.code; if (ui.open) ui.draw(0); },
       start(info) {
-        G.mode='net'; G.me=net.me; G.foeName=info.name; G.joining=false; const w=net.me===0?[info.mine.weapon,info.weapon]:[info.weapon,joined.weapon]; G.fresh({},w,info.map);
+        G.mode='net'; G.me=net.me; G.foeName=info.name; G.joining=false; const w=net.me===0?[info.mine.weapon,info.weapon]:[info.weapon,joined.weapon]; G.fresh({},w,info.map); G.start={ weapons:w, map:info.map };
         // Your own buttons act after this many ticks. A little delay means fewer corrections on a slow connection.
         const delay=Math.max(1,Math.min(4,Math.round(info.rtt/2/1000/TICK*.6)+1));
         G.session=new Session(G.sim,G.me,delay,pack({ weapon:w[G.me], map:info.map }),m => net.send(m)); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
@@ -54,8 +60,10 @@ async function start() {
 
   // ---------- what a moment in the duel sounds and looks like ----------
   const happened=e => {
+    ui.insp.add(e);
     const s=G.sim.s, [a,b]=s.f, mine=e.by===G.me;
     if (e.kind==='swing') sound.play('swing',{ heavy:ARMS[s.f[e.by].w].type==='axe'||e.move==='slash3' }); if (e.kind==='charge') glints.push(s.now+ARMS[s.f[e.by].w].M.thrust.glint-RULES.tapHold);
+    if (['dash','roll','jump','land'].includes(e.kind)) sound.play(e.kind);
     if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine||e.kind==='parry'?1:.6)); }
     if (e.kind==='ko') { sound.play('ko'); setTimeout(() => sound.play(e.by===G.me?'won':'lost'),700); } if (e.kind==='go') sound.play('go');
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${['The Saltworks','The Meadow'][s.map]}.`:`Now on ${['The Saltworks','The Meadow'][s.map]}.`); }
@@ -65,12 +73,12 @@ async function start() {
   const read=() => { const i=ui.open?{}:input.read(); return pack({ ...i, weapon:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
   const advance=dt => {
     if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; if (G.session.waiting>9000) G.net?.drop(); if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
-    else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt,.1); while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); G.sim.tick(read(),pack({ weapon:botId() }),() => bot.step(G.sim,G.sim.s.f[1])); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
+    else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); bot.logAt=0; }
     const s=G.sim.s; if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('tick'); beat=n; glints=glints.filter(t => { if (t>s.now+2||s.phase!=='fight') return false; if (s.now>=t) { if (s.f.some(f => f.move==='thrust')) sound.play('glint'); return false; } return true; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); advance(dt); return dt; };
-  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
+  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
   // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
   try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
 

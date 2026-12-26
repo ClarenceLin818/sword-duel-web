@@ -9,6 +9,7 @@ const hiss=(v,a,d,type,f0,f1,q=1) => { const s=ctx.createBufferSource(), f=ctx.c
 const tone=(v,a,d,type,f0,f1=f0) => { const o=ctx.createOscillator(), t=ctx.currentTime; o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+a+d); o.connect(env(v,a,d)); o.start(t); o.stop(t+a+d+.05); };
 const S={
   swing:e => hiss(e.heavy?.3:.18,.07,.14,'bandpass',e.heavy?500:900,e.heavy?1300:2600,1.4),
+  dash:() => hiss(.2,.02,.12,'bandpass',700,1700,1.1), roll:() => { hiss(.2,.03,.16,'bandpass',500,1100,1); setTimeout(() => ctx&&hiss(.22,.01,.16,'lowpass',500,160),170); }, jump:() => hiss(.16,.03,.14,'bandpass',500,1300,1.2), land:() => { hiss(.25,.003,.09,'lowpass',700,150); tone(.22,.003,.1,'sine',110,55); },
   glint:() => { tone(.09,.01,.3,'sine',2100,2500); tone(.05,.01,.35,'sine',3150); },
   hit:e => { hiss(.6,.003,e.heavy?.2:.12,'lowpass',1600,200); tone(.7,.003,e.heavy?.28:.16,'sine',e.heavy?130:180,45); },
   block:() => { hiss(.3,.002,.07,'bandpass',2400,1300,2); tone(.3,.002,.13,'triangle',420,330); tone(.15,.002,.1,'square',930,880); },

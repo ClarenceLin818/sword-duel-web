@@ -2,6 +2,7 @@
 // A port of solve() in the character build script, so both must agree. It works in the models' own space:
 // centimetres divided by SC, z up, facing -y, left is +x.
 import { Vector3 as V, Matrix4 as M } from 'three';
+import { PIVOT } from './moves.js';
 export const SC = 1.06;
 const D2 = Math.PI/180, P = (l,f,u) => new V(l,-f,u), cm = 100/SC;
 const S = Math.sin(48*D2), C = Math.cos(48*D2), UP = 29, FO = 27, HA = 13;
@@ -24,7 +25,7 @@ const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in me
 
 // q must have its forward travel taken out (root 0). turns: extra { crest, tail } degrees.
 export function solve(q, turns={}) {
-  const B={}, c=q.c, yaw=c[1]*.45, twist=c[1]*.55, lean=c[0], lying=Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
+  const B={}, c=q.c, yaw=c[1]*.45, twist=c[1]*.55, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
   const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
   B.root=new M(); B.pelvis=rigid(zx(yaw,lean*ps),J.pelvis,pel);
   let par='pelvis';
@@ -57,6 +58,9 @@ export function solve(q, turns={}) {
     B[n('foot')]=B[n('ball')]=rigid(Rf,J[n('foot')],a2);
   }
   B.weapon_r=B.hand_r; B.w=B.hand_r.clone().multiply(REST);
+  // Dash, roll and jump: carry the finished body along, turned and tumbled as a whole. A deep bend in those is a tuck.
+  if (q.go) { const pv=W(PIVOT), turn=Rz(-q.turn), whole=turn.clone().multiply(Rx(q.flip)), to=at(turn,add(pv,new V(0,0,q.rise*cm))).add(W(q.go)); whole.setPosition(to.sub(at(whole,pv)));
+    for (const m of new Set(Object.values(B))) if (m!==B.root) m.premultiply(whole); }
   for (const m of new Set(Object.values(B))) { const x=m.elements; x[12]*=SC; x[13]*=SC; x[14]*=SC; } // positions in real centimetres
   return B;
 }

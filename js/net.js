@@ -1,6 +1,6 @@
 // Connects two browsers directly (WebRTC). PeerJS's free public service only introduces them to each other;
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
-export const VERSION = 1;
+export const VERSION = 2;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
 export const codeIn = hash => (/^#([a-z2-9]{8})$/.exec(hash)||[])[1];

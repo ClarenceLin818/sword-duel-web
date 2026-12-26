@@ -2,17 +2,27 @@
 import { ARMS, ATTACKS, WEAPON_IDS, RULES, roundNumber } from './sim.js';
 import { PRESETS } from './bot.js';
 import { FACE } from './view.js';
+import { Inspector } from './inspect.js';
 import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
 export const MAPS=[['The Saltworks','map-saltworks.jpg'],['The Meadow','map-meadow.jpg']];
 const LINES={ quillblade:'Fast and even. The best one to start with.', talon:'Short axe. Get close and hit hard.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
 export const wname=id => id[0].toUpperCase()+id.slice(1);
-const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks and parries like a player.'] };
+const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
 const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Charged attack':'thrust' };
-const TUNE=['react','parry','blockc','pause','combo','thrust'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100 }; };
-export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', keys:structuredClone(DEFAULT_KEYS) });
-export const botSettings=S => { const p=PRESETS[S.diff.toLowerCase()]||PRESETS.normal; return { ...p, mode:BEHAVE[S.beh][0], attackChoice:ATTACK[S.atk], hold:S.hold==='On', reaction:+S.react, parry:S.parry/100, block:S.blockc/100, pause:+S.pause, combo:+S.combo, thrust:S.thrust/100 }; };
+const TUNE=['react','parry','blockc','pause','combo','thrust','dodge','dash'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100, dodge:p.dodge*100, dash:p.dash*100 }; };
+export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', inspect:'Off', keys:structuredClone(DEFAULT_KEYS) });
+// Settings saved by an older version. New buttons get their usual key, or none if the player already uses that key for something else.
+export function restore(old) {
+  const S=defaults(); if (!old||typeof old!=='object') return S;
+  for (const k in S) if (k!=='keys'&&typeof old[k]===typeof S[k]) S[k]=old[k];
+  if (!('dodge' in old)&&PRESETS[S.diff.toLowerCase()]) Object.assign(S,level(S.diff));
+  const mine=old.keys&&typeof old.keys==='object'?old.keys:{}, ok=k => Array.isArray(mine[k])&&mine[k].length===2&&mine[k].every(x => typeof x==='string');
+  for (const k in S.keys) if (ok(k)) S.keys[k]=[...mine[k]]; for (const k in S.keys) if (!ok(k)) S.keys[k]=S.keys[k].map((n,j) => Object.keys(mine).some(x => ok(x)&&mine[x][j]===n&&n!=='Left stick')?'':n);
+  return S;
+}
+export const botSettings=S => { const p=PRESETS[S.diff.toLowerCase()]||PRESETS.normal; return { ...p, mode:BEHAVE[S.beh][0], attackChoice:ATTACK[S.atk], hold:S.hold==='On', reaction:+S.react, parry:S.parry/100, block:S.blockc/100, pause:+S.pause, combo:+S.combo, thrust:S.thrust/100, dodge:S.dodge/100, dash:S.dash/100 }; };
 
 export class UI {
   // G is the game: its state (mode, me, sim, net...) and the things the menu can ask it to do
@@ -20,7 +30,7 @@ export class UI {
     this.G=G; this.open=true; this.path=['title']; this.dev='key'; this.capture=null; this.want=0; this.seen={};
     const bars='<div class="hp"><div class="late"></div><div class="now"></div><u></u></div><div class="po"><i></i><i></i><u></u></div>';
     $('#foe').innerHTML=bars; $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span></div>${bars}</div>`;
-    this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
+    this.insp=new Inspector(this); this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
   }
   get S() { return this.G.S; }
   get over() { return this.G.mode!=='title'&&(this.G.left||this.G.sim.s.phase==='over'); }
@@ -31,31 +41,33 @@ export class UI {
     const inHand=() => G.mode==='title'?S().wep:G.sim.s.f[G.me].w, weapon=() => go('Weapon','wpn',S().wep===inHand()?wname(S().wep):`${wname(S().wep)}, ${ui.when()}`), map=() => go('Map','map',MAPS[G.mode==='title'?S().map:G.sim.s.map][0]);
     const name={ t:'Your name', text:'name' }, foe=() => G.foeName||'your friend', Foe=() => G.foeName||'Your friend';
     const over=() => { const w=G.sim.s.wins, me=G.me; return { h:w[me]>w[1-me]?'You win':'You lose', sub:`${w[me]} – ${w[1-me]}. Best of five against ${G.mode==='ai'?'the AI':foe()}.`, big:1,
-      rows:[act(G.again?`Waiting for ${foe()}…`:'Rematch',() => G.rematch()),weapon(),...(G.mode==='net'&&G.me===1?[]:[map()]),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] }; };
+      rows:[act(G.again?`Waiting for ${foe()}…`:'Rematch',() => G.rematch()),weapon(),...(G.mode==='net'&&G.me===1?[]:[map()]),go('Inspect the fight','insp'),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] }; };
     return {
-      title:() => ({ h:'Sword Duel', sub:'A test version. First to three rounds wins.', big:1, rows:[act('Practice against the AI',() => G.practice()),go('Duel a friend','friend'),weapon(),map(),go('How to play','how'),go('Controls','keys'),go('Settings','sound')] }),
-      how:() => ({ h:'How to play', big:1, rows:[note('Attack: tap up to three times in a row. Hold for a slower charged attack that hits much harder.'),note('Block: hold it to stop attacks. Each one fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back and fills their posture bar.'),note('Posture only drains while you aren’t blocking.'),act('Back',back)] }),
+      title:() => ({ h:'Sword Duel', sub:'A test version. First to three rounds wins.', big:1, rows:[act('Practice against the AI',() => G.practice()),go('Duel a friend','friend'),weapon(),map(),go('How to play','how'),go('Controls','keys'),go('Settings','sound'),go('Inspect the fight','insp',S().inspect)] }),
+      insp:() => ({ h:'Inspect the fight', rows:[onoff('Show how the fight works','inspect'),note('Shows how far each attack reaches, when it can hit, block, parry or be dodged, and why a hit landed or missed. Online it also shows the delay.'),...(ui.dev==='touch'?[]:[note('In a fight, I shows or hides it. Against the AI, P pauses, the full stop key moves on one step and the comma key changes the speed.')]),
+        ...(G.canLog()?[act('Save the fight log',() => { const n=G.saveLog(); ui.toast(n?`Saved ${n} to your downloads.`:'There’s nothing to save yet.'); }),note('A file with every button press and hit of this duel, to send to whoever is testing. It holds no names, invite links or internet addresses.')]:[note('Start a duel, then come back here to save its fight log.')]),act('Back',back)] }),
+      how:() => ({ h:'How to play', big:1, rows:[note('Attack: tap up to three times in a row. Hold for a slower charged attack that hits much harder.'),note('Block: hold it to stop attacks. Each one quickly fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back and fills their posture bar.'),note('Dash and roll: for a moment nothing can hit you. A roll is safe for longer, but leaves you open afterwards. Jump clears low swings and thrusts.'),note('Every blocked attack costs a lot of posture, so don’t rely on it. Posture only drains while you aren’t blocking.'),act('Back',back)] }),
       friend:() => G.hosting?{ h:'Duel a friend', big:1, rows:[note(G.link?'Send your friend this link. The duel starts as soon as they join.':'Making your link…'),...(G.link?[{ link:G.link },act('Copy the link',() => ui.copy()),act('Practise while you wait',() => G.practice())]:[]),act('Cancel the invite',() => G.cancel())] }
         :{ h:'Duel a friend', sub:'You both play in your own browser.', big:1, rows:[...(G.problem?[note(G.problem,1)]:[]),name,act('Make an invite link',() => G.host()),note('Your browsers connect directly, so each can see the other’s internet address. Play with people you trust.')] },
       join:() => G.joining?{ h:'Joining…', sub:'Connecting to your friend’s browser.', big:1, rows:[act('Cancel',() => G.cancel())] }
         :{ h:G.problem?'Couldn’t join':'You’re invited', sub:G.problem?'':'A friend wants to duel you.', big:1, rows:[...(G.problem?[note(G.problem,1)]:[]),name,act(G.problem?'Try again':'Join the duel',() => G.join()),go('How to play','how'),act('Not now',() => { G.problem=''; ui.root('title'); })] },
-      main:() => ui.over?(G.left?{ h:'Opponent left', sub:`The duel is over. ${Foe()} has disconnected.`, big:1, rows:[...(G.hosting?[note('Your invite link still works, so they can join again.')]:[]),act('Leave duel',() => G.leave()),go('Settings','sound')] }:over())
-        :{ h:G.mode==='ai'?'Paused':'Menu', big:1, rows:[act(G.mode==='ai'?'Resume':'Back to the duel',() => ui.close()),...(G.mode==='ai'?[go('Opponent','foe'),weapon(),map(),act('Restart duel',() => G.restart('The duel starts again from round 1.'))]:[weapon(),map()]),go('How to play','how'),go('Controls','keys'),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] },
+      main:() => ui.over?(G.left?{ h:'Opponent left', sub:`The duel is over. ${Foe()} has disconnected.`, big:1, rows:[...(G.hosting?[note('Your invite link still works, so they can join again.')]:[]),go('Inspect the fight','insp'),act('Leave duel',() => G.leave()),go('Settings','sound')] }:over())
+        :{ h:G.mode==='ai'?'Paused':'Menu', big:1, rows:[act(G.mode==='ai'?'Resume':'Back to the duel',() => ui.close()),...(G.mode==='ai'?[go('Opponent','foe'),weapon(),map(),act('Restart duel',() => G.restart('The duel starts again from round 1.'))]:[weapon(),map()]),go('How to play','how'),go('Controls','keys'),go('Settings','sound'),go('Inspect the fight','insp',S().inspect),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] },
       wpn:() => ({ h:'Weapon', info:1, rows:WEAPON_IDS.map(k => ({ wpn:k, hand:k===inHand(), next:k===S().wep&&k!==inHand() })) }),
       map:() => { const guest=G.mode==='net'&&G.me===1; return { h:'Map', rows:[...(guest?[note('The host picks the map.')]:[]),...MAPS.map((m,i) => ({ map:i, on:i===(G.mode==='title'?S().map:G.sim.s.map), no:guest }))] }; },
       mapask:() => ask(`Change to ${MAPS[ui.want][0]}?`,G.mode==='net'?'The duel starts again from round 1, for both of you.':'The duel starts again from round 1.','Stay','Change map',() => { S().map=ui.want; G.save(); if (G.mode==='ai') G.restart(`Now on ${MAPS[ui.want][0]}.`); else ui.close(); }),
       foe:() => ({ h:'Opponent', rows:[pick('Behaviour','beh',Object.keys(BEHAVE)),note(BEHAVE[S().beh][1]),pick('Difficulty','diff',['Easy','Normal','Hard']),pick('Attack it uses','atk',Object.keys(ATTACK)),pick('Its weapon','botw',['Same as yours',...WEAPON_IDS.map(wname)]),onoff('Stay in place','hold'),onoff('Endless health for both','endless'),
-        head('Fine tuning'),slide('Reaction time','react',.1,.6,.01,v => (+v).toFixed(2)+' s'),slide('Parry chance','parry',0,100,5,pct),slide('Block chance if no parry','blockc',0,100,5,pct),slide('Pause between attacks','pause',.3,4,.1,v => (+v).toFixed(1)+' s'),slide('Longest combo','combo',1,3,1,v => v),slide('Charged attack chance','thrust',0,100,5,pct),
+        head('Fine tuning'),slide('Reaction time','react',.1,.6,.01,v => (+v).toFixed(2)+' s'),slide('Parry chance','parry',0,100,5,pct),slide('Block chance if no parry','blockc',0,100,5,pct),slide('Dodge chance','dodge',0,100,5,pct),slide('Pause between attacks','pause',.3,4,.1,v => (+v).toFixed(1)+' s'),slide('Longest combo','combo',1,3,1,v => v),slide('Charged attack chance','thrust',0,100,5,pct),slide('Dash chance','dash',0,100,5,pct),
         act('Reset opponent',() => { const d=defaults(); for (const k of ['beh','diff','atk','botw','hold','endless',...TUNE]) S()[k]=d[k]; G.apply(); ui.draw(); ui.toast('Opponent is back to Full duel, Normal.'); })] }),
       keys:() => ({ h:'Controls', rows:[note(ui.dev==='pad'?'Showing controller buttons. Select one to change it.':'Showing keyboard and mouse. Select one to change it.'),...(ui.dev==='pad'?[{ t:'Move', fix:'Left stick' }]:[]),
-        ...Object.keys(S().keys).filter(k => ui.dev!=='pad'||k==='Attack'||k==='Block').map(k => ({ t:{ Attack:'Attack. Hold for a charged attack', Block:'Block. Press just in time to parry' }[k]||k, key:k })),{ t:'Open or close this menu', fix:ui.dev==='pad'?'Menu button':'Esc' },
-        ...(ui.dev==='pad'?[]:[note('J attacks and K blocks too, and the arrow keys move. You always face your opponent.')]),act('Reset controls',() => { S().keys=defaults().keys; G.save(); ui.draw(); ui.toast('Controls are back to their defaults.'); })] }),
+        ...['Attack','Block','Dash','Roll','Jump',...(ui.dev==='pad'?[]:['Forward','Back','Left','Right'])].map(k => ({ t:{ Attack:'Attack. Hold for a charged attack', Block:'Block. Press just in time to parry' }[k]||k, key:k })),{ t:'Open or close this menu', fix:ui.dev==='pad'?'Menu button':'Esc' },
+        note('Dash and roll go the way you’re moving, or backwards if you’re standing still.'),...(ui.dev==='pad'?[]:[note('J attacks and K blocks too, and the arrow keys move. You always face your opponent.')]),act('Reset controls',() => { S().keys=defaults().keys; G.save(); ui.draw(); ui.toast('Controls are back to their defaults.'); })] }),
       sound:() => ({ h:'Settings', rows:[slide('Sound','master',0,100,5,pct),pick('Graphics quality','qual',['Low','Medium','High']),...(document.fullscreenEnabled?[act('Full screen',() => { document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(() => {}); },document.fullscreenElement?'On':'Off')]:[]),slide('Camera shake','shake',0,100,10,pct),pick('Red flash when hit','flash',['Full','Soft']),slide('Health bar size','hud',80,130,10,pct),onoff('Show ping online','ping')] }),
       leave:() => ask('Leave the duel?',`${Foe()} wins if you leave now.`,'Stay','Leave duel',() => G.leave()),
     };
   }
   when() { return this.G.sim.s.phase==='over'?'next duel':'round '+(this.G.sim.s.phase==='count'?roundNumber(this.G.sim.s)+1:this.G.sim.s.phase==='end'?roundNumber(this.G.sim.s)+(this.G.sim.s.winner>=0?1:0):roundNumber(this.G.sim.s)+1); }
-  off(k) { const S=this.S, b=S.beh, fights=b==='Full duel'||b==='Attack only'; if (k==='atk'||k==='pause') return !fights; if (k==='combo'||k==='thrust') return !fights||S.atk!=='Any'; if (k==='react'||k==='parry') return b!=='Full duel'&&b!=='Parry only'; return k==='blockc'&&b!=='Full duel'; }
+  off(k) { const S=this.S, b=S.beh, fights=b==='Full duel'||b==='Attack only'; if (k==='atk'||k==='pause') return !fights; if (k==='combo'||k==='thrust') return !fights||S.atk!=='Any'; if (k==='react') return b!=='Full duel'&&b!=='Parry only'&&b!=='Dodge only'; if (k==='parry') return b!=='Full duel'&&b!=='Parry only'; if (k==='dash') return b!=='Full duel'||S.hold==='On'; return (k==='blockc'||k==='dodge')&&b!=='Full duel'; }
   choose(k) {
     const G=this.G, S=this.S, n=wname(k), hand=G.mode==='title'?S.wep:G.sim.s.f[G.me].w, had=S.wep!==hand; S.wep=k; G.save();
     this.draw(); if (G.mode==='title') return this.toast(`You’ll hold ${n}.`);
@@ -63,7 +75,7 @@ export class UI {
     this.toast(G.mode==='ai'?`${n} is yours as soon as you carry on.`:this.over?`You’ll hold ${n} in the next duel.`:`You’ll hold ${n} from ${this.when()}. Your opponent finds out then.`);
   }
   info(k) {
-    const at=id => { const m=ARMS[id].M.slash1; return [m.travel,m.hit,m.damage,m.posture]; }, w=at(k), o=at(this.S.wep), B=[['Reach',v => (v-1.8)/1.2,v => v.toFixed(2)+' m'],['Speed',v => .4/v,v => v.toFixed(2)+' s'],['Damage',v => v/20,v => v],['Posture on block',v => v/26,v => v]];
+    const at=id => { const m=ARMS[id].M.slash1; return [m.travel,m.hit,m.damage,m.posture*RULES.blockCost]; }, w=at(k), o=at(this.S.wep), B=[['Reach',v => (v-1.8)/1.2,v => v.toFixed(2)+' m'],['Speed',v => .4/v,v => v.toFixed(2)+' s'],['Damage',v => v/20,v => v],['Posture on block',v => v/52,v => v]];
     $('#info').innerHTML=`<p>${LINES[k]}</p>`+B.map(([t,f,p],i) => `<div><span>${t}</span><i><b style="width:${f(w[i])*100}%"></b><u style="left:${f(o[i])*100}%"></u></i><output>${p(w[i])}</output></div>`).join('');
   }
   // ---------- rows ----------
@@ -79,7 +91,7 @@ export class UI {
     if (r.f) { const e=el('label','row'), n=el('input'), o=el('output','',r.f(S[r.k])), p=() => n.style.setProperty('--p',(n.value-r.a)/(r.b-r.a)*100+'%'); Object.assign(n,{ type:'range', min:r.a, max:r.b, step:r.st, value:S[r.k], disabled:dis }); p(); if (dis) e.setAttribute('aria-disabled',true); n.oninput=() => { this.set(r,+n.value); p(); o.textContent=r.f(n.value); }; e.append(el('span','',r.t),n,o); e.r=r; return e; }
     const e=el('button','row'); e.type='button'; e.r=r; e.append(el('span','',r.t)); if (dis) e.setAttribute('aria-disabled',true);
     if (r.o) { const v=el('span','val'), l=el('s','','‹'), g=el('s','','›'); l.dataset.d=-1; g.dataset.d=1; v.append(l,el('em','',S[r.k]),g); e.append(v); e.onclick=x => { if (!dis) this.step(r,+(x.target.dataset.d||1)); }; }
-    if (r.key) { e.append(el('kbd','',this.capture===r.key?'Press a key…':S.keys[r.key][this.dev==='pad'?1:0])); e.onclick=() => { this.capture=r.key; this.draw(); }; }
+    if (r.key) { e.append(el('kbd','',this.capture===r.key?'Press a key…':S.keys[r.key][this.dev==='pad'?1:0]||'Not set')); e.onclick=() => { this.capture=r.key; this.draw(); }; }
     if (r.cur) e.append(el('span','cur',r.cur)); if (r.go) e.onclick=() => this.go(r.go); if (r.act) e.onclick=r.act; return e;
   }
   items() { return [...$('#list').querySelectorAll('button.row:not([aria-disabled]),input:not(:disabled)')]; }
@@ -113,7 +125,7 @@ export class UI {
     if (r.k==='diff') Object.assign(S,level(v)); this.G.apply(); if (r.k==='hud') $('#ui').style.setProperty('--hud',v/100);
   }
   step(r,d) { const i=r.o.indexOf(this.S[r.k]); this.set(r,r.o[i<0?(d>0?0:r.o.length-1):(i+d+r.o.length)%r.o.length]); this.draw(); }
-  bind(name) { const j=this.dev==='pad'?1:0, K=this.S.keys, k=this.capture, old=K[k][j], clash=Object.keys(K).find(x => x!==k&&K[x][j]===name); if (clash) K[clash][j]=old; K[k][j]=name; this.capture=null; this.G.save(); this.draw(); this.toast(clash?`${name} was used for ${clash}, so the two have swapped.`:`${k} is now ${name}.`); }
+  bind(name) { const j=this.dev==='pad'?1:0, K=this.S.keys, k=this.capture, old=K[k][j], clash=Object.keys(K).find(x => x!==k&&K[x][j]===name); if (clash) K[clash][j]=old; K[k][j]=name; this.capture=null; this.G.save(); this.draw(); this.toast(clash?old?`${name} was used for ${clash}, so the two have swapped.`:`${name} was used for ${clash}, which now has no button.`:`${k} is now ${name}.`); }
   move(d) { const a=this.items(), i=a.indexOf(document.activeElement); this.moved=true; this.focusAt(i<0?0:i+d); this.moved=false; }
   side(d) { const e=document.activeElement, r=e.closest?.('.row')?.r; if (!r||r.k&&this.off(r.k)) return; if (r.o) this.step(r,d); else if (r.f) { d>0?e.stepUp():e.stepDown(); e.oninput(); } }
   device(d) { if (this.dev!==d) { this.dev=d; if (this.open) this.draw(); } }
@@ -150,6 +162,7 @@ export class UI {
     const G=this.G, s=G.sim.s, me=G.me, ui=$('#ui'); if (G.mode==='title') return; const you=s.f[me], foe=s.f[1-me], left=s.wins[me], right=s.wins[1-me];
     this.put('col',me,() => { $('#you').style.setProperty('--c',me?'#1c9c98':'#d8412f'); $('#foe').style.setProperty('--c',me?'#d8412f':'#1c9c98'); });
     this.bars('#you',you,this.S.name||'You',left,view.F[me].face||'focus'); this.bars('#foe',foe); this.put('low',you.health<25&&you.health>0&&s.phase==='fight',v => ui.classList.toggle('low',v));
+    this.insp.frame();
     const a=view.above(1-me), show=foe.health>0&&!G.left&&a.seen, f=$('#foe'); this.put('foe',show,v => { f.hidden=!v; }); if (show) { f.style.left=a.x*this.w+'px'; f.style.top=Math.max(96,a.y*this.h)+'px'; f.style.setProperty('--far',Math.min(1,Math.max(.75,1-(a.d-8)*.04)).toFixed(3)); }
     this.put('rnd','Round '+roundNumber(s),t => { $('#rnd').textContent=t; });
     this.put('tag',G.mode==='ai'?(G.hosting?'Practice. Your invite is open':`Practice: ${this.S.beh}, ${this.S.diff}`):this.S.ping==='On'?`Ping ${Math.round(G.session.rtt)} ms`:'',t => { $('#tag').textContent=t; $('#tag').hidden=!t; });

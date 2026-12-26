@@ -1,6 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES } from '../js/sim.js';
 import { Bot, PRESETS } from '../js/bot.js';
+import { Recorder, replay, write, read, logOnline } from '../js/log.js';
+import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, thought } from '../js/sim.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, opts) => { const d=new Sim(opts); while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; return d; };
 const run = (d,n,a=NEUTRAL,b=NEUTRAL) => { for (let i=0;i<n;i++) d.tick(typeof a==='function'?a(i):a, typeof b==='function'?b(i):b); return d; };
@@ -14,7 +16,7 @@ test('holding gives the charged attack, letting go early gives a tap', () => {
   assert.ok(kinds(run(ready(2),70,pack({attack:1}))).includes('charge')); assert.ok(!kinds(run(ready(2),70,tap)).includes('charge')); });
 test('a block pressed 0.1 s before the hit parries, one held longer only blocks', () => {
   const early=run(ready(1.9),40,tap,pack({block:1})), late=run(ready(1.9),40,tap,i=>i>=18?pack({block:1}):NEUTRAL);
-  assert.ok(kinds(early).includes('block')&&!kinds(early).includes('parry')); assert.equal(early.s.f[1].posture,12); assert.equal(early.s.f[1].health,100);
+  assert.ok(kinds(early).includes('block')&&!kinds(early).includes('parry')); assert.equal(early.s.f[1].posture,24); assert.equal(early.s.f[1].health,100);
   assert.ok(kinds(late).includes('parry')); assert.equal(late.s.f[0].posture,20); });
 test('posture does not recover while block is held, and does after letting go', () => {
   const d=ready(6); d.s.f[1].posture=50; run(d,180,NEUTRAL,pack({block:1})); assert.equal(d.s.f[1].posture,50); run(d,180); assert.ok(d.s.f[1].posture<50); });
@@ -29,11 +31,36 @@ test('online weapon picks wait for the countdown; the host changes the map', () 
   const d=ready(4), p=pack({weapon:2}); run(d,5,NEUTRAL,p); assert.equal(d.s.f[1].w,'quillblade'); run(d,1,pack({map:1}),p); assert.equal(d.s.map,1); assert.equal(d.s.phase,'count'); assert.equal(d.s.f[1].w,'broadwing');
   const e=ready(4,{practice:true}); run(e,2,NEUTRAL,p); assert.equal(e.s.f[1].w,'broadwing'); });
 test('winding back and replaying gives the same result', () => {
-  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,forward:rnd()*2-1,side:rnd()*2-1}), log=[];
+  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,dash:rnd()<.05,roll:rnd()<.05,jump:rnd()<.04,forward:rnd()*2-1,side:rnd()*2-1}), log=[];
   const d=ready(3); let snap; for (let i=0;i<900;i++) { if (i===300) snap=copyState(d.s); const p=[keys(),keys()]; if (i>=300) log.push(p); d.tick(...p); }
   const e=new Sim(); e.s=JSON.parse(JSON.stringify(snap)); log.forEach(p=>e.tick(...p)); assert.deepEqual(e.s,d.s); });
 test('every AI mode and weapon plays a round without errors', () => {
-  for (const mode of ['idle','block','parry','attack','full']) for (const w of WEAPON_IDS) { const d=ready(5), b=new Bot({...PRESETS.hard,mode}); d.s.f[1].w=w;
+  for (const mode of ['idle','block','parry','dodge','attack','full']) for (const w of WEAPON_IDS) { const d=ready(5), b=new Bot({...PRESETS.hard,mode}); d.s.f[1].w=w;
     for (let i=0;i<1500;i++) { d.tick(pack({attack:i%50<5,forward:.6,weapon:WEAPON_IDS.indexOf(w)}),NEUTRAL,()=>b.step(d,d.s.f[1])); for (const f of d.s.f) assert.ok(Number.isFinite(f.x+f.z+f.posture)&&Math.hypot(f.x,f.z)<=RULES.arena+1e-6); }
     if (mode==='attack') assert.ok(d.events.some(e=>e.kind==='swing'&&e.by===1),w);
     if (mode==='parry') assert.ok(d.events.some(e=>e.kind==='parry'),w); } });
+const once=(k,o={})=>i=>i<3?pack({[k]:1,...o}):NEUTRAL;
+test('dash and roll cover their distance in every direction, a jump keeps its speed', () => {
+  for (const [k,m] of [['dash',DASH],['roll',ROLL]]) for (const [f,s] of [[1,0],[-1,0],[0,1],[0,-1],[-1,1],[0,0]]) { const d=ready(12), g=d.s.f[0], x=g.x; run(d,60,once(k,{forward:f,side:s})); const back=f||s?f:-1, n=Math.hypot(back,s);
+    assert.ok(Math.abs(Math.hypot(g.x-x,g.z)-m.distance)<.12,`${k} ${f} ${s} ${Math.hypot(g.x-x,g.z)}`); assert.ok(Math.sign(Math.round((g.x-x)*5))===Math.sign(back)&&Math.abs(Math.abs(g.z)-Math.abs(s)/n*m.distance)<.12,`${k} way`); if (s) assert.ok(g.z*s>0); }
+  const d=ready(12), g=d.s.f[0]; run(d,30,pack({forward:1})); const v=g.vx; run(d,40,i=>pack({jump:i<3,forward:i<3?1:-1})); assert.ok(Math.abs(g.vx-v)<1e-9&&g.air>0); run(d,40); assert.equal(g.state,'free'); assert.equal(g.air,-1); });
+test('a hit in the safe time does nothing, just before or after it lands', () => {
+  const m=ARMS.quillblade.M.slash1.hit; for (const [k,M] of [['dash',DASH],['roll',ROLL]]) for (const [at,safe] of [[M.safe[0]+.03,true],[M.safe[0]-.03,false],[M.safe[1]+.05,false]]) {
+    const d=ready(1.7), press=Math.round((m-at)*60); d.lands0=d.lands; run(d,60,tap,i=>i>=press&&i<press+3?pack({[k]:1,forward:-1}):NEUTRAL); const e=d.events.find(e=>e.kind==='hit'), miss=d.events.find(e=>e.kind==='miss');
+    if (safe) { assert.ok(!e,k+at); assert.ok(miss); assert.equal(d.s.f[1].health,100); assert.equal(d.s.f[1].posture,0); } else if (at<M.safe[0]) assert.ok(e,k+at); } });
+test('a jump clears exactly the attacks in the table', () => {
+  for (const w of WEAPON_IDS) ATTACKS.forEach((mv,n)=>{ if (mv==='slash2'||mv==='slash3') return; const c=JUMP_CLEARS[w][n], hit=ARMS[w].M[mv].hit, go=p=>{ const d=ready(1.7), at=Math.round((hit-p)*60); d.s.f[0].w=w; run(d,Math.ceil(hit*60)+15,i=>(mv==='thrust'?i<30:i<4)?pack({attack:1}):NEUTRAL,i=>i>=at&&i<at+3?pack({jump:1}):NEUTRAL); return d.events.some(e=>e.kind==='hit'); };
+    if (c) { assert.ok(!go((c[0]+c[1])/2),w+mv); assert.ok(go(c[1]+.08),w+mv+' early'); } else assert.ok(go(.45),w+mv); }); });
+test('dash and roll share a half second wait, jump has none', () => {
+  const again=(a,b,at)=>{ const d=ready(12); run(d,120,i=>i<3?pack({[a]:1}):i>=at&&i<at+3?pack({[b]:1}):NEUTRAL); return d.events.filter(e=>['dash','roll','jump'].includes(e.kind)).length; };
+  assert.equal(again('dash','roll',30),1); assert.equal(again('dash','roll',Math.round((DASH.total+.5)*60)+1),2); assert.equal(again('roll','jump',Math.round(ROLL.block*60)+1),2); });
+test('holding the button dashes once, and nothing starts in the middle of a swing', () => {
+  const d=run(ready(12),150,pack({dash:1})); assert.equal(d.events.filter(e=>e.kind==='dash').length,1);
+  const e=run(ready(12),30,i=>i<4?pack({attack:1}):i>8&&i<12?pack({roll:1}):NEUTRAL); assert.ok(!kinds(e).includes('roll')); });
+test('nobody passes through the other fighter, and someone hit in the air comes down', () => {
+  const d=ready(2); run(d,30,once('roll',{forward:1})); assert.ok(d.dist()>=.83); assert.ok(Math.abs(d.s.f[1].x-1)<1e-9,'not shoved'); assert.ok(d.s.f[0].x<d.s.f[1].x);
+  const e=ready(1.7); run(e,60,tap,i=>i>=20&&i<23?pack({jump:1}):NEUTRAL); assert.ok(kinds(e).includes('hit')); run(e,60); assert.equal(e.s.f[1].air,-1); assert.equal(e.s.f[1].state,'free'); });
+test('a saved practice fight plays again exactly', () => {
+  let seed=9; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, sim=new Sim({practice:true}), R=new Recorder(sim,[0,3],0), bot=new Bot({...PRESETS.hard},rnd); sim.begin([0,3],0); const seen=[];
+  for (let i=0;i<5000;i++) { if (i===2500) sim.opts.endless=true; const a=pack({attack:rnd()<.2,block:rnd()<.3,roll:rnd()<.02,jump:rnd()<.02,forward:rnd()}), b=pack({weapon:3}), said=[]; sim.tick(a,b,()=>{ const n=pack(bot.step(sim,sim.s.f[1])); said.push(n); return thought(n); }); R.tick(a,b,said); seen.push(sim.s.f[1].x); }
+  const file=write(R.done({}),2), again=replay(read(file),()=>{}); assert.deepEqual(again.s,sim.s); assert.ok(JSON.parse(file).fight.length>20); assert.ok(file.length<600000,file.length+''); });

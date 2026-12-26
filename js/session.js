@@ -2,7 +2,7 @@
 // your own buttons act at once (after a delay of a few hundredths of a second), the other player is assumed to keep doing
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // No network code here: send(message) goes out, receive(message) comes in.
-import { TICK, NEUTRAL, WEAPON_IDS, ATTACKS, copyState } from './sim.js';
+import { TICK, NEUTRAL, BITS, WEAPON_IDS, ATTACKS, copyState } from './sim.js';
 const AHEAD=24, KEEP=240, SYNC=60;
 
 export class Session {
@@ -18,7 +18,7 @@ export class Session {
     const now=this.clock();
     if (m.t==='i' && Array.isArray(m.i) && Number.isInteger(m.f)) {
       this.heard=now; const q=this.theirs;
-      m.i.forEach((x,n) => { const at=m.f+n; if (at!==q.length||!Number.isInteger(x)) return; q.push(x&0xffff); if (at<this.sim.s.tick&&this.used[at]!==q[at]) this.dirty=Math.min(this.dirty,at); });
+      m.i.forEach((x,n) => { const at=m.f+n; if (at!==q.length||!Number.isInteger(x)) return; q.push(x&BITS); if (at<this.sim.s.tick&&this.used[at]!==q[at]) this.dirty=Math.min(this.dirty,at); });
       this.acked=Math.max(this.acked,Math.min(m.a|0,this.inputs[this.me].length)); this.stamp=[m.c,now];
       if (m.e!=null) { const r=now-m.e-m.h; if (r>=0&&r<5000) this.rtt=this.rtt?this.rtt*.9+r*.1:r; }
       this.lead=this.lead*.9+(this.sim.s.tick-(m.k+this.rtt/2/1000/TICK))*.1;
@@ -45,7 +45,7 @@ export class Session {
     this.acc=Math.min(this.acc+dt*(1-Math.max(-.05,Math.min(.05,this.lead*.02))),.25); let sent=false;
     while (this.acc>=TICK) {
       if (this.sim.s.tick-this.theirs.length>=AHEAD) { this.stats.stalls++; this.acc=0; break; }
-      this.acc-=TICK; this.inputs[this.me].push(read()&0xffff); this.advance(); sent=true;
+      this.acc-=TICK; this.inputs[this.me].push(read()&BITS); this.advance(); sent=true;
     }
     if (sent||dt===0||this.clock()-(this.last||0)>50) this.flush();
     if (this.me===0 && Math.min(this.theirs.length,this.sim.s.tick)-this.synced>=SYNC) { const t=Math.min(this.theirs.length,this.sim.s.tick), s=t===this.sim.s.tick?this.sim.s:this.snaps.get(t); if (s) { this.synced=t; this.send({ t:'s', s }); } }
@@ -64,6 +64,6 @@ export class Session {
 function valid(s) {
   try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
     return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && (s.map===0||s.map===1) && s.wins.length===2 && s.wins.every(Number.isInteger) && s.again.length===2 && s.f.length===2 &&
-      s.f.every(f => num(f) && ['x','z','face','health','posture','t','flash'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead'].includes(f.state) && (f.state==='attack'?ATTACKS.includes(f.move):f.move==='') && ['','parryL','parryR','hitL','hitR','hitH'].includes(f.from) && ['','jolt','parryL','parryR'].includes(f.clip));
+      s.f.every(f => num(f) && ['x','z','face','health','posture','t','flash','clipT','air','coolAt','heading','rootWas'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump'].includes(f.state) && (f.state==='attack'?ATTACKS.includes(f.move):f.move==='') && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH'].includes(f.from) && ['','jolt','parryL','parryR'].includes(f.clip));
   } catch { return false; }
 }

@@ -4,6 +4,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - Keyboard and mouse, controller, or touch.
+- **Inspect the fight** (in the menu) shows reach, timing windows, why hits landed or missed and the online delay. Against the AI it can pause, step and slow down. It can also save a **fight log**: a JSON file with readable lines and every button press, with no names, invite links or addresses.
 
 ## Run it on your computer
 The page needs a web server, even locally: `npx serve` or `python -m http.server` in this folder, then open the address it prints.
@@ -22,6 +23,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/sim.js` | Combat rules. No drawing, no network |
 | `js/bot.js` | The AI opponent |
 | `js/session.js`, `js/net.js` | Online play |
+| `js/inspect.js`, `js/log.js` | The inspect mode, and the fight log. `read` and `replay` in `log.js` play a saved log again |
 | `js/moves.js`, `js/pose.js` | Move data, and the solver that turns it into bone positions |
 | `js/view.js`, `js/arena.js`, `js/geom.js` | Drawing |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls, stand-in sounds |

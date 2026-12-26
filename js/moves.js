@@ -218,18 +218,80 @@ function curve(ks, t) {
   const H=h(i), x=(t-ks[i][0])/H, x2=x*x, x3=x2*x;
   return (2*x3-3*x2+1)*ks[i][1]+(x3-2*x2+x)*H*m(i)+(3*x2-2*x3)*ks[i+1][1]+(x3-x2)*H*m(i+1);
 }
+// Dash, roll and jump. They use four more channels, so that the whole body can travel, turn and tumble:
+//   go [right, up, forward] travel of the whole fighter | turn body turned about the vertical, degrees, + to the right
+//   flip body tumbling about its own sideways axis, degrees, + forwards | rise lifts the body while it tumbles
+// Every other channel is relative to that moving body, the feet included, and root stays 0. bodyToWorld puts it together.
+// A clip lasts total seconds. act = can attack from, block = can block from, safe = [from, to] cannot be hit.
+const PIVOT = [0,.42,.12];
+const HEADINGS = { Forward:0, ForwardRight:45, Right:90, BackRight:135, Back:180, BackLeft:-135, Left:-90, ForwardLeft:-45 };
+const DASH = { total:.36, distance:2.4, from:.02, to:.30, act:.26, block:.22, safe:[.04,.20], blur:.05 }; // blur: the fighter is smeared over the path of the last .05 s
+const ROLL = { total:.70, distance:3.2, act:.58, block:.54, safe:[.05,.35] };
+const JUMP = { total:1.05, leave:.10, land:.814, height:1.25, gravity:19.6, launch:7.0, act:.95, block:.91 };
+const spinY = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0]*c+v[2]*s, v[1], v[2]*c-v[0]*s]; };
+const spinX = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; };
+const bodyToWorld = (q, v) => { const u = spinX(v.map((x,i)=>x-PIVOT[i]), q.flip).map((x,i)=>x+PIVOT[i]); u[1] += q.rise; return spinY(u, q.turn).map((x,i)=>x+q.go[i]); };
+const worldToBody = (q, v) => { const u = spinY(v.map((x,i)=>x-q.go[i]), -q.turn); u[1] -= q.rise; return spinX(u.map((x,i)=>x-PIVOT[i]), -q.flip).map((x,i)=>x+PIVOT[i]); };
+// tuck is how the weapon is held in a roll: level and pointing right, along the axis the body turns about, so it never digs in.
+const TUCK = { g:[.13,.12,.32], d:[1,.02,.0], e:[0,.3,-1], hs:.18 };
+// How far the tucked body is lifted so that it touches the floor without sinking in, by time.
+const RISE = { forward:[[0,0],[.067,0],[.10,.17],[.133,.37],[.167,.42],[.20,.32],[.217,.19],[.233,.02],[.25,-.17],[.27,-.215],[.30,-.155],[.333,-.10],[.367,-.035],[.39,.015],[.42,0]],
+  back:[[0,0],[.05,0],[.083,.03],[.10,.03],[0.133,-0.03],[0.167,-0.1],[0.2,-0.15],[0.233,-0.18],[0.267,0.14],[0.3,0.36],[0.333,0.43],[0.367,0.39],[0.4,0.31],[0.433,0.17],[0.467,0]] };
+const mobility = (G, tuck) => {
+  const out = {}, step = (x,a,b) => { x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); };
+  const mix = (a,b,k) => a.map((v,i)=>v+(b[i]-v)*k), FR = [.13,0,.20], FL = [-.15,0,-.20], hs = G.hs ?? .18, l = [-.1,1.1,.42];
+  const bake = (total, pose) => { const n = Math.round(total*60), keys = []; for (let i=0;i<=n;i++) { const t=Math.min(total,i/60); keys.push({ t, root:0, ...pose(t) }); } return keys; };
+  for (const [name, a] of Object.entries(HEADINGS)) {
+    const dir = spinY([0,0,1], a), right = dir[0], fwd = dir[2];
+    // The foot on the side it is going leaves first, and the other pushes off and catches up. The guard stays up throughout.
+    const rightLeads = fwd > .1 || (Math.abs(fwd) <= .1 && right > 0);
+    out['dash'+name] = { name:'Dash', ...DASH, go:dir.map(x=>x*DASH.distance), keys:bake(DASH.total, t => {
+      const along = x => DASH.distance*step(x, DASH.from, DASH.to), s = along(t), low = step(t,0,.08)*(1-step(t,.24,.36)), drive = step(t,.01,.09)*(1-step(t,.17,.30)), stop = step(t,.18,.27)*(1-step(t,.28,.36));
+      const foot = (home, leads) => { const lag = leads ? -.008 : .014, q = along(t-lag)-s, u = Math.min(1,Math.max(0,(t-lag-DASH.from)/(DASH.to-DASH.from))); return [home[0]+right*q, (leads?.07:.10)*Math.sin(Math.PI*u), home[2]+fwd*q]; };
+      return { go:[right*s,0,fwd*s], turn:0, flip:0, rise:0, p:[G.p[0]+right*(.07*drive-.06*stop), G.p[1]-.10*low, G.p[2]+fwd*(.07*drive-.06*stop)],
+        c:[G.c[0]+fwd*((fwd>0?13:5)*drive-(fwd>0?7:3)*stop)+4*low, G.c[1]-right*(right>0?8:2)*drive, 0], g:[G.g[0]+right*(.06*drive-.05*stop), G.g[1]-.08*low, G.g[2]+fwd*((fwd>0?.13:.08)*drive-(fwd>0?.09:.05)*stop)], d:G.d, e:G.e, l, lw:1, hs, look:-fwd*4*drive,
+        fr:foot(FR,rightLeads), fl:foot(FL,!rightLeads) }; }) };
+    // Sideways and forwards it dives over in the direction it is going. The three backward ones go over the shoulders instead.
+    const over = Math.abs(a) > 100 ? -1 : 1, face = over > 0 ? a : a-180*Math.sign(a), D = ROLL.distance;
+    const go = [[0,0],[.05,.08],[.12,.62],[.20,1.25],[.30,1.98],[.40,2.62],[.48,2.98],[.58,3.17],[.64,D]], TOUCH = .42;
+    const body = t => { const s = curve(go,t); return { go:[right*s,0,fwd*s], turn:face*step(t,.01,.12)*(1-step(t,.44,.62)), flip:over*curve([[0,0],[.04,0],[.12,42],[.20,130],[.30,245],[.38,322],[.46,360]],t), rise:curve(RISE[over>0?'forward':'back'],t) }; };
+    // The back uncurls as the tumble ends, so the fighter comes up without bowing a second time.
+    const uncurl = over > 0 ? [[0,G.c[0]],[.06,45],[.12,90],[.16,96],[.30,96],[.38,60],[.46,32],[.56,20],[.70,G.c[0]]] : [[0,G.c[0]],[.06,18],[.12,58],[.20,96],[.36,96],[.46,60],[.56,26],[.70,G.c[0]]];
+    const bend = t => curve(uncurl, t);
+    const tucked = { fr:[.11,.02,.14], fl:[-.11,.02,.06] }, settled = body(TOUCH);
+    const foot = (t, q, home, tuckFoot, lift, down) => {
+      if (t < lift) return worldToBody(q, home);
+      const end = [home[0]+right*D, 0, home[2]+fwd*D], first = bodyToWorld(settled, tuckFoot); first[1] = 0;
+      const k = step(t, down, down+.12), late = [...mix(first,end,k)]; late[1] = .06*Math.sin(Math.PI*k);
+      const early = worldToBody(q, home), landed = worldToBody(q, late), hold = mix(early, tuckFoot, step(t,lift,lift+.08));
+      return mix(hold, landed, step(t,TOUCH-.06,TOUCH)); };
+    out['roll'+name] = { name:'Roll', ...ROLL, go:dir.map(x=>x*D), keys:bake(ROLL.total, t => {
+      const q = body(t), k = step(t,.0,.11)*(1-step(t,.40,.64)), w = step(t,.0,.10)*(1-step(t,.44,.64)), rightFirst = over > 0 || right > 0;
+      return { ...q, p:mix(G.p,[0,-.37,-.06],k), c:[bend(t), G.c[1]*(1-k), 0], look:(bend(t)-G.c[0]*(1-k))*.72*k, g:mix(G.g,[tuck.g[0], tuck.g[1]+.36*(1-Math.min(1,bend(t)/96)), tuck.g[2]+.06*(1-Math.min(1,bend(t)/96))],w), d:mix(G.d,tuck.d,w), e:mix(G.e,tuck.e,w), l, lw:1, hs:hs+(tuck.hs-hs)*w,
+        fr:foot(t,q,FR,tucked.fr,.075,rightFirst?.43:.50), fl:foot(t,q,FL,tucked.fl,.06,rightFirst?.50:.43) }; }) };
+  }
+  const at = (t, p, c, g, fr, fl) => ({ t, p:[G.p[0],p,G.p[2]], c:[c,G.c[1],0], g:G.g.map((v,i)=>v+g[i]), fr, fl });
+  const j = [ at(0,G.p[1],G.c[0],[0,0,0],FR,FL), at(.065,-.20,14,[0,-.12,0],FR,FL), at(.10,-.035,6,[0,.02,.01],FR,FL),
+    at(.24,-.03,3,[0,.07,0],[.13,.17,.24],[-.15,.20,-.30]), at(.457,-.05,9,[0,.05,0],[.13,.26,.26],[-.15,.26,-.24]), at(.70,-.03,6,[0,.03,0],[.13,.05,.21],[-.15,.07,-.21]),
+    at(.814,-.05,6,[0,0,0],FR,FL), at(.885,-.24,15,[0,-.12,.01],FR,FL), at(1.05,G.p[1],G.c[0],[0,0,0],FR,FL) ];
+  const ch = (c,t) => Array.isArray(j[0][c]) ? j[0][c].map((_,i)=>curve(j.map(k=>[k.t,k[c][i]]),t)) : 0;
+  out.jump = { name:'Jump', ...JUMP, keys:bake(JUMP.total, t => { const u = Math.min(JUMP.land,Math.max(JUMP.leave,t))-JUMP.leave;
+    return { go:[0,Math.max(0,JUMP.launch*u-JUMP.gravity*u*u/2),0], turn:0, flip:0, rise:0, p:ch('p',t), c:ch('c',t), g:ch('g',t), fr:ch('fr',t), fl:ch('fl',t), d:G.d, e:G.e, l, lw:1, hs, look:0 }; }) };
+  return out;
+};
+const MOBILITY = mobility(G, TUCK);
 const EXTRA = {}; // clips for the other weapons, filled in by weapon-moves.js
 const prepare = mv => {
   mv.ch = {};
-  for (const c of ['root','p','c','g','d','e','fr','fl','l','lw','look','hs']) {
+  for (const c of ['root','p','c','g','d','e','fr','fl','l','lw','look','hs','go','turn','flip','rise']) {
     const ks = mv.keys.filter(k => c in k); if (!ks.length) continue; const v = ks[0][c];
     mv.ch[c] = Array.isArray(v) ? v.map((_,i)=>ks.map(k=>[k.t,k[c][i]])) : ks.map(k=>[k.t,k[c]]);
   }
 };
-[MOVES, DEFENCE, REACT, FINISH].forEach(set => Object.values(set).forEach(prepare));
+[MOVES, DEFENCE, REACT, FINISH, MOBILITY].forEach(set => Object.values(set).forEach(prepare));
 function samplePose(id, t) {
   const o = {};
-  for (const [c,k] of Object.entries((MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || EXTRA[id]).ch)) o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,t)) : curve(k,t);
+  for (const [c,k] of Object.entries((MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id]).ch)) o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,t)) : curve(k,t);
   return o;
 }
 
@@ -292,6 +354,7 @@ const axeC = [ ready(guard,0,0), AG,
 // Weapon type: its stance and block, and how it hangs when walking and running.
 return { name:'Axe', fits:['talon','broadwing'],
   guard,
+    tuck:{ g:[.13,.12,.32], d:[1,.02,0], e:[0,.3,1], hs:.18 },
     hold:{ g:[.05,.99,.40], d:[-.42,.88,.22], e:[.1,-.2,1], hs:.18 },
     carry:{ d:[.10,-.12,.99], e:[.2,-.97,-.12] }, runCarry:{ d:[.14,-.10,.98], e:[.2,-.97,-.10] },
   attacks: {
@@ -333,16 +396,17 @@ const spear2 = [ from(spear1,.60),
   { t:.65, root:.35, c:[8,50,0], g:[-.19,1.09,.50], d:[.11,.08,.99], e:[0,-1,.08], fr:[.13,0,.56], fl:[-.15,.05,.02] },
   ready(guard,.95,.35) ];
 const spear3 = [ from(spear2,.52),
-  // The spear is carried far out to the left with its butt behind the back, so it can swing round without crossing the body.
-  { t:.20, root:.02, p:[-.03,-.14,0], c:[6,76,-3], g:[-.42,1.05,.24], d:[-.42,.10,.90], e:[.9,0,.42], hs:.30, fl:[-.17,.08,-.14] },
-  { t:.34, root:.06, p:[-.03,-.16,-.02], c:[8,88,-4], g:[-.46,1.03,.09], d:[-.80,.10,.59], e:[.59,0,.80], hs:.24, fl:[-.17,.09,.08] },
-  { t:.42, root:.08, p:[-.03,-.17,-.02], c:[8,91,-4], g:[-.46,1.02,.06], d:[-.86,.10,.50], e:[.50,0,.86], hs:.24, fl:[-.17,.10,.14] },
-  { t:.49, root:.27, c:[8,68,-1], g:[-.38,1.03,.36], d:[-.50,.06,.86], e:[.86,0,.50], hs:.30 },
+  // The spear is carried round to the left until it points a little behind, then swings past the front to behind the right.
+  { t:.18, root:.02, p:[-.03,-.14,0], c:[6,68,-3], g:[-.38,1.08,.44], d:[-.55,.10,.83], e:[.83,0,.55], hs:.26, fl:[-.17,.08,-.14] },
+  { t:.33, root:.06, p:[-.03,-.17,-.02], c:[8,82,-4], g:[-.42,1.06,.33], d:[-.97,.10,-.10], e:[-.10,0,.97], hs:.18, fl:[-.17,.09,.08] },
+  { t:.43, root:.08, p:[-.03,-.18,-.02], c:[8,85,-4], g:[-.41,1.05,.30], d:[-.97,.10,-.20], e:[-.20,0,.97], hs:.18, fl:[-.17,.10,.14] },
+  { t:.50, root:.29, c:[8,68,-1], g:[-.38,1.04,.42], d:[-.93,.06,.36], e:[.36,0,.93], hs:.24 },
   { t:.55, root:.38, p:[0,-.17,.05], c:[9,42,1], g:[-.19,1.03,.54], d:[.14,.03,.99], e:[.99,0,-.14], hs:.40, fr:[.13,0,.21], fl:[-.16,0,.46] },
-  { t:.61, root:.40, c:[8,10,2], g:[.05,1.07,.53], d:[.74,.03,.67], e:[.67,0,-.74] },
-  { t:.67, root:.40, p:[.03,-.17,.04], c:[6,-14,3], g:[.20,1.07,.42], d:[.96,.05,.27], e:[.27,0,-.96] },
-  { t:.90, root:.40, p:[.03,-.16,.04], c:[6,-13,3], g:[.19,1.07,.42], d:[.95,.06,.31], e:[.31,0,-.95], fr:[.13,0,.21], fl:[-.16,0,.46], ...free, hs:.42 },
-  { t:1.08, c:[5,22,1], g:[-.04,1.05,.48], d:[.52,.10,.85], e:[.5,-.8,0], fr:[.13,.05,.46], fl:[-.16,0,.36] },
+  { t:.61, root:.40, c:[8,-8,2], g:[.14,1.07,.48], d:[.96,.03,.26], e:[.26,0,-.96] },
+  { t:.68, root:.40, p:[.03,-.17,.04], c:[6,-44,3], g:[.36,1.07,.24], d:[.90,.05,-.43], e:[-.43,0,-.90] },
+  { t:.74, root:.40, c:[6,-48,3], g:[.38,1.07,.20], d:[.87,.06,-.49], e:[-.49,0,-.87] },
+  { t:.90, root:.40, p:[.03,-.16,.04], c:[6,-46,3], g:[.37,1.07,.22], d:[.89,.06,-.45], e:[-.45,0,-.89], fr:[.13,0,.21], fl:[-.16,0,.46], ...free, hs:.42 },
+  { t:1.08, c:[5,8,1], g:[.08,1.05,.48], d:[.70,.10,.70], e:[.5,-.8,0], fr:[.13,.05,.46], fl:[-.16,0,.36] },
   ready(guard,1.25,.40) ];
 // Charged: the back foot slides back into a deep, wide crouch, then a running lunge behind the point.
 const spearC = [ ready(guard,0,0), SG,
@@ -358,12 +422,13 @@ const spearC = [ ready(guard,0,0), SG,
 // Weapon type: its stance and block, and how it hangs when walking and running.
 return { name:'Spear', fits:['longbill'],
   guard,
+    tuck:{ g:[.18,.12,.32], d:[1,.02,0], e:[0,.3,-1], hs:.36 },
     hold:{ c:[2,10,0], g:[.08,1.10,.42], d:[.46,.87,.14], e:[0,-.14,.98], hs:.42 },
     carry:{ d:[.08,.06,.99], e:[0,-.99,.06] }, runCarry:{ d:[.10,.02,.99], e:[0,-.99,.02] },
   attacks: {
     slash1: attack('First thrust','Straight, chest high',[.45,.55,.60,.75,1.05],spear1,L),
     slash2: attack('Second thrust','Straight, a little higher',[.35,.45,.52,.65,.95],spear2,L),
-    slash3: attack('Wide sweep','Level, left to right',[.55,.67,null,1.05,1.25],spear3,R,{ heavy:true }),
+    slash3: attack('Wide sweep','Level, from far left to far right',[.50,.70,null,1.05,1.25],spear3,R,{ heavy:true, ahead:.55 }),
     thrust: attack('Charged lunge','Long straight lunge',[.90,1.00,null,1.40,1.65],spearC,L,{ heavy:true, glint:.60 }) },
   // Changes to the shared defence, reaction and round-end clips, by clip and time in seconds.
   patch: {
@@ -393,7 +458,7 @@ return { name:'Spear', fits:['longbill'],
 // One channel is new: hs, how far the left hand sits behind the right along the shaft, in metres (0.18 on the sword).
 // Clip ids are the weapon type, an underscore and the sword clip's name, such as axe_slash1 or spear_parryL.
 const sets = [AXE, SPEAR];
-const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose }) => {
+const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, mobility }) => {
 // Tools for the weapon files. Every attack leaves the guard the same way for its first 0.15 s, so a tap and a hold look alike.
 const free = { lw:1, l:[-.1,1.1,.42] };
 const ready = (guard, t, root) => ({ t, root, ...guard, ...free, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -420,6 +485,7 @@ for (const type in WEAPONS) {
   Object.values(w.attacks).forEach((m,i) => { m.next = i<2 ? type+'_slash'+(i+2) : null; });
   const clips = { ...w.attacks };
   for (const set of [DEFENCE, REACT, FINISH]) for (const id in set) clips[id] = refit(set[id], type, id);
+  Object.assign(clips, mobility(w.guard, w.tuck)); // dash, roll and jump
   for (const id in clips) { prepare(clips[id]); EXTRA[type+'_'+id] = clips[id]; }
   // Walking and running keep the sword's steps. Only the way the weapon hangs at the right side changes.
   const mix = (a, b, k) => a.map((v,i) => v+(b[i]-v)*k);
@@ -430,6 +496,6 @@ for (const type in WEAPONS) {
 }
 return WEAPONS;
 };
-const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose });
+const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, mobility });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, walkPose, runPose, samplePose, curve, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, walkPose, runPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, WEAPONS as MOVE_SETS };
