@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought, FLOORS, MAP_IDS } from './sim.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
 import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
@@ -72,8 +72,9 @@ async function start() {
     if (e.kind==='charge') { const w=m(e.by,'thrust'); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,'thrust') }); }
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
-    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); setTimeout(() => sound.play(what,{ exact:true }),700); } } if (e.kind==='go') sound.play('go',{ exact:true });
+    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); const crowded=!!FLOORS[s.map].walls; setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
     view.mood.cheer({ go:CHEER.start, hit:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
+    const loudly={ go:[2,{ loud:.6, after:0 }], hit:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
     if (e.kind==='round') { G.front(); if (!s.wins[0]&&!s.wins[1]) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
   };
@@ -83,7 +84,7 @@ async function start() {
     if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; if (G.session.waiting>9000) G.net?.drop(); if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); bot.logAt=0; }
-    const s=G.sim.s; if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; if (s.f[c.by].move===c.move) sound.play(c.name,c.o); return false; }); }
+    const s=G.sim.s; sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; if (s.f[c.by].move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) input.turn(dt,S.stick,tilt()); hold(); advance(dt); return dt; };
   let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; sound.music(G.mode==='title'?'title':'duel'); const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
