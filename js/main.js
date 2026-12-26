@@ -84,8 +84,11 @@ async function start() {
 
   // ---------- buttons ----------
   addEventListener('pointerdown',sound.wake,true); addEventListener('keydown',sound.wake,true);
-  addEventListener('keydown',e => { if (ui.open||e.ctrlKey&&e.code!=='ControlLeft'||e.metaKey||e.key==='Escape') return; ui.device('key'); if (!e.repeat) input.press(nameOf(e)); if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); });
-  addEventListener('keyup',e => input.release(nameOf(e)));
+  addEventListener('keydown',e => { if (ui.open||e.ctrlKey&&e.code!=='ControlLeft'||e.metaKey||e.key==='Escape') return; ui.device('key'); if (!e.repeat) input.press(nameOf(e)); if (e.altKey||/^(Arrow|Space|Tab|Alt)/.test(e.code)) e.preventDefault(); }); // with Alt held to dash, the browser's own Alt shortcuts must stay out of the fight
+  addEventListener('keyup',e => { input.release(nameOf(e)); if (e.key==='Alt') e.preventDefault(); }); // letting go of Alt would move the focus to the browser's menu
+  // Windows opens the window's own menu on Alt+Space and a page can't stop it, except in full screen where the browser lets it keep Space.
+  document.addEventListener('fullscreenchange',() => { const k=navigator.keyboard; if (document.fullscreenElement) k?.lock?.(['Space']).catch(() => {}); else k?.unlock?.(); });
+  addEventListener('beforeunload',e => { if (G.mode==='net'&&!G.left&&G.sim.s.phase!=='over') e.preventDefault(); });
   // Mouse buttons are read from mousedown and mouseup, because a second button pressed while one is down sends no new pointerdown.
   stage.addEventListener('mousedown',e => { if (ui.open||e.target.closest('button,#touch')) return; e.preventDefault(); ui.device('key'); stage.focus({ preventScroll:true }); input.press(MOUSE[e.button]); });
   addEventListener('mouseup',e => input.release(MOUSE[e.button])); stage.addEventListener('contextmenu',e => { if (!e.target.closest('input,.link')) e.preventDefault(); });
