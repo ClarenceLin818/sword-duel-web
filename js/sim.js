@@ -185,7 +185,7 @@ export class Sim {
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
-    s.freeze=RULES.hitPause; foe.flash=0; foe.guardLock=-9; const [dur,guard]=m.heavy?RULES.heavy:RULES.light;
+    s.freeze=RULES.hitPause; foe.flash=0; foe.guardLock=-9; foe.vx=foe.vz=0; const [dur,guard]=m.heavy?RULES.heavy:RULES.light;
     this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was });
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return; }
     if (foe.state==='stagger') return;
