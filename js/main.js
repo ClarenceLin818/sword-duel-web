@@ -70,9 +70,9 @@ async function start() {
     const s=G.sim.s; if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('tick'); beat=n; glints=glints.filter(t => { if (t>s.now+2||s.phase!=='fight') return false; if (s.now>=t) { if (s.f.some(f => f.move==='thrust')) sound.play('glint'); return false; } return true; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); advance(dt); return dt; };
-  const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
-  // A hidden tab gets no frames, so an online duel is kept going by a timer that browsers don't slow down.
-  try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { if (document.hidden&&G.mode==='net') step(performance.now()); }; } catch {}
+  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
+  // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
+  try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
 
   // ---------- buttons ----------
   addEventListener('pointerdown',sound.wake,true); addEventListener('keydown',sound.wake,true);
