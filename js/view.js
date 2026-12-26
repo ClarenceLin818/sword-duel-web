@@ -57,13 +57,14 @@ export class View {
   // Rings on the floor for the inspect mode: body size, and how far the current attack reaches.
   marks(sim, at) {
     if (!this.inspect) { if (this.rings) for (const r of this.rings.flat()) r.visible=false; return; }
-    const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.cos(k*Math.PI/32)*r,0,Math.sin(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
+    const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.sin(k*Math.PI/32)*r,0,Math.cos(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
     this.rings??=[0,1].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
     sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
-      for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true;
+      for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,half) => { r.rotation.y=f.face-half; r.geometry.setDrawRange(0,Math.round(half*64/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
-      if (m&&f.t<=m.end) { reach.visible=true; reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; near.scale.setScalar(m.near); near.material.color.set(INK.busy); } } });
+      if (m&&f.t<=m.end) { reach.visible=true; arc(reach,RULES.hitArc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,RULES.hitArc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
+      else if (sim.guarding(f)) { near.visible=true; arc(near,RULES.guardArc); near.scale.setScalar(.8); near.material.color.set(INK.guard); } });
   }
   quality(q) { const k={ Low:[1,1024,false,6], Medium:[1.5,2048,true,8], High:[2,4096,true,12] }[q]||[2,4096,true,12]; this.shots=k[3]; this.ratio=k[0]; this.sun.shadow.mapSize.set(k[1],k[1]); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; this.sun.castShadow=k[2]; this.size=''; }
   setMap(i) { if (this.map===i) return; this.map=i; this.arenas[i]??=buildArena(this.data.maps[i],this.ramp); for (const k in this.arenas) { const g=this.arenas[k]; if (+k===i) this.S.add(g); else this.S.remove(g); } this.snap=true; }
@@ -109,7 +110,7 @@ export class View {
     const s=sim.s, extra=frozen||s.freeze>0?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const fit=1-Math.exp(-dt/.08);
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
     s.f.forEach((f,i) => { const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra), B=solve(q,turns);
-      const jolt=s.freeze>0&&f.flash<.12?Math.sin(this.time*190)*.014:0; const up=f.air>=0?Math.max(0,f.air+extra):0; v.root.position.set(at[i].x+jolt,Math.max(0,JUMP.launch*up-JUMP.gravity*up*up/2),at[i].z); v.root.rotation.y=f.face;
+      const jolt=s.freeze>0&&f.flash<.12?Math.sin(this.time*190)*.014:0; const up=f.air>=0?Math.max(0,f.air+extra):0; v.root.position.set(at[i].x+jolt,Math.max(0,JUMP.launch*up-JUMP.gravity*up*up/2),at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=id===f.w; v.finger.visible=v.point;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; const c=FACE[v.face]; v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -160,14 +161,19 @@ export class View {
   camera(s, at, me, dt) {
     const cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
     if (me<0) { const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
-    const a=at[me], b=at[1-me], want=Math.atan2(b.x-a.x,b.z-a.z), d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap?turn:turn*(1-Math.exp(-dt*10));
+    const A=this.aim, a=at[me], b=at[1-me], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
+    this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const near=1-clamp((d-1.8)/3,0,1), pitch=(-14-3*near)*Math.PI/180, arm=tall?5.4:4, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
-    const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,1.65+.15*near,a.z),k); this.snap=false;
+    const near=(1-clamp((d-1.8)/3,0,1))*this.hold, set=(-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=tall?5.4:4, arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); this.shake*=Math.exp(-dt*11);
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
-  above(i) { const p=this.F[i].head.clone(); p.y+=.62; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, seen:p.z<1&&Math.abs(p.x)<1.1 }; }
+  above(i) { return this.onScreen(this.F[i].head.clone(),.62); }
+  spot(i) { return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
+  // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
+  ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=0; return this.onScreen(p,1.1); }
+  onScreen(p, up) { p.y+=up; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, front:p.z<1, seen:p.z<1&&Math.abs(p.x)<1.1 }; }
 }
 export { FACE };

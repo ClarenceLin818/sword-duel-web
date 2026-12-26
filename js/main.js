@@ -3,7 +3,7 @@ import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought } from './sim.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
-import { Input, MOUSE, nice as nameOf } from './input.js';
+import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
 import { UI, restore, defaults, botSettings } from './ui.js';
 import { Net, newCode, codeIn, VERSION } from './net.js';
 import { Recorder, logOnline, write } from './log.js';
@@ -27,16 +27,18 @@ async function start() {
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=botSettings(S); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=G.mode==='ai'&&S.endless==='On'; if (G.mode==='title') G.stand(); },
-    stand() { G.me=0; G.sim=new Sim(); G.sim.begin([wid(),3],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
-    fresh(opts,weapons,map) { G.sim=new Sim(opts); G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); },
+    stand() { G.me=0; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
+    fresh(opts,weapons,map) { G.sim=new Sim(opts); G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=S.aim==='Locked on'; G.front(); },
+    front() { input.yaw=G.me?-Math.PI/2:Math.PI/2; input.pitch=LEVEL; }, // looking straight at the other fighter's starting place
     practice() { G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
+    justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
     restart(text) { G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
     host() { G.problem=''; G.hosting=true; G.link=''; ui.draw(0); connect().host(newCode()); },
     join() { G.problem=''; G.joining=true; ui.draw(0); connect().join(room); },
     cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; if (!quiet) ui.draw(0); },
-    resumed() { input.clear(); },
+    resumed() { input.clear(); grab(); },
     // While inspecting a fight against the AI, time can be stopped, slowed down or moved on one tick.
     rate() { return G.mode==='ai'&&S.inspect==='On' ? G.held?0:G.speed : 1; },
     canLog() { return G.mode==='net'?!!G.session:G.mode==='ai'; },
@@ -50,7 +52,7 @@ async function start() {
         G.mode='net'; G.me=net.me; G.foeName=info.name; G.joining=false; const w=net.me===0?[info.mine.weapon,info.weapon]:[info.weapon,joined.weapon]; G.fresh({},w,info.map); G.start={ weapons:w, map:info.map };
         // Your own buttons act after this many ticks. A little delay means fewer corrections on a slow connection.
         const delay=Math.max(1,Math.min(4,Math.round(info.rtt/2/1000/TICK*.6)+1));
-        G.session=new Session(G.sim,G.me,delay,pack({ weapon:w[G.me], map:info.map }),m => net.send(m)); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
+        G.session=new Session(G.sim,G.me,delay,pack({ weapon:w[G.me], map:info.map, ...input.still() }),m => net.send(m)); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
         ui.path=['main']; ui.close(); ui.toast(info.name?`${info.name} has joined.`:'Your friend has joined.'); sound.play('go'); },
       message(m) { if (G.session) G.session.receive(m); },
       gone() { if (G.mode==='net') G.left=true; },
@@ -71,20 +73,32 @@ async function start() {
     if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
     if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); setTimeout(() => sound.play(what,{ exact:true }),700); } } if (e.kind==='go') sound.play('go',{ exact:true });
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${['The Saltworks','The Meadow'][s.map]}.`:`Now on ${['The Saltworks','The Meadow'][s.map]}.`); }
-    if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
+    if (e.kind==='round') { G.front(); if (!s.wins[0]&&!s.wins[1]) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
   };
   let cues=[], beat=0;
-  const read=() => { const i=ui.open?{}:input.read(); return pack({ ...i, weapon:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
+  const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); } return pack({ ...i, weapon:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
   const advance=dt => {
     if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; if (G.session.waiting>9000) G.net?.drop(); if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); bot.logAt=0; }
     const s=G.sim.s; if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; if (s.f[c.by].move===c.move) sound.play(c.name,c.o); return false; }); }
   };
-  let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); advance(dt); return dt; };
+  let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) input.turn(dt,S.stick,tilt()); hold(); advance(dt); return dt; };
   let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; sound.music(G.mode==='title'?'title':'duel'); const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
   // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
   try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
+
+  // ---------- the mouse turns the camera ----------
+  // The browser keeps the pointer inside the page while a fight is on, and gives it back for the menu. Browsers allow that only
+  // after a click or key press, and always let go on Escape, without telling the page about the key, so that opens the menu too.
+  let noGrab=!stage.requestPointerLock, freed=false, lostAt=-9999, thumb=false; addEventListener('pointerdown',e => { thumb=e.pointerType==='touch'; },true); const mine=() => document.pointerLockElement===stage;
+  const playing=() => !ui.open&&G.mode!=='title'&&!G.held&&!G.left;
+  const grab=() => { if (thumb||noGrab||mine()||ui?.dev!=='key'||!playing()||!document.hasFocus()) return; try { stage.requestPointerLock()?.catch?.(() => {}); } catch {} };
+  const hold=() => { if (mine()&&!playing()) { freed=true; document.exitPointerLock(); } };
+  document.addEventListener('pointerlockchange',() => { if (mine()) { freed=false; return; } if (!freed&&playing()) { lostAt=performance.now(); ui.show(); } freed=false; });
+  const clampMove=v => Math.max(-250,Math.min(250,v||0)); // browsers now and then report one huge jump
+  const tilt=() => S.invert==='On'?-1:1;
+  document.addEventListener('mousemove',e => { if (ui.open||thumb||!(mine()||noGrab)) return; const k=.0014*S.mouse; input.look(clampMove(e.movementX)*k,-clampMove(e.movementY)*k*tilt()); });
 
   // ---------- buttons ----------
   addEventListener('pointerdown',sound.wake,true); addEventListener('keydown',sound.wake,true);
@@ -92,7 +106,10 @@ async function start() {
   addEventListener('keyup',e => { input.release(nameOf(e)); if (e.key==='Alt') e.preventDefault(); }); // letting go of Alt would move the focus to the browser's menu
   addEventListener('beforeunload',e => { if (G.mode==='net'&&!G.left&&G.sim.s.phase!=='over') e.preventDefault(); });
   // Mouse buttons are read from mousedown and mouseup, because a second button pressed while one is down sends no new pointerdown.
-  stage.addEventListener('mousedown',e => { if (ui.open||e.target.closest('button,#touch')) return; e.preventDefault(); ui.device('key'); stage.focus({ preventScroll:true }); input.press(MOUSE[e.button]); });
+  stage.addEventListener('mousedown',e => { if (ui.open||e.target.closest('button,#touch')) return; e.preventDefault(); ui.device('key'); stage.focus({ preventScroll:true }); input.press(MOUSE[e.button]); grab(); });
+  // On a touch screen, dragging anywhere else turns the camera.
+  let finger=null; stage.addEventListener('pointerdown',e => { if (e.pointerType!=='touch'||ui.open||finger||e.target.closest('button,#stick')) return; finger={ id:e.pointerId, x:e.clientX, y:e.clientY }; });
+  addEventListener('pointermove',e => { if (finger?.id!==e.pointerId) return; const k=.0032*S.mouse; input.look((e.clientX-finger.x)*k,-(e.clientY-finger.y)*k*tilt()); finger.x=e.clientX; finger.y=e.clientY; }); for (const t of ['pointerup','pointercancel']) addEventListener(t,e => { if (finger?.id===e.pointerId) finger=null; });
   addEventListener('mouseup',e => input.release(MOUSE[e.button])); stage.addEventListener('contextmenu',e => { if (!e.target.closest('input,.link')) e.preventDefault(); });
   addEventListener('blur',() => { input.clear(); if (G.mode==='ai'&&!ui.open) ui.show(); }); document.addEventListener('visibilitychange',() => { input.clear(); if (document.hidden&&G.mode==='ai'&&!ui.open) ui.show(); });
   addEventListener('pagehide',() => G.net?.send({ t:'bye' })); addEventListener('hashchange',() => { const c=codeIn(location.hash); if (c&&G.mode==='title') { room=c; G.problem=''; ui.root('join'); } });
@@ -100,7 +117,7 @@ async function start() {
   const st=$('#stick'), knob=st.firstElementChild, drag=e => { const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n; input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
   st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); }; st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };
 
-  view.onStep=i => sound.play('step',{ loud:i===G.me?1:.7 }); G.stand(); ui=new UI(G); G.apply(); if (room) ui.root('join'); $('#load').hidden=true; requestAnimationFrame(frame);
+  view.onStep=i => sound.play('step',{ loud:i===G.me?1:.7 }); view.aim=input; G.stand(); ui=new UI(G); G.apply(); if (room) ui.root('join'); $('#load').hidden=true; requestAnimationFrame(frame);
   if (['localhost','127.0.0.1'].includes(location.hostname)) window.duel={ G, ui, view, input }; // for tests
 }
 start().catch(e => { console.error(e); fail('The game could not load. Reload the page to try again.'); });

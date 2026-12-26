@@ -32,7 +32,7 @@ export function describe(e, who) {
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;
-    case 'miss': return e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
+    case 'miss': return e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
     case 'dash': case 'roll': case 'sprint': return `${D} ${verb(D,e.kind)} ${TO[e.way]}.`; case 'jump': return `${D} ${verb(D,'jump')}.`;
     case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'map': return 'The map changes.';
     default: return ''; }
