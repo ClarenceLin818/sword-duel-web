@@ -2,8 +2,8 @@
 // copied, sent to the other player, and wound back and replayed when a late button press arrives.
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
-import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, HEADINGS, curve } from './moves.js';
-export { DASH, ROLL, JUMP };
+import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, HEADINGS, curve } from './moves.js';
+export { DASH, ROLL, JUMP, SPRINT };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
 export const RULES = {
@@ -39,20 +39,20 @@ export function loadWeapons(stats) {
 }
 
 // ---------- packed input ----------
-export const BTN = { attack:1, block:2, rematch:4, map:8, dash:1<<16, roll:1<<17, jump:1<<18 }, BITS = (1<<19)-1, SOFT = 1<<19; // soft marks an AI block that can't parry, and is never sent
+export const BTN = { attack:1, block:2, rematch:4, map:8, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19 }, BITS = (1<<20)-1, SOFT = 1<<20; // soft marks an AI block that can't parry, and is never sent
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
-export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | (i.map?8:0) | ((i.weapon||0)&3)<<4 | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.soft?SOFT:0);
+export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | (i.map?8:0) | ((i.weapon||0)&3)<<4 | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.soft?SOFT:0);
 export const NEUTRAL = pack({});
-const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:n>>3&1, weapon:n>>4&3, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), soft:!!(n&SOFT) });
+const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:n>>3&1, weapon:n>>4&3, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), soft:!!(n&SOFT) });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.
-export const thought = n => { const { attack, block, dash, roll, jump, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, forward, side, soft }; };
+export const thought = n => { const { attack, block, dash, roll, jump, sprint, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, sprint, forward, side, soft }; };
 // What to assume about a player whose next input has not arrived: they keep doing the same.
 export const held = n => n;
 
 const fighter = (i, w) => ({ w, x:i?RULES.spawn:-RULES.spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, combo:0,
-  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, air:-1, gap:99, slip:'' }); // keys: dash, roll and jump buttons now down; air: seconds since leaving the ground, or -1; gap and slip: how close this swing came and what it passed through
+  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, air:-1, gap:99, slip:'', sprint:false, asked:false }); // keys: dash, roll and jump buttons now down; air: seconds since leaving the ground, or -1; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[{...s.f[0]},{...s.f[1]}] });
 
@@ -83,7 +83,7 @@ export class Sim {
     if (input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
     if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (s.again[0]&&s.again[1]) { this.match(input); return; } }
     if (this.opts.practice) s.f.forEach((f,i) => { const w=WEAPON_IDS[input[i].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; } });
-    for (let k=0;k<SUB;k++) { if (think) Object.assign(input[1],think()); this.step(input); }
+    for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
     else if (s.phase==='end' && s.t>=RULES.roundEnd) { if (s.wins.some(w => w>=RULES.wins)) { s.phase='over'; s.t=0; s.again=[false,false]; this.emit('over',s.last); } else this.round(input); }
@@ -100,7 +100,7 @@ export class Sim {
     if (s.phase==='fight') { const lands=f.map(q => this.lands(q)&&q.move); lands.forEach((mv,i) => { if (mv) this.resolve(i,mv); }); f.forEach((q,i) => this.missed(q,i)); this.finish(); }
   }
   buttons(f, i, idle) {
-    if (idle) { f.held=i.attack; f.block=false; f.queued=-9; f.opening=false; f.want=''; f.keys=i.dash|i.roll<<1|i.jump<<2; return; }
+    if (idle) { f.held=i.attack; f.block=false; f.queued=-9; f.opening=false; f.want=''; f.keys=i.dash|i.roll<<1|i.jump<<2; f.sprint=false; f.asked=!!i.sprint; return; }
     if (i.attack && !f.held) { f.queued=this.s.now; f.heldFor=0; }
     if (i.attack) f.heldFor+=STEP;
     f.held=i.attack; if (!f.held) f.opening=false; // letting go makes it a tap, even if the button is pressed again
@@ -110,9 +110,12 @@ export class Sim {
       f.blockAt=f.lastBlockAt=this.s.now; f.guardUntil=this.s.now+f.window; // a quick tap still covers the parry window
     }
     f.block=i.block;
+    const dart=!!i.sprint; if (!dart) f.sprint=false; else if (!f.sprint && !f.asked && this.walks(f)) { f.sprint=true; this.emit('sprint',this.s.f.indexOf(f),{ way:this.way(i) }); } f.asked=dart;
     const keys=i.dash|i.roll<<1|i.jump<<2, fresh=keys&~f.keys; f.keys=keys; // only a new press counts, and the direction is the one held at that moment
-    if (fresh) { f.want=fresh&1?'dash':fresh&2?'roll':'jump'; f.wantAt=this.s.now; f.way=i.forward||i.side ? (Math.round(Math.atan2(i.side,i.forward)/(Math.PI/4))+8)%8 : 4; }
+    if (fresh) { f.want=fresh&1?'dash':fresh&2?'roll':'jump'; f.wantAt=this.s.now; f.way=this.way(i); }
   }
+  way(i) { return i.forward||i.side ? (Math.round(Math.atan2(i.side,i.forward)/(Math.PI/4))+8)%8 : 4; }
+  walks(f) { return f.air<0 && !this.locked(f) && !MOBILE[f.state] && (f.state==='free' || (this.free(f) && f.state!=='attack')); }
   start(f, move) { Object.assign(f,{ state:'attack', move, t:0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'' }); this.emit('swing',this.s.f.indexOf(f),{ move }); }
   leave(f, k, ang) { f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
   set(f, state, extra) { f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
@@ -134,16 +137,17 @@ export class Sim {
     if (f.state==='dash'||f.state==='roll') f.coolAt=s.now+RULES.coolDown; // so the wait starts when the move ends, however it ends
     if (!idle && f.state!=='dead' && this.free(f) && !(MOBILE[f.state]&&f.t<MOBILE[f.state].act) && f.queued>s.now-RULES.buffer && !(f.block&&f.queued<f.blockAt)) { f.combo=1; f.opening=f.held; this.start(f,'slash1'); }
     // Posture drains after a quiet spell, but never while block is held.
-    if (f.state!=='stagger' && !MOBILE[f.state] && !this.guarding(f) && f.posture>0 && s.now-f.calmAt>RULES.recoverDelay)
+    if (f.state!=='stagger' && !MOBILE[f.state] && !this.guarding(f) && !f.sprint && f.posture>0 && s.now-f.calmAt>RULES.recoverDelay)
       f.posture=Math.max(0, f.posture-(f.health<RULES.hurtBelow?RULES.recoverHurt:RULES.recover)*STEP);
     // Fighters always face each other unless locked in an attack, a stagger or defeat. A dash or roll can go past the other
     // fighter, so it keeps its facing until it can block again and then turns.
-    const past=f.state==='dash'||f.state==='roll', free=f.air<0&&!this.locked(f)&&!MOBILE[f.state]&&(f.state==='free'||(this.free(f)&&f.state!=='attack'));
+    const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
+    if (f.sprint&&(idle||this.guarding(f)||!free&&f.state!=='jump')) f.sprint=false; // a jump carries the sprint through, anything else ends it
     if (past) { if (f.t>=MOBILE[f.state].block) { const d=Math.atan2(Math.sin(ang-f.face),Math.cos(ang-f.face)), most=24*STEP; f.face+=Math.max(-most,Math.min(most,d)); } }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>.3)) f.face=ang;
     let wx=0, wz=0;
     if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
-      const top=this.guarding(f)?RULES.walk:RULES.run; wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
+      const side=Math.max(0,Math.min(1,n?fw/Math.hypot(fw,sd)*Math.SQRT2:1)), top=this.guarding(f)?RULES.walk:f.sprint?SPRINT.other+(SPRINT.forward-SPRINT.other)*side:RULES.run; wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
     if (f.state==='jump'&&f.t<JUMP.land) { wx=f.vx; wz=f.vz; } // the speed at take-off, with no steering
     const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,RULES.accel*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
     f.x+=f.vx*STEP; f.z+=f.vz*STEP;
@@ -167,7 +171,7 @@ export class Sim {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=ARMS[f.w].M[move], dist=this.dist(), shaft=dist<m.near, pressed=s.now-foe.blockAt, window=foe.window, was=foe.state; f.landed=true;
     const damage=shaft?Math.round(m.damage/2):m.damage, posture=(shaft?Math.round(m.posture/2):m.posture)*RULES.blockCost; // inside a spear's point only the shaft hits
     if (this.guarding(foe)) {
-      foe.calmAt=s.now; f.stopped=true;
+      foe.calmAt=s.now; f.stopped=true; f.vx=f.vz=0;
       if (s.now-foe.blockAt<=foe.window) { // parry
         foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=ARMS[f.w].parried; s.freeze=Math.max(s.freeze,RULES.parryPause);
         foe.clip=m.parry; foe.clipT=0; foe.lockUntil=-9; if (foe.state==='recoil') this.set(foe,'free'); const broke=f.posture>=RULES.posture;

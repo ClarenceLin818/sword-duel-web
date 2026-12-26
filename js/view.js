@@ -1,6 +1,6 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
-import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, walkPose, runPose, samplePose } from './moves.js';
+import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose } from './moves.js';
 import { ARMS, RULES, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena } from './arena.js';
@@ -74,10 +74,10 @@ export class View {
 
   // ---------- which pose ----------
   pose(sim, i, dt, extra) {
-    const s=sim.s, f=s.f[i], v=this.F[i], type=ARMS[f.w].type, pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose }:MOVE_SETS[type];
+    const s=sim.s, f=s.f[i], v=this.F[i], type=ARMS[f.w].type, pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
-    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), guard=sim.guarding(f), won=s.phase==='end'&&s.winner===i||s.phase==='over'&&s.last===i;
-    v.phase=(v.phase+dt/lerp(WALK.cycle,RUN.cycle,run)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist()>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
+    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), won=s.phase==='end'&&s.winner===i||s.phase==='over'&&s.last===i;
+    v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist()>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     const t=f.t+extra; let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
@@ -92,6 +92,7 @@ export class View {
       else if (guard&&sp<.05) { q=clip('block',.08); id='guard'; }
       else { const cap=Math.min(1,1.6/(sp||1)); q=W.walkPose(v.phase,v.vr*cap,v.vf*cap,v.relax);
         if (run>0) { const r=RUN.speed/sp, fast=W.runPose(v.phase,v.vr*Math.min(1,r),v.vf*Math.min(1,r)); q=mix({ ...fast, ...q },{ ...q, ...fast },run); }
+        if (dart>0) { const r=Math.min(1,SPRINT.speed/sp); q=mix(q,W.sprintPose(v.phase,v.vr*r,v.vf*r),dart); }
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;

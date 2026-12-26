@@ -1,34 +1,52 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ARMS, ATTACKS, RULES, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
+import { ARMS, ATTACKS, RULES, SPRINT, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = m => m.ahead ?? m.hit;
 const PRESETS = {
-  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0   },
-  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05 },
-  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9, dodge:.45, dash:.60, jump:.35, through:.20 },
+  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false },
+  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05, sprint:true  },
+  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9, dodge:.45, dash:.60, jump:.35, through:.20, sprint:true  },
 };
 // dodge: chance to roll or jump away from a charged attack it has recognised. jump and through: how many of those are
 // jumps, or a dash straight through at the last moment. The rest are rolls.
 // dash: chance to dash in when a gap is too long to walk, and to dash back after its own attack.
+// sprint: whether it sprints to close a long gap.
 // mode: idle | block | parry | dodge | attack | full
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.landing=null; this.lockedTill=-9; this.far=null; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
-    const s=this.set, foe=duel.s.f[0], now=duel.s.now, o=this.out={ attack:false, block:false, dash:false, roll:false, jump:false, forward:0, side:0 };
+    const s=this.set, foe=duel.s.f[0], now=duel.s.now, o=this.out={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0 };
     if (duel.s.phase!=='fight') return o;
     for (; this.logAt<duel.events.length; this.logAt++) this.notice(duel.events[this.logAt], me, foe, now);
     if (s.mode==='idle') { this.thought='Standing still'; return o; }
     if (s.mode==='block') { this.thought='Holding block'; o.block=true; return o; }
     if (s.mode!=='attack') this.defend(o, duel, me, foe, now);
     if (s.mode==='attack'||s.mode==='full') this.attack(o, duel, me, foe, now);
+    this.sprint(o, duel, me, foe, now);
     const off={ recoil:'Thrown back by the parry', stagger:'Staggered', hit:'Hit' }[me.state]; if (off) this.thought=off;
     return o;
+  }
+  // Sprint to close a long gap, never to get away. It drops to a run just outside the range where the fight happens, or
+  // follows further in when it is ready to attack someone who is running away from it.
+  sprint(o, duel, me, foe, now) {
+    const s=this.set, d=duel.dist(), edge=arm(foe).M.slash1.reach+2.1;
+    if (s.mode!=='full'||!s.sprint||s.hold||o.attack||o.block||o.dash||o.roll||o.jump||o.forward<=0) { this.far=null; return; }
+    const chase=now>=this.readyAt&&s.attackChoice==='any'&&this.chaseReach(me,foe,d,SPRINT.forward)!=null;
+    if (d>edge+.5||(chase&&d>edge-1)) this.far??=now+s.reaction; else if (d<=edge&&!chase) this.far=null;
+    if (this.far!=null&&now>=this.far) { o.sprint=true; o.forward=1; this.thought='Sprinting in'; }
+  }
+  // How close it must be for a slash to land on someone running away, or null if they are not, or can't be caught that way.
+  // The speed it has when it swings carries it on for a moment. The fighters can't get closer than two radii.
+  chaseReach(me, foe, d, speed) {
+    const m=arm(me).M.slash1, along=f=>((foe.x-me.x)*f.vx+(foe.z-me.z)*f.vz)/(d||1), away=along(foe), mine=speed??Math.max(0,along(me));
+    const reach=m.travel-.15+mine*mine/(2*RULES.accel)-away*m.hit;
+    return away>2&&reach>=2*RULES.radius ? reach : null;
   }
   // What happened since the last step. These are all things a player can see on screen.
   notice(e, me, foe, now) {
@@ -128,10 +146,13 @@ class Bot {
     if (!threatened && !o.block && (down||now>=this.readyAt) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       const next=this.next??=this.pick(false,me);
+      // Someone running away is followed right up close, and then slashed at the speed it has.
+      const chase=s.mode==='full'&&s.sprint&&!s.hold&&s.attackChoice==='any'&&this.chaseReach(me,foe,d,SPRINT.forward)!=null;
+      const lead=chase?this.chaseReach(me,foe,d)??0:null; if (chase&&next.thrust) { delete next.thrust; next.slashes=1; }
       // The thrust is slow, so it starts from beyond the reach of a slash, and up to 0.37 m inside its own full travel.
       if (next.thrust&&s.attackChoice==='any'&&d<arm(me).M.thrust.reach+.28&&!s.hold) { o.forward=-.4; if (now>(next.giveUp??=now+1)) this.next=null; return; }
-      if (arm(me).M.slash1.near>1 && d<arm(me).M.slash1.near+.45) { o.forward=-1; return; } // a spear steps back when crowded
-      if (d<=next.reach) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
+      if (!chase && arm(me).M.slash1.near>1 && d<arm(me).M.slash1.near+.45) { o.forward=-1; return; } // a spear steps back when crowded
+      if (d<=(lead??next.reach)) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
         this.thought=next.thrust?'Charging a thrust':`Attacking, ${next.slashes} slash${next.slashes>1?'es':''}`; o.attack=true; return; }
       // Too far to walk in quickly: a dash ends inside its reach, but not on top of the opponent.
       const end=d-DASH.distance; next.dash??=s.mode==='full'&&s.dash>0&&this.rnd()<s.dash;

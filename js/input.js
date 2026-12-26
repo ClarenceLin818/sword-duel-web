@@ -1,19 +1,36 @@
 // Reads keyboard, mouse, controller and touch as one set of game buttons. Buttons are known by the names the menu shows.
 export const PAD=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press'], MOUSE=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
 export const nice=e => e.code.startsWith('Key')?e.code.slice(3):e.code.startsWith('Digit')?e.code.slice(5):{ Space:'Space', ShiftLeft:'Left Shift', ShiftRight:'Right Shift', ControlLeft:'Left Ctrl', AltLeft:'Left Alt', AltRight:'Right Alt', Tab:'Tab', ArrowUp:'Up arrow', ArrowDown:'Down arrow', ArrowLeft:'Left arrow', ArrowRight:'Right arrow' }[e.code]||e.key;
-export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['Left Alt','B'], Roll:['Left Shift','X'], Jump:['Space','A'] };
+export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['Tab','B'], Roll:['Left Shift','X'], Jump:['Space','A'] };
 const ALSO={ J:'Attack', K:'Block', E:'Dash', Q:'Roll', 'Up arrow':'Forward', 'Down arrow':'Back', 'Left arrow':'Left', 'Right arrow':'Right' }; // spare keys, unless rebound to something else
+const STEER=['Forward','Back','Left','Right'], TWICE=250; // a second press or flick within this many milliseconds of the first starts a sprint
+// A stick starts a sprint when it is flicked to its edge twice the same way, and keeps it until it comes back to the middle.
+class Flick {
+  constructor() { this.low=true; this.first=null; this.on=false; }
+  move(x, y, now) { const r=Math.hypot(x,y); if (r<.3) { this.low=true; this.on=false; } if (r<=.8||!this.low) return false; this.low=false;
+    const f=this.first, twice=f&&now-f.at<=TWICE&&(x*f.x+y*f.y)/(r*Math.hypot(f.x,f.y))>=Math.SQRT1_2; this.first=twice?null:{ x, y, at:now }; if (twice) this.on=true; return !!twice; }
+}
 export class Input {
-  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); }
-  press(name) { this.down.add(name); this.tapped.add(name); }
-  release(name) { this.down.delete(name); }
-  clear() { this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
+  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.pads=new Flick(); this.thumb=new Flick(); this.rest(); }
+  rest() { this.last=null; this.dart=''; this.anew=false; this.darting=false; this.pads.on=this.thumb.on=false; }
+  // The names on the keyboard for an action: the player's own key, and the spare ones not bound to something else.
+  names(a) { const K=this.keys(), used=new Set(Object.values(K).map(k => k[0])); return [K[a][0],...Object.keys(ALSO).filter(n => ALSO[n]===a&&!used.has(n))]; }
+  press(name, now=performance.now()) {
+    if (!this.down.has(name)) { const l=this.last, steers=STEER.some(a => this.names(a).includes(name)); if (steers&&l?.name===name&&now-l.at<=TWICE) { this.dart=name; this.anew=true; this.last=null; } else this.last=steers?{ name, at:now }:null; }
+    this.down.add(name); this.tapped.add(name); }
+  tilt(x, y, now=performance.now()) { this.stick.x=x; this.stick.y=y; if (this.thumb.move(x,y,now)) this.anew=true; } // the stick on a touch screen
+  release(name) { this.down.delete(name); if (this.dart===name) this.dart=''; }
+  clear() { this.rest(); this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
   pad() { try { return [...navigator.getGamepads()].find(g => g&&g.connected); } catch { return null; } }
   // Called once per tick. A press shorter than a tick still counts for one.
   read() {
     const pads=this.pad(); for (const i of this.hush) if (!pads?.buttons[i]?.pressed) this.hush.delete(i);
-    const K=this.keys(), used=new Set(Object.values(K).map(k => k[0])), g=pads, on=a => { const names=[K[a][0],...Object.keys(ALSO).filter(n => ALSO[n]===a&&!used.has(n)),'touch '+a]; if (names.some(n => this.down.has(n)||this.tapped.has(n))) return true; const i=PAD.indexOf(K[a][1]); return !!(g&&g.buttons[i]?.pressed&&!this.hush.has(i)); };
+    const K=this.keys(), g=pads, on=a => { const names=[...this.names(a),'touch '+a]; if (names.some(n => this.down.has(n)||this.tapped.has(n))) return true; const i=PAD.indexOf(K[a][1]); return !!(g&&g.buttons[i]?.pressed&&!this.hush.has(i)); };
     const ax=g?g.axes.map(v => Math.abs(v)<.18?0:v):[0,0], o={ attack:on('Attack'), block:on('Block'), dash:on('Dash'), roll:on('Roll'), jump:on('Jump'), forward:on('Forward')-on('Back')+this.stick.y-(ax[1]||0), side:on('Right')-on('Left')+this.stick.x+(ax[0]||0) };
+    const push=!!g?.buttons[10]?.pressed, x=g?.axes[0]||0, y=g?.axes[1]||0; if (g&&this.pads.move(x,y,performance.now())) this.anew=true;
+    if (push&&!this.pushed&&Math.hypot(x,y)>=.3) { this.pads.on=true; this.anew=true; } this.pushed=push;
+    // A new double tap has to be seen as a new press, so if the last one never seemed to end there is one tick without it.
+    o.sprint=!!(this.dart||this.pads.on||this.thumb.on)&&!(this.anew&&this.darting); this.darting=o.sprint; this.anew=false;
     this.tapped.clear(); return o;
   }
 }

@@ -31,7 +31,7 @@ test('online weapon picks wait for the countdown; the host changes the map', () 
   const d=ready(4), p=pack({weapon:2}); run(d,5,NEUTRAL,p); assert.equal(d.s.f[1].w,'quillblade'); run(d,1,pack({map:1}),p); assert.equal(d.s.map,1); assert.equal(d.s.phase,'count'); assert.equal(d.s.f[1].w,'broadwing');
   const e=ready(4,{practice:true}); run(e,2,NEUTRAL,p); assert.equal(e.s.f[1].w,'broadwing'); });
 test('winding back and replaying gives the same result', () => {
-  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,dash:rnd()<.05,roll:rnd()<.05,jump:rnd()<.04,forward:rnd()*2-1,side:rnd()*2-1}), log=[];
+  let seed=5; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, keys=()=>pack({attack:rnd()<.3,block:rnd()<.3,dash:rnd()<.05,roll:rnd()<.05,jump:rnd()<.04,sprint:rnd()<.8,forward:rnd()*2-1,side:rnd()*2-1}), log=[];
   const d=ready(3); let snap; for (let i=0;i<900;i++) { if (i===300) snap=copyState(d.s); const p=[keys(),keys()]; if (i>=300) log.push(p); d.tick(...p); }
   const e=new Sim(); e.s=JSON.parse(JSON.stringify(snap)); log.forEach(p=>e.tick(...p)); assert.deepEqual(e.s,d.s); });
 test('every AI mode and weapon plays a round without errors', () => {
@@ -74,3 +74,11 @@ test('a charged attack reaches half a metre further, and never shoves someone st
 test('being hit does not end the wait after a parry, landing a parry does', () => {
   const d=ready(1.9), [a,b]=d.s.f; a.state='recoil'; a.from='parryL'; a.lockUntil=d.s.now+.8; const t0=d.s.now; b.state='attack'; b.move='slash1'; b.t=.2; let at; for (let i=0;i<120&&at==null;i++) { d.tick(i%2?pack({attack:1}):NEUTRAL,NEUTRAL); if (a.state==='attack') at=d.s.now-t0; } assert.ok(kinds(d).includes('hit')); assert.ok(at>=.79,'attacked at '+at);
   const e=ready(1.9), [p,q]=e.s.f; p.state='recoil'; p.from='parryL'; p.t=.42; p.lockUntil=e.s.now+.38; q.state='attack'; q.move='slash1'; q.t=.35; e.tick(pack({block:1}),NEUTRAL); run(e,9,pack({block:1})); assert.ok(e.events.some(x=>x.kind==='parry'&&x.by===0)); assert.ok(e.free(p)); });
+test('a sprint is faster forwards, and only a new double tap starts it again', () => {
+  const S=(o)=>pack({sprint:1,...o});
+  for (const [f,s,v] of [[1,0,7],[1,1,7],[0,1,6],[-1,0,6],[-1,-1,6]]) { const d=run(ready(18),40,S({forward:f,side:s})), g=d.s.f[0]; assert.ok(Math.abs(Math.hypot(g.vx,g.vz)-v)<.02,`${f} ${s} ${Math.hypot(g.vx,g.vz)}`); assert.equal(d.events.filter(e=>e.kind==='sprint').length,1); }
+  for (const k of ['attack','block','dash','roll']) { const d=ready(20); run(d,20,S({forward:1})); assert.ok(d.s.f[0].sprint); run(d,4,S({forward:1,[k]:1})); assert.ok(!d.s.f[0].sprint,k); run(d,120,S({forward:-1})); assert.ok(!d.s.f[0].sprint&&Math.abs(d.s.f[0].vx)<5.01,k+' then runs'); run(d,1,pack({forward:-1})); run(d,2,S({forward:-1})); assert.ok(d.s.f[0].sprint,k+' again'); } });
+test('a jump keeps the sprint, a parry lock stops it from starting, and posture does not drain in one', () => {
+  const S=pack({sprint:1,forward:1}), back=pack({sprint:1,forward:-1}), d=ready(20), g=d.s.f[0]; run(d,20,S); let x, up=0; d.tick(pack({sprint:1,forward:1,jump:1}),NEUTRAL); while (g.state==='jump') { d.tick(S,NEUTRAL); if (g.air>=0) up=g.x-(x??=g.x); } run(d,25,S); assert.ok(g.sprint&&g.vx>6.9); assert.ok(up>4.5&&up<5.5,'jump '+up);
+  const e=ready(6), f=e.s.f[0]; f.lockUntil=e.s.now+.8; run(e,10,S); assert.ok(!f.sprint);
+  const c=ready(4), h=c.s.f[0]; h.posture=50; run(c,150,back); assert.equal(h.posture,50); run(c,30,pack({forward:-1})); assert.ok(h.posture<50); });

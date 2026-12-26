@@ -184,12 +184,13 @@ function walkPose(phase, vr, vf, relax=1) {
 // Between cycles both feet leave the ground. speed is what the loops were drawn for, in every direction.
 // loops lists the eight directions to export, as [right, forward] in metres per second. The diagonals need their own
 // loops: mixing the backward and sideways ones would make the knees meet.
-const RUN = { cycle:.44, planted:.22, speed:5, loops:{
+const RUN = { cycle:.44, planted:.22, speed:5, hips:-.066, lean:13, twist:9, pump:0, knees:.27, cross:1, wide:.04, loops:{
   runForward:[0,5], runForwardRight:[3.536,3.536], runRight:[5,0], runBackRight:[3.536,-3.536],
   runBack:[0,-5], runBackLeft:[-3.536,-3.536], runLeft:[-5,0], runForwardLeft:[-3.536,3.536] } };
-function runPose(phase, vr, vf) {
-  const sp = Math.hypot(vr,vf), k = Math.min(1, sp/RUN.speed), D = RUN.planted, TAU = Math.PI*2, travel = RUN.cycle*D;
-  const r = vr/RUN.speed, f = vf/RUN.speed, side = Math.abs(r), fwd = Math.max(0,f), back = Math.max(0,-f);
+const runPose = (phase, vr, vf) => stride(RUN, phase, vr, vf);
+function stride(P, phase, vr, vf) {
+  const sp = Math.hypot(vr,vf), k = Math.min(1, sp/P.speed), D = P.planted, TAU = Math.PI*2, travel = P.cycle*D;
+  const r = vr/P.speed, f = vf/P.speed, side = Math.abs(r), fwd = Math.max(0,f), back = Math.max(0,-f);
   // reach runs from 1 (landing) to -1 (push-off) at a steady rate, then the leg folds and swings through.
   // The foot lands closer to the hips than it leaves, which is what makes the push visible.
   const foot = (off, x, z, height) => { const u=((phase+off)%1+1)%1; let s;
@@ -198,16 +199,23 @@ function runPose(phase, vr, vf) {
     const y=(u-D+.07)/(1-D+.07), lift=y>0?y**1.4*(1-y)**2.2/(.3889**1.4*.6111**2.2):0;
     return [x+vr*travel/2*s-.05*r, height*lift, z+vf*travel/2*s-.05*f]; };
   // Which leg passes in front when moving sideways. It evens out on the backward diagonals, where the feet run on two lines.
-  const front = r*(1-2.4*back*back), wide = .10+.04*back;
+  const front = r*(1-2.4*back*back)*P.cross, wide = .10+P.wide*back;
   const swing = Math.cos(TAU*phase)*(fwd-back*.6+side*.5), sway = Math.sin(TAU*phase);
   // Lowest over the standing leg, highest in the air.
-  const bob = -.066-.018*Math.cos(TAU*2*(phase-D/2));
-  return { root:0, p:[.01*sway*k+.02*r, bob*k, .02*f], c:[13*fwd+2*back+5*side, -9*swing-48*r*(1-back), 3*r],
-    g:[.35, .72+.015*Math.cos(TAU*2*(phase-D/2)), .06-.07*swing], d:[.14,-.24,.96], e:[0,-.96,-.24], lw:0,
-    l:[-.33+.06*swing, .84+.09*swing, .12+.19*swing],
+  const bob = P.hips-.018*Math.cos(TAU*2*(phase-D/2));
+  return { root:0, p:[.01*sway*k+.02*r, bob*k, .02*f], c:[P.lean*fwd+2*back+5*side, -P.twist*swing-48*r*(1-back), 3*r],
+    g:[.35, .72+P.pump*.05*swing+.015*Math.cos(TAU*2*(phase-D/2)), .06-(.07+.05*P.pump)*swing], d:[.14,-.24,.96], e:[0,-.96,-.24], lw:0,
+    l:[-.33+(.06+.03*P.pump)*swing, .84+(.09+.05*P.pump)*swing, .12+.05*P.pump*fwd*(1-side)+(.19+.07*P.pump)*swing],
     // Sideways, one leg always passes in front, lifted high, and the other behind, kept low, so the knees never meet.
-    fr:foot(0, wide, .01-.14*front, .27*fwd+.17*back+.15*side-.09*front), fl:foot(.5, -wide, -.01+.14*front, .27*fwd+.17*back+.15*side+.09*front) };
+    fr:foot(0, wide, .01-.14*front, P.knees*fwd+.17*back+.15*side-.09*front), fl:foot(.5, -wide, -.01+.14*front, P.knees*fwd+.17*back+.15*side+.09*front) };
 }
+// Sprinting: the run again, faster, leaning further, with higher knees and arms that pump harder. Same foot timing, so it
+// blends with the run at a shared phase between RUN.speed and SPRINT.full. Forwards is the fastest: whoever backs away or
+// circles at a sprint is still slower than whoever chases.
+const SPRINT = { cycle:.40, planted:.20, speed:7, hips:-.085, lean:27, twist:13, pump:.7, knees:.34, cross:1.12, wide:.09, full:5.8, forward:7, other:6, loops:{
+  sprintForward:[0,7], sprintForwardRight:[4.95,4.95], sprintRight:[6,0], sprintBackRight:[4.243,-4.243],
+  sprintBack:[0,-6], sprintBackLeft:[-4.243,-4.243], sprintLeft:[-6,0], sprintForwardLeft:[-4.95,4.95] } };
+const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
 const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR' };
 const HIT_SIDE = { slash1:'hitL', slash2:'hitR', slash3:'hitH', thrust:'hitH' };
 const PARRY_SIDE = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
@@ -466,7 +474,7 @@ return { name:'Spear', fits:['longbill'],
 // One channel is new: hs, how far the left hand sits behind the right along the shaft, in metres (0.18 on the sword).
 // Clip ids are the weapon type, an underscore and the sword clip's name, such as axe_slash1 or spear_parryL.
 const sets = [AXE, SPEAR];
-const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, mobility }) => {
+const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility }) => {
 // Tools for the weapon files. Every attack leaves the guard the same way for its first 0.15 s, so a tap and a hold look alike.
 const free = { lw:1, l:[-.1,1.1,.42] };
 const ready = (guard, t, root) => ({ t, root, ...guard, ...free, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -495,15 +503,16 @@ for (const type in WEAPONS) {
   for (const set of [DEFENCE, REACT, FINISH]) for (const id in set) clips[id] = refit(set[id], type, id);
   Object.assign(clips, mobility(w.guard, w.tuck)); // dash, roll and jump
   for (const id in clips) { prepare(clips[id]); EXTRA[type+'_'+id] = clips[id]; }
-  // Walking and running keep the sword's steps. Only the way the weapon hangs at the right side changes.
+  // Walking, running and sprinting keep the sword's steps. Only the way the weapon hangs at the right side changes.
   const mix = (a, b, k) => a.map((v,i) => v+(b[i]-v)*k);
   w.walkPose = (phase, vr, vf, relax=1) => { const q = walkPose(phase, vr, vf, relax), s = walkPose(phase, vr, vf, 1), g = w.guard;
     q.p[1] += (g.p[1]-G.p[1])*(1-relax); q.c = q.c.map((v,i) => v+(g.c[i]-G.c[i])*(1-relax));
     q.g = mix(g.g, s.g, relax); q.d = mix(g.d, w.carry.d, relax); q.e = mix(g.e, w.carry.e, relax); q.hs = g.hs; return q; };
   w.runPose = (phase, vr, vf) => Object.assign(runPose(phase, vr, vf), w.runCarry, { hs:w.guard.hs });
+  w.sprintPose = (phase, vr, vf) => Object.assign(sprintPose(phase, vr, vf), w.runCarry, { hs:w.guard.hs });
 }
 return WEAPONS;
 };
-const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, mobility });
+const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, walkPose, runPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, WEAPONS as MOVE_SETS };

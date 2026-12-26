@@ -14,7 +14,7 @@ export function doing(sim, f) {
   if (f.state==='stagger') return { name:'Staggered', t:f.t, total:RULES.stagger, parts:[] };
   if (f.state==='dead') return { name:'Down', t:0, total:1, parts:[] };
   if (sim.guarding(f)) { const w=Math.max(0,f.window), total=.6; return { name:held<=w?'Block, can parry':'Block', t:Math.min(held,total), total, parts:[[0,w,INK.parry],[w,total,INK.guard]] }; }
-  return { name:'Free', t:0, total:1, parts:[] };
+  return { name:f.sprint?'Sprint':'Free', t:0, total:1, parts:[] };
 }
 export class Inspector {
   constructor(ui) {
@@ -36,7 +36,7 @@ export class Inspector {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;
     const sim=G.sim, s=sim.s, ai=G.mode==='ai', d=sim.dist(); ui.put('ictl',ai+'/'+G.held+'/'+G.speed,() => { this.ctl[0].parentElement.hidden=!ai; this.ctl[0].textContent=G.held?'Resume':'Pause'; this.ctl[0].classList.toggle('on',G.held); this.ctl[2].textContent=`Speed ${G.speed*100}%`; });
     [G.me,1-G.me].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
-      ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(x.name==='Free'||x.name==='Down'?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
+      ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(x.name==='Free'||x.name==='Sprint'||x.name==='Down'?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
       ui.put('ib'+k,x.name+f.w+x.parts.map(p => p[1]).join(),() => { q('.line div').innerHTML=x.parts.map(([a,b,c]) => `<i style="left:${pc(a)};width:${pc(b-a)};background:${c}"></i>`).join(''); }); q('.line u').style.left=pc(Math.min(x.t,x.total));
       const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${RULES.posture}`+(m?`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can attack in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
     const S=G.session, st=S?.stats; ui.put('inet',`${d.toFixed(2)} m apart`+(ai||!S?'':`. Ping ${Math.round(S.rtt)} ms, your buttons act after ${Math.round(S.delay*TICK*1000)} ms. Corrected for late buttons ${st.rollbacks} times, by up to ${Math.round(st.deepest*TICK*1000)} ms.`),t => { this.net.textContent=t; });
