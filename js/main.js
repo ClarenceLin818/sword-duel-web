@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought, FLOORS, MAP_IDS, THROW } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, copyState, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
 import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
@@ -62,6 +62,7 @@ async function start() {
   let joined=null; const lost=text => { const was=G.joining; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go('friend'); else if (G.mode==='net') G.left=true; else ui.toast(text); };
 
   // ---------- what a moment in the duel sounds and looks like ----------
+  const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
   const happened=e => {
     ui.insp.add(e);
     const s=G.sim.s, [a,b]=s.f, mine=e.by===G.me;
@@ -77,10 +78,13 @@ async function start() {
     if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     // A thrown weapon sparks where it struck, not halfway to the thrower.
-    if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); if (thrown||G.sim.dist()>3) { const by=s.f[1-e.by], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
+    if (['hit','block','parry','break'].includes(e.kind)) { const leap=e.move==='jumpAttack', sure=e.move==='critical'; sound.play(e.kind==='hit'&&leap?'smash':e.kind==='hit'&&sure?'critical':e.kind,!sure&&(e.kind==='hit'||e.kind==='block')?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); if (thrown||G.sim.dist()>3) { const by=s.f[1-e.by], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b,e.kind==='hit'&&(sure?2:leap?1:0)); if (e.kind==='hit'&&(leap||sure)||e.kind==='block'&&leap) jar(sure?'critical':e.kind==='hit'?'jumpHit':'jumpBlock',mine); else view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
+    // The weapon on the floor after a jump attack, or after the axe's critical strike. The other player feels the first only from close by.
+    if (e.kind==='slam') { const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w); if (leap&&(mine||G.sim.dist()<=IMPACT.slamRange)) jar('slam',!mine); }
+    if (e.kind==='pull') jar('pull',!mine);
     if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=RULES.wins?'match':'round')+(mine?'won':'lost'); const crowded=!!FLOORS[s.map].walls; setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
-    view.mood.cheer({ go:CHEER.start, hit:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
-    const loudly={ go:[2,{ loud:.6, after:0 }], hit:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
+    view.mood.cheer({ go:CHEER.start, hit:e.move==='critical'?CHEER.break:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
+    const loudly={ go:[2,{ loud:.6, after:0 }], hit:e.move==='critical'?[3,{ loud:.8 }]:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
     if (e.kind==='round') { G.front(); if (!s.wins[0]&&!s.wins[1]) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||ui.path[0]==='main'&&!s.wins[0]&&!s.wins[1])) { G.again=false; if (ui.open) ui.close(); }
   };

@@ -1,6 +1,6 @@
 // The sounds and music made for the Unreal version, played with the same pitches and volumes.
 let ctx, out={}, bank={}, song, wanted=''; export const volume={ master:.8, fx:.9, music:.6 };
-const TAKES={ block:3, break:1, charged:1, count:1, fall:1, go:1, hit:3, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, roundlost:1, roundwon:1, step:4, swing:3 }, SONGS={ duel:46.08, title:57.6 }; // how many versions of each sound there are; how long each piece is before it starts again
+const TAKES={ block:3, break:1, charged:1, critical:1, count:1, fall:1, go:1, hit:3, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, roundlost:1, roundwon:1, slam:2, smash:2, step:4, swing:3 }, SONGS={ duel:46.08, title:57.6 }; // how many versions of each sound there are; how long each piece is before it starts again
 const load=async file => { const r=await fetch(new URL('../sounds/'+file,import.meta.url)); if (!r.ok) throw Error(file); return ctx.decodeAudioData(await r.arrayBuffer()); };
 export function wake() { // browsers only allow sound after a click or key press
   if (!ctx) { const A=window.AudioContext||window.webkitAudioContext; if (!A) return; ctx=new A(); const c=ctx.createDynamicsCompressor(); c.connect(ctx.destination); for (const k of ['fx','music']) { out[k]=ctx.createGain(); out[k].connect(c); } level();

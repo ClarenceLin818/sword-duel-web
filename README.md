@@ -5,6 +5,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - Keyboard and mouse, controller, or touch.
 - A free camera, or lock on to the opponent. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
+- A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.
 - Block held for a moment and then attack throws the weapon. Until it is picked up again there are only punches.
 - **Inspect the fight** (in the menu) shows reach, timing windows, why hits landed or missed and the online delay. Against the AI it can pause, step and slow down. It can also save a **fight log**: a JSON file with readable lines and every button press, with no names, invite links or addresses.
 

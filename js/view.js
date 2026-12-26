@@ -1,7 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight } from './moves.js';
-import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN } from './sim.js';
+import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
@@ -10,6 +10,7 @@ const TEAMS=['Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smir
 // The inspect mode's colours, the same on the floor and in its panel.
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
 const TEAM_COLOURS=['#ff6a4d','#35d6cf'], PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
+const SUDDEN=['hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
 const linear=(ks,t) => { if (t<=ks[0][0]) return ks[0][1]; for (let i=1;i<ks.length;i++) if (t<=ks[i][0]) return lerp(ks[i-1][1],ks[i][1],(t-ks[i-1][0])/(ks[i][0]-ks[i-1][0])); return ks.at(-1)[1]; };
@@ -66,7 +67,7 @@ export class View {
     const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.sin(k*Math.PI/32)*r,0,Math.cos(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
     this.rings??=[0,1].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
-    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'&&f.move!=='throw'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
+    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'&&f.move!=='throw'&&f.move!=='critical'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
       for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,lo,hi) => { r.rotation.y=f.face+lo; r.geometry.setDrawRange(0,Math.round((hi-lo)*32/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
       if (m&&f.t<=m.end) { reach.visible=true; arc(reach,...m.arc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,...m.arc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
@@ -74,13 +75,29 @@ export class View {
   }
   quality(q) { const k={ Low:[1,1024,false,6], Medium:[1.5,2048,true,8], High:[2,4096,true,12] }[q]||[2,4096,true,12]; this.shots=k[3]; this.ratio=k[0]; this.sun.shadow.mapSize.set(k[1],k[1]); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; this.sun.castShadow=k[2]; this.size=''; }
   setMap(i) { if (this.map===i) return; this.map=i; this.arenas[i]??=buildArena(this.data.maps[i],this.ramp); for (const k in this.arenas) { const g=this.arenas[k]; if (+k===i) this.S.add(g); else this.S.remove(g); } this.snap=true; }
-  spark(kind, a, b) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), big=kind==='parry'||kind==='break'; s.t=0; s.big=big; s.g.position.set((a.x+b.x)/2,1.15,(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff' }[kind]); }
-  bump(size) { this.shake=Math.max(this.shake,size*this.shakeSize); }
+  // big: 1 for a jump attack, 2 for a critical strike
+  spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15,(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff' }[kind]); }
+  // dip: how many degrees the view nods down and back. Players who asked their system for less movement get neither.
+  bump(size, dip=0) { if (this.calm.matches) return; this.shake=Math.max(this.shake,size*this.shakeSize); if (dip) this.dips=[...(this.dips||[]).filter(d => d.t<.6),{ t:0, by:dip*this.shakeSize }]; }
+  // Dust where fighter i's weapon meets the floor: chunks thrown outwards, and a flat ring.
+  puff(i, w) {
+    const D=IMPACT.dust, floor=new T.Color(Object.values(this.data.maps[this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
+    this.dust??=[0,1].map(() => { const g=new T.Group(), rock=this.toon({ color:'#fff' }), P=[]; for (let k=0;k<20;k++) { const p=(n,r) => [Math.sin(n*Math.PI/10)*r,0,Math.cos(n*Math.PI/10)*r]; P.push(...p(k,.8),...p(k,1),...p(k+1,1),...p(k,.8),...p(k+1,1),...p(k+1,.8)); }
+      for (let n=0;n<D.chunks;n++) { const f=(n*.618)%1, m=new T.Mesh(new T.OctahedronGeometry(1,0),rock); m.castShadow=true; m.userData={ a:n*2*Math.PI/D.chunks+f*.4, out:lerp(...D.out,f), size:lerp(...D.size,(n*.382)%1), up:D.up*(.6+.4*((n*.75)%1)) }; g.add(m); }
+      const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3)); const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false; this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
+    const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld); d.g.position.set(tip.x,0,tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor); d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
+  }
+  drift(d, dt) {
+    const D=IMPACT.dust; d.t+=dt; const v=d.t/D.life; d.g.visible=v<1; if (v>=1) return;
+    for (const m of d.g.children) { if (m===d.ring) continue; const u=m.userData, o=.12+u.out*(1-(1-v)**2.2); m.position.set(Math.cos(u.a)*o,.03+u.up*4*v*(1-v),Math.sin(u.a)*o); m.rotation.set(v*4+u.a,u.a,0); m.scale.setScalar(u.size*(v<.15?.6+v*2.7:1.001-((v-.15)/.85)**2)); }
+    const q=Math.min(1,d.t/D.ringLife); d.ring.scale.setScalar(lerp(...D.ring,1-(1-q)**2)); d.ring.material.opacity=.8*(1-q);
+  }
   // the other player's late input moved a fighter: slide there instead of jumping
   nudge(i, dx, dz) { const e=this.F[i].err; if (Math.hypot(dx,dz)<1.5) e.x+=dx, e.z+=dz; if (e.length()>1.5) e.set(0,0,0); }
 
   // ---------- which pose ----------
-  pose(sim, i, dt, extra) {
+  // real is the time that passed for the player, which goes on while a blow stops the fight.
+  pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
     const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), won=s.phase==='end'&&s.winner===i||s.phase==='over'&&s.last===i;
@@ -98,7 +115,7 @@ export class View {
       else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[TEAMS[i].toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
-      else if (f.clip==='jolt'&&f.clipT<RULES.jolt&&guard) { q=clip('jolt',f.clipT+extra); id='jolt'; }
+      else if (f.clip.startsWith('jolt')&&f.clipT<RULES.jolt&&guard) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (guard&&sp<.05) { q=clip('block',.08); id='guard'; }
       else { const cap=Math.min(1,1.6/(sp||1)); q=W.walkPose(v.phase,v.vr*cap,v.vf*cap,v.relax);
         if (run>0) { const r=RUN.speed/sp, fast=W.runPose(v.phase,v.vr*Math.min(1,r),v.vf*Math.min(1,r)); q=mix({ ...fast, ...q },{ ...q, ...fast },run); }
@@ -106,7 +123,7 @@ export class View {
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { v.from=v.now; v.id=id; v.blend=0; v.fade=swap?.12:.07; } v.kit=kit; v.blend+=dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { v.from=v.now; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)?.03:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) q=mix(v.from,q,ease(v.blend/v.fade)); v.now=q;
     const over=s.phase==='end'||s.phase==='over';
     v.face=id==='victory'?'smirk':{ attack:f.move==='thrust'||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
@@ -117,14 +134,15 @@ export class View {
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, extra=frozen||s.freeze>0?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
-    s.f.forEach((f,i) => { const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra), B=solve(q,turns);
-      const jolt=s.freeze>0&&f.flash<.12?Math.sin(this.time*190)*.014:0; const up=f.air>=0?Math.max(0,f.air+extra):0; v.root.position.set(at[i].x+jolt,Math.max(0,JUMP.launch*up-JUMP.gravity*up*up/2),at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
+    s.f.forEach((f,i) => { const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra,dt), B=solve(q,turns);
+      const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=s.freeze>0&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?Math.max(0,f.air+extra):0; v.root.position.set(at[i].x+jolt,Math.max(0,JUMP.launch*up-JUMP.gravity*up*up/2),at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; const c=FACE[v.face]; v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra); this.toss(s,i,extra); });
     this.marks(sim,at);
-    for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/.3; const u=Math.min(1,k.t), z=(k.big?1:.55)*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar((k.big?.7:.3)*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
+    for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
+    if (this.dust) for (const d of this.dust) this.drift(d,dt);
     this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
     this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => this.remember(this.F[i],f.state==='dash'));
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
@@ -195,8 +213,8 @@ export class View {
     const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side);
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
-    this.shake*=Math.exp(-dt*11);
-    cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
+    this.shake*=Math.exp(-dt*11); let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
+    cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
   above(i) { return this.onScreen(this.F[i].head.clone(),.62); }

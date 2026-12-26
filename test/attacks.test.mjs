@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP } from '../js/sim.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL } from '../js/sim.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
@@ -129,3 +129,37 @@ test('the host\'s picture of a flying or fallen weapon is accepted by the other 
 
 test('a throw is decided at the click, so letting go of block or pressing it again changes nothing', () => {
   for (const block of [i=>i<26,i=>i<27,i=>i<26||i>=29]) { const d=run(ready(5),75,i=>pack({block:block(i),attack:i>=25&&i<27})); assert.deepEqual(swings(d),['throw']); assert.ok(find(d,'release')&&find(d,'hit')); } });
+
+// ---------- the critical strike and the heavier jump attack ----------
+const knee=(gap,w='quillblade',t=0,map=0)=>{ const d=ready(gap,w,map), g=d.s.f[1]; g.state='stagger'; g.t=t; g.posture=100; return d; };
+const thaw=d=>{ while (d.s.freeze>1e-9) d.tick(NEUTRAL,NEUTRAL); };
+test('attack near someone on one knee is a critical strike that lands on time, for its damage, from its own distance', () => {
+  for (const [w,hit,damage,far] of [['quillblade',.5,45,1.3],['broadwing',.7,54,1.4],['longbill',.55,40,1.85]]) for (const gap of [.9,1.6,CRITICAL.from[w]-.03]) for (const t of [0,1.25]) for (const n of [2,60]) {
+    const d=knee(gap,w,t), [f,g]=d.s.f; while (!find(d,'hit')) { d.tick(d.s.tick-144<n?pack({attack:1}):NEUTRAL,pack({block:1})); assert.ok(d.s.now<5,w+gap+' never landed'); }
+    const h=find(d,'hit',1), s=find(d,'swing',0); assert.deepEqual(swings(d),['critical']); near((h.tick-s.tick)*TICK,hit,.02,w); assert.equal(h.damage,damage); assert.equal(g.health,100-damage); near(d.dist(),far,.02,w+gap); assert.equal(g.posture,0); near(d.s.freeze,.25,.02);
+    thaw(d); const x=g.x; let guard, act; const t0=d.s.now; while (d.s.now-t0<1) { d.tick(NEUTRAL,NEUTRAL); if (guard==null&&d.ready(g)) guard=d.s.now-t0; if (act==null&&d.free(g)) act=d.s.now-t0; if (guard==null) assert.equal(g.state,'hit'); } near(guard,.7,.03); near(act,.8,.03); near(g.x-x,1,.02,'thrown back'); assert.ok(find(d,'pull',0)); assert.equal(!!find(d,'slam',0),w==='broadwing'); } });
+test('it is not for a late press, a far or sideways enemy, a parried one or an empty hand', () => {
+  const first=(d,o={})=>swings(run(d,20,press('attack',0,o)))[0]; assert.equal(first(knee(1.5,'quillblade',1.31)),'slash1'); assert.equal(first(knee(1.5,'quillblade',1.25)),'critical'); assert.equal(first(knee(2.5)),'slash1'); assert.equal(first(knee(2.5,'longbill')),'critical');
+  assert.equal(first(knee(1.5),{loose:1,yaw:Math.PI/2+.95}),'critical'); assert.equal(first(knee(1.5),{loose:1,yaw:Math.PI/2+1.15}),'slash1'); const p=parried(); assert.equal(first(p),undefined); assert.ok(!swings(run(p,5),1).includes('critical'));
+  const b=knee(1.2); b.s.f[0].armed=false; b.s.f[0].restAt=9e9; b.s.f[0].restX=9; run(b,90,press('attack',0)); assert.deepEqual(swings(b),['punchR']); assert.equal(find(b,'hit').damage,3); });
+test('it takes the place of every attack on the ground', () => {
+  const on=(k,at)=>{ const d=knee(1.5), g=d.s.f[1]; run(d,at,i=>{ g.t=.1; g.x=d.s.f[0].x+1.5; g.z=d.s.f[0].z; return k(i); }); return swings(d); };
+  assert.deepEqual(on(i=>pack({dash:i<3,side:1,attack:i>=8&&i<11}),30).slice(0,1),['critical']); assert.deepEqual(on(i=>pack({block:i<30,attack:i>=26&&i<29}),40),['critical']);
+  const roll=knee(1.5); run(roll,50,i=>{ roll.s.f[1].t=.1; if (i===29) { roll.s.f[1].x=roll.s.f[0].x+1.5; roll.s.f[1].z=roll.s.f[0].z; } return pack({roll:i<3,forward:-1,attack:i>=8&&i<11}); }); assert.deepEqual(swings(roll),['critical']);
+  const run1=knee(9); run(run1,45,i=>{ run1.s.f[1].t=.1; if (i===30) run1.s.f[1].x=run1.s.f[0].x+2.2; return pack({...GO,attack:i>=31&&i<34}); }); assert.deepEqual(swings(run1),['critical']);
+  // Pressed during an earlier attack: kept until that one can chain, or can block again.
+  const c=ready(1.9); run(c,60,i=>pack({attack:i<3||i>=12&&i<14}),i=>{ if (i===26) { c.s.f[1].state='stagger'; c.s.f[1].t=0; } return NEUTRAL; }); assert.deepEqual(swings(c),['slash1','critical']);
+  const j=ready(1.7); run(j,110,i=>pack({jump:i<3,attack:i>=8&&i<11||i>=50&&i<53}),i=>{ if (i===45) { j.s.f[1].state='stagger'; j.s.f[1].t=0; } return NEUTRAL; }); assert.deepEqual(swings(j),['jumpAttack','critical']); });
+test('it can win the round, and nothing can touch the attacker meanwhile', () => {
+  const d=knee(1.5); d.s.f[1].health=40; run(d,40,press('attack',0)); assert.equal(d.s.f[1].state,'dead'); assert.equal(d.s.winner,0); assert.equal(d.s.phase,'end');
+  const e=knee(1.5), g=e.s.f[1]; run(e,8,press('attack',0)); g.armed=false; g.thrown=true; g.flyFor=0; g.flyX=6; g.flyZ=0; g.flyA=-Math.PI/2; run(e,45); assert.ok(!find(e,'hit',0)); assert.ok(find(e,'hit',1)); });
+test('in the corner it still works and stays inside', () => { for (const [x,y] of [[5.8,4.4],[-4.4,-5.8]]) for (const w of WEAPON_IDS) { const d=knee(1,w,0,3), K=pack({map:3}); d.s.f[0].x=x; d.s.f[1].x=y; run(d,80,i=>K|(i<3?1:0),K); assert.ok(find(d,'hit',1),w); for (const f of d.s.f) assert.ok(d.open(f.x,f.z)>-1e-6); } });
+test('the jump attack stops the fight for longer, and the weapon meets the floor unless it was parried', () => {
+  for (const [w,stop] of [['quillblade',.16],['broadwing',.2],['longbill',.16]]) { const go=(b,gap=fair(w,'jumpAttack'))=>{ const d=begin('jumpAttack',w,gap); let most=0; for (let i=0;i<75;i++) { d.tick(NEUTRAL,typeof b==='function'?b(d):b); most=Math.max(most,d.s.freeze); if (d.s.f[1].state==='hit') d.from=d.s.f[1].from; if (d.s.f[1].clip) d.clip=d.s.f[1].clip; } d.most=most; return d; };
+    const h=go(NEUTRAL); near(h.most,stop,.02,w); assert.equal(h.from,'hitS'); assert.ok(find(h,'slam',0)); const b=go(pack({block:1})); near(b.most,.06,.02); assert.equal(b.clip,'joltH'); assert.ok(find(b,'slam',0)); assert.ok(find(go(NEUTRAL,8),'slam',0));
+    const p=go(d=>pack({block:d.s.now-d.at>.64})); assert.ok(find(p,'parry')); assert.ok(!find(p,'slam')); near(p.most,.06,.02); } });
+test('a duel full of critical strikes winds back and reaches the other browser unchanged', () => {
+  let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, d=new Sim(), log=[], snaps=[]; d.begin([0,1],0); let n=0;
+  for (let i=0;i<8000;i++) { const on=d.s.f.some(q=>d.executes(q)||['struck','struckDown'].includes(q.from)&&q.state==='hit'); if (on&&snaps.length<25&&i%5===0) snaps.push([i,copyState(d.s)]); const near2=d.dist()>1.7, p=[pack({forward:near2?1:0,attack:i%26<3,loose:i%900<300,yaw:Math.PI/2}),pack({weapon:1,forward:near2?1:0,block:rnd()<.9,attack:d.s.f[0].state==='stagger'&&i%5<2})]; log.push(p); d.tick(...p); n+=d.events.splice(0).filter(e=>e.kind==='hit'&&e.move==='critical').length; }
+  assert.ok(n>5&&snaps.length>8,'strikes '+n); for (const [at,s] of snaps) { const e=new Sim(); e.s=JSON.parse(JSON.stringify(s)); for (let i=at;i<Math.min(8000,at+900);i++) e.tick(...log[i]); const f=new Sim(); f.s=copyState(s); for (let i=at;i<Math.min(8000,at+900);i++) f.tick(...log[i]); assert.deepEqual(e.s,f.s); }
+  for (const [,s] of snaps.slice(0,6)) { const S=new Session(new Sim(),1,2,NEUTRAL,()=>{},()=>0); S.receive({ t:'s', s:JSON.parse(JSON.stringify(s)) }); assert.ok(S.sync,'accepted '+s.f.map(q=>q.state)); } });

@@ -75,6 +75,12 @@ const DEFENCE = {
     { t:.03, root:-.05, p:[0,-.15,-.09], c:[-6,-10,0], g:[.05,1.01,.31], d:[-.44,.89,.1], e:[.1,-.1,1] },
     { t:.13, root:-.14, p:[0,-.17,-.07], c:[-3,-9,0], g:[.05,.98,.33], d:[-.43,.89,.13] },
     hold(.30,-.15) ] },
+  // Blocking a jump attack: the knees give way and the guard is driven down. Starts in the struck pose, so fade in over 0.03 s.
+  joltH: { name:'Block, take a jump attack', total:.30, keys:[
+    { ...hold(0,-.04), p:[0,-.24,-.10], c:[8,-8,0], g:[.05,.98,.32], d:[-.46,.87,.12], e:[.1,-.1,1], fr:[.14,0,.20], fl:[-.16,0,-.24] },
+    { t:.10, root:-.12, p:[0,-.31,-.08], c:[14,-8,0], g:[.05,.92,.34], d:[-.46,.87,.12], fr:[.14,0,.14], fl:[-.16,.02,-.34] },
+    { t:.18, root:-.15, p:[0,-.27,-.07], c:[10,-7,0], g:[.05,.94,.35], fr:[.13,0,.07], fl:[-.15,0,-.35] },
+    hold(.30,-.15) ] },
   parryL: { name:'Parry to the left', total:.34, act:.06, keys:[
     { ...hold(0,0), p:[0,-.12,.02], c:[6,8,0], g:[0,1.05,.45], d:[-.32,.80,.50], e:[-.8,-.3,.4] },
     { ...hold(.06,0), p:[0,-.12,.02], c:[6,10,0], g:[-.01,1.05,.46], d:[-.34,.80,.50], e:[-.8,-.3,.4] },
@@ -134,6 +140,33 @@ const REACT = {
     { t:.06, root:-.10, p:[0,-.16,-.16], c:[30,2,0], g:[.10,.80,.44], d:[.10,-.10,.99], e:[0,-1,-.1], fr:[.13,0,.14], fl:[-.15,0,-.22] },
     { t:.17, root:-.24, p:[0,-.18,-.10], c:[22,0,3], g:[.12,.80,.44], d:[.14,-.02,.99], e:[0,-1,0], fr:[.13,.05,-.02], fl:[-.16,0,-.42] },
     guard(.45,-.30) ] },
+  // The last three start in the struck pose, so that the hit pause already shows it. Fade them in over 0.03 s, also during the pause.
+  hitS: { name:'Slammed by a jump attack', total:.45, act:.30, keys:[
+    { t:0, root:-.04, p:[0,-.30,-.12], c:[42,0,0], g:[.14,.72,.46], d:[.14,-.12,.98], e:[0,-.99,-.12], lw:1, l:[-.1,1.1,.42], fr:[.14,0,.18], fl:[-.16,0,-.22] },
+    { t:.09, root:-.14, p:[0,-.38,-.10], c:[48,0,4], g:[.16,.62,.46], d:[.16,-.14,.98], e:[0,-.99,-.14], fr:[.15,0,.12], fl:[-.16,.05,-.32] },
+    { t:.20, root:-.27, p:[0,-.32,-.08], c:[34,2,3], g:[.14,.72,.46], d:[.14,-.02,.99], e:[0,-1,-.02], fr:[.14,.04,-.04], fl:[-.16,0,-.48] },
+    { t:.32, root:-.30, p:[0,-.18,-.04], c:[16,4,1], g:[.09,.86,.44], d:[.06,.24,.97], e:[0,-.97,.24], fr:[.13,0,-.09], fl:[-.15,0,-.49] },
+    guard(.45,-.30) ] },
+  // On one knee when a critical strike lands. free is when the weapon comes out again; push back CRITICAL.push in all.
+  struck: { name:'Critical strike, run through', total:1.15, block:.70, act:.80, free:.35, keys:[
+    { t:0, root:0, p:[0,-.33,-.12], c:[36,-4,0], g:[.38,.80,.38], d:[.45,-.42,.79], e:[0,-.88,-.47], lw:0, l:[-.34,.74,.36], fr:[.16,0,.24], fl:[-.14,.07,-.26] },
+    { t:.12, root:-.04, p:[0,-.30,-.14], c:[42,-2,0], g:[.40,.76,.40], d:[.45,-.38,.81], e:[0,-.9,-.42], lw:0, l:[-.32,.72,.42], fr:[.16,0,.24], fl:[-.14,.07,-.26] },
+    { t:.35, root:-.05, p:[0,-.32,-.13], c:[38,-3,2], g:[.39,.76,.39], d:[.45,-.38,.81], e:[0,-.9,-.42], lw:0, l:[-.33,.70,.40], fr:[.16,0,.24], fl:[-.14,.07,-.26] },
+    { t:.44, root:-.32, p:[0,-.18,-.12], c:[-16,-10,4], g:[.47,1.10,.16], d:[.72,.52,.20], e:[.5,-.8,0], lw:0, l:[-.47,1.12,.18], fr:[.15,.08,.02], fl:[-.16,.04,-.50] },
+    { t:.58, root:-.78, p:[0,-.26,-.10], c:[-4,-14,3], g:[.48,.96,.20], d:[.80,.10,.45], e:[.2,-.95,0], lw:0, l:[-.45,.94,.24], fr:[.16,.05,-.50], fl:[-.17,0,-1.08] },
+    { t:.74, root:-1.0, p:[0,-.27,-.04], c:[20,-8,0], g:[.38,.84,.36], d:[.45,-.12,.88], e:[0,-1,-.1], lw:0, l:[-.30,.82,.36], fr:[.15,0,-.78], fl:[-.16,0,-1.24] },
+    { t:.92, root:-1.0, p:[0,-.16,0], c:[12,0,0], g:[.18,.92,.41], d:[.16,.20,.96], e:[0,-.96,.2], lw:1, l:[-.1,1.1,.42], fr:[.13,0,-.80], fl:[-.15,0,-1.21] },
+    guard(1.15,-1.0) ] },
+  struckDown: { name:'Critical strike, driven down', total:1.15, block:.70, act:.80, free:.35, keys:[
+    { t:0, root:0, p:[0,-.38,-.10], c:[44,-4,8], g:[.38,.70,.36], d:[.55,-.35,.76], e:[0,-.9,-.4], lw:0, l:[-.36,.56,.36], fr:[.16,0,.24], fl:[-.14,.07,-.26] },
+    { t:.08, root:-.03, p:[0,-.44,-.12], c:[66,0,8], g:[.40,.42,.36], d:[.75,-.22,.62], e:[0,-.94,-.33], lw:0, l:[-.34,.12,.44], fr:[.17,0,.24], fl:[-.15,.07,-.26] },
+    { t:.17, root:-.04, p:[0,-.41,-.12], c:[58,0,7], g:[.40,.46,.38], d:[.75,-.22,.62], e:[0,-.94,-.33], lw:0, l:[-.34,.10,.44], fr:[.17,0,.24], fl:[-.15,.07,-.26] },
+    { t:.38, root:-.05, p:[0,-.42,-.12], c:[60,0,6], g:[.40,.45,.38], d:[.75,-.22,.62], e:[0,-.94,-.33], lw:0, l:[-.34,.10,.44], fr:[.17,0,.24], fl:[-.15,.07,-.26] },
+    { t:.50, root:-.34, p:[0,-.26,-.12], c:[14,-10,3], g:[.46,.84,.24], d:[.80,.16,.40], e:[.2,-.9,0], lw:0, l:[-.45,.84,.24], fr:[.16,.07,.0], fl:[-.16,.03,-.56] },
+    { t:.64, root:-.84, p:[0,-.28,-.10], c:[0,-14,2], g:[.48,.92,.20], d:[.80,.10,.45], e:[.2,-.95,0], lw:0, l:[-.45,.92,.24], fr:[.16,.05,-.56], fl:[-.17,0,-1.14] },
+    { t:.78, root:-1.0, p:[0,-.27,-.04], c:[20,-8,0], g:[.38,.84,.36], d:[.45,-.12,.88], e:[0,-1,-.1], lw:0, l:[-.30,.82,.36], fr:[.15,0,-.78], fl:[-.16,0,-1.24] },
+    { t:.94, root:-1.0, p:[0,-.16,0], c:[12,0,0], g:[.18,.92,.41], d:[.16,.20,.96], e:[0,-.96,.2], lw:1, l:[-.1,1.1,.42], fr:[.13,0,-.80], fl:[-.15,0,-1.21] },
+    guard(1.15,-1.0) ] },
 };
 // Round end. Both clips hold their last pose until the next round.
 const FINISH = {
@@ -387,6 +420,7 @@ return { name:'Axe', fits:['broadwing'],
     thrust: attack('Charged leaping chop','Down from a jump',[1.10,1.20,null,1.65,1.95],axeC,L,{ heavy:true, glint:.80 }) },
   // Changes to the shared defence, reaction and round-end clips, by clip and time in seconds.
   patch: {
+    struckDown:{ .08:{ g:[.40,.56,.36], d:[.80,-.10,.58] }, .17:{ g:[.40,.60,.38], d:[.80,-.10,.58] }, .38:{ g:[.40,.59,.38], d:[.80,-.10,.58] } },
     stagger:{ .27:{ e:[.9,0,-.3] }, .38:{ g:[.47,.80,.32], d:[.45,-.10,.88], e:[.9,0,-.45] }, .48:{ g:[.44,.60,.26], d:[.42,-.12,.90], e:[.9,0,-.42] }, .76:{ g:[.44,.61,.26], d:[.42,-.12,.90], e:[.9,0,-.42] },
       1.06:{ g:[.44,.60,.26], d:[.42,-.12,.90], e:[.9,0,-.42] }, 1.28:{ g:[.30,.80,.40], d:[.15,.25,.95], e:[.4,-.9,.2] } },
     defeat:{ .28:{ d:[.45,-.10,.88], e:[.9,0,-.45] } },
@@ -481,14 +515,31 @@ return { name:'Spear', fits:['longbill'],
 // joins; weapon-moves.js adds the clips as sprintAttack, dashAttack, rollAttack and jumpAttack (axe_ and spear_ in front).
 //   sprintAttack starts the moment attack is pressed in a forward sprint. Its travel replaces the slide out of the sprint.
 //   dashAttack starts from.dash seconds into any dash, rollAttack from.roll seconds into any roll.
+//   critical starts at once when attack is pressed close to an enemy on one knee. See CRITICAL.
 //   jumpAttack runs on the jump's own clock: 0 is the start of the jump, and the attack fades in when pressed, between
 //   press[0] and press[1]. It always lands its hit at the same moment of the jump, so the weapon's speed doesn't apply.
 // Fade every one in over blend seconds from whatever pose the fighter is in.
 const SPECIAL = { blend:.08, from:{ dash:.22, roll:.50 }, sprintSpeed:5.5, press:[.10,.50],
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
-  hits:{ quillblade:[[12,16],[6,9],[8,12],[16,24]], broadwing:[[21,28],[11,15],[15,21],[22,30]], longbill:[[16,16],[9,9],[12,12],[20,24]] },
+  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,30]], longbill:[[16,16],[9,9],[12,12],[27,24]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
   reach:{ quillblade:[1.96,2.05,1.96,2.02], broadwing:[1.96,1.86,1.90,1.99], longbill:[2.58,2.57,2.53,2.54] } };
+// How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
+const IMPACT = {
+  // jumpAttack: seconds both fighters freeze on a clean hit and on a block. The slam is when the weapon meets the floor.
+  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, blockPause:.06, slam:.88, hurt:'hitS', jolt:'joltH' },
+  critical:{ pause:.25, hurt:{ quillblade:'struck', broadwing:'struckDown', longbill:'struck' } },
+  // Camera. shake is the strength both games already use; dip is a single nod downwards in degrees that is over after about
+  // 0.35 s: dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
+  shake:{ jumpHit:[2.4,2.0], jumpBlock:[.9,.9], slam:[.9,.5], critical:[2.8,2.4], pull:[.8,.8] },
+  dip:{ jumpHit:[1.2,1.6], jumpBlock:[.5,.6], slam:[.5,.25], critical:[1.4,1.8], pull:[0,0] }, slamRange:5,
+  // Dust: chunks thrown out from the floor, and a flat ring. out and up are metres, life seconds.
+  dust:{ chunks:10, size:[.05,.11], out:[.45,1.05], up:.42, life:.50, ring:[.15,1.15], ringLife:.28, scale:{ quillblade:1, broadwing:1.35, longbill:.9 } } };
+// Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the
+// contact distance is added or taken off, spread from .03 s after the start to .05 s before the hit.
+const CRITICAL = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30, contact:{ quillblade:1.30, broadwing:1.40, longbill:1.85 }, push:1.0, angle:60,
+  damage:{ quillblade:45, broadwing:54, longbill:40 } }; // no posture damage: the strike ends the stagger
+const criticalStep = (weapon, gap, travel) => gap-CRITICAL.contact[weapon]-travel;
 const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   const free = { lw:1, l:[-.1,1.1,.42] }, hs = guard.hs ?? .18, sword = type==='sword', spear = type==='spear';
   const ready = (t, root) => ({ t, root, ...guard, ...free, hs, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -606,7 +657,7 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
 
   // Jump: the weapon goes up on the way, and comes down just before the feet do. The body and legs are the jump's own
   // until the blow, and the landing is deeper and longer than a plain jump's.
-  const hit = .74, end = .84, guardAt = 1.25, total = 1.45, UP = .34, DOWN = .66;
+  const hit = .74, end = .84, guardAt = 1.25, total = 1.45, UP = .34, DOWN = .66, deep = sword ? .54 : .69; // the axe head is wider, so it bites sooner
   const over = spear ? [
     { t:.10, c:[4,38,0], g:[-.22,.99,.36], d:[.15,.16,.97], e:[0,-.97,.16], hs },
     { t:UP, c:[-3,24,-2], g:[-.30,1.30,.12], d:[.12,-.22,.97], e:[0,-.97,-.22], hs:.38 },
@@ -614,23 +665,71 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.70, c:[8,42,0], g:[-.24,1.22,.42], d:[.10,-.24,.965], e:[0,-.965,-.24] },
     { t:hit, c:[18,56,0], g:[-.15,1.03,.64], d:[.07,-.20,.98], e:[0,-.98,-.20], hs },
     { t:end, c:[22,60,0], g:[-.15,.92,.67], d:[.07,-.10,.99], e:[0,-.99,-.14] },
-    { t:1.10, c:[20,56,0], g:[-.17,.90,.60], d:[.08,-.08,.99], e:[0,-.99,-.08], ...free, hs } ]
+    { t:.88, c:[26,58,0], g:[-.27,.74,.66], d:[.15,-.44,.895], e:[0,-.895,-.44] },
+    { t:.95, c:[22,57,0], g:[-.27,.82,.64], d:[.15,-.38,.92], e:[0,-.92,-.38] },
+    { t:1.02, c:[25,57,0], g:[-.27,.76,.64], d:[.15,-.44,.895], e:[0,-.895,-.44] },
+    { t:1.16, c:[24,56,0], g:[-.27,.77,.62], d:[.15,-.43,.90], e:[0,-.90,-.43], ...free, hs } ]
   : [ { t:.10, c:[4,4,0], g:[.05,1.02,.42], d:[0,.60,.80], e:[0,-.80,.60], hs },
-    { t:UP, c:[-7,-4,0], g:[.02,1.53,.27], d:[.02,.72,-.69], e:[0,.69,.72], hs:.17 },
-    { t:DOWN, c:[-10,-3,0], g:[.02,1.54,.24], d:[.01,.63,-.77], e:[0,.77,.63], hs:.16 },
+    { t:UP, c:[-13,-4,0], g:[.02,1.53,.25], d:[.02,.72,-.69], e:[0,.69,.72], hs:.17 },
+    { t:DOWN, c:[-17,-3,0], g:[.02,1.55,.20], d:[.01,.63,-.77], e:[0,.77,.63], hs:.16 },
     { t:.675, d:[0,.92,-.38], e:[0,.38,.92] },
     { t:.71, c:[4,2,0], g:[.02,1.44,.48], d:[0,.88,.47], e:[0,-.47,.88], hs },
     { t:hit, c:[16,6,0], g:[0,1.08,.56], d:[0,.26,.965], e:[0,-.965,.26], hs },
     { t:.79, c:[28,8,0], g:[0,.82,.62], d:[0,-.30,.954], e:[0,-.954,-.30] },
     { t:end, c:[31,8,0], g:[0,.78,.58], d:[0,-.34,.94], e:[0,-.94,-.34] },
-    { t:1.10, c:[29,8,0], g:[0,.78,.55], d:[0,-.33,.944], e:[0,-.944,-.33], ...free, hs } ];
+    // The weapon goes on into the floor, bounces a little and stays there.
+    { t:.88, c:[44,8,0], g:[0,deep,.60], d:[0,-.48,.877], e:[0,-.877,-.48] },
+    { t:.95, c:[38,8,0], g:[0,deep+.10,.57], d:[0,-.36,.933], e:[0,-.933,-.36] },
+    { t:1.02, c:[42,8,0], g:[0,deep+.03,.58], d:[0,-.45,.893], e:[0,-.893,-.45] },
+    { t:1.16, c:[40,8,0], g:[0,deep+.04,.57], d:[0,-.44,.898], e:[0,-.898,-.44], ...free, hs } ];
   const keep = (jump.keys.filter(k => k.t <= .70+1e-6)).map(({ t, go, fr, fl, p }) => ({ t, go, turn:0, flip:0, rise:0, root:0, fr, fl, p, look:0 }));
   const late = jump.keys.filter(k => k.t > .70+1e-6 && k.t < .83).map(({ t, go }) => ({ t, go }));
   S.jumpAttack = clip(spear?'Diving thrust':'Falling chop', spear?'Down behind the point':'Straight down', [hit,end,null,guardAt,total], join(
     [ ...keep, ...late, { t:hit, p:[0,-.08,.04], fr:[.13,.03,.24], fl:[-.15,.05,-.22] }, { t:.814, p:[0,-.12,.04], fr:[.13,0,.26], fl:[-.15,0,-.22] },
-      { t:.90, p:[0,-.29,.03], fr:[.13,0,.26], fl:[-.15,.04,-.22] }, { t:1.12, p:[0,-.27,.03], fr:[.13,0,.26], fl:[-.15,.04,-.22] },
+      { t:.90, p:[0,-.39,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:1.00, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:1.16, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] },
       { t:total, go:[0,0,0], turn:0, flip:0, rise:0, root:0, look:0, p:guard.p, c:guard.c, g:guard.g, d:guard.d, e:guard.e, hs, fr:[.13,0,.20], fl:[-.15,0,-.20] } ],
     [ { t:0, c:guard.c, g:guard.g, d:guard.d, e:guard.e, ...free, hs }, ...over ]), L, { heavy:true, jump:true, press:SPECIAL.press, launch:7.0 });
+
+  // Critical strike on an enemy on one knee: a clear wind-up, one deep blow that stays in for 0.35 s, then the weapon is
+  // pulled free and the enemy falls back. The contact distance is where the enemy kneels, see CRITICAL.
+  const step = (h, far, rise=-.18) => [
+    { t:0, root:0, p:guard.p, c:guard.c, fr:[.13,0,.20], fl:[-.15,0,-.20] },
+    { t:h*.42, root:.04, p:[.02,-.17,-.09], fr:[.13,.07,.28], fl:[-.15,0,-.20] },
+    { t:h*.76, root:.10, p:[.02,rise,-.10+(rise+.18)*.4], fr:[.13,.12,.38], fl:[-.15,0,-.20] },
+    { t:h, root:far, p:[0,-.24,.05], fr:[.13,0,far+.26], fl:[-.15,.07,far-.42] },
+    { t:h+.08, root:far, p:[0,-.27,.05] }, { t:h+.30, root:far, p:[0,-.26,.04], fr:[.13,0,far+.26], fl:[-.15,.07,far-.40] },
+    { t:h+.42, root:far-.08, p:[0,-.16,-.06], fr:[.13,.02,far+.22], fl:[-.15,0,far-.36] },
+    { t:h+.60, root:far-.10, p:[0,-.13,-.03], fr:[.13,0,far+.14], fl:[-.15,0,far-.32] },
+    ready(h+.95, far-.10) ];
+  const strike = (name, cut, h, far, arms, rise) => { S.critical = clip(name, cut, [h,h+.08,null,+(h+.60).toFixed(2),+(h+.95).toFixed(2)], join(step(h,far,rise), [{ t:0, g:guard.g, d:guard.d, e:guard.e, ...free, hs }, ...arms]), null, { heavy:true, critical:true, free:+(h+.35).toFixed(2) }); };
+  if (sword) strike('Critical strike','Straight through',.50,.60, [
+    { t:.21, c:[5,-44,0], g:[.32,1.05,-.05], d:[-.05,.02,1], e:[0,-1,.02], lw:0, l:[-.10,1.14,.42] },
+    { t:.40, c:[6,-52,0], g:[.32,1.03,-.10], d:[-.04,-.06,1], e:[0,-1,-.06], lw:0, l:[-.08,1.14,.44] },
+    { t:.50, c:[17,34,0], g:[.04,.99,.62], d:[-.02,-.07,1], e:[0,-1,-.07], lw:0, l:[-.36,.92,-.14] },
+    { t:.62, c:[19,38,0], g:[.03,.97,.62], d:[-.02,-.07,1], e:[.3,-.95,-.07], lw:0, l:[-.34,.95,-.10] },
+    { t:.80, c:[15,22,0], g:[.05,.99,.56], d:[-.02,-.05,1], e:[.4,-.9,-.04], lw:0, l:[-.24,1.12,.46] },
+    { t:.92, c:[4,-34,0], g:[.33,1.02,.06], d:[.04,-.02,1], e:[0,-1,0], lw:0, l:[-.18,1.16,.52] },
+    { t:1.10, c:[5,-14,0], g:[.34,.92,.24], d:[.50,-.10,.86], e:[.2,-.95,0], lw:0, l:[-.20,1.06,.42] } ]);
+  else if (!spear) strike('Critical strike','Down on the shoulder',.70,.60, [
+    { t:.29, c:[8,-28,3], g:[.34,1.16,.0], d:[.46,.52,-.72], e:[0,.8,.6], hs:.25 },
+    { t:.50, c:[-8,-6,0], g:[.04,1.46,.26], d:[.03,.62,-.78], e:[0,.78,.62], hs:.18 },
+    { t:.60, c:[-10,-4,0], g:[.03,1.49,.22], d:[.02,.52,-.85], e:[0,.85,.52], hs:.18 },
+    { t:.64, d:[.01,.92,-.38], e:[0,.38,.92] },
+    { t:.67, c:[2,2,0], g:[.02,1.30,.50], d:[0,.86,.51], e:[0,-.51,.86], hs:.18 },
+    { t:.70, c:[12,6,0], g:[0,1.08,.60], d:[0,.20,.98], e:[0,-.98,.20], hs:.18 },
+    { t:.78, c:[40,8,0], g:[0,.70,.56], d:[0,-.30,.954], e:[0,-.954,-.30] },
+    { t:1.00, c:[38,8,0], g:[0,.70,.54], d:[0,-.30,.954], e:[0,-.954,-.30], hs:.18 },
+    { t:1.12, c:[12,4,0], g:[.08,.96,.38], d:[.06,.26,.964], e:[0,-.965,.26], hs },
+    { t:1.30, c:[7,4,0], g:[.08,.94,.40], d:[.04,.42,.91], e:[0,-.91,.42], ...free, hs } ], -.03);
+  else strike('Critical strike','Upward, through the middle',.55,.70, [
+    { t:.23, c:[14,20,0], g:[-.30,.78,.07], d:[.12,.10,.99], e:[0,-.99,.10], hs:.38 },
+    { t:.43, c:[14,16,0], g:[-.31,.76,.03], d:[.12,.08,.99], e:[0,-.99,.08], hs:.38 },
+    { t:.51, c:[13,42,0], g:[-.23,.88,.42], d:[.10,.06,.99], e:[0,-.99,.06] },
+    { t:.55, c:[14,56,0], g:[-.15,.97,.66], d:[.07,.03,1], e:[0,-1,.03], hs },
+    { t:.70, c:[12,60,0], g:[-.15,1.02,.67], d:[.07,.08,.99], e:[0,-.99,.08] },
+    { t:.86, c:[10,56,0], g:[-.15,1.06,.62], d:[.07,.12,.99], e:[0,-.99,.12], hs },
+    { t:.97, c:[4,18,0], g:[-.30,.96,.12], d:[.12,.10,.99], e:[0,-.99,.10], hs:.36 },
+    { t:1.15, c:[5,26,0], g:[-.24,.96,.24], d:[.14,.13,.98], e:[0,-.98,.13], ...free, hs:.24 } ]);
   return S;
 };
 
@@ -778,4 +877,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };
