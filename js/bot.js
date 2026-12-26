@@ -53,7 +53,7 @@ class Bot {
     const s=this.set; e={ ...e, t:now, by:e.by===1?me:foe };
     if (e.kind==='swing' && e.by===foe) {
       const next=e.move!=='slash1', r=s.reaction*this.between(.85,1.15)*(next?.5:1); // the next slash of a combo is expected
-      this.seen={ start:e.t, move:e.move, at:e.t+r, r, roll:null };
+      this.seen={ start:e.t-(e.since||0), move:e.move, at:e.t+r, r, roll:null };
     }
     // Every swing looks like a slash until the sword goes back for the thrust, so the thrust is noticed later.
     if (e.kind==='charge' && this.seen) this.seen.thrustAt=e.t+this.seen.r;

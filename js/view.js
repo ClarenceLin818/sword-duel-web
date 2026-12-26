@@ -84,9 +84,9 @@ export class View {
     const t=f.t+extra; let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
-      if (f.state==='attack') { q=samplePose(ARMS[f.w].M[f.move].clip,t*ARMS[f.w].speed); id=f.move; }
+      if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; }
       else if (f.state==='hit') { q=clip(f.from,t); id=f.from; }
-      else if (f.state==='recoil') { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
+      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[TEAMS[i].toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
@@ -99,7 +99,8 @@ export class View {
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    if (v.id!==id) { v.from=v.now; v.id=id; v.blend=0; } v.blend+=dt; if (v.from&&v.blend<.07&&!(Math.abs(v.from.flip||0)%360>20&&!q.go)) q=mix(v.from,q,ease(v.blend/.07)); v.now=q;
+    if (v.id!==id) { v.from=v.now; v.id=id; v.blend=0; } v.blend+=dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    if (v.from&&v.blend<.07&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) q=mix(v.from,q,ease(v.blend/.07)); v.now=q;
     const over=s.phase==='end'||s.phase==='over';
     v.face=id==='victory'?'smirk':{ attack:f.move==='thrust'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
@@ -153,8 +154,8 @@ export class View {
     if (g) { const k=Math.sin((t-m.glint)/.16*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     tr.visible=!!m&&!f.stopped&&t>m.hit-.06&&t<m.end+.05; if (!tr.visible) return;
     const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), t0=Math.max(m.hit-.06,t1-.075); let n=0, last=null;
-    const root=x => samplePose(m.clip,x*a.speed), z0=root(t).root;
-    for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=q.root-z0; q.fr[2]-=q.root; q.fl[2]-=q.root; const e=this.edge(f.w,q).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
+    const root=x => samplePose(m.clip,x*m.speed), now=root(t), z0=now.root||0;
+    for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=(q.root||0)-z0; q.fr[2]-=q.root||0; q.fl[2]-=q.root||0; if (q.go) q.go=[0,q.go[1]-now.go[1],0]; const e=this.edge(f.w,q).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
       if (last) { const u=last[0].clone().lerp(last[1],.75*(1-(j-1)/N)), w=e[0].clone().lerp(e[1],.75*(1-j/N)); for (const x of [u,last[1],e[1],u,e[1],w]) { p[n++]=x.x; p[n++]=x.y; p[n++]=x.z; } } last=e; }
     tr.geometry.attributes.position.needsUpdate=true;
   }

@@ -171,7 +171,7 @@ export class UI {
     this.insp.frame();
     // The reticle: a ring where attacks go, or a dot on the opponent's chest while locked on. Gold when the first attack would reach.
     const lock=view.aim.locked, d=G.sim.dist(), mark=lock?view.spot(1-me):view.ahead(me,Math.max(1,Math.min(12,d))), on=mark.front&&!G.left&&this.S.inspect!=='On'&&(s.phase==='fight'||s.phase==='count')&&(lock||this.S.ret==='On'), dot=$('#dot');
-    const side=Math.atan2(foe.x-you.x,foe.z-you.z)-(lock?Math.atan2(foe.x-you.x,foe.z-you.z):view.aim.yaw), near=foe.health>0&&d<=ARMS[you.w].M.slash1.travel&&Math.cos(side)>0&&Math.abs(Math.sin(side)*d)<=.5;
+    const side=Math.atan2(foe.x-you.x,foe.z-you.z)-(lock?Math.atan2(foe.x-you.x,foe.z-you.z):view.aim.yaw), near=foe.health>0&&d<=ARMS[you.w].M[G.sim.rushing(you,lock?Math.atan2(foe.x-you.x,foe.z-you.z):view.aim.yaw)?'sprintAttack':'slash1'].travel&&Math.cos(side)>0&&Math.abs(Math.sin(side)*d)<=.5;
     this.put('dot',on+'/'+lock+'/'+near,() => { dot.toggleAttribute('hidden',!on); dot.setAttribute('class',(lock?'lock':'')+(near?' reach':'')); });
     if (on) { dot.style.left=(lock?mark.x*this.w:Math.max(90,Math.min(this.w-90,mark.x*this.w)))+'px'; dot.style.top=(lock?mark.y*this.h:Math.max(90,Math.min(this.h-90,mark.y*this.h)))+'px'; }
     this.put('grab',!this.open&&this.dev==='key'&&!G.grabbed()&&!G.held&&!G.left,v => { $('#grab').hidden=!v; });

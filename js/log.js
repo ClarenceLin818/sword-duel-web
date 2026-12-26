@@ -21,7 +21,7 @@ export function replay(log, each) {
   return sim;
 }
 
-const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', thrust:'the charged attack' }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
+const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', thrust:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack' }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
 const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'Your':n+'’s', verb=(n,v) => n==='You'?v:v==='miss'?'misses':v==='parry'?'parries':v==='dash'?'dashes':v+'s';
 export const attackName=k => NAMES[k];
 // One event in words, or '' for those not worth a line. who(i) names a fighter.

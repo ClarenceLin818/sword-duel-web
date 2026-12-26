@@ -67,7 +67,7 @@ async function start() {
     const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move||'thrust', name, o }); };
-    if (e.kind==='swing') { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1,{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='swing') { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1-e.since,{ pitch:pitch(e.by,e.move) }); }
     if (e.kind==='charge') { const w=m(e.by,'thrust'); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,'thrust') }); }
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     if (['hit','block','parry','break'].includes(e.kind)) { sound.play(e.kind,e.kind==='hit'||e.kind==='block'?{ pitch:pitch(1-e.by,e.move) }:{ exact:true }); view.spark(e.kind,a,b); view.bump({ hit:e.heavy?1.6:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)); }
