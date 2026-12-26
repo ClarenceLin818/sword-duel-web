@@ -12,7 +12,7 @@ export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
 const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Charged attack':'thrust' };
 const TUNE=['react','parry','blockc','pause','combo','thrust','dodge','dash'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100, dodge:p.dodge*100, dash:p.dash*100 }; };
-export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', inspect:'Off', keyset:2, keys:structuredClone(DEFAULT_KEYS) });
+export const defaults=() => ({ name:'', map:0, wep:'quillblade', botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, fx:90, music:60, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', shake:100, flash:'Full', hud:100, ping:'On', inspect:'Off', keyset:2, keys:structuredClone(DEFAULT_KEYS) });
 // Settings saved by an older version. New buttons get their usual key, or none if the player already uses that key for something else.
 export function restore(old) {
   const S=defaults(); if (!old||typeof old!=='object') return S;
@@ -63,7 +63,7 @@ export class UI {
       keys:() => ({ h:'Controls', rows:[note(ui.dev==='pad'?'Showing controller buttons. Select one to change it.':'Showing keyboard and mouse. Select one to change it.'),...(ui.dev==='pad'?[{ t:'Move', fix:'Left stick' }]:[]),
         ...['Attack','Block','Dash','Roll','Jump',...(ui.dev==='pad'?[]:['Forward','Back','Left','Right'])].map(k => ({ t:{ Attack:'Attack. Hold for a charged attack', Block:'Block. Press just in time to parry' }[k]||k, key:k })),{ t:ui.dev==='pad'?'Sprint. Or flick the stick twice':'Sprint', fix:ui.dev==='pad'?'Left stick press':'Tap a direction twice, then hold' },{ t:'Open or close this menu', fix:ui.dev==='pad'?'Menu button':'Esc' },
         note('A sprint ends when you let go, attack, block, dash or roll. On a touch screen, flick the stick twice and hold it to sprint.'),note('Dash and roll go the way you’re moving, or backwards if you’re standing still.'),...(ui.dev==='pad'?[]:[note('Spare keys: E dashes, Q rolls, J attacks, K blocks and the arrow keys move.'),note('On Windows, pressing Shift five times in a row can bring up Sticky Keys. Q avoids that. Alt is a poor choice for a move, because it can open the browser’s menu.')]),act('Reset controls',() => { S().keys=defaults().keys; G.save(); ui.draw(); ui.toast('Controls are back to their defaults.'); })] }),
-      sound:() => ({ h:'Settings', rows:[slide('Sound','master',0,100,5,pct),pick('Graphics quality','qual',['Low','Medium','High']),...(document.fullscreenEnabled?[act('Full screen',() => { document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(() => {}); },document.fullscreenElement?'On':'Off')]:[]),slide('Camera shake','shake',0,100,10,pct),pick('Red flash when hit','flash',['Full','Soft']),slide('Health bar size','hud',80,130,10,pct),onoff('Show ping online','ping')] }),
+      sound:() => ({ h:'Settings', rows:[slide('Everything','master',0,100,5,pct),slide('Weapons and hits','fx',0,100,5,pct),slide('Music','music',0,100,5,pct),pick('Graphics quality','qual',['Low','Medium','High']),...(document.fullscreenEnabled?[act('Full screen',() => { document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(() => {}); },document.fullscreenElement?'On':'Off')]:[]),slide('Camera shake','shake',0,100,10,pct),pick('Red flash when hit','flash',['Full','Soft']),slide('Health bar size','hud',80,130,10,pct),onoff('Show ping online','ping')] }),
       leave:() => ask('Leave the duel?',`${Foe()} wins if you leave now.`,'Stay','Leave duel',() => G.leave()),
     };
   }
@@ -115,6 +115,7 @@ export class UI {
   show() { this.root(this.G.mode==='title'?'title':'main'); }
   close() { this.open=false; this.path=['main']; this.capture=null; this.draw(); $('#stage').focus({ preventScroll:true }); this.G.resumed(); }
   back() {
+    this.G.sound('menuback');
     if (this.capture) { this.capture=null; return this.draw(); }
     if (this.path.length>1) { const from=this.path.pop(), rows=this.pages[this.path.at(-1)]().rows.filter(r => !r.head&&!r.note&&!r.fix&&!r.link&&!r.no), i=rows.findIndex(r => r.go===from||from==='mapask'&&r.map===this.want); return this.draw(Math.max(0,i)); }
     if (this.G.mode!=='title'&&!this.over) this.close();
@@ -127,7 +128,7 @@ export class UI {
   }
   step(r,d) { const i=r.o.indexOf(this.S[r.k]); this.set(r,r.o[i<0?(d>0?0:r.o.length-1):(i+d+r.o.length)%r.o.length]); this.draw(); }
   bind(name) { const j=this.dev==='pad'?1:0, K=this.S.keys, k=this.capture, old=K[k][j], clash=Object.keys(K).find(x => x!==k&&K[x][j]===name); if (clash) K[clash][j]=old; K[k][j]=name; this.capture=null; this.G.save(); this.draw(); this.toast(clash?old?`${name} was used for ${clash}, so the two have swapped.`:`${name} was used for ${clash}, which now has no button.`:`${k} is now ${name}.`); }
-  move(d) { const a=this.items(), i=a.indexOf(document.activeElement); this.moved=true; this.focusAt(i<0?0:i+d); this.moved=false; }
+  move(d) { this.G.sound('menumove'); const a=this.items(), i=a.indexOf(document.activeElement); this.moved=true; this.focusAt(i<0?0:i+d); this.moved=false; }
   side(d) { const e=document.activeElement, r=e.closest?.('.row')?.r; if (!r||r.k&&this.off(r.k)) return; if (r.o) this.step(r,d); else if (r.f) { d>0?e.stepUp():e.stepDown(); e.oninput(); } }
   device(d) { if (this.dev!==d) { this.dev=d; if (this.open) this.draw(); } }
   // ---------- keys, mouse and controller while the menu is open ----------
@@ -141,6 +142,7 @@ export class UI {
       const f={ ArrowUp:() => this.move(-1), ArrowDown:() => this.move(1), ...(typing?{}:{ w:() => this.move(-1), s:() => this.move(1), ArrowLeft:() => this.side(-1), ArrowRight:() => this.side(1), a:() => this.side(-1), d:() => this.side(1) }) }[e.key.length===1?e.key.toLowerCase():e.key];
       if (f) { e.preventDefault(); this.device('key'); f(); } });
     list.addEventListener('mousedown',e => { if (!this.capture) return; e.preventDefault(); e.stopPropagation(); this.bind(MOUSE[e.button]); if (e.button) return; const eat=x => { x.stopPropagation(); x.preventDefault(); }; list.addEventListener('click',eat,{ capture:true, once:true }); setTimeout(() => list.removeEventListener('click',eat,true),300); },true);
+    list.addEventListener('click',e => { if (e.target.closest('button.row:not([aria-disabled])')) this.G.sound('menuselect'); },true);
     list.addEventListener('mousemove',() => { if (this.dev==='pad') this.device('key'); }); $('#esc').onclick=() => this.show();
     document.addEventListener('fullscreenchange',() => this.draw());
   }

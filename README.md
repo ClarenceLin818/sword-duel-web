@@ -26,7 +26,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/inspect.js`, `js/log.js` | The inspect mode, and the fight log. `read` and `replay` in `log.js` play a saved log again |
 | `js/moves.js`, `js/pose.js` | Move data, and the solver that turns it into bone positions |
 | `js/view.js`, `js/arena.js`, `js/geom.js` | Drawing |
-| `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls, stand-in sounds |
+| `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls, sounds and music (files in `sounds/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
 
 Tests: `node --test "test/*.test.mjs"`
