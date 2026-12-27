@@ -8,6 +8,9 @@ const contact = m => m.ahead ?? m.hit;
 const flying = f => f.flyFor>=0 && f.restAt<0;
 // From how far away a critical strike can start, in metres, and how far into the stagger, in seconds (CRITICAL in moves-special.js).
 const STRIKE = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30 };
+// Can't be parried: blocking one still costs posture, so its skill at parrying goes into getting out of the way.
+const HEAVY = /^(thrust|charge|jumpAttack)/;
+const OPEN = 1.7; // how much of its counter chance it strikes back after blocking one of those
 const JAB = .6; // how much of its counter chance it strikes into the wind-up of a charged attack
 const PRESETS = {
   easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false, moving:0,   throws:0,   wary:0,   strike:.40, charge:0 },
@@ -27,7 +30,7 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.strikes=false; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=[]; this.rolls=0; this.rushed=-9; this.dashes=[]; this.toss=null; this.chance=false; this.mercy=0; this.last=null; this.going={ vx:0, vz:0 }; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.strikes=false; this.open=this.shut=-9; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=[]; this.rolls=0; this.rushed=-9; this.dashes=[]; this.toss=null; this.chance=false; this.mercy=0; this.last=null; this.going={ vx:0, vz:0 }; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
@@ -68,15 +71,17 @@ class Bot {
   notice(e, me, foe, now) {
     const s=this.set; e={ ...e, t:now, by:e.by===1?me:foe };
     if (e.kind==='swing' && e.by===foe) {
-      const next=e.move!=='slash1'&&e.move!=='sprintAttack', full=s.reaction*this.between(.85,1.15), r=full*(next?.5:1); // the next slash of a combo is expected, and so is an attack out of a dash, roll or jump
+      const next=e.move!=='slash1'&&e.move!=='sprintAttack', full=s.reaction*this.between(.85,1.15), r=full*(next&&!(e.move==='jumpAttack'&&!this.jumped(now))?.5:1); // a first jump attack takes the full time; the next slash of a combo is expected, and so is an attack out of a dash, roll or jump
       this.landing=null; if (e.move==='jumpAttack') this.jumps.unshift(now); if (e.move==='rollAttack') this.rolls++; if (e.move==='sprintAttack') this.rushed=now; if (e.move==='dashAttack') this.dashes=[now,...this.dashes].slice(0,2); this.seen={ start:e.move==='jumpAttack'?e.t-foe.t:e.t, // the jump attack runs on the jump's own clock
         move:e.move, at:e.t+r, full, roll:null };
     }
     // Every swing looks like a slash until the sword goes back for the thrust, so the thrust is noticed later.
     if (e.kind==='charge' && this.seen) this.seen.thrustAt=e.t+this.seen.full; // nobody expects the change, so this takes the full reaction time
-    if (e.by===me && e.kind==='block') { this.blocks++;
-      // A blocked sprint or jump attack leaves them open for a moment.
-      if (!e.broke&&(e.move==='sprintAttack'||e.move==='jumpAttack')&&s.mode==='full'&&this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; } }
+    if (e.by===me && e.kind==='block') { this.blocks++; if (HEAVY.test(e.move)&&s.mode==='full') this.shut=now+RULES.heavyLock; // a slash that would land after that time is parried too easily, so then it waits
+      // A blocked sprint attack leaves them open for a moment, and a blocked charged or jump attack for 0.70 s, which is hard to miss.
+      if (!e.broke&&(e.move==='sprintAttack'||HEAVY.test(e.move))&&s.mode==='full'&&this.rnd()<s.counter*(HEAVY.test(e.move)?OPEN:1)) { this.readyAt=now+.05; this.reply=true; this.next=null;
+        // The slash has to land before that time is over, or they can parry it, so it starts at once.
+        if (HEAVY.test(e.move)) { this.readyAt=now; this.plan=null; this.open=now+RULES.heavyLock-arm(me).M.slash1.hit-.02; } } }
     if (e.by===me && e.kind==='hit') { this.blocks=0; if (this.string) { this.string=null; this.wait(now); } } // an interrupted attack still costs the pause
     if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.sure=e.broke||e.move==='throw'?-9:now+RIPOSTE.window-.05; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
@@ -107,7 +112,7 @@ class Bot {
     if (me.coolAt>hit-.12) return null; // still waiting from the last dash or roll
     // The hit has to fall inside the safe time for as long as the weapon can hit, 0.10 s. That leaves 0.05 to 0.25 s before
     // the hit for the roll, and 0.04 to 0.10 s for the dash, so a dash straight through is a last resort or a flourish.
-    if (late>hit-.07 || this.rnd()<s.through) return late>hit-.045 ? null : { key:'dash', at:Math.max(late, hit-this.between(.05,.09)), forward:1, side:this.rnd()<.5?-1:1, reply:true };
+    if (late>hit-.07 || this.rnd()<s.through*(move==='jumpAttack'?3:1)) return late>hit-.045 ? null : { key:'dash', at:Math.max(late, hit-this.between(.05,.09)), forward:1, side:this.rnd()<.5?-1:1, reply:true };
     const back=this.rnd()>s.counter, side=this.rnd()<.5?-1:1; // half forward and past them to strike back, or half back to get away
     const forward=back&&this.room(duel,me,foe,Math.PI*.75*side,ROLL.distance)?-1:1;
     return { key:'roll', at:Math.max(late, hit-this.between(.10,.22)), forward, side, reply:forward>0 };
@@ -115,8 +120,12 @@ class Bot {
   dodge(o, duel, me, now, g) {
     if (g.done||now<g.at) return; if (!duel.canMove(me,g.key)) return;
     o[g.key]=true; o.forward=g.forward; o.side=g.side; g.done=true; this.thought={ jump:'Jumping over it', roll:'Rolling through it', dash:'Dashing through it' }[g.key];
-    if (g.reply||g.key==='jump') { this.readyAt=now; this.reply=true; this.next=null; if (this.rnd()<this.set.moving) this.press={ from:g.key, at:now+(g.key==='jump'?.3:SPECIAL.from.roll-.06) }; }
+    if (g.reply||g.key==='jump') { this.readyAt=now; this.reply=true; this.next=null; if (g.leap||this.rnd()<this.set.moving) this.press={ from:g.key, at:now+(g.key==='jump'?.3:SPECIAL.from[g.key]-.06) }; }
   }
+  // Its parry chance right now: higher after hits it has just blocked, and for a wary one when its posture is high.
+  // Against an attack that can't be parried, it is high when a block would break it.
+  parries(me, foe, heavy) { const s=this.set, high=me.posture>=(heavy?RULES.posture-arm(foe).M[heavy].posture*RULES.blockCost:60);
+    return s.mode==='full' ? Math.max(s.parry, Math.min(.95, s.parry+s.sharpen*this.blocks+(high?s.wary:0))) : s.parry; }
   defend(o, duel, me, foe, now) {
     const s=this.set, w=this.seen;
     const w0=this.seen, thrown=w0?.move==='throw', far=thrown&&flying(foe);
@@ -125,30 +134,29 @@ class Bot {
     const lands=move=>move==='throw'?this.arrival(duel,me,foe,now,w):w.start+contact(arm(foe).M[move]);
     if (now<w.at) return;
     if (this.string) { if (me.state!=='attack'||!duel.free(me)) return; this.string=null; this.wait(now); } // from here its own attack can be left for a block
-    const known=thrown||(w.thrustAt && now>=w.thrustAt), only=s.mode==='dodge';
+    const leap=w.move==='jumpAttack', heavy=leap||(w.thrustAt && now>=w.thrustAt), known=thrown||heavy, only=s.mode==='dodge';
     // Only a charged attack it has recognised is dodged. Dodge only tries it on every swing.
     // The wind-up of a charged attack is slow enough to be hit out of it, up close.
-    if (known&&!thrown&&!w.asked&&!w.jabbed) { w.jabbed=true; const m=arm(me).M.slash1; if (s.mode==='full'&&me.armed&&duel.free(me)&&me.state!=='attack'&&duel.dist()<=m.travel-.15&&now+m.hit+.05<lands('thrust')&&this.rnd()<s.counter*JAB) {
+    if (heavy&&!leap&&!w.asked&&!w.jabbed) { w.jabbed=true; const m=arm(me).M.slash1; if (s.mode==='full'&&me.armed&&duel.free(me)&&me.state!=='attack'&&duel.dist()<=m.travel-.15&&now+m.hit+.05<lands('thrust')&&this.rnd()<s.counter*JAB) {
       this.next=null; this.reply=false; this.string={ slashes:1, begun:false, until:now+.1 }; w.asked=true; w.roll='miss'; this.thought='Striking into the wind-up'; return; } }
     if ((known&&!w.asked)||((only||!me.armed)&&!w.dodge&&!w.tried)) { if (known) w.asked=true; else w.tried=true;
-      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(me.armed?s.dodge:Math.max(s.dodge,s.parry)))) { const move=known&&!thrown?'thrust':w.move; w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); } }
+      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(me.armed?(heavy?1-(1-s.dodge)*(1-this.parries(me,foe,leap?w.move:'thrust')):s.dodge):Math.max(s.dodge,s.parry)))) { const move=heavy&&!leap?'thrust':w.move; w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); if (w.dodge&&leap) w.dodge.leap=true; } }
     if (w.dodge?.thrown&&!w.dodge.done) w.dodge.at=lands('throw')-.15;
     if (w.dodge) { this.dodge(o,duel,me,now,w.dodge); return; }
     if (only||!me.armed) { this.thought='Too late to dodge'; return; }
     if (!w.roll) { // one decision per swing, made when it is noticed
-      const p=s.mode==='full' ? Math.max(s.parry, Math.min(.95, s.parry+s.sharpen*this.blocks+(me.posture>=60?s.wary:0))) : s.parry;
+      const p=this.parries(me);
       w.roll = this.rnd()<p?'parry' : s.mode==='full'&&this.rnd()<s.block?'block' : 'miss';
-      w.lead=this.rnd(); w.known=false;
+      w.lead=this.rnd();
       this.thought={ parry:'Going for the parry', block:'Blocking', miss:'Caught off guard' }[w.roll];
     }
+    if (heavy&&w.roll==='parry') { w.roll='block'; this.thought='Can\'t parry that, so blocking'; }
     if (w.roll==='miss') return;
     if (w.roll==='block') { o.block=o.soft=true; return; }
     // Parry: press so the hit lands inside the window. The bot knows the timing of each attack, not its outcome.
-    if (w.thrustAt && now>=w.thrustAt && !w.known) { w.known=true; w.pressAt=null; w.let=now+.03; this.thought='It is a thrust, so waiting'; }
-    if (w.pressAt==null) { const hit=lands(w.known?'thrust':w.move);
-      const mashed=(w.let??now)-me.lastBlockAt<RULES.mashGap && hit-me.lastBlockAt<RULES.mashGap+.1, win=mashed?RULES.mashedWindow:RULES.parryWindow;
+    if (w.pressAt==null) { const hit=lands(w.move);
+      const mashed=now-me.lastBlockAt<RULES.mashGap && hit-me.lastBlockAt<RULES.mashGap+.1, win=mashed?RULES.mashedWindow:RULES.parryWindow;
       w.pressAt=hit-win*(.2+.6*w.lead); }
-    if (w.let && now<w.let) return;
     if (thrown&&now<w.pressAt) { const hit=lands('throw'); w.pressAt=hit-RULES.parryWindow*(.2+.6*w.lead); } // the gap may have changed
     o.block=now>=w.pressAt;
   }
@@ -189,7 +197,8 @@ class Bot {
     const slashes=down||reply?s.combo:1+Math.floor(this.rnd()*s.combo);
     return !down&&slashes<3&&s.combo>1&&this.rnd()<s.charge ? { slashes:slashes+1, charge:true, reach } : { slashes, reach }; }
   // They have attacked out of a jump, or out of two dashes, in the last 6 s. Such a move avoids a slash and hits right after it.
-  evasive(now) { return (this.jumps.length>0&&now-this.jumps[0]<6)||(this.dashes.length>1&&now-this.dashes[1]<6); }
+  jumped(now) { return this.jumps.length>0&&now-this.jumps[0]<6; }
+  evasive(now) { return this.jumped(now)||(this.dashes.length>1&&now-this.dashes[1]<6); }
   // Someone who keeps jumping or dashing can't do it again before a slash started now has landed.
   grounded(foe, M, now) {
     if (foe.state==='recoil'||now<foe.lockUntil||!foe.armed) return true;
@@ -227,7 +236,8 @@ class Bot {
     // While they are evasive it also swings only when they can't be back in the air before the slash lands, one slash at a time.
     if (this.evasive(now)&&s.mode==='full'&&!down&&me.state!=='attack'&&!this.grounded(foe,M,now)) return;
     const above=((foe.state==='jump'||foe.move==='jumpAttack')&&this.jumps.length>0||(foe.state==='roll'||foe.move==='rollAttack')&&this.rolls>0||(foe.state==='dash'||foe.move==='dashAttack')&&this.evasive(now))&&(foe.state==='attack'?foe.t<=arm(foe).M[foe.move].end:foe.t>=s.reaction*.5), threatened=s.mode==='full'&&(above||flying(foe)||(this.seen&&now>=this.seen.at&&foe.state==='attack'));
-    if (!threatened && !o.block && (down||now>=this.readyAt) && !this.sparing(foe,now) && duel.free(me) && me.state!=='attack') {
+    const open=now<this.open&&foe.state!=='stagger'&&d<=M.slash1.reach; if (open) o.block=false;
+    if ((open||!threatened&&(now>=this.shut||foe.state==='stagger')) && !o.block && (down||now>=this.readyAt) && !this.sparing(foe,now) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       // A staggered opponent can be struck down: run in and press attack as soon as the strike can start.
       if (foe.state==='stagger'&&s.attackChoice==='any'&&foe.t<=STRIKE.until+(this.strikes?-.05:.05)) {
@@ -238,7 +248,7 @@ class Bot {
         return; }
       const next=this.next??=this.pick(false,me);
       // Right after its own parry the first slash is sure to land from any distance, so it doesn't step in or out first.
-      if (now<this.sure&&!next.thrust) { this.sure=-9; this.next=null; this.string={ ...next, begun:false, until:now+.1 }; this.thought='Striking back'; o.attack=true; return; }
+      if (now<this.sure&&!next.thrust||open) { this.sure=this.open=-9; delete next.thrust; next.slashes??=1; this.next=null; this.string={ ...next, begun:false, until:now+.1 }; this.thought='Striking back'; o.attack=true; return; }
       // On its way in from a sprint it may attack straight out of it, or jump and attack from above.
       if (s.mode==='full'&&s.sprint&&!s.hold&&s.attackChoice==='any'&&s.moving>0&&!down) {
         next.moving??=this.rnd()<s.moving?(this.rnd()<.7?'sprint':'jump'):'';

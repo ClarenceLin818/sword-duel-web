@@ -208,7 +208,7 @@ test('a press in time for a parry only blocks a charged attack or a jump attack'
   for (const w of WEAPON_IDS) for (const mv of ['thrust','charge2','charge3','jumpAttack']) { const d=timely(mv,w,mv==='jumpAttack'?fair(w,mv):2), [f,g]=d.s.f, b=find(d,'block',1); assert.ok(b,w+mv); assert.ok(b.timed); assert.ok(!find(d,'parry')); assert.equal(g.health,100); assert.equal(g.posture,ARMS[w].M[mv].posture*2); assert.equal(f.posture,0); assert.equal(f.state,'attack'); assert.ok(g.riposteTill<0); assert.ok(g.lastBlockAt>0,'the press is not forgiven');
     run(d,120,NEUTRAL,pack({block:1})); assert.equal(f.state,'free'); assert.ok(!d.events.some(e=>e.kind==='parry')); assert.equal(f.air,-1); }
   const s=timely('slash1','quillblade',1.9); assert.ok(find(s,'parry',1)); });
-test('the yellow flash comes before the blow, and only from attacks that cannot be parried', () => {
+test('the red flash of the weapon comes before the blow, and only from attacks that cannot be parried', () => {
   for (const w of WEAPON_IDS) for (const mv of ['slash1','slash2','slash3','thrust','charge2','charge3','sprintAttack','jumpAttack']) { const d=winding(mv,w,6), f=d.s.f[0], m=ARMS[w].M[mv]; let on=null, off=null, top=0; for (let i=0;i<120&&f.state==='attack';i++) { const k=warning(f,f.t); top=Math.max(top,k); if (k>0) { on??=f.t; off=f.t; } d.tick(NEUTRAL,NEUTRAL); }
     if (!['thrust','charge2','charge3','jumpAttack'].includes(mv)) { assert.equal(top,0,mv); continue; } assert.ok(top>.95); const from=mv==='jumpAttack'?f.begun:m.hit-.4; near(on,from,.03,w+mv); near(off,from+.32,.03,w+mv); assert.ok(off<m.hit+.15); }
   assert.equal(warning({ state:'attack', move:'thrust', w:'quillblade', t:.5, landed:false, stopped:true },.5),0); });
