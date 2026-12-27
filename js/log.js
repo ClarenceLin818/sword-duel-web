@@ -26,9 +26,9 @@ const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'
 export const attackName=k => NAMES[k];
 // One event in words, or '' for those not worth a line. who(i) names a fighter.
 export function describe(e, who) {
-  const D=who(e.by), A=who(1-e.by), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
+  const D=who(e.by), A=who(1-e.by), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=e.timed?' Pressed in time for a parry, but this attack can’t be parried.':!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
   switch (e.kind) {
-    case 'hit': return `${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: ${e.damage} damage${half}${e.steady?', but the jump attack goes on':''}.`;
+    case 'hit': return `${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the jump attack goes on':''}.`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;

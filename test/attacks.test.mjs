@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL } from '../js/sim.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning } from '../js/sim.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
@@ -47,8 +47,8 @@ test('in a jump the press counts from 0.10 to 0.50 s', () => {
 test('a jump attack keeps the speed of the take-off and lands', () => { const d=run(ready(16),85,i=>pack({...(i<40?GO:{}),jump:i>=30&&i<33,attack:i>=45&&i<48})), f=d.s.f[0]; assert.deepEqual(swings(d),['jumpAttack']); assert.ok(find(d,'land')); assert.ok(f.x>-8+2.5+4,'x '+f.x); run(d,20); assert.equal(f.air,-1); near(f.vx,0,.01); });
 test('the third attack can follow a roll attack, and nothing follows the others', () => {
   const m=mv=>swings(run(begin(mv,'quillblade',9),90,i=>pack({attack:i%4<2}))); assert.deepEqual(m('rollAttack').slice(0,2),['rollAttack','slash3']); for (const mv of ['sprintAttack','dashAttack']) assert.equal(m(mv)[1],'slash1'); });
-test('all four can be blocked, for double posture, and parried with the usual recoil', () => {
-  for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const m=ARMS[w].M[mv], early=begin(mv,w,fair(w,mv)), up=Object.assign(early.s.f[1],{ block:true, blockAt:0 }), block=run(early,70,NEUTRAL,pack({block:1})), b=find(block,'block',1); assert.ok(b,w+mv); assert.equal(b.posture,m.posture*2); assert.equal(block.s.f[1].health,100);
+test('all four can be blocked, for double posture, and all but the jump attack parried with the usual recoil', () => {
+  for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const m=ARMS[w].M[mv], early=begin(mv,w,fair(w,mv)), up=Object.assign(early.s.f[1],{ block:true, blockAt:0 }), block=run(early,70,NEUTRAL,pack({block:1})), b=find(block,'block',1); assert.ok(b,w+mv); assert.equal(b.posture,m.posture*2); assert.equal(block.s.f[1].health,100); if (mv==='jumpAttack') continue;
     const d=begin(mv,w,fair(w,mv)), f=d.s.f[0]; while (d.s.now-d.at<m.hit-.1) d.tick(NEUTRAL,NEUTRAL); run(d,10,NEUTRAL,pack({block:1})); const p=find(d,'parry',1); assert.ok(p,w+mv+' parry'); assert.equal(f.state,'recoil'); assert.equal(f.from,m.parry); near(f.lockFor,.80,.001); run(d,20); assert.equal(f.air,-1); assert.equal(f.state,'recoil'); } });
 test('a block stops the travel at once', () => { const d=begin('sprintAttack','quillblade',2.2); while (!find(d,'block')) d.tick(NEUTRAL,pack({block:1})); const x=d.s.f[0].x; run(d,40,NEUTRAL,pack({block:1})); near(d.s.f[0].x,x,1e-9); });
 test('someone hit in a plain jump comes down, and lands no blow', () => {
@@ -159,10 +159,10 @@ test('it can win the round, and nothing can touch the attacker meanwhile', () =>
   const d=knee(1.5); d.s.f[1].health=40; run(d,40,press('attack',0)); assert.equal(d.s.f[1].state,'dead'); assert.equal(d.s.winner,0); assert.equal(d.s.phase,'end');
   const e=knee(1.5), g=e.s.f[1]; run(e,8,press('attack',0)); g.armed=false; g.thrown=true; g.flyFor=0; g.flyX=6; g.flyZ=0; g.flyA=-Math.PI/2; run(e,45); assert.ok(!find(e,'hit',0)); assert.ok(find(e,'hit',1)); });
 test('in the corner it still works and stays inside', () => { for (const [x,y] of [[5.8,4.4],[-4.4,-5.8]]) for (const w of WEAPON_IDS) { const d=knee(1,w,0,3), K=pack({map:3}); d.s.f[0].x=x; d.s.f[1].x=y; run(d,80,i=>K|(i<3?1:0),K); assert.ok(find(d,'hit',1),w); for (const f of d.s.f) assert.ok(d.open(f.x,f.z)>-1e-6); } });
-test('the jump attack stops the fight for longer, and the weapon meets the floor unless it was parried', () => {
+test('the jump attack stops the fight for longer, and the weapon meets the floor even if the block was in time for a parry', () => {
   for (const [w,stop] of [['quillblade',.16],['broadwing',.2],['longbill',.16]]) { const go=(b,gap=fair(w,'jumpAttack'))=>{ const d=begin('jumpAttack',w,gap); let most=0; for (let i=0;i<75;i++) { d.tick(NEUTRAL,typeof b==='function'?b(d):b); most=Math.max(most,d.s.freeze); if (d.s.f[1].state==='hit') d.from=d.s.f[1].from; if (d.s.f[1].clip) d.clip=d.s.f[1].clip; } d.most=most; return d; };
     const h=go(NEUTRAL); near(h.most,stop,.02,w); assert.equal(h.from,'hitS'); assert.ok(find(h,'slam',0)); const b=go(pack({block:1})); near(b.most,.06,.02); assert.equal(b.clip,'joltH'); assert.ok(find(b,'slam',0)); assert.ok(find(go(NEUTRAL,8),'slam',0));
-    const p=go(d=>pack({block:d.s.now-d.at>.49})); assert.ok(find(p,'parry')); assert.ok(!find(p,'slam')); near(p.most,.06,.02); } });
+    const p=go(d=>pack({block:d.s.now-d.at>.49})); assert.ok(!find(p,'parry')); assert.ok(find(p,'slam')); assert.equal(p.clip,'joltH'); near(p.most,.06,.02); } });
 test('a duel full of critical strikes winds back and reaches the other browser unchanged', () => {
   let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, d=new Sim(), log=[], snaps=[]; d.begin([0,1],0); let n=0;
   for (let i=0;i<8000;i++) { const on=d.s.f.some(q=>d.executes(q)||['struck','struckDown'].includes(q.from)&&q.state==='hit'); if (on&&snaps.length<25&&i%5===0) snaps.push([i,copyState(d.s)]); const near2=d.dist()>1.7, p=[pack({forward:near2?1:0,attack:i%26<3,loose:i%900<300,yaw:Math.PI/2}),pack({weapon:1,forward:near2?1:0,block:rnd()<.9,attack:d.s.f[0].state==='stagger'&&i%5<2})]; log.push(p); d.tick(...p); n+=d.events.splice(0).filter(e=>e.kind==='hit'&&e.move==='critical').length; }
@@ -192,12 +192,36 @@ test('after a roll attack the third attack can be charged, and near a kneeling e
 // ---------- the jump attack goes through ----------
 // The other fighter's blow lands when the jump attack's clip is at time at.
 const leap=(w,mv,at,o={})=>{ const gap=w==='longbill'?1.85:1.5, d=begin('jumpAttack',w,gap), [f,g]=d.s.f, m=ARMS[g.w].M[mv]; while (f.t<at-.06) d.tick(NEUTRAL,NEUTRAL); g.state='attack'; g.move=mv; g.t=m.hit-(at-f.t); g.rootWas=m.root.filter(r=>r[0]<=m.hit+1e-6).at(-1)[1]; g.x=f.x+gap; Object.assign(f,o.f); Object.assign(g,o.g); return d; };
-test('a hit costs a jump attack health and nothing else, whatever hits it', () => {
-  for (const w of WEAPON_IDS) for (const mv of ['slash1','slash2','slash3','thrust','charge2','sprintAttack','dashAttack']) { const d=leap(w,mv,.5), [f,g]=d.s.f, face=f.face, x=f.x; let stop=0; while (!find(d,'hit',0)) { d.tick(NEUTRAL,NEUTRAL); assert.ok(f.t<.66,w+mv+' never hit'); } const h=find(d,'hit',0); stop=d.s.freeze; assert.equal(h.steady,true); assert.equal(f.health,100-ARMS.quillblade.M[mv].damage); near(stop,.1,.02); assert.equal(f.state,'attack'); assert.equal(f.posture,0); assert.equal(f.slide,0); near(f.x,x,.02); near(f.face,face,.01);
+test('a hit costs a jump attack health and posture and nothing else, whatever hits it', () => {
+  for (const w of WEAPON_IDS) for (const mv of ['slash1','slash2','slash3','thrust','charge2','sprintAttack','dashAttack']) { const d=leap(w,mv,.5), [f,g]=d.s.f, face=f.face, x=f.x; let stop=0; while (!find(d,'hit',0)) { d.tick(NEUTRAL,NEUTRAL); assert.ok(f.t<.66,w+mv+' never hit'); } const h=find(d,'hit',0); stop=d.s.freeze; assert.equal(h.steady,true); assert.equal(f.health,100-ARMS.quillblade.M[mv].damage); near(stop,.1,.02); assert.equal(f.state,'attack'); assert.equal(f.posture,ARMS.quillblade.M[mv].posture); assert.equal(h.posture,f.posture); assert.equal(f.slide,0); near(f.x,x,.02); near(f.face,face,.01);
     run(d,60); const b=find(d,'hit',1); assert.ok(b,w+mv+' goes through'); assert.equal(b.move,'jumpAttack'); assert.equal(g.health,100-ARMS[w].M.jumpAttack.damage); } });
 test('a thrown weapon does not stop it either', () => { const d=begin('jumpAttack','quillblade',2), [f,g]=d.s.f; Object.assign(g,{ armed:false, thrown:true, flyFor:.02, flyX:g.x, flyZ:0, flyA:-Math.PI/2 }); g.x=f.x+1.8; run(d,60); const h=find(d,'hit',0); assert.ok(h); assert.equal(h.move,'throw'); assert.ok(h.steady); assert.ok(find(d,'hit',1)); });
-test('a parry, the last of the health, and a hit on the landing still stop it', () => {
-  const p=begin('jumpAttack','quillblade',1.5); while (p.s.f[0].t<.5) p.tick(NEUTRAL,NEUTRAL); run(p,10,NEUTRAL,pack({block:1})); assert.ok(find(p,'parry')); assert.equal(p.s.f[0].state,'recoil');
+test('the last of the health and a hit on the landing still stop it', () => {
   const k=leap('quillblade','slash1',.5,{ f:{ health:5 } }); run(k,60); assert.equal(k.s.f[0].state,'dead'); assert.ok(!find(k,'hit',1)); assert.equal(k.s.winner,1); assert.ok(!find(k,'hit',0).steady);
   const l=leap('quillblade','slash1',.75); l.s.f[0].landed=true; run(l,14); assert.ok(!find(l,'hit',0).steady); assert.equal(l.s.f[0].state,'hit'); });
 test('two jump attacks both go through', () => { const d=begin('jumpAttack','quillblade',1.5), [f,g]=d.s.f; Object.assign(g,{ state:'attack', move:'jumpAttack', t:f.t-.03, air:f.air-.03, face:-Math.PI/2 }); run(d,90); assert.equal(d.events.filter(e=>e.kind==='hit').length,2); assert.ok(f.health<100&&g.health<100); });
+
+// ---------- attacks that can't be parried ----------
+const winding=(mv,w,gap)=>{ if (mv==='jumpAttack'||mv==='sprintAttack') return begin(mv,w,gap); const d=ready(gap,w); Object.assign(d.s.f[0],{ state:'attack', move:mv, t:0 }); return d; };
+const timely=(mv,w,gap=2)=>{ const d=winding(mv,w,gap), f=d.s.f[0], hit=ARMS[w].M[mv].hit; while (f.t<hit-.1) d.tick(NEUTRAL,NEUTRAL); let i=0; while (!find(d,'block')&&!find(d,'parry')&&i++<30) d.tick(NEUTRAL,pack({block:1})); return d; };
+test('a press in time for a parry only blocks a charged attack or a jump attack', () => {
+  for (const w of WEAPON_IDS) for (const mv of ['thrust','charge2','charge3','jumpAttack']) { const d=timely(mv,w,mv==='jumpAttack'?fair(w,mv):2), [f,g]=d.s.f, b=find(d,'block',1); assert.ok(b,w+mv); assert.ok(b.timed); assert.ok(!find(d,'parry')); assert.equal(g.health,100); assert.equal(g.posture,ARMS[w].M[mv].posture*2); assert.equal(f.posture,0); assert.equal(f.state,'attack'); assert.ok(g.riposteTill<0); assert.ok(g.lastBlockAt>0,'the press is not forgiven');
+    run(d,120,NEUTRAL,pack({block:1})); assert.equal(f.state,'free'); assert.ok(!d.events.some(e=>e.kind==='parry')); assert.equal(f.air,-1); }
+  const s=timely('slash1','quillblade',1.9); assert.ok(find(s,'parry',1)); });
+test('the yellow flash comes before the blow, and only from attacks that cannot be parried', () => {
+  for (const w of WEAPON_IDS) for (const mv of ['slash1','slash2','slash3','thrust','charge2','charge3','sprintAttack','jumpAttack']) { const d=winding(mv,w,6), f=d.s.f[0], m=ARMS[w].M[mv]; let on=null, off=null, top=0; for (let i=0;i<120&&f.state==='attack';i++) { const k=warning(f,f.t); top=Math.max(top,k); if (k>0) { on??=f.t; off=f.t; } d.tick(NEUTRAL,NEUTRAL); }
+    if (!['thrust','charge2','charge3','jumpAttack'].includes(mv)) { assert.equal(top,0,mv); continue; } assert.ok(top>.95); const from=mv==='jumpAttack'?f.begun:m.hit-.4; near(on,from,.03,w+mv); near(off,from+.32,.03,w+mv); assert.ok(off<m.hit+.15); }
+  assert.equal(warning({ state:'attack', move:'thrust', w:'quillblade', t:.5, landed:false, stopped:true },.5),0); });
+
+// ---------- posture from hits, and the opening after a blocked attack that can't be parried ----------
+test('a clean hit costs half the posture of a block, and none in a stagger or from a critical strike', () => {
+  for (const w of WEAPON_IDS) for (const mv of ['slash1','slash3','thrust']) { const d=winding(mv,w,2); Object.assign(d.s.f[1],{ posture:10, calmAt:d.s.now }); while (!find(d,'hit')) d.tick(NEUTRAL,NEUTRAL); const g=d.s.f[1], cost=ARMS[w].M[mv].posture; assert.equal(g.posture,10+cost); assert.equal(find(d,'hit').posture,cost); run(d,60); assert.equal(g.posture,10+cost,'it waits before it drains'); }
+  const s=winding('slash1','quillblade',2.2); Object.assign(s.s.f[1],{ state:'stagger', t:.2, posture:100 }); run(s,40); assert.equal(find(s,'hit').posture,0); assert.equal(s.s.f[1].state,'stagger'); });
+test('a clean hit that fills the bar staggers at once, on the ground and in the air, but a last blow just ends the round', () => {
+  for (const air of [false,true]) { const d=winding('slash1','quillblade',1.8), g=d.s.f[1]; g.posture=95; let i=0; while (!find(d,'hit')) { d.tick(NEUTRAL,pack({jump:air&&i>=14&&i<17})); i++; } assert.equal(g.state,'stagger'); assert.ok(find(d,'break',1)); assert.ok(find(d,'hit').broke); assert.equal(g.air>=0,air); run(d,55); assert.equal(g.air,-1); assert.equal(g.state,'stagger'); run(d,75); assert.equal(g.state,'free'); assert.ok(g.posture<100); }
+  const k=winding('slash1','quillblade',1.8); Object.assign(k.s.f[1],{ posture:95, health:5 }); run(k,40); assert.equal(k.s.f[1].state,'dead'); assert.ok(!find(k,'break')); });
+test('a hit fills a jump attack\u2019s bar to 99 at most, and the attack goes on', () => { const d=leap('broadwing','thrust',.5,{ f:{ posture:90 } }), f=d.s.f[0]; run(d,60); const h=find(d,'hit',0); assert.ok(h.steady); assert.equal(h.posture,9); assert.ok(find(d,'hit',1)); assert.ok(!find(d,'break')); });
+test('whoever has a charged or jump attack blocked can do nothing for 0.70 s, and the first attack back lands', () => {
+  for (const w of WEAPON_IDS) for (const foe of WEAPON_IDS) for (const mv of ['thrust','jumpAttack']) { const d=winding(mv,w,mv==='thrust'?2:fair(w,mv)), [f,g]=d.s.f; g.w=foe; while (!find(d,'block')) d.tick(NEUTRAL,pack({block:1})); const at=d.s.now, x=f.x, z=f.z; let n=0, free=0;
+    while (!find(d,'hit',0)&&n++<70) { d.tick(pack({block:1,dash:n%2,attack:n%2}),pack({attack:n<4})); if (!free&&!d.locked(f)) free=d.s.now-at; } const h=find(d,'hit',0); assert.ok(h,`${w} ${mv} v ${foe}`); assert.equal(h.move,'slash1'); if (free) near(free,.7,.02); assert.ok(d.events.filter(e=>e.by===0&&['dash','swing'].includes(e.kind)).length<=1); }
+  const b=winding('slash1','quillblade',1.9); while (!find(b,'block')) b.tick(NEUTRAL,pack({block:1})); assert.ok(!b.locked(b.s.f[0]),'not after other attacks'); });

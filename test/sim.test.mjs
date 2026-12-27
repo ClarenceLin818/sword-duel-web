@@ -17,7 +17,7 @@ test('holding gives the charged attack, letting go early gives a tap', () => {
 test('a block pressed 0.1 s before the hit parries, one held longer only blocks', () => {
   const early=run(ready(1.9),40,tap,pack({block:1})), late=run(ready(1.9),40,tap,i=>i>=18?pack({block:1}):NEUTRAL);
   assert.ok(kinds(early).includes('block')&&!kinds(early).includes('parry')); assert.equal(early.s.f[1].posture,24); assert.equal(early.s.f[1].health,100);
-  assert.ok(kinds(late).includes('parry')); assert.equal(late.s.f[0].posture,20); });
+  assert.ok(kinds(late).includes('parry')); assert.equal(late.s.f[0].posture,ARMS.quillblade.parried); });
 test('posture does not recover while block is held, and does after letting go', () => {
   const d=ready(6); d.s.f[1].posture=50; run(d,180,NEUTRAL,pack({block:1})); assert.equal(d.s.f[1].posture,50); run(d,180); assert.ok(d.s.f[1].posture<50); });
 test('a posture break staggers and costs no health', () => {
