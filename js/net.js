@@ -2,7 +2,7 @@
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
 import { bossNo } from './bosses.js';
-export const VERSION = 58;
+export const VERSION = 59;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 // An invite to fight the boss together starts with boss-, and one to a free-for-all or team fight with pvp-, so that whoever opens it knows what they are joining.

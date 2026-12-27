@@ -1,5 +1,6 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
+import { HOLD, carried } from './scoutmaster-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
 import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
@@ -9,6 +10,7 @@ import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
 import { PARTS, PAINT, STICK, WOOD, HEAD } from './scout-model.js';
 import { RAGS, GRIME, SPLINTER, ROT, SKULL, MOODS } from './depraved-model.js';
+import { PARTS as SERGEANT, PAINT as BRASS, STICKS, MOODS as STERN } from './sergeant-model.js';
 
 // What fighters can wear: one of the two figures, in its own colours or others. 0 to 3 are the players in the order they joined; 4 and 5 are more warm ones, 6 and 7 more cool ones, for the two sides of a team fight. sim.look(i) says which one fighter i wears.
 export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:'Heron', colour:'#1c9c98', glow:'#35d6cf' },
@@ -17,6 +19,7 @@ export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:
   { team:'Heron', colour:'#3a78d8', glow:'#74a8ff', coat:{ main:'3A78D8', deep:'1F3F80', mantle:'B5D2FF' } },{ team:'Heron', colour:'#58a846', glow:'#8fe07a', coat:{ main:'58A846', deep:'2C5E27', mantle:'C9EDB5' } },
   { team:'Scout', colour:'#5db4f0', glow:'#a5dcff', body:{ parts:PARTS, paint:PAINT, head:HEAD, held:{ stick:STICK }, wood:WOOD } }, // 8 is the Scout, who has a body and a weapon of his own
   { team:'Depraved', colour:'#7f95a3', glow:'#c4d5df', body:{ parts:RAGS, paint:GRIME, head:SKULL, held:{ splinter:SPLINTER }, wood:ROT, moods:MOODS } }]; // 9 is the Depraved Scout
+LOOKS[10]={ team:'Scout', colour:'#5db4f0', glow:'#a5dcff', body:{ parts:SERGEANT, paint:BRASS, head:HEAD, held:{ twigs:STICKS }, wood:WOOD, moods:STERN, pair:true } }; // the Scout Sergeant. pair: his weapon is in both hands, one in each
 const MOST=5, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
@@ -70,12 +73,13 @@ export class View {
     return { team, root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, warn, struck:false, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   // A figure that isn't made of the fighters' data: flat triangles by bone. Its face is made of groups that are closed, squashed and swapped.
-  stranger(team, { parts, paint, held:things, wood, moods }) {
+  stranger(team, { parts, paint, held:things, wood, moods, pair }) {
     const hit={ value:0 }, warn={ value:0 }, skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const make=(P, colours, mat, fat) => { const pal={}; return this.mesh(P.v,P.c.map(c => pal[c]??=new T.Color(colours[c])),null,mat,fat); }, bones={}, face={}; for (const b of this.data.fighters.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
     for (const P of parts) { const m=make(P,paint,skin,P.group==='body'?1.3:.6); if (P.group==='body') { bones[P.bone].add(m); continue; } P.mid??=[0,1,2].map(j => { let a=1e9, b=-1e9; for (let i=j;i<P.v.length;i+=3) { a=Math.min(a,P.v[i]); b=Math.max(b,P.v[i]); } return (a+b)/2; }); const g=face[P.group]=new T.Group(); g.position.set(...P.mid); m.position.set(...P.mid.map(x => -x)); g.add(m); bones[P.bone].add(g); }
     const hand=new T.Group(), loose=new T.Group(), held={}; loose.visible=false; hand.matrixAutoUpdate=false; up.add(hand); this.S.add(loose); for (const id in things) hand.add(held[id]=make(things[id].part,wood,steel,1));
-    return { team, root, up, bones, hand, held, loose, out:{}, kit:'', fade:.07, finger:new T.Group(), hit, warn, struck:false, parts:face, moods, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
+    const left=pair?hand.clone():null; if (left) up.add(left); // the second weapon
+    return { team, root, up, bones, hand, left, held, loose, out:{}, kit:'', fade:.07, finger:new T.Group(), hit, warn, struck:false, parts:face, moods, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   // His face: how open the eyes and the mouth are, and teeth instead of the mouth when he strains.
   express(v) {
@@ -88,7 +92,7 @@ export class View {
       for (let i=0;i<14;i++) { const q=new T.Mesh(star,m), a=i*2.4, y=1-2*(i+.5)/14, h=Math.sqrt(1-y*y); q.userData.v=new T.Vector3(h*Math.cos(a),y,h*Math.sin(a)); q.quaternion.setFromUnitVectors(UP,q.userData.v); g.add(q); }
       this.sparks.push({ g, m, t:1 }); }
     const each=[...Array(MOST).keys()]; this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
-    this.trails=each.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(8*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
+    this.trails=each.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(16*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
     const N=64, dot=new Uint8Array(N*N*4); for (let i=0;i<N*N;i++) { const r=Math.hypot(i%N-31.5,(i/N|0)-31.5)/31.5; dot.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4); } const soft=new T.DataTexture(dot,N,N); soft.magFilter=soft.minFilter=T.LinearFilter; soft.needsUpdate=true;
     const pad=new T.BufferGeometry(); pad.setAttribute('position',new T.Float32BufferAttribute([-1.2,0,1.2,1.2,0,1.2,1.2,0,-1.2,-1.2,0,1.2,1.2,0,-1.2,-1.2,0,-1.2],3)); pad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
     this.glow=each.map(() => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
@@ -139,7 +143,7 @@ export class View {
     s.f.forEach((g,k) => { if (k===i||g.gone||g.giant) return; const d=Math.hypot(g.x-f.x,g.z-f.z), type=blowOf(g.w);
       if (g.state==='attack'&&g.landed&&g.move!=='throw') { if (d<best) { best=d; id=hurtBy(ARMS[g.w].M[g.move].punch?'bare':type,ARMS[g.w].M[g.move].as||g.move); } }
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
-    if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
+    if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',EXTRA[w.clip]?.as||w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
     return id||''; }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
@@ -156,8 +160,9 @@ export class View {
       else if (f.state==='pickup') q=clip('pickup',t);
       else if (f.state==='hit') { // a reaction that fits the weapon and the way it was travelling
         if (v.id!==v.hurt?.id||t<v.hurt.t-.05||f.from!==v.hurt.from) v.hurt={ id:this.struckBy(sim,i)||f.from, from:f.from }; v.hurt.t=t; id=v.hurt.id; q=clip(id,id===f.from?t:t*EXTRA[id].total/f.hitFor); }
-      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); const w=v.swing; if (w&&type===w.type) { const pose=u => samplePose(w.clip,u); if (w.span<0) w.span=bounceSpan(w.blow,pose,w.at); q=bounceBack(w.blow,pose,w.at,w.span,t,q); } } // as long as the lock, which depends on the winner's weapon
+      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); const w=v.swing; if (w&&type===w.type) { const pose=u => samplePose(w.clip,u); if (w.span<0) w.span=bounceSpan(w.blow,EXTRA[w.clip]?.left?u => { const p=pose(u); return { ...p, g:p.l, d:p.ld }; }:pose,w.at); q=bounceBack(w.blow,pose,w.at,w.span,t,q); } } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
+      else if (f.state==='held') q=this.dangle(clip('stagger',.48),s.f[1]);
       else if (f.state==='dead') { q=clip(f.prone?'slump':'defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
@@ -176,9 +181,14 @@ export class View {
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
     if (v.from&&f.armed&&type==='axe'&&v.blend<.14&&v.from.g&&!q.go&&v.from.d[2]<-.3&&end.d[2]>v.from.d[2]+.6) { const k=ease(v.blend/.14), side=v.from.g[0]<0?-1:1; q={ ...q, d:roundTo(v.from.d,end.d,side,k), e:end.e.map((x,j) => lerp(v.from.e[j],x,k)), g:end.g.map((x,j) => lerp(v.from.g[j],x,k)) }; } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
+    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', held:s.f[1].t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
   }
+  // In the Scoutmaster's hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream.
+  dangle(q, g) {
+    const soft=x => ease(clamp(x,0,1)), lerp3=(a,b,k) => a.map((x,j) => lerp(x,b[j],k)), t=g.t, up=soft((t-HOLD.up[0])/.4), blown=soft((t-HOLD.scream[0])/.12)*(1-soft((t-HOLD.scream[1])/.15)), T=this.time, kick=(1-.6*blown)*up, w=Math.sin(T*13), u=Math.sin(T*13+2.4), far=-.16*blown;
+    return { ...q, lw:0, g:[.36,.74,-.04], d:[.20,-.95,-.24], e:[0,-.24,.97], l:[-.34,.72,-.02], p:[.012*Math.sin(T*47)*blown,-.03,-.02], c:[lerp(6,-20,blown),7*Math.sin(T*9)*kick,5*Math.sin(T*6.5)*kick+3*Math.sin(T*51)*blown],
+      fr:lerp3(q.fr,[.10,-.05+.09*Math.max(0,w)*kick,.02+.20*w*kick-far],up), fl:lerp3(q.fl,[-.10,-.05+.09*Math.max(0,u)*kick,.02+.20*u*kick-far],up) }; }
   // ---------- one frame ----------
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, dt, frozen) {
@@ -189,8 +199,8 @@ export class View {
     const [up,since]=erupted(s.f[1],late(1)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[1].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
     const giant=s.f[1].giant; if (giant) { const w=s.f[1].w; if (this.giant?.arms!==w) { this.giant?.hide(); this.giants??={}; if (!this.giants[w]) { const g=this.giants[w]=new Giant(this,w); g.onStep=() => this.onGiantStep?.(); this.S.add(g.root); } this.giant=this.giants[w]; } this.giant.root.visible=true; } else this.giant?.hide(); this.F[1].root.visible=!giant; for (let i=0;i<MOST;i++) if ((i!==1||!giant)&&!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone) return; const extra=late(i); if (f.giant) return this.big(sim,f,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
-      const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
+      const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') v.lift=carried(s.f[1].t+extra,s.f[1].from)[1]; else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -230,7 +240,7 @@ export class View {
       F.u.map.value=F.shot; F.u.k.value=part/total; R.autoClear=false; R.setRenderTarget(F.sum); R.render(F.S,this.cam); R.setRenderTarget(null); R.autoClear=true; }
     F.u.map.value=F.sum.texture; F.u.k.value=1; R.render(F.S,this.cam); R.shadowMap.autoUpdate=true; this.F.forEach((v,j) => { if (moved[j]) this.recall(v,0); });
   }
-  edge(id, q) { const [y0,y1,x]=this.data.weapons.weapons[id].hit, B=solve(q).w; return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
+  edge(id, q, hand='w') { const [y0,y1,x]=this.data.weapons.weapons[id].hit, B=solve(q)[hand]; return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
   trail(sim, i, extra, dt=0) {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra;
     const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g;
@@ -242,9 +252,10 @@ export class View {
     if (deep&&sim.still(i)) { if (!(v.halt>=0)) { v.halt=t; v.halted=0; } v.halted+=dt; t0=lerp(from,t1,Math.min(1,v.halted/CRITICAL.streak.fade)); } else if (deep&&v.halt>=0) t0=Math.max(from,v.halt);
     if (deep&&t1-t0<.002) { tr.visible=false; return; }
 
+    const clip=EXTRA[m.clip], hands=clip?.both?['w','w2']:clip?.left?['w2']:['w']; tr.geometry.setDrawRange(0,hands.length*N*6); // the hands whose weapons strike
     const root=x => samplePose(deep&&sim.s.f[1].giant?m.clip+'Big':m.clip,x*m.speed), now=root(t), z0=now.root||0;
-    for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=(q.root||0)-z0; q.fr[2]-=q.root||0; q.fl[2]-=q.root||0; if (q.go) q.go=[0,q.go[1]-now.go[1],0]; const e=this.edge(f.w,q).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
-      if (last) { const u=last[0].clone().lerp(last[1],.75*(1-(j-1)/N)), w=e[0].clone().lerp(e[1],.75*(1-j/N)); for (const x of [u,last[1],e[1],u,e[1],w]) { p[n++]=x.x; p[n++]=x.y; p[n++]=x.z; } } last=e; }
+    for (const hand of hands) { last=null; for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=(q.root||0)-z0; q.fr[2]-=q.root||0; q.fl[2]-=q.root||0; if (q.go) q.go=[0,q.go[1]-now.go[1],0]; const e=this.edge(f.w,q,hand).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
+      if (last) { const u=last[0].clone().lerp(last[1],.75*(1-(j-1)/N)), w=e[0].clone().lerp(e[1],.75*(1-j/N)); for (const x of [u,last[1],e[1],u,e[1],w]) { p[n++]=x.x; p[n++]=x.y; p[n++]=x.z; } } last=e; } }
     tr.geometry.attributes.position.needsUpdate=true;
   }
   // ---------- a weapon out of the hand ----------
@@ -272,13 +283,16 @@ export class View {
     const A=this.aim, a=at[me], b=at[s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big=s.f[1].giant, near=(1-clamp((d-(big?1:1.8))/3,0,1))*this.hold*(big?.4:1), set=(big?-2:-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=(tall?5.4:4)*(big?2.1:1), arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const big=s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
     const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
-    cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side);
+    cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); let yaw=this.dir+inward, tip=pitch;
+    // While he holds you, the camera comes round to the side, so that both faces are seen.
+    const caught=s.f[me].state==='held', G=this.clasp=caught?Math.min(1,(this.clasp||0)+dt/.45):Math.max(0,(this.clasp||0)-dt/.55); if (caught) this.claspedAt={ x:(a.x+b.x)/2, z:(a.z+b.z)/2, dir:Math.atan2(b.x-a.x,b.z-a.z) };
+    if (G>0) { const g=this.claspedAt, k=ease(G), away=(tall?4.6:3.5), y=g.dir+56*Math.PI/180, p=new T.Vector3(g.x-Math.sin(y)*away,1.45,g.z-Math.cos(y)*away); cam.position.lerp(p,k); yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k; tip=lerp(tip,6*Math.PI/180,k); }
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
     { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; if (big&&s.map!==4) clear.uClear.value.set(a.x,a.z,x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
-    cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
+    cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(tip-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,yaw+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
   above(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }

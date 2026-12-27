@@ -15,6 +15,8 @@ const sub = (a,b) => a.clone().sub(b), add = (a,b) => a.clone().add(b), dirTo = 
 const flatTo = (a,n) => a.clone().addScaledVector(n,-a.dot(n)).normalize(); // a without its part along n
 const basis = (x,y) => { x=x.clone().normalize(); y=flatTo(y,x); return new M().makeBasis(x,y,x.clone().cross(y)); };
 const rot = (a0,b0,a1,b1) => basis(a1,b1).multiply(basis(a0,b0).transpose());
+// A second weapon in the left hand lies in it as the first lies in the right.
+const LEFT = basis(dirTo(J.hand_l,J.end_l),FW).setPosition(J.hand_l.clone().add(new V(S,0,-C).multiplyScalar(8)));
 const rigid = (R,src,dst) => R.clone().setPosition(dst.clone().sub(src.clone().applyMatrix4(R)));
 const Rz = a => new M().makeRotationZ(a*D2), Rx = a => new M().makeRotationX(a*D2), zx = (z,x) => Rz(z).multiply(Rx(x));
 const at = (m,v) => v.clone().applyMatrix4(m);
@@ -23,7 +25,7 @@ const ik = (a,t,l1,l2,pole) => { const d=sub(t,a), L=Math.min(Math.max(d.length(
 const REST = basis(dirTo(J.hand_r,J.end_r),FW).setPosition(J.weapon_r);
 const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in metres
 
-// q must have its forward travel taken out (root 0). turns: extra { crest, tail } degrees.
+// q must have its forward travel taken out (root 0). With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
 export function solve(q, turns={}) {
   const B={}, c=q.c, yaw=c[1]*.45+(q.hy||0), twist=c[1]-yaw, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
   const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
@@ -37,19 +39,19 @@ export function solve(q, turns={}) {
   B.crest_01=B.head.clone().multiply(rigid(Rx(turns.crest||0),HC,HC)); B.tail_01=B.pelvis.clone().multiply(rigid(Rx(turns.tail||0),tj,tj));
   const chest=B.spine_05, g=W(q.g), d=W(q.d).normalize(), e=flatTo(W(q.e),d), span=q.hs!=null?q.hs*cm:17;
   for (const [s,k] of [['l',1],['r',-1]]) {
-    const n=b => b+'_'+s, free=s==='l'&&lw<.5;
-    const grip=s==='r'?g:g.clone().addScaledVector(d,-span).multiplyScalar(lw).addScaledVector(q.l?W(q.l):new V(),1-lw);
+    const n=b => b+'_'+s, own=s==='l'&&!!q.ld, free=s==='l'&&lw<.5&&!own, D=own?W(q.ld).normalize():d, E=own?flatTo(W(q.le),D):e;
+    const grip=s==='r'?g:own?W(q.l):g.clone().addScaledVector(d,-span).multiplyScalar(lw).addScaledVector(q.l?W(q.l):new V(),1-lw);
     const A=dirTo(J[n('hand')],J[n('end')]), sh0=at(chest,J[n('upperarm')]), cl=at(chest,J[n('clavicle')]), reach=sub(grip,sh0), push=Math.max(0,Math.min(7,reach.length()-48));
     let sh=sh0.clone().addScaledVector(reach.normalize(),push); // shoulders follow a long reach
     B[n('clavicle')]=rigid(rot(sub(J[n('upperarm')],J[n('clavicle')]),ZU,sub(sh,cl),ZU),J[n('clavicle')],cl); sh=at(B[n('clavicle')],J[n('upperarm')]);
-    let kn=s==='r'?e.clone():flatTo(sub(grip,sh),d), dl;
-    if (s==='l'&&kn.dot(e)<-.2) kn=flatTo(kn.addScaledVector(e,1.2),d);
+    let kn=s==='r'||own?E.clone():flatTo(sub(grip,sh),d), dl;
+    if (s==='l'&&!own&&kn.dot(e)<-.2) kn=flatTo(kn.addScaledVector(e,1.2),d);
     if (free) { kn=sub(grip,sh).normalize(); dl=flatTo(Math.abs(kn.y)<.8?FW:ZU,kn); }
-    const wrist=grip.clone().addScaledVector(kn,-8), pole=turnRaw(chest,new V(k*.9,.35,-.8)), [el,w2]=ik(sh,wrist,UP,FO,pole);
+    const wrist=grip.clone().addScaledVector(kn,-8), pole=turnRaw(chest,q.ld?new V(k*.15,.25,-1):new V(k*.9,.35,-.8)), [el,w2]=ik(sh,wrist,UP,FO,pole);
     B[n('upperarm')]=rigid(rot(A,FW,sub(el,sh),add(turnRaw(chest,FW),new V(0,0,.6))),J[n('upperarm')],sh);
-    B[n('lowerarm')]=rigid(rot(A,FW,sub(w2,el),add(d,new V(0,0,.01))),J[n('lowerarm')],el);
+    B[n('lowerarm')]=rigid(rot(A,FW,sub(w2,el),add(D,new V(0,0,.01))),J[n('lowerarm')],el);
     if (free) { kn=sub(w2,el).normalize(); dl=flatTo(dl,kn); }
-    B[n('hand')]=rigid(rot(FW,A,free?dl:d,kn),J[n('hand')],w2);
+    B[n('hand')]=rigid(rot(FW,A,free?dl:D,kn),J[n('hand')],w2);
     const foot=q[s==='l'?'fl':'fr'], up=foot[1]*cm, an=P(-foot[0]*cm,foot[2]*cm,11+up), Rf=Rx(up*2.2*(1-lying)-69*lying);
     const hip=at(B.pelvis,J[n('thigh')]), l1=J[n('calf')].distanceTo(J[n('thigh')]), l2=J[n('foot')].distanceTo(J[n('calf')]), toe=turnRaw(Rf,FW);
     const [k2,a2]=ik(hip,an,l1,l2,add(toe,new V(k*.15,0,0)));
@@ -57,7 +59,7 @@ export function solve(q, turns={}) {
     B[n('calf')]=rigid(rot(sub(J[n('foot')],J[n('calf')]),FW,sub(a2,k2),toe),J[n('calf')],k2);
     B[n('foot')]=B[n('ball')]=rigid(Rf,J[n('foot')],a2);
   }
-  B.weapon_r=B.hand_r; B.w=B.hand_r.clone().multiply(REST);
+  B.weapon_r=B.hand_r; B.w=B.hand_r.clone().multiply(REST); if (q.ld) B.w2=B.hand_l.clone().multiply(LEFT);
   // Dash, roll and jump: carry the finished body along, turned and tumbled as a whole. A deep bend in those is a tuck.
   if (q.go) { const pv=W(PIVOT), turn=Rz(-q.turn), whole=turn.clone().multiply(Rx(q.flip)), to=at(turn,add(pv,new V(0,0,q.rise*cm))).add(W(q.go)); whole.setPosition(to.sub(at(whole,pv)));
     for (const m of new Set(Object.values(B))) if (m!==B.root) m.premultiply(whole); }

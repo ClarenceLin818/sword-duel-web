@@ -342,7 +342,7 @@ const MOBILITY = mobility(G, TUCK);
 const EXTRA = {}; // clips for the other weapons, filled in by weapon-moves.js
 const prepare = mv => {
   mv.ch = {};
-  for (const c of ['root','p','c','g','d','e','fr','fl','l','lw','look','hs','go','turn','flip','rise','hy']) {
+  for (const c of ['root','p','c','g','d','e','fr','fl','l','lw','ld','le','look','hs','go','turn','flip','rise','hy']) {
     const ks = mv.keys.filter(k => c in k); if (!ks.length) continue; const v = ks[0][c];
     mv.ch[c] = Array.isArray(v) ? v.map((_,i)=>ks.map(k=>[k.t,k[c][i]])) : ks.map(k=>[k.t,k[c]]);
   }
@@ -1081,7 +1081,7 @@ const hurtTools = (() => {
   // Turns the chest by dc degrees and moves the hips by dp. Arms and weapon come along as one piece, so nothing gets longer or shorter.
   // arms: another turn for them, for when they come after the chest.
   const lean = (q, dc, dp=[0,0,0], arms=dc) => { const c=q.c.map((v,i) => v+dc[i]), ca=q.c.map((v,i) => v+arms[i]), on=(v, at) => { const o=back(q.c,v.map((x,i) => x-at[i])); return turned(ca,o).map((x,i) => x+at[i]); };
-    const hip=[q.p[0],q.p[1]+HIP,q.p[2]], o={ ...q, c, p:q.p.map((v,i) => v+dp[i]) }; for (const k of ['g','l']) if (q[k]) o[k]=on(q[k],hip).map((v,i) => v+dp[i]); for (const k of ['d','e']) if (q[k]) o[k]=on(q[k],[0,0,0]); return o; };
+    const hip=[q.p[0],q.p[1]+HIP,q.p[2]], o={ ...q, c, p:q.p.map((v,i) => v+dp[i]) }; for (const k of ['g','l']) if (q[k]) o[k]=on(q[k],hip).map((v,i) => v+dp[i]); for (const k of ['d','e','ld','le']) if (q[k]) o[k]=on(q[k],[0,0,0]); return o; };
   return { ease, lean };
 })();
 // guard: the pose of whoever is hit. tip: how far their weapon reaches from the right hand, so that it stays out of the floor. Gives the clips' keys for all attacks.
@@ -1123,7 +1123,7 @@ const bounceSpan = (by, pose, at) => { const B = HURT.bounce, q0 = pose(at), uni
 const bounceBack = (by, pose, at, span, y, b) => { const B = HURT.bounce, { ease, lean } = hurtTools, k = ease((y-B.hand[0])/(B.hand[1]-B.hand[0])); if (k>=1) return b;
   let q = pose(at-span*(1-(1-Math.min(1,y/B.time))**2.4)); const o = { ...b }, dp = b.p.map((v,i) => v-q.p[i]);
   q = lean({ ...q, l:q.l||b.l },[-B.lean*ease(y/.07),0,0],dp); const flat = (u, v, w) => Array.isArray(v) ? v.map((x,i) => u[i]+(x-u[i])*w) : u+(v-u)*w;
-  for (const c of ['c','g','d','e','l']) o[c] = flat(q[c],b[c],k); o.lw = flat(q.lw??1,b.lw??1,k); o.hs = flat(q.hs??.18,b.hs??.18,k); o.hy = (q.hy||0)*(1-k); return o; };
+  for (const c of ['c','g','d','e','l','ld','le']) if (c in b) o[c] = flat(q[c],b[c],k); o.lw = flat(q.lw??1,b.lw??1,k); o.hs = flat(q.hs??.18,b.hs??.18,k); o.hy = (q.hy||0)*(1-k); return o; };
 // A critical strike is one move for two: while the weapon is in, the enemy's body goes wherever the weapon goes, and then it is pushed off it.
 // far: metres between the two at the hit. depth: how far in front of their middle the weapon holds them. most: metres it can drag them.
 const JOINED = { sword:{ far:1.30, clip:'struck' }, axe:{ far:1.40, clip:'struckDown' }, spear:{ far:1.85, clip:'struck' }, depth:.08, most:[.10,.22,.24], fade:[.35,.50] };

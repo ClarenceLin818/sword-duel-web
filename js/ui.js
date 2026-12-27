@@ -14,7 +14,9 @@ const SIDES=['Red team','Teal team'];
 const LINES={ quillblade:'Fast and even. The best one to start with.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
 export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'], 'Block only':['block','Blocks every attack. Good for testing posture breaks.'], 'Parry only':['parry','Tries to parry every attack, at the chance set below.'], 'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'], 'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
-const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Charged attack':'thrust' };
+const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Five attacks':5, 'Charged attack':'thrust' };
+const RARE=['Five attacks']; // choices only for an opponent who has them (adds in mobs.js)
+const offers=(mob, k, x) => !mob.lacks?.[k]?.includes(x)&&(!RARE.includes(x)||!!mob.adds?.[k]?.includes(x));
 const TUNE=['react','parry','blockc','pause','combo','thrust','dodge','dash'], level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100, dodge:p.dodge*100, dash:p.dash*100 }; };
 const touchy=() => matchMedia('(pointer:coarse)').matches;
 export const defaults=() => ({ name:'', map:0, wep:'quillblade', boss:BOSSES[0].name, god:'Off', rival:MOBS[0].name, botw:'Same as yours', beh:'Full duel', diff:'Normal', atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, fx:90, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', ret:'On', lockUsed:'Off', aim:'Locked on', mouse:1.5, stick:1, invert:'Off', shake:100, flash:'Full', hud:100, ping:'On', pvp:'Free-for-all', inspect:'Off', keyset:4, keys:structuredClone(DEFAULT_KEYS) });
@@ -53,7 +55,7 @@ export class UI {
     // The boss being fought, and the choice of one for the next fight.
     const he=() => BOSSES[G.who], next=() => BOSSES[G.chosen], which=() => pick('Boss','boss',BOSSES.map(b => b.name)), god=() => onoff('God mode','god');
     // The opponent in practice, and his rows of settings without those that mean nothing for him.
-    const who=() => pick('Opponent','rival',MOBS.map(m => m.name)), fits=rows => rows.filter(r => !G.rival.lacks?.rows?.includes(r.k)), can=(k,all) => all.filter(x => !G.rival.lacks?.[k]?.includes(x));
+    const who=() => pick('Opponent','rival',MOBS.map(m => m.name)), fits=rows => rows.filter(r => !G.rival.lacks?.rows?.includes(r.k)), can=(k,all) => all.filter(x => offers(G.rival,k,x));
     // Who still has to agree to fight again.
     const unsure=() => list(G.others.filter(i => !G.sim.s.again[G.playerOf(i)]).map(G.nameOf));
     // The waiting room of a fight between friends. Everyone can change sides there, the host also the mode.
@@ -164,7 +166,7 @@ export class UI {
   async copy() { try { await navigator.clipboard.writeText(this.G.link); this.toast(`Copied. Now send it to your friend${this.G.hostKind?'s':''}.`); } catch { const r=document.createRange(); r.selectNodeContents($('.row.link')); getSelection().removeAllRanges(); getSelection().addRange(r); this.toast('Your browser wouldn’t copy it. The link is selected, so copy it yourself.'); } }
   set(r,v) {
     const S=this.S; S[r.k]=v; if (TUNE.includes(r.k)) { S.diff='Custom'; const e=[...$('#list').children].find(x => x.r?.k==='diff'); if (e) e.querySelector('em').textContent='Custom'; }
-    if (r.k==='diff') Object.assign(S,level(v)); this.G.apply(); if (r.k==='rival') { const L=mobCalled(v).lacks||{}; if (L.beh?.includes(S.beh)) S.beh='Full duel'; if (L.atk?.includes(S.atk)) S.atk='Any'; this.G.apply(); } if (r.k==='pvp'||r.k==='boss'||r.k==='rival') { this.G.changed(); this.draw(); } if (r.k==='hud') $('#ui').style.setProperty('--hud',v/100);
+    if (r.k==='diff') Object.assign(S,level(v)); this.G.apply(); if (r.k==='rival') { const M=mobCalled(v); if (!offers(M,'beh',S.beh)) S.beh='Full duel'; if (!offers(M,'atk',S.atk)) S.atk='Any'; this.G.apply(); } if (r.k==='pvp'||r.k==='boss'||r.k==='rival') { this.G.changed(); this.draw(); } if (r.k==='hud') $('#ui').style.setProperty('--hud',v/100);
   }
   step(r,d) { const i=r.o.indexOf(this.S[r.k]); this.set(r,r.o[i<0?(d>0?0:r.o.length-1):(i+d+r.o.length)%r.o.length]); this.draw(); }
   bind(name) { const j=this.dev==='pad'?1:0, K=this.S.keys, k=this.capture, old=K[k][j], clash=Object.keys(K).find(x => x!==k&&K[x][j]===name); if (clash) K[clash][j]=old; K[k][j]=name; this.capture=null; this.G.save(); this.draw(); this.toast(clash?old?`${name} was used for ${clash}, so the two have swapped.`:`${name} was used for ${clash}, which now has no button.`:`${k} is now ${name}.`); }

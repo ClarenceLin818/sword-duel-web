@@ -68,5 +68,5 @@ part('stick'); { const bend=y => 1.7*Math.sin((y+44)/26), at=(y,r) => Array.from
   limb([bend(58)-bend(0),58,0],[-9,68,1.5],[[0,2.2],[.75,1.8],[1,1.2]],'wood2',6); limb([-8.4,67.4,1.4],[-15.5,74.5,2],[[0,.6],[.5,3.4],[1,.3]],'leaf',6,.3); // the stub of a twig that still has a leaf
 }
 export const STICK={ name:'Stick', base:10, hit:[14,88,0], tip:89, butt:-46, part:parts.pop() };
-// What the pieces above are made with, for a variant of him that brings a body of its own.
-export const kit={ part, parts, loft, ring, blob, box, limb, disc };
+// What the pieces above are made with, for a variant of him that brings a body of its own. drawn(fn) takes the pieces that fn makes back out of the list.
+export const kit={ part, parts, loft, ring, blob, box, limb, disc, drawn:fn => { const n=parts.length; fn(); return parts.splice(n); } };

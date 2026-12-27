@@ -118,6 +118,7 @@ export class Sim {
 
   // What the boss fight (boss.js) and fights between several players (brawl.js) do differently.
   get goal() { return RULES.wins; }
+  get fixed() { return !!this.opts.boss; } // the map belongs to the opponent
   full(f) { return RULES.posture; } // a full posture bar
   weak(f) { return f.health<RULES.hurtBelow; } // so little health left that posture comes back slowly
   blow(f, move) { return ARMS[f.w].M[move]; } // the attack that lands
@@ -154,7 +155,7 @@ export class Sim {
     const s=this.s, input=(Array.isArray(a)?a:[a,b]).map(unpack);
     s.tick++;
     // The host's map choice. A change starts the duel again from round 1.
-    if (!this.opts.boss && input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
+    if (!this.fixed && input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
     if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (this.agreed(s.again)) { this.match(input); return; } }
     if (this.opts.practice) s.f.forEach((f,i) => { const n=this.owner(i); if (n<0) return; const w=WEAPON_IDS[input[n].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; this.rearm(f); } });
     for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }

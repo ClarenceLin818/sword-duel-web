@@ -6,6 +6,8 @@ import * as orc from './orc-moves.js';
 import { PARTS, PAINT, FURY } from './boss-model.js';
 import * as PALADIN from './paladin-model.js';
 import * as ORC from './orc-model.js';
+import * as lanky from './scoutmaster-moves.js';
+import * as LANKY from './scoutmaster-model.js';
 import { Cracks } from './crack.js';
 import { FlyingAxe } from './orc-axe.js';
 import { kitOf, pace } from './boss.js';
@@ -19,12 +21,15 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 // hands: whose weapons leave a trail. chest: how high the middle of his chest is, in metres. brows: seen all the time, or only when he is furious.
 // glow: the colour of a glow on and around his body from his rage until he is beaten, and when it begins and is full, in seconds of his rage.
 // blaze: his weapon itself shines during one move, in this colour, from and until these seconds, and flares up at every spear he calls.
+// frame: how the locked camera frames him, if he is much smaller than the others: how many times a duel's distance, and how it swings aside up close (see camera in view.js).
+// jaw: his mouth opens as wide as his pose says. calmBrows: brows only while he attacks.
 // flows: when one move follows another, the first goes on while it fades, instead of standing still. extras: classes for what else he brings,
 // made with (scene, view, giant) and with draw(f, at, t, dt) every frame, after his own body, hide(), and if they want it happened(event), which gets every event of the fight.
 const LOOK={
   sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], flows:true, chest:2.7 },
   hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, blaze:{ color:'#fff3b0', move:'spears', from:.55, until:3.95 }, extras:() => [Light,Spears] },
-  greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe] } };
+  greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe] },
+  longarms:{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LANKY.FURY, trail:['#fff1d6','#fff1d6'], eyes:.300, pupils:.296, mouth:.085, hands:['r','l'], chest:1.55, flows:true, jaw:true, calmBrows:true, frame:{ long:1.28, from:1.7, near:.85, tilt:-7 } } };
 
 // How long the weapon of a critical strike stays in him after the pause.
 const HAULED=.35;
@@ -42,7 +47,7 @@ export class Giant {
     for (const p of L.parts) { const b=this.bones[p.bone]??=(() => { const g=new T.Group(); g.matrixAutoUpdate=false; this.root.add(g); return g; })(), P=[], cols=[];
       // right becomes minus x, so the corners go round the other way
       for (let i=0;i<p.c.length;i++) { for (const j of [0,2,1]) { const k=i*9+j*3; P.push(-p.v[k],p.v[k+1],p.v[k+2]); } cols.push(new T.Color(L.paint[p.c[i]])); }
-      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
+      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe','arms'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
       p.c.forEach((c,i) => { if (L.fury[c]) { const mad=new T.Color(L.fury[c]); this.paints.push({ at:m.children[0].geometry.attributes.color, i:i*3, calm:cols[i], mad, mid:L.between?new T.Color(L.between):cols[i].clone().lerp(mad,.5) }); } });
       if (p.group==='body') for (const h of this.halo) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
       if (p.group==='mallow'&&p.bone==='hammer') for (const h of this.flare) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
@@ -96,14 +101,14 @@ export class Giant {
       this.blaze.value=on*(.62+.3*beat); for (const h of this.flare) { h.m.opacity=h.a*on*(.62+.38*beat); for (const m of h.all) m.visible=on>.001; } }
     // face
     const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,L.eyes,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,L.pupils,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
-    show('brows',(mad||L.brows)&&!blink); show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,L.mouth,roar?3.2:ouch||dizzy?1.7:dead?.4:.8);
-    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; const early=kitOf(f).M[f.move]?.alarm; this.warn.value=warning(f,early!=null?f.t+extra+hit-early:quick===1?f.t+extra:hit-(hit-f.t-extra)/quick); // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
+    show('brows',(mad||L.brows||L.calmBrows&&angry)&&!blink); const jaw=L.jaw&&!ouch&&!dizzy&&!dead&&q.jaw>.25; show('grit',angry&&!ouch&&!jaw); show('mouth',!angry||ouch||jaw); for (const m of G.mouth) { this.squash(m,L.mouth,jaw?.6+3*q.jaw:roar?3.2:ouch||dizzy?1.7:dead?.4:.8); if (L.jaw) { const out=1+(jaw?.75*q.jaw:0); m.scale.z=out; m.position.z=.10*(1-out); } }
+    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; const early=kitOf(f).M[f.move]?.alarm; this.warn.value=warning(f,early!=null?f.t+extra+hit-early:quick===1?f.t+extra:hit-(hit-f.t-extra)/quick); if (G.arms) this.warn.value=Math.max(this.warn.value,this.hit.value); /* bare arms turn red with the rest of him when he is hit */ // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); for (const x of this.extras) x.draw(f,R.position,f.t+extra,dt); }
   hide() { this.root.visible=false; for (const x of this.extras) x.hide(); }
   happened(e) { if (e.kind==='hit'&&e.by!==1) this.fresh.push({ who:e.who??e.by, move:e.move, damage:e.damage }); for (const x of this.extras) x.happened?.(e); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }
-  // Where the head of his weapon is.
-  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones['stick_'+'rl'[i]]).matrixWorld); }
+  // Where the head of his weapon is, or his hand.
+  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow??.12,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones['stick_'+'rl'[i]]||this.bones['hand_'+'rl'[i]]).matrixWorld); }
   trail(f, t) {
     const { bossPose, bossSticks }=this.is.moves, m=f.state==='attack'&&!kitOf(f).steady?.includes(f.move)&&kitOf(f).M[f.move], h=m&&m.hits.find(h => t>h.at-.08&&t<h.end+.06); this.is.hands.forEach((k,i) => { const M=this.trails[i], on=h&&(h.by==='both'||h.by===k); M.visible=!!on; if (!on) return; const p=M.geometry.attributes.position.array; let n=0, last=null; M.material.color.set(this.is.trail[+f.hot]);
       for (let j=0;j<=12;j++) { const u=j/12, [a,b]=bossSticks(bossPose(m,t-.12*(1-u),f.far))[k], w=.35+.65*(1-u)*.0, at=x => [-(a[0]+(b[0]-a[0])*x),a[1]+(b[1]-a[1])*x,a[2]+(b[2]-a[2])*x], e=[at(1.08-.55*u*1),at(1.08)];

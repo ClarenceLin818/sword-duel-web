@@ -16,6 +16,7 @@ export const BOSS = {
   turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
   hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
   haste:1.25,                 // his attacks run this much faster from then on, asked for by Clarence
+  keep:[4.4,2.2], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
   step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
   // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
   pause:[[.70,1.30],[.25,.55]], nag:.20, spinWait:9, leapWait:9, first:1.2,
@@ -198,7 +199,7 @@ export class BossSim extends Sim {
       // until he sets off he judges how far to step
       const b=this.kit.blows?.[f.move]; if (b&&f.t<=m.go[0][0]) f.far=Math.max(-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
       const go=along(m.go,f.t)*f.far, step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius)-.25; this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
-      if (next&&f.t>=m.chain&&this.span()<6.2&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
+      if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
     else if (f.state==='recoil') { if (!this.locked(f)) this.rests(f,-.35); }
@@ -208,7 +209,7 @@ export class BossSim extends Sim {
     if (f.state==='free') { f.wait-=STEP; this.turn(f,to,this.spec.turn*STEP); const d=this.span();
       if (!f.hot&&f.health<=f.most*this.spec.hot) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }
       else if (f.wait<=0&&foe.state!=='dead'&&!this.special(f,foe)) this.decide(f,foe);
-      if (f.state==='free') speed=d>4.4?this.spec.walk*(f.hot?1.25:1):d<2.2&&f.wait>.3?-1:0; }
+      if (f.state==='free') speed=d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0; }
     const vx=Math.sin(f.face)*speed, vz=Math.cos(f.face)*speed, dx=vx-f.vx, dz=vz-f.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,this.spec.accel*STEP/n):0; f.vx+=dx*k; f.vz+=dz*k; if (f.state==='free') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; }
     if (f.state!=='stagger'&&f.posture>0&&s.now-f.calmAt>RULES.recoverDelay) f.posture=Math.max(0,f.posture-(f.health<f.most*RULES.hurtBelow/100?RULES.recoverHurt:RULES.recover)*STEP);
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,to+Math.PI,q); } }
