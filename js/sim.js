@@ -83,14 +83,15 @@ export function loadWeapons(stats) {
 // loose means not locked on: yaw is then where the player's camera looks, and directions are counted from that.
 // Weapon and map share five bits (3 to 5, 30 and 31) as one number, map * weapons + weapon. That holds ten maps with three weapons. With bit 31 set the packed number is negative.
 // soft marks an AI block that can't parry. It is the lowest bit of yaw, which means nothing while loose is off, and the AI is always locked on.
+// foe is the fighter someone is locked on to when there are several (brawl.js). It uses the next three bits of yaw, as foe + 1; 0 leaves the choice to the rules.
 export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = ~0, SOFT = 1<<21, YAWS = 512;
 const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => (n>>3&7)|(n>>30&3)<<3;
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
-export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:i.soft?SOFT:0);
+export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:(i.soft?SOFT:0)|((i.foe??-1)+1&7)<<22);
 export const NEUTRAL = pack({});
 // What a player is taken to do before any of their buttons are known: stand still. The map must stay as it is, or the fight would jump to another one and back.
 export const unknown = idle => pack({ map:unpack(idle).map });
-const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MAP_IDS.length-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT) });
+const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MAP_IDS.length-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT), foe:n&BTN.loose?-1:(n>>22&7)-1 });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.
 export const thought = n => { const { attack, block, dash, roll, jump, sprint, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, sprint, forward, side, soft }; };
 // What to assume about a player whose next input has not arrived: they keep doing the same.
@@ -110,16 +111,21 @@ export class Sim {
   // opts: practice (weapon changes apply at once), endless (nobody loses health)
   constructor(opts={}) { this.opts = opts; this.events = []; this.s = null; this.begin([0,0],0); }
   begin(weapons, map) { this.s = { tick:0, now:0, freeze:0, phase:'count', t:0, winner:-1, last:-1, wins:[0,0], again:[false,false], map, f:weapons.map((w,i) => fighter(i,WEAPON_IDS[w%WEAPON_IDS.length],map)) }; }
-  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=this.none(); s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon], s.map)); this.emit('round',0); }
-  match(input) { this.s.wins=[0,0]; this.round(input); }
+  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=this.none(); s.f=this.lineup(input.map(i => i.weapon)); this.emit('round',0); }
+  lineup(weapons) { return [0,1].map(i => fighter(i,WEAPON_IDS[weapons[i]],this.s.map)); }
+  match(input) { this.s.wins=this.s.wins.map(() => 0); this.round(input); }
   emit(kind, by, data) { this.events.push({ kind, by, tick:this.s.tick, ...data }); }
 
-  // What the boss fight (boss.js) does differently.
+  // What the boss fight (boss.js) and fights between several players (brawl.js) do differently.
   get goal() { return RULES.wins; }
   full(f) { return RULES.posture; } // a full posture bar
   blow(f, move) { return ARMS[f.w].M[move]; } // the attack that lands
   wide(foe) { return THROW.body; }
   owner(i) { return i; } // whose buttons move fighter i, or -1
+  side(i) { return i; } // whose round wins fighter i fights for
+  look(i) { return i; } // which of the view's colours fighter i wears
+  facing(i) { return 1-i; } // the fighter i is up against
+  away(f, foe) { return this.toward(f,foe)+Math.PI; } // which way someone hit slides
   none() { return [false,false]; } // nobody wants to fight again yet
   agreed(again) { return again[0]&&again[1]; } // to fight again
   still(i) { return this.s.freeze>0; } // is fighter i held by the pause of a blow?
@@ -279,7 +285,7 @@ export class Sim {
       if (step>0&&!f.landed&&CHARGES.includes(f.move)&&M[f.move].near>1&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2) step=Math.min(step,Math.max(0,this.dist()-M[f.move].near-RULES.spearStop));
       this.push(f,f.face,step);
       if (f.extra) { const u=Math.max(0,Math.min(1,(f.t-.03)/(M[f.move].hit-(f.move==='critical'?.08:.06)))), e=f.extra*u*u*(3-2*u); this.push(f,f.face,e-f.extraWas); f.extraWas=e; } }
-    if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.toward(f,foe)+Math.PI,q); }
+    if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.away(f,foe),q); }
   }
   steers(f) { return f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
@@ -289,11 +295,16 @@ export class Sim {
     const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), c={ x:f.flyX+sn*along, z:f.flyZ+cs*along }, at=flight(f.w,f.flyFor); this.keep(c,THROW.inside);
     f.fallX=f.flyX+sn*at.along; f.fallZ=f.flyZ+cs*at.along; f.fallY=at.up; f.restX=c.x; f.restZ=c.z; f.restAt=this.s.now+THROW.fall; }
   fly(i) {
-    const s=this.s, f=s.f[i], foe=s.f[1-i]; if (f.flyFor<0||f.restAt>=0) return;
-    const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor).along; f.flyFor+=STEP; const now=flight(f.w,f.flyFor), dx=foe.x-f.flyX, dz=foe.z-f.flyZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn;
-    if (s.phase==='fight'&&foe.state!=='dead'&&!(this.executes(foe)&&foe.t<this.move(foe).guard)&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+this.wide(foe)) { const safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&height(foe)>=now.up+THROW.size;
-      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const how=this.resolve(i,'throw'); this.drops(f,along+THROW.rest[how]); return; } }
+    const f=this.s.f[i]; if (f.flyFor<0||f.restAt>=0) return;
+    const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor).along; f.flyFor+=STEP; const now=flight(f.w,f.flyFor); if (this.meets(i,was,now)) return;
     if (now.done||this.open(f.flyX+sn*now.along,f.flyZ+cs*now.along)<=0) { this.emit('miss',i,{ move:'throw', through:f.passed }); this.drops(f,now.along+(now.done?THROW.skid:0)); }
+  }
+  // Does fighter i's flying weapon strike the enemy on this stretch of its way? was: how far it had come; now: where it is.
+  meets(i, was, now) {
+    const s=this.s, f=s.f[i], foe=s.f[1-i], sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), dx=foe.x-f.flyX, dz=foe.z-f.flyZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn;
+    if (s.phase==='fight'&&foe.state!=='dead'&&!(this.executes(foe)&&foe.t<this.move(foe).guard)&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+this.wide(foe)) { const safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&height(foe)>=now.up+THROW.size;
+      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const how=this.resolve(i,'throw'); this.drops(f,along+THROW.rest[how]); return true; } }
+    return false;
   }
   // Only the owner can pick it up: by walking over it, or in passing with a roll.
   fetch(f) { if (f.armed||f.restAt<0||this.s.now<f.restAt||f.air>=0||this.locked(f)||Math.hypot(f.x-f.restX,f.z-f.restZ)>THROW.pick) return; const rolls=f.state==='roll'; if (!rolls&&f.state!=='free') return;
@@ -354,5 +365,5 @@ export class Sim {
     s.phase='end'; s.t=0; this.emit('ko',s.winner);
   }
 }
-export const roundNumber = s => s.wins[0]+s.wins[1]+((s.phase==='end'&&s.winner>=0)||s.phase==='over'?0:1);
+export const roundNumber = s => s.wins.reduce((a,w) => a+w,0)+((s.phase==='end'&&s.winner>=0)||s.phase==='over'?0:1);
 export const TIMES = REACT; // reaction clip lengths, for the view

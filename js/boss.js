@@ -110,6 +110,7 @@ export class BossSim extends Sim {
   // by 0 means the player in question. who: the player on the other side of a hit on him, so that two at once count as two.
   emit(kind, by, data) { if (this.all) { if (by===0) by=this.who; if (by!==1||kind==='hit'||kind==='break') data={ ...data, who:this.who }; } super.emit(kind,by,data); }
   owner(i) { return i===1?-1:i&&i-1; }
+  look(i) { return i===1?7:i&&i-1; } // his own place needs a figure too, which is never seen
   none() { return Array(Math.max(2,this.opts.players)).fill(false); }
   agreed(again) { return this.opts.pair?again.every((x,k) => x||this.s.f[seat(k)].gone):super.agreed(again); }
   still(i) { return this.opts.pair?i!==1&&this.s.f[i].pause>0:super.still(i); }

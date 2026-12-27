@@ -4,6 +4,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 
 - **Tutorial**: one short lesson for each move, against a dummy.
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
+- **Free-for-all and teams** for up to four players: the invite opens a waiting room, where the host picks the mode and everyone their team. Last one, or last team, standing wins the round.
 - **Fight the boss** alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
 - Keyboard and mouse, controller, or touch.
 - Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
@@ -20,12 +21,13 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 ## How online play works
 - Two browsers connect directly (WebRTC). The free public [PeerJS](https://peerjs.com) service introduces them, and its relay is the fallback when a network blocks direct links. It has no uptime guarantee. To use your own, pass its address to `new Peer` in `js/net.js`.
 - Players who connect directly can see each other's internet address.
-- Both browsers run the whole duel (`js/session.js`): your buttons act at once, the other player's are predicted, and late ones are replayed. The host's copy settles any difference. In the boss fight everyone is connected to the host, who passes the buttons on. This is for friends and does nothing against cheating.
+- Both browsers run the whole duel (`js/session.js`): your buttons act at once, the other player's are predicted, and late ones are replayed. The host's copy settles any difference. With more than two players everyone is connected to the host, who passes the buttons on. This is for friends and does nothing against cheating.
 
 ## Files
 | File | What it does |
 |---|---|
 | `js/sim.js` | Combat rules. No drawing, no network |
+| `js/brawl.js` | What changes with three or four players against each other |
 | `js/bot.js` | The AI opponent |
 | `js/session.js`, `js/net.js` | Online play |
 | `js/inspect.js`, `js/log.js` | The inspect mode, and the fight log. `read` and `replay` in `log.js` play a saved log again |

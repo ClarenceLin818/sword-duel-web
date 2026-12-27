@@ -52,7 +52,7 @@ export class Session {
   }
   advance() {
     const t=this.sim.s.tick, all=this.inputs.map((q,p) => { const x=this.input(p,t); this.used[p][t]=x; if (x===null&&q.length>=this.gone[p]) while (q.length<=t) q.push(null); return x; });
-    this.snaps.set(t,copyState(this.sim.s)); this.snaps.delete(t-KEEP); this.prev=this.snaps.get(t); if (this.sim.opts.boss) this.sim.tick(all); else this.sim.tick(all[0],all[1]);
+    this.snaps.set(t,copyState(this.sim.s)); this.snaps.delete(t-KEEP); this.prev=this.snaps.get(t); if (this.sim.opts.boss||this.sim.opts.brawl) this.sim.tick(all); else this.sim.tick(all[0],all[1]);
   }
   // Moves the fight on by dt seconds. read() gives this player's packed input and is asked once per tick.
   update(dt, read) {
@@ -79,11 +79,17 @@ export class Session {
   }
 }
 // The other browser's word is not trusted blindly: a broken state would crash the drawing.
-function valid(s, sim) { return sim.opts.boss?validBoss(s,sim):validDuel(s); }
-function validDuel(s, n=2) {
+function valid(s, sim) { return sim.opts.boss?validBoss(s,sim):sim.opts.brawl?validBrawl(s,sim):validDuel(s); }
+function validDuel(s, n=2, sides=2) {
   try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
-    return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===2 && s.wins.every(Number.isInteger) && s.again.length===n && s.f.length===n &&
+    return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===sides && s.wins.every(Number.isInteger) && s.again.length===n && s.f.length===n &&
       s.f.every(f => num(f) && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup'].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical'].includes(f.move):f.move==='') && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
+  } catch { return false; }
+}
+// The same for a fight between several: each checked like a duellist, and whom they are up against has to exist.
+function validBrawl(s, sim) {
+  try { const n=sim.sides.length, who=(x,least) => Number.isInteger(x)&&x>=least&&x<n;
+    return validDuel(s,n,sim.s.wins.length) && s.f.every((f,i) => Number.isFinite(f.pause) && Number.isInteger(f.struck) && typeof f.gone==='boolean' && who(f.foe,0) && f.foe!==i && who(f.mark,0) && f.mark!==i && who(f.prey,-1) && who(f.hitBy,-1));
   } catch { return false; }
 }
 // The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with his own states, moves and numbers.

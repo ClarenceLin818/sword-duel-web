@@ -8,14 +8,16 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
 
-const TEAMS=['Rooster','Heron','Heron','Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
+// What fighters can wear: one of the two figures, in its own colours or others. 0 to 3 are the players in the order they joined; 4 and 5 are more warm ones, 6 and 7 more cool ones, for the two sides of a team fight. sim.look(i) says which one fighter i wears.
+export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:'Heron', colour:'#1c9c98', glow:'#35d6cf' },
+  { team:'Rooster', colour:'#e8b923', glow:'#ffd84a', coat:{ main:'E8B923', deep:'8A5A12', mantle:'FFF0A8' } },{ team:'Heron', colour:'#7a4fc0', glow:'#b48cff', coat:{ main:'7A4FC0', deep:'43297A', mantle:'C9B0F2' } },
+  { team:'Rooster', colour:'#f08a2c', glow:'#ffb35c', coat:{ main:'F08A2C', deep:'8F4310', mantle:'FFD9A0' } },{ team:'Rooster', colour:'#e0559a', glow:'#ff8cc4', coat:{ main:'E0559A', deep:'7E2355', mantle:'FFC4DF' } },
+  { team:'Heron', colour:'#3a78d8', glow:'#74a8ff', coat:{ main:'3A78D8', deep:'1F3F80', mantle:'B5D2FF' } },{ team:'Heron', colour:'#58a846', glow:'#8fe07a', coat:{ main:'58A846', deep:'2C5E27', mantle:'C9EDB5' } }];
+const MOST=5, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
-// In a boss fight fighters 2, 3 and 4 are the friends. The last two wear their own colours over the same two costumes.
-export const COATS=[,,,{ main:'E8B923', deep:'8A5A12', mantle:'FFF0A8' },{ main:'7A4FC0', deep:'43297A', mantle:'C9B0F2' }];
-export const TEAM_COLOURS=['#d8412f','#1c9c98','#1c9c98','#e8b923','#7a4fc0']; // by fighter, for the bars on the screen
-const GLOWS=['#ff6a4d','#35d6cf','#35d6cf','#ffd84a','#b48cff'], PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
+const PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
 const SUDDEN=['hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
@@ -29,7 +31,7 @@ export class View {
     this.cam=new T.PerspectiveCamera(50,1,.1,900); this.camPos=new T.Vector3(); this.dir=0; this.look=new T.Vector3();
     faces.colorSpace=T.SRGBColorSpace; faces.magFilter=T.NearestFilter; faces.minFilter=T.LinearFilter; faces.generateMipmaps=false; this.faces=faces;
     this.ink=new T.MeshBasicMaterial({ color:'#2b2636', side:T.BackSide });
-    this.F=[0,1,2].map(i => this.fighter(TEAMS[i])); this.F[2].root.visible=false; // more of them once they are needed
+    this.worn=[]; this.F=[this.wear(0),this.wear(1)]; // more of them once they are needed
     this.effects(); this.quality('High');
   }
   // ---------- set up ----------
@@ -45,7 +47,9 @@ export class View {
     for (let i=0;i<n;i++) { v.copy(sum.get(key(i))).normalize(); O[i*3]+=v.x*fat; O[i*3+1]+=v.y*fat; O[i*3+2]+=v.z*fat; }
     const h=new T.BufferGeometry(); h.setAttribute('position',new T.BufferAttribute(O,3)); const q=new T.Group(); q.add(m,new T.Mesh(h,this.ink)); return q;
   }
-  fighter(team, coat) {
+  // The figure for one look. Each is made once and worn by one fighter at a time.
+  wear(look) { return this.worn[look]??=this.fighter(LOOKS[look]); }
+  fighter({ team, coat }) {
     const { fighters:D, weapons:W }=this.data, hit={ value:0 }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat }, pal=W.swatches.map(s => new T.Color('#'+colours[s]));
     const paint=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), face=this.toon({ map:tex },hit);
     const root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
@@ -56,25 +60,25 @@ export class View {
     const hand=new T.Group(), loose=new T.Group(), out={}; loose.visible=false; this.S.add(loose); hand.matrixAutoUpdate=false; up.add(hand); const held={};
     for (const id of WEAPON_IDS) { const w=W.weapons[id]; held[id]=this.mesh(w.f.flatMap(i => [w.v[i*3],w.v[i*3+1],w.v[i*3+2]]),w.c.map(c => pal[c]),null,steel,1); hand.add(held[id]);
       const o=out[id]=held[id].clone(); o.scale.setScalar(.01); o.position.y=-PIVOT[ARMS[id].type]; loose.add(o); }
-    return { root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, warn, struck:false, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
+    return { team, root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, warn, struck:false, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   effects() {
     const S=this.S, star=new T.OctahedronGeometry(.05,0), UP=new T.Vector3(0,1,0);
     for (let k=0;k<3;k++) { const g=new T.Group(), m=new T.MeshBasicMaterial(); g.visible=false; S.add(g);
       for (let i=0;i<14;i++) { const q=new T.Mesh(star,m), a=i*2.4, y=1-2*(i+.5)/14, h=Math.sqrt(1-y*y); q.userData.v=new T.Vector3(h*Math.cos(a),y,h*Math.sin(a)); q.quaternion.setFromUnitVectors(UP,q.userData.v); g.add(q); }
       this.sparks.push({ g, m, t:1 }); }
-    this.glint=TEAMS.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
-    this.trails=TEAMS.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(8*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
+    const each=[...Array(MOST).keys()]; this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
+    this.trails=each.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(8*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
     const N=64, dot=new Uint8Array(N*N*4); for (let i=0;i<N*N;i++) { const r=Math.hypot(i%N-31.5,(i/N|0)-31.5)/31.5; dot.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4); } const soft=new T.DataTexture(dot,N,N); soft.magFilter=soft.minFilter=T.LinearFilter; soft.needsUpdate=true;
     const pad=new T.BufferGeometry(); pad.setAttribute('position',new T.Float32BufferAttribute([-1.2,0,1.2,1.2,0,1.2,1.2,0,-1.2,-1.2,0,1.2,1.2,0,-1.2,-1.2,0,-1.2],3)); pad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
-    this.glow=TEAMS.map((_,i) => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ color:GLOWS[i], map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
+    this.glow=each.map(() => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
   }
   // Rings on the floor for the inspect mode: body size, and how far the current attack reaches.
   marks(sim, at) {
     if (!this.inspect) { if (this.rings) for (const r of this.rings.flat()) r.visible=false; return; }
     const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.sin(k*Math.PI/32)*r,0,Math.cos(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
-    this.rings??=TEAMS.map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
+    this.rings??=[...Array(MOST)].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
     sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=!f.giant&&f.state==='attack'&&f.move!=='throw'&&f.move!=='critical'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
       for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } if (f.gone) return; body.visible=true; const arc=(r,lo,hi) => { r.rotation.y=f.face+lo; r.geometry.setDrawRange(0,Math.round((hi-lo)*32/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
@@ -91,8 +95,8 @@ export class View {
   bump(size, dip=0) { if (this.calm.matches) return; this.shake=Math.max(this.shake,size*this.shakeSize); if (dip) this.dips=[...(this.dips||[]).filter(d => d.t<.6),{ t:0, by:dip*this.shakeSize }]; }
   // Dust where fighter i's weapon meets the floor: chunks thrown outwards, and a flat ring.
   puff(i, w) {
-    const D=IMPACT.dust, floor=new T.Color(Object.values(this.data.maps[this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
-    this.dust??=TEAMS.map(() => { const g=new T.Group(), rock=this.toon({ color:'#fff' }), P=[]; for (let k=0;k<20;k++) { const p=(n,r) => [Math.sin(n*Math.PI/10)*r,0,Math.cos(n*Math.PI/10)*r]; P.push(...p(k,.8),...p(k,1),...p(k+1,1),...p(k,.8),...p(k+1,1),...p(k+1,.8)); }
+    if (!this.F[i]) return; const D=IMPACT.dust, floor=new T.Color(Object.values(this.data.maps[this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
+    this.dust??=[...Array(MOST)].map(() => { const g=new T.Group(), rock=this.toon({ color:'#fff' }), P=[]; for (let k=0;k<20;k++) { const p=(n,r) => [Math.sin(n*Math.PI/10)*r,0,Math.cos(n*Math.PI/10)*r]; P.push(...p(k,.8),...p(k,1),...p(k+1,1),...p(k,.8),...p(k+1,1),...p(k+1,.8)); }
       for (let n=0;n<D.chunks;n++) { const f=(n*.618)%1, m=new T.Mesh(new T.OctahedronGeometry(1,0),rock); m.castShadow=true; m.userData={ a:n*2*Math.PI/D.chunks+f*.4, out:lerp(...D.out,f), size:lerp(...D.size,(n*.382)%1), up:D.up*(.6+.4*((n*.75)%1)) }; g.add(m); }
       const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3)); const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false; this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
     const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld); d.g.position.set(tip.x,0,tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor); d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
@@ -105,14 +109,14 @@ export class View {
     const q=Math.min(1,d.t/D.ringLife); d.ring.scale.setScalar(lerp(...D.ring,1-(1-q)**2)); d.ring.material.opacity=.8*(1-q);
   }
   // the other player's late input moved a fighter: slide there instead of jumping
-  nudge(i, dx, dz) { const e=this.F[i].err; if (Math.hypot(dx,dz)<1.5) e.x+=dx, e.z+=dz; if (e.length()>1.5) e.set(0,0,0); }
+  nudge(i, dx, dz) { const e=this.F[i]?.err; if (!e) return; if (Math.hypot(dx,dz)<1.5) e.x+=dx, e.z+=dz; if (e.length()>1.5) e.set(0,0,0); }
 
   // ---------- which pose ----------
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
-    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:i, won=s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team;
+    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team;
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
@@ -124,7 +128,7 @@ export class View {
       else if (f.state==='hit') { q=clip(f.from,t); id=f.from; }
       else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
-      else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[TEAMS[i].toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
+      else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (f.clip.startsWith('jolt')&&f.clipT<RULES.jolt&&guard) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
@@ -145,11 +149,11 @@ export class View {
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
-    while (this.F.length<s.f.length) this.F.push(this.fighter(TEAMS[this.F.length],COATS[this.F.length]));
+    s.f.forEach((_,i) => { const look=sim.look(i), v=this.wear(look); if (this.F[i]===v) return; this.F[i]=v; this.glow[i].material.color.set(LOOKS[look].glow); }); this.F.length=s.f.length; for (const v of this.worn) if (v&&!this.F.includes(v)) v.root.visible=v.loose.visible=false;
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
     const [up,since]=erupted(s.f[1],late(1)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[1].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
-    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant; for (let i=0;i<this.F.length;i++) if (i!==1&&!(this.F[i].root.visible=!!s.f[i]&&!s.f[i].gone)) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
+    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant; for (let i=0;i<MOST;i++) if ((i!==1||!giant)&&!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone) return; const extra=late(i); if (f.giant) return this.big(sim,f,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
@@ -166,7 +170,7 @@ export class View {
   }
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
   big(sim, f, at, dt, extra) { const v=this.F[1]; this.giant.draw(sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,0,at.z); v.head.copy(this.giant.head); this.unseen(1); }
-  unseen(i) { this.F[i].loose.visible=this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
+  unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
   remember(v, dashing) {
@@ -226,7 +230,7 @@ export class View {
   camera(sim, at, me, dt) {
     const s=sim.s, cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
     if (me<0) { const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
-    const A=this.aim, a=at[me], b=at[s.f[1].giant?1:1-me], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
+    const A=this.aim, a=at[me], b=at[s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
     const big=s.f[1].giant, near=(1-clamp((d-(big?1:1.8))/3,0,1))*this.hold*(big?.4:1), set=(big?-2:-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=(tall?5.4:4)*(big?2.1:1), arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);

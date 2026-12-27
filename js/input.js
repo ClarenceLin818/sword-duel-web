@@ -1,7 +1,7 @@
 // Reads keyboard, mouse, controller and touch as one set of game buttons. Buttons are known by the names the menu shows.
 export const PAD=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press'], MOUSE=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
 export const nice=e => e.code.startsWith('Key')?e.code.slice(3):e.code.startsWith('Digit')?e.code.slice(5):{ Space:'Space', ShiftLeft:'Left Shift', ShiftRight:'Right Shift', ControlLeft:'Left Ctrl', AltLeft:'Left Alt', AltRight:'Right Alt', Tab:'Tab', ArrowUp:'Up arrow', ArrowDown:'Down arrow', ArrowLeft:'Left arrow', ArrowRight:'Right arrow' }[e.code]||e.key;
-export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['V','B'], Roll:['Left Shift','X'], Jump:['Space','A'], Lock:['Middle mouse','Right stick press'] };
+export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['V','B'], Roll:['Left Shift','X'], Jump:['Space','A'], Lock:['Middle mouse','Right stick press'], Switch:['Tab',''] }; // the right stick switches targets by a flick
 const ALSO={ J:'Attack', K:'Block', E:'Dash', Q:'Roll', 'Up arrow':'Forward', 'Down arrow':'Back', 'Left arrow':'Left', 'Right arrow':'Right' }; // spare keys, unless rebound to something else
 const STEER=['Forward','Back','Left','Right'], TWICE=250; // a second press or flick within this many milliseconds of the first starts a sprint
 // A stick starts a sprint when it is flicked to its edge twice the same way, and keeps it until it comes back to the middle.
@@ -12,7 +12,7 @@ class Flick {
 }
 export const LEVEL=-14*Math.PI/180; // the camera's usual tilt
 export class Input {
-  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.toss=null; this.rest(); }
+  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.toss=null; this.foe=-1; this.hops=0; this.edge=false; this.rest(); }
   rest() { this.last=null; this.toss=null; this.dart=''; this.anew=false; this.darting=false; this.pads.on=this.thumb.on=false; }
   // The names on the keyboard for an action: the player's own key, and the spare ones not bound to something else.
   names(a) { const K=this.keys(), used=new Set(Object.values(K).map(k => k[0])); return [K[a][0],...Object.keys(ALSO).filter(n => ALSO[n]===a&&!used.has(n))]; }
@@ -23,12 +23,14 @@ export class Input {
   // The touch screen's Throw button: holds block until ready() says that attack would throw, then presses attack. Gives up after 1.5 s.
   throw(ready) { this.toss??={ ready, for:0, go:0 }; }
   release(name) { this.down.delete(name); if (this.dart===name) this.dart=''; }
-  clear() { this.rest(); this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
+  clear() { this.rest(); this.hops=0; this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
   pad() { try { return [...navigator.getGamepads()].find(g => g&&g.connected); } catch { return null; } }
   // Turns the free camera, in radians: right and up are positive.
   look(right, up) { if (this.locked) return; this.yaw=(this.yaw-right)%(2*Math.PI); this.pitch=Math.max(-1.1,Math.min(.5,this.pitch+up)); }
+  // Switching to another target while locked on, one to the right or, below 0, to the left. The wheel and a flick of the right stick come through here, a swipe on a touch screen too.
+  hop(d) { if (this.locked) this.hops+=Math.sign(d); }
   // The right stick, dt seconds of it. Gentle near the middle.
-  turn(dt, speed, tilt=1) { const a=this.pad()?.axes; if (!a||a.length<4) return; const f=v => Math.abs(v)<.15?0:Math.sign(v)*((Math.abs(v)-.15)/.85)**1.6; this.look(f(a[2])*3.4*speed*dt,-f(a[3])*2.2*speed*dt*tilt); }
+  turn(dt, speed, tilt=1) { const a=this.pad()?.axes; if (!a||a.length<4) return; const far=Math.abs(a[2]); if (far>.7&&!this.edge) { this.edge=true; this.hop(a[2]); } else if (far<.3) this.edge=false; const f=v => Math.abs(v)<.15?0:Math.sign(v)*((Math.abs(v)-.15)/.85)**1.6; this.look(f(a[2])*3.4*speed*dt,-f(a[3])*2.2*speed*dt*tilt); }
   // What to send while the menu is open: nothing pressed, still looking the same way.
   still() { return { loose:!this.locked, yaw:this.yaw }; }
   // Called once per tick. A press shorter than a tick still counts for one.
@@ -40,7 +42,7 @@ export class Input {
     if (push&&!this.pushed&&Math.hypot(x,y)>=.3) { this.pads.on=true; this.anew=true; } this.pushed=push;
     // A new double tap has to be seen as a new press, so if the last one never seemed to end there is one tick without it.
     o.sprint=!!(this.dart||this.pads.on||this.thumb.on)&&!(this.anew&&this.darting); this.darting=o.sprint; this.anew=false;
-    const lock=on('Lock'); if (lock&&!this.wasLock) { this.locked=!this.locked; this.used=true; } this.wasLock=lock; Object.assign(o,this.still());
+    const lock=on('Lock'); if (lock&&!this.wasLock) { this.locked=!this.locked; this.used=true; } this.wasLock=lock; const next=on('Switch'); if (next&&!this.wasNext) this.hop(1); this.wasNext=next; Object.assign(o,this.still());
     const T=this.toss; if (T) { if (o.attack||o.dash||o.roll||o.jump||++T.for>90||T.go>3) this.toss=null; else { o.block=true; if (T.go||T.ready()) o.attack=++T.go>0; } }
     this.tapped.clear(); return o;
   }
