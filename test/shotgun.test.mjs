@@ -6,7 +6,7 @@ import { MOBS, CHEST, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/is
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const N=ISLAND.gun, SERG=10, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13);
 const put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), hits=g => kinds(g,'hit').filter(e => e.move==='shotgun').map(e => e.by).sort((a,b) => a-b);
-const game=(w=0) => { const g=new IslandSim({ seed:4 }); g.begin([w]); g.s.gun=true; return g; }, beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
+const game=(w=0) => { const g=new IslandSim({ seed:4 }); g.begin([w]); g.p.gun=true; return g; }, beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
 const go=(yaw, o={}) => pack({ loose:true, yaw, ...o }), pull=(yaw, o) => go(yaw,{ map:1, ...o }), run=(g, n, press=() => go(0)) => { for (let i=0;i<n;i++) g.tick([press(i)]); return g; };
 // The player alone on the flat ground by the first campfire, looking along z, with the mobs in list put at [angle, distance] and standing still.
 const range=(list, w) => { const g=game(w), p=g.p; beat(g,...all.filter(i => !list.some(l => l[0]===i))); put(p,57,34); p.face=0; for (const [i,a,d] of list) { const m=g.s.f[i]; put(m,57+Math.sin(a)*d,34+Math.cos(a)*d); m.home=[m.x,m.z]; m.face=m.eyes=a; } return g; }; // they look away from the player
@@ -14,9 +14,9 @@ const shoot=(g, o) => { run(g,1,() => pull(0,o)); run(g,Math.ceil(N.at*60)+1,() 
 
 test('shotgun: the chest stands behind the Scoutmaster in his cave, where the player can walk up to it', () => {
   const [x,z]=at(...CHEST.at), m=MOBS[MASTER-1], [mx,mz]=at(...m.at), [fx,fz]=at(...m.face); assert.equal(m.kind,'scoutmaster'); assert.ok((x-mx)*(fx-mx)+(z-mz)*(fz-mz)<0); assert.ok(Math.hypot(x-mx,z-mz)<6); assert.equal(ground(x,z),CAVE.floor); assert.ok(!open(x,z)); assert.ok(!rock(x,CAVE.floor+1.5,z));
-  const g=game(); g.s.gun=false; beat(g,...all); put(g.p,mx,mz); run(g,60*3,() => go(Math.atan2(x-g.p.x,z-g.p.z),{ forward:1 })); assert.equal(kinds(g,'open').length,1); assert.equal(kinds(g,'found').length,1); assert.ok(g.s.gun); });
+  const g=game(); g.p.gun=false; beat(g,...all); put(g.p,mx,mz); run(g,60*3,() => go(Math.atan2(x-g.p.x,z-g.p.z),{ forward:1 })); assert.equal(kinds(g,'open').length,1); assert.equal(kinds(g,'found').length,1); assert.ok(g.p.gun); });
 test('shotgun: without it the button does nothing, and nobody else can open the chest', () => {
-  const g=game(); g.s.gun=false; shoot(g); run(g,60*5); assert.ok(!g.s.gun); assert.equal(g.s.chest,-1); for (const k of ['raise','blast','click']) assert.equal(kinds(g,k).length,0); });
+  const g=game(); g.p.gun=false; shoot(g); run(g,60*5); assert.ok(!g.p.gun); assert.equal(g.s.chest,-1); for (const k of ['raise','blast','click']) assert.equal(kinds(g,k).length,0); });
 test('shotgun: one shot kills the Scout Sergeant, also when he blocks, with every weapon in the other hand', () => {
   assert.ok(N.damage>=SERGEANT.health); for (const w of [0,1,2]) for (const d of [1,3,6.5]) { const g=range([[SERG,0,d]],w), m=g.s.f[SERG]; m.eyes=m.face=Math.PI; g.wake(SERG-1); const B=g.B[SERG-1]; B.step=() => ({ block:true }); run(g,20); assert.ok(g.judge(SERG).guarding(m)); shoot(g); assert.equal(m.state,'dead',`${d} m`); } });
 test('shotgun: it hits everyone in the cone and nobody outside it', () => {
@@ -33,11 +33,11 @@ test('shotgun: it goes off in the middle of a combo, out of a block and without 
   const u=range([]); u.p.armed=false; shoot(u); assert.equal(kinds(u,'blast').length,1);
   const j=range([]); run(j,12,i => go(0,{ jump:!i })); assert.ok(j.p.air>=0); run(j,1,() => pull(0)); run(j,10); assert.equal(kinds(j,'raise').length,0); });
 test('shotgun: a hit before the shot stops it and leaves it loaded, and afterwards an attack follows at once', () => {
-  const g=range([]); run(g,1,() => pull(0)); run(g,3); g.set(g.p,'hit',{ from:'hitL', hitFor:.3 }); run(g,40); assert.equal(kinds(g,'blast').length,0); assert.ok(g.s.ready<=g.s.now); shoot(g); assert.equal(kinds(g,'blast').length,1);
+  const g=range([]); run(g,1,() => pull(0)); run(g,3); g.set(g.p,'hit',{ from:'hitL', hitFor:.3 }); run(g,40); assert.equal(kinds(g,'blast').length,0); assert.ok(g.p.ready<=g.s.now); shoot(g); assert.equal(kinds(g,'blast').length,1);
   const h=range([]); run(h,40,i => go(0,{ map:+!i, attack:i>8 })); const swing=kinds(h,'swing')[0]; assert.ok(swing); assert.ok(swing.tick/60<N.free+.06); });
 test('shotgun: it turns to the enemy near the aim, or goes where the camera looks', () => { const g=range([[1,.2,5]]); shoot(g); assert.ok(Math.abs(g.p.face-.2)<.02); const h=range([[1,2.5,5]]); run(h,1,() => pull(-2)); run(h,11,() => go(-2)); assert.ok(Math.abs(Math.cos(h.p.face+2)-1)<.001); assert.deepEqual(hits(h),[]); });
 test('shotgun: whoever survives a shot comes for the player, and the others who don’t see it do not', () => { const g=range([[MASTER,0,5],[1,Math.PI/2,6]]); shoot(g); assert.deepEqual(hits(g),[MASTER]); assert.ok(g.after(MASTER)); assert.ok(!g.after(1)); assert.equal(g.s.f[MASTER].health,g.s.f[MASTER].most-N.damage); });
 test('shotgun: it stays the player’s after falling, loaded again, and works on Big Toast; a new game starts without it', () => {
-  const g=game(); g.s.chest=9; shoot(g); g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); const [x,z]=at(...SPAWN.at); assert.ok(Math.hypot(g.p.x-x,g.p.z-z)<1); assert.ok(g.s.gun); assert.ok(g.s.ready<=g.s.now); assert.equal(g.s.chest>=9,true);
-  beat(g,...all); g.s.top=true; put(g.p,SHOT.to[0],SHOT.to[2]); g.wake(MASTER); g.p.foe=14; const b=g.s.f[14], a=g.toward(g.p,b); put(g.p,b.x-Math.sin(a)*4,b.z-Math.cos(a)*4); run(g,1,() => pack({ foe:14, map:1 })); run(g,11,() => pack({ foe:14 })); assert.equal(b.health,b.most-N.damage);
-  g.match([{ weapon:0 }]); assert.ok(!g.s.gun); assert.equal(g.s.chest,-1); });
+  const g=game(); g.s.chest=9; shoot(g); g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); const [x,z]=at(...SPAWN.at); assert.ok(Math.hypot(g.p.x-x,g.p.z-z)<1); assert.ok(g.p.gun); assert.ok(g.p.ready<=g.s.now); assert.equal(g.s.chest>=9,true);
+  beat(g,...all); g.p.top=true; put(g.p,SHOT.to[0],SHOT.to[2]); g.wake(MASTER); g.p.foe=14; const b=g.s.f[14], a=g.toward(g.p,b); put(g.p,b.x-Math.sin(a)*4,b.z-Math.cos(a)*4); run(g,1,() => pack({ foe:14, map:1 })); run(g,11,() => pack({ foe:14 })); assert.equal(b.health,b.most-N.damage);
+  g.match([{ weapon:0 }]); assert.ok(!g.p.gun); assert.equal(g.s.chest,-1); });

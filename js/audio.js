@@ -1,5 +1,5 @@
 // The sounds made for the Unreal version, played with the same pitches and volumes.
-let ctx, out={}, bank={}; export const volume={ master:.8, fx:.9 };
+let ctx, out={}, bank={}; export const volume={ master:.8, fx:.9, near:1 }; // near: less than 1 while something far away is played
 const TAKES={ block:3, bounce:1, break:1, caught:1, charged:1, chest:1, critical:1, count:1, crack:1, drink:1, dry:1, erupt:1, fall:1, gather:1, go:1, heal:1, hit:3, light:1, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, reload:1, roar:1, roundlost:1, roundwon:1, scream:1, shotgun:2, slam:2, skymark:1, skystrike:1, smash:2, step:4, swing:3, whirr:1, woodblock:3, woodhit:3, woodparry:3 }; // how many versions of each sound there are
 const load=async file => { const r=await fetch(new URL('../sounds/'+file,import.meta.url)); if (!r.ok) throw Error(file); return ctx.decodeAudioData(await r.arrayBuffer()); };
 export function wake() { // browsers only allow sound after a click or key press
@@ -11,7 +11,7 @@ export function level() { if (!ctx) return; out.fx.gain.value=volume.master*volu
 // pitch 1 is as recorded. Every play is up to 5% higher or lower, unless exact is set.
 export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
-  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud; s.connect(g).connect(out.fx); s.start(); return g; }
+  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud*volume.near; s.connect(g).connect(out.fx); s.start(); return g; }
 // ---------- the crowd in the two small arenas and the orc pit, the sea and fires round the island, and the bells of the kingdom ----------
 // Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. VOICE: whose cheers an arena uses, if not the birds'. mood runs from 0 to 1 and makes the murmur louder; the menu halves it.
 const CROWDS={ birdcage:20, roost:18, orcpit:18 }, VOICE={ orcpit:'orc' }, AMBIENT={ emberisle:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, asked={};

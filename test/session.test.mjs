@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Sim, loadWeapons, pack, MAP_IDS } from '../js/sim.js'; import { Session } from '../js/session.js';
+import { Sim, NEUTRAL, loadWeapons, pack, MAP_IDS } from '../js/sim.js'; import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 // Two copies of the duel joined by a pretend network with delay, jitter and shuffled delivery.
 function play({ ping, jitter, seconds, late=0, breakAt }) {
@@ -26,3 +26,7 @@ test('no map jumps to another one before the first buttons arrive',()=>{ for (le
   const P=[0,1].map(me=>{ const s=new Sim(); s.begin([0,2],map); return new Session(s,me,2,pack({ weapon:me?2:0, map }),m=>wire.push([now+110,1-me,JSON.stringify(m)]),()=>now); });
   for (let f=0;f<90;f++) { now+=1000/60; while (wire.length&&wire[0][0]<=now) { const [,to,m]=wire.shift(); P[to].receive(JSON.parse(m)); } P.forEach((p,me)=>seen.push(...p.update(1/60,()=>pack({ weapon:me?2:0, map })))); }
   assert.deepEqual(seen.filter(e=>e.kind==='map'),[],MAP_IDS[map]); assert.deepEqual(P.map(p=>p.sim.s.map),[map,map]); assert.ok(P[1].known>60); } });
+test('session: a player is only given up after real silence, not while they first draw the map or while this computer itself stands still', () => {
+  let now=0; const S=new Session(new Sim(),0,2,NEUTRAL,() => {},() => now,2,1), hear=() => S.receive({ t:'i', n:1, q:[], a:[0,0] },1), pass=(ms, step=16) => { for (let t=0;t<ms;t+=step) { now+=step; S.update(0,() => 0); } };
+  pass(20000); assert.ok(!S.lost(1)); pass(6000); assert.ok(S.lost(1));
+  hear(); assert.ok(!S.lost(1)); pass(8000); assert.ok(!S.lost(1)); now+=8000; S.update(0,() => 0); assert.ok(!S.lost(1)); pass(1500); assert.ok(S.lost(1)); });
