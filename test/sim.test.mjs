@@ -114,3 +114,6 @@ test('aiming feels as it was measured in Unreal, to within a dozen degrees', () 
 test('an attack turns to an enemy near the aim and nowhere else, and a throw never does', () => {
   const faces=(deg,gap,o)=>{ const d=ready(gap), yaw=Math.PI/2+deg*Math.PI/180; run(d,o?45:20,i=>look(yaw,o?o(i):i<4?{attack:1}:{})); return Math.round((d.s.f[0].face-Math.PI/2)*180/Math.PI); };
   assert.equal(faces(14,6),0); assert.equal(faces(17,6),17); assert.equal(faces(17,1.6),0,'within half a metre of the line'); assert.equal(faces(25,1.6),25); assert.equal(faces(10,5,i=>i<40?{block:1,attack:i>=25&&i<28}:{}),10); });
+test('the edge of every floor stops a charged leap', () => {
+  for (const map of [0,1,2,3]) for (const w of WEAPON_IDS) { const d=new Sim(), n=pack({map}); d.begin([0,0],map); d.s.phase='fight'; const [f,q]=d.s.f; let z=0; while (d.open(0,z)>1) z+=.05; Object.assign(f,{ w, x:0, z, face:0, state:'attack', move:'thrust', t:.35, loose:true }); q.x=0; q.z=z-4;
+    for (let i=0;i<120;i++) { d.tick(n,n); assert.ok(d.open(f.x,f.z)>-1e-6,w+' on map '+map); } assert.ok(d.open(f.x,f.z)<.01); } });
