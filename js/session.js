@@ -2,6 +2,7 @@
 // your own buttons act at once (after a delay of a few hundredths of a second), the other player is assumed to keep doing
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // No network code here: send(message) goes out, receive(message) comes in.
+import { BOSS_MOVES } from './boss-moves.js';
 import { TICK, NEUTRAL, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, FLOORS, STRUCK, copyState } from './sim.js';
 const AHEAD=24, KEEP=240, SYNC=60;
 
@@ -65,5 +66,13 @@ function valid(s) {
   try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
     return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===2 && s.wins.every(Number.isInteger) && s.again.length===2 && s.f.length===2 &&
       s.f.every(f => num(f) && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup'].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical'].includes(f.move):f.move==='') && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
+  } catch { return false; }
+}
+// The same for the boss fight: two players, who are checked like duellists, and between them the boss with his own states, moves and numbers.
+function validPair(s) {
+  try { const [a,b,c]=s.f, num=(f,keys) => keys.every(k => Number.isFinite(f[k])), team=[a,c];
+    return s.f.length===3 && valid({ ...s, f:team }) && team.every(p => num(p,['pause','took','dealt']) && p.took<4 && typeof p.gone==='boolean') &&
+      b.giant===true && b.w==='sticks' && Object.values(b).every(v => typeof v!=='number'||Number.isFinite(v)) && num(b,['x','z','vx','vz','face','health','posture','most','brim','t','clipT','flash','begun','still','slide','lockUntil','guardLock','lockFor','calmAt','run','seed','hitN','wait','goWas','far','spinAt','leapAt']) && b.most>0 && b.brim>0 && [0,2].includes(b.target) &&
+      ['free','attack','hit','recoil','stagger','dead','ignite'].includes(b.state) && (b.state==='attack'?!!BOSS_MOVES[b.move]:b.move==='') && typeof b.hot==='boolean' && typeof b.last==='string' && typeof b.moves==='string' && b.moves.split(',').every(k => !k||!!BOSS_MOVES[k]);
   } catch { return false; }
 }

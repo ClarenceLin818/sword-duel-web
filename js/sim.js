@@ -94,7 +94,7 @@ export const thought = n => { const { attack, block, dash, roll, jump, sprint, f
 // What to assume about a player whose next input has not arrived: they keep doing the same.
 export const held = n => n;
 
-const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
+export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, loose:false, aim:0, homing:false,
@@ -102,7 +102,7 @@ const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
   armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
-export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:[{...s.f[0]},{...s.f[1]}] });
+export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:s.f.map(f => ({...f})) });
 
 export class Sim {
   // opts: practice (weapon changes apply at once), endless (nobody loses health)
@@ -117,6 +117,10 @@ export class Sim {
   full(f) { return RULES.posture; } // a full posture bar
   blow(f, move) { return ARMS[f.w].M[move]; } // the attack that lands
   wide(foe) { return THROW.body; }
+  owner(i) { return i; } // whose buttons move fighter i, or -1
+  agreed(again) { return again[0]&&again[1]; } // to fight again
+  still(i) { return this.s.freeze>0; } // is fighter i held by the pause of a blow?
+  as(i, fn) { return fn(); } // asks something as fighter i, see boss.js
   kneelTill() { return CRITICAL.until; }
   riposte(f, foe) { return riposteStep(f.w,this.dist()+foe.slide); }
 
@@ -139,8 +143,8 @@ export class Sim {
     s.tick++;
     // The host's map choice. A change starts the duel again from round 1.
     if (!this.opts.boss && input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
-    if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (s.again[0]&&s.again[1]) { this.match(input); return; } }
-    if (this.opts.practice) s.f.forEach((f,i) => { const w=WEAPON_IDS[input[i].weapon]; if (this.opts.boss&&i) return; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; this.rearm(f); } });
+    if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (this.agreed(s.again)) { this.match(input); return; } }
+    if (this.opts.practice) s.f.forEach((f,i) => { const n=this.owner(i); if (n<0) return; const w=WEAPON_IDS[input[n].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; this.rearm(f); } });
     for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }

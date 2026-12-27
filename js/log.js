@@ -17,7 +17,7 @@ export function logOnline(s, start) {
 }
 // Plays a log again. each(sim, events) is called after every tick.
 export function replay(log, each) {
-  const S=log.start, sim=S.boss!=null?new BossSim({ seed:S.boss }):new Sim({ practice:S.practice }); sim.begin(S.weapons,S.map); let k=0;
+  const S=log.start, sim=S.boss!=null?new BossSim({ seed:S.boss, pair:!!S.pair }):new Sim({ practice:S.practice }); sim.begin(S.weapons,S.map); let k=0;
   for (let i=0;i<log.a.length;i++) { while (k<log.endless.length&&log.endless[k][0]<=i) sim.opts.endless=log.endless[k++][1];
     const said=log.t?[...log.t[i]]:null; sim.tick(log.a[i],log.b[i],said?() => thought(said.shift()):undefined); each(sim,sim.events.splice(0)); }
   return sim;
@@ -28,7 +28,7 @@ const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'
 export const attackName=k => NAMES[k];
 // One event in words, or '' for those not worth a line. who(i) names a fighter.
 export function describe(e, who) {
-  const D=who(e.by), A=who(1-e.by), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=e.timed?' Pressed in time for a parry, but this attack can’t be parried.':!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
+  const D=who(e.by), A=who(e.who==null?1-e.by:e.by===1?e.who:1), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=e.timed?' Pressed in time for a parry, but this attack can’t be parried.':!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
   switch (e.kind) {
     case 'hit': return `${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the jump attack goes on':''}.`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
@@ -45,11 +45,11 @@ export const unpairs=p => p.flatMap(([x,n]) => Array(n).fill(x));
 const r2=x => Math.round(x*100)/100;
 // The file: readable lines first, then positions ten times a second, then the buttons to play it again from.
 export function write(log, version) {
-  const fight=[], samples=[], who=i => i===log.you?'You':log.start.boss!=null?BOSS.name:log.mode==='practice'?'AI':'Friend'; let n=0;
-  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?`Fight. Rooster has the ${s.f[0].w}, Heron the ${s.f[1].w}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
+  const fight=[], samples=[], pair=!!log.start.pair, me=pair?2*log.you:log.you, who=i => i===me?'You':log.start.boss!=null&&i===1?BOSS.name:log.mode==='practice'?'AI':'Friend'; let n=0;
+  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?`Fight. Rooster has the ${s.f[0].w}, ${pair?`Heron the ${s.f[2].w}`:`Heron the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
     if (n++%6===0) samples.push([r2(n*TICK),round,s.phase,r2(sim.dist()),...s.f.flatMap(f => [f.state==='attack'?f.move:sim.guarding(f)?'guard':f.sprint&&f.state==='free'?'sprint':f.state,r2(f.t),f.health,r2(f.posture),r2(f.x),r2(f.z)])]); });
   const each=['doing','for seconds','health','posture','x','z'];
-  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:who(0)==='You'?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null?'marshmallow sticks':WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
-    samples:{ columns:['seconds','round','phase','apart',...each.map(x => 'Rooster '+x),...each.map(x => 'Heron '+x)], rows:samples }, replay:{ start:log.start, endless:log.endless, a:pairs(log.a), b:pairs(log.b), t:log.t&&pairs(log.t.map(x => x.join())) } });
+  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?'marshmallow sticks':WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
+    samples:{ columns:['seconds','round','phase','apart',...each.map(x => 'Rooster '+x),...each.map(x => (pair?BOSS.name:'Heron')+' '+x),...(pair?each.map(x => 'Heron '+x):[])], rows:samples }, replay:{ start:log.start, endless:log.endless, a:pairs(log.a), b:pairs(log.b), t:log.t&&pairs(log.t.map(x => x.join())) } });
 }
 export const read=text => { const o=JSON.parse(text), r=o.replay; return { mode:o.mode, start:r.start, endless:r.endless, a:unpairs(r.a), b:unpairs(r.b), t:r.t&&unpairs(r.t).map(x => x?x.split(',').map(Number):[]) }; };

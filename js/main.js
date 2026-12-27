@@ -70,7 +70,7 @@ async function start() {
   // The connection has ended. A duel is over then, but whoever is left against the boss fights on without the network.
   const alone=() => { if (G.mode!=='net') return; if (!G.boss) { G.left=true; return; }
     const start=G.start, session=G.session; // the fight log ends where the friend left
-    G.log={ tick() {}, done:() => logOnline(session,start) }; G.sim.leave(2-G.me); G.mode='ai'; G.session=null; G.again=false; acc=0; prev=copyState(G.sim.s); ui.toast(`${G.foeName||'Your friend'} has left.`+(G.sim.s.phase==='over'?'':' You fight on alone.')); if (ui.open) ui.draw(); };
+    G.log={ tick() {}, done:() => logOnline(session,start) }; G.sim.quit(2-G.me); G.mode='ai'; G.session=null; G.again=false; acc=0; prev=copyState(G.sim.s); ui.toast(`${G.foeName||'Your friend'} has left.`+(G.sim.s.phase==='over'?'':' You fight on alone.')); if (ui.open) ui.draw(); };
   let joined=null; const lost=text => { const was=G.joining; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(G.hostBoss?'pair':'friend'); else if (G.mode==='net') alone(); else ui.toast(text); };
 
   // ---------- what a moment in the duel sounds and looks like ----------
