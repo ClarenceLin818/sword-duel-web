@@ -14,6 +14,7 @@ const HEAVY = /^(thrust|charge|jumpAttack)/;
 const CHARGE = /^(thrust|charge)/;
 const OPEN = 1.7; // how much of its counter chance it strikes back after blocking a charged attack
 const PAST = .6; // how often it dashes through an attack instead of rolling past it, when it means to hit back
+const HOP = 20; // seconds it remembers that someone jumped over its slash
 const JAB = .6; // how much of its counter chance it strikes into the wind-up of a charged attack
 const PRESETS = {
   easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false, moving:0,   throws:0,   wary:0,   strike:.40, charge:0, learn:.10 },
@@ -34,7 +35,7 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set={}, rnd=Math.random) { this.set={ mode:'full', attackChoice:'any', hold:false, ...PRESETS.normal, ...set }; this.rnd=rnd; this.reset(); }
-  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.strikes=false; this.open=this.shut=-9; this.rolled=[]; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=[]; this.rolls=0; this.rushed=-9; this.dashes=[]; this.toss=null; this.chance=false; this.mercy=0; this.last=null; this.going={ vx:0, vz:0 }; }
+  reset() { this.seen=null; this.plan=null; this.string=null; this.blocks=0; this.readyAt=1+this.rnd()*.5; this.side=1; this.sideAt=0; this.logAt=0; this.thought='Watching'; this.out={}; this.guarded=false; this.reply=false; this.staggerAt=null; this.strikes=false; this.open=this.shut=-9; this.rolled=[]; this.hopped=-99; this.landing=null; this.lockedTill=-9; this.sure=-9; this.far=null; this.press=null; this.jumps=[]; this.rolls=0; this.rushed=-9; this.dashes=[]; this.toss=null; this.chance=false; this.mercy=0; this.last=null; this.going={ vx:0, vz:0 }; }
   between(a,b) { return a+(b-a)*this.rnd(); }
 
   step(duel, me) {
@@ -90,6 +91,8 @@ class Bot {
     if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.sure=e.broke||e.move==='throw'?-9:now+RIPOSTE.window-.05; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
     // Not against someone who attacks from the air: its own swing would run into that.
+    // They jump over its slash. An attack out of a dash comes too fast for that, so for a while it opens with one.
+    if (e.kind==='jump' && e.by===foe && s.mode==='full' && me.state==='attack' && me.move.startsWith('slash') && me.t<arm(me).M[me.move].hit) this.hopped=now;
     // Nobody can block between landing from a jump and JUMP.block, so a jump can be answered with a slash timed for the landing.
     if (e.kind==='jump' && e.by===foe && s.mode==='full' && !this.jumps.length && me.armed && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+JUMP.land+.05-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
     // The end of a roll can be blocked in time, so this only keeps up the pressure. Not against someone who attacks out of rolls.
@@ -283,6 +286,12 @@ class Bot {
       const lead=chase?this.chaseReach(me,foe,d)??0:null; if (chase&&next.thrust) { delete next.thrust; next.slashes=1; }
       // The thrust is slow, so it starts from beyond the reach of a slash, and up to 0.37 m inside its own full travel.
       if (next.thrust&&s.attackChoice==='any'&&d<arm(me).M.thrust.reach+.28&&!s.hold) { o.forward=-.4; if (now>(next.giveUp??=now+1)) this.next=null; return; }
+      // Someone who jumped over its slash gets the attack out of a dash, from as far away as that needs, unless it can't step back.
+      if (now-this.hopped<HOP&&s.attackChoice==='any'&&!s.hold&&s.dash>0&&!down&&!chase) {
+        const end=d-DASH.distance; next.thrust=false; next.slashes??=1; this.thought='Dashing in';
+        if (end>=1&&end<=M.slash1.reach) { if (duel.canMove(me,'dash')) { this.next=null; o.dash=true; o.forward=1; this.press={ from:'dash', at:now+.05 }; } return; }
+        if (end>1) { o.forward=1; return; }
+        if (this.room(duel,me,foe,Math.PI,1)&&now<(next.back??=now+2)) { o.forward=-1; return; } }
       // A spear steps back when crowded. Someone who keeps running after it is hit with the shaft instead.
       if (chase||M.slash1.near<=1||d>=M.slash1.near+.45) next.crowded=null; else if (now-(next.crowded??=now)<.6) { o.forward=-1; return; }
       if (d<=(lead??next.reach)) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
