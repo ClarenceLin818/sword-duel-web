@@ -53,7 +53,7 @@ class Bot {
   // Sprint to close a long gap, never to get away. It drops to a run just outside the range where the fight happens, or
   // follows further in when it is ready to attack someone who is running away from it.
   sprint(o, duel, me, foe, now) {
-    const s=this.set, d=duel.dist(), edge=arm(foe).M.slash1.reach+2.1;
+    const s=this.set, d=duel.dist(), brake=(SPRINT.forward**2-RULES.run**2)/(2*RULES.accel), edge=arm(foe).M.slash1.reach+1.6+brake; // so that it is down to a run where the fight happens
     if (s.mode!=='full'||!s.sprint||s.hold||o.attack||o.block||o.dash||o.roll||o.jump||o.forward<=0) { this.far=null; return; }
     const chase=now>=this.readyAt&&s.attackChoice==='any'&&(this.chaseReach(me,foe,d,SPRINT.forward)!=null||this.next?.run||(!!this.next?.moving&&d>arm(me).M.slash1.reach+1.2));
     if (d>edge+.5||(chase&&d>edge-1)) this.far??=now+s.reaction; else if (d<=edge&&!chase) this.far=null;
