@@ -37,8 +37,8 @@ export const MOBILE = { dash:DASH, roll:ROLL, jump:JUMP }, WAYS = Object.keys(HE
 const PATH = Object.fromEntries(['dash','roll'].map(k => [k,EXTRA[`axe_${k}Forward`].ch.go[2]])); // how far along it is, by time; the same for every weapon and direction
 // When a jump clears each attack, in seconds from the press to the hit (slash 1, 2, 3, charged), worked out by the animation
 // thread with the game's own body and blade shapes. Hits here go by distance, so the table stands in for height.
-export const JUMP_CLEARS = { quillblade:[[.34,.42],[.28,.46],null,[.26,.38]], broadwing:[[.23,.51],[.24,.48],[.24,.50],[.20,.50]], longbill:[[.26,.38],[.30,.36],[.22,.38],[.24,.40]] };
-export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.26,.46], broadwing:[.22,.52], longbill:[.26,.40] }, dashAttack:{ quillblade:[.26,.42], broadwing:[.24,.50], longbill:[.26,.42] }, rollAttack:{ quillblade:[.26,.46], broadwing:[.26,.46], longbill:[.32,.32] }, jumpAttack:{} };
+export const JUMP_CLEARS = { quillblade:[[.30,.45],[.25,.46],null,[.25,.39]], broadwing:[[.23,.51],[.24,.48],[.24,.50],[.20,.50]], longbill:[[.24,.40],[.27,.37],[.18,.41],[.24,.40]] };
+export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.22,.48], broadwing:[.22,.52], longbill:[.24,.42] }, dashAttack:{ quillblade:[.25,.43], broadwing:[.24,.50], longbill:[.23,.44] }, rollAttack:{ quillblade:[.25,.48], broadwing:[.26,.46], longbill:[.30,.36] }, jumpAttack:{} };
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
 // The weapon's red flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
