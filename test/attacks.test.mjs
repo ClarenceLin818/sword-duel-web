@@ -41,9 +41,9 @@ test('a dash attack cuts off the rest of the dash, and the wait counts from ther
 test('after these attacks nobody has to wait: a direction or block ends them as soon as they can block', () => {
   for (const mv of SPECIALS) for (const o of [{forward:1},{side:-1},{block:1}]) { const d=begin(mv,'quillblade',12), f=d.s.f[0], g=ARMS.quillblade.M[mv].guard; let t; for (let i=0;i<90&&t==null;i++) { d.tick(pack(o),NEUTRAL); if (f.state==='free') t=d.s.now-d.at; } near(t,g,.03,mv+Object.keys(o)); }
   const d=begin('dashAttack','quillblade',12); run(d,36); assert.equal(d.s.f[0].state,'attack'); });
-test('in a jump the press counts from 0.10 to 0.50 s', () => {
-  const at=n=>run(ready(14),75,i=>pack({jump:i<3,attack:i>=n&&i<n+2})); for (const n of [2,7,20,29]) assert.deepEqual(swings(at(n)),['jumpAttack'],'press '+n); for (const n of [33,40]) assert.deepEqual(swings(at(n)),[],'press '+n); assert.deepEqual(swings(at(52)),['slash1']);
-  for (const n of [2,20,25,29]) { const d=ready(1.7); let t; for (let i=0;i<70&&t==null;i++) { d.tick(pack({jump:i<3,attack:i>=n&&i<n+2}),NEUTRAL); if (find(d,'hit')) t=d.s.now-(d.t0??=0); } const s=find(d,'jump').tick; near((find(d,'hit').tick-s)*TICK,n<20?.58:n/60+.22,.04,'press '+n); } });
+test('in a jump the press counts from 0.10 to 0.40 s', () => {
+  const at=n=>run(ready(14),75,i=>pack({jump:i<3,attack:i>=n&&i<n+2})); for (const n of [2,7,15,23]) assert.deepEqual(swings(at(n)),['jumpAttack'],'press '+n); for (const n of [27,31]) assert.deepEqual(swings(at(n)),[],'press '+n); assert.deepEqual(swings(at(52)),['slash1']);
+  for (const n of [2,15,20,23]) { const d=ready(1.7); let t; for (let i=0;i<70&&t==null;i++) { d.tick(pack({jump:i<3,attack:i>=n&&i<n+2}),NEUTRAL); if (find(d,'hit')) t=d.s.now-(d.t0??=0); } const s=find(d,'jump').tick; near((find(d,'hit').tick-s)*TICK,n<21.6?.58:n/60+.22,.04,'press '+n); } });
 test('a jump attack keeps the speed of the take-off and lands', () => { const d=run(ready(16),85,i=>pack({...(i<40?GO:{}),jump:i>=30&&i<33,attack:i>=45&&i<48})), f=d.s.f[0]; assert.deepEqual(swings(d),['jumpAttack']); assert.ok(find(d,'land')); assert.ok(f.x>-8+2.5+4,'x '+f.x); run(d,20); assert.equal(f.air,-1); near(f.vx,0,.01); });
 test('the third attack can follow a roll attack, and nothing follows the others', () => {
   const m=mv=>swings(run(begin(mv,'quillblade',9),90,i=>pack({attack:i%4<2}))); assert.deepEqual(m('rollAttack').slice(0,2),['rollAttack','slash3']); for (const mv of ['sprintAttack','dashAttack']) assert.equal(m(mv)[1],'slash1'); });
@@ -52,7 +52,7 @@ test('all four can be blocked, for double posture, and all but the jump attack p
     const d=begin(mv,w,fair(w,mv)), f=d.s.f[0]; while (d.s.now-d.at<m.hit-.1) d.tick(NEUTRAL,NEUTRAL); run(d,10,NEUTRAL,pack({block:1})); const p=find(d,'parry',1); assert.ok(p,w+mv+' parry'); assert.equal(f.state,'recoil'); assert.equal(f.from,m.parry); near(f.lockFor,.80,.001); run(d,20); assert.equal(f.air,-1); assert.equal(f.state,'recoil'); } });
 test('a block stops the travel at once', () => { const d=begin('sprintAttack','quillblade',2.2); while (!find(d,'block')) d.tick(NEUTRAL,pack({block:1})); const x=d.s.f[0].x; run(d,40,NEUTRAL,pack({block:1})); near(d.s.f[0].x,x,1e-9); });
 test('someone hit in a plain jump comes down, and lands no blow', () => {
-  const d=ready(1.7); run(d,60,i=>pack({jump:i<3,attack:i>=8&&i<11})&~1,i=>pack({attack:i<4})); const h=find(d,'hit'); assert.equal(h.by,0); assert.equal(h.was,'jump'); assert.ok(!find(d,'hit',1)); run(d,60); assert.equal(d.s.f[0].state,'free'); assert.equal(d.s.f[0].air,-1); });
+  const d=ready(1.7); run(d,60,i=>pack({jump:i<3,attack:i>=8&&i<11})&~1,i=>pack({attack:i>=8&&i<12})); const h=find(d,'hit'); assert.equal(h.by,0); assert.equal(h.was,'jump'); assert.ok(!find(d,'hit',1)); run(d,60); assert.equal(d.s.f[0].state,'free'); assert.equal(d.s.f[0].air,-1); });
 test('jumping over them works in the listed times only', () => {
   for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const c=SPECIAL_CLEARS[mv][w], m=ARMS[w].M[mv], go=p=>{ const d=begin(mv,w,1.7); d.s.f[0].t=Math.max(0,m.hit-p-.2); d.s.f[0].rootWas=0; const f=d.s.f[0]; if (f.t<=0&&mv!=='jumpAttack') f.t=0;
       const foe=d.s.f[1]; foe.state='jump'; foe.t=p-(m.hit-f.t); foe.air=foe.t>=.1?foe.t-.1:-1; run(d,55); return !!find(d,'hit',1); };

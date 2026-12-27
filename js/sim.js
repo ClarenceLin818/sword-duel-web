@@ -2,7 +2,7 @@
 // copied, sent to the other player, and wound back and replayed when a late button press arrives.
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
-import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
+import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
 import { BLADES } from './blades.js';
 import { BOSS_UNPARRYABLE } from './boss-moves.js';
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL };
@@ -37,8 +37,8 @@ export const MOBILE = { dash:DASH, roll:ROLL, jump:JUMP }, WAYS = Object.keys(HE
 const PATH = Object.fromEntries(['dash','roll'].map(k => [k,EXTRA[`axe_${k}Forward`].ch.go[2]])); // how far along it is, by time; the same for every weapon and direction
 // When a jump clears each attack, in seconds from the press to the hit (slash 1, 2, 3, charged), worked out by the animation
 // thread with the game's own body and blade shapes. Hits here go by distance, so the table stands in for height.
-export const JUMP_CLEARS = { quillblade:[null,[.36,.56],null,[.34,.48]], broadwing:[[.34,.58],[.34,.56],[.30,.60],[.30,.62]], longbill:[[.34,.48],null,[.34,.54],[.32,.50]] };
-export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.32,.58], broadwing:[.32,.58], longbill:[.32,.50] }, dashAttack:{ quillblade:[.34,.52], broadwing:[.34,.58], longbill:[.34,.52] }, rollAttack:{ quillblade:[.40,.52], broadwing:[.40,.52] }, jumpAttack:{} };
+export const JUMP_CLEARS = { quillblade:[[.34,.42],[.28,.46],null,[.26,.38]], broadwing:[[.26,.48],[.28,.46],[.24,.50],[.20,.50]], longbill:[[.26,.38],[.30,.36],[.22,.38],[.24,.40]] };
+export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.26,.46], broadwing:[.26,.48], longbill:[.26,.40] }, dashAttack:{ quillblade:[.26,.42], broadwing:[.28,.46], longbill:[.26,.42] }, rollAttack:{ quillblade:[.26,.46], broadwing:[.30,.46], longbill:[.32,.32] }, jumpAttack:{} };
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
 // The weapon's red flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
@@ -50,8 +50,7 @@ export function warning(f, t) {
   if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=t-(f.move==='jumpAttack'?f.begun:ARMS[f.w].M[f.move].hit-before);
   return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); }
 // How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on.
-const rise = air => JUMP.launch*air-JUMP.gravity*air*air/2;
-export const height = (f, air=f.air) => { if (air<0) return 0; const u=f.dive<0?-1:air-f.dive; return Math.max(0,u<=0?rise(air):rise(f.dive)+(JUMP.launch-JUMP.gravity*f.dive)*u-f.pull*u*u/2); };
+export const height = (f, air=f.air) => { if (air<0) return 0; const u=f.dive<0?-1:air-f.dive; if (u<=0) return Math.max(0,jumpArc(air).h); const top=jumpArc(f.dive); return Math.max(0,top.h+top.v*u-f.pull*u*u/2); };
 
 export function loadWeapons(stats) {
   const { blockPosture, hitPosture, blockedHeavyLock, blockedJumpHold }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, heavyLock:blockedHeavyLock, jumpHold:blockedJumpHold });
@@ -236,7 +235,7 @@ export class Sim {
       if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
       if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
       else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&!this.locked(f)&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
-      if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { f.dive=f.air; f.pull=diveGravity(rise(f.air),JUMP.launch-JUMP.gravity*f.air); }
+      if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { const { h, v }=jumpArc(f.air); f.dive=f.air; f.pull=diveGravity(h,v); }
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
       const at=x => f.t>=x-1e-6&&f.t-STEP<x-1e-6; if (f.move==='jumpAttack'?at(IMPACT.jumpAttack.slam):f.move==='critical'&&f.w==='broadwing'&&at(m.hit+.06)) this.emit('slam',me,{ move:f.move }); if (f.move==='critical'&&at(m.free)) this.emit('pull',me); }
     else if (f.state==='recoil' && !this.locked(f)) this.set(f,'free');
@@ -312,7 +311,7 @@ export class Sim {
     if (f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6) { f.gap=Math.min(f.gap,d); if (d<=m.reach) f.slip=this.dodged(f,m)?foe.state:f.slip||'wide'; }
     else if (f.t>m.end) { this.emit('miss',i,{ move:f.move, dist:f.gap, reach:m.reach, through:f.slip }); f.gap=-1; } }
   dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
-    if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=rise(m.clears[1]-JUMP.leave+m.end-m.hit); // in a dive only while the feet are as high as the latest jump that clears it
+    if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit)); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
   resolve(i, move) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near, pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', timed=pressed<=window, parry=timed&&!UNPARRYABLE.includes(move); if (!far) f.landed=true;

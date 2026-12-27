@@ -282,7 +282,10 @@ const PIVOT = [0,.42,.12];
 const HEADINGS = { Forward:0, ForwardRight:45, Right:90, BackRight:135, Back:180, BackLeft:-135, Left:-90, ForwardLeft:-45 };
 const DASH = { total:.36, distance:2.4, from:.02, to:.30, act:.26, block:.22, safe:[.04,.20], blur:.05 }; // blur: the fighter is smeared over the path of the last .05 s
 const ROLL = { total:.70, distance:4.5, act:.58, block:.54, safe:[.05,.35] };
-const JUMP = { total:1.05, leave:.10, land:.814, height:1.25, gravity:19.6, launch:7.0, act:.95, block:.91 };
+// launch m/s upwards at leave. gravity slows the rise, and the stronger fall pulls down from the top on, both m/s².
+const JUMP = { total:.86, leave:.10, land:.62, height:1.355, launch:9.6, gravity:34, fall:48, act:.76, block:.72 };
+// Height of the feet and upward speed, air seconds after leaving the ground.
+const jumpArc = air => { const top=JUMP.launch/JUMP.gravity, s=air-top; return s<0 ? { h:JUMP.launch*air-JUMP.gravity*air*air/2, v:JUMP.launch-JUMP.gravity*air } : { h:JUMP.launch*top/2-JUMP.fall*s*s/2, v:-JUMP.fall*s }; };
 const spinY = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0]*c+v[2]*s, v[1], v[2]*c-v[0]*s]; };
 const spinX = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; };
 const bodyToWorld = (q, v) => { const u = spinX(v.map((x,i)=>x-PIVOT[i]), q.flip).map((x,i)=>x+PIVOT[i]); u[1] += q.rise; return spinY(u, q.turn).map((x,i)=>x+q.go[i]); };
@@ -328,11 +331,11 @@ const mobility = (G, tuck) => {
   }
   const at = (t, p, c, g, fr, fl) => ({ t, p:[G.p[0],p,G.p[2]], c:[c,G.c[1],0], g:G.g.map((v,i)=>v+g[i]), fr, fl });
   const j = [ at(0,G.p[1],G.c[0],[0,0,0],FR,FL), at(.065,-.20,14,[0,-.12,0],FR,FL), at(.10,-.035,6,[0,.02,.01],FR,FL),
-    at(.24,-.03,3,[0,.07,0],[.13,.17,.24],[-.15,.20,-.30]), at(.457,-.05,9,[0,.05,0],[.13,.26,.26],[-.15,.26,-.24]), at(.70,-.03,6,[0,.03,0],[.13,.05,.21],[-.15,.07,-.21]),
-    at(.814,-.05,6,[0,0,0],FR,FL), at(.885,-.24,15,[0,-.12,.01],FR,FL), at(1.05,G.p[1],G.c[0],[0,0,0],FR,FL) ];
+    at(.20,-.03,3,[0,.07,0],[.13,.17,.24],[-.15,.20,-.30]), at(.382,-.05,9,[0,.05,0],[.13,.26,.26],[-.15,.26,-.24]), at(.54,-.03,6,[0,.03,0],[.13,.05,.21],[-.15,.07,-.21]),
+    at(.62,-.05,6,[0,0,0],FR,FL), at(.69,-.26,16,[0,-.12,.01],FR,FL), at(.86,G.p[1],G.c[0],[0,0,0],FR,FL) ];
   const ch = (c,t) => Array.isArray(j[0][c]) ? j[0][c].map((_,i)=>curve(j.map(k=>[k.t,k[c][i]]),t)) : 0;
   out.jump = { name:'Jump', ...JUMP, keys:bake(JUMP.total, t => { const u = Math.min(JUMP.land,Math.max(JUMP.leave,t))-JUMP.leave;
-    return { go:[0,Math.max(0,JUMP.launch*u-JUMP.gravity*u*u/2),0], turn:0, flip:0, rise:0, p:ch('p',t), c:ch('c',t), g:ch('g',t), fr:ch('fr',t), fl:ch('fl',t), d:G.d, e:G.e, l, lw:1, hs, look:0 }; }) };
+    return { go:[0,Math.max(0,jumpArc(u).h),0], turn:0, flip:0, rise:0, p:ch('p',t), c:ch('c',t), g:ch('g',t), fr:ch('fr',t), fl:ch('fl',t), d:G.d, e:G.e, l, lw:1, hs, look:0 }; }) };
   return out;
 };
 const MOBILITY = mobility(G, TUCK);
@@ -528,7 +531,7 @@ return { name:'Spear', fits:['longbill'],
 //   The weapon's speed doesn't apply.
 // Fade every one in over blend seconds from whatever pose the fighter is in, with an even start and end (smoothstep).
 // From guard on, walking, running or any other move fades in over leave seconds in the same way.
-const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ dash:.12, roll:.16, away:.5 }, sprintSpeed:5.5, press:[.10,.50],
+const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ dash:.12, roll:.16, away:.5 }, sprintSpeed:5.5, press:[.10,.40],
   // The dive: time seconds after it starts, the feet are height metres up and the blow lands. See diveGravity.
   dive:{ from:.36, time:.22, height:.466 },
   // The jump attack can't be interrupted: from the moment it starts until this time on its clip, a hit costs health and pauses
@@ -720,15 +723,15 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.95, c:[40,8,0], g:[0,deep+.04,.57], d:[0,-.44,.898], e:[0,-.898,-.44], ...free, hs } ];
   // Legs and hips come from the jump. In the dive they run through the rest of the jump's fall in less time.
   const { from, time } = SPECIAL.dive, legs = t => jump.keys.reduce((a,k) => Math.abs(k.t-t)<Math.abs(a.t-t) ? k : a);
-  const fly = t => Math.max(0, 7*(t-.10)-9.8*(t-.10)**2), h0 = fly(from), v0 = 7-19.6*(from-.10), g0 = diveGravity(h0, v0);
+  const fly = t => Math.max(0, jump.launch*(t-jump.leave)-jump.gravity*(t-jump.leave)**2/2), h0 = fly(from), v0 = jump.launch-jump.gravity*(from-jump.leave), g0 = diveGravity(h0, v0);
   const keep = [], late = [];
   for (let i=0; i*.02<LAND+.03; i++) { const t = +(i*.02).toFixed(2), s = t-from, y = s<=0 ? (t<.10 ? 0 : fly(t)) : t>=LAND ? 0 : Math.max(0, h0+v0*s-g0*s*s/2), go = [0,+y.toFixed(4),0];
-    if (t<=from+time-.04+1e-6) { const k = legs(s<=0 ? t : from+s*(.70-from)/(time-.04)); keep.push({ t, go, turn:0, flip:0, rise:0, root:0, fr:k.fr, fl:k.fl, p:k.p, look:0 }); } else late.push({ t, go }); }
+    if (t<=from+time-.04+1e-6) { const k = legs(s<=0 ? t : from+s*(jump.land-.08-from)/(time-.04)); keep.push({ t, go, turn:0, flip:0, rise:0, root:0, fr:k.fr, fl:k.fl, p:k.p, look:0 }); } else late.push({ t, go }); }
   S.jumpAttack = clip(spear?'Diving thrust':'Falling chop', spear?'Down behind the point':'Straight down', [hit,end,null,guardAt,total], join(
     [ ...keep, ...late, { t:hit, p:[0,-.08,.04], fr:[.13,.03,.24], fl:[-.15,.05,-.22] }, { t:LAND, p:[0,-.12,.04], fr:[.13,0,.26], fl:[-.15,0,-.22] },
       { t:.71, p:[0,-.39,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:.80, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:.95, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] },
       { t:total, go:[0,0,0], turn:0, flip:0, rise:0, root:0, look:0, p:guard.p, c:guard.c, g:guard.g, d:guard.d, e:guard.e, hs, fr:[.13,0,.20], fl:[-.15,0,-.20] } ],
-    [ { t:0, c:guard.c, g:guard.g, d:guard.d, e:guard.e, ...free, hs }, ...over ]), L, { heavy:true, jump:true, press:SPECIAL.press, launch:7.0 });
+    [ { t:0, c:guard.c, g:guard.g, d:guard.d, e:guard.e, ...free, hs }, ...over ]), L, { heavy:true, jump:true, press:SPECIAL.press, launch:jump.launch });
 
   // Critical strike on an enemy on one knee: a clear wind-up, one deep blow that stays in for 0.35 s, then the weapon is
   // pulled free and the enemy falls back. The contact distance is where the enemy kneels, see CRITICAL.
@@ -956,4 +959,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, diveGravity, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };

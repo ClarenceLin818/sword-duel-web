@@ -90,8 +90,8 @@ class Bot {
     if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.sure=e.broke||e.move==='throw'?-9:now+RIPOSTE.window-.05; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
     // Not against someone who attacks from the air: its own swing would run into that.
-    // Nobody can block between landing from a jump and 0.91 s, so a jump can be answered with a slash timed for the landing.
-    if (e.kind==='jump' && e.by===foe && s.mode==='full' && !this.jumps.length && me.armed && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+.86-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
+    // Nobody can block between landing from a jump and JUMP.block, so a jump can be answered with a slash timed for the landing.
+    if (e.kind==='jump' && e.by===foe && s.mode==='full' && !this.jumps.length && me.armed && this.rnd()<s.counter) this.landing={ seen:e.t+s.reaction*this.between(.85,1.15), from:e.t+JUMP.land+.05-arm(me).M.slash1.hit, last:e.t+JUMP.block-.02-arm(me).M.slash1.hit };
     // The end of a roll can be blocked in time, so this only keeps up the pressure. Not against someone who attacks out of rolls.
     if (e.kind==='roll' && e.by===foe) this.rolled=[now,...this.rolled].slice(0,2);
     if (e.kind==='roll' && e.by===foe && s.mode==='full' && !this.rolls && this.rnd()<s.counter) this.readyAt=Math.min(this.readyAt, e.t+Math.max(s.reaction,.35));
