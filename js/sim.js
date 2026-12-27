@@ -216,6 +216,10 @@ export class Sim {
   // Only losing the last of their health stops someone in a jump attack, until the weapon can no longer hit.
   steady(f) { return f.state==='attack'&&f.move==='jumpAttack'&&f.t<SPECIAL.steady.jumpAttack.until-1e-6; }
   executes(f) { return f.state==='attack'&&f.move==='critical'; }
+  // From the first moment of a critical strike to the end of its animation nothing can touch whoever does it: no attack, no thrown weapon, no grab. Asked for by Clarence. Not to be overridden: executes can be narrower.
+  immune(f) { return f.state==='attack'&&f.move==='critical'; }
+  // How much of the way out of each other a has to go. Nobody shoves someone who can't be touched, only the one they strike holds them off.
+  yields(a, b, usual) { const holds=(f,g) => this.immune(f)&&!this.immune(g)&&g.state!=='stagger'&&g.state!=='hit'; return holds(a,b)?0:holds(b,a)?1:usual; }
   toward(f, foe) { return Math.atan2(foe.x-f.x,foe.z-f.z); }
   off(f, foe) { const a=this.toward(f,foe)-f.face; return Math.abs(Math.atan2(Math.sin(a),Math.cos(a))); } // how far to the side of f the other fighter is
   // Is the enemy close enough to where the camera points for an attack to turn to them? The ring turns gold by the same rule.
@@ -306,7 +310,7 @@ export class Sim {
   // Does fighter i's flying weapon strike the enemy on this stretch of its way? was: how far it had come; now: where it is.
   meets(i, was, now) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), dx=foe.x-f.flyX, dz=foe.z-f.flyZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn;
-    if (s.phase==='fight'&&foe.state!=='dead'&&!(this.executes(foe)&&foe.t<this.move(foe).guard)&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+this.wide(foe)) { const safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&height(foe)>=now.up+THROW.size;
+    if (s.phase==='fight'&&foe.state!=='dead'&&!this.immune(foe)&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+this.wide(foe)) { const safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&height(foe)>=now.up+THROW.size;
       if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const how=this.resolve(i,'throw'); this.drops(f,along+THROW.rest[how]); return true; } }
     return false;
   }
@@ -316,7 +320,7 @@ export class Sim {
   push(f, a, d) { f.x+=Math.sin(a)*d; f.z+=Math.cos(a)*d; }
   separate() { const [a,b]=this.s.f, d=this.dist()||.001, over=2*RULES.radius-d;
     if (over>0 && a.state!=='dead' && b.state!=='dead') { const ux=(b.x-a.x)/d, uz=(b.z-a.z)/d; // Someone dashing, rolling, jumping or lunging is stopped by the other fighter and doesn't shove them.
-      const mover=f => !!MOBILE[f.state]||f.state==='attack', ma=mover(a), mb=mover(b), ka=ma===mb?.5:ma?1:0, kb=1-ka; a.x-=ux*over*ka; a.z-=uz*over*ka; b.x+=ux*over*kb; b.z+=uz*over*kb; }
+      const mover=f => !!MOBILE[f.state]||f.state==='attack', ma=mover(a), mb=mover(b), ka=this.yields(a,b,ma===mb?.5:ma?1:0), kb=1-ka; a.x-=ux*over*ka; a.z-=uz*over*ka; b.x+=ux*over*kb; b.z+=uz*over*kb; }
     for (const f of this.s.f) this.keep(f,0); }
   // Moves a point back to at least this far inside the edge of the floor.
   keep(p, inside) { const { arena, walls }=FLOORS[this.s.map], far=arena-inside;
@@ -326,9 +330,9 @@ export class Sim {
   // A wide sweep gives ahead, when it reaches someone straight in front. Fighters face each other, so that is when it can hit.
   // Notes why a swing hit nobody, for the inspect mode and the fight log. It changes nothing in the fight.
   missed(f, i) { if (f.state!=='attack'||f.landed||f.gap<0||f.move==='throw'||f.move==='critical') return; const m=this.move(f), d=this.dist(), foe=this.s.f[1-i];
-    if (f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6) { f.gap=Math.min(f.gap,d); if (d<=m.reach) f.slip=this.dodged(f,m)?foe.state:f.slip||'wide'; }
+    if (f.t>=(m.ahead??m.hit)-1e-6 && f.t<=m.end+1e-6) { f.gap=Math.min(f.gap,d); if (d<=m.reach) f.slip=this.immune(foe)?'critical':this.dodged(f,m)?foe.state:f.slip||'wide'; }
     else if (f.t>m.end) { this.emit('miss',i,{ move:f.move, dist:f.gap, reach:m.reach, through:f.slip }); f.gap=-1; } }
-  dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
+  dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (this.immune(foe)) return true; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
     if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit)); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
   resolve(i, move) {

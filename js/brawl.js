@@ -109,7 +109,7 @@ export class BrawlSim extends Sim {
     for (const i of on) for (const j of on) { if (j<=i||held.includes(i)&&held.includes(j)) continue; const a=F[i], b=F[j];
       if (this.sides[i]!==this.sides[j]) { this.duel(i,j,() => this.separate()); continue; }
       if (!this.standing(i)||!this.standing(j)||past(a)||past(b)) continue; const d=Math.hypot(b.x-a.x,b.z-a.z), over=Math.min(2*RULES.radius-d,BRAWL.ease*STEP); if (over<=0) continue;
-      const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1; a.x-=ux*over/2; a.z-=uz*over/2; b.x+=ux*over/2; b.z+=uz*over/2; }
+      const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1, k=this.yields(a,b,.5); a.x-=ux*over*k; a.z-=uz*over*k; b.x+=ux*over*(1-k); b.z+=uz*over*(1-k); }
     for (const i of on) this.keep(F[i],0); }
   finish() {
     const s=this.s, up=this.everyone.filter(i => this.standing(i)), sides=new Set(up.map(i => this.sides[i])); if (sides.size>1) return;

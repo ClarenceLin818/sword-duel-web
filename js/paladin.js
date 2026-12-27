@@ -50,7 +50,7 @@ export class PaladinSim extends BossSim {
   // A spear hits whoever stands on its spot, whomever it was meant for. After one has hit or been blocked, those already on their way spare that player: there would be no time left to get out of them.
   lands(f) {
     if (!f.giant||f.state!=='attack'||f.move!=='spears') return super.lands(f); const foe=this.s.f[0]; if (foe.state==='dead') return false;
-    const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6||foe.state==='attack'&&foe.move==='critical') return false;
+    const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6||this.immune(foe)) return false;
     for (let k=0;k<f.marks.length;k+=3) { const i=f.marks[k], since=f.t-called(f,i)-SPEARS.falls;
       if (i>f.hitN&&since>=-1e-6&&since<=.08+1e-6&&Math.hypot(foe.x-f.marks[k+1],foe.z-f.marks[k+2])<=SPEARS.reach) { f.hitN=f.marks.at(-3); return true; } }
     return false; }

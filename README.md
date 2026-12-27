@@ -8,8 +8,8 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - **Fight the boss**, Big Toast, Sir Brightmane or Big Chop, alone or with up to three friends: the invite opens a waiting room, and the host starts the fight. Alone, **God mode** can be switched on in the menu: nothing hurts or stops you, and you do double damage.
 - **Scout Island**, a level for one player: from the beach up to the cannon at the top, past nine Scouts, two Depraved Scouts, a Scout Sergeant and the Scoutmaster in his cave, and then over to Big Toast's island. Whoever notices you within ten metres brings his whole group, and all of them may attack at once. Three healing pots give back half your health each. If you fall, you start again on the beach, and whoever you beat stays beaten.
 - Keyboard and mouse, controller, or touch.
-- Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
-- A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.
+- Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree. With several enemies, aiming the mouse at another one moves the lock to them.
+- A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss, and until it is over nothing can hurt, stop or push whoever does it.
 - Block held for a moment and then attack throws the weapon. Until it is picked up again there are only punches.
 - **Inspect the fight** (in the menu) shows reach, timing windows, why hits landed or missed and the online delay. Against the AI it can pause, step and slow down. It can also save a **fight log**: a JSON file with readable lines and every button press, with no names, invite links or addresses.
 

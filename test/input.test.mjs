@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Input, DEFAULT_KEYS } from '../js/input.js';
+import { Input, DEFAULT_KEYS, AIM, aimed } from '../js/input.js';
 const make=() => { const i=new Input(() => DEFAULT_KEYS); i.pad=() => i.fake||null; return i; };
 test('a double tap on a direction sprints while the key is held', () => {
   const i=make(); i.press('W',0); assert.ok(!i.read().sprint); i.release('W'); i.press('W',240); assert.ok(i.read().sprint); assert.ok(i.read().sprint); i.press('D',400); assert.ok(i.read().sprint); i.release('W'); assert.ok(!i.read().sprint);
@@ -20,3 +20,9 @@ test('opening or closing the menu forgets the last tap', () => { const i=make();
 test('the touch Throw button holds block until a throw is ready, then attacks', () => {
   const i=make(); let ready=false; i.throw(() => ready); for (let n=0;n<20;n++) { const o=i.read(); assert.ok(o.block&&!o.attack); } ready=true; const o=i.read(); assert.ok(o.block&&o.attack); for (let n=0;n<5;n++) i.read(); const p=i.read(); assert.ok(!p.block&&!p.attack);
   const j=make(); j.throw(() => false); j.read(); j.press('V'); assert.ok(!j.read().block,'another move calls it off'); const k=make(); k.throw(() => false); for (let n=0;n<95;n++) k.read(); assert.ok(!k.read().block,'gives up'); });
+test('aiming the mouse at another enemy moves the lock to them, and small movements do not', () => {
+  const D=Math.PI/180, go=(off,...others) => { const a=aimed(off*D,others.map(x => x*D)); return [a.to,Math.round(a.off/D)]; };
+  assert.deepEqual(go(11,8,40),[-1,11]); assert.deepEqual(go(23,40),[-1,23]); assert.deepEqual(go(25,40),[0,0]); assert.deepEqual(go(13,8,40),[0,5]); assert.deepEqual(go(-25,40,-40),[1,0]); assert.deepEqual(go(44,150),[-1,44]); assert.deepEqual(go(45,150),[0,0]); assert.deepEqual(go(45,30,50),[1,-5]);
+  for (const a of [8,20,40,70,100,170]) for (let off=0;off<=45;off++) { const [to,left]=go(off,a); if (to===0) assert.equal(go(left,-a)[0],-1,'it does not jump back'); }
+  const i=make(); i.locked=true; i.mouse(20*D,5*D); assert.equal(i.yaw,0); assert.ok(Math.abs(i.off-20*D)<1e-9); i.settle(.1); assert.ok(i.off>19*D); for (let k=0;k<30;k++) i.settle(.016); assert.equal(i.off,0,'forgotten once the mouse rests');
+  i.mouse(400*D,0); assert.equal(i.off,AIM.most); i.locked=false; i.settle(.01); assert.equal(i.off,0); i.mouse(20*D,0); assert.equal(i.off,0); assert.ok(i.yaw<0,'without the lock the mouse turns the camera'); });

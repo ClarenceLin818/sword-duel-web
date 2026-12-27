@@ -95,7 +95,8 @@ export class BossSim extends Sim {
   apart() {
     const [a,b]=this.s.f, need=RULES.radius+this.spec.radius, d=this.span()||.001;
     // A roll goes between his legs. Whoever ends up inside him is eased out instead of thrown out.
-    if (d<need&&a.state!=='dead'&&b.state!=='dead'&&a.state!=='roll') { const ux=(a.x-b.x)/d, uz=(a.z-b.z)/d, k=Math.min(need-d,Math.max(8*STEP,need-d<.25?need-d:0)); a.x+=ux*k; a.z+=uz*k; this.keep(a,0);
+    if (d<need&&b.state!=='dead'&&!this.yields(a,b,1)) { const ux=(a.x-b.x)/d, uz=(a.z-b.z)/d; b.x-=ux*(need-d); b.z-=uz*(need-d); } // someone he can't touch stays where they are
+    else if (d<need&&a.state!=='dead'&&b.state!=='dead'&&a.state!=='roll') { const ux=(a.x-b.x)/d, uz=(a.z-b.z)/d, k=Math.min(need-d,Math.max(8*STEP,need-d<.25?need-d:0)); a.x+=ux*k; a.z+=uz*k; this.keep(a,0);
       const over=need-this.span(); if (over>.01&&need-d<.25) { b.x-=ux*over; b.z-=uz*over; } }
     this.keep(a,0); this.keep(b,this.edge); }
   resolve(i, move) {
@@ -157,7 +158,7 @@ export class BossSim extends Sim {
     each(() => this.fly(0)); if (s.phase==='fight') this.finish(); }
   // Friends ease apart when they stand in the same place. Any dash, roll or jump goes past.
   separate() {
-    if (!this.opts.pair) return this.apart(); const F=this.s.f, still=this.team.filter(p => p.state!=='dead'&&p.air<0&&p.state!=='dash'&&p.state!=='roll'); for (const a of still) for (const b of still.slice(still.indexOf(a)+1)) { const d=Math.hypot(b.x-a.x,b.z-a.z), over=Math.min(2*RULES.radius-d,3*STEP); if (over>0) { const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1; a.x-=ux*over/2; a.z-=uz*over/2; b.x+=ux*over/2; b.z+=uz*over/2; } }
+    if (!this.opts.pair) return this.apart(); const F=this.s.f, still=this.team.filter(p => p.state!=='dead'&&p.air<0&&p.state!=='dash'&&p.state!=='roll'); for (const a of still) for (const b of still.slice(still.indexOf(a)+1)) { const d=Math.hypot(b.x-a.x,b.z-a.z), over=Math.min(2*RULES.radius-d,3*STEP); if (over>0) { const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1, k=this.yields(a,b,.5); a.x-=ux*over*k; a.z-=uz*over*k; b.x+=ux*over*(1-k); b.z+=uz*over*(1-k); } }
     for (const i of this.seats) if (!F[i].gone) this.as(i,() => this.apart()); }
   finish() {
     if (!this.opts.pair) return super.finish(); const s=this.s, won=s.f[1].state==='dead', lost=this.team.every(p => p.state==='dead'); if (!won&&!lost) return;
@@ -169,7 +170,7 @@ export class BossSim extends Sim {
     if (!f.giant) return super.lands(f); if (f.state!=='attack') return false;
     const foe=this.s.f[0], m=this.kit.M[f.move], n=m.hits.findIndex((h,k) => k>f.hitN&&f.t>=h.at-1e-6&&f.t<=h.end+1e-6); if (n<0||foe.state==='dead') return false;
     const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) return false;
-    if (foe.state==='attack'&&foe.move==='critical') return false;
+    if (this.immune(foe)) return false;
     if (!this.strikes(f,foe,m,n)) return false; f.hitN=n; return true; }
   // Do the sticks touch the player at this moment? h.tall: a stick this high still counts, because he bends to reach someone small beside him.
   strikes(f, foe, m, n) {

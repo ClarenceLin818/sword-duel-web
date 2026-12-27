@@ -11,8 +11,17 @@ class Flick {
     const f=this.first, twice=f&&now-f.at<=TWICE&&(x*f.x+y*f.y)/(r*Math.hypot(f.x,f.y))>=Math.SQRT1_2; this.first=twice?null:{ x, y, at:now }; if (twice) this.on=true; return !!twice; }
 }
 export const LEVEL=-14*Math.PI/180; // the camera's usual tilt
+// Aiming at another enemy with the mouse while locked on. off: how far the mouse has turned away from the current one, to the right if positive, in radians, measured as the free camera turns.
+// It has to come past share of the angle to another enemy, but at least past least; past most is enough for anyone further round on that side.
+// After rest seconds without mouse movement the turn is forgotten at back radians a second, so that small movements never add up.
+const DEG=Math.PI/180;
+export const AIM={ share:.6, least:12*DEG, most:45*DEG, rest:.15, back:90*DEG };
+// others: the angles from the current enemy to each other one, right positive. Returns { to, off }: the place in others of the one to switch to, or -1, and how far the aim is off from whoever is locked on to then.
+export const aimed=(off, others) => {
+  let to=-1, gap=Infinity; others.forEach((a,k) => { if (a*off<=0||Math.abs(off)<Math.min(AIM.most,Math.max(AIM.least,AIM.share*Math.abs(a)))) return; const g=Math.abs(a-off); if (g<gap) { gap=g; to=k; } });
+  if (to<0) return { to, off }; const left=off-others[to]; return { to, off:Math.abs(left)<AIM.least?left:0 }; };
 export class Input {
-  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.toss=null; this.foe=-1; this.hops=0; this.edge=false; this.rest(); }
+  constructor(keys) { this.keys=keys; this.down=new Set(); this.tapped=new Set(); this.stick={ x:0, y:0 }; this.touch=new Set(); this.hush=new Set(); this.locked=false; this.yaw=0; this.pitch=LEVEL; this.wasLock=false; this.pads=new Flick(); this.thumb=new Flick(); this.toss=null; this.foe=-1; this.hops=0; this.off=0; this.idle=0; this.edge=false; this.rest(); }
   rest() { this.last=null; this.toss=null; this.dart=''; this.anew=false; this.darting=false; this.pads.on=this.thumb.on=false; }
   // The names on the keyboard for an action: the player's own key, and the spare ones not bound to something else.
   names(a) { const K=this.keys(), used=new Set(Object.values(K).map(k => k[0])); return [K[a][0],...Object.keys(ALSO).filter(n => ALSO[n]===a&&!used.has(n))]; }
@@ -23,12 +32,16 @@ export class Input {
   // The touch screen's Throw button: holds block until ready() says that attack would throw, then presses attack. Gives up after 1.5 s.
   throw(ready) { this.toss??={ ready, for:0, go:0 }; }
   release(name) { this.down.delete(name); if (this.dart===name) this.dart=''; }
-  clear() { this.rest(); this.hops=0; this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
+  clear() { this.rest(); this.hops=this.off=0; this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
   pad() { try { return [...navigator.getGamepads()].find(g => g&&g.connected); } catch { return null; } }
   // Turns the free camera, in radians: right and up are positive.
   look(right, up) { if (this.locked) return; this.yaw=(this.yaw-right)%(2*Math.PI); this.pitch=Math.max(-1.1,Math.min(.5,this.pitch+up)); }
   // Switching to another target while locked on, one to the right or, below 0, to the left. The wheel and a flick of the right stick come through here, a swipe on a touch screen too.
   hop(d) { if (this.locked) this.hops+=Math.sign(d); }
+  // The mouse. Locked on it aims at other enemies, see AIM, and otherwise it turns the camera.
+  mouse(right, up) { if (this.locked) { this.off=Math.max(-AIM.most,Math.min(AIM.most,this.off+right)); this.idle=0; } else this.look(right,up); }
+  // Lets go of an aim that has come to rest, dt seconds later.
+  settle(dt) { if (!this.locked) this.off=0; this.idle+=dt; if (this.idle>AIM.rest) this.off=Math.sign(this.off)*Math.max(0,Math.abs(this.off)-AIM.back*dt); }
   // The right stick, dt seconds of it. Gentle near the middle.
   turn(dt, speed, tilt=1) { const a=this.pad()?.axes; if (!a||a.length<4) return; const far=Math.abs(a[2]); if (far>.7&&!this.edge) { this.edge=true; this.hop(a[2]); } else if (far<.3) this.edge=false; const f=v => Math.abs(v)<.15?0:Math.sign(v)*((Math.abs(v)-.15)/.85)**1.6; this.look(f(a[2])*3.4*speed*dt,-f(a[3])*2.2*speed*dt*tilt); }
   // What to send while the menu is open: nothing pressed, still looking the same way.

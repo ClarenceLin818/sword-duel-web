@@ -70,7 +70,7 @@ export class OrcSim extends BossSim {
     if (was<w.out&&f.axeT>=w.out) this.emit('bounce',1); else if (Math.floor(was/THROWN.turn)!==Math.floor(f.axeT/THROWN.turn)) this.emit('whirr',1); if (f.axeT>=w.total) { f.axeT=-1; this.emit('caught',1); } }
   // The flying axe hurts whoever is in its way, once on the way out and once on the way back. When he has been brought to his knees it hurts nobody any more.
   lands(f) {
-    if (!f.giant||!throwing(f)) return super.lands(f); if (f.state!=='attack'||f.axeT<=0) return false; const foe=this.s.f[0], a=this.axeAt(f,f.axeT); if (a.leg<=f.hitN||foe.state==='dead'||foe.state==='attack'&&foe.move==='critical') return false;
+    if (!f.giant||!throwing(f)) return super.lands(f); if (f.state!=='attack'||f.axeT<=0) return false; const foe=this.s.f[0], a=this.axeAt(f,f.axeT); if (a.leg<=f.hitN||foe.state==='dead'||this.immune(foe)) return false;
     const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) return false;
     const x=foe.x-a.x, z=foe.z-a.z, { wide, long }=f.axeFlat?THROWN.flat:THROWN; if (Math.abs(x*a.dz-z*a.dx)>wide+ORC.body[2]||Math.abs(x*a.dx+z*a.dz)>long+ORC.body[2]||f.axeFlat&&height(foe)>THROWN.flat.clear) return false; f.hitN=a.leg; return true; }
   // A guard has to face the axe, not him.
