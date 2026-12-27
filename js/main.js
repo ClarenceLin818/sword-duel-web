@@ -19,10 +19,10 @@ const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<sm
 const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 async function start() {
-  const [salt,meadow,cage,ring,isle,kingdom,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','birdcage','roost','emberisle','kingdom','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
+  const [salt,meadow,cage,ring,isle,kingdom,pit,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
   loadWeapons(stats);
   let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=MAPS[S.map]?+S.map:0; } catch {}
-  let view; try { view=new View($('#c'),{ maps:[salt,meadow,cage,ring,isle,kingdom], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
+  let view; try { view=new View($('#c'),{ maps:[salt,meadow,cage,ring,isle,kingdom,pit], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
@@ -111,7 +111,7 @@ async function start() {
     if (e.kind==='slam'&&BOSS_MOVES[e.move]) { sound.play('slam',{ pitch:.7 }); const flop=e.move==='flop'; view.quake(flop); view.bump((flop?2.2:1.2)*Math.max(.25,1-G.sim.span(G.me)/14),flop?1.5:.7); }
     else if (e.kind==='slam') { const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w); if (leap&&(mine||(G.pair?Math.hypot(s.f[e.by].x-s.f[G.me].x,s.f[e.by].z-s.f[G.me].z):G.sim.dist())<=IMPACT.slamRange)) jar('slam',!mine); }
     if (e.kind==='pull'&&near) jar('pull',!mine);
-    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=G.sim.goal?'match':'round')+(G.boss?e.by===0?'won':'lost':mine?'won':'lost'); const crowded=!!FLOORS[s.map].walls; setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
+    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.by]>=G.sim.goal?'match':'round')+(G.boss?e.by===0?'won':'lost':mine?'won':'lost'); const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd); setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
     view.mood.cheer({ go:CHEER.start, hit:e.move==='critical'?CHEER.break:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
     const loudly={ go:[2,{ loud:.6, after:0 }], hit:e.move==='critical'?[3,{ loud:.8 }]:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }

@@ -18,10 +18,10 @@ export const RULES = {
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
-export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom'];
-// The room a fighter has on each map, and how far from the middle they start. walls: that many straight walls round the
+export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit'];
+// The room a fighter has on each map, and how far from the middle they start. crowd: people watch, though the arena is big. walls: that many straight walls round the
 // middle, at distance arena. Without it the edge is a circle. Everything is already less the fighter's own radius.
-export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 }];
+export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:12, spawn:5, crowd:true }];
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];

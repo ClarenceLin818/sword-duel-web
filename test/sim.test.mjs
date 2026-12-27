@@ -102,7 +102,7 @@ test('the first attack after a parry finds the enemy wherever the camera looks',
   const d=ready(1.9); run(d,24,tap,i=>look(-Math.PI/2+1,i>=17?{block:1}:{})); while (!kinds(d).includes('parry')) d.tick(NEUTRAL,look(-Math.PI/2+1,{block:1})); run(d,45,NEUTRAL,i=>look(1,i>4&&i<9?{attack:1}:{})); assert.ok(d.events.some(e=>e.kind==='hit'&&e.by===0)); });
 test('every map number, weapon and direction survives being sent', () => {
   for (let map=0;map<MAP_IDS.length;map++) for (const weapon of [0,1,2]) { const n=pack({map,weapon,attack:1,forward:1,side:-1,loose:1,yaw:6.2,sprint:1}); assert.equal(n&BITS,n); const d=ready(4); d.s.map=(map+1)%MAP_IDS.length; d.tick(n,NEUTRAL); assert.equal(d.s.map,map); assert.equal(d.s.f[0].w,WEAPON_IDS[weapon]); assert.ok(!thought(n).soft); }
-  assert.equal(MAP_IDS[5],'kingdom'); assert.equal(MAP_IDS.length,FLOORS.length); assert.ok(MAP_IDS.length*WEAPON_IDS.length<=32);
+  assert.equal(MAP_IDS[5],'kingdom'); assert.equal(MAP_IDS[6],'orcpit'); assert.equal(MAP_IDS.length,FLOORS.length); assert.ok(MAP_IDS.length*WEAPON_IDS.length<=32);
   assert.ok(thought(pack({soft:1,block:1})).soft); });
 test('nobody leaves the small arenas, by any move or at any corner', () => {
   for (const [map,corner] of [[2,6.31],[3,8.25]]) { const start=new Sim(); start.begin([0,1],map); assert.equal(start.dist(),6); let far=0;
