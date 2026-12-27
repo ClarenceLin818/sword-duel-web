@@ -24,7 +24,7 @@ export function crowd(place, mood=0, quiet=false) {
   if (people) for (const k in CHEERS) for (let i=1;i<=CHEERS[k];i++) fetchOnce(k+i+'.flac',b => (bank[k]??=[]).push(b));
   fetchOnce(`crowd-${name}.mp3`,b => { bank['crowd-'+name]=b; }); const b=bank['crowd-'+name]; if (!b) return;
   if (!murmur) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=.5+(CROWDS[name]||AMBIENT[name]); g.gain.value=0; s.connect(g).connect(stands); s.start(t,.5); murmur={ name, people, s, g }; } // half a second of the loop's other end is kept on each side, so MP3 padding can't leave a gap
-  murmur.g.gain.setTargetAtTime((1+.6*mood)*(quiet?.5:1),t,.35);
+  murmur.g.gain.setTargetAtTime(blaze?0:(1+.6*mood)*(quiet?.5:1),t,.35); // the island's small fires crackle, the pillars only roar
 }
 // The pillars of flame round the boss, on top of the island's own sound.
 let blaze;
