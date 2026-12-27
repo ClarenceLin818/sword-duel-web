@@ -527,7 +527,7 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // The dive: time seconds after it starts, the feet are height metres up and the blow lands. See diveGravity.
   dive:{ from:.36, time:.22, height:.466 },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
-  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,30]], longbill:[[16,16],[9,9],[12,12],[27,24]] },
+  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,24]], longbill:[[16,16],[9,9],[12,12],[27,24]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
   reach:{ quillblade:[1.96,2.05,1.96,2.02], broadwing:[1.96,1.86,1.90,1.99], longbill:[2.58,2.57,2.53,2.54] } };
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
