@@ -514,12 +514,18 @@ return { name:'Spear', fits:['longbill'],
 // Attacks out of a sprint, a dash, a roll and a jump, for every weapon type. Same format as moves.js, whose files this one
 // joins; weapon-moves.js adds the clips as sprintAttack, dashAttack, rollAttack and jumpAttack (axe_ and spear_ in front).
 //   sprintAttack starts the moment attack is pressed in a forward sprint. Its travel replaces the slide out of the sprint.
-//   dashAttack starts from.dash seconds into any dash, rollAttack from.roll seconds into any roll.
+//   dashAttack starts from.dash seconds into any dash, rollAttack from.roll seconds into any roll. What is left of the dash's
+//   or roll's own speed then brakes evenly to nothing over carry seconds, in its own direction, on top of the attack's travel. Away from where the
+//   fighter faces it takes only carry.away of that time, so that a dash back keeps its attack in reach.
 //   critical starts at once when attack is pressed close to an enemy on one knee. See CRITICAL.
-//   jumpAttack runs on the jump's own clock: 0 is the start of the jump, and the attack fades in when pressed, between
-//   press[0] and press[1]. It always lands its hit at the same moment of the jump, so the weapon's speed doesn't apply.
-// Fade every one in over blend seconds from whatever pose the fighter is in.
-const SPECIAL = { blend:.08, from:{ dash:.22, roll:.50 }, sprintSpeed:5.5, press:[.10,.50],
+//   jumpAttack: the clip's clock is the jump's, and the attack fades in when pressed, between press[0] and press[1]. Up to
+//   dive.from the fighter still rises as in any jump, then dives. A press after dive.from starts the clip at dive.from.
+//   The weapon's speed doesn't apply.
+// Fade every one in over blend seconds from whatever pose the fighter is in, with an even start and end (smoothstep).
+// From guard on, walking, running or any other move fades in over leave seconds in the same way.
+const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ dash:.12, roll:.16, away:.5 }, sprintSpeed:5.5, press:[.10,.50],
+  // The dive: time seconds after it starts, the feet are height metres up and the blow lands. See diveGravity.
+  dive:{ from:.36, time:.22, height:.466 },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
   hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,30]], longbill:[[16,16],[9,9],[12,12],[27,24]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
@@ -527,7 +533,7 @@ const SPECIAL = { blend:.08, from:{ dash:.22, roll:.50 }, sprintSpeed:5.5, press
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
 const IMPACT = {
   // jumpAttack: seconds both fighters freeze on a clean hit and on a block. The slam is when the weapon meets the floor.
-  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, blockPause:.06, slam:.88, hurt:'hitS', jolt:'joltH' },
+  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, blockPause:.06, slam:.70, hurt:'hitS', jolt:'joltH' },
   critical:{ pause:.25, hurt:{ quillblade:'struck', broadwing:'struckDown', longbill:'struck' } },
   // Camera. shake is the strength both games already use; dip is a single nod downwards in degrees that is over after about
   // 0.35 s: dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
@@ -540,6 +546,8 @@ const IMPACT = {
 const CRITICAL = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30, contact:{ quillblade:1.30, broadwing:1.40, longbill:1.85 }, push:1.0, angle:60,
   damage:{ quillblade:45, broadwing:54, longbill:40 } }; // no posture damage: the strike ends the stagger
 const criticalStep = (weapon, gap, travel) => gap-CRITICAL.contact[weapon]-travel;
+// The gravity (m/s², downwards) that brings a fighter at height h with upward speed v to the blow in time. It holds until landing.
+const diveGravity = (h, v) => { const { time, height } = SPECIAL.dive; return Math.max(19.6, 2*(h+v*time-height)/(time*time)); };
 const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   const free = { lw:1, l:[-.1,1.1,.42] }, hs = guard.hs ?? .18, sword = type==='sword', spear = type==='spear';
   const ready = (t, root) => ({ t, root, ...guard, ...free, hs, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -547,19 +555,24 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   // legs and arms are keyed apart, because the running steps are the same whatever the hands do.
   const join = (body, arms) => [...body, ...arms].sort((a,b)=>a.t-b.t).reduce((o,k)=>{ const p=o[o.length-1]; if (p&&Math.abs(p.t-k.t)<1e-6) Object.assign(p,k); else o.push({...k}); return o; }, []);
   const S = {};
+  // Moves the keys of an attack drawn at one pace to another. Both lists: hit, end, guard, total.
+  const pace = (keys, was, now) => { const a=[0,...was], b=[0,...now]; return keys.map(k => { let i=1; while (i<a.length-1 && k.t>a[i]) i++;
+    return { ...k, t:+(b[i-1]+(k.t-a[i-1])/(a[i]-a[i-1])*(b[i]-b[i-1])).toFixed(4) }; }); };
 
   // Sprint: two long strides behind a weapon drawn far back, then one wide cut. The spear stays levelled at the target.
-  const run = (h, end, g, total, far) => { const x = f => +(far*f).toFixed(3); return [
+  // The body starts at the full sprint speed and only ever slows down, so nothing jerks between the sprint and the cut.
+  const run = (h, end, g, total, far) => { const x = t => +(far*(1-(1-Math.min(1,t/end))**(7*end/far))).toFixed(3); return [
+    ...[.03,.06,.10,.14,.18,.22,.27,.32,.37,.42,.47].filter(t => t<end-.02).map(t => ({ t, root:x(t) })),
     { t:0, root:0, p:[0,-.08,.02], c:[14,-6,0], fr:[.13,0,.20], fl:[-.15,.12,-.30] },
-    { t:.03, root:x(.10) }, { t:.08, root:x(.25), fr:[.13,0,.20] },
-    { t:h*.40, root:x(.51), p:[.02,-.10,-.02], fr:[.13,.20,x(.51)-.18], fl:[-.14,0,x(.51)+.22] },
-    { t:h*.62, root:x(.72), p:[.03,-.12,-.05], fr:[.13,.20,x(.72)+.10], fl:[-.14,0,x(.51)+.22] },
-    { t:h*.85, root:x(.90), p:[.02,-.13,-.02], fr:[.13,.09,x(.90)+.36], fl:[-.14,.10,x(.51)+.44] },
-    { t:h, root:x(.97), p:[0,-.20,.05], fr:[.13,0,far+.26], fl:[-.15,.07,far-.38] },
-    { t:end, root:far, p:[-.02,-.23,.05], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36] },
-    { t:g-.12, root:far, p:[-.02,-.22,.05], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36], ...free, hs },
+    { t:h*.18, root:x(h*.18), fr:[.13,0,.20] },
+    { t:h*.40, root:x(h*.40), p:[.02,-.10,.02], fr:[.13,.20,x(h*.40)-.18], fl:[-.14,0,x(h*.40)+.26] },
+    { t:h*.62, root:x(h*.62), p:[.03,-.12,.02], fr:[.13,.20,x(h*.62)+.10], fl:[-.14,0,x(h*.40)+.26] },
+    { t:h*.85, root:x(h*.85), p:[.02,-.13,.02], fr:[.13,.09,x(h*.85)+.36], fl:[-.14,.10,x(h*.40)+.48] },
+    { t:h, root:x(h), p:[0,-.20,.03], fr:[.13,0,far+.26], fl:[-.15,.07,far-.38] },
+    { t:end, root:far, p:[-.02,-.23,.03], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36] },
+    { t:g-.12, root:far, p:[-.02,-.22,.03], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36], ...free, hs },
     ready(total,far) ]; };
-  if (sword) S.sprintAttack = clip('Running cut','Level, right to left',[.45,.55,null,1.00,1.25], join(run(.45,.55,1.00,1.25,2.0), [
+  if (sword) S.sprintAttack = clip('Running cut','Level, right to left',[.34,.43,null,.76,1.00], join(run(.34,.43,.76,1.00,2.0), pace([
     { t:0, g:[.34,.80,.08], d:[.30,-.10,.95], e:[0,-.99,-.10], ...free },
     { t:.08, c:[13,-20,1], g:[.42,.90,.08], d:[.72,-.02,.35], e:[.2,-.8,.3] },
     { t:.18, c:[12,-40,2], g:[.41,1.02,-.08], d:[.80,.06,-.60], e:[.6,.1,.8] },
@@ -568,8 +581,8 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.45, c:[14,6,-2], g:[.08,1.03,.55], d:[.08,.02,.99], e:[-.99,0,.08] },
     { t:.49, c:[16,26,-4], g:[-.13,.99,.48], d:[-.62,-.04,.78], e:[-.78,0,-.62] },
     { t:.55, c:[17,42,-6], g:[-.27,.96,.28], d:[-.95,-.06,.30], e:[-.30,0,-.95] },
-    { t:.88, c:[16,40,-6], g:[-.26,.95,.29], d:[-.93,-.06,.36], e:[-.36,0,-.93] } ]), L, { heavy:true });
-  else if (!spear) S.sprintAttack = clip('Running chop','Wide, right to left',[.55,.65,null,1.15,1.45], join(run(.55,.65,1.15,1.45,2.0), [
+    { t:.88, c:[16,40,-6], g:[-.26,.95,.29], d:[-.93,-.06,.36], e:[-.36,0,-.93] } ], [.45,.55,1.00,1.25], [.34,.43,.76,1.00])), L, { heavy:true });
+  else if (!spear) S.sprintAttack = clip('Running chop','Wide, right to left',[.42,.51,null,.88,1.15], join(run(.42,.51,.88,1.15,2.0), pace([
     { t:0, g:[.30,.84,.14], d:[.30,.10,.95], e:[.2,-.97,.05], ...free, hs },
     { t:.10, c:[12,-20,1], g:[.40,1.00,.12], d:[.74,.32,.35], e:[.3,-.5,.6], hs:.20 },
     { t:.24, c:[8,-46,4], g:[.38,1.18,0], d:[.70,.44,-.56], e:[.4,.5,.75], hs:.25 },
@@ -579,32 +592,34 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.55, c:[15,6,-3], g:[.10,1.05,.55], d:[.12,.06,.99], e:[-.97,-.2,.1], hs },
     { t:.60, c:[19,26,-6], g:[-.13,.95,.50], d:[-.50,-.14,.85], e:[-.80,-.4,-.4] },
     { t:.65, c:[21,42,-8], g:[-.27,.89,.30], d:[-.88,-.22,.42], e:[-.4,-.4,-.8] },
-    { t:1.03, c:[20,42,-8], g:[-.27,.90,.29], d:[-.88,-.20,.42], e:[-.35,-.4,-.85] } ]), L, { heavy:true });
-  else S.sprintAttack = clip('Running lunge','Level, behind the point',[.50,.60,null,1.10,1.35], join(run(.50,.60,1.10,1.35,1.9), [
+    { t:1.03, c:[20,42,-8], g:[-.27,.90,.29], d:[-.88,-.20,.42], e:[-.35,-.4,-.85] } ], [.55,.65,1.15,1.45], [.42,.51,.88,1.15])), L, { heavy:true });
+  else S.sprintAttack = clip('Running lunge','Level, behind the point',[.38,.47,null,.84,1.08], join(run(.38,.47,.84,1.08,1.9), pace([
     { t:0, c:[12,20,0], g:[-.16,.92,.30], d:[.14,.08,.99], e:[0,-.99,.08], ...free, hs },
     { t:.20, c:[8,20,0], g:[-.29,.95,.08], d:[.13,.04,.99], e:[0,-1,.04], hs:.38 },
     { t:.42, c:[6,14,0], g:[-.31,.95,.02], d:[.13,.03,.99], e:[0,-1,.03], hs:.38 },
     { t:.46, c:[11,38,0], g:[-.24,1.00,.40], d:[.11,.04,.99], e:[0,-1,.04] },
     { t:.50, c:[15,57,0], g:[-.15,1.00,.67], d:[.07,.04,.99], e:[0,-1,.04], hs },
     { t:.60, c:[16,62,0], g:[-.15,.99,.70], d:[.07,.04,.99], e:[0,-1,.04] },
-    { t:.98, c:[14,58,0], g:[-.17,.98,.63], d:[.08,.05,.99], e:[0,-1,.05] } ]), L, { heavy:true });
+    { t:.98, c:[14,58,0], g:[-.17,.98,.63], d:[.08,.05,.99], e:[0,-1,.05] } ], [.50,.60,1.10,1.35], [.38,.47,.84,1.08])), L, { heavy:true });
 
   // Dash: a short, quick poke out of the low dash step. It ends there: no combo follows.
-  const poke = (h, end, g, total, far) => [
+  // Travel that only ever slows down.
+  const slow = (far, end) => [.15,.3,.45,.6,.8].map(u => ({ t:+(u*end).toFixed(4), root:+(far*(1-(1-u)**2)).toFixed(4) }));
+  const poke = (h, end, g, total, far) => [ ...slow(far,end),
     { t:0, root:0, p:[0,-.15,.02], c:[10,-10,0], fr:[.13,0,.20], fl:[-.15,0,-.20], ...free, hs },
-    { t:h*.55, root:.05, p:[.02,-.17,-.08], fr:[.13,.07,.30], fl:[-.15,0,-.20] },
-    { t:h, root:far*.94, p:[0,-.21,.05], fr:[.13,0,far+.26], fl:[-.15,.06,far-.44] },
+    { t:h*.55, p:[.02,-.18,-.01], fr:[.13,.07,.30], fl:[-.15,0,-.20] },
+    { t:h, p:[0,-.21,.05], fr:[.13,0,far+.26], fl:[-.15,.06,far-.44] },
     { t:end, root:far, p:[0,-.22,.05], fr:[.13,0,far+.26], fl:[-.15,.07,far-.40] },
     { t:g-.12, root:far, p:[0,-.20,.04], fr:[.13,0,far+.26], fl:[-.15,.07,far-.38], ...free, hs },
     ready(total,far) ];
-  if (sword) S.dashAttack = clip('Dash stab','Straight, one-handed',[.28,.36,null,.68,.90], join(poke(.28,.36,.68,.90,.55), [
+  if (sword) S.dashAttack = clip('Dash stab','Straight, one-handed',[.20,.27,null,.50,.70], join(poke(.20,.27,.50,.70,.22), pace([
     { t:0, g:[.16,.96,.30], d:[-.02,.20,.98], e:[0,-.98,.20] },
     { t:.15, c:[5,-44,0], g:[.31,1.05,-.04], d:[-.05,.05,1], e:[0,-1,.05], lw:0, l:[-.10,1.14,.42] },
     { t:.20, c:[6,-42,0], g:[.31,1.05,-.02], d:[-.05,.04,1], e:[0,-1,.04], lw:0, l:[-.12,1.12,.38] },
     { t:.28, c:[13,30,0], g:[.04,1.07,.61], d:[-.02,.03,1], e:[0,-1,.03], lw:0, l:[-.36,.94,-.16] },
     { t:.36, c:[14,34,0], g:[.03,1.06,.62], d:[-.02,.02,1], e:[0,-1,.02], lw:0, l:[-.37,.94,-.18] },
-    { t:.56, c:[12,28,0], g:[.03,1.05,.58], d:[-.02,.05,1], e:[0,-1,.05], lw:0, l:[-.32,.98,.02] } ]), L);
-  else if (!spear) S.dashAttack = clip('Dash hook','Short, left to right',[.36,.45,null,.80,1.05], join(poke(.36,.45,.80,1.05,.55), [
+    { t:.56, c:[12,28,0], g:[.03,1.05,.58], d:[-.02,.05,1], e:[0,-1,.05], lw:0, l:[-.32,.98,.02] } ], [.28,.36,.68,.90], [.20,.27,.50,.70])), L);
+  else if (!spear) S.dashAttack = clip('Dash hook','Short, left to right',[.27,.35,null,.60,.82], join(poke(.27,.35,.60,.82,.24), pace([
     { t:0, g:[-.02,.96,.40], d:[-.40,.60,.69], e:[-.2,-.8,.5] },
     { t:.18, c:[9,50,-4], g:[-.28,1.02,.14], d:[-.88,.16,-.44], e:[-.44,.1,.88], hs:.22 },
     { t:.26, c:[9,54,-4], g:[-.29,1.03,.12], d:[-.84,.16,-.52], e:[-.52,.1,.84], hs:.22 },
@@ -613,32 +628,32 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.36, c:[10,4,1], g:[.03,1.06,.55], d:[-.10,.08,.99], e:[1,.1,.1], hs },
     { t:.41, c:[8,-18,3], g:[.26,1.09,.45], d:[.62,.14,.77], e:[.77,0,-.62] },
     { t:.45, c:[6,-28,3], g:[.36,1.07,.37], d:[.82,.22,.53], e:[.53,0,-.82] },
-    { t:.68, c:[5,-26,3], g:[.34,1.06,.38], d:[.80,.24,.55], e:[.5,-.2,-.8] } ]), R);
-  else S.dashAttack = clip('Dash jab','Straight, waist high',[.32,.40,null,.72,.95], join(poke(.32,.40,.72,.95,.50), [
+    { t:.68, c:[5,-26,3], g:[.34,1.06,.38], d:[.80,.24,.55], e:[.5,-.2,-.8] } ], [.36,.45,.80,1.05], [.27,.35,.60,.82])), R);
+  else S.dashAttack = clip('Dash jab','Straight, waist high',[.23,.30,null,.54,.74], join(poke(.23,.30,.54,.74,.22), pace([
     { t:0, c:[8,36,0], g:[-.22,.92,.30], d:[.14,.12,.98], e:[0,-.98,.12] },
     { t:.17, c:[0,18,0], g:[-.30,.90,.05], d:[.12,.08,.99], e:[0,-.99,.08], hs:.38 },
     { t:.23, c:[0,18,0], g:[-.30,.90,.06], d:[.12,.07,.99], e:[0,-.99,.07], hs:.38 },
     { t:.32, c:[13,56,0], g:[-.15,.99,.66], d:[.07,.02,.99], e:[0,-1,.02], hs },
     { t:.40, c:[14,60,0], g:[-.15,.99,.69], d:[.07,.02,.99], e:[0,-1,.02] },
-    { t:.60, c:[11,53,0], g:[-.18,1.00,.56], d:[.09,.05,.99], e:[0,-1,.05] } ]), L);
+    { t:.60, c:[11,53,0], g:[-.18,1.00,.56], d:[.09,.05,.99], e:[0,-1,.05] } ], [.32,.40,.72,.95], [.23,.30,.54,.74])), L);
 
   // Roll: a rising blow out of the crouch. It ends where the second attack ends, so the third one can follow.
-  const rise = (h, end, chain, g, total, far) => { const c = chainPose, at = k => ({ ...c, t:k, root:far, fr:[c.fr[0],c.fr[1],c.fr[2]-c.root+far], fl:[c.fl[0],c.fl[1],c.fl[2]-c.root+far] }); return [
+  const rise = (h, end, chain, g, total, far) => { const c = chainPose, at = k => ({ ...c, t:k, root:far, fr:[c.fr[0],c.fr[1],c.fr[2]-c.root+far], fl:[c.fl[0],c.fl[1],c.fl[2]-c.root+far] }); return [ ...slow(far,end),
     { t:0, root:0, p:[0,-.30,-.02], c:[22,0,0], fr:[.13,0,.20], fl:[-.15,0,-.20], ...free, hs },
-    { t:h*.55, root:.03, p:[-.02,-.31,-.02], fr:[.13,0,.20], fl:[-.16,.07,-.08] },
-    { t:h, root:far*.93, p:[0,-.17,.05], fr:[.13,0,.20], fl:[-.16,0,far+.14] },
+    { t:h*.55, p:[-.02,-.30,.01], fr:[.13,0,.20], fl:[-.16,.07,-.08] },
+    { t:h, p:[0,-.17,.05], fr:[.13,0,.20], fl:[-.16,0,far+.14] },
     { t:end, root:far, p:[.02,-.12,.03], fr:[.13,0,.20], fl:[-.16,0,far+.14] },
     at(chain), { ...at(g), t:g-.02 }, { t:(g+total)/2, fr:[.13,.05,far+.08], fl:[-.16,0,far+.06] },
     ready(total,far) ]; };
-  if (sword) S.rollAttack = clip('Rising cut','Low left to high right',[.30,.40,.48,.62,.92], join(rise(.30,.40,.48,.62,.92,.40), [
+  if (sword) S.rollAttack = clip('Rising cut','Low left to high right',[.22,.31,.38,.48,.74], join(rise(.22,.31,.38,.48,.74,.22), pace([
     { t:0, g:[-.10,.74,.42], d:[-.45,-.02,.88], e:[-.3,-.9,-.2] },
     { t:.14, c:[24,46,-5], g:[-.28,.66,.14], d:[-.80,-.28,-.52], e:[-.55,.1,.83], },
     { t:.20, c:[23,48,-5], g:[-.28,.66,.13], d:[-.76,-.30,-.58], e:[-.6,.1,.79] },
     { t:.26, c:[15,24,-1], g:[-.18,.80,.40], d:[-.66,-.26,.70], e:[.62,.35,.70] },
     { t:.30, c:[9,4,1], g:[.02,1.00,.54], d:[-.08,.04,.99], e:[.75,.66,.03] },
     { t:.35, c:[4,-18,3], g:[.26,1.18,.42], d:[.50,.50,.70], e:[.70,.30,-.64] },
-    { t:.40, c:[2,-32,3], g:[.40,1.24,.26], d:[.72,.66,.20], e:[.45,-.25,-.85] } ]), R);
-  else if (!spear) S.rollAttack = clip('Rising hook','Low left to high right',[.40,.50,.60,.78,1.12], join(rise(.40,.50,.60,.78,1.12,.42), [
+    { t:.40, c:[2,-32,3], g:[.40,1.24,.26], d:[.72,.66,.20], e:[.45,-.25,-.85] } ], [.30,.40,.62,.92], [.22,.31,.48,.74])), R);
+  else if (!spear) S.rollAttack = clip('Rising hook','Low left to high right',[.30,.39,.48,.60,.96], join(rise(.30,.39,.48,.60,.96,.24), pace([
     { t:0, g:[-.08,.76,.44], d:[-.45,.05,.89], e:[-.3,-.9,-.1] },
     { t:.18, c:[24,52,-6], g:[-.28,.72,.14], d:[-.84,-.16,-.52], e:[-.5,.2,.84], hs:.22 },
     { t:.30, c:[23,56,-6], g:[-.28,.72,.11], d:[-.76,-.18,-.62], e:[-.62,.1,.77], hs:.22 },
@@ -646,47 +661,51 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.365, c:[15,26,-1], g:[-.17,.84,.42], d:[-.72,-.18,.67], e:[.62,.30,.72] },
     { t:.40, c:[9,4,1], g:[.03,1.00,.55], d:[-.10,.06,.99], e:[.80,.60,.05], hs },
     { t:.45, c:[5,-20,3], g:[.27,1.16,.43], d:[.56,.42,.71], e:[.72,.2,-.66] },
-    { t:.50, c:[3,-36,4], g:[.40,1.21,.25], d:[.80,.56,.20], e:[.4,-.2,-.89] } ]), R);
-  else S.rollAttack = clip('Rising thrust','Upward, from the knees',[.35,.45,.55,.70,1.00], join(rise(.35,.45,.55,.70,1.00,.38), [
+    { t:.50, c:[3,-36,4], g:[.40,1.21,.25], d:[.80,.56,.20], e:[.4,-.2,-.89] } ], [.40,.50,.78,1.12], [.30,.39,.60,.96])), R);
+  else S.rollAttack = clip('Rising thrust','Upward, from the knees',[.26,.35,.44,.54,.80], join(rise(.26,.35,.44,.54,.80,.20), pace([
     { t:0, c:[20,34,0], g:[-.20,.74,.30], d:[.14,.06,.99], e:[0,-.99,.06] },
     { t:.18, c:[14,20,0], g:[-.30,.70,.06], d:[.12,.16,.98], e:[0,-.98,.16], hs:.38 },
     { t:.25, c:[13,18,0], g:[-.30,.70,.05], d:[.12,.17,.98], e:[0,-.98,.17], hs:.38 },
     { t:.31, c:[12,42,0], g:[-.23,.86,.42], d:[.10,.18,.98], e:[0,-.98,.18] },
     { t:.35, c:[11,56,0], g:[-.15,1.02,.64], d:[.07,.18,.98], e:[0,-.98,.18], hs },
-    { t:.45, c:[11,60,0], g:[-.15,1.08,.67], d:[.07,.16,.98], e:[0,-.98,.16] } ]), L);
+    { t:.45, c:[11,60,0], g:[-.15,1.08,.67], d:[.07,.16,.98], e:[0,-.98,.16] } ], [.35,.45,.70,1.00], [.26,.35,.54,.80])), L);
 
   // Jump: the weapon goes up on the way, and comes down just before the feet do. The body and legs are the jump's own
   // until the blow, and the landing is deeper and longer than a plain jump's.
-  const hit = .74, end = .84, guardAt = 1.25, total = 1.45, UP = .34, DOWN = .66, deep = sword ? .54 : .69; // the axe head is wider, so it bites sooner
+  const hit = .58, end = .67, guardAt = 1.00, total = 1.18, UP = .26, DOWN = .50, LAND = .63, deep = sword ? .54 : .69; // the axe head is wider, so it bites sooner
   const over = spear ? [
     { t:.10, c:[4,38,0], g:[-.22,.99,.36], d:[.15,.16,.97], e:[0,-.97,.16], hs },
     { t:UP, c:[-3,24,-2], g:[-.30,1.30,.12], d:[.12,-.22,.97], e:[0,-.97,-.22], hs:.38 },
     { t:DOWN, c:[-5,20,-2], g:[-.31,1.34,.07], d:[.12,-.27,.955], e:[0,-.955,-.27], hs:.38 },
-    { t:.70, c:[8,42,0], g:[-.24,1.22,.42], d:[.10,-.24,.965], e:[0,-.965,-.24] },
+    { t:.54, c:[8,42,0], g:[-.24,1.22,.42], d:[.10,-.24,.965], e:[0,-.965,-.24] },
     { t:hit, c:[18,56,0], g:[-.15,1.03,.64], d:[.07,-.20,.98], e:[0,-.98,-.20], hs },
     { t:end, c:[22,60,0], g:[-.15,.92,.67], d:[.07,-.10,.99], e:[0,-.99,-.14] },
-    { t:.88, c:[26,58,0], g:[-.27,.74,.66], d:[.15,-.44,.895], e:[0,-.895,-.44] },
-    { t:.95, c:[22,57,0], g:[-.27,.82,.64], d:[.15,-.38,.92], e:[0,-.92,-.38] },
-    { t:1.02, c:[25,57,0], g:[-.27,.76,.64], d:[.15,-.44,.895], e:[0,-.895,-.44] },
-    { t:1.16, c:[24,56,0], g:[-.27,.77,.62], d:[.15,-.43,.90], e:[0,-.90,-.43], ...free, hs } ]
+    { t:.70, c:[26,58,0], g:[-.27,.74,.66], d:[.15,-.44,.895], e:[0,-.895,-.44] },
+    { t:.76, c:[22,57,0], g:[-.27,.82,.64], d:[.15,-.38,.92], e:[0,-.92,-.38] },
+    { t:.82, c:[25,57,0], g:[-.27,.76,.64], d:[.15,-.44,.895], e:[0,-.895,-.44] },
+    { t:.95, c:[24,56,0], g:[-.27,.77,.62], d:[.15,-.43,.90], e:[0,-.90,-.43], ...free, hs } ]
   : [ { t:.10, c:[4,4,0], g:[.05,1.02,.42], d:[0,.60,.80], e:[0,-.80,.60], hs },
     { t:UP, c:[-13,-4,0], g:[.02,1.53,.25], d:[.02,.72,-.69], e:[0,.69,.72], hs:.17 },
     { t:DOWN, c:[-17,-3,0], g:[.02,1.55,.20], d:[.01,.63,-.77], e:[0,.77,.63], hs:.16 },
-    { t:.675, d:[0,.92,-.38], e:[0,.38,.92] },
-    { t:.71, c:[4,2,0], g:[.02,1.44,.48], d:[0,.88,.47], e:[0,-.47,.88], hs },
+    { t:.515, d:[0,.92,-.38], e:[0,.38,.92] },
+    { t:.555, c:[4,2,0], g:[.02,1.44,.48], d:[0,.88,.47], e:[0,-.47,.88], hs },
     { t:hit, c:[16,6,0], g:[0,1.08,.56], d:[0,.26,.965], e:[0,-.965,.26], hs },
-    { t:.79, c:[28,8,0], g:[0,.82,.62], d:[0,-.30,.954], e:[0,-.954,-.30] },
+    { t:.62, c:[28,8,0], g:[0,.82,.62], d:[0,-.30,.954], e:[0,-.954,-.30] },
     { t:end, c:[31,8,0], g:[0,.78,.58], d:[0,-.34,.94], e:[0,-.94,-.34] },
     // The weapon goes on into the floor, bounces a little and stays there.
-    { t:.88, c:[44,8,0], g:[0,deep,.60], d:[0,-.48,.877], e:[0,-.877,-.48] },
-    { t:.95, c:[38,8,0], g:[0,deep+.10,.57], d:[0,-.36,.933], e:[0,-.933,-.36] },
-    { t:1.02, c:[42,8,0], g:[0,deep+.03,.58], d:[0,-.45,.893], e:[0,-.893,-.45] },
-    { t:1.16, c:[40,8,0], g:[0,deep+.04,.57], d:[0,-.44,.898], e:[0,-.898,-.44], ...free, hs } ];
-  const keep = (jump.keys.filter(k => k.t <= .70+1e-6)).map(({ t, go, fr, fl, p }) => ({ t, go, turn:0, flip:0, rise:0, root:0, fr, fl, p, look:0 }));
-  const late = jump.keys.filter(k => k.t > .70+1e-6 && k.t < .83).map(({ t, go }) => ({ t, go }));
+    { t:.70, c:[44,8,0], g:[0,deep,.60], d:[0,-.48,.877], e:[0,-.877,-.48] },
+    { t:.76, c:[38,8,0], g:[0,deep+.10,.57], d:[0,-.36,.933], e:[0,-.933,-.36] },
+    { t:.82, c:[42,8,0], g:[0,deep+.03,.58], d:[0,-.45,.893], e:[0,-.893,-.45] },
+    { t:.95, c:[40,8,0], g:[0,deep+.04,.57], d:[0,-.44,.898], e:[0,-.898,-.44], ...free, hs } ];
+  // Legs and hips come from the jump. In the dive they run through the rest of the jump's fall in less time.
+  const { from, time } = SPECIAL.dive, legs = t => jump.keys.reduce((a,k) => Math.abs(k.t-t)<Math.abs(a.t-t) ? k : a);
+  const fly = t => Math.max(0, 7*(t-.10)-9.8*(t-.10)**2), h0 = fly(from), v0 = 7-19.6*(from-.10), g0 = diveGravity(h0, v0);
+  const keep = [], late = [];
+  for (let i=0; i*.02<LAND+.03; i++) { const t = +(i*.02).toFixed(2), s = t-from, y = s<=0 ? (t<.10 ? 0 : fly(t)) : t>=LAND ? 0 : Math.max(0, h0+v0*s-g0*s*s/2), go = [0,+y.toFixed(4),0];
+    if (t<=from+time-.04+1e-6) { const k = legs(s<=0 ? t : from+s*(.70-from)/(time-.04)); keep.push({ t, go, turn:0, flip:0, rise:0, root:0, fr:k.fr, fl:k.fl, p:k.p, look:0 }); } else late.push({ t, go }); }
   S.jumpAttack = clip(spear?'Diving thrust':'Falling chop', spear?'Down behind the point':'Straight down', [hit,end,null,guardAt,total], join(
-    [ ...keep, ...late, { t:hit, p:[0,-.08,.04], fr:[.13,.03,.24], fl:[-.15,.05,-.22] }, { t:.814, p:[0,-.12,.04], fr:[.13,0,.26], fl:[-.15,0,-.22] },
-      { t:.90, p:[0,-.39,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:1.00, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:1.16, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] },
+    [ ...keep, ...late, { t:hit, p:[0,-.08,.04], fr:[.13,.03,.24], fl:[-.15,.05,-.22] }, { t:LAND, p:[0,-.12,.04], fr:[.13,0,.26], fl:[-.15,0,-.22] },
+      { t:.71, p:[0,-.39,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:.80, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] }, { t:.95, p:[0,-.35,.03], fr:[.15,0,.32], fl:[-.16,.06,-.26] },
       { t:total, go:[0,0,0], turn:0, flip:0, rise:0, root:0, look:0, p:guard.p, c:guard.c, g:guard.g, d:guard.d, e:guard.e, hs, fr:[.13,0,.20], fl:[-.15,0,-.20] } ],
     [ { t:0, c:guard.c, g:guard.g, d:guard.d, e:guard.e, ...free, hs }, ...over ]), L, { heavy:true, jump:true, press:SPECIAL.press, launch:7.0 });
 
@@ -877,4 +896,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, diveGravity, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };

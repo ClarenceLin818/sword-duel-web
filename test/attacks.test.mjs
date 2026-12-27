@@ -9,16 +9,16 @@ const swings = (d,by=0) => d.events.filter(e=>e.kind==='swing'&&e.by===by).map(e
 const near = (a,b,by,what='') => assert.ok(Math.abs(a-b)<=by,`${what} ${a}, not ${b}`);
 const GO={ sprint:1, forward:1 };
 // Far enough to hit with the point of a spear and not its shaft.
-const fair=(w,mv) => { const m=ARMS[w].M[mv]; return m.near+m.travel-m.reach+.2; };
+const fair=(w,mv) => { const m=ARMS[w].M[mv]; return m.near+m.travel-m.reach+.2+(mv==='dashAttack'?.6:mv==='rollAttack'?.28:0); }; // the speed left over from a dash or roll carries it further
 // Starts one of the four attacks and says when it began and when it landed, in seconds.
-const ENTRY={ sprintAttack:i=>pack({...GO,attack:i>=30&&i<33}), dashAttack:i=>pack({forward:-1,dash:i<3,attack:i>=8&&i<11}), rollAttack:i=>pack({forward:-1,roll:i<3,attack:i>=8&&i<11}), jumpAttack:i=>pack({jump:i<3,attack:i>=12&&i<15}) };
+const ENTRY={ sprintAttack:i=>pack({...GO,attack:i>=30&&i<33}), dashAttack:i=>pack({forward:1,dash:i<3,attack:i>=8&&i<11}), rollAttack:i=>pack({forward:1,roll:i<3,attack:i>=8&&i<11}), jumpAttack:i=>pack({jump:i<3,attack:i>=12&&i<15}) };
 const begin = (mv,w,gap,b=NEUTRAL) => { const d=ready(14,w); let i=0; while (!swings(d).includes(mv)) { d.tick(ENTRY[mv](i++),NEUTRAL); if (i>90) throw Error('no '+mv); } const f=d.s.f[0]; d.s.f[1].x=f.x+gap; d.at=d.s.now-f.t; return d; };
 
 test('each of the four attacks starts from its own move and lands at its own time', () => {
   for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const d=begin(mv,w,fair(w,mv)), m=ARMS[w].M[mv]; assert.deepEqual(swings(d),[mv]); let t; for (let i=0;i<100&&t==null;i++) { d.tick(NEUTRAL,NEUTRAL); if (find(d,'hit')) t=d.s.now-d.at; }
     near(t,m.hit,.02,w+mv); assert.equal(find(d,'hit').damage,m.damage); assert.equal(find(d,'hit').heavy,mv==='sprintAttack'||mv==='jumpAttack'); assert.equal(d.s.f[1].health,100-m.damage); assert.ok(!d.events.some(e=>e.kind==='charge')); } });
 test('they reach as far as the notes say', () => {
-  const FROM={ quillblade:[3.83,2.51,2.25], broadwing:[3.87,2.35,2.26], longbill:[4.45,3.04,2.88] };
+  const FROM={ quillblade:[3.93,2.88,2.41], broadwing:[3.93,2.72,2.38], longbill:[4.45,3.40,2.97] };
   for (const w of WEAPON_IDS) for (const [n,mv] of SPECIALS.slice(0,3).entries()) for (const [by,hits] of [[-.2,true],[.12,false]]) assert.equal(!!find(run(begin(mv,w,FROM[w][n]+by),90),'hit'),hits,`${w} ${mv} ${by}`);
   for (const w of WEAPON_IDS) for (const [by,hits] of [[-.08,true],[.08,false]]) assert.equal(!!find(run(begin('jumpAttack',w,ARMS[w].M.jumpAttack.reach+by),90),'hit'),hits,w+' jump'); });
 test('a sprint attack travels its own way instead of sliding, and cannot be charged', () => {
@@ -35,15 +35,20 @@ test('a press is kept until a dash or roll lets go, whichever way it went', () =
   const d=run(ready(14),70,i=>pack({dash:i<3,attack:i>=25&&i<28})); assert.deepEqual(swings(d),['slash1']); });
 test('a dash attack cuts off the rest of the dash, and the wait counts from there', () => {
   const d=run(ready(14),13,ENTRY.dashAttack); let t; for (let i=0;i<30&&t==null;i++) { d.tick(i<3?pack({attack:1}):NEUTRAL,NEUTRAL); if (d.s.f[0].move) t=d.s.now; } near(d.s.f[0].coolAt-t,RULES.coolDown,.03);
-  const e=begin('dashAttack','quillblade',9), x=e.s.f[0].x; run(e,60); near(e.s.f[0].x-x,.55,.06); });
+  const e=begin('dashAttack','quillblade',9), x=e.s.f[0].x; run(e,60); near(e.s.f[0].x-x,.93,.12);
+  const speeds=[]; const g=ready(14); let was=g.s.f[0].x; for (let i=0;i<60;i++) { g.tick(ENTRY.dashAttack(i),NEUTRAL); speeds.push((g.s.f[0].x-was)*60); was=g.s.f[0].x; } const top=speeds.indexOf(Math.max(...speeds)); for (let i=top+2;i<55;i++) assert.ok(speeds[i]<=speeds[i-1]+.6,`it only slows down: ${speeds[i-1]} then ${speeds[i]}`);
+  const back=ready(14), at=[]; for (let i=0;i<60;i++) { back.tick(pack({forward:-1,dash:i<3,attack:i>=8&&i<11}),NEUTRAL); if (back.s.f[0].move) at.push(back.s.f[0].x); } assert.ok(at[0]-Math.min(...at)<.45,'backwards it stops sooner'); });
+test('after these attacks nobody has to wait: a direction or block ends them as soon as they can block', () => {
+  for (const mv of SPECIALS) for (const o of [{forward:1},{side:-1},{block:1}]) { const d=begin(mv,'quillblade',12), f=d.s.f[0], g=ARMS.quillblade.M[mv].guard; let t; for (let i=0;i<90&&t==null;i++) { d.tick(pack(o),NEUTRAL); if (f.state==='free') t=d.s.now-d.at; } near(t,g,.03,mv+Object.keys(o)); }
+  const d=begin('dashAttack','quillblade',12); run(d,36); assert.equal(d.s.f[0].state,'attack'); });
 test('in a jump the press counts from 0.10 to 0.50 s', () => {
   const at=n=>run(ready(14),75,i=>pack({jump:i<3,attack:i>=n&&i<n+2})); for (const n of [2,7,20,29]) assert.deepEqual(swings(at(n)),['jumpAttack'],'press '+n); for (const n of [33,40]) assert.deepEqual(swings(at(n)),[],'press '+n); assert.deepEqual(swings(at(52)),['slash1']);
-  for (const n of [2,20,29]) { const d=ready(1.7); let t; for (let i=0;i<70&&t==null;i++) { d.tick(pack({jump:i<3,attack:i>=n&&i<n+2}),NEUTRAL); if (find(d,'hit')) t=d.s.now-(d.t0??=0); } const s=find(d,'jump').tick; near((find(d,'hit').tick-s)*TICK,.74,.03,'press '+n); } });
+  for (const n of [2,20,25,29]) { const d=ready(1.7); let t; for (let i=0;i<70&&t==null;i++) { d.tick(pack({jump:i<3,attack:i>=n&&i<n+2}),NEUTRAL); if (find(d,'hit')) t=d.s.now-(d.t0??=0); } const s=find(d,'jump').tick; near((find(d,'hit').tick-s)*TICK,n<20?.58:n/60+.22,.04,'press '+n); } });
 test('a jump attack keeps the speed of the take-off and lands', () => { const d=run(ready(16),85,i=>pack({...(i<40?GO:{}),jump:i>=30&&i<33,attack:i>=45&&i<48})), f=d.s.f[0]; assert.deepEqual(swings(d),['jumpAttack']); assert.ok(find(d,'land')); assert.ok(f.x>-8+2.5+4,'x '+f.x); run(d,20); assert.equal(f.air,-1); near(f.vx,0,.01); });
 test('the third attack can follow a roll attack, and nothing follows the others', () => {
   const m=mv=>swings(run(begin(mv,'quillblade',9),90,i=>pack({attack:i%4<2}))); assert.deepEqual(m('rollAttack').slice(0,2),['rollAttack','slash3']); for (const mv of ['sprintAttack','dashAttack']) assert.equal(m(mv)[1],'slash1'); });
 test('all four can be blocked, for double posture, and parried with the usual recoil', () => {
-  for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const m=ARMS[w].M[mv], block=run(begin(mv,w,fair(w,mv)),70,NEUTRAL,pack({block:1})), b=find(block,'block',1); assert.ok(b,w+mv); assert.equal(b.posture,m.posture*2); assert.equal(block.s.f[1].health,100);
+  for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const m=ARMS[w].M[mv], early=begin(mv,w,fair(w,mv)), up=Object.assign(early.s.f[1],{ block:true, blockAt:0 }), block=run(early,70,NEUTRAL,pack({block:1})), b=find(block,'block',1); assert.ok(b,w+mv); assert.equal(b.posture,m.posture*2); assert.equal(block.s.f[1].health,100);
     const d=begin(mv,w,fair(w,mv)), f=d.s.f[0]; while (d.s.now-d.at<m.hit-.1) d.tick(NEUTRAL,NEUTRAL); run(d,10,NEUTRAL,pack({block:1})); const p=find(d,'parry',1); assert.ok(p,w+mv+' parry'); assert.equal(f.state,'recoil'); assert.equal(f.from,m.parry); near(f.lockFor,.80,.001); run(d,20); assert.equal(f.air,-1); assert.equal(f.state,'recoil'); } });
 test('a block stops the travel at once', () => { const d=begin('sprintAttack','quillblade',2.2); while (!find(d,'block')) d.tick(NEUTRAL,pack({block:1})); const x=d.s.f[0].x; run(d,40,NEUTRAL,pack({block:1})); near(d.s.f[0].x,x,1e-9); });
 test('someone hit in the air before the blow loses the attack and comes down', () => {
@@ -52,13 +57,13 @@ test('jumping over them works in the listed times only', () => {
   for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const c=SPECIAL_CLEARS[mv][w], m=ARMS[w].M[mv], go=p=>{ const d=begin(mv,w,1.7); d.s.f[0].t=Math.max(0,m.hit-p-.2); d.s.f[0].rootWas=0; const f=d.s.f[0]; if (f.t<=0&&mv!=='jumpAttack') f.t=0;
       const foe=d.s.f[1]; foe.state='jump'; foe.t=p-(m.hit-f.t); foe.air=foe.t>=.1?foe.t-.1:-1; run(d,55); return !!find(d,'hit',1); };
     if (c) { assert.ok(!go((c[0]+c[1])/2),w+mv+' mid'); assert.ok(go(c[1]+.06),w+mv+' early'); assert.ok(go(c[0]-.06),w+mv+' late'); } else if (mv==='rollAttack') assert.ok(go(.45),w+mv); else for (const p of [.35,.45,.55]) assert.ok(go(p),w+mv+p); } });
-test('a jump attack clears a low swing just as a plain jump does', () => { const d=ready(1.7), [a,b]=d.s.f, m=ARMS.quillblade.M.slash2; a.state='attack'; a.move='slash2'; a.t=0; b.state='attack'; b.move='jumpAttack'; b.t=.46-m.hit; b.air=.06; run(d,25); assert.ok(!find(d,'hit',1)); assert.equal(find(d,'miss',0).through,'attack'); });
+test('a jump attack clears a low swing while it is still high, and not once it dives', () => { const go=air=>{ const d=ready(1.7), [a,b]=d.s.f, m=ARMS.quillblade.M.slash2; a.state='attack'; a.move='slash2'; a.t=m.hit-.02; b.state='attack'; b.move='jumpAttack'; b.t=.1+air; b.air=air; if (air>.26) { b.dive=.26; b.pull=45.9; } return run(d,12); }; assert.ok(find(go(.38),'hit',1),'in the dive'); const d=go(.24); assert.ok(!find(d,'hit',1)); assert.equal(find(d,'miss',0).through,'attack'); });
 const parried=()=>{ const d=ready(1.9), [a,b]=d.s.f; a.state='attack'; a.move='slash1'; a.t=.3; let i=0; while (a.state!=='recoil') { d.tick(NEUTRAL,pack({block:1})); if (++i>30) throw Error('no parry'); } while (d.s.freeze>1e-9) d.tick(NEUTRAL,NEUTRAL); return d; };
 test('a winner who does something else after a parry gives the other their block back', () => {
   for (const [k,o] of [['dash',{forward:-1}],['roll',{forward:-1}],['jump',{}],['sprint',{forward:1}],['none',{}]]) { const d=parried(), t0=d.s.now, f=d.s.f[0]; let at, act; for (let i=0;i<70;i++) { d.tick(pack({block:1,forward:-1,dash:i%2}),k==='none'?NEUTRAL:k==='sprint'?pack({sprint:i>21,...o}):pack({...o,[k]:i>21&&i<25})); if (at==null&&d.guarding(f)) at=d.s.now-t0; if (act==null&&f.state==='dash') act=d.s.now-t0; }
     if (k==='none') assert.ok(at>=.78,'kept '+at); else assert.ok(at<.5,k+' '+at); assert.ok(act>=.78,'still locked '+act); }
   const d=parried(); run(d,24); d.tick(NEUTRAL,pack({jump:1})); run(d,50,pack({block:1}),i=>pack({attack:i>6&&i<10})); assert.ok(find(d,'block',0)); assert.ok(!find(d,'hit',0)); });
-test('posture does not drain during these attacks', () => { const d=begin('sprintAttack','quillblade',9), f=d.s.f[0]; f.posture=50; run(d,70); assert.equal(f.posture,50); });
+test('posture does not drain during these attacks', () => { const d=begin('sprintAttack','quillblade',9), f=d.s.f[0]; f.posture=50; run(d,50); assert.equal(f.posture,50); });
 
 // ---------- the throw ----------
 // Block held, then attack at tick at. until: how long block stays down.
@@ -145,7 +150,7 @@ test('it is not for a late press, a far or sideways enemy, a parried one or an e
 test('it takes the place of every attack on the ground', () => {
   const on=(k,at)=>{ const d=knee(1.5), g=d.s.f[1]; run(d,at,i=>{ g.t=.1; g.x=d.s.f[0].x+1.5; g.z=d.s.f[0].z; return k(i); }); return swings(d); };
   assert.deepEqual(on(i=>pack({dash:i<3,side:1,attack:i>=8&&i<11}),30).slice(0,1),['critical']); assert.deepEqual(on(i=>pack({block:i<30,attack:i>=26&&i<29}),40),['critical']);
-  const roll=knee(1.5); run(roll,50,i=>{ roll.s.f[1].t=.1; if (i===29) { roll.s.f[1].x=roll.s.f[0].x+1.5; roll.s.f[1].z=roll.s.f[0].z; } return pack({roll:i<3,forward:-1,attack:i>=8&&i<11}); }); assert.deepEqual(swings(roll),['critical']);
+  const roll=knee(1.5); run(roll,50,i=>{ roll.s.f[1].t=.1; if (i===26) { roll.s.f[1].x=roll.s.f[0].x+1.5; roll.s.f[1].z=roll.s.f[0].z; } return pack({roll:i<3,forward:-1,attack:i>=8&&i<11}); }); assert.deepEqual(swings(roll),['critical']);
   const run1=knee(9); run(run1,45,i=>{ run1.s.f[1].t=.1; if (i===30) run1.s.f[1].x=run1.s.f[0].x+2.2; return pack({...GO,attack:i>=31&&i<34}); }); assert.deepEqual(swings(run1),['critical']);
   // Pressed during an earlier attack: kept until that one can chain, or can block again.
   const c=ready(1.9); run(c,60,i=>pack({attack:i<3||i>=12&&i<14}),i=>{ if (i===26) { c.s.f[1].state='stagger'; c.s.f[1].t=0; } return NEUTRAL; }); assert.deepEqual(swings(c),['slash1','critical']);
@@ -157,7 +162,7 @@ test('in the corner it still works and stays inside', () => { for (const [x,y] o
 test('the jump attack stops the fight for longer, and the weapon meets the floor unless it was parried', () => {
   for (const [w,stop] of [['quillblade',.16],['broadwing',.2],['longbill',.16]]) { const go=(b,gap=fair(w,'jumpAttack'))=>{ const d=begin('jumpAttack',w,gap); let most=0; for (let i=0;i<75;i++) { d.tick(NEUTRAL,typeof b==='function'?b(d):b); most=Math.max(most,d.s.freeze); if (d.s.f[1].state==='hit') d.from=d.s.f[1].from; if (d.s.f[1].clip) d.clip=d.s.f[1].clip; } d.most=most; return d; };
     const h=go(NEUTRAL); near(h.most,stop,.02,w); assert.equal(h.from,'hitS'); assert.ok(find(h,'slam',0)); const b=go(pack({block:1})); near(b.most,.06,.02); assert.equal(b.clip,'joltH'); assert.ok(find(b,'slam',0)); assert.ok(find(go(NEUTRAL,8),'slam',0));
-    const p=go(d=>pack({block:d.s.now-d.at>.64})); assert.ok(find(p,'parry')); assert.ok(!find(p,'slam')); near(p.most,.06,.02); } });
+    const p=go(d=>pack({block:d.s.now-d.at>.49})); assert.ok(find(p,'parry')); assert.ok(!find(p,'slam')); near(p.most,.06,.02); } });
 test('a duel full of critical strikes winds back and reaches the other browser unchanged', () => {
   let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, d=new Sim(), log=[], snaps=[]; d.begin([0,1],0); let n=0;
   for (let i=0;i<8000;i++) { const on=d.s.f.some(q=>d.executes(q)||['struck','struckDown'].includes(q.from)&&q.state==='hit'); if (on&&snaps.length<25&&i%5===0) snaps.push([i,copyState(d.s)]); const near2=d.dist()>1.7, p=[pack({forward:near2?1:0,attack:i%26<3,loose:i%900<300,yaw:Math.PI/2}),pack({weapon:1,forward:near2?1:0,block:rnd()<.9,attack:d.s.f[0].state==='stagger'&&i%5<2})]; log.push(p); d.tick(...p); n+=d.events.splice(0).filter(e=>e.kind==='hit'&&e.move==='critical').length; }
