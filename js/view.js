@@ -82,6 +82,8 @@ export class View {
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15,(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff' }[kind]); }
   // dip: how many degrees the view nods down and back. Players who asked their system for less movement get neither.
+  // A shake that goes on: full at first, then dying away over about a second and a half.
+  rumble(size, dip=0) { this.bump(size,dip); if (!this.calm.matches) this.rumbling={ t:0, size:size*this.shakeSize }; }
   bump(size, dip=0) { if (this.calm.matches) return; this.shake=Math.max(this.shake,size*this.shakeSize); if (dip) this.dips=[...(this.dips||[]).filter(d => d.t<.6),{ t:0, by:dip*this.shakeSize }]; }
   // Dust where fighter i's weapon meets the floor: chunks thrown outwards, and a flat ring.
   puff(i, w) {
@@ -225,7 +227,7 @@ export class View {
     const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side);
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
-    this.shake*=Math.exp(-dt*11); let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
+    this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
