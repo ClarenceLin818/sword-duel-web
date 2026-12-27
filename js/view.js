@@ -36,7 +36,9 @@ export class View {
   }
   // ---------- set up ----------
   // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be parried.
-  toon(o, red) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }); if (red) m.onBeforeCompile=s => { s.uniforms.red=red; s.fragmentShader='uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); }; return m; }
+  // shine: the same for a golden glow, under the red.
+  toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }); if (shine) m.customProgramCacheKey=() => 'shine';
+    if (red) m.onBeforeCompile=s => { s.uniforms.red=red; if (shine) s.uniforms.shine=shine; s.fragmentShader=(shine?'uniform float shine;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); }; return m; }
   // flat triangles in, a mesh with a dark outline out
   mesh(P, col, uv, mat, fat=1.3) {
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); if (uv) g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
