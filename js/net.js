@@ -1,7 +1,7 @@
 // Connects two browsers directly (WebRTC). PeerJS's free public service only introduces them to each other;
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
-export const VERSION = 26;
+export const VERSION = 27;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
