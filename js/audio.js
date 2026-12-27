@@ -11,7 +11,7 @@ export function level() { if (!ctx) return; out.fx.gain.value=volume.master*volu
 // pitch 1 is as recorded. Every play is up to 5% higher or lower, unless exact is set.
 export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
-  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud; s.connect(g).connect(out.fx); s.start(); }
+  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud; s.connect(g).connect(out.fx); s.start(); return g; }
 // ---------- the crowd in the two small arenas, and the sea and fires round the island ----------
 // Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. mood runs from 0 to 1 and makes the murmur louder; the menu halves it.
 const CROWDS={ birdcage:20, roost:18 }, AMBIENT={ emberisle:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, asked={};
@@ -28,13 +28,15 @@ export function crowd(place, mood=0, quiet=false) {
 }
 // The campfires round the boss erupt, and from the end of that they burn on until the fight is over. The island's own sound is silent meanwhile.
 let calmTill=0, burn;
-export function erupt() { play('erupt',{ exact:true }); if (ctx) calmTill=ctx.currentTime+2.8; }
+// The two are blended: the eruption dies away from 2.2 s on, while the fire, a good deal quieter, slowly comes up under it from 1.8 s on.
+const BURN={ loud:.65, from:1.8, rise:.9 };
+export function erupt() { const g=play('erupt',{ exact:true }); if (!ctx) return; const t=ctx.currentTime; calmTill=t+BURN.from; g?.gain.setTargetAtTime(0,t+2.2,.6); }
 export function burning(on, quiet=false) {
   if (!ctx||!on&&!burn) return; const t=ctx.currentTime;
   if (!on) { burn.g.gain.setTargetAtTime(0,t,.3); burn.s.stop(t+2); burn=null; return; }
   fetchOnce('fireburn.mp3',b => { bank.fireburn=b; }); const b=bank.fireburn; if (!b) return;
-  if (!burn) { if (t<calmTill-.3) return; const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=12.5; g.gain.value=0; s.connect(g).connect(out.fx); s.start(t,.5); burn={ s, g }; }
-  burn.g.gain.setTargetAtTime(quiet?.5:1,t,.3);
+  if (!burn) { if (t<calmTill) return; const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=12.5; g.gain.value=0; s.connect(g).connect(out.fx); s.start(t,.5); burn={ s, g, up:t+4*BURN.rise }; }
+  burn.g.gain.setTargetAtTime(BURN.loud*(quiet?.5:1),t,t<burn.up?BURN.rise:.3); // slow only while it comes up, so that the menu quietens it at once
 }
 const stop=(c,fade) => { if (!c) return; const t=ctx.currentTime; if (c.from>t) c.s.stop(); else { c.g.gain.setTargetAtTime(0,t,fade/3); c.s.stop(t+fade*2); } if (shout===c) shout=null; };
 // One cheer at a time. A bigger one takes over; a smaller or equal one is skipped while the last is younger than a second.
