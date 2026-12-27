@@ -1,6 +1,6 @@
 // The sounds made for the Unreal version, played with the same pitches and volumes.
 let ctx, out={}, bank={}; export const volume={ master:.8, fx:.9 };
-const TAKES={ block:3, break:1, charged:1, critical:1, count:1, fall:1, go:1, hit:3, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, roundlost:1, roundwon:1, slam:2, smash:2, step:4, swing:3 }; // how many versions of each sound there are
+const TAKES={ block:3, break:1, charged:1, critical:1, count:1, erupt:1, fall:1, go:1, hit:3, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, roundlost:1, roundwon:1, slam:2, smash:2, step:4, swing:3 }; // how many versions of each sound there are
 const load=async file => { const r=await fetch(new URL('../sounds/'+file,import.meta.url)); if (!r.ok) throw Error(file); return ctx.decodeAudioData(await r.arrayBuffer()); };
 export function wake() { // browsers only allow sound after a click or key press
   if (!ctx) { const A=window.AudioContext||window.webkitAudioContext; if (!A) return; ctx=new A(); const c=ctx.createDynamicsCompressor(); c.connect(ctx.destination); out.fx=ctx.createGain(); out.fx.connect(c); level();
@@ -25,6 +25,15 @@ export function crowd(place, mood=0, quiet=false) {
   fetchOnce(`crowd-${name}.mp3`,b => { bank['crowd-'+name]=b; }); const b=bank['crowd-'+name]; if (!b) return;
   if (!murmur) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=.5+(CROWDS[name]||AMBIENT[name]); g.gain.value=0; s.connect(g).connect(stands); s.start(t,.5); murmur={ name, people, s, g }; } // half a second of the loop's other end is kept on each side, so MP3 padding can't leave a gap
   murmur.g.gain.setTargetAtTime((1+.6*mood)*(quiet?.5:1),t,.35);
+}
+// The pillars of flame round the boss, on top of the island's own sound.
+let blaze;
+export function pillars(on, quiet=false) {
+  if (!ctx||!on&&!blaze) return; const t=ctx.currentTime;
+  if (!on) { blaze.g.gain.setTargetAtTime(0,t,.3); blaze.s.stop(t+2); blaze=null; return; }
+  fetchOnce('firepillars.mp3',b => { bank.firepillars=b; }); const b=bank.firepillars; if (!b) return;
+  if (!blaze) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=12.5; g.gain.value=0; s.connect(g).connect(out.fx); s.start(t,.5); blaze={ s, g }; }
+  blaze.g.gain.setTargetAtTime(quiet?.5:1,t,.2);
 }
 const stop=(c,fade) => { if (!c) return; const t=ctx.currentTime; if (c.from>t) c.s.stop(); else { c.g.gain.setTargetAtTime(0,t,fade/3); c.s.stop(t+fade*2); } if (shout===c) shout=null; };
 // One cheer at a time. A bigger one takes over; a smaller or equal one is skipped while the last is younger than a second.

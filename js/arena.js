@@ -31,7 +31,8 @@ function pattern(t) {
   const m=new T.DataTexture(a,N,N); m.wrapS=m.wrapT=T.RepeatWrapping; m.magFilter=T.NearestFilter; m.minFilter=T.LinearMipmapLinearFilter; m.generateMipmaps=true; m.anisotropy=4; m.colorSpace=T.SRGBColorSpace; m.needsUpdate=true; return m;
 }
 // The crowd's clock and mood, shared by every arena; flames, leaves and water use the clock too. The view moves them on each frame.
-export const crowd={ uTime:{value:0}, uCheer:{value:0} };
+// uErupt 0 to 1 turns Ember Isle's campfires into pillars of flame, uSince is the seconds since that began.
+export const crowd={ uTime:{value:0}, uCheer:{value:0}, uErupt:{value:0}, uSince:{value:99} };
 const MOVES={ crowd:['aCrowd',3,crowdData,CROWD_HEAD,CROWD_BODY], motion:['aMotion',2,motionData,MOTION_HEAD,MOTION_BODY] };
 export function buildArena(J, ramp) {
   const group=new T.Group(), F=J.fog, bins={};

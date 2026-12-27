@@ -6,6 +6,7 @@ import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
+import { erupted } from './boss.js';
 
 const TEAMS=['Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
@@ -139,6 +140,8 @@ export class View {
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, extra=frozen||s.freeze>0?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
+    // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
+    const [up,since]=erupted(s.f[1],extra), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[1].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
     const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant;
     s.f.forEach((f,i) => { if (f.giant) return this.big(sim,f,at[i],frozen||s.freeze>0?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=s.freeze>0&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;

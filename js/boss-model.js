@@ -1,7 +1,9 @@
 // Big Toast's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
 // from the bone, as in boss-moves.js. Chunky pieces like the two duelists'. No drawing here, so that both games can use it.
 import { BODY as S } from './boss-moves.js';
-export const PAINT={ skin:'#93D250', cheek:'#5E9F3A', white:'#FFFDF6', ink:'#2B2636', shirt:'#E6CB8E', shirt2:'#C9A866', shorts:'#6B4F3C', scarf:'#E5533D', scarf2:'#F4C542', sash:'#2F7F73', sock:'#F4E8CF', boot:'#5A3A2E', sole:'#3A2A2A', pack:'#A8443A', pack2:'#E9B44C', stick:'#8B5A33', mallow:'#FFF3E2', toast:'#E0A254', burnt:'#6A3B22', ember:'#FF8A1F', flame:'#FFD23C' };
+export const PAINT={ skin:'#93D250', cheek:'#5E9F3A', white:'#FFFDF6', ink:'#2B2636', shirt:'#E6CB8E', shirt2:'#C9A866', shorts:'#6B4F3C', scarf:'#E5533D', scarf2:'#F4C542', sash:'#2F7F73', sock:'#F4E8CF', boot:'#5A3A2E', sole:'#3A2A2A', pack:'#A8443A', pack2:'#E9B44C', stick:'#8B5A33', mallow:'#FFF3E2', toast:'#E0A254', burnt:'#6A3B22', ember:'#FF8A1F', flame:'#FFD23C', cap:'#FFFFFF', cap2:'#E3E6EE' };
+// What changes on his body once he is furious.
+export const FURY={ skin:'#E23A26', cheek:'#A81E1C' };
 
 // Turns every triangle of one convex piece outwards.
 const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
@@ -33,11 +35,17 @@ blob([[.17,.15,.36],[.235,.205,.40],[.22,.19,.455],[.13,.12,.50]],'scarf'); box(
 box(0,.17,-.315,.21,.21,.12,'pack'); box(0,.10,-.44,.14,.09,.03,'pack2'); box(-.235,.12,-.30,.03,.09,.07,'pack2'); box(.235,.12,-.30,.03,.09,.07,'pack2');
 loft([-.27,-.24,.24,.27].map((x,i) => { const r=i%3?.085:.06; return Array.from({ length:8 },(_,k) => { const a=k/8*2*Math.PI; return [x,.46+r*Math.sin(a),-.30+r*Math.cos(a)]; }); }),(i) => i===1?'scarf2':'pack2'); box(-.12,.46,-.30,.018,.092,.092,'boot'); box(.12,.46,-.30,.018,.092,.092,'boot');
 // ---------- head ----------
-part('head'); blob([[.12,.12,-.02],[.24,.22,.04],[.30,.27,.16],[.31,.275,.30],[.285,.25,.42],[.20,.18,.50]],'skin',0,10); for (const k of [-1,1]) { box(k*.315,.24,0,.035,.055,.045,'skin'); disc(k*.20,.15,.235,.05,.034,.012,'cheek',8); } box(0,.215,.29,.035,.028,.035,'cheek',.3);
-part('head','eyes'); for (const k of [-1,1]) disc(k*.10,.285,.262,.078,.10,.02,'white',12);
-part('head','pupils'); for (const k of [-1,1]) disc(k*.088,.275,.284,.036,.05,.008,'ink',8);
-part('head','mouth'); disc(0,.125,.232,.075,.030,.016,'ink',8); disc(0,.112,.246,.045,.013,.005,'scarf',6);
-part('head','grit'); disc(0,.125,.232,.095,.036,.016,'ink',8); box(0,.127,.252,.066,.017,.004,'white');
+part('head'); { const R=.31, n=9; loft(Array.from({ length:n+1 },(_,i) => { const a=(i/n-.5)*Math.PI*.985; return ring(R*Math.cos(a),R*Math.cos(a),.25+R*Math.sin(a),0,0,18,.5,0); }),'skin'); } for (const k of [-1,1]) disc(k*.20,.15,.185,.05,.034,.042,'cheek',8); // a ball, with nothing sticking out but the eyes
+// a small white cap on top of the ball, tipped back a little, with a short peak and a button
+{ const tip=([x,y,z]) => { const u=-.16, Y=y-.25; return [x,.25+Y*Math.cos(u)-z*Math.sin(u),z*Math.cos(u)+Y*Math.sin(u)]; }, r=(w,y) => ring(w,w,y,0,0,12,.5,0).map(tip);
+  loft([r(.198,.485),r(.206,.50),r(.206,.525)],'cap2'); loft([r(.200,.52),r(.188,.585),r(.140,.635),r(.060,.655)],'cap'); loft([r(.026,.65),r(.022,.672)],'cap2');
+  const peak=(y,g) => Array.from({ length:9 },(_,i) => { const a=(.12+.76*i/8)*Math.PI; return [Math.cos(a)*(.185+g),y-.02*Math.abs(Math.cos(a)),.07+Math.sin(a)*(.225+g)]; }).map(tip); loft([peak(.488,0),peak(.508,.004)],'cap2'); }
+part('head','eyes'); for (const k of [-1,1]) disc(k*.10,.285,.235,.078,.10,.082,'white',12);
+part('head','pupils'); for (const k of [-1,1]) disc(k*.088,.275,.316,.036,.05,.008,'ink',8);
+// eyelids half closed over the eyes, lower towards the middle, only while he is furious. The bone's name is from the eyebrows he once had.
+part('head','brows'); for (const k of [-1,1]) { const edge=[]; for (let i=0;i<=8;i++) { const a=(-.02+i*.1175)*Math.PI; edge.push([.10+.086*Math.cos(a),.285+.108*Math.sin(a)]); } const cut=x => .298+(x-.02)*.38, E=edge.map(([x,y]) => [x,Math.max(y,cut(x))]); loft([.235,.324].map(z => E.map(([x,y]) => [k*x,y,z])),'skin'); }
+part('head','mouth'); disc(0,.125,.245,.075,.030,.053,'ink',8); disc(0,.112,.297,.045,.013,.005,'scarf',6);
+part('head','grit'); disc(0,.125,.240,.095,.036,.058,'ink',8); box(0,.127,.300,.066,.017,.004,'white');
 // ---------- limbs ----------
 for (const [s,k] of [['r',1],['l',-1]]) {
   part('arm_'+s); blob([[.075,.075,-.06],[.105,.105,-.01],[.105,.105,.13],[.09,.09,.16]],'shirt'); blob([[.066,.066,.13],[.070,.070,S.upper+.02]],'skin');

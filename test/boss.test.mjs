@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/sim.js';
-import { BossSim, BOSS } from '../js/boss.js';
+import { BossSim, BOSS, erupted } from '../js/boss.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossStretch, bossSticks } from '../js/boss-moves.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -32,3 +32,4 @@ test('a long fight stays in the arena, keeps the two apart, and its log plays ba
   const h=new BossSim({ seed:42 }), l2=new Recorder(h,[0,0],BOSS.map,42); h.begin([0,0]); for (let i=0;i<1500;i++) { const a=pack({ forward:1, attack:i%40<4, roll:i%200===0 }); h.tick(a,NEUTRAL); l2.tick(a,NEUTRAL,[]); }
   const back=replay(read(write(l2.done(null),18)),() => {}); assert.deepEqual(back.s,h.s); });
 test('the spin and the turning swing do their full damage up close too', () => { for (const [k,at] of [['spin',0],['behind',Math.PI]]) for (const d of [1.6,2.2,3.4]) for (const h of mine(against(face(d,at),k),'hit')) { assert.equal(h.damage,M[k].damage,k+d); assert.equal(h.shaft,false); } });
+test('the campfires erupt when he throws his sticks up, and die down when he is beaten', () => { const g=calm(), b=g.s.f[1], up=BOSS_CLIPS.ignite.burst; assert.equal(erupted(b)[0],0); b.health=150; while (b.state!=='ignite') g.tick(NEUTRAL,NEUTRAL); assert.equal(erupted(b)[0],0); while (b.t<up) g.tick(NEUTRAL,NEUTRAL); assert.equal(erupted(b)[0],1); assert.ok(erupted(b)[1]<.1); for (let i=0;i<300;i++) g.tick(NEUTRAL,NEUTRAL); assert.equal(erupted(b)[0],1); g.set(b,'dead'); assert.equal(erupted(b)[0],0); });

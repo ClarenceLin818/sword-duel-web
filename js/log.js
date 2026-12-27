@@ -37,7 +37,7 @@ export function describe(e, who) {
     case 'release': return `${D} ${verb(D,'throw')} ${D==='You'?'your':'their'} weapon.`; case 'pickup': return `${D} ${verb(D,'pick')} up ${D==='You'?'your':'their'} weapon.`;
     case 'miss': return e.move==='throw'&&!e.through?`${D} ${verb(D,'miss')} with the throw.`:e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
     case 'dash': case 'roll': case 'sprint': return `${D} ${verb(D,e.kind)} ${TO[e.way]}.`; case 'jump': return `${D} ${verb(D,'jump')}.`;
-    case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'ignite': return 'The marshmallows catch fire.'; case 'map': return 'The map changes.';
+    case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'ignite': return 'He is furious. The marshmallows catch fire and the campfires erupt.'; case 'map': return 'The map changes.';
     default: return ''; }
 }
 const pairs=a => { const out=[]; for (const x of a) { if (out.length&&out.at(-1)[0]===x) out.at(-1)[1]++; else out.push([x,1]); } return out; };

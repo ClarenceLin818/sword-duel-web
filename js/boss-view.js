@@ -1,7 +1,7 @@
 // Draws the boss: his body, his face, the trails of his sticks and the fire on them. It only reads the state.
 import * as T from 'three';
 import { SCALE, BOSS_MOVES, BOSS_CLIPS, STRIDE, BODY, bossPose, bossWalk, bossBones, bossSticks, mixPose } from './boss-moves.js';
-import { PARTS, PAINT } from './boss-model.js';
+import { PARTS, PAINT, FURY } from './boss-model.js';
 import { BOSS } from './boss.js';
 import { warning } from './sim.js';
 const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
@@ -10,11 +10,12 @@ export class Giant {
   // view lends its toon paint, outline and scene
   constructor(view) {
     this.view=view; const skin=view.toon({ vertexColors:true },this.hit={ value:0 }), weapon=view.toon({ vertexColors:true },this.warn={ value:0 }), glow=new T.MeshBasicMaterial({ vertexColors:true });
-    this.root=new T.Group(); this.bones={}; this.groups={}; this.phase=0; this.now=null; this.from=null; this.blend=1; this.id=''; this.head=new T.Vector3(); this.pull=0;
+    this.root=new T.Group(); this.bones={}; this.groups={}; this.phase=0; this.now=null; this.from=null; this.blend=1; this.id=''; this.head=new T.Vector3(); this.pull=0; this.paints=[]; this.fury=0;
     for (const p of PARTS) { const b=this.bones[p.bone]??=(() => { const g=new T.Group(); g.matrixAutoUpdate=false; this.root.add(g); return g; })(), P=[], cols=[];
       // right becomes minus x, so the corners go round the other way
       for (let i=0;i<p.c.length;i++) { for (const j of [0,2,1]) { const k=i*9+j*3; P.push(-p.v[k],p.v[k+1],p.v[k+2]); } cols.push(new T.Color(PAINT[p.c[i]])); }
       const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
+      p.c.forEach((c,i) => { if (FURY[c]) this.paints.push({ at:m.children[0].geometry.attributes.color, i:i*3, calm:cols[i], mad:new T.Color(FURY[c]), mid:new T.Color('#F2A23A') }); });
       b.add(m); (this.groups[p.group]??=[]).push(m); }
     this.trails=['r','l'].map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(12*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff1d6', transparent:true, opacity:.6, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; this.root.add(m); return m; });
   }
@@ -38,11 +39,13 @@ export class Giant {
     const q=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
     const shake=s.freeze>0&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
     for (const k in this.bones) { let b=B[k]; if (!b&&k.startsWith('flame')) { const a=B['stick_'+k.slice(-1)]; b={ at:a.at.map((v,i) => v+a.y[i]*BODY.mallow), x:[1,0,0], y:[0,1,0], z:[0,0,1] }; } set(this.bones[k],b); }
-    const lit=f.hot&&(f.state!=='ignite'||f.t>.75)&&f.state!=='dead', G=this.groups, show=(k,on) => { for (const m of G[k]) m.visible=on; }; show('mallow',!lit); show('burning',lit); show('flames',lit);
+    const lit=f.hot&&(f.state!=='ignite'||f.t>BOSS_CLIPS.ignite.burst)&&f.state!=='dead', G=this.groups, show=(k,on) => { for (const m of G[k]) m.visible=on; }; show('mallow',!lit); show('burning',lit); show('flames',lit);
     if (lit) G.flames.forEach((m,i) => { const t=this.view.time*9+i*2; m.scale.set(1+.12*Math.sin(t*1.3),1+.22*Math.sin(t)+.1*Math.sin(t*2.7),1+.12*Math.cos(t*1.7)); m.rotation.y=t*.35; });
+    // he turns red while he hunches up, and stays red
+    const burst=BOSS_CLIPS.ignite.burst, fury=!f.hot?0:f.state==='ignite'?ease((f.t+extra-.10)/(burst-.10)):1; if (fury!==this.fury) { this.fury=fury; const c=new T.Color(); for (const p of this.paints) { fury<.5?c.lerpColors(p.calm,p.mid,fury*2):c.lerpColors(p.mid,p.mad,fury*2-1); for (let j=0;j<3;j++) p.at.setXYZ(p.i+j,c.r,c.g,c.b); p.at.needsUpdate=true; } }
     // face
-    const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', angry=st==='attack'||st==='ignite', blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,.285,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,.275,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
-    show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,.125,ouch||dizzy?1.7:dead?.4:.8);
+    const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,.285,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,.275,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
+    show('brows',mad&&!blink); show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,.125,roar?3.2:ouch||dizzy?1.7:dead?.4:.8);
     this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; this.warn.value=warning(f,f.t+extra); // before an attack that can't be parried the sticks turn red, never the body
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }

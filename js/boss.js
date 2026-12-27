@@ -9,9 +9,9 @@ export const BOSS = {
   parried:28,                 // posture he loses when an attack of his is parried
   radius:1.10,                // his body on the floor
   kneel:3.0, critical:2.4,    // how long a posture break lasts, and until when a critical strike can start
-  struck:1.5, ignite:2.0,
+  struck:1.5, ignite:BOSS_CLIPS.ignite.total, // how long a critical strike and his rage at half health take
   turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
-  hot:.5,                     // from this share of his health on, the marshmallows burn: shorter breaks, longer combos
+  hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
   step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
   // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
   pause:[[.70,1.30],[.40,.85]], nag:.20, spinWait:9, leapWait:9, first:1.2,
@@ -136,3 +136,6 @@ export class BossSim extends Sim {
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,to+Math.PI,q); } }
   ends(f) { f.face=wrap(f.face+M[f.move].turns*Math.PI/180); this.set(f,'free'); }
 }
+
+// How far the campfires have erupted, 0 or 1, and the seconds since (0 before). Only for show: they hurt nobody.
+export function erupted(f, extra=0) { const t=f.giant&&f.hot&&f.state!=='dead'?f.state==='ignite'?f.t+extra-BOSS_CLIPS.ignite.burst:9:-1; return t<0?[0,0]:[1,t]; }
