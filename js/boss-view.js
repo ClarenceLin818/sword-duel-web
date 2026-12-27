@@ -15,12 +15,12 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 // How each boss looks, by the name of his weapon. moves: a file with bossPose, bossWalk, bossBones, bossSticks, mixPose, SCALE, STRIDE and BODY.
 // parts, paint, fury: his model, and the colours that change at half health, over the colour in between. eyes, pupils, mouth: how high the middle of each is on his head.
 // hands: whose weapons leave a trail. chest: how high the middle of his chest is, in metres. brows: seen all the time, or only when he is furious.
-// glow: the colour of a glow on and around his body while he rages, and when: it begins, is full, begins to fade, is gone, in seconds.
+// glow: the colour of a glow on and around his body from his rage until he is beaten, and when it begins and is full, in seconds of his rage.
 // flows: when one move follows another, the first goes on while it fades, instead of standing still. extras: classes for what else he brings,
 // made with (scene, view) and with draw(f, at, t, dt) every frame, hide(), and if they want it happened(event), which gets every event of the fight.
 const LOOK={
   sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], chest:2.7 },
-  hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80,1.90,2.35] }, extras:() => [Light] },
+  hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, extras:() => [Light] },
   greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks] } };
 
 export class Giant {
@@ -64,7 +64,7 @@ export class Giant {
     if (lit&&G.flames) G.flames.forEach((m,i) => { const t=this.view.time*9+i*2; m.scale.set(1+.12*Math.sin(t*1.3),1+.22*Math.sin(t)+.1*Math.sin(t*2.7),1+.12*Math.cos(t*1.7)); m.rotation.y=t*.35; });
     // he turns red while he hunches up, and stays red
     const burst=clips.ignite.burst, fury=!f.hot?0:f.state==='ignite'?ease((f.t+extra-.10)/(burst-.10)):1; if (fury!==this.fury) { this.fury=fury; const c=new T.Color(); for (const p of this.paints) { fury<.5?c.lerpColors(p.calm,p.mid,fury*2):c.lerpColors(p.mid,p.mad,fury*2-1); for (let j=0;j<3;j++) p.at.setXYZ(p.i+j,c.r,c.g,c.b); p.at.needsUpdate=true; } }
-    if (L.glow) { const [a,b,c,d]=L.glow.times, t=f.t+extra, on=f.state==='ignite'?ease((t-a)/(b-a))*(1-ease((t-c)/(d-c))):0, k=on*(.92+.08*Math.sin(t*14)); this.shine.value=.62*k; for (const h of this.halo) { h.m.opacity=h.a*k; for (const m of h.all) m.visible=k>.001; } }
+    if (L.glow) { const [a,b]=L.glow.times, t=f.t+extra, on=!f.hot?0:f.state==='ignite'?ease((t-a)/(b-a)):f.state==='dead'?1-ease(t):1, k=on*(.95+.05*Math.sin(this.view.time*4)); this.shine.value=.62*k; for (const h of this.halo) { h.m.opacity=h.a*k; for (const m of h.all) m.visible=k>.001; } }
     // face
     const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,L.eyes,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,L.pupils,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
     show('brows',(mad||L.brows)&&!blink); show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,L.mouth,roar?3.2:ouch||dizzy?1.7:dead?.4:.8);
