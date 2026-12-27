@@ -42,13 +42,16 @@ export const JUMP_CLEARS = { quillblade:[[.30,.45],[.25,.46],null,[.25,.39]], br
 export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.22,.48], broadwing:[.22,.52], longbill:[.24,.42] }, dashAttack:{ quillblade:[.25,.43], broadwing:[.24,.50], longbill:[.23,.44] }, rollAttack:{ quillblade:[.25,.48], broadwing:[.26,.46], longbill:[.30,.36] }, jumpAttack:{} };
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
-// The weapon's red flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
+// The weapon's red flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
 // After its blow was blocked, a jump attack's landing pose is held: its clip stands still for f.still seconds.
 const BLOCKED=SPECIAL.unparryable.blocked;
 export const stands = f => f.still>0 && f.state==='attack' && f.t>=BLOCKED.hold[f.move].at-1e-6;
 export const warns = f => f.state==='attack' && UNPARRYABLE.includes(f.move);
+// How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
+const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack'];
+export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
 export function warning(f, t) {
-  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=t-(f.move==='jumpAttack'?f.begun:ARMS[f.w].M[f.move].hit-before);
+  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.move==='jumpAttack'?t-f.begun:(t-ARMS[f.w].M[f.move].hit)/tempo(f)+before;
   return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); }
 // How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on.
 export const height = (f, air=f.air) => { if (air<0) return 0; const u=f.dive<0?-1:air-f.dive; if (u<=0) return Math.max(0,jumpArc(air).h); const top=jumpArc(f.dive); return Math.max(0,top.h+top.v*u-f.pull*u*u/2); };
@@ -257,10 +260,10 @@ export class Sim {
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
   set(f, state, extra) { if (!['stagger','hit','dead'].includes(state)) f.backed=false; f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
   advance(f, foe, i, idle) {
-    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still=Math.max(0,f.still-STEP); else f.t+=STEP; f.clipT+=STEP;
+    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still=Math.max(0,f.still-STEP); else f.t+=STEP*tempo(f); f.clipT+=STEP;
     if (f.state==='attack') { let m=M[f.move];
       // Tap or hold, for all three attacks of the combo: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
-      if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
+      if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold*tempo(f)) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
       if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
       else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&!this.locked(f)&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
       if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { const { h, v }=jumpArc(f.air); f.dive=f.air; f.pull=diveGravity(h,v); }
@@ -347,7 +350,7 @@ export class Sim {
     else if (f.t>m.end) { this.emit('miss',i,{ move:f.move, dist:f.gap, reach:m.reach, through:f.slip }); f.gap=-1; } }
   dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (this.immune(foe)) return true; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
     if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
-    const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit)); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
+    const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit))/tempo(f); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
   resolve(i, move) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near, pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', timed=pressed<=window, parry=timed&&!UNPARRYABLE.includes(move); if (!far) f.landed=true;
     const damage=shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
@@ -367,7 +370,7 @@ export class Sim {
     s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:this.weight(f,m)); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
     if (m.special) f.vx=f.vz=0;
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
-    const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,RULES.posture-1):Infinity); }
+    const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,this.full(foe)-1):Infinity); }
     const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
     if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on

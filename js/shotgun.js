@@ -19,8 +19,8 @@ const [GUN]=drawn(() => {
 const make=view => { const pal={}; return view.mesh(GUN.v,GUN.c.map(c => pal[c]??=new T.Color(PAINT[c])),null,view.toon({ vertexColors:true }),1); };
 
 // Any convex piece from its rings of points, flat shaded. round: a ring about the y axis.
-const piece=rings => { const [P]=drawn(() => { part('piece'); loft(rings,''); }), g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P.v,3)); g.computeVertexNormals(); return g; };
-const round=(r, y, n) => Array.from({ length:n },(_,i) => [Math.cos((i+.5)/n*2*Math.PI)*r,y,Math.sin((i+.5)/n*2*Math.PI)*r]);
+export const piece=rings => { const [P]=drawn(() => { part('piece'); loft(rings,''); }), g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P.v,3)); g.computeVertexNormals(); return g; };
+export const round=(r, y, n) => Array.from({ length:n },(_,i) => [Math.cos((i+.5)/n*2*Math.PI)*r,y,Math.sin((i+.5)/n*2*Math.PI)*r]);
 
 // ---------- the arm ----------
 const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mid=(a,b,k) => a.map((x,j) => x+(b[j]-x)*k);

@@ -1,6 +1,6 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ARMS, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
+import { ARMS, rate, tempo, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
 import { flightTime } from './moves.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
@@ -144,7 +144,7 @@ class Bot {
     const w0=this.seen, thrown=w0?.move==='throw', far=thrown&&flying(foe);
     const swinging=far || (foe.state==='attack' && foe.t<arm(foe).M[foe.move].end+.05);
     if (!w || !swinging) { if (w && (w.roll||w.dodge)) this.seen=null; return; }
-    const lands=move=>move==='throw'?this.arrival(duel,me,foe,now,w):w.start+contact(arm(foe).M[move]);
+    const lands=move=>move==='throw'?this.arrival(duel,me,foe,now,w):w.start+contact(arm(foe).M[move])/rate(foe,move);
     if (now<w.at) return;
     if (this.string) { if (me.state!=='attack'||!duel.free(me)) return; this.string=null; this.wait(now); } // from here its own attack can be left for a block
     const leap=w.move==='jumpAttack', heavy=leap||(w.thrustAt && now>=w.thrustAt), known=thrown||heavy, only=s.mode==='dodge';
@@ -220,7 +220,7 @@ class Bot {
   grounded(foe, M, now) {
     if (foe.state==='recoil'||now<foe.lockUntil||!foe.armed) return true;
     if (foe.state!=='attack') return false;
-    const m=arm(foe).M[foe.move]; return foe.t>m.hit+(foe.move==='jumpAttack'?.04:0)&&foe.t+M.slash1.hit<(foe.move==='dashAttack'?m.guard+.04:foe.move==='jumpAttack'?m.total+.02:m.total+.10);
+    const m=arm(foe).M[foe.move]; return foe.t>m.hit+(foe.move==='jumpAttack'?.04:0)&&foe.t+M.slash1.hit*tempo(foe)<(foe.move==='dashAttack'?m.guard+.04:foe.move==='jumpAttack'?m.total+.02:m.total+.10);
   }
   attack(o, duel, me, foe, now) {
     const s=this.set, d=duel.dist(), M=arm(me).M, down=foe.state==='stagger'&&this.staggerAt!=null&&now>=this.staggerAt;

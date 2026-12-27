@@ -16,6 +16,7 @@ import { Recorder, logOnline, write } from './log.js';
 import { mobOf, mobCalled } from './mobs.js';
 import { Session } from './session.js';
 import * as sound from './audio.js';
+import { gained } from './level-menu.js';
 
 const $=s => document.querySelector(s), stage=$('#stage');
 const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<small></small>'; e.lastChild.textContent=t; };
@@ -36,7 +37,8 @@ async function start() {
   // island: on in Scout Island, where the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on again as soon as someone is after the player.
   // mob: the opponent of the last practice fight, from mobs.js. rival: the one chosen in the menu.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
-  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false,
+  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false,
+    buy(k) { G.orders.push(k+2); }, // a level from the menu: a button for one tick, then none for one tick, so that the same one can follow. See IslandSim.shop
     get god() { return G.boss&&G.mode==='ai'&&!G.pair&&S.god==='On'; }, // God mode: only in a boss fight started alone
     get rival() { return mobCalled(S.rival); }, get stale() { return G.mode==='ai'&&!G.boss&&!G.island&&!G.tutor&&G.mob!==G.rival; }, // stale: another opponent has been chosen since the fight began
     get giant() { return !!G.sim?.s.f[1]?.giant; }, // the opponent is a giant with a set of moves of his own: a boss, or a big one in practice
@@ -59,7 +61,7 @@ async function start() {
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
-    fresh(opts,weapons,map) { G.sim=new (G.island?IslandSim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=-1; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
+    fresh(opts,weapons,map) { G.sim=new (G.island?IslandSim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
     front() { input.yaw=G.sim.s.f[G.me].face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
     tutorial() { G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
     teach() { G.fresh({ practice:true, endless:true },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=true; G.front(); }, // the lesson from its start, locked on
@@ -120,6 +122,10 @@ async function start() {
     if (e.kind==='found') view.spark('heal',f,f);
     if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
     if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); if (own) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(e.by,f); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
+    if (e.kind==='merit'&&own) { gained(e.amount); sound.play('menuselect',{ pitch:1.35, exact:true }); }
+    if (e.kind==='regained'&&own) { gained(e.amount); ui.toast(`You have your ${e.amount} Merit back.`); sound.play('heal',{ pitch:1.25, exact:true }); view.spark('heal',f,f); }
+    if (e.kind==='dropped'&&own&&e.was) ui.toast(`The ${e.was} Merit you left behind is gone.`);
+    if (e.kind==='level'&&own) { sound.play('heal',{ pitch:1.45, exact:true }); ui.grew(e.stat); }
     if (e.kind==='click'&&own) { sound.play('dry',{ exact:true }); ui.empty(); }
     if (e.kind==='dry'&&own) ui.toast(e.full?'You’re at full health.':'No healing pots left.');
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
@@ -151,7 +157,7 @@ async function start() {
     if (['hurl','whirr','bounce','caught'].includes(e.kind)) { const o=s.f[gi], q=o.axeT>=0?rules.axeAt(o,o.axeT):o, close=Math.max(.2,1-Math.hypot(q.x-s.f[G.me].x,q.z-s.f[G.me].z)/18); if (e.kind==='hurl') sound.play('swing',{ pitch:.5, loud:1.4 }); else sound.play(e.kind,{ exact:e.kind!=='whirr', loud:e.kind==='whirr'?.9*close*close+.1:Math.max(.5,close) }); if (e.kind==='bounce') view.bump(1.3*close,.6); if (e.kind==='caught') view.bump(.4*close); }
     if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(1.1);
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged');
-    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint/pace(at)-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
     if (e.kind==='release') { sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); }
     if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+THROW.fall, by:e.kind==='miss'?e.by:other, drop:true, name:'block', o:{ pitch:.7, loud:.4*sound.volume.near } });
@@ -173,7 +179,7 @@ async function start() {
   const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) { const can=G.sim.targets().length>0; if (!can&&input.locked) { input.locked=false; G.relock=true; } else if (can&&G.relock) { input.locked=true; G.relock=false; } } if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
-    return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.island?+!!i.shotgun:G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button
+    const order=G.island&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.island?order||+!!i.shotgun:G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button and buys levels
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;
@@ -182,6 +188,7 @@ async function start() {
     if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; for (const p of [...G.session.lines.keys()]) if (G.session?.lost(p)) G.net?.dropPlayer(p); if (!G.session) return; if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); if (G.tutor) { if (lesson()) break; continue; } if (G.island) { const a=read(); G.sim.tick(G.sim.seats.map(i => i===G.me?a:null)); continue; } if (G.boss) { const a=read(); if (G.pair) G.sim.tick(G.names.map((_,p) => seat(p)===G.me?a:null)); else G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } const a=read(), b=pack({ weapon:botId() }), said=[]; if (!bot) { G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); if (!G.boss&&!G.tutor&&bot) bot.logAt=0; }
+    else if (G.mode==='ai'&&G.island&&(G.orders.length||G.gap)) { prev=copyState(G.sim.s); const a=read(); G.sim.tick(G.sim.seats.map(i => i===G.me?a:null)); for (const e of G.sim.events.splice(0)) happened(e); } // a level bought while the game is paused
     const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.island?G.sim.giant:1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); } burning=!!fire; sound.burning(burning&&s.phase==='fight',ui.open);
     sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };

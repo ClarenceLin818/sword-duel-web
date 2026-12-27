@@ -1,6 +1,6 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { Sim, ARMS, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, BACKSTAB, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
+import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, BACKSTAB, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 
 export const BOSS = {
@@ -26,7 +26,7 @@ export const BOSS = {
 // Everything the rules need to know about each boss, by the name of his weapon. See the end of the list of strings for what is in a kit.
 export const KITS={}, kitOf = f => KITS[f.w];
 // How fast his clock runs during an attack. Every time in his moves is at speed 1.
-export const pace=f => f.giant&&f.hot&&f.state==='attack'&&!kitOf(f).steady?.includes(f.move)?kitOf(f).spec.haste:1;
+export const pace=f => f.giant&&f.hot&&f.state==='attack'&&!kitOf(f).steady?.includes(f.move)?kitOf(f).spec.haste:f.giant?1:tempo(f);
 // Which fighter player k is: the boss stands between the host and the others.
 export const seat=k => k?k+1:0;
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -103,7 +103,7 @@ export class BossSim extends Sim {
   resolve(i, move) {
     if (i===1) { const p=this.s.f[0], { slide, flash }=p, { freeze }=this.s, how=super.resolve(1,move); if (!this.god) return how;
       p.slide=slide; if (how==='hit') { p.flash=flash; this.s.freeze=freeze; this.events.at(-1).god=true; } return how; } // God mode: it is seen and heard, and nothing else
-    const s=this.s, f=s.f[0], foe=s.f[1], m=ARMS[f.w].M[move], far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
+    const s=this.s, f=s.f[0], foe=s.f[1], m=this.blow(f,move), far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
     const damage=m.damage*(this.god?2:1), cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
     foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
     if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(foe.brim,before+cost*RULES.hitCost); }

@@ -14,6 +14,7 @@ import { ScoutmasterSim } from './scoutmaster.js';
 import { MOBS, SPAWN, CANNON, CHEST, BOSS as TOAST, SHOT, at, ground, open, rock, flight } from './island-map.js';
 import { OBJECTS } from './island-objects.js';
 import { worldPolys } from './geom.js';
+import { LEVELS, STATS, outfit, falls, finds, buy, harder } from './levels.js';
 
 export const ISLAND={
   // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
@@ -106,7 +107,7 @@ export class IslandSim extends Sim {
   arrive(i, w) {
     const s=this.s, k=playerAt(i), old=s.f[i]||{}, [x,z]=at(...SPAWN.at), p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map), kept={ gun:false, take:-1, falls:0 }; for (const n of KEPT) if (old[n]!==undefined) kept[n]=old[n];
     Object.assign(p,{ x, z:z+ISLAND.rows[k], face:Math.PI/2, pause:0, foe:old.foe||1, mark:old.mark||1, prey:-1, hitBy:-1, struck:0, gone:false, dealt:0, top:false, shot:-1, bx:0, bz:0,
-      pots:ISLAND.pot.count, sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, turned:0, point:0, ...kept }); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
+      pots:ISLAND.pot.count, sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, turned:0, point:0, ...kept }); outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
   // Mob k fresh in his place, with a judge of his own.
   // hunts: which player he is after. hitBy and prey: who hit him last, and whom he parried last. struck: whom this swing has hit, a bit for each player. luck: what his chances are drawn from.
   settle(k) {
@@ -129,6 +130,7 @@ export class IslandSim extends Sim {
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
       waive:f => { if (isle.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=isle.s.f[f.prey]; if (q) q.guardLock=-9; },
+      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => me(f)?harder(f,up('blow',f,move),move):up('blow',f,move), // what the player's levels change
       guarding:f => !isle.blasting&&up('guarding',f), // nobody blocks a shotgun
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
       // A critical strike goes to whoever kneels in front of the player, and the sure hit after a parry to the one who was parried.
@@ -150,7 +152,14 @@ export class IslandSim extends Sim {
       begins:(f,foe,move) => { for (let n=0;n<4;n++) f['took'+n]=-1; up('begins',f,foe,move); },
       rests:(f,extra) => { up('rests',f,extra); isle.pick(k); } });
     Object.defineProperty(J,'team',{ get:() => isle.crew.map(i => isle.s.f[i]).filter(p => p.top===(k===TOP)) }); }
-  beaten() {} // mob k has fallen, by player me
+  // Mob k has fallen. Everyone gets the same Merit for him, wherever they are.
+  beaten(k) { const amount=LEVELS.earns[MOBS[k].kind]; for (const i of this.crew) this.as(i,() => { this.p.merit+=amount; this.say('merit',{ amount }); }); }
+  // ---------- Merit and levels, see levels.js ----------
+  // Levels can only be bought while nobody is after the player. That goes through the buttons like everything else: from 2 on, the number for the map is the stat to buy a point in.
+  get calm() { return this.s.phase==='fight'&&this.p.shot<0&&this.p.state!=='dead'&&!this.chased; }
+  shop(i) { const p=this.p, no=i.map>1?i.map:0, fresh=no&&no!==p.buys, stat=STATS[no-2]; p.buys=no; if (fresh&&stat&&this.calm&&buy(p,stat)) this.say('level',{ stat:stat.id }); }
+  // What the player drops by falling, and finds again.
+  purse(p) { if (p.state==='dead') { if (!p.lost) { const was=p.pile; falls(p); this.say('dropped',{ amount:p.pile, was }); } return; } const amount=finds(p); if (amount) this.say('regained',{ amount }); }
 
   // ---------- the land ----------
   open(x, z) { return open(x,z)?1:-1; }
@@ -244,7 +253,7 @@ export class IslandSim extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (p.shot>=0) return this.shoot(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) i=this.trigger(this.drink(i)); if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.shop(i); i=this.trigger(this.drink(i)); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -254,7 +263,7 @@ export class IslandSim extends Sim {
     const due=[]; each((p,n) => { if (p.state==='dead'||p.shot>=0) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,m.move,this.me]); } });
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (p.shot<0) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
-    each((p,k) => { if (p.shot>=0) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); this.finish(); if (s.phase!=='fight') return;
+    each((p,k) => { if (p.shot>=0) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); each(p => this.purse(p)); this.finish(); if (s.phase!=='fight') return;
     each(p => { this.lid(); if (p.shot<0) this.board(); if (this.many&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; }
   // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
   whom(k) { const by=this.finisher(k+1); return by<0?this.s.f[k+1].hunts:by; }

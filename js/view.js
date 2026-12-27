@@ -2,13 +2,14 @@
 import * as T from 'three';
 import { HOLD, carried } from './scoutmaster-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
-import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, stands, warns, warning } from './sim.js';
+import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { ISLAND, playerAt } from './island.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
+import { Pile } from './merit.js';
 import { ground, rock, flight, SHOT } from './island-map.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
@@ -165,7 +166,7 @@ export class View {
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
-    const t=stands(f)?f.t:f.t+extra; let q, id=f.state, turns={};
+    const t=stands(f)?f.t:f.t+extra*tempo(f); let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'&&prey.giant?m.clip+'Big':m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move; v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, blow:blowOf(f.w), span:-1 }; }
@@ -221,11 +222,12 @@ export class View {
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') { const g=this.holder(s,f); v.lift=carried(g.t+extra,g.from)[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (isle&&playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point; if (isle&&playerAt(i)>=0) { this.pot(v,B,f.sip+extra); if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,f.gun); } else { if (v.flask) v.flask.visible=false; v.gun?.hold(v,B,-1,false); }
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
-      v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra); // a hit ends the warning for the rest of the attack
+      v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
-    if (isle) { const c=this.chest.root.position, taker=sim.crew.find(i => s.f[i].take>=0&&!s.f[i].gun); this.chest.frame(s.chest<0?-1:s.chest+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:s.f[taker].take+late(taker),at[taker]); this.scene(sim,at[you],dt); }
+    if (!isle&&this.pile) this.pile.root.visible=false;
+    if (isle) { (this.pile??=new Pile(this)).frame(sim.p,dt); const c=this.chest.root.position, taker=sim.crew.find(i => s.f[i].take>=0&&!s.f[i].gun); this.chest.frame(s.chest<0?-1:s.chest+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:s.f[taker].take+late(taker),at[taker]); this.scene(sim,at[you],dt); }
     this.marks(sim,at);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
@@ -278,7 +280,7 @@ export class View {
   }
   edge(id, q, hand='w') { const [y0,y1,x]=this.data.weapons.weapons[id].hit, B=solve(q)[hand]; return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
   trail(sim, i, extra, dt=0) {
-    const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra;
+    const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra*tempo(f);
     const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g;
     if (g) { const k=Math.sin((t-m.glint)/WARN.glint.time*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
@@ -339,6 +341,8 @@ export class View {
   above(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,this.floor(f.restX,f.restZ),f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
+  // Over the Merit a player dropped.
+  dropped(p) { return this.onScreen(new T.Vector3(p.pileX,ground(p.pileX,p.pileZ),p.pileZ),1.5); }
   // The middle of the body as it is now, also on one knee.
   middle(i) { const v=this.F[i], g=this.giant; return this.onScreen(g?.root.visible&&i===this.gi?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
   spot(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.F[i].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
