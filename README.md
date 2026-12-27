@@ -6,6 +6,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - **Free-for-all and teams** for up to four players: the invite opens a waiting room, where the host picks the mode and everyone their team. Last one, or last team, standing wins the round.
 - **Fight the boss**, Big Toast, Sir Brightmane or Big Chop, alone or with up to three friends: the invite opens a waiting room, and the host starts the fight. Alone, **God mode** can be switched on in the menu: nothing hurts or stops you, and you do double damage.
+- **Scout Island**, a level for one player: from the beach up to the cannon at the top, past nine Scouts, two Depraved Scouts, a Scout Sergeant and the Scoutmaster in his cave, and then over to Big Toast's island. Whoever notices you within ten metres brings his whole group, and all of them may attack at once. Campfires heal you, and you start again at the last one you reached.
 - Keyboard and mouse, controller, or touch.
 - Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
 - A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.
@@ -34,6 +35,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/moves.js`, `js/pose.js` | Move data, and the solver that turns it into bone positions |
 | `js/view.js`, `js/arena.js`, `js/geom.js` | Drawing |
 | `js/bosses.js`, `js/boss*.js`, `js/paladin*.js` | The bosses: the list of them, their rules, moves, models and drawing. How to add one is at the top of `bosses.js` |
+| `js/island-map.js`, `js/island.js`, `js/island-world.js` | Scout Island: heights, places and who stands where; the rules; the drawing. Each mob fights with the rules of his own practice duel |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
 

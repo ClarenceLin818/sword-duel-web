@@ -38,12 +38,13 @@ function pattern(t) {
 // uErupt 0 to 1 turns Ember Isle's campfires into pillars of flame, uSince is the seconds since that began.
 export const crowd={ uTime:{value:0}, uCheer:{value:0}, uErupt:{value:0}, uSince:{value:99} };
 const MOVES={ crowd:['aCrowd',3,crowdData,CROWD_HEAD,CROWD_BODY], motion:['aMotion',2,motionData,MOTION_HEAD,MOTION_BODY] };
-export function buildArena(J, ramp) {
+// over: uniforms of its own in place of the shared ones. uEye: where the camera is, for an arena that isn't in the middle of the world.
+export function buildArena(J, ramp, over={}) {
   const group=new T.Group(), F=J.fog, bins={};
   const fog={ fCol:{value:new T.Color(F.color)}, fD:{value:F.fogDensity/1000}, fH:{value:F.fogHeightFalloff/1000}, fZ:{value:F.location.z}, fS:{value:F.startDistance}, fM:{value:F.fogMaxOpacity} };
   const toon=(hex,map,unlit,moves) => { const m=unlit?new T.MeshBasicMaterial({ color:hex }):new T.MeshToonMaterial({ color:hex, gradientMap:ramp, map }); if (map) m.color.multiplyScalar(1/Math.pow(242/255,2.2));
-    if (moves) m.customProgramCacheKey=() => moves;
-    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog,clear); if (moves) { Object.assign(s.uniforms,crowd); s.vertexShader=MOVES[moves][3]+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+MOVES[moves][4]); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('void main() {','void main() {\n'+CLEAR).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
+    if (moves) m.customProgramCacheKey=() => moves+(over.uEye?'eye':'');
+    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog,clear); if (moves) { Object.assign(s.uniforms,crowd,over); const move=MOVES[moves][4]; s.vertexShader=(over.uEye?'uniform vec3 uEye;\n':'')+MOVES[moves][3]+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(over.uEye?move.replaceAll('cameraPosition','uEye'):move)); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('void main() {','void main() {\n'+CLEAR).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
   const kind=p => p.crowd?'crowd':p.motion?'motion':'';
   for (const p of J.pieces) if (p.visible) (bins[p.material+'|'+p.castShadow+'|'+kind(p)]??=[]).push(p);
   for (const ps of Object.values(bins)) { const pos=[], nor=[], uv=[], mv=[], moves=kind(ps[0]), mat=J.materials[ps[0].material], tile=mat.texture?.cmPerTile||100;

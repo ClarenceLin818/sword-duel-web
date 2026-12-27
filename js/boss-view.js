@@ -90,7 +90,7 @@ export class Giant {
   draw(sim, f, at, dt, extra, flashSize) {
     const quick=pace(f), { bossBones, SCALE, BODY }=this.is.moves, L=this.is, clips=kitOf(f).clips; extra*=quick; this.sim=sim;
     const q=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
-    const shake=(sim.opts.pair||s.freeze>0)&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
+    const shake=(sim.opts.pair||s.freeze>0)&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,at.y||0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
     for (const k in this.bones) { let b=B[k]; if (!b&&k.startsWith('flame')) { const a=B['stick_'+k.slice(-1)]; b={ at:a.at.map((v,i) => v+a.y[i]*BODY.mallow), x:[1,0,0], y:[0,1,0], z:[0,0,1] }; } set(this.bones[k],b); }
     const lit=f.hot&&(f.state!=='ignite'||f.t>clips.ignite.burst)&&f.state!=='dead', G=this.groups, show=(k,on) => { for (const m of G[k]) m.visible=on; }; if (G.burning) { show('mallow',!lit); show('burning',lit); show('flames',lit); }
     if (lit&&G.flames) G.flames.forEach((m,i) => { const t=this.view.time*9+i*2; m.scale.set(1+.12*Math.sin(t*1.3),1+.22*Math.sin(t)+.1*Math.sin(t*2.7),1+.12*Math.cos(t*1.7)); m.rotation.y=t*.35; });
