@@ -18,11 +18,11 @@ test('each of the four attacks starts from its own move and lands at its own tim
   for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const d=begin(mv,w,fair(w,mv)), m=ARMS[w].M[mv]; assert.deepEqual(swings(d),[mv]); let t; for (let i=0;i<100&&t==null;i++) { d.tick(NEUTRAL,NEUTRAL); if (find(d,'hit')) t=d.s.now-d.at; }
     near(t,m.hit,.02,w+mv); assert.equal(find(d,'hit').damage,m.damage); assert.equal(find(d,'hit').heavy,mv==='sprintAttack'||mv==='jumpAttack'); assert.equal(d.s.f[1].health,100-m.damage); assert.ok(!d.events.some(e=>e.kind==='charge')); } });
 test('they reach as far as the notes say', () => {
-  const FROM={ quillblade:[3.93,2.88,2.41], broadwing:[3.93,2.72,2.38], longbill:[4.45,3.40,2.97] };
+  const FROM={ quillblade:[4.23,2.88,2.41], broadwing:[4.23,2.72,2.38], longbill:[4.75,3.40,2.97] };
   for (const w of WEAPON_IDS) for (const [n,mv] of SPECIALS.slice(0,3).entries()) for (const [by,hits] of [[-.2,true],[.12,false]]) assert.equal(!!find(run(begin(mv,w,FROM[w][n]+by),90),'hit'),hits,`${w} ${mv} ${by}`);
   for (const w of WEAPON_IDS) for (const [by,hits] of [[-.08,true],[.08,false]]) assert.equal(!!find(run(begin('jumpAttack',w,ARMS[w].M.jumpAttack.reach+by),90),'hit'),hits,w+' jump'); });
 test('a sprint attack travels its own way instead of sliding, and cannot be charged', () => {
-  const d=begin('sprintAttack','quillblade',9), x=d.s.f[0].x; run(d,90,pack({attack:1})); near(d.s.f[0].x-x,2,.13); assert.deepEqual(swings(d),['sprintAttack']); });
+  const d=begin('sprintAttack','quillblade',9), x=d.s.f[0].x; run(d,90,pack({attack:1})); near(d.s.f[0].x-x,2.3,.13); assert.deepEqual(swings(d),['sprintAttack']); });
 test('sideways, backwards or still slow, a sprint gives the first attack', () => {
   for (const [o,at] of [[{side:1},30],[{forward:-1},30],[{forward:-1,side:1},30],[{forward:1},3]]) assert.equal(swings(run(ready(14),at+8,press('attack',at,{sprint:1,...o})))[0],'slash1',JSON.stringify(o));
   assert.equal(swings(run(ready(14),40,press('attack',30,{sprint:1,forward:1,side:1})))[0],'sprintAttack'); });

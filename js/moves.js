@@ -247,9 +247,9 @@ function stride(P, phase, vr, vf) {
 // Sprinting: the run again, faster, leaning further, with higher knees and arms that pump harder. Same foot timing, so it
 // blends with the run at a shared phase between RUN.speed and SPRINT.full. Forwards is the fastest: whoever backs away or
 // circles at a sprint is still slower than whoever chases.
-const SPRINT = { cycle:.40, planted:.20, speed:7, hips:-.085, lean:27, twist:13, pump:.7, knees:.34, cross:1.12, wide:.09, full:5.8, forward:7, other:6, loops:{
-  sprintForward:[0,7], sprintForwardRight:[4.95,4.95], sprintRight:[6,0], sprintBackRight:[4.243,-4.243],
-  sprintBack:[0,-6], sprintBackLeft:[-4.243,-4.243], sprintLeft:[-6,0], sprintForwardLeft:[-4.95,4.95] } };
+const SPRINT = { cycle:.36, planted:.17, speed:9, hips:-.095, lean:30, twist:14, pump:.8, knees:.37, cross:1.12, wide:.09, full:5.8, forward:9, other:7.5, loops:{
+  sprintForward:[0,9], sprintForwardRight:[6.364,6.364], sprintRight:[7.5,0], sprintBackRight:[5.303,-5.303],
+  sprintBack:[0,-7.5], sprintBackLeft:[-5.303,-5.303], sprintLeft:[-7.5,0], sprintForwardLeft:[-6.364,6.364] } };
 const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
 // A parry guarantees a hit. The parried fighter can do nothing until the winner's first attack has had time to land, even
 // if it starts window seconds after the parry freeze. An attack started within the lock also steps up to step metres
@@ -580,10 +580,11 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
 
   // Sprint: two long strides behind a weapon drawn far back, then one wide cut. The spear stays levelled at the target.
   // The body starts at the full sprint speed and only ever slows down, so nothing jerks between the sprint and the cut.
-  const run = (h, end, g, total, far) => { const x = t => +(far*(1-(1-Math.min(1,t/end))**(7*end/far))).toFixed(3); return [
+  const run = (h, end, g, total, far) => { const x = t => +(far*(1-(1-Math.min(1,t/end))**(9*end/far))).toFixed(3); return [
     ...[.03,.06,.10,.14,.18,.22,.27,.32,.37,.42,.47].filter(t => t<end-.02).map(t => ({ t, root:x(t) })),
     { t:0, root:0, p:[0,-.08,.02], c:[14,-6,0], fr:[.13,0,.20], fl:[-.15,.12,-.30] },
-    { t:h*.18, root:x(h*.18), fr:[.13,0,.20] },
+    { t:h*.12, root:x(h*.12), fr:[.13,0,.20] },
+    { t:h*.25, root:x(h*.25), fr:[.13,.13,x(h*.25)-.38] },
     { t:h*.40, root:x(h*.40), p:[.02,-.10,.02], fr:[.13,.20,x(h*.40)-.18], fl:[-.14,0,x(h*.40)+.26] },
     { t:h*.62, root:x(h*.62), p:[.03,-.12,.02], fr:[.13,.20,x(h*.62)+.10], fl:[-.14,0,x(h*.40)+.26] },
     { t:h*.85, root:x(h*.85), p:[.02,-.13,.02], fr:[.13,.09,x(h*.85)+.36], fl:[-.14,.10,x(h*.40)+.48] },
@@ -591,7 +592,7 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:end, root:far, p:[-.02,-.23,.03], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36] },
     { t:g-.12, root:far, p:[-.02,-.22,.03], fr:[.13,0,far+.26], fl:[-.15,.08,far-.36], ...free, hs },
     ready(total,far) ]; };
-  if (sword) S.sprintAttack = clip('Running cut','Level, right to left',[.34,.43,null,.76,1.00], join(run(.34,.43,.76,1.00,2.0), pace([
+  if (sword) S.sprintAttack = clip('Running cut','Level, right to left',[.34,.43,null,.76,1.00], join(run(.34,.43,.76,1.00,2.3), pace([
     { t:0, g:[.34,.80,.08], d:[.30,-.10,.95], e:[0,-.99,-.10], ...free },
     { t:.08, c:[13,-20,1], g:[.42,.90,.08], d:[.72,-.02,.35], e:[.2,-.8,.3] },
     { t:.18, c:[12,-40,2], g:[.41,1.02,-.08], d:[.80,.06,-.60], e:[.6,.1,.8] },
@@ -601,7 +602,7 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.49, c:[16,26,-4], g:[-.13,.99,.48], d:[-.62,-.04,.78], e:[-.78,0,-.62] },
     { t:.55, c:[17,42,-6], g:[-.27,.96,.28], d:[-.95,-.06,.30], e:[-.30,0,-.95] },
     { t:.88, c:[16,40,-6], g:[-.26,.95,.29], d:[-.93,-.06,.36], e:[-.36,0,-.93] } ], [.45,.55,1.00,1.25], [.34,.43,.76,1.00])), L, { heavy:true });
-  else if (!spear) S.sprintAttack = clip('Running chop','Wide, right to left',[.42,.51,null,.88,1.15], join(run(.42,.51,.88,1.15,2.0), pace([
+  else if (!spear) S.sprintAttack = clip('Running chop','Wide, right to left',[.42,.51,null,.88,1.15], join(run(.42,.51,.88,1.15,2.3), pace([
     { t:0, g:[.30,.84,.14], d:[.30,.10,.95], e:[.2,-.97,.05], ...free, hs },
     { t:.10, c:[12,-20,1], g:[.40,1.00,.12], d:[.74,.32,.35], e:[.3,-.5,.6], hs:.20 },
     { t:.24, c:[8,-46,4], g:[.38,1.18,0], d:[.70,.44,-.56], e:[.4,.5,.75], hs:.25 },
@@ -612,7 +613,7 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.60, c:[19,26,-6], g:[-.13,.95,.50], d:[-.50,-.14,.85], e:[-.80,-.4,-.4] },
     { t:.65, c:[21,42,-8], g:[-.27,.89,.30], d:[-.88,-.22,.42], e:[-.4,-.4,-.8] },
     { t:1.03, c:[20,42,-8], g:[-.27,.90,.29], d:[-.88,-.20,.42], e:[-.35,-.4,-.85] } ], [.55,.65,1.15,1.45], [.42,.51,.88,1.15])), L, { heavy:true });
-  else S.sprintAttack = clip('Running lunge','Level, behind the point',[.38,.47,null,.84,1.08], join(run(.38,.47,.84,1.08,1.9), pace([
+  else S.sprintAttack = clip('Running lunge','Level, behind the point',[.38,.47,null,.84,1.08], join(run(.38,.47,.84,1.08,2.2), pace([
     { t:0, c:[12,20,0], g:[-.16,.92,.30], d:[.14,.08,.99], e:[0,-.99,.08], ...free, hs },
     { t:.20, c:[8,20,0], g:[-.29,.95,.08], d:[.13,.04,.99], e:[0,-1,.04], hs:.38 },
     { t:.42, c:[6,14,0], g:[-.31,.95,.02], d:[.13,.03,.99], e:[0,-1,.03], hs:.38 },
