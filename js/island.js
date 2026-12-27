@@ -9,10 +9,12 @@ import { ScoutSim, scoutBot } from './scout.js';
 import { DepravedSim, depravedBot } from './depraved.js';
 import { SergeantSim, sergeantBot } from './sergeant.js';
 import { ScoutmasterSim } from './scoutmaster.js';
-import { MOBS, SPAWN, CANNON, BOSS as TOAST, SHOT, at, ground, open, flight } from './island-map.js';
+import { MOBS, SPAWN, CANNON, BOSS as TOAST, SHOT, at, ground, open, rock, flight } from './island-map.js';
 
 export const ISLAND={
-  sees:10, high:5,            // how near a mob notices the player, and how much higher or lower they may be. Asked for by Clarence: 10 metres, and all of them may attack at once
+  // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
+  sees:10, high:5, cone:55*Math.PI/180, // how far he sees, how much higher or lower the player may be, and how far to each side of where he faces
+  eyes:1.6, chest:1.1,        // his eyes over the ground, for somebody of the player's size, and what he has to see of the player. The land and the cave are in the way
   leash:25,                   // how far the player gets from a mob's place before he gives up
   lock:18, near:14,           // how far away someone can be locked on to, and an attack without the lock looks for someone to turn to
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
@@ -21,8 +23,7 @@ export const ISLAND={
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
 };
-// Whoever notices the player brings his group along.
-const PACKS=[[0],[1,2],[3,4,5],[6,7,8,9],[10,11],[12],[13]], TOP=13;
+const TOP=13; // Big Toast
 const KINDS={ scout:{ name:'Scout', Sim:ScoutSim, bot:scoutBot }, depraved:{ name:'Depraved Scout', Sim:DepravedSim, bot:depravedBot }, sergeant:{ name:'Scout Sergeant', Sim:SergeantSim, bot:sergeantBot }, scoutmaster:{ name:'Scoutmaster', Sim:ScoutmasterSim, wide:.55 }, toast:{ name:'Big Toast', Sim:BossSim, wide:1.1 } };
 const kindOf=k => KINDS[MOBS[k].kind];
 // A pause holds only the two it is about. So whatever is timed on the fight's clock moves along for whoever is held, as in brawl.js.
@@ -78,7 +79,7 @@ export class IslandSim extends Sim {
         if (f.stopped||f.struck>>k&1||f.move==='critical'&&f.mark!==k+1) return false; const was=f.landed; f.landed=false; try { return up('lands',f)&&isle.level(p,m); } finally { f.landed=was; } },
       resolve:(i,move) => {
         const p=isle.p, m=J.s.f[1]; J.s.freeze=0; const how=up('resolve',i,move), z=J.s.freeze; J.s.freeze=0; if (z>0) { p.pause=Math.max(p.pause,z); m.pause=Math.max(m.pause,z); }
-        if (i) { p.hitBy=k+1; if (how==='parry') p.prey=k+1; } else { p.struck|=1<<k; if (how==='parry') p.hitBy=k+1; isle.rouse(k); } return how; },
+        if (i) { p.hitBy=k+1; if (how==='parry') p.prey=k+1; } else { p.struck|=1<<k; if (how==='parry') p.hitBy=k+1; isle.wake(k); } return how; },
       meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
       drops:(f,along) => { while (along>.3&&!open(f.flyX+Math.sin(f.flyA)*along,f.flyZ+Math.cos(f.flyA)*along)) along-=.2; up('drops',f,along); } }); }
 
@@ -124,16 +125,20 @@ export class IslandSim extends Sim {
     const p=this.p; if (!by&&['swing','charge','jump','roll','dash'].includes(kind)) for (const n of this.close) if (n!==k&&this.after(n+1)) { const m=this.s.f[n+1]; if (far(p,m)<4.5&&Math.cos(this.toward(p,m)-p.face)>.3) this.J[n].events.push({ ...e }); } }
 
   // ---------- who is after the player ----------
-  rouse(k) { for (const n of PACKS.find(q => q.includes(k))) this.wake(n); }
+  // Does this mob see the player? A hit wakes him too, wherever it comes from.
+  spots(m) {
+    const p=this.p, d=far(p,m); if (d>ISLAND.sees||Math.abs(wrap(this.toward(m,p)-m.face))>ISLAND.cone) return false;
+    const a=ground(m.x,m.z), b=ground(p.x,p.z); if (Math.abs(a-b)>=ISLAND.high) return false;
+    const from=a+ISLAND.eyes*(m.w==='longarms'?1.5:1), to=b+ISLAND.chest;
+    for (let t=.4;t<d-.2;t+=.4) { const u=t/d, x=m.x+(p.x-m.x)*u, y=from+(to-from)*u, z=m.z+(p.z-m.z)*u; if (ground(x,z)>y||rock(x,y,z)) return false; }
+    return true; }
   wake(k) {
     const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; this.events.push({ kind:'notice', by:k+1, vs:0, tick:s.tick });
     if (B) { B.reset(); B.readyAt=s.now+.2+.6*B.rnd(); } else { m.wait=this.J[k].spec.first; m.leapAt=s.now+(m.w==='longarms'?this.J[k].spec.firstHug:3); m.spinAt=s.now; } }
   watch() {
     const s=this.s, p=this.p, gone=p.state==='dead'||s.shot>=0||s.phase!=='fight';
-    for (const pack of PACKS) { let seen=false; for (const k of pack) { const m=s.f[k+1]; if (m.state==='dead') continue;
-        if (m.mood==='after') { if (gone||k!==TOP&&Math.hypot(p.x-m.home[0],p.z-m.home[1])>ISLAND.leash) m.mood='back'; }
-        else if (!gone&&k!==TOP&&far(p,m)<=ISLAND.sees&&Math.hypot(p.x-m.home[0],p.z-m.home[1])<=ISLAND.leash&&Math.abs(ground(p.x,p.z)-ground(m.x,m.z))<ISLAND.high) seen=true; }
-      if (seen) this.rouse(pack[0]); } }
+    MOBS.forEach((_,k) => { const m=s.f[k+1]; if (m.state==='dead') return; const off=k===TOP?0:Math.hypot(p.x-m.home[0],p.z-m.home[1]);
+      if (m.mood==='after') { if (gone||off>ISLAND.leash) m.mood='back'; } else if (!gone&&k!==TOP&&off<=ISLAND.leash&&this.spots(m)) this.wake(k); }); }
 
   // ---------- one step ----------
   step([i]) {
