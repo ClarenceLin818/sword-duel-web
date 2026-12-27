@@ -117,3 +117,7 @@ test('an attack turns to an enemy near the aim and nowhere else, and a throw nev
 test('the edge of every floor stops a charged leap', () => {
   for (const map of [0,1,2,3]) for (const w of WEAPON_IDS) { const d=new Sim(), n=pack({map}); d.begin([0,0],map); d.s.phase='fight'; const [f,q]=d.s.f; let z=0; while (d.open(0,z)>1) z+=.05; Object.assign(f,{ w, x:0, z, face:0, state:'attack', move:'thrust', t:.35, loose:true }); q.x=0; q.z=z-4;
     for (let i=0;i<120;i++) { d.tick(n,n); assert.ok(d.open(f.x,f.z)>-1e-6,w+' on map '+map); } assert.ok(d.open(f.x,f.z)<.01); } });
+test('a charged spear stops at the length of its point, and only from closer than that hits with the shaft', () => {
+  for (const mv of ['thrust','charge2','charge3']) for (const [w,gap,half] of [['longbill',1.2,true],['longbill',1.5,false],['longbill',2,false],['longbill',3,false],['longbill',4.8,false],['quillblade',1.5,false],['broadwing',1.5,false]]) {
+    const d=ready(gap), [f,q]=d.s.f, x=q.x; Object.assign(f,{ w, state:'attack', move:mv, t:0 }); let near=9; for (let i=0;i<120&&!d.events.some(e=>e.kind==='hit');i++) { d.tick(NEUTRAL,NEUTRAL); near=Math.min(near,d.dist()); }
+    const h=d.events.find(e=>e.kind==='hit'); assert.ok(h,w+mv+gap); assert.equal(h.shaft,half,w+mv+gap); assert.equal(q.x,x); if (w==='longbill') assert.ok(near>=Math.min(gap,1.55)-.001,'came to '+near); else assert.ok(near<1.3); } });

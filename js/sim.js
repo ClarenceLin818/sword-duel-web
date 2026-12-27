@@ -12,6 +12,7 @@ export const RULES = {
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json; wait between one dash or roll and the next
+  spearStop:.07, // how far outside its near a charged spear stops, in metres
   aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the camera, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
@@ -245,7 +246,10 @@ export class Sim {
     const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,RULES.accel*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
     f.x+=f.vx*STEP; f.z+=f.vz*STEP;
     if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); this.push(f,f.carryA,f.carryV*(f.carry-u/2)/f.carryFor*u); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
-    if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); this.push(f,f.face,r-f.rootWas); f.rootWas=r;
+    if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=r-f.rootWas; f.rootWas=r;
+      // A charged spear stops at spear's length from someone ahead, so that its point lands and not its shaft.
+      if (step>0&&!f.landed&&CHARGES.includes(f.move)&&M[f.move].near>1&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2) step=Math.min(step,Math.max(0,this.dist()-M[f.move].near-RULES.spearStop));
+      this.push(f,f.face,step);
       if (f.extra) { const u=Math.max(0,Math.min(1,(f.t-.03)/(M[f.move].hit-(f.move==='critical'?.08:.06)))), e=f.extra*u*u*(3-2*u); this.push(f,f.face,e-f.extraWas); f.extraWas=e; } }
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.toward(f,foe)+Math.PI,q); }
   }
