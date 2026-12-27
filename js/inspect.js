@@ -1,6 +1,6 @@
 // The inspect mode's panel: what each fighter is doing, which windows are open, why hits landed or missed, and the online delay.
 import { ARMS, MOBILE, PICKUP, RULES, TICK } from './sim.js';
-import { BOSS } from './boss.js';
+import { kitOf } from './boss.js';
 import { INK } from './view.js';
 import { describe, attackName } from './log.js';
 const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
@@ -13,7 +13,7 @@ export function doing(sim, f) {
   if (f.state==='pickup') return { name:'Picking up the weapon', t:f.t, total:PICKUP.total, parts:[[PICKUP.block,PICKUP.total,INK.guard]] };
   if (f.state==='hit') return { name:'Hit', t:f.t, total:f.hitFor, parts:[[f.hitGuard,f.hitFor,INK.guard]] };
   if (f.state==='recoil') return { name:'Thrown back by a parry', t:f.t, total:f.lockFor, parts:[] };
-  if (f.state==='stagger') return { name:'Staggered', t:f.t, total:f.giant?BOSS.kneel:RULES.stagger, parts:[] };
+  if (f.state==='stagger') return { name:'Staggered', t:f.t, total:f.giant?kitOf(f).spec.kneel:RULES.stagger, parts:[] };
   if (f.state==='dead') return { name:'Down', t:0, total:1, parts:[] };
   if (sim.guarding(f)) { const w=Math.max(0,f.window), total=.6; return { name:held<=w?'Block, can parry':'Block', t:Math.min(held,total), total, parts:[[0,w,INK.parry],[w,total,INK.guard]] }; }
   return { name:f.sprint?'Sprint':f.armed?'Free':'Unarmed', t:0, total:1, parts:[] };
@@ -32,7 +32,7 @@ export class Inspector {
   pause() { this.ui.G.held=!this.ui.G.held; }
   step() { const G=this.ui.G; G.held=true; G.steps=1; } // buttons pressed while paused count on this step
   slower() { const G=this.ui.G; G.speed=SPEEDS[(SPEEDS.indexOf(G.speed)+1)%SPEEDS.length]; }
-  who(i) { const G=this.ui.G; return i===G.me?'You':G.boss&&i===1?'Big Toast':G.pair||G.brawl?G.nameOf(i):G.mode==='ai'?'AI':G.foeName||'Friend'; }
+  who(i) { const G=this.ui.G; return i===G.me?'You':G.boss&&i===1?G.sim.spec.name:G.pair||G.brawl?G.nameOf(i):G.mode==='ai'?'AI':G.foeName||'Friend'; }
   add(e) { const s=this.ui.G.sim.s; if (e.kind==='round'||e.kind==='map') this.lines=[]; const text=describe(e,i => this.who(i)); if (!text) return; this.lines.unshift([sec(s.now),text]); this.lines.length=Math.min(this.lines.length,5); this.fresh=true; }
   frame() {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;

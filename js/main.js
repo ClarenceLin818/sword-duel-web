@@ -1,9 +1,9 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
-import { BossSim, BOSS, erupted, pace, seat } from './boss.js';
+import { erupted, pace, seat } from './boss.js';
+import { BOSSES } from './bosses.js';
 import { BrawlSim } from './brawl.js';
-import { BOSS_MOVES } from './boss-moves.js';
 import { Bot } from './bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
 import { View } from './view.js';
@@ -28,10 +28,11 @@ async function start() {
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
   // me: this player's fighter. In a duel that is 0 or 1. In the boss fight he is 1, the host is 0 and the friends are 2 to 4, and pair is on when there was more than one player at the start.
+  // who: which boss it is, by his number in bosses.js, or the last one there was. hostWho: the one the host of the waiting room has chosen.
   // brawl is on in a free-for-all or team fight, where fighters have their player's number. team: the side this player wants there, or -1.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
-  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, pair:false, brawl:false, team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
-    get foe() { return G.boss?1:G.sim.facing(G.me); }, get hostBoss() { return G.hostKind==='boss'; }, get invited() { return kindOf(room); },
+  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, who:0, pair:false, brawl:false, team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
+    get foe() { return G.boss?1:G.sim.facing(G.me); }, get chosen() { return Math.max(0,BOSSES.findIndex(b => b.name===S.boss)); }, hostWho:0, get hostBoss() { return G.hostKind==='boss'; }, get invited() { return kindOf(room); },
     // The others in a fight with several players, without those who left. pals leaves out the one you are up against, whose bars are drawn apart.
     get others() { return G.pair||G.brawl?G.names.map((_,p) => G.brawl?p:seat(p)).filter(i => i!==G.me&&!G.sim.s.f[i]?.gone):[]; }, get pals() { return G.others.filter(i => !G.brawl||i!==G.foe); },
     playerOf(i) { return G.brawl?i:i&&i-1; }, nameOf(i) { return G.names[G.playerOf(i)]||(G.brawl?`Player ${i+1}`:'Friend'); },
@@ -47,18 +48,18 @@ async function start() {
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=botSettings(S); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&S.endless==='On'; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.pair=G.brawl=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
-    fresh(opts,weapons,map) { G.sim=new (G.boss?BossSim:G.brawl?BrawlSim:Sim)(opts); input.foe=-1; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=S.aim==='Locked on'; G.front(); },
+    fresh(opts,weapons,map) { G.sim=new (G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:Sim)(opts); input.foe=-1; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=S.aim==='Locked on'; G.front(); },
     front() { input.yaw=G.sim.s.f[G.me].face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
     tutorial() { G.boss=G.pair=G.brawl=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
     teach() { G.fresh({ practice:true, endless:true },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=true; G.front(); }, // the lesson from its start, locked on
     skip() { if (G.tutor.done||++G.tutor.at>=LESSONS.length) return ui.root('taught'); G.teach(); ui.close(); },
     practice() { G.tutor=null; G.boss=G.pair=G.brawl=false; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
-    fightBoss() { G.tutor=null; G.brawl=false; G.boss=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // runs like practice, with the boss's own rules in place of the AI
+    fightBoss() { G.tutor=null; G.brawl=false; G.boss=true; G.who=G.chosen; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // runs like practice, with the chosen boss's own rules in place of the AI
     justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
     restart(text) {
       if (G.tutor) { if (G.tutor.done) G.tutor=new Tutorial(); G.teach(); ui.close(); return; }
       G.pair=false; G.me=0;
-      if (G.boss) { const seed=Math.floor(Math.random()*1e9); G.fresh({ seed },[wid(),0],BOSS.map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],BOSS.map,seed); ui.close(); if (text) ui.toast(text); return; }
+      if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); if (text) ui.toast(text); return; }
       G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.tutor=null; G.boss=G.brawl=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
@@ -77,18 +78,18 @@ async function start() {
     const net=G.net=new Net({
       open() { G.link=location.origin+location.pathname+location.search+'#'+net.code; if (ui.open) ui.draw(0); },
       start(info) {
-        G.tutor=null; G.boss=G.pair=net.kind==='boss'; G.brawl=net.kind==='pvp'; G.mode='net'; G.why=''; G.held=G.regain=false; G.me=G.boss?seat(info.me):info.me; G.names=info.names; G.foeName=info.names[info.me?0:1]; G.joining=false; const w=info.weapons, map=G.boss?BOSS.map:info.map, team=info.mode==='team', sort=G.boss?{ seed:info.seed, players:info.n }:G.brawl?{ sides:team?info.sides:w.map((_,i) => i), team }:{}; G.fresh(sort,w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, players:info.n }:sort) };
+        G.tutor=null; G.boss=G.pair=net.kind==='boss'; G.brawl=net.kind==='pvp'; if (G.boss) G.who=info.boss; G.mode='net'; G.why=''; G.held=G.regain=false; G.me=G.boss?seat(info.me):info.me; G.names=info.names; G.foeName=info.names[info.me?0:1]; G.joining=false; const w=info.weapons, map=G.boss?BOSSES[G.who].kit.spec.map:info.map, team=info.mode==='team', sort=G.boss?{ seed:info.seed, players:info.n }:G.brawl?{ sides:team?info.sides:w.map((_,i) => i), team }:{}; G.fresh(sort,w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, players:info.n, who:G.who }:sort) };
         // Your own buttons act after this many ticks. A little delay means fewer corrections on a slow connection.
         const delay=Math.max(1,Math.min(4,Math.round(info.rtt/2/1000/TICK*.6)+1));
         G.session=new Session(G.sim,info.me,delay,pack({ weapon:w[info.me], map, ...input.still() }),(m,p) => net.send(m,p),undefined,info.n,info.id); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
-        ui.path=['main']; ui.close(); ui.toast(G.boss?`You fight with ${list(G.pals.map(G.nameOf))}.`:G.brawl?ui.versus()+'.':G.foeName?`${G.foeName} has joined.`:'Your friend has joined.'); sound.play('go'); },
+        ui.path=['main']; ui.close(); ui.toast(G.boss?`You fight ${G.sim.spec.name} with ${list(G.pals.map(G.nameOf))}.`:G.brawl?ui.versus()+'.':G.foeName?`${G.foeName} has joined.`:'Your friend has joined.'); sound.play('go'); },
       // Someone came into the waiting room or left it, or changed their name or weapon.
-      room(list, busy, me, mode) { G.rules=mode; const more=list.length>G.room.length, last=list.at(-1); G.room=list; G.busy=busy; G.seat=me; G.joining=false; if (net.me&&G.mode==='title'&&ui.path.at(-1)==='join') ui.root('room'); else if (ui.open) ui.draw(); if (net.me===0&&more&&list.length>1&&!net.live) ui.toast(`${last.name||'A friend'} is in the waiting room.`); },
+      room(list, busy, me, mode, boss) { G.rules=mode; G.hostWho=boss; const more=list.length>G.room.length, last=list.at(-1); G.room=list; G.busy=busy; G.seat=me; G.joining=false; if (net.me&&G.mode==='title'&&ui.path.at(-1)==='join') ui.root('room'); else if (ui.open) ui.draw(); if (net.me===0&&more&&list.length>1&&!net.live) ui.toast(`${last.name||'A friend'} is in the waiting room.`); },
       message(m, p) { G.session?.receive(m,p); },
       left(p) { if (G.brawl&&G.mode==='net'&&!G.left&&G.others.length>1) { G.session.leave(p); ui.toast(`${G.nameOf(p)} has left.`); if (ui.open) ui.draw(); } else if (G.boss&&G.mode==='net'&&G.pals.length>1) { G.session.leave(p); ui.toast(`${G.names[p]||'A friend'} has left. The rest of you fight on.`); if (ui.open) ui.draw(); } else alone(); },
       gone() { alone(); },
       fail(text) { lost(text); } });
-    net.hello(() => joined={ name:S.name, weapon:wid(), map:S.map, seed:Math.floor(Math.random()*1e9), side:G.team, mode:S.pvp==='Teams'?'team':'ffa' }); return net; };
+    net.hello(() => joined={ name:S.name, weapon:wid(), map:S.map, seed:Math.floor(Math.random()*1e9), side:G.team, mode:S.pvp==='Teams'?'team':'ffa', boss:G.chosen }); return net; };
   // The connection has ended. A duel is over then, but whoever is left against the boss fights on without the network.
   const alone=() => { if (G.mode!=='net') return; if (G.brawl) { if (!G.left) { G.why=G.me?'The host has left, so it can’t go on.':'Everyone else has left.'; G.left=true; G.net?.alone(); } return; } if (!G.boss) { G.left=true; return; }
     const start=G.start, session=G.session; // the fight log ends where the friend left
@@ -98,7 +99,7 @@ async function start() {
   // ---------- what a moment in the duel sounds and looks like ----------
   const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
   const happened=e => {
-    ui.insp.add(e);
+    ui.insp.add(e); if (G.boss) view.giant?.happened(e);
     const s=G.sim.s, other=G.brawl?e.vs??(e.by<0?0:e.by):G.boss?e.by===1?e.who??0:1:1-e.by, a=s.f[G.brawl?Math.max(0,e.by):G.boss?e.by===1?other:e.by:0], b=s.f[G.brawl?other:1], mine=e.by===G.me, near=!(G.pair||G.brawl)||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
     const span=Math.hypot(a.x-b.x,a.z-b.z);
     const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => s.f[by].giant?.62:Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
@@ -106,8 +107,10 @@ async function start() {
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
     if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
-    if (e.kind==='swing'&&BOSS_MOVES[e.move]) { const M=BOSS_MOVES[e.move]; for (const h of M.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',M.hits[0].at/pace(at)-.4,{ pitch:.8 }); }
-    if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); }
+    const kit=G.boss&&G.sim.kit, his=kit&&e.by===1&&kit.M[e.move];
+    if (e.kind==='swing'&&his) { for (const h of his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',his.hits[0].at/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
+    if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    if (e.kind==='heal') view.bump(1.4*Math.max(.25,1-G.sim.span(G.me)/14),1);
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged');
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
@@ -116,9 +119,9 @@ async function start() {
     if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     // A thrown weapon sparks where it struck, not halfway to the thrower.
-    if (['hit','block','parry','break'].includes(e.kind)) { const leap=e.move==='jumpAttack', sure=e.move==='critical'; sound.play(e.kind==='hit'&&leap?'smash':e.kind==='hit'&&sure?'critical':e.kind,!sure&&(e.kind==='hit'||e.kind==='block')?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(other,e.move) }:{ exact:true }); if (G.boss) { const by=e.by===1, w=Math.atan2(b.x-a.x,b.z-a.z), o=by?Math.max(.6,span-BOSS.radius):.35, p={ x:a.x+Math.sin(w)*o, z:a.z+Math.cos(w)*o }; view.spark(e.kind,p,p,e.kind==='hit'&&(sure?2:leap||e.heavy?1:0)); } else if (thrown||span>3) { const by=s.f[other], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b,e.kind==='hit'&&(sure?2:leap?1:0)); if (e.kind==='hit'&&(leap||sure)||e.kind==='block'&&leap) near&&jar(sure?'critical':e.kind==='hit'?'jumpHit':'jumpBlock',mine); else view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)*(near?1:.35)); }
+    if (['hit','block','parry','break'].includes(e.kind)) { const leap=e.move==='jumpAttack', sure=e.move==='critical'; sound.play(e.kind==='hit'&&leap?'smash':e.kind==='hit'&&sure?'critical':e.kind,!sure&&(e.kind==='hit'||e.kind==='block')?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(other,e.move) }:{ exact:true }); if (G.boss) { const by=e.by===1, w=Math.atan2(b.x-a.x,b.z-a.z), o=by?Math.max(.6,span-G.sim.spec.radius):.35, p={ x:a.x+Math.sin(w)*o, z:a.z+Math.cos(w)*o }; view.spark(e.kind,p,p,e.kind==='hit'&&(sure?2:leap||e.heavy?1:0)); } else if (thrown||span>3) { const by=s.f[other], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b,e.kind==='hit'&&(sure?2:leap?1:0)); if (e.kind==='hit'&&(leap||sure)||e.kind==='block'&&leap) near&&jar(sure?'critical':e.kind==='hit'?'jumpHit':'jumpBlock',mine); else view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)*(near?1:.35)); }
     // The weapon on the floor after a jump attack, or after the axe's critical strike. The other player feels the first only from close by.
-    if (e.kind==='slam'&&BOSS_MOVES[e.move]) { sound.play('slam',{ pitch:.7 }); const flop=e.move==='flop'; view.quake(flop); view.bump((flop?2.2:1.2)*Math.max(.25,1-G.sim.span(G.me)/14),flop?1.5:.7); }
+    if (e.kind==='slam'&&his) { sound.play('slam',{ pitch:.7 }); const round=!!his.hits.at(-1).ring; view.quake(round); view.bump((round?2.2:1.2)*Math.max(.25,1-G.sim.span(G.me)/14),round?1.5:.7); }
     else if (e.kind==='slam') { const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w); if (leap&&(mine||(G.pair||G.brawl?Math.hypot(s.f[e.by].x-s.f[G.me].x,s.f[e.by].z-s.f[G.me].z):G.sim.dist())<=IMPACT.slamRange)) jar('slam',!mine); }
     if (e.kind==='pull'&&near) jar('pull',!mine);
     if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+((G.boss?e.by===0:G.brawl?e.side===G.sim.side(G.me):mine)?'won':'lost'); const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd); setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });

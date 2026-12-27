@@ -4,7 +4,6 @@
 // Player 0 is the host. He has a line to everyone and passes the buttons on; the others only have a line to him.
 // No network code here: send(message, player) goes out, receive(message, player) comes in.
 import { TICK, NEUTRAL, unknown, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, FLOORS, STRUCK, copyState } from './sim.js';
-import { BOSS_MOVES } from './boss-moves.js';
 const KEEP=240, SYNC=60;
 
 export class Session {
@@ -94,9 +93,9 @@ function validBrawl(s, sim) {
 }
 // The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with his own states, moves and numbers.
 function validBoss(s, sim) {
-  try { const b=s.f[1], num=(f,keys) => keys.every(k => Number.isFinite(f[k])), team=s.f.filter((_,i) => i!==1), n=sim.s.again.length;
+  try { const b=s.f[1], K=sim.kit, num=(f,keys) => keys.every(k => Number.isFinite(f[k])), team=s.f.filter((_,i) => i!==1), n=sim.s.again.length;
     return s.f.length===n+1 && validDuel({ ...s, f:team },n) && team.every(p => num(p,['pause','took','dealt']) && p.took<4 && typeof p.gone==='boolean') &&
-      b.giant===true && b.w==='sticks' && Object.values(b).every(v => typeof v!=='number'||Number.isFinite(v)) && num(b,['x','z','vx','vz','face','health','posture','most','brim','t','clipT','flash','begun','still','slide','lockUntil','guardLock','lockFor','calmAt','run','seed','hitN','wait','goWas','far','spinAt','leapAt']) && b.most>0 && b.brim>0 && b.target!==1 && !!s.f[b.target] &&
-      ['free','attack','hit','recoil','stagger','dead','ignite'].includes(b.state) && (b.state==='attack'?!!BOSS_MOVES[b.move]:b.move==='') && typeof b.hot==='boolean' && typeof b.last==='string' && typeof b.moves==='string' && b.moves.split(',').every(k => !k||!!BOSS_MOVES[k]);
+      b.giant===true && b.w===K.arms && Object.values(b).every(v => typeof v!=='number'||Number.isFinite(v)) && num(b,['x','z','vx','vz','face','health','posture','most','brim','t','clipT','flash','begun','still','slide','lockUntil','guardLock','lockFor','calmAt','run','seed','hitN','wait','goWas','far','spinAt','leapAt',...(K.numbers||[])]) && b.most>0 && b.brim>0 && b.target!==1 && !!s.f[b.target] &&
+      ['free','attack','hit','recoil','stagger','dead','ignite'].includes(b.state) && (b.state==='attack'?!!K.M[b.move]:b.move==='') && typeof b.hot==='boolean' && typeof b.last==='string' && typeof b.moves==='string' && b.moves.split(',').every(k => !k||!!K.M[k]);
   } catch { return false; }
 }

@@ -5,7 +5,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - **Tutorial**: one short lesson for each move, against a dummy.
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - **Free-for-all and teams** for up to four players: the invite opens a waiting room, where the host picks the mode and everyone their team. Last one, or last team, standing wins the round.
-- **Fight the boss** alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
+- **Fight the boss**, Big Toast or Sir Brightmane, alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
 - Keyboard and mouse, controller, or touch.
 - Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
 - A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.
@@ -33,6 +33,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/inspect.js`, `js/log.js` | The inspect mode, and the fight log. `read` and `replay` in `log.js` play a saved log again |
 | `js/moves.js`, `js/pose.js` | Move data, and the solver that turns it into bone positions |
 | `js/view.js`, `js/arena.js`, `js/geom.js` | Drawing |
+| `js/bosses.js`, `js/boss*.js`, `js/paladin*.js` | The bosses: the list of them, their rules, moves, models and drawing. How to add one is at the top of `bosses.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
 

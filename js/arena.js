@@ -17,7 +17,11 @@ export function lights(J) {
   Object.assign(sun.shadow.camera,{ left:-38, right:38, top:38, bottom:-38, near:1, far:150 }); sun.shadow.normalBias=.03; sun.shadow.bias=-.0005;
   return { ramp, sun, ambient:new T.AmbientLight(J.toon.shadeTint,shade*Math.PI) };
 }
-const HEAD='uniform vec3 fCol;uniform float fD,fH,fZ,fS,fM;varying vec3 vW;\n';
+// The camera stands far back in a boss fight, so close to the edge a wall or a stand would hide the player. Whatever is nearer to the camera
+// than they are, outside the fighting floor, is left out then. xy: where they are on the floor, zw: which way the camera is from there, all 0 for off.
+export const clear={ uClear:{ value:new T.Vector4() } };
+const CLEAR='if (vW.y>.06&&dot(vW.xz-uClear.xy,uClear.zw)>.35&&length(vW.xz)>12.1) discard;\n';
+const HEAD='uniform vec4 uClear;uniform vec3 fCol;uniform float fD,fH,fZ,fS,fM;varying vec3 vW;\n';
 const BODY='{vec3 c=cameraPosition*100.,r=vW*100.-c;float L=length(r),e=max(L-fS,0.);float z0=c.y+r.y*min(fS/L,1.),dz=r.y*(e/L);float o=fD*exp2(-fH*(z0-fZ)),q=fH*dz;float I=abs(q)>.001?(1.-exp2(-q))/q:1.;float K=max(exp2(-o*I*e),1.-fM);gl_FragColor.rgb=mix(fCol,gl_FragColor.rgb,K);}';
 function pattern(t) {
   const N=t.px, a=new Uint8Array(N*N*4), R=noise(N+t.cmPerTile), cell=Math.max(1,N/32), seen=new Map();
@@ -39,7 +43,7 @@ export function buildArena(J, ramp) {
   const fog={ fCol:{value:new T.Color(F.color)}, fD:{value:F.fogDensity/1000}, fH:{value:F.fogHeightFalloff/1000}, fZ:{value:F.location.z}, fS:{value:F.startDistance}, fM:{value:F.fogMaxOpacity} };
   const toon=(hex,map,unlit,moves) => { const m=unlit?new T.MeshBasicMaterial({ color:hex }):new T.MeshToonMaterial({ color:hex, gradientMap:ramp, map }); if (map) m.color.multiplyScalar(1/Math.pow(242/255,2.2));
     if (moves) m.customProgramCacheKey=() => moves;
-    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog); if (moves) { Object.assign(s.uniforms,crowd); s.vertexShader=MOVES[moves][3]+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+MOVES[moves][4]); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
+    m.onBeforeCompile=s => { Object.assign(s.uniforms,fog,clear); if (moves) { Object.assign(s.uniforms,crowd); s.vertexShader=MOVES[moves][3]+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+MOVES[moves][4]); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('void main() {','void main() {\n'+CLEAR).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
   const kind=p => p.crowd?'crowd':p.motion?'motion':'';
   for (const p of J.pieces) if (p.visible) (bins[p.material+'|'+p.castShadow+'|'+kind(p)]??=[]).push(p);
   for (const ps of Object.values(bins)) { const pos=[], nor=[], uv=[], mv=[], moves=kind(ps[0]), mat=J.materials[ps[0].material], tile=mat.texture?.cmPerTile||100;

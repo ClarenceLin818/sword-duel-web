@@ -3,7 +3,7 @@ import * as T from 'three';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight } from './moves.js';
 import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
-import { lights, buildArena, crowd } from './arena.js';
+import { clear, lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
@@ -101,7 +101,7 @@ export class View {
       const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3)); const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false; this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
     const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld); d.g.position.set(tip.x,0,tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor); d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
   }
-  // Dust where the boss's sticks meet the floor, or all round him after his leap.
+  // Dust where the boss's weapon meets the floor, or all round him after his leap.
   quake(leap) { for (const i of [0,1]) { this.puff(i,this.F[0].kit&&this.F[0].kit!=='bare'?this.F[0].kit:'quillblade'); const d=this.dust[i], p=leap?this.F[1].root.position:this.giant.mallow(i); d.g.position.set(p.x,0,p.z); d.g.scale.setScalar(leap?3.4-i:1.9); } }
   drift(d, dt) {
     const D=IMPACT.dust; d.t+=dt; const v=d.t/D.life; d.g.visible=v<1; if (v>=1) return;
@@ -153,7 +153,7 @@ export class View {
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
     const [up,since]=erupted(s.f[1],late(1)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[1].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
-    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant; for (let i=0;i<MOST;i++) if ((i!==1||!giant)&&!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
+    const giant=s.f[1].giant; if (giant) { const w=s.f[1].w; if (this.giant?.arms!==w) { this.giant?.hide(); this.giants??={}; if (!this.giants[w]) { const g=this.giants[w]=new Giant(this,w); g.onStep=() => this.onGiantStep?.(); this.S.add(g.root); } this.giant=this.giants[w]; } this.giant.root.visible=true; } else this.giant?.hide(); this.F[1].root.visible=!giant; for (let i=0;i<MOST;i++) if ((i!==1||!giant)&&!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone) return; const extra=late(i); if (f.giant) return this.big(sim,f,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
@@ -229,7 +229,7 @@ export class View {
   }
   camera(sim, at, me, dt) {
     const s=sim.s, cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
-    if (me<0) { const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
+    if (me<0) { clear.uClear.value.set(0,0,0,0); const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
     const A=this.aim, a=at[me], b=at[s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
@@ -237,6 +237,7 @@ export class View {
     const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side);
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
+    { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; if (big&&s.map!==4) clear.uClear.value.set(a.x,a.z,x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
@@ -244,7 +245,7 @@ export class View {
   above(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,0,f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
-  spot(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.F[1].root.position.clone(),2.7); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
+  spot(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.F[1].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
   // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
   ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=0; return this.onScreen(p,1.1); }
   onScreen(p, up) { p.y+=up; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, front:p.z<1, seen:p.z<1&&Math.abs(p.x)<1.1 }; }
