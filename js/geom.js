@@ -14,7 +14,7 @@ export function polys(p){ // local convex polygons
   const n=p.sides,ring=z=>Array.from({length:n},(_,k)=>[sx*Math.cos(2*Math.PI*k/n),sy*Math.sin(2*Math.PI*k/n),z]);
   const b=ring(-sz),o=[b];
   if(p.shape==='cone')for(let k=0;k<n;k++)o.push([b[k],b[(k+1)%n],[0,0,sz]]);
-  else if(p.shape==='cylinder'){const t=ring(sz);o.push(t);for(let k=0;k<n;k++)o.push([b[k],b[(k+1)%n],t[(k+1)%n],t[k]]);}
+  else if(p.shape==='cylinder'){const k=p.top??1,t=ring(sz).map(([x,y,z])=>[x*k,y*k,z]);o.push(t);for(let k=0;k<n;k++)o.push([b[k],b[(k+1)%n],t[(k+1)%n],t[k]]);}
   else throw Error('unknown shape '+p.shape);
   return o;
 }
