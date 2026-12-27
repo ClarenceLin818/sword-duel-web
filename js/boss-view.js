@@ -42,7 +42,7 @@ export class Giant {
     if (lit) G.flames.forEach((m,i) => { const t=this.view.time*9+i*2; m.scale.set(1+.12*Math.sin(t*1.3),1+.22*Math.sin(t)+.1*Math.sin(t*2.7),1+.12*Math.cos(t*1.7)); m.rotation.y=t*.35; });
     // face
     const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', angry=st==='attack'||st==='ignite', blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,.285,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,.275,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
-    for (const m of G.brows) m.position.y=dizzy||ouch?.03:angry?-.035:0; show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,.125,ouch||dizzy?1.7:dead?.4:.8);
+    show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,.125,ouch||dizzy?1.7:dead?.4:.8);
     this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; this.warn.value=warning(f,f.t+extra); // before an attack that can't be parried the sticks turn red, never the body
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }

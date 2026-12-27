@@ -1,7 +1,7 @@
 // Big Toast's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
 // from the bone, as in boss-moves.js. Chunky pieces like the two duelists'. No drawing here, so that both games can use it.
 import { BODY as S } from './boss-moves.js';
-export const PAINT={ skin:'#F3B57C', cheek:'#EE8B6B', white:'#FFFDF6', ink:'#2B2636', shirt:'#E6CB8E', shirt2:'#C9A866', shorts:'#6B4F3C', scarf:'#E5533D', scarf2:'#F4C542', hat:'#C3934F', hat2:'#8E2433', sash:'#2F7F73', sock:'#F4E8CF', boot:'#5A3A2E', sole:'#3A2A2A', pack:'#A8443A', pack2:'#E9B44C', stick:'#8B5A33', mallow:'#FFF3E2', toast:'#E0A254', burnt:'#6A3B22', ember:'#FF8A1F', flame:'#FFD23C' };
+export const PAINT={ skin:'#93D250', cheek:'#5E9F3A', white:'#FFFDF6', ink:'#2B2636', shirt:'#E6CB8E', shirt2:'#C9A866', shorts:'#6B4F3C', scarf:'#E5533D', scarf2:'#F4C542', sash:'#2F7F73', sock:'#F4E8CF', boot:'#5A3A2E', sole:'#3A2A2A', pack:'#A8443A', pack2:'#E9B44C', stick:'#8B5A33', mallow:'#FFF3E2', toast:'#E0A254', burnt:'#6A3B22', ember:'#FF8A1F', flame:'#FFD23C' };
 
 // Turns every triangle of one convex piece outwards.
 const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
@@ -34,11 +34,8 @@ box(0,.17,-.315,.21,.21,.12,'pack'); box(0,.10,-.44,.14,.09,.03,'pack2'); box(-.
 loft([-.27,-.24,.24,.27].map((x,i) => { const r=i%3?.085:.06; return Array.from({ length:8 },(_,k) => { const a=k/8*2*Math.PI; return [x,.46+r*Math.sin(a),-.30+r*Math.cos(a)]; }); }),(i) => i===1?'scarf2':'pack2'); box(-.12,.46,-.30,.018,.092,.092,'boot'); box(.12,.46,-.30,.018,.092,.092,'boot');
 // ---------- head ----------
 part('head'); blob([[.12,.12,-.02],[.24,.22,.04],[.30,.27,.16],[.31,.275,.30],[.285,.25,.42],[.20,.18,.50]],'skin',0,10); for (const k of [-1,1]) { box(k*.315,.24,0,.035,.055,.045,'skin'); disc(k*.20,.15,.235,.05,.034,.012,'cheek',8); } box(0,.215,.29,.035,.028,.035,'cheek',.3);
-// a campaign hat: wide brim, dented crown, a badge
-blob([[.40,.38,.395],[.45,.43,.405],[.45,.43,.425],[.30,.27,.445]],'hat',0,12); blob([[.285,.255,.43],[.29,.26,.50]],'hat2',0,10); blob([[.275,.245,.495],[.255,.225,.60],[.17,.15,.68],[.06,.05,.70]],'hat',0,8); disc(0,.475,.262,.048,.048,.02,'scarf2',6);
 part('head','eyes'); for (const k of [-1,1]) disc(k*.10,.285,.262,.078,.10,.02,'white',12);
 part('head','pupils'); for (const k of [-1,1]) disc(k*.088,.275,.284,.036,.05,.008,'ink',8);
-part('head','brows'); for (const k of [-1,1]) { const a=[k*.03,.372,.285], b=[k*.18,.412,.262], w=.018, q=(p,u,f) => [p[0],p[1]+u*w,p[2]+f]; const F=[q(a,-1,.02),q(b,-1,.02),q(b,1,.02),q(a,1,.02)], B=[q(a,-1,-.03),q(b,-1,-.03),q(b,1,-.03),q(a,1,-.03)]; const quad=(p,r,s,t) => { tri(p,r,s,'hat2'); tri(p,s,t,'hat2'); }; if (k>0) quad(...F.slice().reverse()); else quad(...F); for (let i=0;i<4;i++) { const j=(i+1)%4; if (k>0) quad(F[i],F[j],B[j],B[i]); else quad(F[j],F[i],B[i],B[j]); } }
 part('head','mouth'); disc(0,.125,.232,.075,.030,.016,'ink',8); disc(0,.112,.246,.045,.013,.005,'scarf',6);
 part('head','grit'); disc(0,.125,.232,.095,.036,.016,'ink',8); box(0,.127,.252,.066,.017,.004,'white');
 // ---------- limbs ----------
