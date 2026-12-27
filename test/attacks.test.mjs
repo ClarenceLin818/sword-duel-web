@@ -70,8 +70,8 @@ test('posture does not drain during these attacks', () => { const d=begin('sprin
 const toss=(at=20,o={})=>i=>pack({ ...o, block:i<at+3, attack:i>=at&&i<at+3 });
 const fly=(gap,w='quillblade',b=NEUTRAL,map=0,o)=>{ const d=ready(gap,w,map), keep=n=>n|pack({map})&~pack({}); let i=0; while (d.s.f[0].armed&&i<80) d.tick(keep(toss(20,o)(i++)),typeof b==='function'?b(d):b); assert.ok(!d.s.f[0].armed,'thrown'); return d; };
 const land=(d,b=NEUTRAL)=>{ let i=0; while (d.s.f[0].restAt<0&&i++<120) d.tick(pack({map:d.s.map}),typeof b==='function'?b(d):b); assert.ok(d.s.f[0].restAt>=0); return d; };
-test('block held for 0.30 s and then attack throws; sooner, or just after a block, it strikes', () => {
-  assert.deepEqual(swings(run(ready(6),40,toss(20))),['throw']); assert.deepEqual(swings(run(ready(6),40,toss(15))),['slash1']); assert.deepEqual(swings(run(ready(6),40,press('attack',20))),['slash1']);
+test('block held for 0.15 s and then attack throws; sooner, or just after a block, it strikes', () => {
+  assert.deepEqual(swings(run(ready(6),40,toss(11))),['throw']); assert.deepEqual(swings(run(ready(6),40,toss(7))),['slash1']); assert.deepEqual(swings(run(ready(6),40,press('attack',20))),['slash1']);
   assert.ok(ready(6).throws(ready(6).s.f[0])===false); const d=run(ready(6),20,pack({block:1})); assert.ok(d.throws(d.s.f[0]));
   for (const [wait,mv] of [[30,'slash1'],[44,'throw']]) { const e=ready(1.9), g=e.s.f[1]; run(e,30,pack({block:1})); g.state='attack'; g.move='slash1'; g.t=.38; while (!find(e,'block')) e.tick(pack({block:1}),NEUTRAL); e.s.f[1].x=9; run(e,wait,pack({block:1})); run(e,3,pack({block:1,attack:1})); assert.deepEqual(swings(e),[mv],'after '+wait); } });
 test('a hit before 0.55 s cancels the throw and the weapon stays in the hand', () => {

@@ -761,7 +761,7 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
 // The weapon leaves the hand at throw.release and is back in it at pickup.grab. In bare_ clips the weapon is not shown;
 // g and the left hand (hs behind g along d) are simply where the two fists are.
 const THROW = {
-  held:.30,        // block must have been held this long before the attack press
+  held:.15,        // block must have been held this long before the attack press
   quiet:.60,       // and no hit blocked or parried for this long; otherwise the press is the normal first attack
   height:1.30, ahead:.60, // where the weapon leaves the hand, metres above the floor and in front of the thrower
   size:.20,        // radius of the flying weapon for the hit test
