@@ -2,7 +2,7 @@
 // your own buttons act at once (after a delay of a few hundredths of a second), the other player is assumed to keep doing
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // No network code here: send(message) goes out, receive(message) comes in.
-import { TICK, NEUTRAL, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, STRUCK, copyState } from './sim.js';
+import { TICK, NEUTRAL, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, FLOORS, STRUCK, copyState } from './sim.js';
 const AHEAD=24, KEEP=240, SYNC=60;
 
 export class Session {
@@ -63,7 +63,7 @@ export class Session {
 // The other browser's word is not trusted blindly: a broken state would crash the drawing.
 function valid(s) {
   try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
-    return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && [0,1,2,3].includes(s.map) && s.wins.length===2 && s.wins.every(Number.isInteger) && s.again.length===2 && s.f.length===2 &&
+    return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===2 && s.wins.every(Number.isInteger) && s.again.length===2 && s.f.length===2 &&
       s.f.every(f => num(f) && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup'].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical'].includes(f.move):f.move==='') && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
   } catch { return false; }
 }
