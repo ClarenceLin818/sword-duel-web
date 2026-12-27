@@ -26,3 +26,6 @@ test('aiming the mouse at another enemy moves the lock to them, and small moveme
   for (const a of [8,20,40,70,100,170]) for (let off=0;off<=45;off++) { const [to,left]=go(off,a); if (to===0) assert.equal(go(left,-a)[0],-1,'it does not jump back'); }
   const i=make(); i.locked=true; i.mouse(20*D,5*D); assert.equal(i.yaw,0); assert.ok(Math.abs(i.off-20*D)<1e-9); i.settle(.1); assert.ok(i.off>19*D); for (let k=0;k<30;k++) i.settle(.016); assert.equal(i.off,0,'forgotten once the mouse rests');
   i.mouse(400*D,0); assert.equal(i.off,AIM.most); i.locked=false; i.settle(.01); assert.equal(i.off,0); i.mouse(20*D,0); assert.equal(i.off,0); assert.ok(i.yaw<0,'without the lock the mouse turns the camera'); });
+test('E is the button for a chest and still a spare one for dashing, unless either is put on something else', () => {
+  const i=make(); i.press('E'); const o=i.read(); assert.ok(o.interact&&o.dash); i.release('E'); assert.ok(!i.read().interact);
+  const K={ ...DEFAULT_KEYS, Heal:['E','Y'], Interact:['G','LT'] }, j=new Input(() => K); j.pad=() => null; j.press('E'); const p=j.read(); assert.ok(p.heal&&!p.dash&&!p.interact); });

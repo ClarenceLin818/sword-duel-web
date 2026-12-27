@@ -9,7 +9,6 @@ import { buildIsland } from './island-world.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { ISLAND, playerAt } from './island.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
-import { Pile } from './merit.js';
 import { ground, rock, flight, SHOT } from './island-map.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
@@ -226,8 +225,7 @@ export class View {
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
-    if (!isle&&this.pile) this.pile.root.visible=false;
-    if (isle) { (this.pile??=new Pile(this)).frame(sim.p,dt); const c=this.chest.root.position, taker=sim.crew.find(i => s.f[i].take>=0&&!s.f[i].gun); this.chest.frame(s.chest<0?-1:s.chest+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:s.f[taker].take+late(taker),at[taker]); this.scene(sim,at[you],dt); }
+    if (isle) { const c=this.chest.root.position, taker=sim.crew.find(i => s.f[i].take>=0&&!s.f[i].gun); this.chest.frame(s.chest<0?-1:s.chest+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:s.f[taker].take+late(taker),at[taker]); this.scene(sim,at[you],dt); }
     this.marks(sim,at);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
@@ -341,8 +339,6 @@ export class View {
   above(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,this.floor(f.restX,f.restZ),f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
-  // Over the Merit a player dropped.
-  dropped(p) { return this.onScreen(new T.Vector3(p.pileX,ground(p.pileX,p.pileZ),p.pileZ),1.5); }
   // The middle of the body as it is now, also on one knee.
   middle(i) { const v=this.F[i], g=this.giant; return this.onScreen(g?.root.visible&&i===this.gi?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
   spot(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.F[i].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest

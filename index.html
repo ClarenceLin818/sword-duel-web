@@ -5,64 +5,63 @@
 <meta name="description" content="Sword duels in the browser. Fight the AI, or send up to three friends a link.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffc93c'/%3E%3Cpath d='M8 11l6 3M24 11l-6 3M11 22h10' stroke='%232b2636' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=67">
+<link rel="stylesheet" href="css/style.css?v=68">
 <!-- The number after ?v= is VERSION in js/net.js. It stops a browser from mixing old and new files after an update. -->
-<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=67",
-"./js/arena.js":"./js/arena.js?v=67",
-"./js/audio.js":"./js/audio.js?v=67",
-"./js/brawl.js":"./js/brawl.js?v=67",
-"./js/crowd.js":"./js/crowd.js?v=67",
-"./js/backstab.js":"./js/backstab.js?v=67",
-"./js/blades.js":"./js/blades.js?v=67",
-"./js/boss-model.js":"./js/boss-model.js?v=67",
-"./js/boss-moves.js":"./js/boss-moves.js?v=67",
-"./js/boss-view.js":"./js/boss-view.js?v=67",
-"./js/boss.js":"./js/boss.js?v=67",
-"./js/bosses.js":"./js/bosses.js?v=67",
-"./js/crack.js":"./js/crack.js?v=67",
-"./js/orc.js":"./js/orc.js?v=67",
-"./js/scoutmaster.js":"./js/scoutmaster.js?v=67",
-"./js/scoutmaster-model.js":"./js/scoutmaster-model.js?v=67",
-"./js/scoutmaster-moves.js":"./js/scoutmaster-moves.js?v=67",
-"./js/orc-axe.js":"./js/orc-axe.js?v=67",
-"./js/orc-model.js":"./js/orc-model.js?v=67",
-"./js/orc-moves.js":"./js/orc-moves.js?v=67",
-"./js/paladin-model.js":"./js/paladin-model.js?v=67",
-"./js/paladin-moves.js":"./js/paladin-moves.js?v=67",
-"./js/paladin.js":"./js/paladin.js?v=67",
-"./js/bot.js":"./js/bot.js?v=67",
-"./js/geom.js":"./js/geom.js?v=67",
-"./js/input.js":"./js/input.js?v=67",
-"./js/flask.js":"./js/flask.js?v=67",
-"./js/island.js":"./js/island.js?v=67",
-"./js/island-map.js":"./js/island-map.js?v=67",
-"./js/island-objects.js":"./js/island-objects.js?v=67",
-"./js/island-world.js":"./js/island-world.js?v=67",
-"./js/inspect.js":"./js/inspect.js?v=67",
-"./js/level-menu.js":"./js/level-menu.js?v=67",
-"./js/levels.js":"./js/levels.js?v=67",
-"./js/merit.js":"./js/merit.js?v=67",
-"./js/log.js":"./js/log.js?v=67",
-"./js/motion.js":"./js/motion.js?v=67",
-"./js/mobs.js":"./js/mobs.js?v=67",
-"./js/moves.js":"./js/moves.js?v=67",
-"./js/net.js":"./js/net.js?v=67",
-"./js/pose.js":"./js/pose.js?v=67",
-"./js/scout.js":"./js/scout.js?v=67",
-"./js/scout-model.js":"./js/scout-model.js?v=67",
-"./js/scout-moves.js":"./js/scout-moves.js?v=67",
-"./js/depraved.js":"./js/depraved.js?v=67",
-"./js/sergeant.js":"./js/sergeant.js?v=67",
-"./js/sergeant-model.js":"./js/sergeant-model.js?v=67",
-"./js/sergeant-moves.js":"./js/sergeant-moves.js?v=67",
-"./js/depraved-model.js":"./js/depraved-model.js?v=67",
-"./js/depraved-moves.js":"./js/depraved-moves.js?v=67",
-"./js/session.js":"./js/session.js?v=67",
-"./js/shotgun.js":"./js/shotgun.js?v=67",
-"./js/sim.js":"./js/sim.js?v=67",
-"./js/tutorial.js":"./js/tutorial.js?v=67",
-"./js/ui.js":"./js/ui.js?v=67",
-"./js/view.js":"./js/view.js?v=67"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js?v=68",
+"./js/arena.js":"./js/arena.js?v=68",
+"./js/audio.js":"./js/audio.js?v=68",
+"./js/brawl.js":"./js/brawl.js?v=68",
+"./js/crowd.js":"./js/crowd.js?v=68",
+"./js/backstab.js":"./js/backstab.js?v=68",
+"./js/blades.js":"./js/blades.js?v=68",
+"./js/boss-model.js":"./js/boss-model.js?v=68",
+"./js/boss-moves.js":"./js/boss-moves.js?v=68",
+"./js/boss-view.js":"./js/boss-view.js?v=68",
+"./js/boss.js":"./js/boss.js?v=68",
+"./js/bosses.js":"./js/bosses.js?v=68",
+"./js/crack.js":"./js/crack.js?v=68",
+"./js/orc.js":"./js/orc.js?v=68",
+"./js/scoutmaster.js":"./js/scoutmaster.js?v=68",
+"./js/scoutmaster-model.js":"./js/scoutmaster-model.js?v=68",
+"./js/scoutmaster-moves.js":"./js/scoutmaster-moves.js?v=68",
+"./js/orc-axe.js":"./js/orc-axe.js?v=68",
+"./js/orc-model.js":"./js/orc-model.js?v=68",
+"./js/orc-moves.js":"./js/orc-moves.js?v=68",
+"./js/paladin-model.js":"./js/paladin-model.js?v=68",
+"./js/paladin-moves.js":"./js/paladin-moves.js?v=68",
+"./js/paladin.js":"./js/paladin.js?v=68",
+"./js/bot.js":"./js/bot.js?v=68",
+"./js/geom.js":"./js/geom.js?v=68",
+"./js/input.js":"./js/input.js?v=68",
+"./js/flask.js":"./js/flask.js?v=68",
+"./js/island.js":"./js/island.js?v=68",
+"./js/island-map.js":"./js/island-map.js?v=68",
+"./js/island-objects.js":"./js/island-objects.js?v=68",
+"./js/island-world.js":"./js/island-world.js?v=68",
+"./js/inspect.js":"./js/inspect.js?v=68",
+"./js/level-menu.js":"./js/level-menu.js?v=68",
+"./js/levels.js":"./js/levels.js?v=68",
+"./js/log.js":"./js/log.js?v=68",
+"./js/motion.js":"./js/motion.js?v=68",
+"./js/mobs.js":"./js/mobs.js?v=68",
+"./js/moves.js":"./js/moves.js?v=68",
+"./js/net.js":"./js/net.js?v=68",
+"./js/pose.js":"./js/pose.js?v=68",
+"./js/scout.js":"./js/scout.js?v=68",
+"./js/scout-model.js":"./js/scout-model.js?v=68",
+"./js/scout-moves.js":"./js/scout-moves.js?v=68",
+"./js/depraved.js":"./js/depraved.js?v=68",
+"./js/sergeant.js":"./js/sergeant.js?v=68",
+"./js/sergeant-model.js":"./js/sergeant-model.js?v=68",
+"./js/sergeant-moves.js":"./js/sergeant-moves.js?v=68",
+"./js/depraved-model.js":"./js/depraved-model.js?v=68",
+"./js/depraved-moves.js":"./js/depraved-moves.js?v=68",
+"./js/session.js":"./js/session.js?v=68",
+"./js/shotgun.js":"./js/shotgun.js?v=68",
+"./js/sim.js":"./js/sim.js?v=68",
+"./js/tutorial.js":"./js/tutorial.js?v=68",
+"./js/ui.js":"./js/ui.js?v=68",
+"./js/view.js":"./js/view.js?v=68"}}</script>
 </head><body>
 <main id="stage" tabindex="0" aria-label="Sword duel">
  <canvas id="c"></canvas>
@@ -73,8 +72,9 @@
   <button id="esc" type="button">Esc&ensp;Menu</button>
   <svg id="crit" viewBox="0 0 64 64" aria-hidden="true" hidden><circle class="edge" cx="32" cy="32" r="23"/><circle cx="32" cy="32" r="23"/><circle class="heart" cx="32" cy="32" r="7"/></svg>
   <svg id="dot" viewBox="0 0 52 52" aria-hidden="true" hidden><g><circle class="ring" cx="26" cy="26" r="11"/><circle class="pip" cx="26" cy="26" r="4.5"/><circle class="pip big" cx="26" cy="26" r="9.5"/><path class="near" d="M26 1v10M26 51v-10M1 26h10M51 26h-10"/><path class="far" d="M16 12l10-10 10 10"/></g><g class="in"><circle class="ring" cx="26" cy="26" r="11"/><circle class="pip" cx="26" cy="26" r="2.5"/><circle class="pip big" cx="26" cy="26" r="6.5"/><path class="near" d="M26 3v6M26 49v-6M3 26h6M49 26h-6"/><path class="far" d="M18 10l8-8 8 8"/></g></svg><div id="lost" hidden><img alt=""><i></i></div><div id="grab" hidden>Click to turn the camera with the mouse</div>
-  <div id="merit" hidden><i></i><b></b><u></u><span hidden></span></div><div id="pile" hidden><i></i><b></b></div>
+  <div id="souls" hidden><i></i><b></b><u></u><span hidden></span></div>
   <div id="insp" hidden></div>
+  <button id="use" type="button" data-a="Interact" hidden><kbd></kbd><span></span></button>
   <div id="touch"><div id="stick" aria-label="Move"><i></i></div><div id="pads"><button type="button" data-a="Jump">Jump</button><button type="button" data-a="Dash">Dash</button><button type="button" data-a="Roll">Roll</button><button type="button" data-a="Throw">Throw</button><button type="button" data-a="Lock">Lock on</button><button type="button" data-a="Block">Block</button><button type="button" data-a="Attack">Attack</button><button type="button" data-a="Heal">Heal</button><button type="button" data-a="Shotgun">Shotgun</button></div></div>
   <section id="menu" aria-label="Menu"><div id="in">
    <h2 id="ttl"></h2><p id="sub"></p><p id="live"></p><div id="tabs" role="tablist"></div><div id="list"></div><div id="info" hidden></div><div id="keys"></div></div></section>
@@ -82,7 +82,7 @@
  </div>
  <div id="load">Sword Duel<small>Loading the arena…</small></div>
 </main>
-<link rel="modulepreload" href="vendor/three.min.js?v=67">
+<link rel="modulepreload" href="vendor/three.min.js?v=68">
 <script src="vendor/peerjs.min.js" defer></script>
-<script type="module" src="js/main.js?v=67"></script>
+<script type="module" src="js/main.js?v=68"></script>
 </body></html>

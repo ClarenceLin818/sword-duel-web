@@ -29,6 +29,12 @@ test('island: every object hides the player from a mob, but only what covers the
   const [x,z]=at(...TREES[0].at); let open_=0; for (let a=0;a<6.28;a+=.4) { look(x,z,a,3,1.1); g.p.x+=Math.cos(a)*1.6; g.p.z-=Math.sin(a)*1.6; if (g.spots(m)) open_++; } assert.ok(open_>10,`only ${open_} of 16 beside the tree`);
   const [fx,fz]=at(...FIRES[0].at); for (let a=0;a<6.28;a+=.7) assert.ok(clear([fx+Math.sin(a)*2,ground(fx,fz)+1.6,fz+Math.cos(a)*2],[fx-Math.sin(a)*2,ground(fx,fz)+1.6,fz-Math.cos(a)*2]),'a campfire is too low to hide anyone'); });
 test('island: the objects that block sight are the ones that are drawn', async () => { const { objects }=await import('../tools/island-objects.mjs'); assert.deepEqual(OBJECTS,await objects(),'run node tools/island-objects.mjs'); });
+test('island: a mob who has not noticed the player can be locked on to, and learns nothing from it', () => {
+  const g=game(), m=g.s.f[5], a=m.face+Math.PI, others=n => { const f=g.s.f[n]; f.eyes=f.face=Math.atan2(f.x-g.p.x,f.z-g.p.z); }; put(g,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5); others(4); others(6);
+  run(g,60,() => pack({ foe:5 })); assert.ok(!g.chased); assert.equal(g.p.foe,5); assert.ok(g.targets().includes(5)); assert.ok(Math.cos(g.toward(g.p,m)-g.p.face)>.99); assert.ok(g.inView(5));
+  put(g,m.x+Math.sin(a)*19,m.z+Math.cos(a)*19); assert.ok(!g.targets().includes(5)); assert.ok(!g.targets().includes(14));
+  // when the one he is locked on to falls, the rules move on to somebody who is after him, not to the nearest
+  put(g,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5); others(4); others(6); run(g,2,() => pack({ foe:5 })); beat(g,5); const [near,far_]=[4,6].sort((x,y) => Math.hypot(g.s.f[x].x-g.p.x,g.s.f[x].z-g.p.z)-Math.hypot(g.s.f[y].x-g.p.x,g.s.f[y].z-g.p.z)); g.wake(far_-1); run(g,1,() => pack({ foe:5 })); assert.ok(!g.after(near)); assert.equal(g.p.foe,far_); });
 test('island: one mob who is hit from behind turns on the player, and the ones beside him do not', () => {
   const g=game(), m=g.s.f[5]; const a=m.face+Math.PI; put(g,m.x+Math.sin(a)*1.2,m.z+Math.cos(a)*1.2); g.p.face=m.face; let hit=false; for (const n of [4,6]) { const f=g.s.f[n]; f.eyes=f.face=Math.atan2(f.x-g.p.x,f.z-g.p.z); } // the two beside him look away
   m.health=100; run(g,30); assert.ok(!g.after(5)); for (let i=0;i<60&&!hit;i++) { g.tick([pack({ loose:true, yaw:m.face, attack:i<3 })]); hit=kinds(g,'hit').length>0; } assert.ok(hit); assert.ok(g.after(5)); assert.ok(!g.after(4)&&!g.after(6)); });

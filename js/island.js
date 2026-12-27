@@ -14,7 +14,7 @@ import { ScoutmasterSim } from './scoutmaster.js';
 import { MOBS, SPAWN, CANNON, CHEST, BOSS as TOAST, SHOT, at, ground, open, rock, flight } from './island-map.js';
 import { OBJECTS } from './island-objects.js';
 import { worldPolys } from './geom.js';
-import { LEVELS, STATS, outfit, falls, finds, buy, harder } from './levels.js';
+import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
 
 export const ISLAND={
   // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
@@ -30,7 +30,7 @@ export const ISLAND={
   // It hits everyone in a cone in front of the player, far metres long and arc to each side, whether they block or not. damage is enough for the Scout Sergeant in one shot.
   // at: seconds from the button to the shot. free: when the player can do something else. total: when the arm is down again. pace: how fast the player walks until free. wait: how long a press is remembered. kick: metres a second backwards. throws: how far a mob is thrown.
   gun:{ damage:50, posture:40, far:7, arc:28*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
-  box:{ near:1.75, gives:.9 }, // how close the player walks up to the chest for it to open, and how many seconds later the shotgun is theirs
+  box:{ near:1.75, gives:.9, button:6 }, // how close the player has to stand to open the chest, how many seconds later the shotgun is theirs, and the number for the map that means the button for it
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
   // With friends. again: seconds until someone who fell is back on the beach. rows: where each player starts and lands, in metres to the side of the first. wary: how near someone comes to Big Toast before he stops waiting for the others.
@@ -72,12 +72,14 @@ const reaches=(a, up, b) => { const d=far(a,b), y=ground(b.x,b.z), from=[a.x,gro
 
 export class IslandSim extends Sim {
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
+  // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop, push or grab them, and they do double damage. It can change at any time. helped: it was on at some moment since the beach.
   constructor(opts={}) { super({ seed:1, level:'normal', players:1, eye:0, ...opts, practice:true, island:true }); }
   // The judges and the mobs' heads (B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the host's.
   get s() { return this.state; }
   set s(v) { this.state=v; if (v&&this.J&&v.f.length>TOP+1) this.link(); }
+  get god() { return !!this.opts.god&&!this.many; }
   begin(weapons) {
-    const all=this.seats; this.J=null; this.me=0; super.begin([weapons[0]||0],4); const s=this.s; s.phase='fight'; s.again=this.none(); Object.assign(s,{ falls:0, chest:-1, minds:{}, heard:{} }); // falls: how often anybody fell. chest: seconds since the chest was opened, or -1. minds: what the mobs who are after someone have in mind. heard: what they haven't answered yet
+    this.helped=false; const all=this.seats; this.J=null; this.me=0; super.begin([weapons[0]||0],4); const s=this.s; s.phase='fight'; s.again=this.none(); Object.assign(s,{ falls:0, chest:-1, minds:{}, heard:{} }); // falls: how often anybody fell. chest: seconds since the chest was opened, or -1. minds: what the mobs who are after someone have in mind. heard: what they haven't answered yet
     for (const id of WEAPON_IDS) ARMS[id].M.shotgun=SHOTGUN;
     this.J=[]; this.B=[]; this.bound=-1; this.close=[]; this.arrive(0,weapons[0]||0); MOBS.forEach((_,k) => this.settle(k)); all.forEach((i,k) => { if (i) this.arrive(i,weapons[k]||0); }); if (this.many) this.resize(); this.be(this.opts.eye); }
   link() {
@@ -130,7 +132,8 @@ export class IslandSim extends Sim {
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
       waive:f => { if (isle.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=isle.s.f[f.prey]; if (q) q.guardLock=-9; },
-      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => me(f)?harder(f,up('blow',f,move),move):up('blow',f,move), // what the player's levels change
+      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:m; const b=harder(f,m,move); return god?{ ...b, damage:b.damage*2 }:b; }, // what the player's levels change, and God mode on top
+      steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
       guarding:f => !isle.blasting&&up('guarding',f), // nobody blocks a shotgun
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
       // A critical strike goes to whoever kneels in front of the player, and the sure hit after a parry to the one who was parried.
@@ -143,7 +146,9 @@ export class IslandSim extends Sim {
         if (f.stopped||f.struck&bit||f.move==='critical'&&f.mark!==k+1) return false; const was=f.landed; f.landed=false; try { return up('lands',f)&&isle.level(p,m); } finally { f.landed=was; } },
       resolve:(i,move) => {
         const p=isle.p, m=J.s.f[1], n=i&&m.giant&&isle.many?took():'', was=m.hitN; if (i&&move==='grab'&&m.move!=='grab') return ''; // he has only two hands
-        if (n) m.hitN=m[n]; J.s.freeze=0; const how=up('resolve',i,move), z=J.s.freeze; J.s.freeze=0; if (n&&how!=='grab') m.hitN=was; if (z>0) { p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
+        const god=!!i&&isle.god, { slide, flash }=p; if (god&&(move==='grab'||move==='hold')) return ''; // his hands close on nothing, and someone he already held is let go unharmed
+        if (n) m.hitN=m[n]; J.s.freeze=0; const how=up('resolve',i,move), z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; isle.events.at(-1).god=true; } } // seen and heard, and nothing else
+        if (n&&how!=='grab') m.hitN=was; if (z>0) { p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
         if (i) { p.hitBy=k+1; m.struck|=1<<playerAt(isle.me); if (how==='parry') { p.prey=k+1; m.hitBy=isle.me; } if (how==='grab') m.hunts=isle.me; }
         else { p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP) p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0; if (isle.after(k+1)) { if (!m.giant&&m.state!=='attack') isle.turnTo(k,isle.me); } else isle.wake(k); if (m.state==='dead') isle.beaten(k); } return how; },
       meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
@@ -152,14 +157,12 @@ export class IslandSim extends Sim {
       begins:(f,foe,move) => { for (let n=0;n<4;n++) f['took'+n]=-1; up('begins',f,foe,move); },
       rests:(f,extra) => { up('rests',f,extra); isle.pick(k); } });
     Object.defineProperty(J,'team',{ get:() => isle.crew.map(i => isle.s.f[i]).filter(p => p.top===(k===TOP)) }); }
-  // Mob k has fallen. Everyone gets the same Merit for him, wherever they are.
-  beaten(k) { const amount=LEVELS.earns[MOBS[k].kind]; for (const i of this.crew) this.as(i,() => { this.p.merit+=amount; this.say('merit',{ amount }); }); }
-  // ---------- Merit and levels, see levels.js ----------
+  // Mob k has fallen. Everyone gets the same Souls for him, wherever they are.
+  beaten(k) { const amount=LEVELS.earns[MOBS[k].kind]; for (const i of this.crew) this.as(i,() => { this.p.souls+=amount; this.say('souls',{ amount }); }); }
+  // ---------- Souls and levels, see levels.js ----------
   // Levels can only be bought while nobody is after the player. That goes through the buttons like everything else: from 2 on, the number for the map is the stat to buy a point in.
   get calm() { return this.s.phase==='fight'&&this.p.shot<0&&this.p.state!=='dead'&&!this.chased; }
   shop(i) { const p=this.p, no=i.map>1?i.map:0, fresh=no&&no!==p.buys, stat=STATS[no-2]; p.buys=no; if (fresh&&stat&&this.calm&&buy(p,stat)) this.say('level',{ stat:stat.id }); }
-  // What the player drops by falling, and finds again.
-  purse(p) { if (p.state==='dead') { if (!p.lost) { const was=p.pile; falls(p); this.say('dropped',{ amount:p.pile, was }); } return; } const amount=finds(p); if (amount) this.say('regained',{ amount }); }
 
   // ---------- the land ----------
   open(x, z) { return open(x,z)?1:-1; }
@@ -192,8 +195,10 @@ export class IslandSim extends Sim {
   after(i) { return this.stands(i)&&this.s.f[i].mood==='after'; }
   get mobs() { return MOBS.map((_,k) => k+1); }
   get chased() { return this.mobs.some(i => this.after(i)&&this.s.f[i].hunts===this.me); }
-  // Whom the player can be locked on to: everyone who is after him or a friend.
-  targets() { const p=this.p; return this.mobs.filter(i => this.after(i)&&(i===TOP+1?p.top:far(p,this.s.f[i])<ISLAND.lock)); }
+  // Whom the player can be locked on to: everyone near enough, whether he has noticed anybody or not. Asked for by Clarence. Being locked on to tells him nothing.
+  targets() { const p=this.p; return this.mobs.filter(i => this.stands(i)&&(i===TOP+1?p.top:far(p,this.s.f[i])<ISLAND.lock)); }
+  // Can the player see mob i? Whoever is after somebody can be locked on to through a hill, the others can't.
+  inView(i) { const p=this.p, m=this.s.f[i], y=ground(p.x,p.z)+ISLAND.eyes, b=ground(m.x,m.z); return ISLAND.seen.some(([,up]) => clear([p.x,y,p.z],[m.x,b+up,m.z])); }
   closest(list) { const p=this.p; let best=-1, d=1e9; for (const i of list) { const e=far(p,this.s.f[i]); if (e<d) { d=e; best=i; } } return best; }
   victim(f, ang) { return this.kneeler(ang); }
   kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&this.kneels(p,s.f[i],ang))??-1; }
@@ -241,10 +246,10 @@ export class IslandSim extends Sim {
   // ---------- one step ----------
   // A null in place of someone's buttons takes them out of the game for good.
   tick(a) {
-    const all=Array.isArray(a)?a:[a]; this.be(0); super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); this.be(this.opts.eye); if (this.many) this.jot(); }
+    const all=Array.isArray(a)?a:[a]; if (this.god&&this.s.phase==='fight') this.helped=true; this.be(0); super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); this.be(this.opts.eye); if (this.many) this.jot(); }
   quit(i) {
     const p=this.s.f[i]; if (p.gone) return; Object.assign(p,{ gone:true, top:false, shot:-1, sip:-1, trig:-1, health:0, pause:0, armed:true, flyFor:-1, restAt:-1, air:-1, vx:0, vz:0, slide:0 }); this.set(p,'dead',{ block:false }); if (this.crew.length) this.resize(); }
-  nearby() { const s=this.s, up=this.crew.map(i => s.f[i]); return MOBS.map((_,k) => k).filter(k => { const m=s.f[k+1]; return m.state==='dead'?m.t<5:m.mood!=='home'||!!MOBS[k].patrol||up.some(p => far(p,m)<ISLAND.near); }); }
+  nearby() { const s=this.s, up=this.crew.map(i => s.f[i]); return MOBS.map((_,k) => k).filter(k => { const m=s.f[k+1]; return m.state==='dead'?m.t<5:m.mood!=='home'||!!MOBS[k].patrol||up.some(p => far(p,m)<ISLAND.lock); }); }
   step(input) {
     const s=this.s, over=s.phase!=='fight', crew=this.crew; s.now+=STEP; for (const q of s.f) q.flash+=STEP;
     this.watch(); this.close=this.nearby();
@@ -253,7 +258,7 @@ export class IslandSim extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (p.shot>=0) return this.shoot(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) { this.shop(i); i=this.trigger(this.drink(i)); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(i)); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -263,14 +268,14 @@ export class IslandSim extends Sim {
     const due=[]; each((p,n) => { if (p.state==='dead'||p.shot>=0) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,m.move,this.me]); } });
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (p.shot<0) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
-    each((p,k) => { if (p.shot>=0) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); each(p => this.purse(p)); this.finish(); if (s.phase!=='fight') return;
+    each((p,k) => { if (p.shot>=0) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); this.finish(); if (s.phase!=='fight') return;
     each(p => { this.lid(); if (p.shot<0) this.board(); if (this.many&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; }
   // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
   whom(k) { const by=this.finisher(k+1); return by<0?this.s.f[k+1].hunts:by; }
   // Whom the player is up against now, by the lock or by where the camera looks.
   choose(i) {
     const s=this.s, p=this.p, all=this.mobs.filter(n => this.stands(n)), near=all.filter(n => far(p,s.f[n])<ISLAND.near), can=this.targets();
-    if (!i.loose) { if (can.includes(i.foe)) p.foe=i.foe; else if (!can.includes(p.foe)) p.foe=this.closest(can); }
+    if (!i.loose) { if (can.includes(i.foe)) p.foe=i.foe; else if (!can.includes(p.foe)) { const hot=can.filter(n => this.after(n)); p.foe=this.closest(hot.length?hot:can); } }
     else if (near.length) { let best=1e9; for (const n of near) { const m=s.f[n], v=this.judge(n).aims(p,m,i.yaw)?far(p,m):100+Math.abs(wrap(this.toward(p,m)-i.yaw)); if (v<best) { best=v; p.foe=n; } } }
     else if (all.length) p.foe=this.closest(all);
     if (!(p.state==='attack'&&p.homing&&p.mark>0)) p.mark=p.foe; }
@@ -338,15 +343,19 @@ export class IslandSim extends Sim {
     if (p.fired||p.trig<N.at-1e-6) return; p.face=p.turned=p.point; p.fired=true; p.ready=s.now+N.load; p.vx-=Math.sin(p.face)*N.kick; p.vz-=Math.cos(p.face)*N.kick;
     const all=MOBS.map((_,k) => k).filter(k => this.inCone(k)); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) { const m=s.f[k+1]; this.J[k].resolve(0,'shotgun'); if (!m.giant) m.slide=N.throws; } } finally { this.blasting=false; } }
   // Is mob k in front of the barrels, near enough, with nothing but air in between?
-  inCone(k) {
+  inCone(k, face=this.p.face) {
     const p=this.p, m=this.s.f[k+1], N=ISLAND.gun, d=far(p,m), w=kindOf(k).wide||RULES.radius; if (m.state==='dead'||d-w>N.far) return false;
-    return Math.abs(wrap(this.toward(p,m)-p.face))<=N.arc+Math.asin(Math.min(1,w/Math.max(d,.01)))&&Math.abs(ground(m.x,m.z)-ground(p.x,p.z))<=1+.5*d&&reaches(p,1.2,m); }
+    return Math.abs(wrap(this.toward(p,m)-face))<=N.arc+Math.asin(Math.min(1,w/Math.max(d,.01)))&&Math.abs(ground(m.x,m.z)-ground(p.x,p.z))<=1+.5*d&&reaches(p,1.2,m); }
+  // Is the shotgun ready, and would a shot hit anyone now, with the camera looking this way, or locked on? Then the reticle's dot is red, asked for by Clarence.
+  covers(yaw, locked) { const p=this.p; if (!p.gun||this.s.now<p.ready-1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false; const face=this.points({ loose:!locked, yaw }); return MOBS.some((_,k) => this.inCone(k,face)); }
   poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); } // no attack comes out before the arm is free again
-  // The chest opens for whoever walks up to it first, and a moment later the shotgun is theirs for good. There is one in it for everybody.
+  // The chest opens at the press of a button, asked for by Clarence, and a moment later the shotgun is theirs for good. There is one in it for everybody.
   get atChest() { const [x,z]=at(...CHEST.at); return Math.hypot(this.p.x-x,this.p.z-z); }
+  // Is there something in the chest for the player, who stands at it? Then the prompt shows.
+  get offers() { const p=this.p; return !p.gun&&p.take<0&&p.state!=='dead'&&p.shot<0&&this.s.phase==='fight'&&this.atChest<=ISLAND.box.near; }
+  reach(i) { const s=this.s, p=this.p; if (i.map!==ISLAND.box.button||!this.offers||p.state!=='free') return; p.take=0; if (s.chest<0) { s.chest=0; this.say('open'); } }
   lid() {
-    const s=this.s, p=this.p, N=ISLAND.box;
-    if (p.take<0) { if (!p.gun&&p.state!=='dead'&&p.shot<0&&this.atChest<=N.near) { p.take=0; if (s.chest<0) { s.chest=0; this.say('open'); } } return; }
+    const s=this.s, p=this.p, N=ISLAND.box; if (p.take<0) return;
     if (p.take<9) p.take+=STEP; if (!p.gun&&p.take>=N.gives) { p.gun=true; p.ready=s.now; this.say('found'); } }
   say(kind, data) { this.events.push({ kind, by:this.me, vs:this.me, ...data, tick:this.s.tick }); }
   // Alone it ends when the player falls or Big Toast does. With friends whoever falls is back soon, so only beating him ends it.
