@@ -1,6 +1,6 @@
 // Scout Island: one player on the way from the beach to Big Toast, past Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster. Asked for by Clarence, with a drawn map.
 // Everyone keeps the rules they have in a duel or in the boss fight. For that each mob has a judge: the Sim that runs his practice fight, whose state holds only the player and him.
-// What a duel doesn't know is here: hills and coasts instead of a round floor, several mobs at once, who notices the player, the campfires and the cannon.
+// What a duel doesn't know is here: hills and coasts instead of a round floor, several mobs at once, who notices the player, the healing pots and the cannon.
 // The player is fighter 0 and mob k of MOBS (island-map.js) is fighter k+1. A fight plays back exactly from the player's buttons and opts.seed.
 import { Sim, RULES, STEP, WEAPON_IDS, fighter } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
@@ -9,14 +9,15 @@ import { ScoutSim, scoutBot } from './scout.js';
 import { DepravedSim, depravedBot } from './depraved.js';
 import { SergeantSim, sergeantBot } from './sergeant.js';
 import { ScoutmasterSim } from './scoutmaster.js';
-import { MOBS, FIRES, SPAWN, CANNON, BOSS as TOAST, SHOT, at, ground, open, flight } from './island-map.js';
+import { MOBS, SPAWN, CANNON, BOSS as TOAST, SHOT, at, ground, open, flight } from './island-map.js';
 
 export const ISLAND={
   sees:10, high:5,            // how near a mob notices the player, and how much higher or lower they may be. Asked for by Clarence: 10 metres, and all of them may attack at once
   leash:25,                   // how far the player gets from a mob's place before he gives up
   lock:18, near:14,           // how far away someone can be locked on to, and an attack without the lock looks for someone to turn to
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
-  fire:2.7, heal:60,          // how near a campfire you rest, and how much health comes back a second
+  // Healing pots, asked for by Clarence: three of them, each for half the player's health. at and total: when it works and when it is empty, in seconds. pace: how fast the player walks meanwhile. wait: how long a press is remembered.
+  pot:{ count:3, heals:RULES.health/2, at:.8, total:1.1, pace:.45, wait:.3 },
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
 };
@@ -34,21 +35,21 @@ export class IslandSim extends Sim {
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons.
   constructor(opts={}) { super({ seed:1, level:'normal', ...opts, practice:true, island:true }); }
   begin(weapons) {
-    super.begin([weapons[0]||0],4); const s=this.s; s.phase='fight'; Object.assign(s,{ fire:-1, shot:-1, falls:0, rests:false }); // fire: the last campfire reached, 2 for Big Toast's arena. shot: seconds since climbing into the cannon, or -1
+    super.begin([weapons[0]||0],4); const s=this.s; s.phase='fight'; Object.assign(s,{ top:false, shot:-1, falls:0 }); // top: on Big Toast's island. shot: seconds since climbing into the cannon, or -1
     this.J=[]; this.B=[]; this.bound=-1; this.arrive(weapons[0]||0); MOBS.forEach((_,k) => this.settle(k)); this.p.foe=this.p.mark=1; }
   get p() { return this.s.f[0]; }
   get fixed() { return true; }
   get goal() { return 1; }
   get left() { return this.s.f.slice(1,TOP+1).filter(f => f.state!=='dead').length; } // mobs still standing, without Big Toast
-  get atTop() { return this.s.fire===2; } // on Big Toast's island
+  get atTop() { return this.s.top; } // on Big Toast's island
   name(i) { return i?kindOf(i-1).name:'You'; }
   judge(i) { return this.J[i-1]; }
   get giant() { return this.s.shot>=0||this.atTop?TOP+1:TOP; } // the one of the two giants whom the player could be fighting
 
   // ---------- putting everyone in place ----------
-  // The player, at the start or at the last campfire.
+  // The player on the beach, with all the pots full.
   arrive(w) {
-    const s=this.s, [x,z,face]=s.fire===2?[SHOT.to[0],SHOT.to[2],Math.PI/2]:s.fire<0?[...at(...SPAWN.at),Math.PI/2]:(([a,b]) => [a+1.6,b-1.6,Math.PI/2])(at(...FIRES[s.fire].at));
+    const s=this.s, [x,z]=at(...SPAWN.at), face=Math.PI/2; Object.assign(s,{ top:false, pots:ISLAND.pot.count, sip:-1, thirst:-9, asks:false, healed:false }); // sip: seconds since a pot was put to the mouth, or -1
     const p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map); Object.assign(p,{ x, z, face, lx:x, lz:z, pause:0, foe:s.f[0].foe||1, mark:s.f[0].mark||1, prey:-1, hitBy:-1, struck:0 }); s.f[0]=p; for (const J of this.J) J.s.f[0]=p; }
   // Mob k fresh in his place, with a judge of his own.
   settle(k) {
@@ -141,7 +142,7 @@ export class IslandSim extends Sim {
     for (const J of this.J) { J.s.now=s.now; J.s.phase=s.phase; J.s.freeze=0; }
     for (const q of [p,...this.close.map(k => s.f[k+1])]) { q.held_=q.pause>0; if (q.held_) { q.pause-=STEP; for (const k of MARKS) if (q[k]>=0) q[k]+=STEP; } }
     if (s.shot>=0) { this.shoot(); for (const k of this.close) this.mob(k,true); return; }
-    if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face };
+    if (!idle) i=this.drink(i); if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face };
     this.judge(p.mark).buttons(p,i,idle); this.choose(i);
     if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); }
     for (const k of this.close) this.mob(k,idle);
@@ -150,7 +151,7 @@ export class IslandSim extends Sim {
       const due=[]; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead'||p.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move]); if (J.lands(m)) due.push([k,1,m.move]); }
       for (const [k,by,move] of due) if ((by?p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move);
       this.judge(p.mark).missed(p,0); for (const k of this.close) this.J[k].missed(s.f[k+1],1);
-      this.judge(p.mark).fly(0); this.finish(); if (s.phase==='fight') { this.rest(); this.board(); } } }
+      this.judge(p.mark).fly(0); this.finish(); if (s.phase==='fight') this.board(); } }
   // Whom the player is up against now, by the lock or by where the camera looks.
   choose(i) {
     const s=this.s, p=this.p, all=s.f.map((_,n) => n).filter(n => this.stands(n)), near=all.filter(n => far(p,s.f[n])<ISLAND.near), can=this.targets();
@@ -181,29 +182,37 @@ export class IslandSim extends Sim {
     for (const a of up) for (const b of up) { if (b<=a) continue; const A=s.f[a+1], B=s.f[b+1], d=far(A,B), over=Math.min((kindOf(a).wide||RULES.radius)+(kindOf(b).wide||RULES.radius)-d,3*STEP); if (over<=0) continue; const ux=d>.001?(B.x-A.x)/d:0, uz=d>.001?(B.z-A.z)/d:1; A.x-=ux*over/2; A.z-=uz*over/2; B.x+=ux*over/2; B.z+=uz*over/2; this.keep(A); this.keep(B); }
     this.keep(p); for (const k of up) this.keep(s.f[k+1]); }
 
-  // ---------- campfires, falling and winning ----------
-  // Beside a campfire, with nobody after him, the player gets his health back, and it is where he starts again.
-  rest() {
-    const s=this.s, p=this.p, n=this.chased?-1:FIRES.findIndex(f => { const [x,z]=at(...f.at); return Math.hypot(p.x-x,p.z-z)<ISLAND.fire; });
-    if (n<0) { s.rests=false; if (p.health%1) p.health=Math.ceil(p.health); return; }
-    if (!s.rests||s.fire!==n) { this.events.push({ kind:'rest', by:0, vs:0, fire:n, anew:s.fire!==n, tick:s.tick }); s.rests=true; s.fire=n; }
-    p.health=Math.min(RULES.health,p.health+ISLAND.heal*STEP); p.posture=Math.max(0,p.posture-ISLAND.heal*STEP); }
+  // ---------- healing pots, falling and winning ----------
+  // A healing pot: pressed for, drunk while walking slowly, and it works towards the end. Whatever stops the player before that leaves the pot full.
+  // The button is the one that asks for another go once it is all over.
+  drink(i) {
+    const s=this.s, p=this.p, N=ISLAND.pot; if (i.rematch&&!s.asks) s.thirst=s.now; s.asks=i.rematch;
+    if (s.sip<0) {
+      if (s.now-s.thirst>N.wait||p.state!=='free'||p.air>=0||s.now<p.lockUntil) return i; s.thirst=-9;
+      if (!s.pots||p.health>=RULES.health) { this.say('dry',{ full:s.pots>0 }); return i; }
+      s.sip=0; s.healed=false; this.say('sip'); }
+    if (p.state!=='free'||(i.dash||i.roll||i.jump)&&s.sip>0) { if (!s.healed) this.say('spare'); s.sip=-1; return i; }
+    if (!p.held_) s.sip+=STEP;
+    if (!s.healed&&s.sip>=N.at-1e-6) { s.healed=true; s.pots--; const was=p.health; p.health=Math.min(RULES.health,p.health+N.heals); this.say('healed',{ amount:p.health-was }); }
+    if (s.sip>=N.total) { s.sip=-1; return i; }
+    return { ...i, attack:false, block:false, sprint:false, forward:i.forward*N.pace, side:i.side*N.pace }; }
+  say(kind, data) { this.events.push({ kind, by:0, vs:0, ...data, tick:this.s.tick }); }
   finish() {
     const s=this.s, won=!this.stands(TOP+1); if (!won&&this.p.state!=='dead') return;
     s.winner=s.last=won?0:1; if (won) s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:won?0:1, vs:won?TOP+1:0, tick:s.tick }); }
-  // Who is beaten stays beaten. The others are back in their places, as good as new.
+  // The player starts again on the beach, asked for by Clarence. Who is beaten stays beaten. The others are back in their places, as good as new.
   round([i]) {
-    const s=this.s; s.falls++; s.phase='fight'; s.t=0; s.winner=-1; s.shot=-1; s.rests=false; this.arrive(i.weapon); for (let k=0;k<MOBS.length;k++) if (this.stands(k+1)) this.settle(k);
-    this.p.foe=this.p.mark=this.atTop?TOP+1:this.closest(s.f.map((_,n) => n).filter(n => this.stands(n))); if (this.atTop) this.wake(TOP); this.events.push({ kind:'round', by:0, tick:s.tick }); }
+    const s=this.s; s.falls++; s.phase='fight'; s.t=0; s.winner=-1; s.shot=-1; this.arrive(i.weapon); for (let k=0;k<MOBS.length;k++) if (this.stands(k+1)) this.settle(k);
+    this.p.foe=this.p.mark=this.closest(s.f.map((_,n) => n).filter(n => this.stands(n))); this.events.push({ kind:'round', by:0, tick:s.tick }); }
   match([i]) { this.begin([i.weapon]); this.events.push({ kind:'round', by:0, tick:0 }); }
 
   // ---------- the cannon ----------
   get atCannon() { const [x,z]=at(...CANNON.at); return Math.hypot(this.p.x-x,this.p.z-z); }
-  board() { const s=this.s, p=this.p; if (s.shot>=0||this.chased||p.state!=='free'||!p.armed||this.atCannon>ISLAND.board) return; s.shot=0; s.from=[p.x,p.z]; this.set(p,'shot',{ block:false, sprint:false }); p.vx=p.vz=0; this.events.push({ kind:'load', by:0, tick:s.tick }); }
+  board() { const s=this.s, p=this.p; if (s.shot>=0||this.chased||p.state!=='free'||s.sip>=0||!p.armed||this.atCannon>ISLAND.board) return; s.shot=0; s.from=[p.x,p.z]; this.set(p,'shot',{ block:false, sprint:false }); p.vx=p.vz=0; this.events.push({ kind:'load', by:0, tick:s.tick }); }
   shoot() {
     const s=this.s, p=this.p, was=s.shot; s.shot+=STEP; p.t+=STEP; p.face=Math.PI/2; const u=s.shot-SHOT.load;
     if (u<0) { const k=Math.min(1,s.shot/.55), e=k*k*(3-2*k); p.x=s.from[0]+(SHOT.mouth[0]-.6-s.from[0])*e; p.z=s.from[1]+(SHOT.mouth[2]-s.from[1])*e; }
     else { if (was<SHOT.load) this.events.push({ kind:'fire', by:0, tick:s.tick }); [p.x,,p.z]=flight(u); }
     p.lx=p.x; p.lz=p.z; if (u<SHOT.fly) return;
-    s.shot=-1; s.fire=2; [p.x,,p.z]=SHOT.to; p.lx=p.x; p.lz=p.z; this.set(p,'free'); p.foe=p.mark=TOP+1; this.wake(TOP); this.events.push({ kind:'touchdown', by:0, tick:s.tick }); }
+    s.shot=-1; s.top=true; [p.x,,p.z]=SHOT.to; p.lx=p.x; p.lz=p.z; this.set(p,'free'); p.foe=p.mark=TOP+1; this.wake(TOP); this.events.push({ kind:'touchdown', by:0, tick:s.tick }); }
 }

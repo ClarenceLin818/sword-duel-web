@@ -110,11 +110,14 @@ async function start() {
   const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
   // What only happens on the way through Scout Island.
   const onIsland=e => { const s=G.sim.s;
-    if (e.kind==='rest'&&e.anew) { sound.play('go',{ exact:true }); ui.toast(`${['First','Second'][e.fire]} campfire. It heals you, and if you fall you start again from here.`); }
+    if (e.kind==='sip') G.gulps=sound.play('drink',{ exact:true });
+    if (e.kind==='spare') { G.gulps?.gain.setTargetAtTime(0,G.gulps.context.currentTime,.03); G.gulps=null; }
+    if (e.kind==='healed') { sound.play('heal',{ exact:true }); view.spark('heal',s.f[0],s.f[0]); }
+    if (e.kind==='dry') ui.toast(e.full?'You’re at full health.':'No healing pots left.');
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
     if (e.kind==='load') { sound.play('step',{ loud:1.6 }); input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; }
     if (e.kind==='fire') { sound.play('smash',{ pitch:.6, loud:1.3 }); sound.play('slam',{ pitch:.5, loud:1.3 }); view.fired=0; view.bump(2.4,1); input.pitch=-.2; }
-    if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.bump(1.6,1); G.front(); ui.toast('Big Toast’s arena. If you fall, you start again from here.'); } };
+    if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.bump(1.6,1); G.front(); } };
   const happened=e => {
     ui.insp.add(e); const s=G.sim.s, isle=G.island;
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
@@ -159,7 +162,7 @@ async function start() {
   const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) { const can=G.sim.targets().length>0; if (!can&&input.locked) { input.locked=false; G.relock=true; } else if (can&&G.relock) { input.locked=true; G.relock=false; } } if (!G.brawl&&!G.island) input.hops=0; else if (!input.locked) input.foe=-1; else while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; G.hop(d); }
-    return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
+    return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;

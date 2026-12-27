@@ -6,6 +6,8 @@ import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
+import { FLASK, raised, sipping } from './flask.js';
+import { ISLAND } from './island.js';
 import { ground, rock, flight, SHOT } from './island-map.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
@@ -117,7 +119,7 @@ export class View {
     this.S.fog=isle?this.haze??={ isFog:true, isFogExp2:false, name:'', color:new T.Color('#5597C8'), near:90, far:560 }:null; this.cam.far=isle?1300:900; this.noon??=this.sun.position.clone(); if (!isle) { this.sun.position.copy(this.noon); this.sun.target.position.set(0,0,0); this.sun.target.updateMatrixWorld(); } this.fired=-1;
     for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(i)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
   // big: 1 for a jump attack, 2 for a critical strike
-  spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15+this.floor((a.x+b.x)/2,(a.z+b.z)/2),(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff' }[kind]); }
+  spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'||kind==='heal'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15+this.floor((a.x+b.x)/2,(a.z+b.z)/2),(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff', heal:'#63e07a' }[kind]); }
   // dip: how many degrees the view nods down and back. Players who asked their system for less movement get neither.
   // A shake that goes on: full at first, then dying away over about a second and a half.
   rumble(size, dip=0) { this.bump(size,dip); if (!this.calm.matches) this.rumbling={ t:0, size:size*this.shakeSize }; }
@@ -181,6 +183,7 @@ export class View {
         if (dart>0) { const r=Math.min(1,SPRINT.speed/sp); q=mix(q,W.sprintPose(v.phase,v.vr*r,v.vf*r),dart); }
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
+    if (sim.opts.island&&!i&&s.sip>=0) q=sipping(q,s.sip+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
     const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
@@ -209,7 +212,7 @@ export class View {
     for (let i=0;i<MOST;i++) if (s.f[i]?.giant) this.F[i].root.visible=false; else if (!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone&&seen(i)))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone||!seen(i)) return; const extra=late(i); if (f.giant) return this.big(sim,f,i,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') v.lift=carried(s.f[this.gi].t+extra,s.f[this.gi].from)[1]; else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (isle&&!i) { const w=this.soar; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point; if (isle&&!i) this.pot(v,B,s.sip+extra); else if (v.flask) v.flask.visible=false;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -225,6 +228,11 @@ export class View {
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
   big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giants[f.w]; g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
   // ---------- Scout Island ----------
+  // The healing pot in the player's left hand. It is drawn beside the body and not in the hand's own frame, so that its neck always points at the mouth.
+  pot(v, B, t) {
+    if (t<.06||t>ISLAND.pot.total-.04) { if (v.flask) v.flask.visible=false; return; }
+    if (!v.flask) { v.flask=this.mesh(FLASK.tris,FLASK.cols,null,this.toon({ vertexColors:true },v.hit)); v.up.add(v.flask); }
+    v.flask.visible=true; v.flask.position.setFromMatrixPosition(FINGER.m).applyMatrix4(B.hand_l); v.flask.rotation.x=-raised(t)*(1.8+.12*Math.sin(t*19)); }
   // How high everyone stands, and the player's flight out of the cannon. A step up or down is taken smoothly.
   rise(sim, prev, alpha, at, dt) {
     const s=sim.s; this.soar=null; at.forEach((a,i) => { const v=this.F[i], y=ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand; });
