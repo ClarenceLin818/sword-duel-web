@@ -1,0 +1,78 @@
+// The shotgun on Scout Island: how it looks, the arm that fires it, the shot itself, and the chest it lies in. Our own design. The rules are in island.js.
+import * as T from 'three';
+import { ISLAND } from './island.js';
+import { CHEST, at, ground } from './island-map.js';
+import { kit } from './scout-model.js';
+const { part, loft, limb, disc, drawn }=kit, N=ISLAND.gun;
+const PAINT={ steel:'#5A566B', dark:'#3E3B4C', bore:'#17141E', brass:'#E9B44C', wood:'#9A5B31', wood2:'#7A4426', band:'#D8483A' };
+
+// ---------- the model ----------
+// Centimetres, as the weapons have it: y runs from the hand to the muzzle, x is up, and z to the side. Two short fat barrels, sawn off at both ends.
+const MUZZLE=47, HIGH=7;
+const [GUN]=drawn(() => {
+  part('gun'); const slab=(rows, col) => loft(rows.map(([y,x0,x1,w]) => [[x0,-w],[x1,-w*.8],[x1,w*.8],[x0,w]].map(([x,z]) => [x,y,z])),col);
+  slab([[4,-5,4,3.4],[-5,-9,0,3.8],[-17,-15,-6,3.6]],'wood2'); slab([[-16.5,-15.5,-5.5,4.1],[-19.5,-17,-7.5,3.6]],'brass'); // the grip, bent down
+  slab([[1,-1,11,5.4],[15,-1,12,6.4]],'dark'); slab([[14,-2.5,4,5.8],[33,-1,4,5]],'wood'); // where it breaks open, and the fore-end
+  for (const s of [-1,1]) { limb([HIGH,13,s*4.4],[HIGH,MUZZLE,s*4.4],[[0,4.9],[1,4.7]],'steel',8); limb([HIGH,MUZZLE-6,s*4.4],[HIGH,MUZZLE,s*4.4],[[0,5.6],[1,5.9]],'brass',8); limb([HIGH,MUZZLE-.5,s*4.4],[HIGH,MUZZLE+.4,s*4.4],[[0,3.7],[1,3.7]],'bore',8); }
+  slab([[24,1.5,12.6,10],[27.5,1.5,12.6,10]],'band'); limb([13,42,0],[15.5,42,0],[[0,1.5],[1,1]],'brass',6); for (const s of [-1.6,1.8]) limb([11,3,s],[15,.5,s],[[0,1.5],[1,1.7]],'brass',6); // a red band, the bead and the hammers
+  limb([-2.5,3,0],[-2.5,9,0],[[0,1.1],[1,1.1]],'brass',5); });
+const make=view => { const pal={}; return view.mesh(GUN.v,GUN.c.map(c => pal[c]??=new T.Color(PAINT[c])),null,view.toon({ vertexColors:true }),1); };
+
+// Any convex piece from its rings of points, flat shaded. round: a ring about the y axis.
+const piece=rings => { const [P]=drawn(() => { part('piece'); loft(rings,''); }), g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P.v,3)); g.computeVertexNormals(); return g; };
+const round=(r, y, n) => Array.from({ length:n },(_,i) => [Math.cos((i+.5)/n*2*Math.PI)*r,y,Math.sin((i+.5)/n*2*Math.PI)*r]);
+
+// ---------- the arm ----------
+const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mid=(a,b,k) => a.map((x,j) => x+(b[j]-x)*k);
+// How far the arm is up t seconds after the button, from 0 to 1, and how hard it is thrown up by the shot.
+export const levelled=t => ease(t/(N.at*.85))*(1-ease((t-N.free-.02)/(N.total-N.free-.02)));
+const kicked=t => { const u=t-N.at; return u<0?0:u<.045?u/.045:Math.exp(-(u-.045)/.11); };
+// The pose q with the shotgun in the left hand, stretched out in front, the left shoulder forwards. The other weapon stays in the right hand, held out of the way.
+export const levelling=(q, t) => {
+  const k=levelled(t), u=kicked(t), free=q.l&&(q.lw??1)<.5, d=q.d||[0,1,0], n=Math.hypot(...d), span=q.hs??.18, from=free?q.l:q.g.map((x,j) => x-d[j]/n*span), away=from[0]>.05?mid(from,[-.2,.9,.2],ease(k*1.6)):from;
+  return { ...q, l:mid(away,[-.10,1.12+.13*u,.60-.12*u],k), lw:q.lw??1, ld:mid([-.2,-.75,.6],[.10,.02+.55*u,1],k), le:mid([0,.6,.8],[0,1,-.02-.55*u],k), p:[q.p[0],q.p[1]-.05*k,q.p[2]-.05*u*k], c:[q.c[0]+(5-15*u)*k,q.c[1]-(q.c[1]+34)*k,q.c[2]*(1-k)], g:mid(q.g,[.40,.84,.02],k*.85), d:mid(d.map(x => x/n),[.30,.52,-.55],k*.85) }; };
+
+// ---------- in the hand, on the back, and the shot ----------
+export class Shotgun {
+  constructor(view) { this.view=view; this.hand=new T.Group(); this.hand.matrixAutoUpdate=false; this.gun=make(view); this.hand.add(this.gun); this.back=make(view); this.shots=[]; this.tip=new T.Vector3();
+    // On the back it hangs across, muzzle down to the right.
+    this.back.matrixAutoUpdate=false; this.back.matrix.makeBasis(new T.Vector3(.64,0,.77),new T.Vector3(-.77,0,.64),new T.Vector3(0,-1,0)).setPosition(12,21,97); this.build(); }
+  // v: the player's figure, B: his bones now, t: seconds since the button, or less than 0. has: the shotgun is his.
+  hold(v, B, t, has) {
+    if (this.worn!==v) { this.worn=v; v.up.add(this.hand); v.bones.spine_03.add(this.back); }
+    const out=has&&t>=0&&!!B.w2&&levelled(t)>.02; this.hand.visible=out; this.back.visible=has&&!out; if (out) this.hand.matrix.copy(B.w2); }
+  build() {
+    const S=this.view.S, flat=o => new T.MeshBasicMaterial({ transparent:true, depthWrite:false, ...o }); this.fx=new T.Group(); this.fx.visible=false; S.add(this.fx);
+    // the flash: a star of long spikes, pale inside
+    this.flash=new T.Group(); for (const [m,k] of [['#ff8a1f',1],['#ffe27a',.72],['#ffffff',.42]]) { const mat=flat({ color:m }); for (let i=0;i<9;i++) { const a=i*2.4, w=i?.32+.12*(i%3):0, c=new T.Mesh(piece([round(.02*k,0,4),round(.13*k,.12*k,4),round(.004,(i?.75+.25*(i%2):1.35)*k,4)]),mat); c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(Math.sin(a)*w*1.8,Math.cos(a)*w*1.8,1).normalize()); c.renderOrder=3-k; this.flash.add(c); } } this.fx.add(this.flash);
+    this.shotMat=flat({ color:'#ffd76a' }); this.pellets=[...Array(16)].map((_,i) => { const r=Math.sqrt((i+.5)/16), a=i*2.39996, m=new T.Mesh(new T.OctahedronGeometry(1,0),this.shotMat); m.userData={ side:Math.sin(a)*r*N.arc, up:Math.cos(a)*r*.13, far:N.far*(.86+.14*((i*.618)%1)) }; this.fx.add(m); return m; });
+    this.smoke=[...Array(12)].map((_,i) => { const m=new T.Mesh(new T.OctahedronGeometry(1,0),this.view.toon({ color:i%3?'#efe9e0':'#cfc6c0' })); m.userData={ side:((i*.618)%1-.5)*.75, up:((i*.382)%1-.3)*.4, far:.5+1.5*((i*.754)%1), size:.13+.13*((i*.29)%1) }; this.fx.add(m); return m; }); this.t=9; }
+  fire(face) { this.t=0; this.face=face; this.fresh=true; }
+  frame(dt) {
+    if (this.fresh) { this.fresh=false; if (this.hand.visible) this.tip.set(HIGH,MUZZLE,0).applyMatrix4(this.gun.matrixWorld); else this.tip.copy(this.worn.root.position).add(new T.Vector3(Math.sin(this.face)*.8,1.2,Math.cos(this.face)*.8)); this.fx.position.copy(this.tip); this.fx.rotation.y=this.face; } else this.t+=dt;
+    const t=this.t; this.fx.visible=t<.8; if (t>=.8) return; const f=t/.085; this.flash.visible=f<1; this.flash.scale.setScalar(Math.max(.01,.7+.6*Math.sin(Math.min(1,f)*Math.PI*.6))*(f>.6?1-(f-.6)*1.6:1));
+    // The pellets fly out along the cone that hits.
+    const p=Math.min(1,t/.13); this.shotMat.opacity=1-Math.max(0,(p-.6)/.4); for (const m of this.pellets) { const u=m.userData, d=.35+(u.far-.35)*p; m.visible=p<1; m.position.set(Math.sin(u.side)*d,Math.sin(u.up)*d,Math.cos(u.side)*d); m.rotation.set(-u.up,u.side,0,'YXZ'); m.scale.set(.045,.045,.55); }
+    const q=t/.8, o=1-(1-q)**3; for (const m of this.smoke) { const u=m.userData; m.position.set(Math.sin(u.side)*u.far*o*1.3,u.up*o+.55*q*q,Math.cos(u.side)*u.far*o); m.scale.setScalar(Math.max(.001,u.size*(.5+1.2*o)*(1-q)**.7)); m.rotation.set(q*3+u.side*9,u.far*5,0); } }
+}
+
+// ---------- the chest ----------
+// It faces its front to z, in metres. The lid turns about its back edge, and the shotgun comes up out of it and goes to the player.
+export class Chest {
+  constructor(view, group) {
+    const root=this.root=new T.Group(), mats={}, box=(to, w, h, d, x, y, z, hex) => { const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats[hex]??=view.toon({ color:hex })); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; to.add(m); return m; };
+    const W=1.25, D=.78, H=.52, wood='#9A5B31', wood2='#7F4727', iron='#4A4658', brass='#E9B44C';
+    box(root,W,.09,D,0,.045,0,wood2); for (const s of [-1,1]) { box(root,W,H,.09,0,H/2,s*(D/2-.045),s>0?wood:wood2); box(root,.09,H,D-.18,s*(W/2-.045),H/2,0,wood2); }
+    for (const x of [-.44,.44]) { box(root,.13,H+.02,D+.05,x,H/2,0,iron).scale.z=1; } box(root,W-.2,.02,D-.2,0,.40,0,'#2b2030'); // iron bands, and the dark inside
+    box(root,W+.04,.07,.05,0,H-.03,D/2+.01,iron); box(root,W+.04,.07,.05,0,H-.03,-D/2-.01,iron);
+    const lid=this.lid=new T.Group(); lid.position.set(0,H,-D/2); root.add(lid); // half of an eight-cornered barrel
+    const arch=(w, r, hex, x=0) => { const m=new T.Mesh(piece([-w/2,w/2].map(x => [0,1,2,3,4].map(i => [x,Math.sin(i*Math.PI/4)*r*.86,-Math.cos(i*Math.PI/4)*r]))),mats[hex]??=view.toon({ color:hex })); m.position.set(x,0,D/2); m.castShadow=m.receiveShadow=true; lid.add(m); };
+    arch(W,D/2,wood); for (const x of [-.44,.44]) arch(.13,D/2+.035,iron,x); box(lid,.24,.26,.09,0,-.02,D+.02,brass); box(lid,.07,.1,.03,0,-.03,D+.07,'#2b2636');
+    const gold=this.gold=new T.Mesh(piece([round(.18,-.55,8),round(.42,.55,8)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide })); gold.position.set(0,1.0,0); root.add(gold);
+    this.gun=new T.Group(); const g=make(view); g.scale.setScalar(.0135); g.position.y=-.2; this.gun.add(g); this.gun.visible=false; root.add(this.gun);
+    const [x,z]=at(...CHEST.at), [fx,fz]=at(...CHEST.face); root.position.set(x,ground(x,z),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
+  // t: seconds since it was opened, or -1. you: where the player stands.
+  frame(t, you, near) {
+    this.root.visible=near; if (!near) return; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10; this.lid.rotation.x=-(1.95*o-over); this.gold.material.opacity=t<0||t>1.6?0:.3*ease((t-.1)/.3)*(1-ease((t-1.0)/.6)); this.gold.rotation.y=t;
+    const g=this.gun, end=ISLAND.box.gives; g.visible=t<end&&t>.12; if (!g.visible) return; const up=ease((t-.12)/.45), go=ease((t-end+.2)/.2), c=this.root.worldToLocal(new T.Vector3(you.x,you.y+1.1,you.z)); g.position.set(c.x*go,.35+up*.85+(c.y-1.2)*go,c.z*go); g.rotation.set(0,t*5,-Math.PI/2+.35); g.scale.setScalar(1-.6*go); }
+}

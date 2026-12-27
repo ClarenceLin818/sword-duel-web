@@ -115,6 +115,11 @@ async function start() {
     if (e.kind==='sip') G.gulps=sound.play('drink',{ exact:true });
     if (e.kind==='spare') { G.gulps?.gain.setTargetAtTime(0,G.gulps.context.currentTime,.03); G.gulps=null; }
     if (e.kind==='healed') { sound.play('heal',{ exact:true }); view.spark('heal',s.f[0],s.f[0]); }
+    if (e.kind==='open') sound.play('chest',{ exact:true });
+    if (e.kind==='found') view.spark('heal',s.f[0],s.f[0]);
+    if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
+    if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); cues.push({ at:s.now+.55, by:0, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(s.f[0]); view.bump(2.1,1.6); }
+    if (e.kind==='click') { sound.play('dry',{ exact:true }); ui.empty(); }
     if (e.kind==='dry') ui.toast(e.full?'You’re at full health.':'No healing pots left.');
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
     if (e.kind==='load') { sound.play('step',{ loud:1.6 }); input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; }
@@ -164,7 +169,7 @@ async function start() {
   const read=() => { const i=ui.open?input.still():input.read(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) { const can=G.sim.targets().length>0; if (!can&&input.locked) { input.locked=false; G.relock=true; } else if (can&&G.relock) { input.locked=true; G.relock=false; } } if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
-    return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on
+    return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.island?+!!i.shotgun:G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;
@@ -174,7 +179,7 @@ async function start() {
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); if (G.tutor) { if (lesson()) break; continue; } if (G.island) { G.sim.tick([read()]); continue; } if (G.boss) { const a=read(); if (G.pair) G.sim.tick(G.names.map((_,p) => seat(p)===G.me?a:null)); else G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } const a=read(), b=pack({ weapon:botId() }), said=[]; if (!bot) { G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); if (!G.boss&&!G.tutor&&bot) bot.logAt=0; }
     const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.island?G.sim.giant:1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); } burning=!!fire; sound.burning(burning&&s.phase==='fight',ui.open);
-    sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
+    sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); return dt; };
   let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };

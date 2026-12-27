@@ -127,3 +127,15 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #stage .bossy #grab{bottom:270px}
 .menu-open #boss :is(.life,.po){left:calc((100% - max(46%,560px))/2);width:min(860px,calc(100% - max(46%,560px) - 68px))}.menu-open #boss .po{width:min(390px,calc(100% - max(46%,560px) - 68px))}.slim.menu-open #boss{display:none}
 .touch #boss .life{bottom:26px;width:min(860px,calc(100% - 700px))}.touch.slim #boss .life{bottom:350px;width:calc(100% - 68px)}
+/* the shotgun from the chest on Scout Island, beside your bars */
+.isle.armed2 #you{width:min(668px,calc(100% - 68px))}
+.gun{flex:none;align-self:flex-end;position:relative;width:92px;height:92px;background:var(--ink);clip-path:polygon(4% 0,100% 3%,97% 100%,0 96%)}.gun[hidden]{display:none}
+.gun::before{content:"";position:absolute;inset:5px;background:#6d6580}.gun:not(.busy)::before{background:var(--gold)}
+.gun svg{position:absolute;inset:3px 5px 13px;width:82px;height:76px}.gun .w{fill:#8a4a26}.gun .m{fill:#2b2636}.gun .s{fill:#5a566b}.gun .d{fill:#3e3b4c}.gun .g{fill:#f4e8cf}
+.gun u{position:absolute;inset:5px;background:conic-gradient(#0000 calc(360deg - var(--w,0deg)),#2b263680 0)}
+.gun b{position:absolute;inset:0 0 8px;display:grid;place-items:center;font-size:38px;font-weight:900;color:var(--cream);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+.gun i{position:absolute;right:9px;top:0;font-style:normal;font-weight:900;font-size:27px;line-height:1.2;color:var(--cream);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+.gun kbd{position:absolute;left:8px;bottom:8px;font:700 18px/1.2 Rubik,sans-serif;background:var(--cream);color:var(--ink);padding:1px 9px}.gun kbd[hidden]{display:none}
+.gun:not(.busy) svg{animation:ready .35s ease-out}@keyframes ready{0%{transform:scale(1.35)}100%{transform:none}}.gun.no{animation:no .25s}@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#pads{position:relative}#pads button[data-a=Shotgun]{display:none;position:absolute;right:calc(100% + 14px);bottom:0;width:104px;height:104px;font-size:18px;line-height:1.1}.armed2.isle #pads button[data-a=Shotgun]{display:block}#pads button.busy{opacity:.6}
+.touch .gun{width:72px;height:72px}.touch .gun svg{inset:4px;width:64px;height:64px}.touch.isle.armed2 #you{width:476px}

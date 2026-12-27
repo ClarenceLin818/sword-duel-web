@@ -8,6 +8,8 @@ export const SPAWN={ at:[40,213], size:[66,107] };
 export const FIRES=[{ at:[464,291], name:'First campfire' },{ at:[945,248], name:'Second campfire' }];
 export const TREES=[{ at:[251,82], kind:'palm' },{ at:[471,333], kind:'palm' },{ at:[1200,106], kind:'round' },{ at:[1220,317], kind:'round' }];
 export const CANNON={ at:[1245,199], r:48 }, BOSS={ at:[1739,209], r:127, up:.95, beach:27 }; // beach: metres from the middle to the water, as on Ember Isle
+// The chest with the shotgun, behind the Scoutmaster, and the place it faces. Asked for by Clarence.
+export const CHEST={ at:[882,20], face:[856,24], r:.55, size:[1.25,.78,.86] }; // size: wide, deep, high, in metres
 // face: a place in the picture that he looks at.
 export const MOBS=[
   { kind:'scout', at:[157,159], patrol:[[157,159],[157,247]] },
@@ -79,9 +81,9 @@ export function ground(x, z) { survey();
   return -5; }
 // The stone platform of the cannon, one corner pointing up in the picture: less than 0 on it.
 export function pentagon(x, z) { let m=-1e9; for (let k=0;k<5;k++) { const a=(72*k-54)*D, n=[Math.cos(a),Math.sin(a)]; m=Math.max(m,x*n[0]+z*n[1]); } return m-CANNON.r*K*Math.cos(36*D); }
-// Trees, rocks, crates, the campfires and the cannon, all round: [x, z, radius]. island-world.js draws them.
+// Trees, rocks, crates, the campfires, the chest and the cannon, all round: [x, z, radius]. island-world.js draws them.
 const SOLID=[[37.65,12.3,0.45],[70.65,49.95,0.45],[180,15.9,0.65],[183,47.55,0.65],[186.45,29.85,1.75],[47.7,69.3,0.48],[59.25,70.5,0.58],[67.8,73.8,0.52],[81,71.4,0.6],[91.8,74.4,0.56],[103.5,75,0.6],[115.5,72.9,0.64],[126.75,75,0.54],[138.75,73.5,0.6],[151.5,73.2,0.54],[163.5,72.9,0.52],[143.25,-7.8,0.56],[152.25,-9.3,0.6],[162.75,-7.8,0.52],[172.5,-5.1,0.48],[108.24,65.74,0.5],[126.33,43.43,0.57],[136.96,15.28,0.63],[62.68,7.9,0.5],[87.77,49.7,0.56],[158.76,18.52,0.52],[170.42,71.53,0.56],[161.45,-9.81,0.66],[48.16,41.68,0.56],[62.79,67.49,0.48],[124.83,55.41,0.72],[74.24,75.49,0.59],[94.68,78.59,0.75],[166.01,23.82,0.53],[80.34,19.03,0.67],[48.41,3.34,0.74],[90.41,56.92,0.79],[76.31,33.49,0.56],[178.03,8.66,0.69],[146.13,4.18,0.78],[173.76,49.16,0.58],[132.67,23.89,0.58],[132,64.54,0.78],[13.8,13.8,0.48],[14.7,14.85,0.39],[29.4,55.8,0.48],[12.6,14.85,0.45],[28.2,57.15,0.45],
-  ...FIRES.map(f => [...at(...f.at),.62])];
+  ...FIRES.map(f => [...at(...f.at),.62]), [...at(...CHEST.at),CHEST.r]];
 // Can someone stand here?
 export function open(x, z) {
   const db=Math.hypot(x-BOSS.at[0]*K,z-BOSS.at[1]*K); if (x>205) return db<12;
