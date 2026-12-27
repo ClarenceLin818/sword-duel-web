@@ -12,13 +12,16 @@ export const BOSS = {
   struck:1.5, ignite:BOSS_CLIPS.ignite.total, // how long a critical strike and his rage at half health take
   turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
   hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
+  haste:1.25,                 // his attacks run this much faster from then on, asked for by Clarence
   step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
   // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
-  pause:[[.70,1.30],[.40,.85]], nag:.20, spinWait:9, leapWait:9, first:1.2,
+  pause:[[.70,1.30],[.25,.55]], nag:.20, spinWait:9, leapWait:9, first:1.2,
   front:.95,                  // half the width of the strip his fists cover in front of him
   body:[.30,1.45,.32],        // the player as an upright capsule: from, to, radius
 };
 const EDGE=BOSS.radius-RULES.radius; // how much further out his body starts than a fighter's
+// How fast his clock runs during an attack. Every time in his moves is at speed 1.
+export const pace=f => f.giant&&f.hot&&f.state==='attack'?BOSS.haste:1;
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
@@ -114,15 +117,15 @@ export class BossSim extends Sim {
   string(f, foe, id) { const o=STRINGS.find(q => q.id===id); f.last=id; if (id==='spin') f.spinAt=this.s.now+BOSS.spinWait*(f.hot?.7:1); if (id==='leap') f.leapAt=this.s.now+BOSS.leapWait; f.moves=o.moves.slice(1).join(); this.begins(f,foe,o.moves[0]); }
   rests(f, extra=0) { const [a,b]=BOSS.pause[+f.hot]; this.set(f,'free',{ wait:a+(b-a)*this.random(f)+extra, moves:'' }); }
   giant(f, foe, idle) {
-    const s=this.s; f.t+=STEP; f.clipT+=STEP; const to=this.toward(f,foe); let speed=0;
+    const s=this.s, quick=pace(f); f.t+=STEP*quick; f.clipT+=STEP; const to=this.toward(f,foe); let speed=0;
     if (f.state==='dead') return;
     if (idle) { if (f.state!=='attack') { this.turn(f,to,BOSS.turn*STEP); f.vx=f.vz=0; } else if (f.t>=M[f.move].total) this.ends(f); return; }
     if (f.state==='attack') { const m=M[f.move], next=f.moves.split(',')[0];
-      if (f.t<m.aim) this.turn(f,to,BOSS.aim*(m.leap?1.5:1)*STEP);
+      if (f.t<m.aim) this.turn(f,to,BOSS.aim*(m.leap?1.5:1)*quick*STEP);
       const go=along(m.go,f.t)*f.far, step=go-f.goWas; f.goWas=go; if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+BOSS.radius)-.25; this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
       if (next&&f.t>=m.chain&&this.span()<6.2&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
-      if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
+      if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
     else if (f.state==='recoil') { if (!this.locked(f)) this.rests(f,-.35); }
     else if (f.state==='stagger') { if (f.t>=BOSS.kneel&&!this.executes(foe)) { f.posture=0; this.rests(f,-.4); } }
     else if (f.state==='hit') { if (f.t>=BOSS.struck) this.rests(f,-.4); }

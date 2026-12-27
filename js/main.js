@@ -1,7 +1,7 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
-import { BossSim, BOSS, erupted } from './boss.js';
+import { BossSim, BOSS, erupted, pace } from './boss.js';
 import { BOSS_MOVES } from './boss-moves.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
@@ -75,8 +75,8 @@ async function start() {
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
-    if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
-    if (e.kind==='swing'&&BOSS_MOVES[e.move]) { const M=BOSS_MOVES[e.move]; for (const h of M.hits.slice(1)) later('swing',h.at-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',M.hits[0].at-.4,{ pitch:.8 }); }
+    if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='swing'&&BOSS_MOVES[e.move]) { const M=BOSS_MOVES[e.move]; for (const h of M.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',M.hits[0].at/pace(at)-.4,{ pitch:.8 }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); }
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged');
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }

@@ -2,8 +2,8 @@
 import * as T from 'three';
 import { SCALE, BOSS_MOVES, BOSS_CLIPS, STRIDE, BODY, bossPose, bossWalk, bossBones, bossSticks, mixPose } from './boss-moves.js';
 import { PARTS, PAINT, FURY } from './boss-model.js';
-import { BOSS } from './boss.js';
-import { warning } from './sim.js';
+import { BOSS, pace } from './boss.js';
+import { warning, ARMS } from './sim.js';
 const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 
 export class Giant {
@@ -36,6 +36,7 @@ export class Giant {
     if (f.flash<.25&&f.state!=='hit') { const k=1-f.flash/.25; q={ ...q, c:[q.c[0]-5*k,q.c[1]+4*k*Math.sin(f.flash*60),q.c[2]], look:q.look-6*k }; }
     return q; }
   draw(sim, f, at, dt, extra, flashSize) {
+    const quick=pace(f); extra*=quick;
     const q=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
     const shake=s.freeze>0&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
     for (const k in this.bones) { let b=B[k]; if (!b&&k.startsWith('flame')) { const a=B['stick_'+k.slice(-1)]; b={ at:a.at.map((v,i) => v+a.y[i]*BODY.mallow), x:[1,0,0], y:[0,1,0], z:[0,0,1] }; } set(this.bones[k],b); }
@@ -46,7 +47,7 @@ export class Giant {
     // face
     const st=f.state, dizzy=st==='stagger', dead=st==='dead', ouch=f.flash<.25||st==='hit', mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,.285,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,.275,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
     show('brows',mad&&!blink); show('grit',angry&&!ouch); show('mouth',!angry||ouch); for (const m of G.mouth) this.squash(m,.125,roar?3.2:ouch||dizzy?1.7:dead?.4:.8);
-    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; this.warn.value=warning(f,f.t+extra); // before an attack that can't be parried the sticks turn red, never the body
+    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS.sticks.M[f.move]?.hit; this.warn.value=warning(f,quick===1?f.t+extra:hit-(hit-f.t-extra)/quick); // before an attack that can't be parried the sticks turn red, never the body; as long before the blow when he is fast
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }
   mallow(i) { return new T.Vector3(0,BODY.mallow,0).applyMatrix4(this.bones['stick_'+'rl'[i]].matrixWorld); }
