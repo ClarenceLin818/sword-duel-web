@@ -32,6 +32,7 @@ async function start() {
   // brawl is on in a free-for-all or team fight, where fighters have their player's number. team: the side this player wants there, or -1.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
   const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, who:0, pair:false, brawl:false, team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
+    get god() { return G.boss&&G.mode==='ai'&&!G.pair&&S.god==='On'; }, // God mode: only in a boss fight started alone
     get foe() { return G.boss?1:G.sim.facing(G.me); }, get chosen() { return Math.max(0,BOSSES.findIndex(b => b.name===S.boss)); }, hostWho:0, get hostBoss() { return G.hostKind==='boss'; }, get invited() { return kindOf(room); },
     // The others in a fight with several players, without those who left. pals leaves out the one you are up against, whose bars are drawn apart.
     get others() { return G.pair||G.brawl?G.names.map((_,p) => G.brawl?p:seat(p)).filter(i => i!==G.me&&!G.sim.s.f[i]?.gone):[]; }, get pals() { return G.others.filter(i => !G.brawl||i!==G.foe); },
@@ -46,7 +47,7 @@ async function start() {
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
-      if (bot) { const b=botSettings(S); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&S.endless==='On'; if (G.mode==='title') G.stand(); },
+      if (bot) { const b=botSettings(S); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.pair=G.brawl=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
     fresh(opts,weapons,map) { G.sim=new (G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:Sim)(opts); input.foe=-1; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=S.aim==='Locked on'; G.front(); },
     front() { input.yaw=G.sim.s.f[G.me].face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
@@ -59,7 +60,7 @@ async function start() {
     restart(text) {
       if (G.tutor) { if (G.tutor.done) G.tutor=new Tutorial(); G.teach(); ui.close(); return; }
       G.pair=false; G.me=0;
-      if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); if (text) ui.toast(text); return; }
+      if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed, god:G.god },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); if (text) ui.toast(text); return; }
       G.fresh({ practice:true, endless:S.endless==='On' },[wid(),botId()],S.map); bot=new Bot(botSettings(S)); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.tutor=null; G.boss=G.brawl=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },

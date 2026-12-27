@@ -5,7 +5,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - **Tutorial**: one short lesson for each move, against a dummy.
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - **Free-for-all and teams** for up to four players: the invite opens a waiting room, where the host picks the mode and everyone their team. Last one, or last team, standing wins the round.
-- **Fight the boss**, Big Toast or Sir Brightmane, alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
+- **Fight the boss**, Big Toast, Sir Brightmane or Big Chop, alone or with up to three friends: the invite opens a waiting room, and the host starts the fight. Alone, **God mode** can be switched on in the menu: nothing hurts or stops you, and you do double damage.
 - Keyboard and mouse, controller, or touch.
 - Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
 - A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.

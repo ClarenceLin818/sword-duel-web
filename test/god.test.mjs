@@ -1,0 +1,26 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/sim.js';
+import { BOSSES } from '../js/bosses.js';
+import { Recorder, replay, write, read } from '../js/log.js';
+loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+// A fight with the boss at the middle, doing nothing of his own, and the player d metres in front of him.
+const ready=(B, god, d=2.6, opts) => { const g=new B.Sim({ seed:5, god, ...opts }); g.begin([0,0]); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [a,b]=g.s.f; b.x=b.z=b.face=0; b.wait=1e9; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
+const does=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&b.state==='attack';i++) g.tick(pack(press(b.t,g)),NEUTRAL); return g.events.filter(e => e.by===0); };
+
+test('God mode: no move of any boss costs health or posture, or moves or stops the player, blocked or not', () => {
+  for (const B of BOSSES) for (const k in B.kit.M) for (const block of [false,true]) { let hits=0;
+    for (const d of [2,2.6,3.6]) { const g=ready(B,true,d), a=g.s.f[0], blows=does(g,k,t => ({ block:block&&t>.05 })).filter(e => ['hit','block'].includes(e.kind)); hits+=blows.length;
+      assert.equal(a.health,100,`${B.name} ${k}`); assert.equal(a.posture,0); assert.equal(a.state,'free'); assert.equal(a.slide,0); assert.ok(blows.every(e => e.kind==='block'||e.god)); }
+    if (!block&&!k.startsWith('behind')) assert.ok(hits,`${B.name} never reached the player with ${k}`); } });
+test('God mode: a blow in the middle of an attack does not stop it', () => {
+  for (const god of [false,true]) { const B=BOSSES[0], g=ready(B,god,2.2), [a,b]=g.s.f, at=B.kit.M.swat.hits[0].at; does(g,'swat',t => ({ attack:t>at-.15 })); const struck=g.events.findIndex(e => e.kind==='hit'&&e.by===0), landed=g.events.findIndex(e => e.kind==='hit'&&e.by===1); assert.ok(struck>=0); assert.equal(landed>=0&&b.health<b.most,god); } });
+test('God mode: attacks, critical strikes and throws do double damage, and cost his posture what they always do', () => {
+  const run=(god, w, how) => { const g=ready(BOSSES[0],god,how==='throw'?4:2.4), [a,b]=g.s.f; g.opts.practice=false; a.w=w; if (how==='critical') g.breaks(1); for (let i=0;i<150;i++) g.tick(pack(how==='throw'?{ block:i<60, attack:i>40&&i<44 }:{ attack:i<4 }),NEUTRAL); const hit=g.events.find(e => e.kind==='hit'&&e.by===1); assert.equal(hit?.move,how,w); assert.equal(b.most-b.health,hit.damage); return hit; };
+  for (const w of WEAPON_IDS) for (const how of ['slash1','critical','throw']) { const off=run(false,w,how), on=run(true,w,how); assert.equal(off.damage,ARMS[w].M[how].damage); assert.equal(on.damage,2*off.damage); assert.equal(on.posture,off.posture); } });
+test('God mode: a parry still works, and it never counts with friends in the fight', () => {
+  const B=BOSSES[0]; let at=9; does(ready(B,true),'swat',(t,g) => { if (at===9&&g.events.some(e => e.god)) at=t; return {}; }); const seen=does(ready(B,true),'swat',t => ({ block:t>at-.12&&t<at+.1 })); assert.ok(seen.some(e => e.kind==='parry'));
+  const g=new B.Sim({ seed:5, players:2, god:true }); g.begin([0,0]); assert.equal(g.god,false); });
+test('God mode: switched on and off in the middle of a fight, the log still plays back exactly, and remembers it was on', () => {
+  for (const [who,B] of BOSSES.entries()) { const g=new B.Sim({ seed:7 }); g.begin([1,0]); const R=new Recorder(g,[1,0],B.kit.spec.map,7,who); let r=3; const rnd=() => (r=r*16807%2147483647)/2147483647;
+    for (let i=0;i<1500;i++) { if (i===500) g.opts.god=true; if (i===1000) g.opts.god=false; if (i===400) assert.equal(g.helped,false); const a=pack({ attack:rnd()<.2, block:rnd()<.2, forward:1, weapon:1 }); g.tick(a,NEUTRAL); R.tick(a,NEUTRAL,[]); }
+    assert.equal(g.helped,true); const text=write(R.done(),1), back=replay(read(text),() => {}); assert.deepEqual(back.s,g.s); assert.equal(back.helped,true); } });

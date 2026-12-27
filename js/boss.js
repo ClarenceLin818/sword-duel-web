@@ -55,10 +55,12 @@ export class BossSim extends Sim {
   get edge() { return this.spec.radius-RULES.radius; } // how much further out his body starts than a fighter's
   // opts.seed: any whole number. The same seed and buttons give the same fight. opts.players: how many, up to 4.
   // opts.pair is short for two, and is on whenever there is more than one.
+  // opts.god: God mode, for a player who fights him alone. No blow costs them health or posture, moves them or stops what they are doing, and their own do double damage. It can change at any time.
   constructor(opts={}) { const players=opts.players||(opts.pair?2:1); super({ practice:true, seed:1, ...opts, players, pair:players>1, boss:true }); }
   // Player 0 is the host. A null in place of someone's buttons takes them out of the fight for good.
-  tick(a, b) { const all=Array.isArray(a)?[...a]:[a,b]; while (all.length<2) all.push(NEUTRAL); super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); }
-  begin(weapons) { super.begin([weapons[0],0],this.spec.map); this.place(weapons); }
+  tick(a, b) { const all=Array.isArray(a)?[...a]:[a,b]; while (all.length<2) all.push(NEUTRAL); if (this.god&&this.s.phase==='fight') this.helped=true; super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); }
+  get god() { return !!this.opts.god&&!this.opts.pair; }
+  begin(weapons) { this.helped=false; super.begin([weapons[0],0],this.spec.map); this.place(weapons); }
   round(input) { const gone=this.s.f.map(f => !!f.gone); super.round([input[0],{ ...input[1], weapon:0 }]); this.place(input.map(i => i.weapon)); gone.forEach((g,i) => { if (g) this.quit(i); }); }
   place(weapons) {
     const [you,f]=this.s.f, extra=this.s.tick, n=this.opts.players, [health,posture]=this.spec.pair.size[n-1]; you.x=this.spec.start[0]; you.face=Math.PI/2;
@@ -66,7 +68,7 @@ export class BossSim extends Sim {
     Object.assign(f,{ w:this.kit.arms, x:this.spec.start[1], face:-Math.PI/2, health, most:health, brim:posture, target:0, run:0, giant:true, hot:false, seed:((this.opts.seed|0)+Math.imul(extra,7919))|0, hitN:-1, moves:'', wait:this.spec.first, goWas:0, far:1, spinAt:0, leapAt:3, last:'', stride:0, ang:0 }); if (n>1) this.pick(f); }
   get goal() { return 1; } // one win ends it
   full(f) { return f.giant?f.brim:RULES.posture; }
-  blow(f, move) { return f.giant?{ ...ARMS[this.kit.arms].M[move], ...this.kit.M[move].hits[Math.max(0,f.hitN)], near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side }:super.blow(f,move); }
+  blow(f, move) { return f.giant?{ ...ARMS[this.kit.arms].M[move], ...this.kit.M[move].hits[Math.max(0,f.hitN)], near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side, ...(this.god?{ damage:0, posture:0 }:{}) }:super.blow(f,move); }
   wide(foe) { return foe.giant?this.spec.radius:super.wide(foe); }
   kneelTill() { return this.spec.critical; }
   // The step brings the player to him from wherever his stick was parried.
@@ -77,7 +79,7 @@ export class BossSim extends Sim {
   random(f) { f.seed=f.seed+0x6D2B79F5|0; let t=Math.imul(f.seed^f.seed>>>15,1|f.seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
 
   // ---------- the player's side ----------
-  steady(f) { return f.giant?f.state!=='stagger'&&f.state!=='dead':super.steady(f); } // hits don't stop him
+  steady(f) { return f.giant?f.state!=='stagger'&&f.state!=='dead':this.god&&f.state!=='stagger'&&f.state!=='dead'||super.steady(f); } // hits don't stop him, nor a player in God mode
   guarding(f) { return !f.giant&&super.guarding(f); }
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc)||front>0&&Math.abs(Math.sin(a))*this.span()<=RULES.aimLine+this.edge; }
   touches(f, foe, m) {
@@ -96,9 +98,10 @@ export class BossSim extends Sim {
       const over=need-this.span(); if (over>.01&&need-d<.25) { b.x-=ux*over; b.z-=uz*over; } }
     this.keep(a,0); this.keep(b,this.edge); }
   resolve(i, move) {
-    if (i===1) return super.resolve(1,move);
+    if (i===1) { const p=this.s.f[0], { slide, flash }=p, { freeze }=this.s, how=super.resolve(1,move); if (!this.god) return how;
+      p.slide=slide; if (how==='hit') { p.flash=flash; this.s.freeze=freeze; this.events.at(-1).god=true; } return how; } // God mode: it is seen and heard, and nothing else
     const s=this.s, f=s.f[0], foe=s.f[1], m=ARMS[f.w].M[move], far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
-    const damage=m.damage, cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
+    const damage=m.damage*(this.god?2:1), cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
     foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
     if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(foe.brim,before+cost*RULES.hitCost); }
     if (this.opts.pair) f.dealt+=damage; const broke=foe.posture>=foe.brim&&foe.state!=='stagger'&&foe.health>0;
