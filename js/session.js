@@ -22,7 +22,7 @@ export class Session {
       this.acked=Math.max(this.acked,Math.min(m.a|0,this.inputs[this.me].length)); this.stamp=[m.c,now];
       if (m.e!=null) { const r=now-m.e-m.h; if (r>=0&&r<5000) this.rtt=this.rtt?this.rtt*.9+r*.1:r; }
       this.lead=this.lead*.9+(this.sim.s.tick-(m.k+this.rtt/2/1000/TICK))*.1;
-    } else if (m.t==='s' && this.me===1 && valid(m.s)) this.sync=m.s;
+    } else if (m.t==='s' && this.me===1 && (this.sim.opts.pair?validPair:valid)(m.s)) this.sync=m.s;
   }
   replay() {
     // The host's copy is the referee. Browsers can round sums differently, so once a second the guest checks and corrects its own.
@@ -56,7 +56,7 @@ export class Session {
   // Events not shown yet. A replay makes the same hit again a few ticks earlier or later, and that must not sound twice.
   fresh() {
     const out=[], now=this.sim.s.tick; this.played=this.played.filter(e => now-e.tick<120);
-    for (const e of this.sim.events) if (!this.played.some(p => p.kind===e.kind&&p.by===e.by&&p.move===e.move&&Math.abs(p.tick-e.tick)<=14)) { this.played.push(e); out.push(e); }
+    for (const e of this.sim.events) if (!this.played.some(p => p.kind===e.kind&&p.by===e.by&&p.who===e.who&&p.move===e.move&&Math.abs(p.tick-e.tick)<=14)) { this.played.push(e); out.push(e); }
     this.sim.events.length=0; return out;
   }
 }

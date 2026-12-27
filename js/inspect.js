@@ -32,12 +32,12 @@ export class Inspector {
   pause() { this.ui.G.held=!this.ui.G.held; }
   step() { const G=this.ui.G; G.held=true; G.steps=1; } // buttons pressed while paused count on this step
   slower() { const G=this.ui.G; G.speed=SPEEDS[(SPEEDS.indexOf(G.speed)+1)%SPEEDS.length]; }
-  who(i) { const G=this.ui.G; return i===G.me?'You':G.boss?'Big Toast':G.mode==='ai'?'AI':G.foeName||'Friend'; }
+  who(i) { const G=this.ui.G; return i===G.me?'You':G.boss&&i===1?'Big Toast':G.mode==='ai'?'AI':G.foeName||'Friend'; }
   add(e) { const s=this.ui.G.sim.s; if (e.kind==='round'||e.kind==='map') this.lines=[]; const text=describe(e,i => this.who(i)); if (!text) return; this.lines.unshift([sec(s.now),text]); this.lines.length=Math.min(this.lines.length,5); this.fresh=true; }
   frame() {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;
-    const sim=G.sim, s=sim.s, ai=G.mode==='ai', d=sim.dist(); ui.put('ictl',ai+'/'+G.held+'/'+G.speed,() => { this.ctl[0].parentElement.hidden=!ai; this.ctl[0].textContent=G.held?'Resume':'Pause'; this.ctl[0].classList.toggle('on',G.held); this.ctl[2].textContent=`Speed ${G.speed*100}%`; });
-    [G.me,1-G.me].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
+    const sim=G.sim, s=sim.s, ai=G.mode==='ai', d=sim.dist(G.me); ui.put('ictl',ai+'/'+G.held+'/'+G.speed,() => { this.ctl[0].parentElement.hidden=!ai; this.ctl[0].textContent=G.held?'Resume':'Pause'; this.ctl[0].classList.toggle('on',G.held); this.ctl[2].textContent=`Speed ${G.speed*100}%`; });
+    [G.me,G.foe].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
       ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(['Free','Unarmed','Sprint','Down'].includes(x.name)?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
       ui.put('ib'+k,x.name+f.w+x.parts.map(p => p[1]).join(),() => { q('.line div').innerHTML=x.parts.map(([a,b,c]) => `<i style="left:${pc(a)};width:${pc(b-a)};background:${c}"></i>`).join(''); }); q('.line u').style.left=pc(Math.min(x.t,x.total));
       const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${sim.full(f)}`+(m?f.move==='throw'?`, flies ${m.travel} m`:m.sure?', can’t miss':`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
