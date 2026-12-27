@@ -40,7 +40,7 @@ export const JUMP_CLEARS = { quillblade:[null,[.36,.56],null,[.34,.48]], broadwi
 export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.32,.58], broadwing:[.32,.58], longbill:[.32,.50] }, dashAttack:{ quillblade:[.34,.52], broadwing:[.34,.58], longbill:[.34,.52] }, rollAttack:{ quillblade:[.40,.52], broadwing:[.40,.52] }, jumpAttack:{} };
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
-// The yellow flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
+// The weapon's red flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
 // After its blow was blocked, a jump attack's landing pose is held: its clip stands still for f.still seconds.
 const BLOCKED=SPECIAL.unparryable.blocked;
 export const stands = f => f.still>0 && f.state==='attack' && f.t>=BLOCKED.hold[f.move].at-1e-6;

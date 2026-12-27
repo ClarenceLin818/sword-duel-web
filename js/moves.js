@@ -534,15 +534,16 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // both fighters for pause seconds, but the attack goes on. Only losing the last health stops it.
   steady:{ jumpAttack:{ until:.67, pause:.10 } },
   // These can't be parried, whatever the weapon: a press that would have parried them blocks them instead.
-  // flash: the attacker's whole body turns yellow as a warning. On a charged attack it starts before seconds ahead of the hit, on a
+  // flash: the attacker's whole weapon turns red as a warning, the body keeps its colour. On a charged attack it starts before seconds ahead of the hit, on a
   // jump attack with the attack itself. It is full after rise, starts to fade at hold and is gone at time, or when the blow lands.
-  // Being hit ends it for good: the red flash takes over. glint is the flash at the weapon's tip, charged attacks only: it starts
-  // at the clip's glint time, as before, but in yellow. size is against the old one.
-  unparryable:{ moves:['thrust','charge2','charge3','jumpAttack'], flash:{ color:'#ffd400', before:.40, rise:.05, hold:.18, time:.32, soft:.6 },
-    glint:{ color:'#ffd400', size:1.5, time:.20 },
+  // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
+  // at the clip's glint time, as before, but in red. size is against the old one.
+  unparryable:{ moves:['thrust','charge2','charge3','jumpAttack'], flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
+    glint:{ color:'#ff1026', size:1.5, time:.20 },
     // When it is blocked, the attacker can do nothing for lock seconds, counted from the hit time on the clip. The charged clips
     // are long enough. The jump attack's landing pose is held: its clip stands still at at for time seconds, then goes on.
-    blocked:{ lock:.70, hold:{ jumpAttack:{ at:.90, time:.28 } } } },
+    // blocker: the one who blocked it can only block for this long, counted the same way.
+    blocked:{ lock:.70, blocker:{ jumpAttack:.70 }, hold:{ jumpAttack:{ at:.90, time:.28 } } } },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
   hits:{ quillblade:[[12,16],[6,9],[8,12],[23,16]], broadwing:[[21,28],[11,15],[15,21],[30,16]], longbill:[[16,16],[9,9],[12,12],[24,12]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
