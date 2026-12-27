@@ -65,13 +65,14 @@ export class BrawlSim extends Sim {
 
   // ---------- parry, critical strike, one swing at several ----------
   waive(f) { if (this.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=this.F[f.prey]; if (q) q.guardLock=-9; }
-  // The one in front of them if they kneel, or else any other enemy who does, in reach and to the same side. One critical strike for each time someone kneels.
+  // The one in front of them if they kneel or show their back, or else any other enemy who does, in reach and to the same side. One critical strike for each time someone kneels.
   kneeler(f, ang) { const me=this.F.indexOf(f); return [f.foe,...this.rivals(me)].find(j => this.sides[j]!==this.sides[me]&&this.finisher(j)<0&&this.duel(me,j,() => super.kneels(f,this.F[j],ang))); }
   kneels(f, foe, ang) { return this.kneeler(f,ang)!==undefined; }
+  victim(f, ang) { return this.kneeler(f,ang)??-1; }
   strike(f, ang) { const what=super.strike(f,ang); this.bound=what==='critical'?this.kneeler(f,ang):-1; return what; }
   start(f, move) {
     const me=this.F.indexOf(f), prey=move==='slash1'&&this.s.now<f.riposteTill&&this.F[f.prey]&&this.standing(f.prey)?f.prey:-1, to=move==='critical'?this.bound:prey>=0?prey:this.other; if (prey<0) f.riposteTill=-9; // the one they parried is down already
-    this.duel(me,to,() => { super.start(f,move); f.mark=to; f.struck=0; }); }
+    this.duel(me,to,() => { super.start(f,move); f.mark=to; f.struck=0; if (this.F[to].backed) this.F[to].mark=me; }); }
   lands(f) {
     if (f.stopped||f.struck>>this.other&1||f.move==='critical'&&f.mark!==this.other) return false;
     const was=f.landed; f.landed=false; try { return super.lands(f); } finally { f.landed=was; } }

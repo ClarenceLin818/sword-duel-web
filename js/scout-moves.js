@@ -1,6 +1,7 @@
 // The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his stance put in.
 // Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are none here.
 import { G, HOLD, DEFENCE, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum } from './moves.js';
+import { behind } from './backstab.js';
 
 export const free={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20];
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
@@ -88,7 +89,8 @@ export const enlist=(type, clips, { guard, hold, patch={} }) => {
   for (const id of ['parryL','parryR']) if (clips[id]) { prepare(clips[id]); clips[id]=hurt.giveWay(clips[id],poseOf(clips[id])); }
   Object.assign(clips,hurt.hurtMoves(guard,.89));
   for (const id in clips) { prepare(clips[id]); EXTRA[type+'_'+id]=clips[id]; }
-  for (const by of ['sword','axe','spear']) { const strike=EXTRA[(by==='sword'?'':by+'_')+'critical'], plain=clips[hurt.JOINED[by].clip], c=hurt.joinedClip(by,strike,poseOf(strike),plain,poseOf(plain)); prepare(c); EXTRA[type+'_struck_'+by]=c; } };
+  for (const by of ['sword','axe','spear']) { const strike=EXTRA[(by==='sword'?'':by+'_')+'critical'], plain=clips[hurt.JOINED[by].clip], c=hurt.joinedClip(by,strike,poseOf(strike),plain,poseOf(plain)); prepare(c); EXTRA[type+'_struck_'+by]=c; }
+  MOVE_SETS[type]??={ guard }; behind(type); };
 enlist('stick',{ ...clips, ...attacks },{ guard, hold, patch });
 
 // Between fights he marches with the stick on his shoulder. relax goes from 0 (guard) to 1, as for the other weapons.

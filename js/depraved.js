@@ -18,6 +18,7 @@ export class DepravedSim extends ScoutSim {
     if (!idle&&f.state==='attack'&&this.move(f).next) f.queued=this.s.now; }
   // From the end of his last blow until he is up on his feet again he can't do anything, and being hit neither stops the fall nor gets him up sooner.
   falling(f) { return !!f.mob&&f.state==='attack'&&f.move===LAST&&f.t>=FALL.from; }
+  exposed(foe) { return !this.falling(foe)&&super.exposed(foe); }
   resolve(i, move) {
     const foe=this.s.f[1-i]; if (!this.falling(foe)) return super.resolve(i,move);
     foe.state='stagger'; const how=super.resolve(i,move); if (foe.state==='stagger') foe.state='attack'; else foe.prone=foe.fell; return how; }

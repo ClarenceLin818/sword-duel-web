@@ -23,12 +23,12 @@ test('island: hills and the wall of the cave hide the player', () => {
   const h=game(), s=h.s.f[1]; let near=0, blind=0; for (let i=0;i<4000;i++) { const px=400+(i*37)%700, pz=60+(i*53)%300, [u,w]=at(px,pz), a=i*2.4, X=u+Math.sin(a)*8, Z=w+Math.cos(a)*8; if (!open(u,w)||!open(X,Z)||Math.abs(ground(u,w)-ground(X,Z))>=ISLAND.high) continue; s.x=u; s.z=w; s.face=a; put(h,X,Z); near++; if (!h.spots(s)) blind++; } assert.ok(blind>near*.02&&blind<near*.6,`${blind} of ${near}`); });
 test('island: one mob who is hit from behind turns on the player, and the ones beside him do not', () => {
   const g=game(), m=g.s.f[5]; const a=m.face+Math.PI; put(g,m.x+Math.sin(a)*1.2,m.z+Math.cos(a)*1.2); g.p.face=m.face; let hit=false; for (const n of [4,6]) { const f=g.s.f[n]; f.eyes=f.face=Math.atan2(f.x-g.p.x,f.z-g.p.z); } // the two beside him look away
-  run(g,30); assert.ok(!g.after(5)); for (let i=0;i<60&&!hit;i++) { g.tick([pack({ loose:true, yaw:m.face, attack:i<3 })]); hit=kinds(g,'hit').length>0; } assert.ok(hit); assert.ok(g.after(5)); assert.ok(!g.after(4)&&!g.after(6)); });
+  m.health=100; run(g,30); assert.ok(!g.after(5)); for (let i=0;i<60&&!hit;i++) { g.tick([pack({ loose:true, yaw:m.face, attack:i<3 })]); hit=kinds(g,'hit').length>0; } assert.ok(hit); assert.ok(g.after(5)); assert.ok(!g.after(4)&&!g.after(6)); });
 test('island: a mob gives up when the player is far enough away', () => {
   const g=game(); beside(g,5,6); g.wake(4); run(g,30); put(g,...at(...SPAWN.at)); run(g,1); assert.deepEqual(g.targets(),[]); run(g,900); const m=g.s.f[5]; assert.equal(m.mood,'home'); assert.ok(Math.hypot(m.x-m.home[0],m.z-m.home[1])<.3); });
 test('island: there is no limit on how many attack at once', () => { const g=game(); beside(g,9,2); for (const k of [6,7,8,9]) g.wake(k); let most=0; for (let i=0;i<60*20;i++) { g.p.health=100; g.p.posture=0; g.tick([look(0)]); most=Math.max(most,g.s.f.filter((m,n) => n&&m.state==='attack').length); } assert.ok(most>=3,`only ${most}`); });
 test('island: one swing hits everyone it touches, and a blow only reaches those at the same height', () => {
-  const g=game(), p=g.p, [a,b]=[g.s.f[4],g.s.f[5]]; beat(g,1,2,3,6); put(g,57,37); p.face=0; g.wake(3); g.wake(4); for (const [m,z] of [[a,.9],[b,1.7]]) { m.x=m.lx=57.1; m.z=m.lz=37+z; g.B[g.s.f.indexOf(m)-1].set.mode='idle'; }
+  const g=game(), p=g.p, [a,b]=[g.s.f[4],g.s.f[5]]; beat(g,1,2,3,6); put(g,57,37); p.face=0; g.wake(3); g.wake(4); for (const [m,z] of [[a,.9],[b,1.7]]) { m.x=m.lx=57.1; m.z=m.lz=37+z; m.face=Math.PI; g.B[g.s.f.indexOf(m)-1].set.mode='idle'; }
   run(g,60,i => pack({ loose:true, yaw:0, attack:i<3 })); assert.deepEqual(kinds(g,'hit').map(e => e.by).sort(),[4,5]);
   assert.equal(g.level({ x:57, z:37 },{ x:57.1, z:37 }),true); const [cx,cz]=at(...CANNON.at); assert.equal(g.level({ x:57, z:37 },{ x:cx, z:cz }),false); });
 test('island: a parry breaks a Scout’s posture, and the critical strike goes to whoever kneels', () => {

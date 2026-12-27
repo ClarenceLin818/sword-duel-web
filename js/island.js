@@ -106,7 +106,7 @@ export class IslandSim extends Sim {
   dist(i=0) { return this.judge(i||this.p.foe).dist(); }
   none() { return [false]; } // only the player is asked whether to go again
   agreed(again) { return again[0]; }
-  kneels(f, foe, ang) { const i=this.s.f.indexOf(foe), J=this.J[i-1]; return this.stands(i)&&Object.getPrototypeOf(J).kneels.call(J,f,foe,ang); }
+  kneels(f, foe, ang) { const i=this.s.f.indexOf(foe), J=this.J[i-1]; return this.stands(i)&&(foe.state==='stagger'||this.level(f,foe))&&Object.getPrototypeOf(J).kneels.call(J,f,foe,ang); }
   aims(f, foe, yaw) { return this.J[this.s.f.indexOf(foe)-1].aims(f,foe,yaw); }
   executes(f) { return super.executes(f); }
   stands(i) { return i>0&&this.s.f[i]?.state!=='dead'; }
@@ -115,7 +115,8 @@ export class IslandSim extends Sim {
   // Whom the player can be locked on to: everyone who is after him.
   targets() { const p=this.p; return this.s.f.map((_,i) => i).filter(i => i&&this.after(i)&&(i===TOP+1||far(p,this.s.f[i])<ISLAND.lock)); }
   closest(list) { const p=this.p; let best=-1, d=1e9; for (const i of list) { const e=far(p,this.s.f[i]); if (e<d) { d=e; best=i; } } return best; }
-  kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&s.f[i].state==='stagger'&&this.kneels(p,s.f[i],ang))??-1; }
+  victim(f, ang) { return this.close?this.kneeler(ang):-1; }
+  kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&this.kneels(p,s.f[i],ang))??-1; }
 
   // ---------- events ----------
   // Something between the player and mob k: by is 0 for the player and 1 for him, as in a duel. Here everyone has their own number, and vs is the other one.

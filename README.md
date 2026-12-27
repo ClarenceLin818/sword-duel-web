@@ -10,6 +10,7 @@ A test build of the 1v1 sword duel for play testing with friends. Three.js, no b
 - Keyboard and mouse, controller, or touch.
 - Locked on to the opponent from the start, or a free camera. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree. With several enemies, aiming the mouse at another one moves the lock to them.
 - A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss, and until it is over nothing can hurt, stop or push whoever does it.
+- **Backstab**: an attack from close behind an enemy is a critical strike too, except on bosses. A red circle on an enemy means that attacking now would be a critical strike.
 - Block held for a moment and then attack throws the weapon. Until it is picked up again there are only punches.
 - **Inspect the fight** (in the menu) shows reach, timing windows, why hits landed or missed and the online delay. Against the AI it can pause, step and slow down. It can also save a **fight log**: a JSON file with readable lines and every button press, with no names, invite links or addresses.
 

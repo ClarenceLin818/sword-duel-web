@@ -28,6 +28,9 @@ export class ScoutmasterSim extends BossSim {
   constructor(opts={}) { super({ ...opts, players:1, pair:false }); }
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; f.x=at; f.leapAt=this.spec.firstHug; f.from=1; }
+  // Unlike the bosses he can be struck from behind, but not with someone in his arms. He whirls round and goes down on one knee.
+  exposed(foe) { return foe.giant?['free','attack'].includes(foe.state)&&foe.move!=='hold':super.exposed(foe); }
+  seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }
   decide(f, foe) {
     const d=this.span(), a=this.toward(f,foe)-f.face; if (Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.5) return; // keeps turning
     const can=STRINGS.filter(o => d<=o.far&&(!o.wait||this.s.now>=f[o.wait])), w=o => o.w*(o.id===f.last?.5:1)*(o.id==='hug'&&this.guarding(foe)?this.spec.guarded:1), sum=can.reduce((n,o) => n+w(o),0); if (!sum) return;

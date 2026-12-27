@@ -4,8 +4,9 @@
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
 import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, hitPause, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
 import { BLADES } from './blades.js';
+import { BACKSTAB } from './backstab.js';
 import { BOSS_UNPARRYABLE } from './boss-moves.js';
-export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL };
+export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
 export const RULES = {
@@ -100,10 +101,10 @@ export const held = n => n;
 export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
-  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, loose:false, aim:0, homing:false,
+  keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, backed:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
-  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
+  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; backed: struck from behind, from the start of that critical strike until they are over it; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:s.f.map(f => ({...f})) });
 
@@ -211,8 +212,18 @@ export class Sim {
     if (!this.free(f) || (MOBILE[f.state]&&f.t<MOBILE[f.state].act) || f.queued<=now-RULES.buffer) return '';
     return !f.armed ? 'punchR' : f.toss ? 'throw' : this.rushing(f,ang) ? 'sprintAttack' : 'slash1';
   }
-  // Is the enemy on one knee, near enough and in front? Then attack is a critical strike, which can no longer miss once it has started.
-  kneels(f, foe, ang) { return f.armed && f.air<0 && foe.state==='stagger' && foe.t<=this.kneelTill()+1e-6 && this.dist()<=CRITICAL.from[f.w] && Math.cos(this.toward(f,foe)-ang)>=Math.cos(CRITICAL.angle*Math.PI/180); }
+  // Is the enemy on one knee, or with their back turned, near enough and in front? Then attack is a critical strike, which can no longer miss once it has started.
+  kneels(f, foe, ang) { return f.armed && f.air<0 && (foe.state==='stagger' ? !foe.backed && foe.t<=this.kneelTill()+1e-6 && this.dist()<=CRITICAL.from[f.w] : this.backs(f,foe)) && Math.cos(this.toward(f,foe)-ang)>=Math.cos(CRITICAL.angle*Math.PI/180); }
+  // Is fighter f close behind this enemy? Not out of the first part of a dash or roll: those have attacks of their own.
+  backs(f, foe) { return !(MOBILE[f.state]&&f.t<MOBILE[f.state].act) && this.exposed(foe) && this.dist()<=BACKSTAB.from[f.w] && this.off(foe,f)>=Math.PI-BACKSTAB.behind; }
+  // Can someone be struck from behind now? Not while they dodge, are in the air or on the floor, or are still reeling from another blow.
+  exposed(foe) { return ['free','attack','pickup'].includes(foe.state) && foe.air<0 && foe.move!=='jumpAttack' && !this.immune(foe); }
+  // Whom fighter i would land a critical strike on by pressing attack now, or -1. ang: which way is forwards for them. The red circle shows it.
+  marked(i, ang) { return this.as(i,() => { const f=this.s.f[this.opts.brawl||this.opts.pair?0:i]; return this.poised(f)?this.victim(f,ang):-1; }); }
+  victim(f, ang) { const i=this.s.f.indexOf(f); return this.kneels(f,this.s.f[1-i],ang)?1-i:-1; }
+  poised(f) { return this.s.phase==='fight' && !this.locked(f) && (f.state==='free' || f.state==='attack'&&!this.immune(f) || f.state==='dash' || f.state==='roll'); }
+  // They can do nothing from here on until it has landed.
+  seize(foe) { this.set(foe,'stagger',{ backed:true, block:false, guardUntil:-9, queued:-9, want:'', clip:'', slide:0, sprint:false, carry:0, vx:0, vz:0 }); }
   // Only losing the last of their health stops someone in a jump attack, until the weapon can no longer hit.
   steady(f) { return f.state==='attack'&&f.move==='jumpAttack'&&f.t<SPECIAL.steady.jumpAttack.until-1e-6; }
   executes(f) { return f.state==='attack'&&f.move==='critical'; }
@@ -238,13 +249,13 @@ export class Sim {
     const foe=this.s.f[1-this.s.f.indexOf(f)], after=move==='slash1'&&this.s.now<f.riposteTill, away=(foe.x-f.x)*f.vx+(foe.z-f.z)*f.vz<0;
     if (f.loose&&move==='jumpAttack') f.face=this.aims(f,foe,f.aim)?this.toward(f,foe):f.aim; // its time to turn has passed
     if (after&&away) f.vx=f.vz=0; // sliding back would use up the step
-    if (move==='critical') { f.face=this.toward(f,foe); f.vx=f.vz=0; }
+    const back=move==='critical'&&foe.state!=='stagger'; if (move==='critical') { f.face=this.toward(f,foe); f.vx=f.vz=0; if (back) this.seize(foe); }
     const extra=after?this.riposte(f,foe):move==='critical'?criticalStep(f.w,this.dist()+foe.slide,curve(ARMS[f.w].M.critical.root,ARMS[f.w].M.critical.hit)):0; if (move==='sprintAttack') f.vx=f.vz=0; // its own travel replaces the slide
     f.carry=0; if (move==='dashAttack'||move==='rollAttack') { const k=f.state, v=(curve(PATH[k],f.t)-curve(PATH[k],f.t-STEP))/STEP; this.brake(f,v,f.heading,SPECIAL.carry[k]*(Math.cos(f.heading-f.face)<-1e-6?SPECIAL.carry.away:1)); }
-    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t }); }
+    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t, ...(back&&{ back }) }); }
   brake(f, v, a, time) { f.carry=f.carryFor=time; f.carryV=v; f.carryA=a; }
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
-  set(f, state, extra) { f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
+  set(f, state, extra) { if (!['stagger','hit','dead'].includes(state)) f.backed=false; f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
   advance(f, foe, i, idle) {
     const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still=Math.max(0,f.still-STEP); else f.t+=STEP; f.clipT+=STEP;
     if (f.state==='attack') { let m=M[f.move];
@@ -259,6 +270,7 @@ export class Sim {
     else if (f.state==='hit') { const r=STRUCK.includes(f.from)&&REACT[f.from];
       if (r) { const go=curve(r.ch.root,f.t); this.push(f,f.heading,go-f.rootWas); f.rootWas=go; } // thrown back once the weapon comes out
       if (f.t>=f.hitFor || r&&(f.t>=r.block&&f.block || f.t>=r.act&&(i.forward||i.side))) this.set(f,'free'); }
+    else if (f.state==='stagger' && f.backed) { if (!this.executes(foe)) this.set(f,'free'); } // whoever struck them has left the fight
     else if (f.state==='stagger' && f.t>=RULES.stagger && !this.executes(foe)) { f.posture=0; this.set(f,'free'); }
     else if (f.state==='dash'||f.state==='roll') { const k=f.state, r=curve(PATH[k],f.t); this.push(f,f.heading,r-f.rootWas); f.rootWas=r; f.vx=f.vz=0; if (f.t>=MOBILE[k].total) this.set(f,'free'); }
     else if (f.state==='jump') { if (f.air<0&&f.t>=JUMP.leave&&f.t<JUMP.land-1e-6) f.air=0; if (f.t>=JUMP.total) this.set(f,'free'); }
@@ -277,7 +289,8 @@ export class Sim {
     // fighter, so it keeps its facing until it can block again and then turns.
     const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
     if (f.sprint&&(idle||this.guarding(f)||!free&&f.state!=='jump')) f.sprint=false; // a jump carries the sprint through, anything else ends it
-    if (f.state==='stagger'&&this.executes(foe)) this.turn(f,this.toward(f,foe),RULES.turn*STEP);
+    if (f.backed) { if (f.state==='hit'&&f.t>=BACKSTAB.back) this.turn(f,ang,BACKSTAB.turn*STEP); }
+    else if (f.state==='stagger'&&this.executes(foe)) this.turn(f,this.toward(f,foe),RULES.turn*STEP);
     else if (past) { if (f.t>=MOBILE[f.state].block) this.turn(f,ang,24*STEP); }
     else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,ang):ang,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>this.steers(f))) f.face=ang;
@@ -356,17 +369,17 @@ export class Sim {
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,RULES.posture-1):Infinity); }
     const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
-    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke });
+    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
     if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
     foe.guardLock=-9; foe.vx=foe.vz=0;
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return 'hit'; }
-    if (sure) { const from=IMPACT.critical.hurt[f.w], r=REACT[from]; foe.posture=0; foe.slide=0; foe.heading=f.face+Math.PI; // it ends the stagger. heading is where the other faces, so that the clip's way back is away from the blow
+    if (sure) { const from=IMPACT.critical.hurt[f.w], r=REACT[from]; if (!foe.backed) foe.posture=0; foe.slide=0; foe.heading=f.face+Math.PI; // it ends the stagger. heading is where the other faces, so that the clip's way back is away from the blow
       this.set(foe,'hit',{ hitFor:r.total, hitGuard:r.block, from, rootWas:0, lockUntil:s.now+r.act, queued:-9 }); return 'hit'; }
-    if (foe.state==='stagger') return 'hit';
+    if (foe.state==='stagger') return 'hit'; foe.backed=false;
     if (broke) { this.breaks(1-i); return 'hit'; }
     foe.slide=(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy]; this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
-  breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=false; this.emit('break',i); }
+  breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=f.backed=false; this.emit('break',i); }
   finish() {
     const s=this.s, dead=s.f.map(f => f.state==='dead'); if (!dead[0]&&!dead[1]) return;
     s.winner=dead[0]&&dead[1]?-1:dead[0]?1:0; s.last=s.winner; if (s.winner>=0) s.wins[s.winner]++; // if both fall together the round is played again

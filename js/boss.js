@@ -1,6 +1,6 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { Sim, ARMS, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
+import { Sim, ARMS, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, BACKSTAB, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 
 export const BOSS = {
@@ -82,6 +82,7 @@ export class BossSim extends Sim {
   // ---------- the player's side ----------
   steady(f) { return f.giant?f.state!=='stagger'&&f.state!=='dead':this.god&&f.state!=='stagger'&&f.state!=='dead'||super.steady(f); } // hits don't stop him, nor a player in God mode
   guarding(f) { return !f.giant&&super.guarding(f); }
+  exposed(foe) { return !foe.giant&&super.exposed(foe); } // a boss has no weak back
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc)||front>0&&Math.abs(Math.sin(a))*this.span()<=RULES.aimLine+this.edge; }
   touches(f, foe, m) {
     if (this.dist()>m.reach||f.t>m.end+1e-6) return false; const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), left=x*c-z*s, ahead=x*s+z*c;
@@ -107,11 +108,11 @@ export class BossSim extends Sim {
     foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
     if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(foe.brim,before+cost*RULES.hitCost); }
     if (this.opts.pair) f.dealt+=damage; const broke=foe.posture>=foe.brim&&foe.state!=='stagger'&&foe.health>0;
-    this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, shaft:false, was, steady:false, posture:foe.posture-before, broke });
+    this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, shaft:false, was, steady:false, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
     if (foe.state==='free') foe.wait-=this.spec.nag;
     const spoilt=this.spoilt(foe,was,damage,broke);
     if (foe.health<=0) { foe.slide=0; foe.vx=foe.vz=0; this.set(foe,'dead',{ block:false }); }
-    else if (sure) { foe.posture=0; this.set(foe,'hit',{ hitFor:this.spec.struck, from:'struck' }); }
+    else if (sure) { if (!foe.backed) foe.posture=0; this.set(foe,'hit',{ hitFor:this.spec.struck, from:'struck' }); }
     else if (spoilt) { this.emit('spoilt',1,{ move:foe.move }); this.breaks(1); }
     else if (broke) this.breaks(1);
     return 'hit'; }
@@ -204,6 +205,7 @@ export class BossSim extends Sim {
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
     else if (f.state==='recoil') { if (!this.locked(f)) this.rests(f,-.35); }
+    else if (f.state==='stagger'&&f.backed) { if (this.team.some(p => this.executes(p))) this.turn(f,to,BACKSTAB.whirl*STEP); else this.rests(f,-.4); }
     else if (f.state==='stagger') { if (f.t>=this.spec.kneel&&!this.team.some(p => this.executes(p))) { f.posture=0; this.rests(f,-.4); } }
     else if (f.state==='hit') { if (f.t>=this.spec.struck) this.rests(f,-.4); }
     else if (f.state==='ignite') { if (f.t>=this.spec.ignite) this.rests(f,-.6); }

@@ -29,7 +29,7 @@ const MOST=15, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happ
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
 const PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
-const SUDDEN=['hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
+const SUDDEN=['felled','hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
 const blowOf=id => ARMS[id].blow||ARMS[id].type; // whose reactions a weapon causes
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:c==='hy'?0:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
@@ -148,7 +148,7 @@ export class View {
   // The clip for fighter i, who was just hit: whoever has just landed a blow on them is the nearest one in an attack that has landed, or whose
   // weapon has just stopped flying. '' for a boss and a jump attack, which have reactions of their own.
   struckBy(sim, i) {
-    const s=sim.s, f=s.f[i]; if (STRUCK.includes(f.from)) { const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3); return g?'struck_'+blowOf(g.w):''; } if (!/^hit[LRH]$/.test(f.from)) return ''; let best=9, id='';
+    const s=sim.s, f=s.f[i]; if (STRUCK.includes(f.from)) { const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3); return g?(f.backed?'back_':'struck_')+blowOf(g.w):f.backed?'back_sword':''; } if (!/^hit[LRH]$/.test(f.from)) return ''; let best=9, id='';
     s.f.forEach((g,k) => { if (k===i||g.gone||g.giant) return; const d=Math.hypot(g.x-f.x,g.z-f.z), type=blowOf(g.w);
       if (g.state==='attack'&&g.landed&&g.move!=='throw') { if (d<best) { best=d; id=hurtBy(ARMS[g.w].M[g.move].punch?'bare':type,ARMS[g.w].M[g.move].as||g.move); } }
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
@@ -170,9 +170,11 @@ export class View {
       else if (f.state==='hit') { // a reaction that fits the weapon and the way it was travelling
         if (v.id!==v.hurt?.id||t<v.hurt.t-.05||f.from!==v.hurt.from) v.hurt={ id:this.struckBy(sim,i)||f.from, from:f.from }; v.hurt.t=t; id=v.hurt.id; q=clip(id,id===f.from?t:t*EXTRA[id].total/f.hitFor); }
       else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); const w=v.swing; if (w&&type===w.type) { const pose=u => samplePose(w.clip,u); if (w.span<0) w.span=bounceSpan(w.blow,EXTRA[w.clip]?.left?u => { const p=pose(u); return { ...p, g:p.l, d:p.ld }; }:pose,w.at); q=bounceBack(w.blow,pose,w.at,w.span,t,q); } } // as long as the lock, which depends on the winner's weapon
+      else if (f.state==='stagger'&&f.backed) { q=clip('seized',Math.min(.85,t)); id='seized'; }
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='held') q=this.dangle(clip('stagger',.48),s.f[this.gi]);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
+      else if (f.state==='dead'&&f.backed&&!f.prone) { q=clip('felled',Math.min(1.1,t)); id='felled'; }
       else if (f.state==='dead') { q=clip(f.prone?'slump':'defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
@@ -185,14 +187,14 @@ export class View {
     }
     if (sim.opts.island&&!i&&s.sip>=0) q=sipping(q,s.sip+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
     const end=q; if (thrown&&v.from&&v.blend<v.fade) { const k=ease(v.blend/v.fade), on=c => q[c].map((x,j) => lerp(v.from[c][j],x,k)), p=on('p'), by=c => q[c]&&q[c].map((x,j) => x+p[j]-q.p[j]); q={ ...q, g:by('g'), l:by('l'), p, fr:on('fr'), fl:on('fl') }; }
     else if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(carryOn(v.from,v.speed,v.blend),q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); }
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
     if (v.from&&f.armed&&type==='axe'&&v.blend<.14&&v.from.g&&!q.go&&v.from.d[2]<-.3&&end.d[2]>v.from.d[2]+.6) { const k=ease(v.blend/.14), side=v.from.g[0]<0?-1:1; q={ ...q, d:roundTo(v.from.d,end.d,side,k), e:end.e.map((x,j) => lerp(v.from.e[j],x,k)), g:end.g.map((x,j) => lerp(v.from.g[j],x,k)) }; } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', held:s.f[this.gi]?.t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
+    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:s.f[this.gi]?.t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
   }
   // In the Scoutmaster's hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream.
@@ -331,6 +333,8 @@ export class View {
   above(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,this.floor(f.restX,f.restZ),f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
+  // The middle of the body as it is now, also on one knee.
+  middle(i) { const v=this.F[i], g=this.giant; return this.onScreen(g?.root.visible&&i===this.gi?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
   spot(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.F[i].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
   // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
   ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=this.map==='island'?this.F[i].stand:0; return this.onScreen(p,1.1); }
