@@ -42,7 +42,7 @@ test('a thrown weapon passes a friend and stops at the first enemy',() => {
 
 // Several copies joined through the host by a pretend network with delay, jitter and shuffled delivery.
 function party(opts,{ ping, jitter, seconds, quits={} }) {
-  let now=0, seed=11; const n=opts.sides.length, rnd=() => (seed=(seed*16807)%2147483647)/2147483647, wire=[], w=opts.sides.map((_,i) => i%3), k=w.map((x,i) => keys(900+i*13,{ weapon:x }));
+  let now=0, seed=11; const n=opts.sides.length, rnd=() => (seed=(seed*16807)%2147483647)/2147483647, wire=[], w=opts.sides.map((_,i) => i%3), k=w.map((x,i) => keys(1700+i*13,{ weapon:x }));
   const P=w.map((x,me) => { const s=new BrawlSim(opts); s.begin(w,0); return new Session(s,me,2,pack({ weapon:x }),(m,to) => wire.push({ at:now+ping/2+rnd()*jitter, from:me, to:to??0, m:JSON.stringify(m) }),() => now,n,7); }), out=new Set(), hits=[0];
   for (let f=0;f<seconds*60;f++) { now+=1000/60; for (const q in quits) if (quits[q]===f) { out.add(+q); P[0].leave(+q); }
     for (let i=wire.length-1;i>=0;i--) if (wire[i].at<=now) { const x=wire.splice(i,1)[0]; if (!out.has(x.to)&&!out.has(x.from)) P[x.to].receive(JSON.parse(x.m),x.from); }

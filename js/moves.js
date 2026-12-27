@@ -707,11 +707,11 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.10, c:[4,38,0], g:[-.22,.99,.36], d:[.15,.16,.97], e:[0,-.97,.16], hs },
     { t:UP, c:[-3,24,-2], g:[-.30,1.30,.12], d:[.12,-.22,.97], e:[0,-.97,-.22], hs:.38 },
     { t:DOWN, c:[-5,20,-2], g:[-.31,1.34,.07], d:[.12,-.27,.955], e:[0,-.955,-.27], hs:.38 },
-    { t:.54, c:[8,42,0], g:[-.24,1.22,.42], d:[.10,-.24,.965], e:[0,-.965,-.24] },
+    { t:.54, c:[4,36,0], g:[-.26,1.26,.28], d:[.11,-.25,.96], e:[0,-.96,-.25] },
     { t:hit, c:[18,56,0], g:[-.15,1.03,.64], d:[.07,-.20,.98], e:[0,-.98,-.20], hs },
-    { t:end, c:[22,60,0], g:[-.15,.92,.67], d:[.07,-.10,.99], e:[0,-.99,-.14] },
-    { t:.70, c:[26,58,0], g:[-.27,.74,.66], d:[.15,-.44,.895], e:[0,-.895,-.44] },
-    { t:.76, c:[22,57,0], g:[-.27,.82,.64], d:[.15,-.38,.92], e:[0,-.92,-.38] },
+    { t:end, c:[23,60,0], g:[-.17,.88,.68], d:[.08,-.30,.95], e:[0,-.95,-.30] },
+    { t:.72, c:[26,58,0], g:[-.25,.76,.66], d:[.14,-.43,.89], e:[0,-.89,-.43] },
+    { t:.77, c:[23,57,0], g:[-.27,.80,.64], d:[.15,-.40,.90], e:[0,-.90,-.40] },
     { t:.82, c:[25,57,0], g:[-.27,.76,.64], d:[.15,-.44,.895], e:[0,-.895,-.44] },
     { t:.95, c:[24,56,0], g:[-.27,.77,.62], d:[.15,-.43,.90], e:[0,-.90,-.43], ...free, hs } ]
   : [ { t:.10, c:[4,4,0], g:[.05,1.02,.42], d:[0,.60,.80], e:[0,-.80,.60], hs },
@@ -855,29 +855,34 @@ const bareMoves = () => {
   const feet = root => ({ fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] }), up = { d:[1,-.04,-.12], e:[0,-1,0], hs:.27 };
   const ready = (t, root) => ({ t, root, ...BARE, lw:0, l:[-.127,1.131,.432], ...feet(root) });
   const punch = (name, right) => ({ name, cut:right?'Straight, right hand':'Straight, left hand', hit:.22, end:.29, chain:.42, guard:.50, total:.62, side:right?'parryL':'parryR', ...PUNCH, keys:[ ready(0,0),
-    { t:.12, root:.02, p:[0,-.10,-.05], c:right?[4,-26,0]:[4,34,0], g:right?[.27,1.08,.16]:[.17,1.14,.36], l:right?[-.14,1.16,.40]:[-.28,1.08,.14], lw:0, ...up, fr:[.13,.05,.30], fl:[-.15,0,-.20] },
+    { t:.065, root:.02, p:[0,-.10,-.05], c:right?[4,-20,0]:[4,28,0], g:right?[.27,1.08,.16]:[.17,1.14,.36], l:right?[-.14,1.16,.40]:[-.28,1.08,.14], lw:0, ...up, fr:[.13,.05,.30], fl:[-.15,0,-.20] },
     { t:.22, root:.30, p:[0,-.12,.05], c:right?[10,34,0]:[10,-26,0], g:right?[.03,1.16,.66]:[.22,1.08,.24], l:right?[-.24,1.08,.24]:[-.03,1.16,.66], lw:0, ...up, fr:[.13,0,.52], fl:[-.15,.04,.04] },
     { t:.29, root:.32, p:[0,-.12,.05], c:right?[10,36,0]:[10,-28,0], g:right?[.03,1.16,.67]:[.22,1.08,.24], l:right?[-.24,1.08,.24]:[-.03,1.16,.67], lw:0, ...up, fr:[.13,0,.52], fl:[-.15,.04,.08] },
-    ready(.50,.32), ready(.62,.32) ] });
+    // The fist comes straight back instead of standing out there.
+    { t:.40, root:.32, p:[0,-.11,.03], c:right?[8,16,0]:[8,-10,0], g:right?[.09,1.13,.46]:[.20,1.10,.30], l:right?[-.19,1.10,.34]:[-.08,1.14,.47], lw:0, ...up, fr:[.13,0,.52], fl:[-.15,.03,.10] },
+    ready(.54,.32), ready(.62,.32) ] });
   return { punchR:punch('Punch, right', true), punchL:punch('Punch, left', false) };
 };
 
 // Weight and momentum. Goes over every finished attack clip and redraws only how it moves in time:
 //   1. the blow starts earlier out of the wind-up and speeds up all the way into the hit, chest first, blade last
 //   2. the weapon swings on past the end of the blow and comes back, a little for the sword, a lot for the axe
+//   4. the step is eased: the fighter pushes off earlier, travels with the swing and settles by the end of the blow
+//   5. in a combo the next attack starts with the speed the weapon and body still have, not from a standstill
 //   3. the hips turn ahead of the chest and are carried on after the blow, and nothing stands still until the guard
-// Never changed: every time, root (the travel), the feet, and the pose at hit and at end. So reach, hit times and recovery stay.
+// Never changed: every time, and at hit and at end the travel, the feet and the pose. So reach, hit times and recovery stay.
 // Weapon-moves.js calls addMomentum before it uses the clips for anything else. The result is keys, as in the other files.
 // New channel hy: turn of the hips in degrees on top of the usual 0.45 of the chest's.
 const MOMENTUM = {
   // run: seconds from the furthest wind-up to the hit. turn: most degrees the shaft may turn in 1/60 s.
   // past: degrees beyond the end of the blow, at seconds after it, mostly back by back. sweep: the same for a sweeping spear.
+  // plant: the step is over this much sooner, so that the feet stand when a heavy blade arrives.
   // hips: metres carried [forward, down] after a blow, thrust: the same for thrusts, home: over by this long after the end.
   // lead: the hips are this far ahead of the chest. trail: the tip lags the hands by this at the start. lag: order in the blow.
   // settle: degrees past the guard on the way back.
   sword:{ run:.12, turn:25, past:24, at:.07, back:.22, hips:[.03,.02], thrust:[.05,.01], home:.18, lead:.04, trail:.02, lag:.25, settle:3,
     hold:{ arms:.90, low:.12, lift:.5, down:.20, ahead:35, most:.46, away:.05, upright:8, floor:.10, line:.10, widen:28 } },
-  axe:{ run:.18, turn:20, past:42, at:.12, back:.34, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
+  axe:{ run:.18, turn:20, past:42, at:.12, back:.34, plant:.06, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
     // The hands circle the shoulders on long arms, in front of the chest, and never pass the neck (heavy-weapon-guide.md, rules 2 and 5).
     // arms: how straight, 1 is stretched. low: metres under the shoulders in a level swing, and at the end of a chop. ahead: most degrees
     // the hands run ahead of the chest or trail it. So that the reach stays, the body stays back in the blow: away metres, upright degrees.
@@ -898,13 +903,22 @@ const addMomentum = (type, clips, { curve, prepare }) => {
   const glide = (x, L, v0, v1) => { const x2=x*x, x3=x2*x; return (3*x2-2*x3)*L+(x3-2*x2+x)*v0+(x3-x2)*v1; };
   const tipOf = q => type==='bare' ? [q.g[0]+q.l[0],q.g[1]+q.l[1],q.g[2]+q.l[2]] : q.g.map((v,i) => v+unit(q.d)[i]*TIP);
 
-  const redraw = (m, before, meet) => {
+  const redraw = (m, before, meet, flow) => {
     prepare(m);
     const { hit, end, total } = m, stuck = !!(m.critical||m.jump), H = W.hold;
     // How the hands go: round the body, over the shoulder, or straight ahead.
     const line = !!H && (type==='spear' ? m!==clips.slash3 : at(m.ch.lw,hit)<.5), level = !!H && !line && !stuck && (type==='spear' || (m!==clips.slash3 && m!==clips.thrust));
+    // The step: hips, feet and travel run through their own keys on another clock, so that a planted foot stays planted. The push
+    // starts earlier, and the body still moves a little at the hit and comes to rest by the end of the blow.
+    const first = m===clips.slash1||m===clips.thrust ? .15 : 0, walk = t => at(m.ch.root,t), H0 = m.ahead ?? hit;
+    const stepOf = () => { if (![clips.slash1,clips.slash2,clips.slash3,clips.thrust,clips.punchR,clips.punchL].includes(m)) return t => t;
+      const R=walk(H0), E0=walk(end)-R, D0=end-H0; let r0=R; for (let t=0; t<H0; t+=.005) r0=Math.min(r0,walk(t)); const far=R-r0; if (far<.05) return t => t;
+      let a=H0; while (a>0 && walk(a)>r0+.03*far) a-=.0025; const span=Math.max(H0-a,Math.min(.34,.18+.2*far)+(W.plant||0)), b=Math.max(first+.01,H0-span), T=H0-b, ra=walk(a);
+      const v=(W.plant ? .4 : 1)*Math.min(E0>0 ? 2.5*E0/D0 : 0,1.5*(R-ra)/T), find=(lo, hi, z) => { for (let i=0; i<24; i++) { const x=(lo+hi)/2; if (walk(x)<z) lo=x; else hi=x; } return (lo+hi)/2; };
+      return t => t<=first||t>=end ? t : t<b ? first+(t-first)*(a-first)/(b-first) : t<H0 ? find(a,H0,ra+glide((t-b)/T,R-ra,0,v*T)) : E0<.005||t===H0 ? t : find(H0,end,R+glide((t-H0)/D0,E0,v*D0,0)); };
+    const legs = stepOf(), LOWER = ['root','p','fr','fl'];
     const wider = (q, t) => { if (!level||!H.widen||t>=hit) return q; for (const c of ['d','e']) { const v=c==='d'?q.d:q.e; if (c==='d') q.far=Math.atan2(v[0],v[2])/D2R; q[c]=spin(v,[0,1,0],Math.sign(q.far)*H.widen*ease((Math.abs(q.far)-60)/60)*(1-ease((t-hit+.04)/.04))); } delete q.far; return q; };
-    const old = t => { const q={}; for (const c in m.ch) q[c]=at(m.ch[c],t); return wider(q,t); }, blade = (c, t) => old(t)[c];
+    const old = t => { const q={}; const low=legs(t); for (const c in m.ch) q[c]=at(m.ch[c],LOWER.includes(c) ? low : t); return wider(q,t); }, blade = (c, t) => old(t)[c];
     const N = 1/480, n = Math.round(total/N);
     // How far the weapon has come along its own path, so that its speed can be chosen freely.
     const way = [0]; let last = tipOf(old(0)), yaw = old(0).c[1];
@@ -916,22 +930,22 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     let iE = top; while (iE>1 && fast(iE)>.15*fast(top)) iE--;
     const E = iE*N, L = wayAt(hit)-wayAt(E), L2 = wayAt(end)-wayAt(hit), D = end-hit;
     // The blow lasts run seconds up to the hit. Only the first attack and the charged one keep their first 0.15 s, which they share.
-    const keep = m===clips.slash1||m===clips.thrust ? .15 : 0, knots = [hit,...(m.ahead ? [m.ahead] : []),end], far = knots.slice(1).map((t,i) => wayAt(t)-wayAt(knots[i])), long = knots.slice(1).map((t,i) => t-knots[i]);
-    const make = (run, push) => { const from=hit-run, L0=wayAt(E)-wayAt(keep), D0=from-keep, v0=clamp((wayAt(keep+.01)-wayAt(Math.max(0,keep-.01)))/(.01+Math.min(.01,keep)),0,3*L0/D0);
+    const keep = first, quick = m===clips.dashAttack||m===clips.rollAttack, RUN = quick ? Math.max(W.run,hit*.62) : W.run, s0 = quick ? wayAt(E)*.45 : wayAt(first), knots = [hit,...(m.ahead ? [m.ahead] : []),end], far = knots.slice(1).map((t,i) => wayAt(t)-wayAt(knots[i])), long = knots.slice(1).map((t,i) => t-knots[i]);
+    const make = (run, push) => { const from=hit-run, L0=wayAt(E)-s0, D0=from-keep, v0=quick ? L0/D0 : clamp((wayAt(keep+.01)-wayAt(Math.max(0,keep-.01)))/(.01+Math.min(.01,keep)),0,3*L0/D0);
       const mean=far.map((l,i) => l/long[i]), v=[Math.min(push*L/run,3*mean[0])];
       if (far.length>1) v.push(Math.min(2*mean[0]*mean[1]/(mean[0]+mean[1])*1.2,3*Math.min(...mean)));
       const a=mean[mean.length-1]; v.push(clamp(2*a-v[v.length-1],.3*Math.min(v[v.length-1],a),Math.max(.6*a,.6*v[v.length-1])));
       // late: -1 the chest, 0 the hands, 1 the blade
       return { from, run, time:(t, late) => {
-        if (t<=keep||t>=end) return t;
-        if (t<from) return timeAt(wayAt(keep)+glide((t-keep)/D0, L0, v0*D0, 0));
+        if (t>=end||t<=keep&&!quick) return t;
+        if (t<from) return timeAt(s0+glide((t-keep)/D0, L0, v0*D0, 0));
         if (t<hit) { let x=(t-from)/run; x=clamp(x-late*W.lag*x*(1-x)*(1-x)); return timeAt(wayAt(E)+glide(x, L, 0, v[0]*run)); }
         const i=t<knots[1]?0:1; return timeAt(wayAt(knots[i])+glide((t-knots[i])/long[i], far[i], v[i]*long[i], v[i+1]*long[i])); } }; };
     const sharpest = (p, a, b) => { let w=0; for (let t=a; t<b; t+=1/120) w=Math.max(w,2*angle(blade('d',p.time(t,1)),blade('d',p.time(Math.min(b,t+1/120),1)))); return w; };
     // The longest run-up up to the wanted one that turns the shaft neither too fast in the blow nor in the wind-up before it.
     let plan, best = 1e9;
-    for (let run=Math.min(hit-E,W.run); run<=Math.min(W.run+.08,hit-keep-.06); run+=.01) for (const push of [2.4,2,1.7,1.5]) { const p=make(run,push);
-      const cost=Math.max(0,sharpest(p,p.from,end)-W.turn)+Math.max(0,sharpest(p,keep,p.from)-W.turn*.8)+20*Math.abs(run-W.run)+Math.abs(push-2); if (cost<best-1e-9) { best=cost; plan=p; } }
+    for (let run=Math.min(hit-E,RUN); run<=Math.min(RUN+.08,hit-keep-.06); run+=.01) for (const push of [2.4,2,1.7,1.5]) { const p=make(run,push);
+      const cost=Math.max(0,sharpest(p,p.from,end)-W.turn)+Math.max(0,sharpest(p,keep,p.from)-W.turn*.8)+20*Math.abs(run-RUN)+Math.abs(push-2); if (cost<best-1e-9) { best=cost; plan=p; } }
     plan ??= make(Math.max(.05,hit-E),2);
 
     // The way back to the guard starts at the last key that still holds the end of the blow.
@@ -953,7 +967,7 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     const gd = unit(at(m.ch.d,total)), rd = unit(at(m.ch.d,rest)), homeAxis = unit(cross(rd,gd)), settle = angle(rd,gd)>15 && !stuck ? W.settle : 0;
     const [ahead, low] = m.critical||m.jump ? [0,0] : m===clips.dashAttack ? W.hips.map(v => v*.4) : swung ? W.hips : W.thrust, peak = Math.min(.05,W.home/3);
     const carried = t => t<=hit ? 0 : t<end+peak ? ease((t-hit)/(end+peak-hit)) : 1-ease((t-end-peak)/(W.home-peak));
-    const arms = (t, late) => plan.time(t,late), hang = t => W.trail*Math.min(1,t/.06)*(1-ease((t-.15)/Math.max(.03,plan.from-.15)));
+    const arms = (t, late) => plan.time(t,late), hang = t => W.trail*Math.min(1,plan.from/.2)**2*Math.min(1,t/.06)*(1-ease((t-Math.min(.15,plan.from*.5))/Math.max(.03,plan.from-Math.min(.15,plan.from*.5))));
     const pose = t => { const q=old(t), pick=(c, when) => { if (m.ch[c]) q[c]=at(m.ch[c],when); };
       const hands=back(arms(t,0),.05,.04), edge=back(arms(t<plan.from ? Math.max(0,t-hang(t)) : t,1),.06,.04), chest=back(arms(t,-1),.02,.02);
       pick('c',chest); for (const c of ['g','l','lw','hs']) pick(c,hands); q.d=blade('d',edge);
@@ -992,8 +1006,9 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     // The clip starts in the pose the one before it chains from, and flows out of it.
     const mend = (q, d, k) => { for (const c in d) q[c]=Array.isArray(q[c]) ? q[c].map((v,i) => v+d[c][i]*k) : q[c]+d[c]*k; };
     const gap = (a, b) => { const o={}; for (const c of ['p','c','g','d','e','l','lw','hs','hy']) if (c in a && c in b) o[c]=Array.isArray(a[c]) ? a[c].map((v,i) => v-b[c][i]) : a[c]-b[c]; return o; };
-    const dStart = before && gap(before, all(0)), dMeet = meet && gap(meet, all(m.chain));
-    const final = t => { const q=all(t); if (dStart) mend(q,dStart,1-ease(t/.14)); if (dMeet) mend(q,dMeet,t<m.chain ? ease((t-end)/(m.chain-end)) : 1-ease((t-m.chain)/.2)); return q; };
+    const dStart = before && gap(before, all(0)), slower = (a, b, k) => { for (const c in a) a[c]=Array.isArray(a[c]) ? a[c].map((v,i) => (v-b[c][i])*k) : (a[c]-b[c])*k; return a; };
+    const vStart = before && slower(gap(flow[0],flow[1]),gap(all(.01),all(0)),100), dMeet = meet && gap(meet, all(m.chain));
+    const final = t => { const q=all(t); if (dStart) { mend(q,dStart,1-ease(t/.16)); if (t<.16) mend(q,vStart,t*(1-t/.16)**2); } if (dMeet) mend(q,dMeet,t<m.chain ? ease((t-end)/(m.chain-end)) : 1-ease((t-m.chain)/.2)); return q; };
     const exact = [...new Set([0,hit,end,m.chain,m.guard,total,...m.keys.map(k => k.t)])].filter(t => t!=null), times = [...exact];
     for (let i=0; i<=total*120; i++) { const t=+(i/120).toFixed(5), quick=t>plan.from && t<end+W.at+.02; if ((quick||i%2===0) && !exact.some(x => Math.abs(x-t)<.003)) times.push(t); }
     const round = v => Array.isArray(v) ? v.map(round) : +v.toFixed(5);
@@ -1008,11 +1023,95 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     m.momentum = { from:+plan.from.toFixed(3), past }; prepare(m);
   };
   const joins = m => m && m.keys.find(k => k.t===m.chain);
+  // The last two hundredths of a second before the chain: how fast everything still moves there.
+  const flows = m => m && [0,.01].map(x => { const q={}; for (const c in m.ch) q[c]=at(m.ch[c],m.chain-x); return q; });
   const { slash1, slash2, slash3, punchR, punchL, rollAttack, ...others } = clips;
-  if (slash1) { redraw(slash1); redraw(slash2, joins(slash1)); redraw(slash3, joins(slash2)); if (rollAttack) redraw(rollAttack, null, joins(slash2)); }
+  if (slash1) { redraw(slash1); redraw(slash2, joins(slash1), null, flows(slash1)); redraw(slash3, joins(slash2), null, flows(slash2)); if (rollAttack) redraw(rollAttack, null, joins(slash2)); }
   if (punchR) { redraw(punchR); redraw(punchL); }
   for (const id in others) redraw(others[id]);
 };
+
+// What a blow does to the other one: reactions that fit the weapon and the way it was travelling, arms that give at a parry and push
+// back, and a parried weapon that is thrown back along its own way. Lengths, pushes and locks are the rules' own. Load before weapon-moves.js.
+const HURT = {
+  // Which way each attack drives whoever it hits: R and L to their own right or left, D down, B straight back, DR and UL in between.
+  // Measured from the weapon's travel at the hit. A jump attack keeps hitS, a critical strike struck or struckDown.
+  way:{ sword:{ slash1:'DR', slash2:'L', slash3:'D', thrust:'B', charge2:'B', charge3:'B', sprintAttack:'R', dashAttack:'B', rollAttack:'UL', throw:'B' },
+    axe:{ slash1:'R', slash2:'L', slash3:'D', thrust:'D', charge2:'D', charge3:'D', sprintAttack:'R', dashAttack:'L', rollAttack:'L', throw:'B' },
+    spear:{ slash1:'B', slash2:'B', slash3:'L', thrust:'B', charge2:'B', charge3:'B', sprintAttack:'B', dashAttack:'B', rollAttack:'B', throw:'B' },
+    bare:{ punchR:'B', punchL:'B' } },
+  heavy:['slash3','thrust','charge2','charge3','sprintAttack'],
+  // Right, up and back.
+  force:{ R:[1,-.1,.1], L:[-1,-.1,.1], D:[0,-1,.3], B:[0,0,1], DR:[.7,-.6,.1], UL:[-.85,.5,.1] },
+  // peak: seconds to the furthest point, keep: which part of the time the body stays there, .4 if not given. turn, tilt: degrees for a blow from the side. fold, sink: degrees and metres for one from above, and
+  // always: the same for any blow. back: degrees and metres for a straight one. aside: metres. sag: degrees the weapon drops. step: metres of the staggering step.
+  sword:{ peak:.045, turn:26, tilt:13, fold:26, sink:.09, always:[4,.02], back:[12,.08], aside:.05, sag:6, step:0, lift:.04, push:[.20,.30] },
+  spear:{ peak:.05, turn:26, tilt:10, fold:20, sink:.06, always:[0,.02], back:[-15,.11], aside:.05, sag:4, step:.04, lift:.02, push:[.20,.30] },
+  axe:{ peak:.075, keep:.55, turn:36, tilt:17, fold:16, sink:.10, always:[20,.09], back:[10,.12], aside:.10, sag:16, step:.15, lift:.08, push:[.30,.40] },
+  bare:{ peak:.04, turn:12, tilt:6, fold:8, sink:.02, always:[0,.01], back:[-9,.05], aside:.02, sag:0, step:0, lift:.02, push:[.20,.20] },
+  length:[.30,.45], punch:.20, slide:1.6, strong:1.25,
+  // A parry: how far the defender's hands give, and how far they push out after it, metres; the lean in degrees.
+  give:{ back:.07, out:.05, lean:6 },
+  // The parried weapon goes back along its own way for time seconds, fast at first: up to turn degrees of the shaft or pull metres of the hands, and
+  // at most span seconds of the attack. Then the usual recoil takes over, from hand[0] to hand[1]. lean: degrees the body is thrown back.
+  bounce:{ time:.26, turn:{ sword:85, axe:65, spear:80, bare:0 }, pull:.34, span:.20, hand:[.12,.36], lean:12 },
+};
+// The clip for someone hit by this attack. by: the weapon type of whoever strikes, or bare.
+const hurtBy = (by, move) => { const w = HURT.way[by]?.[move]; return w ? 'hurt_'+by+'_'+w+(HURT.heavy.includes(move)?'h':'') : null; };
+const hurtTools = (() => {
+  const D = Math.PI/180, HIP = .70, ease = x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
+  const turned = (c, v) => { const a=c[0]*D, b=c[1]*D, k=c[2]*D, x=-v[0]*Math.cos(k)-v[1]*Math.sin(k), y=v[1]*Math.cos(k)-v[0]*Math.sin(k), u=y*Math.cos(a)-v[2]*Math.sin(a), z=y*Math.sin(a)+v[2]*Math.cos(a); return [-(x*Math.cos(b)+z*Math.sin(b)),u,z*Math.cos(b)-x*Math.sin(b)]; };
+  const back = (c, v) => [[1,0,0],[0,1,0],[0,0,1]].map(e => turned(c,e).reduce((a,x,i) => a+x*v[i],0));
+  // Turns the chest by dc degrees and moves the hips by dp. Arms and weapon come along as one piece, so nothing gets longer or shorter.
+  // arms: another turn for them, for when they come after the chest.
+  const lean = (q, dc, dp=[0,0,0], arms=dc) => { const c=q.c.map((v,i) => v+dc[i]), ca=q.c.map((v,i) => v+arms[i]), on=(v, at) => { const o=back(q.c,v.map((x,i) => x-at[i])); return turned(ca,o).map((x,i) => x+at[i]); };
+    const hip=[q.p[0],q.p[1]+HIP,q.p[2]], o={ ...q, c, p:q.p.map((v,i) => v+dp[i]) }; for (const k of ['g','l']) if (q[k]) o[k]=on(q[k],hip).map((v,i) => v+dp[i]); for (const k of ['d','e']) if (q[k]) o[k]=on(q[k],[0,0,0]); return o; };
+  return { ease, lean };
+})();
+// guard: the pose of whoever is hit. tip: how far their weapon reaches from the right hand, so that it stays out of the floor. Gives the clips' keys for all attacks.
+const hurtMoves = (guard, tip=0) => {
+  const { ease, lean } = hurtTools, out = {}, base = { hs:.18, lw:1, l:[-.1,1.1,.42], ...guard };
+  for (const by in HURT.way) for (const move in HURT.way[by]) { const id = hurtBy(by,move); if (out[id]) continue;
+    const W = HURT[by], heavy = id.endsWith('h'), [x,y,z] = HURT.force[HURT.way[by][move]], total = by==='bare' ? HURT.punch : HURT.length[+heavy], push = W.push[+heavy], a = heavy ? HURT.strong : 1, peak = W.peak*(heavy ? 1.3 : 1);
+    const down = Math.max(0,-y), up = Math.max(0,y), side = Math.abs(x)>.3 ? Math.sign(x) : 0;
+    // How far into the reaction: it is there at the touch, so that the pause of the blow already shows it, and it swings a little past the guard on the way back.
+    const stay = W.keep||.4, at = t => t<=0 ? .35 : t<peak ? .35+.65*Math.sin(t/peak*Math.PI/2) : t<total*stay ? 1-.12*ease((t-peak)/(total*stay-peak)) : t<total*.8 ? .88-.94*ease((t-total*stay)/(total*(.8-stay))) : -.06*(1-ease((t-total*.8)/(total*.2)));
+    const turn = k => [(W.always[0]+W.fold*down-10*up+W.back[0]*z)*a*k, -W.turn*x*a*k, -W.tilt*x*a*k];
+    // The feet stay where they are until it is their turn to step. The first one, on the side the blow drives to, goes furthest.
+    const n = heavy ? 1.35 : 1, step = (t, t0, t1) => ease((t-t0*n)/((t1-t0)*n)), hop = (t, t0, t1) => { const u=(t-t0*n)/((t1-t0)*n); return u>0&&u<1 ? Math.sin(u*Math.PI)*W.lift : 0; };
+    const late = by==='bare' ? .66 : 1, feet = t => { const wide = W.step*(1-ease((t-total*.62)/(total*.38))), one = step(t,.03*late,.14*late), two = step(t,.09*late,.25*late);
+      const first = home => [home[0]+side*wide*one, hop(t,.03*late,.14*late)+(W.step ? .4*W.lift*Math.sin(Math.PI*Math.min(1,Math.max(0,(t-total*.62)/(total*.38)))) : 0), home[2]-push*one-(side ? .3 : 1)*wide*one], second = home => [home[0], hop(t,.09*late,.25*late)*.7, home[2]-push*two];
+      return side>0 ? { fr:first([.13,0,.20]), fl:second([-.15,0,-.20]) } : { fr:second([.13,0,.20]), fl:first([-.15,0,-.20]) }; };
+    const times = []; for (let t=0; t<total-.008; t+=1/60) times.push(+t.toFixed(4)); times.push(total);
+    const r = v => Array.isArray(v) ? v.map(r) : typeof v==='number' ? +v.toFixed(4) : v;
+    out[id] = { name:'Hit by '+({ sword:'a sword', axe:'an axe', spear:'a spear', bare:'a fist' })[by]+', driven '+({ R:'right', L:'left', D:'down', B:'back', DR:'down to the right', UL:'up to the left' })[HURT.way[by][move]], total, act:heavy ? .30 : .20, keys:times.map(t => {
+      const k = at(t), h = at(t-.018), sag = W.sag*a*Math.max(0,h), roomy = Math.min(1,.4+.6*ease(t/peak));
+      const q = lean({ p:[0,0,0], ...base }, turn(k), [W.aside*x*a*k, -(W.always[1]+W.sink*down)*a*Math.max(0,k)+.02*up*k, -W.back[1]*(.35+.65*z)*a*k*roomy], turn(h));
+      if (sag) { const s=lean({ ...q, c:[0,q.c[1],0] },[0,0,0],[0,0,0],[sag,0,0]); q.d=s.d; q.e=s.e; }
+      const need=tip ? (.12-q.g[1])/tip : -9, low=need-q.d[1]; if (low>-.15) { const n=Math.min(.95,q.d[1]+(low>.15 ? low : (low+.15)**2/.6)), w=Math.sqrt((1-n*n)/Math.max(1e-6,1-q.d[1]**2)); q.d=[q.d[0]*w,n,q.d[2]*w]; }
+      const legs=feet(t), root=-Math.min(push,HURT.slide*t); // a foot that has not stepped yet is dragged along once the leg is stretched
+      for (const [c,hip] of [['fr',.10],['fl',-.10]]) { const F=legs[c], dx=F[0]-q.p[0]-hip, dz=F[2]-root-q.p[2], v=.57+q.p[1]-F[1], far=Math.sqrt(Math.max(.01,.555**2-v*v)), d=Math.hypot(dx,dz); if (d>far) legs[c]=[F[0]-dx*(1-far/d),F[1],F[2]-dz*(1-far/d)]; }
+      return r({ t, root, ...q, look:-.5*turn(k)[0]*(t<peak ? 1-t/peak : 0), ...legs }); }) }; }
+  return out;
+};
+// The defender's arms give under the blow, then push the weapon away. sample: the clip as it was drawn.
+const giveWay = (clip, sample) => { const { ease, lean } = hurtTools, G = HURT.give, A = [[0,0],[.03,-1],[.055,-.85],[.10,.55],[.13,1],[.17,.7],[.25,.1],[.34,0]];
+  const times = [...new Set([...A.map(a => a[0]),...clip.keys.map(k => k.t)])].filter(t => t<=clip.total+1e-6).sort((a,b) => a-b);
+  const amount = t => { let i=0; while (i<A.length-2&&A[i+1][0]<t) i++; const u=ease((t-A[i][0])/(A[i+1][0]-A[i][0])); return A[i][1]+(A[i+1][1]-A[i][1])*u; };
+  return { ...clip, keys:times.map(t => { const q=sample(t), k=amount(t), z=k<0 ? k*G.back : k*G.out, o=lean(q,[k*G.lean*.8,0,0],[0,k<0 ? k*.02 : 0,z*.5]); for (const c of ['g','l']) if (o[c]) o[c]=[o[c][0],o[c][1],o[c][2]+z*.5]; return { t, ...o }; }) }; };
+// How far back in time the parried weapon goes. pose: the attack at a time, at: when it was stopped.
+const bounceSpan = (by, pose, at) => { const B = HURT.bounce, q0 = pose(at), unit = a => { const l=Math.hypot(...a)||1; return a.map(v => v/l); }, d0 = unit(q0.d); let s = 0;
+  while (s<Math.min(B.span,at)) { const q=pose(at-s), d=unit(q.d); if (Math.acos(Math.min(1,Math.max(-1,d[0]*d0[0]+d[1]*d0[1]+d[2]*d0[2])))*180/Math.PI>=B.turn[by] || Math.hypot(...q.g.map((v,i) => v-q0.g[i]))>=B.pull) break; s+=.005; }
+  return s; };
+// The recoil y seconds after the parry's pause. b: the pose of the recoil clip then. Legs, hips and travel are the clip's from the start.
+const bounceBack = (by, pose, at, span, y, b) => { const B = HURT.bounce, { ease, lean } = hurtTools, k = ease((y-B.hand[0])/(B.hand[1]-B.hand[0])); if (k>=1) return b;
+  let q = pose(at-span*(1-(1-Math.min(1,y/B.time))**2.4)); const o = { ...b }, dp = b.p.map((v,i) => v-q.p[i]);
+  q = lean({ ...q, l:q.l||b.l },[-B.lean*ease(y/.07),0,0],dp); const flat = (u, v, w) => Array.isArray(v) ? v.map((x,i) => u[i]+(x-u[i])*w) : u+(v-u)*w;
+  for (const c of ['c','g','d','e','l']) o[c] = flat(q[c],b[c],k); o.lw = flat(q.lw??1,b.lw??1,k); o.hs = flat(q.hs??.18,b.hs??.18,k); o.hy = (q.hy||0)*(1-k); return o; };
+// The pose a clip was left in, carried on: everything keeps the speed it had and slows down, so that no move starts from a standstill.
+// q: the last pose shown, before: the one dt seconds earlier, t: seconds since then.
+const carryOn = (q, speed, t) => { const o = { ...q }, u = .05*(1-Math.exp(-t/.05)); for (const c in speed) o[c] = Array.isArray(q[c]) ? q[c].map((v,i) => v+speed[c][i]*u) : q[c]+speed[c]*u; return o; };
+const speedOf = (q, before, dt) => { const o = {}, most = { p:3, g:9, l:9, d:25, e:25, c:900, hy:400 }; for (const c in most) if (c in q && c in before) { const cap=v => Math.max(-most[c],Math.min(most[c],v)); o[c] = Array.isArray(q[c]) ? q[c].map((v,i) => cap((v-before[c][i])/dt)) : cap((q[c]-before[c])/dt); } return o; };
 
 // Moves for the axe and spear, in the same format as moves.js. Load moves.js first.
 // Sizes and meshes come from weapons/weapons.json. Each set is drawn for the first weapon named under fits. A second
@@ -1023,6 +1122,7 @@ const sets = [AXE, SPEAR];
 const special = { SPECIAL, specialMoves };
 const toss = { BARE, throwMoves, bareMoves };
 const momentum = addMomentum;
+const hurt = { hurtMoves, giveWay };
 const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve }) => {
 // Tools for the weapon files. Every attack leaves the guard the same way for its first 0.15 s, so a tap and a hold look alike.
 const free = { lw:1, l:[-.1,1.1,.42] };
@@ -1065,7 +1165,7 @@ const chargeIn = (type, attacks) => { for (const id of ['charge2','charge3']) {
   const tracks = {}; prepare(early); for (const c in early.ch) tracks[c] = t => Array.isArray(early.ch[c][0][0]) ? early.ch[c].map(k => curve(k,t)) : curve(early.ch[c],t);
   const start = Array.from({ length:19 }, (_,i) => { const t = +(i*HOLD_AT/18).toFixed(4), k = { t }; for (const c in tracks) k[c] = tracks[c](t); return k; });
   const { keys, ch, ...facts } = late;
-  attacks[id] = { ...facts, name:late.name+(id==='charge2' ? ', second' : ', third'), next:null, keys:[...start, ...by, ...keys.filter(k => k.t>=join-1e-6)] };
+  attacks[id] = { ...facts, name:late.name+(id==='charge2' ? ', second' : ', third'), next:null, keys:[...start, ...[...by, ...keys.filter(k => k.t>=join-1e-6)].map(k => { const far=Math.max(0,start[18].root-(k.root??0)), on=v => v&&[v[0],v[1],v[2]+far]; return k.root==null||!far ? k : { ...k, root:k.root+far, ...(k.fr&&{ fr:on(k.fr) }), ...(k.fl&&{ fl:on(k.fl) }) }; })] }; // the step already taken is not taken back
 } };
 ['axe','spear'].forEach((type,i) => { WEAPONS[type] = sets[i]({ ready, from, free, attack, L:'parryL', R:'parryR' }); });
 // Everything else is the sword's clip with this weapon's guard and block put in, plus the weapon's own patch keys.
@@ -1081,11 +1181,14 @@ const refit = (clip, type, id) => {
   keys.sort((a,b) => a.t-b.t);
   return { ...clip, keys };
 };
+// A parry's arms give and push back, on every weapon.
+const yields = clips => { for (const id of ['parryL','parryR']) { const c=clips[id]; prepare(c); clips[id]=hurt.giveWay(c, t => { const o={}; for (const k in c.ch) o[k]=Array.isArray(c.ch[k][0][0]) ? c.ch[k].map(a => curve(a,t)) : curve(c.ch[k],t); return o; }); prepare(clips[id]); } };
 for (const type in WEAPONS) {
   const w = WEAPONS[type];
   Object.values(w.attacks).forEach((m,i) => { m.next = i<2 ? type+'_slash'+(i+2) : null; });
   const clips = {};
   for (const set of [DEFENCE, REACT, FINISH]) for (const id in set) clips[id] = refit(set[id], type, id);
+  yields(clips); Object.assign(clips, hurt.hurtMoves(w.guard, type==='axe' ? 1.1 : 1.55));
   Object.assign(clips, mobility(w.guard, w.tuck)); // dash, roll and jump
   // Attacks out of a sprint, dash, roll and jump. The roll attack ends in the pose the second attack chains from.
   const chainOf = m => m.keys.find(k => k.t===m.chain);
@@ -1104,12 +1207,13 @@ for (const type in WEAPONS) {
   w.sprintPose = (phase, vr, vf) => Object.assign(sprintPose(phase, vr, vf), w.runCarry, { hs:w.guard.hs });
 }
 // The sword's own, without a prefix.
+yields(DEFENCE);
 const own = special.specialMoves('sword', { guard:G, jump:MOBILITY.jump, chainPose:MOVES.slash2.keys.find(k => k.t===MOVES.slash2.chain), L:'parryL', R:'parryR' });
 own.rollAttack.next = 'slash3';
 momentum('sword', { ...MOVES, ...own }, { curve, prepare });
 chargeIn('sword', MOVES);
 prepare(MOVES.charge2); prepare(MOVES.charge3);
-Object.assign(own, toss.throwMoves('sword', { G, guard:G, hold:HOLD }));
+Object.assign(own, toss.throwMoves('sword', { G, guard:G, hold:HOLD }), hurt.hurtMoves(G, 1.08));
 for (const id in own) { prepare(own[id]); EXTRA[id] = own[id]; }
 // Without a weapon: the sword's reactions, dash, roll and jump with the fists up, and two punches. No block or parry.
 const fists = toss.BARE, tuckedFists = { g:[.15,.30,.34], d:[1,0,0], e:[0,-1,0], hs:.30 };
@@ -1117,7 +1221,7 @@ WEAPONS.bare = { name:'Unarmed', fits:[], guard:fists, hold:fists, tuck:tuckedFi
   patch:{ recoilL:{ .09:{ lw:0, l:[-.46,1.10,.16] }, .20:{ lw:0, l:[-.50,1.02,.10] }, .34:{ lw:0, l:[-.46,.95,.18] }, .52:{ lw:0, l:[-.36,.92,.32] }, .67:{ lw:0, l:[-.20,1.05,.40] } } } };
 const bare = { ...WEAPONS.bare.attacks };
 for (const set of [REACT, FINISH]) for (const id in set) bare[id] = refit(set[id], 'bare', id);
-Object.assign(bare, mobility(fists, tuckedFists));
+Object.assign(bare, mobility(fists, tuckedFists), hurt.hurtMoves({ lw:0, l:[-.127,1.131,.432], ...fists }));
 bare.punchR.next = 'bare_punchL'; bare.punchL.next = 'bare_punchR';
 momentum('bare', WEAPONS.bare.attacks, { curve, prepare });
 for (const id in bare) { prepare(bare[id]); EXTRA['bare_'+id] = bare[id]; }
@@ -1132,4 +1236,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, WEAPONS as MOVE_SETS };

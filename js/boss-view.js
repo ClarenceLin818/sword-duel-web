@@ -19,10 +19,14 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 // flows: when one move follows another, the first goes on while it fades, instead of standing still. extras: classes for what else he brings,
 // made with (scene, view) and with draw(f, at, t, dt) every frame, hide(), and if they want it happened(event), which gets every event of the fight.
 const LOOK={
-  sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], chest:2.7 },
+  sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], flows:true, chest:2.7 },
   hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, extras:() => [Light] },
   greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks] } };
 
+// How hard he shudders: a light hit, more for every point of damage, and the most.
+const SHUDDER={ least:.55, damage:.022, most:1.5 };
+// Out within 0.04 s, then back and forth, less and less.
+const swing=t => t<=0||t>.6?0:t<.04?Math.sin(t/.04*Math.PI/2):Math.exp(-(t-.04)/.14)*Math.cos((t-.04)*2*Math.PI/.19);
 export class Giant {
   // view lends its toon paint, outline and scene
   constructor(view, arms) {
@@ -36,7 +40,7 @@ export class Giant {
       p.c.forEach((c,i) => { if (L.fury[c]) { const mad=new T.Color(L.fury[c]); this.paints.push({ at:m.children[0].geometry.attributes.color, i:i*3, calm:cols[i], mad, mid:L.between?new T.Color(L.between):cols[i].clone().lerp(mad,.5) }); } });
       if (p.group==='body') for (const h of this.halo) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
       b.add(m); (this.groups[p.group]??=[]).push(m); }
-    this.trails=L.hands.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(12*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff1d6', transparent:true, opacity:.6, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; this.root.add(m); return m; });
+    this.blows=[]; this.fresh=[]; this.trails=L.hands.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(12*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff1d6', transparent:true, opacity:.6, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; this.root.add(m); return m; });
     this.extras=(L.extras?.()||[]).map(X => new X(view.S,view));
   }
   pose(sim, f, dt, extra) {
@@ -52,9 +56,20 @@ export class Giant {
     if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
     this.blend+=dt; let was=this.from; if (was&&this.on&&this.blend<this.fade) { const o=this.on, spin=was.spin; was=bossPose(o.clip,Math.min(o.clip.total,o.t+this.blend),o.far); was.spin=spin; }
     if (was&&this.blend<this.fade) q=mixPose(was,q,ease(this.blend/this.fade)); this.now=q;
-    // a hit that doesn't stop him still jolts him a little
-    if (f.flash<.25&&f.state!=='hit') { const k=1-f.flash/.25; q={ ...q, c:[q.c[0]-5*k,q.c[1]+4*k*Math.sin(f.flash*60),q.c[2]], look:q.look-6*k }; }
-    return q; }
+    return this.shaken(sim,f,q); }
+  // A hit that doesn't stop him makes him shudder: the part that was struck gives way from the blow, the rest of him follows a little later, and it dies out within half a second. Only what is drawn:
+  // his feet stay planted, and his weapon and the times of his attack stay as they are.
+  shaken(sim, f, q) {
+    const now=this.view.time, B=this.blows;
+    for (const e of this.fresh.splice(0)) { const p=sim.s.f[e.who??0]||sim.s.f[0], x=f.x-p.x, z=f.z-p.z, d=Math.hypot(x,z)||1; if (f.state!=='hit') B.push({ t:now, x:x/d, z:z/d, high:/^jump|^throw/.test(e.move), size:Math.min(SHUDDER.most,SHUDDER.least+(e.damage||0)*SHUDDER.damage), way:this.way=-(this.way||1) }); }
+    while (B.length&&(now-B[0].t>.6||now<B[0].t||B.length>4)) B.shift(); if (!B.length||f.state==='hit') return q;
+    const o={ ...q, p:[...q.p], c:[...q.c] }, sn=Math.sin(f.face), cs=Math.cos(f.face), ss=Math.sin(q.spin*Math.PI/180), sc=Math.cos(q.spin*Math.PI/180), chest=q.hips?.6:1; let turn=0; // a boss whose arms are drawn from his chest takes his weapon along: less of it
+    for (const b of B) { const right=b.z*sn-b.x*cs, ahead=b.x*sn+b.z*cs, r=right*sc+ahead*ss, a=ahead*sc-right*ss; // where the blow pushes him, as he stands
+      const at=late => b.size*swing(now-b.t-late), low=b.high?.5:1, k=at(0), k2=at(.035), k3=at(.06), side=Math.abs(r)>.35?-Math.sign(r)*Math.sign(-a||1):b.way;
+      o.p[0]+=.065*low*r*k; o.p[2]+=.065*low*a*k; o.p[1]-=.018*b.size*Math.abs(swing(now-b.t)); turn-=10*low*side*k;
+      o.c[0]+=chest*(b.high?8*a:-6*a)*k2; o.c[1]-=chest*6*side*k2; o.c[2]+=chest*(b.high?7:-4)*r*k2; o.look+=(a<0?-8:5)*k3; }
+    if (q.hips) o.hips=[q.hips[0],q.hips[1]+turn]; else o.turn=q.turn+turn;
+    return o; }
   draw(sim, f, at, dt, extra, flashSize) {
     const quick=pace(f), { bossBones, SCALE, BODY }=this.is.moves, L=this.is, clips=kitOf(f).clips; extra*=quick;
     const q=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
@@ -71,7 +86,7 @@ export class Giant {
     this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; this.warn.value=warning(f,quick===1?f.t+extra:hit-(hit-f.t-extra)/quick); // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); for (const x of this.extras) x.draw(f,R.position,f.t+extra,dt); }
   hide() { this.root.visible=false; for (const x of this.extras) x.hide(); }
-  happened(e) { for (const x of this.extras) x.happened?.(e); }
+  happened(e) { if (e.kind==='hit'&&e.by!==1) this.fresh.push({ who:e.who??e.by, move:e.move, damage:e.damage }); for (const x of this.extras) x.happened?.(e); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }
   // Where the head of his weapon is.
   mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones['stick_'+'rl'[i]]).matrixWorld); }

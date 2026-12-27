@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/sim.js';
 import { BossSim, BOSS, erupted, seat } from '../js/boss.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossStretch, bossSticks } from '../js/boss-moves.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along } from '../js/boss-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, logOnline, replay, write, read } from '../js/log.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -13,6 +13,11 @@ const mine=(g,kind) => g.events.filter(e => e.by===0&&e.kind===kind), first=k =>
 
 test('four times the health and double the posture of a player', () => { const [a,b]=calm().s.f; assert.equal(b.health,4*a.health); assert.equal(new BossSim().full(b),2*RULES.posture); });
 test('every move and clip keeps his hands within reach and his sticks out of the floor', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(BOSS_CLIPS)]) for (let t=0;t<=m.total;t+=1/60) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.02,k+' '+t); for (const s of Object.values(bossSticks(q))) assert.ok(s[1][1]>.1,k+' floor '+t); } });
+test('his sticks swing instead of jumping, his planted feet stay where they are, and one swat runs into the next', () => {
+  const gap=(a,b) => Math.hypot(...a.map((v,i) => v-b[i])); let worst=0;
+  for (const [k,m] of Object.entries(M)) { let was=null, slid=0; for (let i=0;i<=m.total*120;i++) { const t=i/120, q=bossPose(m,t), B=bossBones(q), go=m.leap?0:along(m.go,t), S=bossSticks(q), now={ r:S.r[1], l:S.l[1], fr:B.foot_r.at.map(v => v*3), fl:B.foot_l.at.map(v => v*3) }; for (const p of Object.values(now)) p[2]+=go;
+      if (was) { for (const s of ['r','l']) worst=Math.max(worst,gap(now[s],was[s])*120); for (const f of ['fr','fl']) if (now[f][1]<.2&&was[f][1]<.2) slid+=Math.hypot(now[f][0]-was[f][0],now[f][2]-was[f][2]); } was=now; } assert.ok(slid<.3,k+' feet slide '+slid); }
+  assert.ok(worst<80,'marshmallow at '+worst+' m/s'); const a=bossSticks(bossPose(M.swat,M.swat.chain)), b=bossSticks(bossPose(M.swat2,0)); for (const s of ['r','l']) assert.ok(gap(a[s][1],b[s][1])<.25,s); });
 test('every attack from the front hits at close range and further out; the turning one hits behind him', () => { for (const k in M) { const at=k.startsWith('behind')?Math.PI:0; for (const d of [1.7,2.6,3.6]) assert.ok(mine(against(face(d,at),k),'hit').length,`${k} at ${d}`); } });
 test('the spin hits everything around him and nobody outside its reach', () => { for (let i=0;i<12;i++) for (const d of [1.6,3,4.4]) assert.ok(mine(against(face(d,i*Math.PI/6),'spin'),'hit').length,`${i*30} degrees, ${d}`); assert.equal(mine(against(face(8.8,Math.PI),'spin'),'hit').length,0); });
 test('his normal attacks can be parried, which costs him posture and makes the first attack back land', () => {

@@ -1,6 +1,6 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
-import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight } from './moves.js';
+import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight, hurtBy, bounceSpan, bounceBack, carryOn, speedOf } from './moves.js';
 import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
@@ -114,6 +114,15 @@ export class View {
   nudge(i, dx, dz) { const e=this.F[i]?.err; if (!e) return; if (Math.hypot(dx,dz)<1.5) e.x+=dx, e.z+=dz; if (e.length()>1.5) e.set(0,0,0); }
 
   // ---------- which pose ----------
+  // The clip for fighter i, who was just hit: whoever has just landed a blow on them is the nearest one in an attack that has landed, or whose
+  // weapon has just stopped flying. '' for a boss, a jump attack and a critical strike, which have reactions of their own.
+  struckBy(sim, i) {
+    const s=sim.s, f=s.f[i]; if (!/^hit[LRH]$/.test(f.from)) return ''; let best=9, id='';
+    s.f.forEach((g,k) => { if (k===i||g.gone||g.giant) return; const d=Math.hypot(g.x-f.x,g.z-f.z), type=ARMS[g.w].type;
+      if (g.state==='attack'&&g.landed&&g.move!=='throw') { if (d<best) { best=d; id=hurtBy(ARMS[g.w].M[g.move].punch?'bare':type,g.move); } }
+      else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
+    if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.type:'bare',w.clip.replace(/^(axe|spear|bare)_/,'')); } // both hit at once
+    return id||''; }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
@@ -125,10 +134,11 @@ export class View {
     const t=stands(f)?f.t:f.t+extra; let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
-      if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; }
+      if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, span:-1 }; }
       else if (f.state==='pickup') q=clip('pickup',t);
-      else if (f.state==='hit') { q=clip(f.from,t); id=f.from; }
-      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); } // as long as the lock, which depends on the winner's weapon
+      else if (f.state==='hit') { // a reaction that fits the weapon and the way it was travelling
+        if (v.id!==v.hurt?.id||t<v.hurt.t-.05||f.from!==v.hurt.from) v.hurt={ id:this.struckBy(sim,i)||f.from, from:f.from }; v.hurt.t=t; id=v.hurt.id; q=clip(id,id===f.from?t:t*EXTRA[id].total/f.hitFor); }
+      else if (f.state==='recoil'&&!guard) { q=clip(f.from==='parryL'?'recoilR':'recoilL',t*REACT.recoilR.total/f.lockFor); const w=v.swing; if (w&&type===w.type) { const pose=u => samplePose(w.clip,u); if (w.span<0) w.span=bounceSpan(type,pose,w.at); q=bounceBack(type,pose,w.at,w.span,t,q); } } // as long as the lock, which depends on the winner's weapon
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='dead') { q=clip('defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
@@ -141,8 +151,10 @@ export class View {
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
-    if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(v.from,q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); } v.now=q;
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||id.startsWith('hurt')?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||id.startsWith('hurt')?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
+    if (thrown&&v.from&&v.blend<v.fade) { const k=ease(v.blend/v.fade), on=c => q[c].map((x,j) => lerp(v.from[c][j],x,k)), p=on('p'), by=c => q[c]&&q[c].map((x,j) => x+p[j]-q.p[j]); q={ ...q, g:by('g'), l:by('l'), p, fr:on('fr'), fl:on('fl') }; }
+    else if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(carryOn(v.from,v.speed,v.blend),q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
     v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3?'ouch':'dizzy', dead:'out', dash:'focus', roll:'shout', jump:'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
