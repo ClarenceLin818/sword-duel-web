@@ -1,7 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight } from './moves.js';
-import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, height, warns, warning } from './sim.js';
+import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
@@ -106,7 +106,7 @@ export class View {
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist()>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
-    const t=f.t+extra; let q, id=f.state, turns={};
+    const t=stands(f)?f.t:f.t+extra; let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; }

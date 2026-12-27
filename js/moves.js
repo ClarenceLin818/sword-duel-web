@@ -50,7 +50,7 @@ const MOVES = {
       { t:.82, root:.50, p:[0,-.22,.03], c:[29,8,0], g:[0,.79,.50], d:[0,-.48,.88], e:[0,-.88,-.48], fr:[.13,0,.70], fl:[-.16,.08,.2], lw:1, l:[-.1,1.1,.42] },
       guard(1.15,.50) ] },
   thrust: {
-    name:'Charged thrust', cut:'Level lunge, one-handed', hit:.80, end:.90, chain:null, guard:1.30, total:1.55, glint:.50, damage:25, posture:30, next:null,
+    name:'Charged thrust', cut:'Level lunge, one-handed', hit:.80, end:.90, chain:null, guard:1.30, total:1.55, glint:.50, damage:25, posture:24, next:null,
     keys:[
       guard(0,0), gather,
       { t:.34, root:0, p:[.03,-.15,-.12], c:[5,-52,0], g:[.31,1.05,-.04], d:[-.05,.03,1], e:[0,-1,0], lw:0, l:[-.06,1.18,.46] },
@@ -539,9 +539,12 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // Being hit ends it for good: the red flash takes over. glint is the flash at the weapon's tip, charged attacks only: it starts
   // at the clip's glint time, as before, but in yellow. size is against the old one.
   unparryable:{ moves:['thrust','charge2','charge3','jumpAttack'], flash:{ color:'#ffd400', before:.40, rise:.05, hold:.18, time:.32, soft:.6 },
-    glint:{ color:'#ffd400', size:1.5, time:.20 } },
+    glint:{ color:'#ffd400', size:1.5, time:.20 },
+    // When it is blocked, the attacker can do nothing for lock seconds, counted from the hit time on the clip. The charged clips
+    // are long enough. The jump attack's landing pose is held: its clip stands still at at for time seconds, then goes on.
+    blocked:{ lock:.70, hold:{ jumpAttack:{ at:.90, time:.28 } } } },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
-  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,24]], longbill:[[16,16],[9,9],[12,12],[24,18]] },
+  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,16]], broadwing:[[21,28],[11,15],[15,21],[30,16]], longbill:[[16,16],[9,9],[12,12],[24,12]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
   reach:{ quillblade:[1.96,2.05,1.96,2.02], broadwing:[1.96,1.91,1.88,1.99], longbill:[2.58,2.57,2.53,2.54] } };
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.

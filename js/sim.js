@@ -41,6 +41,9 @@ export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.32,.58], broadwing:[
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
 // The yellow flash before an attack that can't be parried, 0 to 1 at t on the attack's clip. It ends when the blow lands or is stopped.
+// After its blow was blocked, a jump attack's landing pose is held: its clip stands still for f.still seconds.
+const BLOCKED=SPECIAL.unparryable.blocked;
+export const stands = f => f.still>0 && f.state==='attack' && f.t>=BLOCKED.hold[f.move].at-1e-6;
 export const warns = f => f.state==='attack' && UNPARRYABLE.includes(f.move);
 export function warning(f, t) {
   if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=t-(f.move==='jumpAttack'?f.begun:ARMS[f.w].M[f.move].hit-before);
@@ -90,7 +93,7 @@ export const held = n => n;
 
 const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
-  calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, combo:0,
+  calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
@@ -206,17 +209,17 @@ export class Sim {
     if (move==='critical') { f.face=this.toward(f,foe); f.vx=f.vz=0; }
     const extra=after?riposteStep(f.w,this.dist()+foe.slide):move==='critical'?criticalStep(f.w,this.dist()+foe.slide,curve(ARMS[f.w].M.critical.root,ARMS[f.w].M.critical.hit)):0; if (move==='sprintAttack') f.vx=f.vz=0; // its own travel replaces the slide
     f.carry=0; if (move==='dashAttack'||move==='rollAttack') { const k=f.state, v=(curve(PATH[k],f.t)-curve(PATH[k],f.t-STEP))/STEP; this.brake(f,v,f.heading,SPECIAL.carry[k]*(Math.cos(f.heading-f.face)<-1e-6?SPECIAL.carry.away:1)); }
-    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t }); }
+    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t }); }
   brake(f, v, a, time) { f.carry=f.carryFor=time; f.carryV=v; f.carryA=a; }
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
   set(f, state, extra) { f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
   advance(f, foe, i, idle) {
-    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; f.t+=STEP; f.clipT+=STEP;
+    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still=Math.max(0,f.still-STEP); else f.t+=STEP; f.clipT+=STEP;
     if (f.state==='attack') { let m=M[f.move];
       // Tap or hold, for all three attacks of the combo: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
       if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
       if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
-      else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
+      else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&!this.locked(f)&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
       if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { f.dive=f.air; f.pull=diveGravity(rise(f.air),JUMP.launch-JUMP.gravity*f.air); }
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
       const at=x => f.t>=x-1e-6&&f.t-STEP<x-1e-6; if (f.move==='jumpAttack'?at(IMPACT.jumpAttack.slam):f.move==='critical'&&f.w==='broadwing'&&at(m.hit+.06)) this.emit('slam',me,{ move:f.move }); if (f.move==='critical'&&at(m.free)) this.emit('pull',me); }
@@ -306,7 +309,7 @@ export class Sim {
         this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:ARMS[f.w].parried }); if (!far) f.slide=broke?.2:.25; // a thrower is too far away to be thrown back or caught
         if (broke) this.breaks(i); else if (!far) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
       else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; if (jump) s.freeze=Math.max(s.freeze,jump.blockPause); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
-        if (UNPARRYABLE.includes(move)) f.lockUntil=f.guardLock=s.now+RULES.heavyLock; // blocking is the only guard against it, so that is what leaves the attacker open
+        if (UNPARRYABLE.includes(move)) f.lockUntil=f.guardLock=s.now+RULES.heavyLock, f.still=BLOCKED.hold[move]?.time||0; // blocking is the only guard against it, so that is what leaves the attacker open
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture, timed }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
