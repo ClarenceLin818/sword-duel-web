@@ -168,3 +168,23 @@ test('a duel full of critical strikes winds back and reaches the other browser u
   for (let i=0;i<8000;i++) { const on=d.s.f.some(q=>d.executes(q)||['struck','struckDown'].includes(q.from)&&q.state==='hit'); if (on&&snaps.length<25&&i%5===0) snaps.push([i,copyState(d.s)]); const near2=d.dist()>1.7, p=[pack({forward:near2?1:0,attack:i%26<3,loose:i%900<300,yaw:Math.PI/2}),pack({weapon:1,forward:near2?1:0,block:rnd()<.9,attack:d.s.f[0].state==='stagger'&&i%5<2})]; log.push(p); d.tick(...p); n+=d.events.splice(0).filter(e=>e.kind==='hit'&&e.move==='critical').length; }
   assert.ok(n>5&&snaps.length>8,'strikes '+n); for (const [at,s] of snaps) { const e=new Sim(); e.s=JSON.parse(JSON.stringify(s)); for (let i=at;i<Math.min(8000,at+900);i++) e.tick(...log[i]); const f=new Sim(); f.s=copyState(s); for (let i=at;i<Math.min(8000,at+900);i++) f.tick(...log[i]); assert.deepEqual(e.s,f.s); }
   for (const [,s] of snaps.slice(0,6)) { const S=new Session(new Sim(),1,2,NEUTRAL,()=>{},()=>0); S.receive({ t:'s', s:JSON.parse(JSON.stringify(s)) }); assert.ok(S.sync,'accepted '+s.f.map(q=>q.state)); } });
+
+// ---------- charging inside the combo ----------
+// taps: the ticks at which attack goes down, and for how many ticks it stays down.
+const combo=(w,taps,o={},gap=9)=>{ const d=ready(gap,w); let t=0; run(d,260,i=>pack({...o,attack:taps.some(([a,n])=>i>=a&&i<a+n)}),o.foe||NEUTRAL); return d; };
+const story=d=>d.events.filter(e=>e.by===0&&['swing','charge'].includes(e.kind)).map(e=>e.kind==='charge'?'>'+e.move:e.move);
+test('holding any attack of the combo charges it, and tapping never does', () => {
+  for (const w of WEAPON_IDS) { const M=ARMS[w].M, c1=Math.round(M.slash1.chain*60), c2=c1+Math.round(M.slash2.chain*60);
+    assert.deepEqual(story(combo(w,[[0,3],[c1-6,3],[c2-4,3]])),['slash1','slash2','slash3'],w); assert.deepEqual(story(combo(w,[[0,30]])),['slash1','>thrust'],w);
+    assert.deepEqual(story(combo(w,[[0,3],[c1-6,40]])),['slash1','slash2','>charge2'],w); assert.deepEqual(story(combo(w,[[0,3],[c1-6,3],[c2-4,40]])),['slash1','slash2','slash3','>charge3'],w);
+    // Pressed far too early and held: it waits. Let go again: it runs out.
+    assert.deepEqual(story(combo(w,[[0,3],[6,60]])),['slash1','slash2','>charge2'],w+' early'); assert.deepEqual(story(combo(w,[[0,3],[6,5]])),['slash1'],w+' let go'); } });
+test('a charge in the combo is the charged attack: same time, damage and reach, and nothing follows it', () => {
+  for (const w of WEAPON_IDS) for (const [mv,from] of [['charge2','slash2'],['charge3','slash3']]) { const m=ARMS[w].M[mv], T=ARMS[w].M.thrust; for (const k of ['hit','end','guard','total','glint','damage','posture','reach','travel','heavy','parry']) assert.equal(m[k],T[k],k);
+    const d=ready(T.travel-.1,w), f=d.s.f[0]; f.state='attack'; f.move=from; f.t=0; f.held=true; f.opening=true; f.queued=-9; const t0=d.s.now; while (!find(d,'hit')&&d.s.now-t0<2) d.tick(pack({attack:1}),NEUTRAL); const h=find(d,'hit',1); assert.ok(h,w+mv); assert.equal(h.move,mv); assert.equal(h.damage,T.damage); near(d.s.now-t0,T.hit,.03); } });
+test('the press that began the first attack cannot charge the second, and a parry drops a held press', () => {
+  assert.deepEqual(story(combo('quillblade',[[0,9]])).slice(0,1),['slash1']); assert.ok(!story(combo('quillblade',[[0,200]])).some(x=>x.includes('charge2')));
+  const d=ready(1.9); run(d,100,i=>pack({attack:i<3||i>=12}),i=>pack({block:i>=17&&i<30})); assert.ok(find(d,'parry')); assert.deepEqual(story(d),['slash1']); });
+test('after a roll attack the third attack can be charged, and near a kneeling enemy it is still the critical strike', () => {
+  const d=begin('rollAttack','quillblade',9); run(d,90,i=>pack({attack:i>=4})); assert.deepEqual(story(d).slice(-3),['rollAttack','slash3','>charge3']);
+  const c=ready(1.9); run(c,60,i=>pack({attack:i<3||i>=12}),i=>{ if (i===26) { c.s.f[1].state='stagger'; c.s.f[1].t=0; } return NEUTRAL; }); assert.deepEqual(story(c),['slash1','critical']); });

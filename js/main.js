@@ -68,10 +68,10 @@ async function start() {
     const s=G.sim.s, [a,b]=s.f, mine=e.by===G.me;
     const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
-    const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move||'thrust', name, o }); };
+    const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
     if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
-    if (e.kind==='charge') { const w=m(e.by,'thrust'); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,'thrust') }); }
+    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
     if (e.kind==='release') { sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); }
     if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+THROW.fall, by:e.kind==='miss'?e.by:1-e.by, drop:true, name:'block', o:{ pitch:.7, loud:.4 } });

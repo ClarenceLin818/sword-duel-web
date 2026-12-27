@@ -256,9 +256,9 @@ const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
 const RIPOSTE = { window:.40, step:.70, spare:.05, reach:{ quillblade:2.28, broadwing:2.46, longbill:2.94 } };
 const lockAfterParry = firstHit => firstHit+RIPOSTE.window; // firstHit = the winner's first attack, press to hit, at its own speed
 const riposteStep = (weapon, gap) => Math.min(RIPOSTE.step, Math.max(0, gap-RIPOSTE.reach[weapon]+RIPOSTE.spare));
-const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR' };
-const HIT_SIDE = { slash1:'hitL', slash2:'hitR', slash3:'hitH', thrust:'hitH' };
-const PARRY_SIDE = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
+const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR', charge2:'recoilR', charge3:'recoilR' };
+const HIT_SIDE = { slash1:'hitL', slash2:'hitR', slash3:'hitH', thrust:'hitH', charge2:'hitH', charge3:'hitH' };
+const PARRY_SIDE = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL', charge2:'parryL', charge3:'parryL' };
 
 // Smooth interpolation that never overshoots a key, so held poses stay held (monotone cubic).
 function curve(ks, t) {
@@ -830,7 +830,7 @@ const bareMoves = () => {
 const sets = [AXE, SPEAR];
 const special = { SPECIAL, specialMoves };
 const toss = { BARE, throwMoves, bareMoves };
-const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY }) => {
+const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve }) => {
 // Tools for the weapon files. Every attack leaves the guard the same way for its first 0.15 s, so a tap and a hold look alike.
 const free = { lw:1, l:[-.1,1.1,.42] };
 const ready = (guard, t, root) => ({ t, root, ...guard, ...free, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -838,6 +838,42 @@ const ready = (guard, t, root) => ({ t, root, ...guard, ...free, fr:[.13,0,.20+r
 const from = (keys, t) => { const k = keys.find(x => x.t === t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 const attack = (name, cut, [hit,end,chain,guard,total], keys, side, more) => ({ name, cut, hit, end, chain, guard, total, side, ...more, keys });
 const WEAPONS = {};
+// Charged attacks in the middle of a combo: charge2 after attack 1, charge3 after attack 2 or a roll attack. Up to HOLD_AT they
+// are attack 2 or 3 to the frame, so a tap and a hold look alike. Then the weapon is carried into the charge, and from the key
+// at join on they are the charged attack itself: same glint, hit, reach and recovery.
+const HOLD_AT = .15, lifted = { fr:[.13,.05,.08], fl:[-.15,0,.10] };
+const CHARGE_ROUTES = {
+  sword:{ charge2:{ join:.60, by:[
+      { t:.27, root:.02, p:[0,-.12,-.02], c:[6,22,0], g:[-.12,1.10,.36], d:[-.80,.22,.56], e:[.35,-.55,.72], lw:1, l:[-.1,1.1,.42], fr:[.13,0,.20], fl:[-.15,.05,-.14] },
+      { t:.38, root:0, p:[.02,-.14,-.08], c:[5,-24,0], g:[.18,1.12,.20], d:[-.28,.14,.95], e:[.05,-.98,.15], lw:0, l:[-.08,1.16,.45], fl:[-.15,0,-.20] },
+      { t:.49, root:0, p:[.03,-.17,-.14], c:[6,-52,0], g:[.32,1.05,-.06], d:[-.05,.03,1], e:[0,-1,0], lw:0, l:[-.06,1.18,.46] }] },
+    charge3:{ join:.60, by:[
+      { t:.23, ...lifted },
+      { t:.30, root:0, p:[.02,-.10,-.05], c:[0,-34,1], g:[.30,1.34,.12], d:[.16,.74,.65], e:[0,-.62,.72], lw:1, l:[-.1,1.12,.42], fr:[.13,0,.20], fl:[-.15,.05,.04] },
+      { t:.40, root:0, p:[.03,-.15,-.11], c:[4,-48,0], g:[.32,1.12,-.02], d:[0,.20,.98], e:[0,-.98,.20], lw:0, l:[-.07,1.17,.46], fl:[-.15,0,-.20] }] } },
+  axe:{ charge2:{ join:.64, by:[
+      { t:.29, root:.02, p:[-.02,-.15,-.01], c:[4,26,0], g:[-.14,1.18,.36], d:[-.62,.76,.18], e:[-.2,.1,.97], hs:.20, fr:[.13,0,.20], fl:[-.15,.05,-.16] },
+      { t:.41, root:0, p:[.02,-.16,-.06], c:[4,-14,2], g:[.20,1.26,.20], d:[.22,.90,-.38], e:[.1,.4,.9], hs:.22, fl:[-.15,0,-.20] },
+      { t:.53, root:-.03, p:[.03,-.25,-.12], c:[12,-34,3], g:[.34,1.12,-.02], d:[.42,.52,-.74], e:[0,.8,.55], hs:.25 }] },
+    charge3:{ join:.64, by:[
+      { t:.23, ...lifted },
+      { t:.31, root:0, p:[.02,-.12,-.05], c:[2,-24,2], g:[.29,1.34,.14], d:[.42,.78,-.46], e:[.1,.5,.85], hs:.25, fr:[.13,0,.20], fl:[-.15,.05,.04] },
+      { t:.41, fl:[-.15,0,-.20] },
+      { t:.47, root:-.03, p:[.03,-.24,-.12], c:[12,-34,3], g:[.34,1.12,-.02], d:[.42,.52,-.74], e:[0,.8,.55], hs:.25 }] } },
+  spear:{ charge2:{ join:.68, by:[
+      { t:.29, root:0, p:[-.03,-.16,-.13], c:[-2,18,0], g:[-.31,1.12,.06], d:[.12,.02,.99], e:[0,-1,.02], hs:.37, fr:[.13,0,.20], fl:[-.15,.06,-.36] },
+      { t:.43, root:-.03, p:[-.04,-.24,-.23], c:[-2,8,0], g:[-.32,.98,-.01], d:[.13,.03,.99], e:[0,-1,.03], hs:.36, fl:[-.15,0,-.50] }] },
+    charge3:{ join:.68, by:[
+      { t:.23, ...lifted },
+      { t:.31, root:0, p:[-.03,-.17,-.10], c:[2,36,-1], g:[-.35,1.05,.22], d:[-.12,.08,.99], e:[.12,-.98,.08], hs:.32, fr:[.13,0,.20], fl:[-.15,.07,-.10] },
+      { t:.45, root:-.03, p:[-.04,-.24,-.23], c:[-2,10,0], g:[-.32,.98,-.01], d:[.13,.03,.99], e:[0,-1,.03], hs:.36, fl:[-.15,0,-.50] }] } } };
+const chargeIn = (type, attacks) => { for (const id of ['charge2','charge3']) {
+  const early = attacks[id==='charge2' ? 'slash2' : 'slash3'], late = attacks.thrust, { join, by } = CHARGE_ROUTES[type][id];
+  const tracks = {}; prepare(early); for (const c in early.ch) tracks[c] = t => Array.isArray(early.ch[c][0][0]) ? early.ch[c].map(k => curve(k,t)) : curve(early.ch[c],t);
+  const start = Array.from({ length:10 }, (_,i) => { const t = +(i*HOLD_AT/9).toFixed(4), k = { t }; for (const c in tracks) k[c] = tracks[c](t); return k; });
+  const { keys, ch, ...facts } = late;
+  attacks[id] = { ...facts, name:late.name+(id==='charge2' ? ', second' : ', third'), next:null, keys:[...start, ...by, ...keys.filter(k => k.t>=join-1e-6)] };
+} };
 ['axe','spear'].forEach((type,i) => { WEAPONS[type] = sets[i]({ ready, from, free, attack, L:'parryL', R:'parryR' }); });
 // Everything else is the sword's clip with this weapon's guard and block put in, plus the weapon's own patch keys.
 const same = (a, b) => a && b && a.every((v,i) => v === b[i]);
@@ -855,6 +891,7 @@ const refit = (clip, type, id) => {
 for (const type in WEAPONS) {
   const w = WEAPONS[type];
   Object.values(w.attacks).forEach((m,i) => { m.next = i<2 ? type+'_slash'+(i+2) : null; });
+  chargeIn(type, w.attacks);
   const clips = { ...w.attacks };
   for (const set of [DEFENCE, REACT, FINISH]) for (const id in set) clips[id] = refit(set[id], type, id);
   Object.assign(clips, mobility(w.guard, w.tuck)); // dash, roll and jump
@@ -873,6 +910,8 @@ for (const type in WEAPONS) {
   w.sprintPose = (phase, vr, vf) => Object.assign(sprintPose(phase, vr, vf), w.runCarry, { hs:w.guard.hs });
 }
 // The sword's own, without a prefix.
+chargeIn('sword', MOVES);
+prepare(MOVES.charge2); prepare(MOVES.charge3);
 const own = special.specialMoves('sword', { guard:G, jump:MOBILITY.jump, chainPose:MOVES.slash2.keys.find(k => k.t===MOVES.slash2.chain), L:'parryL', R:'parryR' });
 own.rollAttack.next = 'slash3';
 Object.assign(own, toss.throwMoves('sword', { G, guard:G, hold:HOLD }));
@@ -895,6 +934,6 @@ for (const id in bare) { prepare(bare[id]); EXTRA['bare_'+id] = bare[id]; }
 }
 return WEAPONS;
 };
-const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY });
+const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
 export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, CRITICAL, criticalStep, diveGravity, THROW, PUNCH, flight, WEAPONS as MOVE_SETS };

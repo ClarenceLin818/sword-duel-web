@@ -23,6 +23,7 @@ export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83,
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
+export const CHARGED = { slash1:'thrust', slash2:'charge2', slash3:'charge3' }, CHARGES = Object.values(CHARGED); // what each attack of the combo turns into when the button is held. All three are the same blow, reached from different poses
 export const SPECIALS = ['sprintAttack','dashAttack','rollAttack','jumpAttack']; // the attack button out of a sprint, dash, roll or jump
 export const STRUCK = ['struck','struckDown']; // what a critical strike does to the other, by weapon
 export const THROW = { ...TOSS, release:EXTRA.throw.release, act:EXTRA.throw.act, body:.32 }; // body: how wide a fighter is to a flying weapon, less than what keeps two fighters apart
@@ -50,6 +51,7 @@ export function loadWeapons(stats) {
         next:i<2 ? ATTACKS[i+1] : null, damage:s.damage[i], posture:s.posture[i], reach:s.reach[i], near:s.near[i], travel:s.reach[i]+c.ch.root.at(-1)[1],
         parry:c.side || PARRY[mv], heavy:i>1, speed:s.speed, clears:JUMP_CLEARS[id][i], root:c.ch.root.map(([x,y]) => [t(x),y]) };
     });
+    for (const mv of CHARGES.slice(1)) { const clip = type==='sword' ? mv : type+'_'+mv, c = type==='sword' ? MOVES[mv] : EXTRA[clip]; a.M[mv] = { ...a.M.thrust, clip, root:c.ch.root.map(([x,y]) => [x/s.speed,y]) }; }
     SPECIALS.forEach((mv,i) => {
       const clip = type==='sword' ? mv : type+'_'+mv, c = EXTRA[clip], speed = c.jump ? 1 : s.speed, t = x => x==null ? null : x/speed, damage = s.moving.damage[i], posture = s.moving.posture[i], reach = SPECIAL.reach[id][i]; // a jump attack keeps the jump's own clock
       a.M[mv] = { clip, speed, hit:t(c.hit), end:t(c.end), chain:t(c.chain), guard:t(c.guard), total:t(c.total), next:mv==='rollAttack' ? 'slash3' : null, damage, posture, reach, near:s.near[0],
@@ -201,9 +203,9 @@ export class Sim {
   advance(f, foe, i, idle) {
     const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; f.t+=STEP; f.clipT+=STEP;
     if (f.state==='attack') { let m=M[f.move];
-      // Tap or hold: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
-      if (f.move==='slash1' && f.opening && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move='thrust'; m=M.thrust; this.emit('charge',me); } }
-      if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||m.punch&&f.held)) { f.combo++; this.start(f,m.next); }
+      // Tap or hold, for all three attacks of the combo: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
+      if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
+      if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
       else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
       if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { f.dive=f.air; f.pull=diveGravity(rise(f.air),JUMP.launch-JUMP.gravity*f.air); }
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
