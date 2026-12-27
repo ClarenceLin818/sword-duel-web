@@ -1,6 +1,6 @@
 // The fight log. A duel is decided completely by its buttons, so it is enough to keep those: playing them again gives every
 // hit, block and miss exactly as it happened. It keeps no names, invite codes or internet addresses.
-import { BossSim, BOSS } from './boss.js';
+import { BossSim, BOSS, seat } from './boss.js';
 import { BOSS_MOVES } from './boss-moves.js';
 import { Sim, TICK, WEAPON_IDS, MAP_IDS, thought, roundNumber } from './sim.js';
 
@@ -11,15 +11,15 @@ export class Recorder { // a practice fight. t holds what the AI pressed, once f
 }
 // An online duel, up to the last tick both players' buttons are known for.
 export function logOnline(s, start) {
-  if (!s) return null; const n=Math.min(s.theirs.length,s.inputs[s.me].length,s.sim.s.tick);
-  return { mode:'online', you:s.me, start:{ ...start, practice:false }, endless:[], a:s.inputs[0].slice(0,n), b:s.inputs[1].slice(0,n), t:null,
+  if (!s) return null; const n=Math.min(s.known??s.theirs.length,s.inputs[s.me].length,s.sim.s.tick), [a,b,...more]=s.inputs.map(q => q.slice(0,n)); // null where someone had left
+  return { mode:'online', you:s.me, start:{ ...start, practice:false }, endless:[], a, b, ...(more.length?{ more }:{}), t:null,
     online:{ ping:Math.round(s.rtt), delay:s.delay, lateInputsReplayed:s.stats.rollbacks, deepestReplayTicks:s.stats.deepest, hostCorrections:s.stats.repairs, stalls:s.stats.stalls } };
 }
 // Plays a log again. each(sim, events) is called after every tick.
 export function replay(log, each) {
-  const S=log.start, sim=S.boss!=null?new BossSim({ seed:S.boss, pair:!!S.pair }):new Sim({ practice:S.practice }); sim.begin(S.weapons,S.map); let k=0;
+  const S=log.start, sim=S.boss!=null?new BossSim({ seed:S.boss, players:S.players||(S.pair?2:1) }):new Sim({ practice:S.practice }); sim.begin(S.weapons,S.map); let k=0;
   for (let i=0;i<log.a.length;i++) { while (k<log.endless.length&&log.endless[k][0]<=i) sim.opts.endless=log.endless[k++][1];
-    const said=log.t?[...log.t[i]]:null; sim.tick(log.a[i],log.b[i],said?() => thought(said.shift()):undefined); each(sim,sim.events.splice(0)); }
+    const said=log.t?[...log.t[i]]:null; sim.tick(log.more?[log.a[i],log.b[i],...log.more.map(p => p[i])]:log.a[i],log.b[i],said?() => thought(said.shift()):undefined); each(sim,sim.events.splice(0)); }
   return sim;
 }
 
@@ -45,11 +45,11 @@ export const unpairs=p => p.flatMap(([x,n]) => Array(n).fill(x));
 const r2=x => Math.round(x*100)/100;
 // The file: readable lines first, then positions ten times a second, then the buttons to play it again from.
 export function write(log, version) {
-  const fight=[], samples=[], pair=!!log.start.pair, me=pair?2*log.you:log.you, who=i => i===me?'You':log.start.boss!=null&&i===1?BOSS.name:log.mode==='practice'?'AI':'Friend'; let n=0;
-  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?`Fight. Rooster has the ${s.f[0].w}, ${pair?`Heron the ${s.f[2].w}`:`Heron the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
+  const fight=[], samples=[], players=log.start.players||(log.start.pair?2:1), pair=players>1, me=pair?seat(log.you):log.you, crew=['Rooster','Heron','Yellow','Purple'].slice(0,players), who=i => i===me?'You':log.start.boss!=null&&i===1?BOSS.name:log.mode==='practice'?'AI':players>2?crew[i&&i-1]:'Friend'; let n=0;
+  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?`Fight. Rooster has the ${s.f[0].w}, ${pair?crew.slice(1).map((c,k) => `${c} the ${s.f[k+2].w}`).join(', '):`Heron the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
     if (n++%6===0) samples.push([r2(n*TICK),round,s.phase,r2(sim.dist()),...s.f.flatMap(f => [f.state==='attack'?f.move:sim.guarding(f)?'guard':f.sprint&&f.state==='free'?'sprint':f.state,r2(f.t),f.health,r2(f.posture),r2(f.x),r2(f.z)])]); });
   const each=['doing','for seconds','health','posture','x','z'];
-  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?'marshmallow sticks':WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
-    samples:{ columns:['seconds','round','phase','apart',...each.map(x => 'Rooster '+x),...each.map(x => (pair?BOSS.name:'Heron')+' '+x),...(pair?each.map(x => 'Heron '+x):[])], rows:samples }, replay:{ start:log.start, endless:log.endless, a:pairs(log.a), b:pairs(log.b), t:log.t&&pairs(log.t.map(x => x.join())) } });
+  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:pair?crew[log.you]:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?'marshmallow sticks':WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
+    samples:{ columns:['seconds','round','phase','apart',...each.map(x => 'Rooster '+x),...each.map(x => (pair?BOSS.name:'Heron')+' '+x),...crew.slice(1).flatMap(c => each.map(x => c+' '+x))], rows:samples }, replay:{ start:log.start, endless:log.endless, a:pairs(log.a), b:pairs(log.b), more:log.more?.map(pairs), t:log.t&&pairs(log.t.map(x => x.join())) } });
 }
-export const read=text => { const o=JSON.parse(text), r=o.replay; return { mode:o.mode, start:r.start, endless:r.endless, a:unpairs(r.a), b:unpairs(r.b), t:r.t&&unpairs(r.t).map(x => x?x.split(',').map(Number):[]) }; };
+export const read=text => { const o=JSON.parse(text), r=o.replay; return { mode:o.mode, start:r.start, endless:r.endless, a:unpairs(r.a), b:unpairs(r.b), ...(r.more?{ more:r.more.map(unpairs) }:{}), t:r.t&&unpairs(r.t).map(x => x?x.split(',').map(Number):[]) }; };

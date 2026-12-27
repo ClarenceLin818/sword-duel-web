@@ -3,6 +3,7 @@
 A test build of the 1v1 sword duel for play testing with friends. Three.js, no build step, no server of its own.
 
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
+- **Fight the boss** alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
 - Keyboard and mouse, controller, or touch.
 - A free camera, or lock on to the opponent. Without the lock, moves, attacks and blocks follow the camera's direction, which is sent with the buttons so that both browsers agree.
 - A full posture bar puts a fighter on one knee. Attack close to them is then a critical strike that can't miss.
@@ -18,7 +19,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 ## How online play works
 - Two browsers connect directly (WebRTC). The free public [PeerJS](https://peerjs.com) service introduces them, and its relay is the fallback when a network blocks direct links. It has no uptime guarantee. To use your own, pass its address to `new Peer` in `js/net.js`.
 - Players who connect directly can see each other's internet address.
-- Both browsers run the whole duel (`js/session.js`): your buttons act at once, the other player's are predicted, and late ones are replayed. The host's copy settles any difference. This is for friends and does nothing against cheating.
+- Both browsers run the whole duel (`js/session.js`): your buttons act at once, the other player's are predicted, and late ones are replayed. The host's copy settles any difference. In the boss fight everyone is connected to the host, who passes the buttons on. This is for friends and does nothing against cheating.
 
 ## Files
 | File | What it does |

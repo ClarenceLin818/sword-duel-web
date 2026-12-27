@@ -108,7 +108,7 @@ export class Sim {
   // opts: practice (weapon changes apply at once), endless (nobody loses health)
   constructor(opts={}) { this.opts = opts; this.events = []; this.s = null; this.begin([0,0],0); }
   begin(weapons, map) { this.s = { tick:0, now:0, freeze:0, phase:'count', t:0, winner:-1, last:-1, wins:[0,0], again:[false,false], map, f:weapons.map((w,i) => fighter(i,WEAPON_IDS[w%WEAPON_IDS.length],map)) }; }
-  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=[false,false]; s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon], s.map)); this.emit('round',0); }
+  round(input) { const s=this.s; s.phase='count'; s.t=0; s.now=0; s.freeze=0; s.winner=-1; s.again=this.none(); s.f=[0,1].map(i => fighter(i, WEAPON_IDS[input[i].weapon], s.map)); this.emit('round',0); }
   match(input) { this.s.wins=[0,0]; this.round(input); }
   emit(kind, by, data) { this.events.push({ kind, by, tick:this.s.tick, ...data }); }
 
@@ -118,6 +118,7 @@ export class Sim {
   blow(f, move) { return ARMS[f.w].M[move]; } // the attack that lands
   wide(foe) { return THROW.body; }
   owner(i) { return i; } // whose buttons move fighter i, or -1
+  none() { return [false,false]; } // nobody wants to fight again yet
   agreed(again) { return again[0]&&again[1]; } // to fight again
   still(i) { return this.s.freeze>0; } // is fighter i held by the pause of a blow?
   as(i, fn) { return fn(); } // asks something as fighter i, see boss.js
@@ -137,9 +138,9 @@ export class Sim {
   canMove(f, k) { return this.free(f) && f.state!=='pickup' && !(f.clip.startsWith('parry') && f.clipT<RULES.parryMove) && (k==='jump' || this.s.now>=f.coolAt); }
   guarding(f) { return f.armed && this.ready(f) && this.s.now>=f.guardLock-1e-6 && (f.block || this.s.now<f.guardUntil); }
 
-  // a and b are packed inputs. think, if given, is the AI: it is asked before every half tick and plays fighter 1.
+  // a and b are packed inputs, or a is a list with one for each player. think, if given, is the AI: it is asked before every half tick and plays fighter 1.
   tick(a, b, think) {
-    const s=this.s, input=[unpack(a),unpack(b)];
+    const s=this.s, input=(Array.isArray(a)?a:[a,b]).map(unpack);
     s.tick++;
     // The host's map choice. A change starts the duel again from round 1.
     if (!this.opts.boss && input[0].map!==s.map) { s.map=input[0].map; this.match(input); this.emit('map',0); return; }
@@ -148,7 +149,7 @@ export class Sim {
     for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
-    else if (s.phase==='end' && s.t>=RULES.roundEnd) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=[false,false]; this.emit('over',s.last); } else this.round(input); }
+    else if (s.phase==='end' && s.t>=RULES.roundEnd) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=this.none(); this.emit('over',s.last); } else this.round(input); }
   }
   step(input) {
     const s=this.s, idle=s.phase!=='fight', f=s.f;

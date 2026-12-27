@@ -1,14 +1,14 @@
-// The boss fight: one player, or two friends, against Big Toast on Ember Isle. The players keep every rule of a duel; the boss,
-// always fighter 1, has his own. The second player is fighter 2. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { Sim, ARMS, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, RIPOSTE, WEAPON_IDS, fighter, height, pack } from './sim.js';
+// The boss fight: one player, or up to four friends, against Big Toast on Ember Isle. The players keep every rule of a duel; the boss,
+// always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
+import { Sim, ARMS, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 
 export const BOSS = {
   name:'Big Toast', map:4, start:[-9,7], // he and the player start this far along x from the middle
   health:3*RULES.health, posture:2*RULES.posture, // asked for by Clarence: three times and double the player's
-  // Against two: his health and posture, how far apart the players start, and how he picks whom to go for. He picks before every string:
+  // Against more than one: size is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
   // near and hurt make the closer one and the one who hurt him most since the last pick likelier, again what is left after two strings at the same one. Never a fourth.
-  pair:{ health:600, posture:300, apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
+  pair:{ size:[[300,200],[600,300],[1000,400],[1400,500]], apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
   parried:28,                 // posture he loses when an attack of his is parried
   radius:1.10,                // his body on the floor
   kneel:3.0, critical:2.4,    // how long a posture break lasts, and until when a critical strike can start
@@ -25,6 +25,8 @@ export const BOSS = {
 const EDGE=BOSS.radius-RULES.radius; // how much further out his body starts than a fighter's
 // How fast his clock runs during an attack. Every time in his moves is at speed 1.
 export const pace=f => f.giant&&f.hot&&f.state==='attack'?BOSS.haste:1;
+// Which fighter player k is: the boss stands between the host and the others.
+export const seat=k => k?k+1:0;
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
@@ -41,14 +43,17 @@ const paths={}; const path=k => paths[k]??=(m => m.hits.map(h => { const rows=[]
 function apart([a,b], x, z, y0, y1) { let best=9, at=0; for (let i=0;i<=8;i++) { const u=i/8, px=a[0]+(b[0]-a[0])*u, py=a[1]+(b[1]-a[1])*u, pz=a[2]+(b[2]-a[2])*u, dy=py<y0?y0-py:py>y1?py-y1:0, d=Math.sqrt((px-x)**2+dy*dy+(pz-z)**2)-(u>.8?BODY.thick*SCALE:.10); if (d<best) { best=d; at=u; } } return [best,at]; }
 
 export class BossSim extends Sim {
-  // opts.seed: any whole number. The same seed and buttons give the same fight. opts.pair: two players.
-  constructor(opts={}) { super({ practice:true, seed:1, ...opts, boss:true }); }
-  begin(weapons) { super.begin([weapons[0],0],BOSS.map); this.place(weapons[1]); }
-  round(input) { const gone=this.s.f.map(f => !!f.gone); super.round([input[0],{ ...input[1], weapon:0 }]); this.place(input[1].weapon); gone.forEach((g,i) => { if (g) this.quit(i); }); }
-  place(second) {
-    const [you,f]=this.s.f, extra=this.s.tick, two=this.opts.pair; you.x=BOSS.start[0]; you.face=Math.PI/2;
-    if (two) { const mate=this.s.f[2]=fighter(0,WEAPON_IDS[second%WEAPON_IDS.length],BOSS.map); mate.x=BOSS.start[0]; [you,mate].forEach((p,i) => { p.z=(i-.5)*BOSS.pair.apart; Object.assign(p,{ pause:0, took:-1, dealt:0, gone:false }); }); }
-    Object.assign(f,{ w:'sticks', x:BOSS.start[1], face:-Math.PI/2, health:two?BOSS.pair.health:BOSS.health, most:two?BOSS.pair.health:BOSS.health, brim:two?BOSS.pair.posture:BOSS.posture, target:0, run:0, giant:true, hot:false, seed:((this.opts.seed|0)+Math.imul(extra,7919))|0, hitN:-1, moves:'', wait:BOSS.first, goWas:0, far:1, spinAt:0, leapAt:3, last:'', stride:0, ang:0 }); if (two) this.pick(f); }
+  // opts.seed: any whole number. The same seed and buttons give the same fight. opts.players: how many, up to 4.
+  // opts.pair is short for two, and is on whenever there is more than one.
+  constructor(opts={}) { const players=opts.players||(opts.pair?2:1); super({ practice:true, seed:1, ...opts, players, pair:players>1, boss:true }); }
+  // Player 0 is the host. A null in place of someone's buttons takes them out of the fight for good.
+  tick(a, b) { const all=Array.isArray(a)?[...a]:[a,b]; while (all.length<2) all.push(NEUTRAL); super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); }
+  begin(weapons) { super.begin([weapons[0],0],BOSS.map); this.place(weapons); }
+  round(input) { const gone=this.s.f.map(f => !!f.gone); super.round([input[0],{ ...input[1], weapon:0 }]); this.place(input.map(i => i.weapon)); gone.forEach((g,i) => { if (g) this.quit(i); }); }
+  place(weapons) {
+    const [you,f]=this.s.f, extra=this.s.tick, n=this.opts.players, [health,posture]=BOSS.pair.size[n-1]; you.x=BOSS.start[0]; you.face=Math.PI/2;
+    if (n>1) { this.s.again=this.none(); for (let k=0;k<n;k++) { const p=k?this.s.f[seat(k)]=fighter(0,WEAPON_IDS[(weapons[k]||0)%WEAPON_IDS.length],BOSS.map):you; p.x=BOSS.start[0]; p.z=(k-(n-1)/2)*BOSS.pair.apart; Object.assign(p,{ pause:0, took:-1, dealt:0, gone:false }); } }
+    Object.assign(f,{ w:'sticks', x:BOSS.start[1], face:-Math.PI/2, health, most:health, brim:posture, target:0, run:0, giant:true, hot:false, seed:((this.opts.seed|0)+Math.imul(extra,7919))|0, hitN:-1, moves:'', wait:BOSS.first, goWas:0, far:1, spinAt:0, leapAt:3, last:'', stride:0, ang:0 }); if (n>1) this.pick(f); }
   get goal() { return 1; } // one win ends it
   full(f) { return f.giant?f.brim:RULES.posture; }
   blow(f, move) { return f.giant?{ ...ARMS.sticks.M[move], ...M[move].hits[Math.max(0,f.hitN)], near:0, parry:M[move].hits[Math.max(0,f.hitN)].side }:super.blow(f,move); }
@@ -95,30 +100,33 @@ export class BossSim extends Sim {
     return 'hit'; }
   breaks(i) { super.breaks(i); if (i) { const f=this.s.f[1]; f.slide=0; f.vx=f.vz=0; f.moves=''; } }
 
-  // ---------- two players ----------
+  // ---------- more than one player ----------
   // Most rules know one player and one opponent. as(i, fn) runs fn with the state cut down to player i and him, so each player
   // fights him by the same rules as alone. A pause holds only the player concerned: he and the friend go on, or a blow by one would throw off the other's parry.
+  get seats() { return Array.from({ length:this.opts.players },(_,k) => seat(k)); }
   get team() { return (this.all||this.s.f).filter(f => !f.giant); }
   as(i, fn) { const s=this.s, F=s.f, p=F[i]; if (!this.opts.pair||i===1||this.all) return fn(); const f=F[1], was=f.hitN; this.all=F; this.who=i; s.f=[p,f]; s.freeze=p.pause; f.hitN=p.took;
     try { return fn(); } finally { p.pause=s.freeze; p.took=f.hitN; f.hitN=was; s.freeze=0; s.f=F; this.all=null; } }
   // by 0 means the player in question. who: the player on the other side of a hit on him, so that two at once count as two.
   emit(kind, by, data) { if (this.all) { if (by===0) by=this.who; if (by!==1||kind==='hit'||kind==='break') data={ ...data, who:this.who }; } super.emit(kind,by,data); }
-  owner(i) { return i===1?-1:i/2; }
-  agreed(again) { const F=this.s.f; return this.opts.pair?(again[0]||F[0].gone)&&(again[1]||F[2].gone):again[0]&&again[1]; }
+  owner(i) { return i===1?-1:i&&i-1; }
+  none() { return Array(Math.max(2,this.opts.players)).fill(false); }
+  agreed(again) { return this.opts.pair?again.every((x,k) => x||this.s.f[seat(k)].gone):super.agreed(again); }
   still(i) { return this.opts.pair?i!==1&&this.s.f[i].pause>0:super.still(i); }
   kneels(f, foe, ang) { return !this.team.some(p => p!==f&&this.executes(p))&&super.kneels(f,foe,ang); } // one critical strike for each time he kneels
   // Whom he goes for next.
   pick(f) {
-    const P=BOSS.pair, F=this.all||this.s.f, up=[0,2].filter(i => F[i].state!=='dead'), far=i => Math.hypot(F[i].x-f.x,F[i].z-f.z); let to=up[0]??f.target;
-    if (up.length>1) { const w=up.map((i,n) => { const o=up[1-n]; return (far(i)<far(o)?P.near:1)*(F[i].dealt>F[o].dealt?P.hurt:1)*(i!==f.target||f.run<2?1:f.run<P.most?P.again:0); }); to=up[this.random(f)*(w[0]+w[1])<w[0]?0:1]; }
-    f.run=to===f.target?f.run+1:1; f.target=to; F[0].dealt=F[2].dealt=0; }
-  // Takes a player out of the fight for good. He goes back to what he has against one player, with the same share left.
+    const P=BOSS.pair, F=this.all||this.s.f, up=this.seats.filter(i => F[i].state!=='dead'), far=i => Math.hypot(F[i].x-f.x,F[i].z-f.z); let to=up[0]??f.target;
+    if (up.length>1) { const w=up.map(i => { const rest=up.filter(o => o!==i); return (rest.every(o => far(i)<far(o))?P.near:1)*(rest.every(o => F[i].dealt>F[o].dealt)?P.hurt:1)*(i!==f.target||f.run<2?1:f.run<P.most?P.again:0); }); let r=this.random(f)*w.reduce((a,x) => a+x,0); to=up.find((_,n) => (r-=w[n])<0)??up.at(-1); }
+    f.run=to===f.target?f.run+1:1; f.target=to; for (const i of this.seats) F[i].dealt=0; }
+  // Takes a player out of the fight for good. He goes down to what he has against those who are left, with the same share of it.
   quit(i) {
     const s=this.s, p=s.f[i], f=s.f[1]; if (!this.opts.pair||i===1||p.gone) return; p.gone=true; p.health=0; p.pause=0; this.set(p,'dead',{ block:false }); p.armed=true; p.flyFor=p.restAt=-1; p.air=-1;
-    f.health=Math.ceil(f.health/f.most*BOSS.health); f.posture*=BOSS.posture/f.brim; f.most=BOSS.health; f.brim=BOSS.posture; if (f.target===i) this.pick(f); }
+    const left=this.seats.filter(k => !s.f[k].gone).length; if (!left) return;
+    const [most,brim]=BOSS.pair.size[left-1]; f.health=Math.ceil(f.health/f.most*most); f.posture*=brim/f.brim; f.most=most; f.brim=brim; if (f.target===i) this.pick(f); }
   step(input) {
     if (!this.opts.pair) return super.step(input);
-    const s=this.s, F=s.f, idle=s.phase!=='fight', f=F[1], each=fn => { for (const i of [0,2]) if (!F[i].gone) this.as(i,() => fn(F[i],input[i/2])); };
+    const s=this.s, F=s.f, idle=s.phase!=='fight', f=F[1], each=fn => { this.seats.forEach((i,k) => { if (!F[i].gone) this.as(i,() => fn(F[i],input[k])); }); };
     for (const q of F) q.flash+=STEP; s.now+=STEP;
     each((p,b) => this.buttons(p,b,idle));
     each((p,b) => { if (s.freeze>0) s.freeze=Math.max(0,s.freeze-STEP); else this.advance(p,f,b,idle); });
@@ -129,8 +137,8 @@ export class BossSim extends Sim {
     each(() => this.fly(0)); if (s.phase==='fight') this.finish(); }
   // Friends ease apart when they stand in the same place. Any dash, roll or jump goes past.
   separate() {
-    if (!this.opts.pair) return this.apart(); const F=this.s.f, [a,,b]=F, busy=p => p.state==='dead'||p.air>=0||p.state==='dash'||p.state==='roll'; if (!busy(a)&&!busy(b)) { const d=Math.hypot(b.x-a.x,b.z-a.z), over=Math.min(2*RULES.radius-d,3*STEP); if (over>0) { const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1; a.x-=ux*over/2; a.z-=uz*over/2; b.x+=ux*over/2; b.z+=uz*over/2; } }
-    for (const i of [0,2]) if (!F[i].gone) this.as(i,() => this.apart()); }
+    if (!this.opts.pair) return this.apart(); const F=this.s.f, still=this.team.filter(p => p.state!=='dead'&&p.air<0&&p.state!=='dash'&&p.state!=='roll'); for (const a of still) for (const b of still.slice(still.indexOf(a)+1)) { const d=Math.hypot(b.x-a.x,b.z-a.z), over=Math.min(2*RULES.radius-d,3*STEP); if (over>0) { const ux=d>.001?(b.x-a.x)/d:0, uz=d>.001?(b.z-a.z)/d:1; a.x-=ux*over/2; a.z-=uz*over/2; b.x+=ux*over/2; b.z+=uz*over/2; } }
+    for (const i of this.seats) if (!F[i].gone) this.as(i,() => this.apart()); }
   finish() {
     if (!this.opts.pair) return super.finish(); const s=this.s, won=s.f[1].state==='dead', lost=this.team.every(p => p.state==='dead'); if (!won&&!lost) return;
     s.winner=won&&lost?-1:won?0:1; s.last=s.winner; if (s.winner>=0) s.wins[s.winner]++; s.phase='end'; s.t=0; this.emit('ko',s.winner); }
@@ -156,7 +164,7 @@ export class BossSim extends Sim {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;
     if (side>1.75&&d<5.4) { const r=this.random(f); if (r<.25&&s.now>=f.spinAt) return this.string(f,foe,'spin'); if (r<.85) { f.moves=''; f.last='behind'; return this.begins(f,foe,off<0?'behind':'behindL'); } f.wait=.25; return; }
     if (side>.6) return; // keeps turning
-    const can=STRINGS.filter(o => d>=o.near&&d<=o.far&&(!o.wait||s.now>=f[o.wait])), both=o => o.id==='spin'&&this.team.every(p => p.state!=='dead'&&Math.hypot(p.x-f.x,p.z-f.z)<=o.far)&&this.opts.pair?BOSS.pair.spin:1, w=o => (hot?o.hot:o.w)*(o.id===f.last?.25:1)*both(o), sum=can.reduce((a,o) => a+w(o),0); if (!sum) return;
+    const can=STRINGS.filter(o => d>=o.near&&d<=o.far&&(!o.wait||s.now>=f[o.wait])), both=o => o.id==='spin'&&this.team.filter(p => p.state!=='dead'&&Math.hypot(p.x-f.x,p.z-f.z)<=o.far).length>1?BOSS.pair.spin:1, w=o => (hot?o.hot:o.w)*(o.id===f.last?.25:1)*both(o), sum=can.reduce((a,o) => a+w(o),0); if (!sum) return;
     let r=this.random(f)*sum; const o=can.find(q => (r-=w(q))<0)||can[0]; this.string(f,foe,o.id); }
   string(f, foe, id) { const o=STRINGS.find(q => q.id===id); f.last=id; if (id==='spin') f.spinAt=this.s.now+BOSS.spinWait*(f.hot?.7:1); if (id==='leap') f.leapAt=this.s.now+BOSS.leapWait; f.moves=o.moves.slice(1).join(); this.begins(f,foe,o.moves[0]); }
   rests(f, extra=0) { const [a,b]=BOSS.pause[+f.hot]; this.set(f,'free',{ wait:a+(b-a)*this.random(f)+extra, moves:'' }); if (this.opts.pair) this.pick(f); }

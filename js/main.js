@@ -1,7 +1,7 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
-import { BossSim, BOSS, erupted, pace } from './boss.js';
+import { BossSim, BOSS, erupted, pace, seat } from './boss.js';
 import { BOSS_MOVES } from './boss-moves.js';
 import { Bot } from './bot.js';
 import { View } from './view.js';
@@ -25,9 +25,12 @@ async function start() {
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
 
-  // me: this player's fighter. In a duel that is 0 or 1. In the boss fight he is 1, the host is 0 and a friend is 2, and pair is on while there are two players or were at the start.
-  const G={ S, sound:sound.play, mode:'title', me:0, boss:false, pair:false, hostBoss:false, sim:null, session:null, net:null, foeName:'', hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
-    get foe() { return G.boss?1:1-G.me; }, get invited() { return forBoss(room); },
+  // me: this player's fighter. In a duel that is 0 or 1. In the boss fight he is 1, the host is 0 and the friends are 2 to 4, and pair is on when there was more than one player at the start.
+  // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
+  const G={ S, sound:sound.play, mode:'title', me:0, boss:false, pair:false, hostBoss:false, sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, log:null, speed:1, held:false, steps:0, moved:0, regain:false,
+    get foe() { return G.boss?1:1-G.me; }, get pals() { return G.pair?G.names.map((_,p) => seat(p)).filter(i => i!==G.me&&!G.sim.s.f[i]?.gone):[]; }, nameOf(i) { return G.names[i?i-1:0]||'Friend'; }, get invited() { return forBoss(room); },
+    changed() { G.net?.changed(); }, // name or weapon, for the others in the waiting room
+    startParty() { G.net?.start(); },
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
@@ -46,7 +49,7 @@ async function start() {
     leave() { G.cancel(true); G.boss=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
     host(boss) { G.problem=''; G.hosting=true; G.hostBoss=!!boss; G.link=''; ui.draw(0); connect().host(newCode(boss)); },
     join() { G.problem=''; G.joining=true; ui.draw(0); connect().join(room); },
-    cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; if (!quiet) ui.draw(0); },
+    cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; G.room=[]; if (!quiet) { if (G.mode==='title'&&ui.path.at(-1)==='room') ui.root('title'); else ui.draw(0); } },
     resumed() { input.clear(); grab(); },
     // While inspecting a fight against the AI, time can be stopped, slowed down or moved on one tick.
     rate() { return G.mode==='ai'&&S.inspect==='On' ? G.held?0:G.speed : 1; },
@@ -54,24 +57,28 @@ async function start() {
     saveLog() { const log=G.mode==='net'?logOnline(G.session,G.start):G.log?.done(botSettings(S)); if (!log||!log.a.length) return ''; const d=new Date(), two=x => String(x).padStart(2,'0'), name=`sword-duel-log-${d.getFullYear()}${two(d.getMonth()+1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([write(log,VERSION)],{ type:'application/json' })); a.download=name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href),10000); return name; },
   };
+  const list=a => a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0];
   const connect=() => { G.net?.end(); if (!window.Peer) { setTimeout(() => lost('The part that connects players didn’t load. Reload the page.')); return { host() {}, join() {} }; }
     const net=G.net=new Net({
       open() { G.link=location.origin+location.pathname+location.search+'#'+net.code; if (ui.open) ui.draw(0); },
       start(info) {
-        G.boss=G.pair=forBoss(net.code); G.mode='net'; G.held=G.regain=false; G.me=G.boss?net.me*2:net.me; G.foeName=info.name; G.joining=false; const w=net.me===0?[info.mine.weapon,info.weapon]:[info.weapon,joined.weapon]; const map=G.boss?BOSS.map:info.map; G.fresh(G.boss?{ seed:info.seed, pair:true }:{},w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, pair:true }:{}) };
+        G.boss=G.pair=net.party; G.mode='net'; G.held=G.regain=false; G.me=G.boss?seat(info.me):info.me; G.names=info.names; G.foeName=info.names[info.me?0:1]; G.joining=false; const w=info.weapons, map=G.boss?BOSS.map:info.map; G.fresh(G.boss?{ seed:info.seed, players:info.n }:{},w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, players:info.n }:{}) };
         // Your own buttons act after this many ticks. A little delay means fewer corrections on a slow connection.
         const delay=Math.max(1,Math.min(4,Math.round(info.rtt/2/1000/TICK*.6)+1));
-        G.session=new Session(G.sim,net.me,delay,pack({ weapon:w[net.me], map, ...input.still() }),m => net.send(m)); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
-        ui.path=['main']; ui.close(); ui.toast(info.name?`${info.name} has joined.`:'Your friend has joined.'); sound.play('go'); },
-      message(m) { if (G.session) G.session.receive(m); },
+        G.session=new Session(G.sim,info.me,delay,pack({ weapon:w[info.me], map, ...input.still() }),(m,p) => net.send(m,p),undefined,info.n,info.id); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
+        ui.path=['main']; ui.close(); ui.toast(G.boss?`You fight with ${list(G.pals.map(G.nameOf))}.`:G.foeName?`${G.foeName} has joined.`:'Your friend has joined.'); sound.play('go'); },
+      // Someone came into the waiting room or left it, or changed their name or weapon.
+      room(list, busy, me) { const more=list.length>G.room.length, last=list.at(-1); G.room=list; G.busy=busy; G.seat=me; G.joining=false; if (net.me&&G.mode==='title'&&ui.path.at(-1)==='join') ui.root('room'); else if (ui.open) ui.draw(); if (net.me===0&&more&&list.length>1&&!net.live) ui.toast(`${last.name||'A friend'} is in the waiting room.`); },
+      message(m, p) { G.session?.receive(m,p); },
+      left(p) { if (G.boss&&G.mode==='net'&&G.pals.length>1) { G.session.leave(p); ui.toast(`${G.names[p]||'A friend'} has left. The rest of you fight on.`); if (ui.open) ui.draw(); } else alone(); },
       gone() { alone(); },
       fail(text) { lost(text); } });
     net.hello(() => joined={ name:S.name, weapon:wid(), map:S.map, seed:Math.floor(Math.random()*1e9) }); return net; };
   // The connection has ended. A duel is over then, but whoever is left against the boss fights on without the network.
   const alone=() => { if (G.mode!=='net') return; if (!G.boss) { G.left=true; return; }
     const start=G.start, session=G.session; // the fight log ends where the friend left
-    G.log={ tick() {}, done:() => logOnline(session,start) }; G.sim.quit(2-G.me); G.mode='ai'; G.session=null; G.again=false; acc=0; prev=copyState(G.sim.s); ui.toast(`${G.foeName||'Your friend'} has left.`+(G.sim.s.phase==='over'?'':' You fight on alone.')); if (ui.open) ui.draw(); };
-  let joined=null; const lost=text => { const was=G.joining; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(G.hostBoss?'pair':'friend'); else if (G.mode==='net') alone(); else ui.toast(text); };
+    G.log={ tick() {}, done:() => logOnline(session,start) }; session.replay(); const names=G.pals.map(G.nameOf); for (const i of G.pals) G.sim.quit(i); G.net?.alone(); G.mode='ai'; G.session=null; G.again=false; acc=0; prev=copyState(G.sim.s); ui.toast(`${names.length>1?'The host':names[0]||'Your friend'} has left.`+(G.sim.s.phase==='over'?'':' You fight on alone.')); if (ui.open) ui.draw(); };
+  let joined=null; const lost=text => { const was=G.joining, party=G.net?.party||G.hostBoss; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(party?'pair':'friend'); else if (G.mode==='net') alone(); else ui.toast(text); };
 
   // ---------- what a moment in the duel sounds and looks like ----------
   const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
@@ -110,8 +117,8 @@ async function start() {
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; return pack({ ...i, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.me===0?S.map:0, rematch:G.again }); };
   const advance=dt => {
-    if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; if (G.session.waiting>9000) G.net?.drop(); if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
-    else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); if (G.boss) { const a=read(); if (G.me) G.sim.tick(NEUTRAL,a); else G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
+    if (G.mode==='net'&&G.session&&!G.left) { for (const e of G.session.update(dt,read)) happened(e); prev=G.session.prev; acc=G.session.acc; const quiet=G.session.waiting>9000||G.session.count>2&&G.session.waiting>6000; if (quiet) for (const [p,l] of [...G.session.lines]) if (performance.now()-l.heard>6000) G.net?.dropPlayer(p); if (!G.session) return; if (G.again&&G.sim.s.phase!=='over'&&G.sim.s.phase!=='count') G.again=false; }
+    else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); if (G.boss) { const a=read(); if (G.pair) G.sim.tick(G.names.map((_,p) => seat(p)===G.me?a:null)); else G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } const a=read(), b=pack({ weapon:botId() }), said=[]; G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); if (!G.boss) bot.logAt=0; }
     const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); } burning=!!fire; sound.burning(burning&&s.phase==='fight',ui.open);
     sound.crowd(G.mode==='title'?'':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
@@ -145,7 +152,7 @@ async function start() {
   addEventListener('pointermove',e => { if (finger?.id!==e.pointerId) return; const k=.0032*S.mouse; input.look((e.clientX-finger.x)*k,-(e.clientY-finger.y)*k*tilt()); finger.x=e.clientX; finger.y=e.clientY; }); for (const t of ['pointerup','pointercancel']) addEventListener(t,e => { if (finger?.id===e.pointerId) finger=null; });
   addEventListener('mouseup',e => input.release(MOUSE[e.button])); stage.addEventListener('contextmenu',e => { if (!e.target.closest('input,.link')) e.preventDefault(); });
   addEventListener('blur',() => { input.clear(); if (G.mode==='ai'&&!ui.open) ui.show(); }); document.addEventListener('visibilitychange',() => { input.clear(); if (document.hidden&&G.mode==='ai'&&!ui.open) ui.show(); });
-  addEventListener('pagehide',() => G.net?.send({ t:'bye' })); addEventListener('hashchange',() => { const c=codeIn(location.hash); if (c&&G.mode==='title') { room=c; G.problem=''; ui.root('join'); } });
+  addEventListener('pagehide',() => G.net?.bye()); addEventListener('hashchange',() => { const c=codeIn(location.hash); if (c&&G.mode==='title') { room=c; G.problem=''; ui.root('join'); } });
   for (const b of document.querySelectorAll('#pads button')) { const n='touch '+b.dataset.a; b.onpointerdown=e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (b.dataset.a!=='Throw') return input.press(n); if (G.sim.s.f[G.me].armed) input.throw(() => G.pair?G.sim.as(G.me,() => G.sim.throws(G.sim.s.f[G.me])):G.sim.throws(G.sim.s.f[G.me])); else ui.pulse(); }; b.onpointerup=b.onpointercancel=() => { b.classList.remove('on'); input.release(n); }; }
   const st=$('#stick'), knob=st.firstElementChild, drag=e => { const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n; input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
   st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); }; st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };

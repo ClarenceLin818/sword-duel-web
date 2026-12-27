@@ -8,11 +8,14 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
 
-const TEAMS=['Rooster','Heron','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
+const TEAMS=['Rooster','Heron','Heron','Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
-const TEAM_COLOURS=['#ff6a4d','#35d6cf','#35d6cf'], PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
+// In a boss fight fighters 2, 3 and 4 are the friends. The last two wear their own colours over the same two costumes.
+export const COATS=[,,,{ main:'E8B923', deep:'8A5A12', mantle:'FFF0A8' },{ main:'7A4FC0', deep:'43297A', mantle:'C9B0F2' }];
+export const TEAM_COLOURS=['#d8412f','#1c9c98','#1c9c98','#e8b923','#7a4fc0']; // by fighter, for the bars on the screen
+const GLOWS=['#ff6a4d','#35d6cf','#35d6cf','#ffd84a','#b48cff'], PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
 const SUDDEN=['hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
@@ -26,7 +29,7 @@ export class View {
     this.cam=new T.PerspectiveCamera(50,1,.1,900); this.camPos=new T.Vector3(); this.dir=0; this.look=new T.Vector3();
     faces.colorSpace=T.SRGBColorSpace; faces.magFilter=T.NearestFilter; faces.minFilter=T.LinearFilter; faces.generateMipmaps=false; this.faces=faces;
     this.ink=new T.MeshBasicMaterial({ color:'#2b2636', side:T.BackSide });
-    this.F=TEAMS.map(t => this.fighter(t)); this.F[2].root.visible=false; // the third is the friend in a boss fight for two
+    this.F=[0,1,2].map(i => this.fighter(TEAMS[i])); this.F[2].root.visible=false; // more of them once they are needed
     this.effects(); this.quality('High');
   }
   // ---------- set up ----------
@@ -42,8 +45,8 @@ export class View {
     for (let i=0;i<n;i++) { v.copy(sum.get(key(i))).normalize(); O[i*3]+=v.x*fat; O[i*3+1]+=v.y*fat; O[i*3+2]+=v.z*fat; }
     const h=new T.BufferGeometry(); h.setAttribute('position',new T.BufferAttribute(O,3)); const q=new T.Group(); q.add(m,new T.Mesh(h,this.ink)); return q;
   }
-  fighter(team) {
-    const { fighters:D, weapons:W }=this.data, hit={ value:0 }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team] }, pal=W.swatches.map(s => new T.Color('#'+colours[s]));
+  fighter(team, coat) {
+    const { fighters:D, weapons:W }=this.data, hit={ value:0 }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat }, pal=W.swatches.map(s => new T.Color('#'+colours[s]));
     const paint=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), face=this.toon({ map:tex },hit);
     const root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const bones={}; D.bones.forEach((b,i) => { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); const f=D.fighters[team][i]; if (!f) return;
@@ -64,7 +67,7 @@ export class View {
     this.trails=TEAMS.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(8*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
     const N=64, dot=new Uint8Array(N*N*4); for (let i=0;i<N*N;i++) { const r=Math.hypot(i%N-31.5,(i/N|0)-31.5)/31.5; dot.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4); } const soft=new T.DataTexture(dot,N,N); soft.magFilter=soft.minFilter=T.LinearFilter; soft.needsUpdate=true;
     const pad=new T.BufferGeometry(); pad.setAttribute('position',new T.Float32BufferAttribute([-1.2,0,1.2,1.2,0,1.2,1.2,0,-1.2,-1.2,0,1.2,1.2,0,-1.2,-1.2,0,-1.2],3)); pad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
-    this.glow=TEAMS.map((_,i) => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ color:TEAM_COLOURS[i], map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
+    this.glow=TEAMS.map((_,i) => { const m=new T.Mesh(pad,new T.MeshBasicMaterial({ color:GLOWS[i], map:soft, transparent:true, depthWrite:false })); m.visible=false; S.add(m); return m; });
   }
   // Rings on the floor for the inspect mode: body size, and how far the current attack reaches.
   marks(sim, at) {
@@ -142,10 +145,11 @@ export class View {
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
+    while (this.F.length<s.f.length) this.F.push(this.fighter(TEAMS[this.F.length],COATS[this.F.length]));
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
     const [up,since]=erupted(s.f[1],late(1)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[1].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
-    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant; for (const i of [0,2]) if (!(this.F[i].root.visible=!!s.f[i]&&!s.f[i].gone)) this.unseen(i); if (this.rings) for (const r of this.rings[2]) r.visible=false;
+    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant; for (let i=0;i<this.F.length;i++) if (i!==1&&!(this.F[i].root.visible=!!s.f[i]&&!s.f[i].gone)) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone) return; const extra=late(i); if (f.giant) return this.big(sim,f,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;

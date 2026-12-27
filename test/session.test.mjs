@@ -13,7 +13,7 @@ function play({ ping, jitter, seconds, late=0, breakAt }) {
     P.forEach((p,i)=>{ if (i===0||f>late) events[i].push(...p.update(1/60,read(i))); }); }
   return { P, events };
 }
-const agree=({P})=>{ const t=Math.min(...P.map(p=>Math.min(p.theirs.length,p.sim.s.tick)))-1; P.forEach(p=>p.replay()); assert.deepEqual(P[0].snaps.get(t),P[1].snaps.get(t)); assert.ok(t>0); return t; };
+const agree=({P})=>{ const t=Math.min(...P.map(p=>p.known))-1; P.forEach(p=>p.replay()); assert.deepEqual(P[0].snaps.get(t),P[1].snaps.get(t)); assert.ok(t>0); return t; };
 for (const [name,o] of [['same room',{ping:4,jitter:2}],['same country',{ping:50,jitter:12}],['across the world',{ping:220,jitter:40}],['guest starts late',{ping:60,jitter:10,late:20}]])
   test('both sides see the same duel: '+name,()=>{ const r=play({ ...o, seconds:60 }), t=agree(r); assert.ok(t>3400,'ticks '+t); assert.equal(r.P[1].stats.repairs,0); assert.ok(Math.abs(r.P[0].sim.s.tick-r.P[1].sim.s.tick)<=4,'apart '+(r.P[0].sim.s.tick-r.P[1].sim.s.tick));
     assert.ok(r.events[0].filter(e=>e.kind==='hit').length>4); console.log(name,r.P.map(p=>p.stats),'rtt',Math.round(r.P[0].rtt)); });
@@ -21,4 +21,4 @@ test('a guest that drifts is put right by the host',()=>{ const r=play({ ping:60
 test('waits when the other side goes quiet, and carries on after',()=>{ const r=play({ ping:60, jitter:5, seconds:3 }), p=r.P[0], t=p.sim.s.tick; for (let i=0;i<120;i++) p.update(1/60,()=>0); assert.ok(p.sim.s.tick-t<=24); });
 import { logOnline, replay } from '../js/log.js';
 test('an online fight log plays again exactly',()=>{ const {P}=play({ ping:80, jitter:10, seconds:40 }); for (const p of P) { const log=logOnline(p,{weapons:[0,2],map:0}); const sim=replay(log,()=>{}), t=log.a.length; p.replay(); assert.deepEqual(sim.s,t===p.sim.s.tick?p.sim.s:p.snaps.get(t)); } });
-test('junk from the other side is ignored',()=>{ const r=play({ ping:20, jitter:0, seconds:2 }), p=r.P[1]; for (const m of [{t:'s',s:null},{t:'s',s:{tick:1,f:[{},{}]}},{t:'i',f:1e9,i:[1]},{t:'i',f:p.theirs.length,i:['x',{},NaN]},{t:'i'},{}]) p.receive(m); p.update(1/60,()=>0); });
+test('junk from the other side is ignored',()=>{ const r=play({ ping:20, jitter:0, seconds:2 }), p=r.P[1]; for (const m of [{t:'s',s:null},{t:'s',s:{tick:1,f:[{},{}]}},{t:'i',a:[],q:[[0,1e9,[1]]]},{t:'i',a:[1e9,'x'],q:[[0,p.inputs[0].length,['x',{},NaN]],[7,0,[1]],null],x:[[0,'x'],[9,9],4]},{t:'i'},{}]) p.receive(m); p.update(1/60,()=>0); });
