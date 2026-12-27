@@ -2,6 +2,7 @@
 
 A test build of the 1v1 sword duel for play testing with friends. Three.js, no build step, no server of its own.
 
+- **Tutorial**: one short lesson for each move, against a dummy.
 - **Practice** against the AI, or **duel a friend**: make an invite link in the menu and send it. First to three rounds.
 - **Fight the boss** alone or with up to three friends: the invite opens a waiting room, and the host starts the fight.
 - Keyboard and mouse, controller, or touch.

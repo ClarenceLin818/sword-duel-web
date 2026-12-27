@@ -1,7 +1,7 @@
 // Connects two browsers directly (WebRTC). PeerJS's free public service only introduces them to each other;
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
-export const VERSION = 34;
+export const VERSION = 35;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 // An invite to fight the boss together starts with boss-, so that whoever opens it knows what they are joining.
