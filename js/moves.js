@@ -884,13 +884,15 @@ const bareMoves = () => {
 const MOMENTUM = {
   // run: seconds from the furthest wind-up to the hit. turn: most degrees the shaft may turn in 1/60 s.
   // past: degrees beyond the end of the blow, at seconds after it, mostly back by back. sweep: the same for a sweeping spear.
+  // stay: a heavy weapon goes on round the body and hangs out there until this long after the blow, while its head sinks, drop: degrees, as far as
+  // the floor lets it. Only then is it gathered in. body: how much of that turn the chest goes along with, .35 if not given.
   // plant: the step is over this much sooner, so that the feet stand when a heavy blade arrives.
   // hips: metres carried [forward, down] after a blow, thrust: the same for thrusts, home: over by this long after the end.
   // lead: the hips are this far ahead of the chest. trail: the tip lags the hands by this at the start. lag: order in the blow.
   // settle: degrees past the guard on the way back.
   sword:{ run:.12, turn:25, past:24, at:.07, back:.22, hips:[.03,.02], thrust:[.05,.01], home:.18, lead:.04, trail:.02, lag:.25, settle:3,
     hold:{ arms:.90, low:.12, lift:.5, down:.20, ahead:35, most:.46, away:.05, upright:8, floor:.10, line:.10, widen:28 } },
-  axe:{ run:.18, turn:20, past:42, at:.12, back:.34, plant:.06, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
+  axe:{ run:.18, turn:20, past:100, at:.17, back:.34, stay:.21, drop:42, body:.42, plant:.06, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
     // The hands circle the shoulders on long arms, in front of the chest, and never pass the neck (heavy-weapon-guide.md, rules 2 and 5).
     // arms: how straight, 1 is stretched. low: metres under the shoulders in a level swing, and at the end of a chop. ahead: most degrees
     // the hands run ahead of the chest or trail it. So that the reach stays, the body stays back in the blow: away metres, upright degrees.
@@ -960,18 +962,21 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     const tipEnd = tipOf(old(end)); let rest = end;
     for (const k of m.keys) if (k.t>end && k.t<total-.05 && 'g' in k && len(tipOf(old(k.t)).map((v,i) => v-tipEnd[i]))<(stuck?9:.35)) rest=k.t;
     const home = total-rest, slack = Math.min(1,home/.25);
-    const back = (t, wait, early) => t<=rest ? t : rest+home*clamp((t-rest-wait*slack)/(home-(wait+early)*slack));
+    const back = (t, wait, early) => { if (t<=rest) return t; const on=past>8&&W.stay ? Math.max(0,still-rest)*.8 : 0; return rest+home*clamp((t-rest-on-wait*slack)/(home-on-(wait+early)*slack)); };
     // Which way the weapon and the chest are going when the blow ends.
     const dE = unit(at(m.ch.d,end)), was = plan.time(end-.012,0), dW = unit(at(m.ch.d,was)), swung = angle(blade('d',E),dE)>25, axis = unit(cross(dW,dE));
     const pace = angle(dW,dE)/.012, cE = at(m.ch.c,end), cW = at(m.ch.c,was), turn = unit([cE[0]-cW[0],cE[1]-cW[1],0]);
-    let past = swung && !stuck ? W.past : 0; const gone = Math.max(rest,end+W.back+.06);
+    const brief = m===clips.dashAttack && !!W.stay; // little time after the blow: it goes just a quarter turn on and sinks less
+    let past = swung && !stuck ? (brief ? Math.min(W.past,90) : W.past) : 0; const still = end+Math.min(W.stay||0,(brief ? .29 : .36)*(total-end)), goneAt = () => W.stay && past>8 ? total : Math.max(rest,end+W.back+.06); let gone = goneAt();
     const beyond = t => { if (!past||t<=end) return 0; const v=Math.min(pace*W.at,3*past), b=end+W.back, r=.3*past; // peak, most of the way back, then a slow drift
-      if (t<end+W.at) return glide((t-end)/W.at, past, v, 0); if (t<b) return past-glide((t-end-W.at)/(W.back-W.at), past-r, 0, r*(W.back-W.at)/(gone-b)); return r*(1-clamp((t-b)/(gone-b))); };
+      if (t<end+W.at) return glide((t-end)/W.at, past, v, 0); if (W.stay&&past>8) return t<still ? past : past*(1-ease((t-still)/(gone-still))); if (t<b) return past-glide((t-end-W.at)/(W.back-W.at), past-r, 0, r*(W.back-W.at)/(gone-b)); return r*(1-clamp((t-b)/(gone-b))); };
+    const sunk = (q, t) => { if (past<=8||!W.drop||t<=end) return; const a=W.drop*(brief ? .5 : 1)*ease((t-end-W.at*.6)/(still-end-W.at*.6+.04))*(1-ease((t-still)/((gone-still)*.7))), d=unit(q.d), flat=Math.hypot(d[0],d[2])||1, floor=(.20-q.g[1])/TIP, y=Math.max(Math.min(d[1],floor),d[1]-Math.sin(a*D2R)), k=Math.sqrt(1-y*y)/flat; q.d=[d[0]*k,y,d[2]*k]; };
     // Where the weapon hangs still after the blow, on a thrust or near the floor, it sinks or rises slowly by its own weight.
     const wait = m.jump ? .80 : end+.02, sag = t => past>8||m.critical||t<=wait ? 0 : (type==='axe' ? 32 : 20)*(Math.min(t,gone)-wait)*(1-ease((t-gone)/Math.max(.1,(total-gone)*.6)));
-    const swing = (q, a) => { if (!a) return; q.d=spin(unit(q.d),axis,a); q.e=spin(q.e,axis,a); const o=[0,1.15,0]; q.g=spin(q.g.map((v,i) => v-o[i]),axis,a*.35).map((v,i) => v+o[i]); q.c=q.c.map((v,i) => v+turn[i]*a*.35); };
+    const swing = (q, a) => { if (!a) return; q.d=spin(unit(q.d),axis,a); q.e=spin(q.e,axis,a); const o=[0,1.15,0]; q.g=spin(q.g.map((v,i) => v-o[i]),axis,a*.35).map((v,i) => v+o[i]); q.c=q.c.map((v,i) => v+turn[i]*a*(W.body||.35)); };
     // A blow that ends near the floor goes only as far as the floor lets it.
     if (past) while (past>1) { const q=old(end); swing(q,past); if (tipOf(q)[1]>=(type==='axe'?.18:.10) || tipOf(q)[1]>=tipEnd[1]-.01) break; past-=1; }
+    gone = goneAt();
     const gd = unit(at(m.ch.d,total)), rd = unit(at(m.ch.d,rest)), homeAxis = unit(cross(rd,gd)), settle = angle(rd,gd)>15 && !stuck ? W.settle : 0;
     const [ahead, low] = m.critical||m.jump ? [0,0] : m===clips.dashAttack ? W.hips.map(v => v*.4) : swung ? W.hips : W.thrust, peak = Math.min(.05,W.home/3);
     const carried = t => t<=hit ? 0 : t<end+peak ? ease((t-hit)/(end+peak-hit)) : 1-ease((t-end-peak)/(W.home-peak));
@@ -981,7 +986,7 @@ const addMomentum = (type, clips, { curve, prepare }) => {
       pick('c',chest); for (const c of ['g','l','lw','hs']) pick(c,hands); q.d=blade('d',edge);
       const then=at(m.ch.p,hands); for (const c of ['g','l']) if (q[c]) q[c]=q[c].map((v,i) => v+q.p[i]-then[i]); // the hands belong to the body, also in a leap
       q.e=blade('e',edge);
-      swing(q,beyond(t)); { const a=sag(t)*(swung?-1:1), side=[-1,0,0]; if (a) { q.d=spin(unit(q.d),side,-a); q.e=spin(q.e,side,-a); q.c=[q.c[0]+a*.3,q.c[1],q.c[2]]; } }
+      swing(q,beyond(t)); sunk(q,t); { const a=sag(t)*(swung?-1:1), side=[-1,0,0]; if (a) { q.d=spin(unit(q.d),side,-a); q.e=spin(q.e,side,-a); q.c=[q.c[0]+a*.3,q.c[1],q.c[2]]; } }
       if (settle) { const x=(t-(total-.18))/.18; if (x>0) { const a=settle*ease(x/.6)*(1-ease((x-.6)/.4)); q.d=spin(unit(q.d),homeAxis,a); q.e=spin(q.e,homeAxis,a); } }
       if (type==='bare'&&t>end) { const a=.5*(Math.min(t,gone)-end)*(1-ease((t-gone)/(total-gone))); for (const c of ['g','l']) if (q[c][2]>.5) q[c]=[q[c][0],q[c][1]-a*.3,q[c][2]-a]; } // the fist comes back a little by itself
       const k=carried(t); q.p=[q.p[0],q.p[1]-low*k,q.p[2]+ahead*k]; q.d=unit(q.d);
@@ -1016,7 +1021,9 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     const gap = (a, b) => { const o={}; for (const c of ['p','c','g','d','e','l','lw','hs','hy']) if (c in a && c in b) o[c]=Array.isArray(a[c]) ? a[c].map((v,i) => v-b[c][i]) : a[c]-b[c]; return o; };
     const dStart = before && gap(before, all(0)), slower = (a, b, k) => { for (const c in a) a[c]=Array.isArray(a[c]) ? a[c].map((v,i) => (v-b[c][i])*k) : (a[c]-b[c])*k; return a; };
     const vStart = before && slower(gap(flow[0],flow[1]),gap(all(.01),all(0)),100), dMeet = meet && gap(meet, all(m.chain));
-    const final = t => { const q=all(t); if (dStart) { mend(q,dStart,1-ease(t/.16)); if (t<.16) mend(q,vStart,t*(1-t/.16)**2); } if (dMeet) mend(q,dMeet,t<m.chain ? ease((t-end)/(m.chain-end)) : 1-ease((t-m.chain)/.2)); return q; };
+    const final = t => { const q=all(t); if (dStart) { mend(q,dStart,1-ease(t/.16)); if (t<.16) mend(q,vStart,t*(1-t/.16)**2); } if (dMeet) mend(q,dMeet,t<m.chain ? ease((t-end)/(m.chain-end)) : 1-ease((t-m.chain)/.2)); if (W.stay&&past>8&&t>end) lie(q); return q; };
+    // However it hangs, the head stays on top of the floor.
+    function lie(q) { const d=unit(q.d), y=(.18-q.g[1])/TIP; if (d[1]<y) { const k=Math.sqrt((1-y*y)/Math.max(1e-6,1-d[1]*d[1])); q.d=[d[0]*k,y,d[2]*k]; } }
     const exact = [...new Set([0,hit,end,m.chain,m.guard,total,...m.keys.map(k => k.t)])].filter(t => t!=null), times = [...exact];
     for (let i=0; i<=total*120; i++) { const t=+(i/120).toFixed(5), quick=t>plan.from && t<end+W.at+.02; if ((quick||i%2===0) && !exact.some(x => Math.abs(x-t)<.003)) times.push(t); }
     const round = v => Array.isArray(v) ? v.map(round) : +v.toFixed(5);
@@ -1141,6 +1148,9 @@ const joinedClip = (by, strike, pose, clip, struck) => { const { ease, lean } = 
 // q: the last pose shown, before: the one dt seconds earlier, t: seconds since then.
 const carryOn = (q, speed, t) => { const o = { ...q }, u = .05*(1-Math.exp(-t/.05)); for (const c in speed) o[c] = Array.isArray(q[c]) ? q[c].map((v,i) => v+speed[c][i]*u) : q[c]+speed[c]*u; return o; };
 const speedOf = (q, before, dt) => { const o = {}, most = { p:3, g:9, l:9, d:25, e:25, c:900, hy:400 }; for (const c in most) if (c in q && c in before) { const cap=v => Math.max(-most[c],Math.min(most[c],v)); o[c] = Array.isArray(q[c]) ? q[c].map((v,i) => cap((v-before[c][i])/dt)) : cap((q[c]-before[c])/dt); } return o; };
+// From one pose of the arms to another when the weapon points the opposite way: it goes round the side the hands are on instead of through the
+// body. u: 0 to 1. Gives the new direction of the shaft.
+const roundTo = (a, b, side, u) => { const n = v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, p=n(a), q=n(b), yaw = v => { const y=Math.atan2(v[0],v[2]); return (y*side<-Math.PI/2 ? y+side*2*Math.PI : y); }, ya=yaw(p), yb=yaw(q), y=ya+(yb-ya)*u, h=Math.asin(p[1])+(Math.asin(q[1])-Math.asin(p[1]))*u; return [Math.sin(y)*Math.cos(h),Math.sin(h),Math.cos(y)*Math.cos(h)]; };
 
 // Moves for the axe and spear, in the same format as moves.js. Load moves.js first.
 // Sizes and meshes come from weapons/weapons.json. Each set is drawn for the first weapon named under fits. A second
@@ -1270,4 +1280,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS };
