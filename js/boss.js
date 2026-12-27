@@ -5,10 +5,10 @@ import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks,
 
 export const BOSS = {
   name:'Big Toast', map:4, start:[-9,7], // he and the player start this far along x from the middle
-  health:3*RULES.health, posture:2*RULES.posture, // asked for by Clarence: three times and double the player's
+  health:4*RULES.health, posture:2*RULES.posture, // asked for by Clarence: double the player's posture, and three times his health at first, later more
   // Against more than one: size is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
   // near and hurt make the closer one and the one who hurt him most since the last pick likelier, again what is left after two strings at the same one. Never a fourth.
-  pair:{ size:[[300,200],[600,300],[1000,400],[1400,500]], apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
+  pair:{ size:[[400,200],[800,300],[1350,400],[1850,500]], apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
   parried:28,                 // posture he loses when an attack of his is parried
   radius:1.10,                // his body on the floor
   kneel:3.0, critical:2.4,    // how long a posture break lasts, and until when a critical strike can start
