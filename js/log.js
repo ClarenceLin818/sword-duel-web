@@ -3,10 +3,11 @@
 import { seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
 import { BrawlSim } from './brawl.js';
+import { mobOf } from './mobs.js';
 import { Sim, TICK, WEAPON_IDS, MAP_IDS, thought, roundNumber } from './sim.js';
 
-export class Recorder { // a practice fight, or one against a boss: boss is his seed and who his number in bosses.js. t holds what the AI pressed, once for each half tick it was asked
-  constructor(sim, weapons, map, boss, who=0) { this.sim=sim; this.log={ mode:'practice', you:0, start:{ weapons, map, practice:!!sim.opts.practice, ...(boss!=null?{ boss, who }:{}) }, endless:[], god:[], a:[], b:[], t:[] }; }
+export class Recorder { // a practice fight, or one against a boss: boss is his seed and who his number in bosses.js. In practice the opponent is kept as mob, his id in mobs.js, with a seed too if he decides for himself. t holds what the AI pressed, once for each half tick it was asked
+  constructor(sim, weapons, map, boss, who=0) { this.sim=sim; this.log={ mode:'practice', you:0, start:{ weapons, map, practice:!!sim.opts.practice, ...(sim.opts.mob?{ mob:sim.opts.mob, ...(boss!=null?{ seed:boss }:{}) }:boss!=null?{ boss, who }:{}) }, endless:[], god:[], a:[], b:[], t:[] }; }
   // endless and god can be switched during a fight, so each is kept as [from which tick, on or off].
   tick(a, b, said) { const L=this.log; for (const k of ['endless','god']) { const on=!!this.sim.opts[k]; if (!L[k].length?on||k==='endless':L[k].at(-1)[1]!==on) L[k].push([L.a.length,on]); } L.a.push(a); L.b.push(b); L.t.push(said); }
   done(opponent) { return { ...this.log, opponent }; }
@@ -19,13 +20,13 @@ export function logOnline(s, start) {
 }
 // Plays a log again. each(sim, events) is called after every tick.
 export function replay(log, each) {
-  const S=log.start, sim=S.boss!=null?new BOSSES[bossNo(S.who)].Sim({ seed:S.boss, players:S.players||(S.pair?2:1) }):S.sides?new BrawlSim({ sides:S.sides, team:S.team }):new Sim({ practice:S.practice }); sim.begin(S.weapons,S.map); let k=0, g=0; const god=log.god||[];
+  const S=log.start, sim=S.boss!=null?new BOSSES[bossNo(S.who)].Sim({ seed:S.boss, players:S.players||(S.pair?2:1) }):S.sides?new BrawlSim({ sides:S.sides, team:S.team }):new (S.mob?mobOf(S.mob).Sim:Sim)({ practice:S.practice, ...(S.mob?{ mob:S.mob }:{}), ...(S.seed!=null?{ seed:S.seed }:{}) }); sim.begin(S.weapons,S.map); let k=0, g=0; const god=log.god||[];
   for (let i=0;i<log.a.length;i++) { while (k<log.endless.length&&log.endless[k][0]<=i) sim.opts.endless=log.endless[k++][1]; while (g<god.length&&god[g][0]<=i) sim.opts.god=god[g++][1];
     const said=log.t?[...log.t[i]]:null; sim.tick(log.more||S.sides?[log.a[i],log.b[i],...(log.more||[]).map(p => p[i])]:log.a[i],log.b[i],said?() => thought(said.shift()):undefined); each(sim,sim.events.splice(0)); }
   return sim;
 }
 
-const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', thrust:'the charged attack', charge2:'the charged attack', charge3:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack', critical:'the critical strike', throw:'the throw', punchR:'a punch', punchL:'a punch', ...Object.fromEntries([...BOSSES].reverse().flatMap(b => Object.entries(b.kit.M)).map(([k,m]) => [k,'the '+m.name.toLowerCase()])) }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
+const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', slash4:'attack 4', slash5:'attack 5', thrust:'the charged attack', charge2:'the charged attack', charge3:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack', critical:'the critical strike', throw:'the throw', punchR:'a punch', punchL:'a punch', ...Object.fromEntries([...BOSSES].reverse().flatMap(b => Object.entries(b.kit.M)).map(([k,m]) => [k,'the '+m.name.toLowerCase()])) }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
 const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'Your':n+'’s', verb=(n,v) => n==='You'?v:v==='miss'?'misses':v==='parry'?'parries':v==='dash'?'dashes':v+'s';
 export const attackName=k => NAMES[k];
 // One event in words, or '' for those not worth a line. who(i) names a fighter.
@@ -47,11 +48,11 @@ export const unpairs=p => p.flatMap(([x,n]) => Array(n).fill(x));
 const r2=x => Math.round(x*100)/100;
 // The file: readable lines first, then positions ten times a second, then the buttons to play it again from.
 export function write(log, version) {
-  const fight=[], samples=[], boss=BOSSES[bossNo(log.start.who)], sides=log.start.sides, players=sides?.length||log.start.players||(log.start.pair?2:1), pair=!sides&&players>1, me=pair?seat(log.you):log.you, crew=['Rooster','Heron','Yellow','Purple'].slice(0,players), who=i => i===me?'You':sides?`Player ${i+1}`:log.start.boss!=null&&i===1?boss.name:log.mode==='practice'?'AI':players>2?crew[i&&i-1]:'Friend'; let n=0;
-  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?sides?`Fight. ${s.f.map((f,i) => `${who(i)}: ${f.w}, side ${sides[i]+1}`).join('; ')}.`:`Fight. Rooster has the ${s.f[0].w}, ${pair?crew.slice(1).map((c,k) => `${c} the ${s.f[k+2].w}`).join(', '):`Heron the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
+  const fight=[], samples=[], boss=BOSSES[bossNo(log.start.who)], mob=log.start.mob&&log.start.mob!=='duelist'?mobOf(log.start.mob):null, sides=log.start.sides, players=sides?.length||log.start.players||(log.start.pair?2:1), pair=!sides&&players>1, me=pair?seat(log.you):log.you, crew=['Rooster','Heron','Yellow','Purple'].slice(0,players), who=i => i===me?'You':sides?`Player ${i+1}`:log.start.boss!=null&&i===1?boss.name:log.mode==='practice'?mob?mob.name:'AI':players>2?crew[i&&i-1]:'Friend'; let n=0;
+  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?sides?`Fight. ${s.f.map((f,i) => `${who(i)}: ${f.w}, side ${sides[i]+1}`).join('; ')}.`:`Fight. Rooster has the ${s.f[0].w}, ${pair?crew.slice(1).map((c,k) => `${c} the ${s.f[k+2].w}`).join(', '):`${mob?mob.name:'Heron'} the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${NAMES[e.move]}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
     if (n++%6===0) samples.push([r2(n*TICK),round,s.phase,r2(sim.dist()),...s.f.flatMap(f => [f.state==='attack'?f.move:sim.guarding(f)?'guard':f.sprint&&f.state==='free'?'sprint':f.state,r2(f.t),f.health,r2(f.posture),r2(f.x),r2(f.z)])]); });
   const each=['doing','for seconds','health','posture','x','z'];
-  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:sides?`Player ${me+1}`:pair?crew[log.you]:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?boss.weapon:WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
-    samples:{ columns:['seconds','round','phase','apart',...(sides?sides.flatMap((_,i) => each.map(x => `Player ${i+1} ${x}`)):[...each.map(x => 'Rooster '+x),...each.map(x => (pair?boss.name:'Heron')+' '+x),...crew.slice(1).flatMap(c => each.map(x => c+' '+x))])], rows:samples }, replay:{ start:log.start, endless:log.endless, ...(log.god?.length?{ god:log.god }:{}), a:pairs(log.a), b:pairs(log.b), more:log.more?.map(pairs), t:log.t&&pairs(log.t.map(x => x.join())) } });
+  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:sides?`Player ${me+1}`:pair?crew[log.you]:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?boss.weapon:i&&mob?mob.weapon:WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
+    samples:{ columns:['seconds','round','phase','apart',...(sides?sides.flatMap((_,i) => each.map(x => `Player ${i+1} ${x}`)):[...each.map(x => 'Rooster '+x),...each.map(x => (pair?boss.name:mob?mob.name:'Heron')+' '+x),...crew.slice(1).flatMap(c => each.map(x => c+' '+x))])], rows:samples }, replay:{ start:log.start, endless:log.endless, ...(log.god?.length?{ god:log.god }:{}), a:pairs(log.a), b:pairs(log.b), more:log.more?.map(pairs), t:log.t&&pairs(log.t.map(x => x.join())) } });
 }
 export const read=text => { const o=JSON.parse(text), r=o.replay; return { mode:o.mode, start:r.start, endless:r.endless, ...(r.god?{ god:r.god }:{}), a:unpairs(r.a), b:unpairs(r.b), ...(r.more?{ more:r.more.map(unpairs) }:{}), t:r.t&&unpairs(r.t).map(x => x?x.split(',').map(Number):[]) }; };

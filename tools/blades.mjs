@@ -10,7 +10,8 @@ const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it
   const hand=solve(q).w, [from,tip,out]=shapes[id].hit, p=(x,y) => { const v=new Vector3(x,y,0).applyMatrix4(hand); return [Math.round(v.x),Math.round(-v.y)]; };
   return [...p(0,8),...p(0,tip),...(out?[...p(out,from),...p(out,tip)]:[])]; };
-const table=WEAPON_IDS.map(id => `${id}:{\n${[...ATTACKS,...CHARGES.slice(1),...SPECIALS].map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
+const { STICK }=await import(here('js/scout-model.js')), { SCOUT }=await import(here('js/scout.js')); shapes[SCOUT.arm]=STICK;
+const table=[...WEAPON_IDS,SCOUT.arm].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
 fs.writeFileSync(here('js/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge.

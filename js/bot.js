@@ -237,7 +237,7 @@ class Bot {
       if (g.thrust) { o.attack=me.state!=='attack'||me.t<.2; return; }
       if (me.state!=='attack') { o.attack=true; return; }
       if (g.charge&&me.move==='slash'+g.slashes&&me.t<.2&&foe.state!=='stagger') { o.attack=true; return; } // still held, so it becomes the charged attack
-      const m=arm(me).M[me.move], n={slash1:1,slash2:2,slash3:3,rollAttack:2}[me.move]??3;
+      const m=arm(me).M[me.move], n=me.move==='rollAttack'?2:+/^slash(\d)$/.exec(me.move)?.[1]||3;
       // The third slash is slow. Someone who has just attacked out of a sprint is back with the next one before it is over.
       if ((n===2&&now-this.rushed<6&&foe.state!=='stagger')||(foe.state==='stagger'&&!this.strikes)||((foe.state==='jump'||foe.move==='jumpAttack')&&foe.t>=s.reaction*.5)||(this.evasive(now)&&foe.state!=='stagger')||(foe.state==='roll'&&this.rolls>0&&foe.t>=s.reaction*.5)||(foe.move==='throw'&&foe.t>=s.reaction*.5&&d>M.slash1.travel)) g.slashes=n; // the rest would miss, or be a strike it doesn't go for
       o.attack=n<g.slashes && m.next && me.t>m.chain-.06; return; }
@@ -257,7 +257,7 @@ class Bot {
     if ((open||!threatened&&(now>=this.shut||foe.state==='stagger')) && !o.block && (down||now>=this.readyAt) && !this.sparing(foe,now) && duel.free(me) && me.state!=='attack') {
       if (down&&!this.next?.down) this.next={ ...this.pick(true,me), down:true };
       // A staggered opponent can be struck down: run in and press attack as soon as the strike can start.
-      if (foe.state==='stagger'&&s.attackChoice==='any'&&foe.t<=STRIKE.until+(this.strikes?-.05:.05)) {
+      if (foe.state==='stagger'&&STRIKE.from[me.w]&&s.attackChoice==='any'&&foe.t<=STRIKE.until+(this.strikes?-.05:.05)) {
         if (!down) return; // hasn't noticed yet, and any attack now would be a strike
         if (!this.strikes) { this.thought='Letting you get up'; return; }
         if (d<=STRIKE.from[me.w]-.05) { this.next=null; this.string={ slashes:1, begun:false, until:now+.1 }; this.thought='Critical strike'; o.attack=true; }

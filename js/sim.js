@@ -119,6 +119,7 @@ export class Sim {
   // What the boss fight (boss.js) and fights between several players (brawl.js) do differently.
   get goal() { return RULES.wins; }
   full(f) { return RULES.posture; } // a full posture bar
+  weak(f) { return f.health<RULES.hurtBelow; } // so little health left that posture comes back slowly
   blow(f, move) { return ARMS[f.w].M[move]; } // the attack that lands
   wide(foe) { return THROW.body; }
   owner(i) { return i; } // whose buttons move fighter i, or -1
@@ -266,7 +267,7 @@ export class Sim {
     if (f.state==='attack'&&f.move==='throw'&&f.armed&&f.t>=THROW.release-1e-6) this.release(f);
     // Posture drains after a quiet spell, but never while block is held.
     if (f.state!=='stagger' && !MOBILE[f.state] && !this.guarding(f) && !f.sprint && !SPECIALS.includes(f.move) && f.posture>0 && s.now-f.calmAt>RULES.recoverDelay)
-      f.posture=Math.max(0, f.posture-(f.health<RULES.hurtBelow?RULES.recoverHurt:RULES.recover)*STEP);
+      f.posture=Math.max(0, f.posture-(this.weak(f)?RULES.recoverHurt:RULES.recover)*STEP);
     // Fighters always face each other unless locked in an attack, a stagger or defeat. A dash or roll can go past the other
     // fighter, so it keeps its facing until it can block again and then turns.
     const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
@@ -339,7 +340,7 @@ export class Sim {
         foe.clip=m.parry; foe.clipT=0; foe.lockUntil=foe.guardLock=-9; const broke=f.posture>=this.full(f);
         this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:ARMS[f.w].parried }); if (!far) f.slide=broke?.2:.25; // a thrower is too far away to be thrown back or caught
         if (broke) this.breaks(i); else if (!far) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
-      else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; s.freeze=Math.max(s.freeze,jump?jump.blockPause:this.weight(f,m,true)); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
+      else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; s.freeze=Math.max(s.freeze,jump?jump.blockPause:this.weight(f,m,true)); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=this.full(foe);
         if (UNPARRYABLE.includes(move)) f.lockUntil=f.guardLock=s.now+RULES.heavyLock, f.still=BLOCKED.hold[move]?.time||0; // blocking is the only guard against it, so that is what leaves the attacker open
         if (jump&&!broke) foe.lockUntil=s.now+RULES.jumpHold; // whoever blocked a jump attack is held as long, but can still block, turn and parry
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture, timed }); if (broke) this.breaks(1-i); }
@@ -349,7 +350,7 @@ export class Sim {
     if (m.special) f.vx=f.vz=0;
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,RULES.posture-1):Infinity); }
-    const broke=foe.posture>=RULES.posture&&foe.state!=='stagger'&&foe.health>0;
+    const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke });
     if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
     foe.guardLock=-9; foe.vx=foe.vz=0;
