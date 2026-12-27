@@ -281,7 +281,7 @@ function curve(ks, t) {
 const PIVOT = [0,.42,.12];
 const HEADINGS = { Forward:0, ForwardRight:45, Right:90, BackRight:135, Back:180, BackLeft:-135, Left:-90, ForwardLeft:-45 };
 const DASH = { total:.36, distance:2.4, from:.02, to:.30, act:.26, block:.22, safe:[.04,.20], blur:.05 }; // blur: the fighter is smeared over the path of the last .05 s
-const ROLL = { total:.70, distance:3.2, act:.58, block:.54, safe:[.05,.35] };
+const ROLL = { total:.70, distance:4.5, act:.58, block:.54, safe:[.05,.35] };
 const JUMP = { total:1.05, leave:.10, land:.814, height:1.25, gravity:19.6, launch:7.0, act:.95, block:.91 };
 const spinY = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0]*c+v[2]*s, v[1], v[2]*c-v[0]*s]; };
 const spinX = (v,a) => { const s=Math.sin(a*Math.PI/180), c=Math.cos(a*Math.PI/180); return [v[0], v[1]*c-v[2]*s, v[1]*s+v[2]*c]; };
@@ -308,7 +308,8 @@ const mobility = (G, tuck) => {
         fr:foot(FR,rightLeads), fl:foot(FL,!rightLeads) }; }) };
     // Sideways and forwards it dives over in the direction it is going. The three backward ones go over the shoulders instead.
     const over = Math.abs(a) > 100 ? -1 : 1, face = over > 0 ? a : a-180*Math.sign(a), D = ROLL.distance;
-    const go = [[0,0],[.05,.08],[.12,.62],[.20,1.25],[.30,1.98],[.40,2.62],[.48,2.98],[.58,3.17],[.64,D]], TOUCH = .42;
+    // Most of the way is covered in the dive. The last .58 m, while the feet come down, are the same as in the shorter roll before it.
+    const go = [[0,0],[.05,.08],[.12,.76],[.20,1.74],[.30,2.92],[.40,D-.58],[.48,D-.22],[.58,D-.03],[.64,D]], TOUCH = .42;
     const body = t => { const s = curve(go,t); return { go:[right*s,0,fwd*s], turn:face*step(t,.01,.12)*(1-step(t,.44,.62)), flip:over*curve([[0,0],[.04,0],[.12,42],[.20,130],[.30,245],[.38,322],[.46,360]],t), rise:curve(RISE[over>0?'forward':'back'],t) }; };
     // The back uncurls as the tumble ends, so the fighter comes up without bowing a second time.
     const uncurl = over > 0 ? [[0,G.c[0]],[.06,45],[.12,90],[.16,96],[.30,96],[.38,60],[.46,32],[.56,20],[.70,G.c[0]]] : [[0,G.c[0]],[.06,18],[.12,58],[.20,96],[.36,96],[.46,60],[.56,26],[.70,G.c[0]]];
@@ -318,7 +319,7 @@ const mobility = (G, tuck) => {
       if (t < lift) return worldToBody(q, home);
       const end = [home[0]+right*D, 0, home[2]+fwd*D], first = bodyToWorld(settled, tuckFoot); first[1] = 0;
       const k = step(t, down, down+.12), late = [...mix(first,end,k)]; late[1] = .06*Math.sin(Math.PI*k);
-      const early = worldToBody(q, home), landed = worldToBody(q, late), hold = mix(early, tuckFoot, step(t,lift,lift+.08));
+      const early = worldToBody(q, home), landed = worldToBody(q, late), hold = mix(early, tuckFoot, step(t,lift,lift+.06));
       return mix(hold, landed, step(t,TOUCH-.06,TOUCH)); };
     out['roll'+name] = { name:'Roll', ...ROLL, go:dir.map(x=>x*D), keys:bake(ROLL.total, t => {
       const q = body(t), k = step(t,.0,.11)*(1-step(t,.40,.64)), w = step(t,.0,.10)*(1-step(t,.44,.64)), rightFirst = over > 0 || right > 0;

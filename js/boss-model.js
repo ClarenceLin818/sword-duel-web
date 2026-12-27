@@ -37,7 +37,7 @@ loft([-.27,-.24,.24,.27].map((x,i) => { const r=i%3?.085:.06; return Array.from(
 // ---------- head ----------
 part('head'); { const R=.31, n=9; loft(Array.from({ length:n+1 },(_,i) => { const a=(i/n-.5)*Math.PI*.985; return ring(R*Math.cos(a),R*Math.cos(a),.25+R*Math.sin(a),0,0,18,.5,0); }),'skin'); } for (const k of [-1,1]) disc(k*.20,.15,.185,.05,.034,.042,'cheek',8); // a ball, with nothing sticking out but the eyes
 // a small white cap on top of the ball, tipped back a little, with a short peak and a button
-{ const tip=([x,y,z]) => { const u=-.16, Y=y-.25; return [x,.25+Y*Math.cos(u)-z*Math.sin(u),z*Math.cos(u)+Y*Math.sin(u)]; }, r=(w,y) => ring(w,w,y,0,0,12,.5,0).map(tip);
+{ const K=.65, tip=([x,y,z]) => { const u=-.16, Y=.281+(y-.485)*K, Z=z*K; return [x*K,.25+Y*Math.cos(u)-Z*Math.sin(u),Z*Math.cos(u)+Y*Math.sin(u)]; }, r=(w,y) => ring(w,w,y,0,0,12,.5,0).map(tip);
   loft([r(.198,.485),r(.206,.50),r(.206,.525)],'cap2'); loft([r(.200,.52),r(.188,.585),r(.140,.635),r(.060,.655)],'cap'); loft([r(.026,.65),r(.022,.672)],'cap2');
   const peak=(y,g) => Array.from({ length:9 },(_,i) => { const a=(.12+.76*i/8)*Math.PI; return [Math.cos(a)*(.185+g),y-.02*Math.abs(Math.cos(a)),.07+Math.sin(a)*(.225+g)]; }).map(tip); loft([peak(.488,0),peak(.508,.004)],'cap2'); }
 part('head','eyes'); for (const k of [-1,1]) disc(k*.10,.285,.235,.078,.10,.082,'white',12);
