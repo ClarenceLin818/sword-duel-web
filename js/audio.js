@@ -24,17 +24,11 @@ export function crowd(place, mood=0, quiet=false) {
   if (people) for (const k in CHEERS) for (let i=1;i<=CHEERS[k];i++) fetchOnce(k+i+'.flac',b => (bank[k]??=[]).push(b));
   fetchOnce(`crowd-${name}.mp3`,b => { bank['crowd-'+name]=b; }); const b=bank['crowd-'+name]; if (!b) return;
   if (!murmur) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=.5+(CROWDS[name]||AMBIENT[name]); g.gain.value=0; s.connect(g).connect(stands); s.start(t,.5); murmur={ name, people, s, g }; } // half a second of the loop's other end is kept on each side, so MP3 padding can't leave a gap
-  murmur.g.gain.setTargetAtTime(blaze?0:(1+.6*mood)*(quiet?.5:1),t,.35); // the island's small fires crackle, the pillars only roar
+  murmur.g.gain.setTargetAtTime(t<calmTill?0:(1+.6*mood)*(quiet?.5:1),t,.35);
 }
-// The pillars of flame round the boss, on top of the island's own sound.
-let blaze;
-export function pillars(on, quiet=false) {
-  if (!ctx||!on&&!blaze) return; const t=ctx.currentTime;
-  if (!on) { blaze.g.gain.setTargetAtTime(0,t,.3); blaze.s.stop(t+2); blaze=null; return; }
-  fetchOnce('firepillars.mp3',b => { bank.firepillars=b; }); const b=bank.firepillars; if (!b) return;
-  if (!blaze) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=12.5; g.gain.value=0; s.connect(g).connect(out.fx); s.start(t,.5); blaze={ s, g }; }
-  blaze.g.gain.setTargetAtTime(quiet?.5:1,t,.2);
-}
+// The campfires round the boss erupt. The island's own sound makes room for it and comes back as it ends.
+let calmTill=0;
+export function erupt() { play('erupt',{ exact:true }); if (ctx) calmTill=ctx.currentTime+2.8; }
 const stop=(c,fade) => { if (!c) return; const t=ctx.currentTime; if (c.from>t) c.s.stop(); else { c.g.gain.setTargetAtTime(0,t,fade/3); c.s.stop(t+fade*2); } if (shout===c) shout=null; };
 // One cheer at a time. A bigger one takes over; a smaller or equal one is skipped while the last is younger than a second.
 export function cheer(size, { loud=1, after=.18, rank=size }={}) {
