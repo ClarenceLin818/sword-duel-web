@@ -526,6 +526,9 @@ return { name:'Spear', fits:['longbill'],
 const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ dash:.12, roll:.16, away:.5 }, sprintSpeed:5.5, press:[.10,.50],
   // The dive: time seconds after it starts, the feet are height metres up and the blow lands. See diveGravity.
   dive:{ from:.36, time:.22, height:.466 },
+  // The jump attack can't be interrupted: from the moment it starts until this time on its clip, a hit costs health and pauses
+  // both fighters for pause seconds, but the attack goes on. A parry still stops it, and so does losing the last health.
+  steady:{ jumpAttack:{ until:.67, pause:.10 } },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
   hits:{ quillblade:[[12,16],[6,9],[8,12],[23,24]], broadwing:[[21,28],[11,15],[15,21],[30,24]], longbill:[[16,16],[9,9],[12,12],[27,24]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.

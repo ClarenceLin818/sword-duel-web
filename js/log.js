@@ -28,7 +28,7 @@ export const attackName=k => NAMES[k];
 export function describe(e, who) {
   const D=who(e.by), A=who(1-e.by), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
   switch (e.kind) {
-    case 'hit': return `${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: ${e.damage} damage${half}.`;
+    case 'hit': return `${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: ${e.damage} damage${half}${e.steady?', but the jump attack goes on':''}.`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;

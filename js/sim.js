@@ -174,6 +174,8 @@ export class Sim {
   }
   // Is the enemy on one knee, near enough and in front? Then attack is a critical strike, which can no longer miss once it has started.
   kneels(f, foe, ang) { return f.armed && f.air<0 && foe.state==='stagger' && foe.t<=CRITICAL.until+1e-6 && this.dist()<=CRITICAL.from[f.w] && Math.cos(this.toward(f,foe)-ang)>=Math.cos(CRITICAL.angle*Math.PI/180); }
+  // Nothing but a parry or the last of their health stops someone in a jump attack, until the weapon can no longer hit.
+  steady(f) { return f.state==='attack'&&f.move==='jumpAttack'&&f.t<SPECIAL.steady.jumpAttack.until-1e-6; }
   executes(f) { return f.state==='attack'&&f.move==='critical'; }
   toward(f, foe) { return Math.atan2(foe.x-f.x,foe.z-f.z); }
   off(f, foe) { const a=this.toward(f,foe)-f.face; return Math.abs(Math.atan2(Math.sin(a),Math.cos(a))); } // how far to the side of f the other fighter is
@@ -296,9 +298,11 @@ export class Sim {
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return pressed<=window?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
-    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:RULES.hitPause); foe.flash=0; foe.guardLock=-9; foe.vx=foe.vz=0; const [dur,guard]=m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
+    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:RULES.hitPause); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
     if (m.special) f.vx=f.vz=0;
-    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was });
+    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0 });
+    if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
+    foe.guardLock=-9; foe.vx=foe.vz=0;
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return 'hit'; }
     if (sure) { const from=IMPACT.critical.hurt[f.w], r=REACT[from]; foe.posture=0; foe.slide=0; foe.heading=f.face+Math.PI; // it ends the stagger. heading is where the other faces, so that the clip's way back is away from the blow
       this.set(foe,'hit',{ hitFor:r.total, hitGuard:r.block, from, rootWas:0, lockUntil:s.now+r.act, queued:-9 }); return 'hit'; }
