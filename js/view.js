@@ -1,7 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight, hurtBy, bounceSpan, bounceBack, carryOn, speedOf } from './moves.js';
-import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, height, stands, warns, warning } from './sim.js';
+import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
@@ -115,9 +115,9 @@ export class View {
 
   // ---------- which pose ----------
   // The clip for fighter i, who was just hit: whoever has just landed a blow on them is the nearest one in an attack that has landed, or whose
-  // weapon has just stopped flying. '' for a boss, a jump attack and a critical strike, which have reactions of their own.
+  // weapon has just stopped flying. '' for a boss and a jump attack, which have reactions of their own.
   struckBy(sim, i) {
-    const s=sim.s, f=s.f[i]; if (!/^hit[LRH]$/.test(f.from)) return ''; let best=9, id='';
+    const s=sim.s, f=s.f[i]; if (STRUCK.includes(f.from)) { const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3); return g?'struck_'+ARMS[g.w].type:''; } if (!/^hit[LRH]$/.test(f.from)) return ''; let best=9, id='';
     s.f.forEach((g,k) => { if (k===i||g.gone||g.giant) return; const d=Math.hypot(g.x-f.x,g.z-f.z), type=ARMS[g.w].type;
       if (g.state==='attack'&&g.landed&&g.move!=='throw') { if (d<best) { best=d; id=hurtBy(ARMS[g.w].M[g.move].punch?'bare':type,g.move); } }
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
@@ -134,7 +134,7 @@ export class View {
     const t=stands(f)?f.t:f.t+extra; let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
-      if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, span:-1 }; }
+      if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'&&s.f[1].giant?m.clip+'Big':m.clip,t*m.speed); if (q.go) q.go=[0,0,0]; id=f.move; v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, span:-1 }; }
       else if (f.state==='pickup') q=clip('pickup',t);
       else if (f.state==='hit') { // a reaction that fits the weapon and the way it was travelling
         if (v.id!==v.hurt?.id||t<v.hurt.t-.05||f.from!==v.hurt.from) v.hurt={ id:this.struckBy(sim,i)||f.from, from:f.from }; v.hurt.t=t; id=v.hurt.id; q=clip(id,id===f.from?t:t*EXTRA[id].total/f.hitFor); }
@@ -151,7 +151,7 @@ export class View {
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||id.startsWith('hurt')?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||id.startsWith('hurt')?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
     if (thrown&&v.from&&v.blend<v.fade) { const k=ease(v.blend/v.fade), on=c => q[c].map((x,j) => lerp(v.from[c][j],x,k)), p=on('p'), by=c => q[c]&&q[c].map((x,j) => x+p[j]-q.p[j]); q={ ...q, g:by('g'), l:by('l'), p, fr:on('fr'), fl:on('fl') }; }
     else if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(carryOn(v.from,v.speed,v.blend),q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
@@ -174,7 +174,7 @@ export class View {
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; v.tex.offset.set(.25*(c%4),-.25*(c>>2));
-      this.trail(sim,i,extra); this.toss(s,i,extra); });
+      this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     this.marks(sim,at);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
@@ -211,13 +211,18 @@ export class View {
     F.u.map.value=F.sum.texture; F.u.k.value=1; R.render(F.S,this.cam); R.shadowMap.autoUpdate=true; this.F.forEach((v,j) => { if (moved[j]) this.recall(v,0); });
   }
   edge(id, q) { const [y0,y1,x]=this.data.weapons.weapons[id].hit, B=solve(q).w; return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
-  trail(sim, i, extra) {
+  trail(sim, i, extra, dt=0) {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra;
     const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g;
     if (g) { const k=Math.sin((t-m.glint)/WARN.glint.time*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
-    tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-.06&&t<m.end+.05; if (!tr.visible) return;
-    const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), t0=Math.max(m.hit-.06,t1-.075); let n=0, last=null;
-    const root=x => samplePose(m.clip,x*m.speed), now=root(t), z0=now.root||0;
+    const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
+    tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-lead&&t<m.end+.05; if (!tr.visible) { v.halt=-1; return; }
+    const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), from=Math.max(m.hit-lead,t1-(deep?.11:.075)); let t0=from, n=0, last=null;
+    // The blade stops in a critical strike's long pause: the streak runs out behind it, and afterwards shows only the rest of the way.
+    if (deep&&sim.still(i)) { if (!(v.halt>=0)) { v.halt=t; v.halted=0; } v.halted+=dt; t0=lerp(from,t1,Math.min(1,v.halted/CRITICAL.streak.fade)); } else if (deep&&v.halt>=0) t0=Math.max(from,v.halt);
+    if (deep&&t1-t0<.002) { tr.visible=false; return; }
+
+    const root=x => samplePose(deep&&sim.s.f[1].giant?m.clip+'Big':m.clip,x*m.speed), now=root(t), z0=now.root||0;
     for (let j=0;j<=N;j++) { const q=root(t0+(t1-t0)*j/N), z=(q.root||0)-z0; q.fr[2]-=q.root||0; q.fl[2]-=q.root||0; if (q.go) q.go=[0,q.go[1]-now.go[1],0]; const e=this.edge(f.w,q).map(x => { x.z+=z; return x.applyMatrix4(v.root.matrixWorld); });
       if (last) { const u=last[0].clone().lerp(last[1],.75*(1-(j-1)/N)), w=e[0].clone().lerp(e[1],.75*(1-j/N)); for (const x of [u,last[1],e[1],u,e[1],w]) { p[n++]=x.x; p[n++]=x.y; p[n++]=x.z; } } last=e; }
     tr.geometry.attributes.position.needsUpdate=true;

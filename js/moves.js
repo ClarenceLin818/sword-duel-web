@@ -570,6 +570,8 @@ const IMPACT = {
 // Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the
 // contact distance is added or taken off, spread from .03 s after the start to .05 s before the hit.
 const CRITICAL = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30, contact:{ quillblade:1.30, broadwing:1.40, longbill:1.85 }, push:1.0, angle:60,
+  // The pale streak behind the blade: this long before the hit it starts (the axe is already fast by then), and in the hit pause it runs out in fade seconds.
+  streak:{ from:{ quillblade:.06, broadwing:.15, longbill:.06 }, fade:.09 },
   damage:{ quillblade:45, broadwing:54, longbill:40 } }; // no posture damage: the strike ends the stagger
 // weapon: its name, or bare. heavy as in the attack's data. A thrown weapon counts as a normal hit.
 const hitPause = (weapon, heavy) => +(IMPACT.weight.hit[weapon]+(heavy ? IMPACT.weight.strong : 0)).toFixed(3);
@@ -743,8 +745,8 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   // pulled free and the enemy falls back. The contact distance is where the enemy kneels, see CRITICAL.
   const step = (h, far, rise=-.18) => [
     { t:0, root:0, p:guard.p, c:guard.c, fr:[.13,0,.20], fl:[-.15,0,-.20] },
-    { t:h*.42, root:.04, p:[.02,-.17,-.09], fr:[.13,.07,.28], fl:[-.15,0,-.20] },
-    { t:h*.76, root:.10, p:[.02,rise,-.10+(rise+.18)*.4], fr:[.13,.12,.38], fl:[-.15,0,-.20] },
+    { t:h*.42, root:far*.10, p:[.02,-.17,-.09], fr:[.13,.05,.28], fl:[-.15,0,-.20] },
+    { t:h*.76, root:far*.52, p:[.02,rise,-.10+(rise+.18)*.4], fr:[.13,.10,far*.62+.24], fl:[-.15,.05,-.05] },
     { t:h, root:far, p:[0,-.24,.05], fr:[.13,0,far+.26], fl:[-.15,.07,far-.42] },
     { t:h+.08, root:far, p:[0,-.27,.05] }, { t:h+.30, root:far, p:[0,-.26,.04], fr:[.13,0,far+.26], fl:[-.15,.07,far-.40] },
     { t:h+.42, root:far-.08, p:[0,-.16,-.06], fr:[.13,.02,far+.22], fl:[-.15,0,far-.36] },
@@ -755,9 +757,11 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.21, c:[5,-44,0], g:[.32,1.05,-.05], d:[-.05,.02,1], e:[0,-1,.02], lw:0, l:[-.10,1.14,.42] },
     { t:.40, c:[6,-52,0], g:[.32,1.03,-.10], d:[-.04,-.06,1], e:[0,-1,-.06], lw:0, l:[-.08,1.14,.44] },
     { t:.50, c:[17,34,0], g:[.04,.99,.62], d:[-.02,-.07,1], e:[0,-1,-.07], lw:0, l:[-.36,.92,-.14] },
-    { t:.62, c:[19,38,0], g:[.03,.97,.62], d:[-.02,-.07,1], e:[.3,-.95,-.07], lw:0, l:[-.34,.95,-.10] },
-    { t:.80, c:[15,22,0], g:[.05,.99,.56], d:[-.02,-.05,1], e:[.4,-.9,-.04], lw:0, l:[-.24,1.12,.46] },
-    { t:.92, c:[4,-34,0], g:[.33,1.02,.06], d:[.04,-.02,1], e:[0,-1,0], lw:0, l:[-.18,1.16,.52] },
+    // Driven in to the hilt, the enemy is hauled up and in by the blade, then the empty hand shoves them off it.
+    { t:.59, c:[21,40,0], g:[.03,.95,.65], d:[-.02,-.08,1], e:[.3,-.95,-.07], lw:0, l:[-.34,.95,-.10] },
+    { t:.75, c:[6,20,0], g:[.09,1.08,.47], d:[-.04,.06,1], e:[.5,-.86,.05], lw:0, l:[-.22,1.10,.40] },
+    { t:.83, c:[8,8,0], g:[.14,1.08,.42], d:[-.03,.05,1], e:[.4,-.9,.04], lw:0, l:[-.16,1.14,.50] },
+    { t:.93, c:[8,-40,0], g:[.34,1.02,.02], d:[.04,-.02,1], e:[0,-1,0], lw:0, l:[-.08,1.17,.68] },
     { t:1.10, c:[5,-14,0], g:[.34,.92,.24], d:[.50,-.10,.86], e:[.2,-.95,0], lw:0, l:[-.20,1.06,.42] } ]);
   else if (!spear) strike('Critical strike','Down on the shoulder',.70,.60, [
     { t:.29, c:[8,-28,3], g:[.34,1.16,.0], d:[.46,.52,-.72], e:[0,.8,.6], hs:.25 },
@@ -767,16 +771,20 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.67, c:[2,2,0], g:[.02,1.30,.50], d:[0,.86,.51], e:[0,-.51,.86], hs:.18 },
     { t:.70, c:[12,6,0], g:[0,1.08,.60], d:[0,.20,.98], e:[0,-.98,.20], hs:.18 },
     { t:.78, c:[40,8,0], g:[0,.70,.56], d:[0,-.30,.954], e:[0,-.954,-.30] },
-    { t:1.00, c:[38,8,0], g:[0,.70,.54], d:[0,-.30,.954], e:[0,-.954,-.30], hs:.18 },
-    { t:1.12, c:[12,4,0], g:[.08,.96,.38], d:[.06,.26,.964], e:[0,-.965,.26], hs },
+    // The head sits fast: the fighter leans back and hauls the enemy along, until it tears free.
+    { t:.86, c:[37,10,0], g:[.01,.72,.56], d:[0,-.29,.957], e:[0,-.957,-.29], hs:.18 },
+    { t:1.02, c:[14,20,0], g:[.05,.80,.38], d:[-.04,-.24,.97], e:[0,-.97,-.24], hs:.18 },
+    { t:1.13, c:[-4,26,0], g:[.14,1.06,.26], d:[-.02,.50,.866], e:[0,-.866,.50], hs },
     { t:1.30, c:[7,4,0], g:[.08,.94,.40], d:[.04,.42,.91], e:[0,-.91,.42], ...free, hs } ], -.03);
   else strike('Critical strike','Upward, through the middle',.55,.70, [
     { t:.23, c:[14,20,0], g:[-.30,.78,.07], d:[.12,.10,.99], e:[0,-.99,.10], hs:.38 },
     { t:.43, c:[14,16,0], g:[-.31,.76,.03], d:[.12,.08,.99], e:[0,-.99,.08], hs:.38 },
     { t:.51, c:[13,42,0], g:[-.23,.88,.42], d:[.10,.06,.99], e:[0,-.99,.06] },
     { t:.55, c:[14,56,0], g:[-.15,.97,.66], d:[.07,.03,1], e:[0,-1,.03], hs },
-    { t:.70, c:[12,60,0], g:[-.15,1.02,.67], d:[.07,.08,.99], e:[0,-.99,.08] },
-    { t:.86, c:[10,56,0], g:[-.15,1.06,.62], d:[.07,.12,.99], e:[0,-.99,.12], hs },
+    // Driven in, then the enemy is levered up onto their feet and pushed away off the point.
+    { t:.63, c:[17,60,0], g:[-.14,.95,.69], d:[.07,.03,1], e:[0,-1,.03] },
+    { t:.80, c:[4,52,0], g:[-.17,1.04,.58], d:[.08,.21,.975], e:[0,-.975,.21], hs },
+    { t:.90, c:[10,60,0], g:[-.14,1.05,.66], d:[.07,.14,.99], e:[0,-.99,.14], hs },
     { t:.97, c:[4,18,0], g:[-.30,.96,.12], d:[.12,.10,.99], e:[0,-.99,.10], hs:.36 },
     { t:1.15, c:[5,26,0], g:[-.24,.96,.24], d:[.14,.13,.98], e:[0,-.98,.13], ...free, hs:.24 } ]);
   return S;
@@ -1058,6 +1066,7 @@ const HURT = {
 };
 // The clip for someone hit by this attack. by: the weapon type of whoever strikes, or bare.
 const hurtBy = (by, move) => { const w = HURT.way[by]?.[move]; return w ? 'hurt_'+by+'_'+w+(HURT.heavy.includes(move)?'h':'') : null; };
+const HAUL = {}; // sword, axe and spear, filled by weapon-moves.js
 const hurtTools = (() => {
   const D = Math.PI/180, HIP = .70, ease = x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
   const turned = (c, v) => { const a=c[0]*D, b=c[1]*D, k=c[2]*D, x=-v[0]*Math.cos(k)-v[1]*Math.sin(k), y=v[1]*Math.cos(k)-v[0]*Math.sin(k), u=y*Math.cos(a)-v[2]*Math.sin(a), z=y*Math.sin(a)+v[2]*Math.cos(a); return [-(x*Math.cos(b)+z*Math.sin(b)),u,z*Math.cos(b)-x*Math.sin(b)]; };
@@ -1108,6 +1117,26 @@ const bounceBack = (by, pose, at, span, y, b) => { const B = HURT.bounce, { ease
   let q = pose(at-span*(1-(1-Math.min(1,y/B.time))**2.4)); const o = { ...b }, dp = b.p.map((v,i) => v-q.p[i]);
   q = lean({ ...q, l:q.l||b.l },[-B.lean*ease(y/.07),0,0],dp); const flat = (u, v, w) => Array.isArray(v) ? v.map((x,i) => u[i]+(x-u[i])*w) : u+(v-u)*w;
   for (const c of ['c','g','d','e','l']) o[c] = flat(q[c],b[c],k); o.lw = flat(q.lw??1,b.lw??1,k); o.hs = flat(q.hs??.18,b.hs??.18,k); o.hy = (q.hy||0)*(1-k); return o; };
+// A critical strike is one move for two: while the weapon is in, the enemy's body goes wherever the weapon goes, and then it is pushed off it.
+// far: metres between the two at the hit. depth: how far in front of their middle the weapon holds them. most: metres it can drag them.
+const JOINED = { sword:{ far:1.30, clip:'struck' }, axe:{ far:1.40, clip:'struckDown' }, spear:{ far:1.85, clip:'struck' }, depth:.08, most:[.10,.22,.24], fade:[.35,.50] };
+// The same strike against a boss: a foot goes up against him, and the fighter leans back and kicks off to tear the weapon out. Same times, travel and blow.
+const bigStrike = (clip, pose) => { const { ease, lean } = hurtTools, h = clip.hit, far = pose(h).root;
+  const times = [...new Set([...clip.keys.map(k => k.t),...Array.from({ length:36 },(_,i) => +(h+i/60).toFixed(4))])].filter(t => t<=clip.total).sort((a,b) => a-b);
+  return { ...clip, name:clip.name+' on a boss', keys:times.map(t => { const s=t-h, k=ease((s-.06)/.14)*(1-ease((s-.36)/.14)), kick=ease((s-.28)/.07)*(1-ease((s-.35)/.08)); let q=pose(t); if (s<=0||k<=0) return { t, ...q };
+    q=lean(q,[-14*k-6*kick,0,0],[0,.05*k,-.20*k]); const f=q.fr; q.fr=[f[0]+(.10-f[0])*k,f[1]+(.38-f[1])*k,f[2]+(far+.20+.05*kick-f[2])*k]; q.fl=[q.fl[0],q.fl[1]*(1-k),q.fl[2]+.10*k]; return { t, ...q }; }) }; };
+// Where the weapon takes what it sticks in, s seconds after the pause of the hit: metres [to the attacker's right, up, away from the attacker].
+// For the bosses, who follow it in their own way. It is free again at .35 s.
+const haulOf = (by, strike, pose) => { const W=JOINED[by], h=strike.hit, q0=pose(h), l=Math.hypot(...q0.d), reach=(W.far-JOINED.depth-q0.g[2])/(q0.d[2]/l), point=t => { const q=pose(t), n=Math.hypot(...q.d); return q.g.map((v,i) => v+q.d[i]/n*reach+(i===2 ? (q.root||0)-(q0.root||0) : 0)); }, p0=point(h);
+  return s => point(h+Math.min(.35,Math.max(0,s))).map((v,i) => v-p0[i]); };
+// The clip of whoever is struck. strike: the attacker's clip, pose and struck: samplers of it and of the plain reaction, which keeps its length and its way back.
+const joinedClip = (by, strike, pose, clip, struck) => { const { ease, lean } = hurtTools, J = JOINED, W = J[by], h = strike.hit, unit = a => { const l=Math.hypot(...a); return a.map(v => v/l); };
+  const q0 = pose(h), d0 = unit(q0.d), reach = (W.far-J.depth-q0.g[2])/d0[2], point = t => { const q=pose(t), d=unit(q.d), z=(q.root||0)-(q0.root||0); return q.g.map((v,i) => v+d[i]*reach+(i===2 ? z : 0)); }, p0 = point(h), low = by==='axe' ? Math.min(...[0,.05,.1,.15,.2].map(x => point(h+x)[1])) : p0[1]; // the plain reaction to the axe goes down by itself
+  const times = []; for (let t=0; t<clip.total-.01; t+=t<.6 ? 1/60 : 1/30) times.push(+t.toFixed(4)); times.push(clip.total);
+  return { ...clip, name:'Critical strike by '+({ sword:'a sword', axe:'an axe', spear:'a spear' })[by], keys:times.map(t => { const q=struck(t), on=t>=J.fade[1] ? 0 : 1-ease((t-J.fade[0])/(J.fade[1]-J.fade[0])), now=point(h+Math.min(t,J.fade[0])), soft=(v, m) => m*Math.tanh(v/m);
+    const move=[-soft(now[0]-p0[0],J.most[0]),soft(by==='axe' ? Math.max(0,now[1]-low)*ease((t-.14)/.06) : now[1]-p0[1],J.most[1]),-soft(now[2]-p0[2],J.most[2])].map(v => v*on);
+    // Pulled up they straighten, pulled in they bend over the weapon.
+    const o=lean(q,[-110*Math.max(0,move[1])+90*move[2],0,0],move); return { t, ...o, root:q.root }; }) }; };
 // The pose a clip was left in, carried on: everything keeps the speed it had and slows down, so that no move starts from a standstill.
 // q: the last pose shown, before: the one dt seconds earlier, t: seconds since then.
 const carryOn = (q, speed, t) => { const o = { ...q }, u = .05*(1-Math.exp(-t/.05)); for (const c in speed) o[c] = Array.isArray(q[c]) ? q[c].map((v,i) => v+speed[c][i]*u) : q[c]+speed[c]*u; return o; };
@@ -1122,7 +1151,7 @@ const sets = [AXE, SPEAR];
 const special = { SPECIAL, specialMoves };
 const toss = { BARE, throwMoves, bareMoves };
 const momentum = addMomentum;
-const hurt = { hurtMoves, giveWay };
+const hurt = { hurtMoves, giveWay, JOINED, joinedClip, bigStrike, haulOf, HAUL };
 const weaponMoves = ({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve }) => {
 // Tools for the weapon files. Every attack leaves the guard the same way for its first 0.15 s, so a tap and a hold look alike.
 const free = { lw:1, l:[-.1,1.1,.42] };
@@ -1232,8 +1261,13 @@ for (const id in bare) { prepare(bare[id]); EXTRA['bare_'+id] = bare[id]; }
   const pump = f => (phase, vr, vf) => { const q = f(phase, vr, vf), o = f(phase+.5, vr, vf); return Object.assign(q, { g:[-o.l[0],o.l[1],o.l[2]], d:fists.d, e:fists.e, lw:0, hs:fists.hs }); };
   w.runPose = pump(runPose); w.sprintPose = pump(sprintPose);
 }
+// What a critical strike does, drawn to the attacker's clip: struck_sword, struck_axe and struck_spear for every set.
+const poseOf = c => t => { const o={}; for (const k in c.ch) o[k]=Array.isArray(c.ch[k][0][0]) ? c.ch[k].map(a => curve(a,t)) : curve(c.ch[k],t); return o; };
+for (const by of ['sword','axe','spear']) { const pre=by==='sword' ? '' : by+'_', c=EXTRA[pre+'critical']; hurt.HAUL[by]=hurt.haulOf(by, c, poseOf(c)); const big=hurt.bigStrike(c, poseOf(c)); prepare(big); EXTRA[pre+'criticalBig']=big; }
+for (const pre of ['','axe_','spear_','bare_']) for (const by of ['sword','axe','spear']) { const strike=EXTRA[(by==='sword' ? '' : by+'_')+'critical'], id=hurt.JOINED[by].clip, plain=pre ? EXTRA[pre+id] : REACT[id];
+  prepare(plain); const c=hurt.joinedClip(by, strike, poseOf(strike), plain, poseOf(plain)); prepare(c); EXTRA[pre+'struck_'+by]=c; }
 return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, WEAPONS as MOVE_SETS };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, WEAPONS as MOVE_SETS };

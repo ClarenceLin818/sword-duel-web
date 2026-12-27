@@ -10,6 +10,7 @@ import { Cracks } from './crack.js';
 import { kitOf, pace } from './boss.js';
 import { LIGHT } from './paladin.js';
 import { warning, ARMS } from './sim.js';
+import { HAUL } from './moves.js';
 const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 
 // How each boss looks, by the name of his weapon. moves: a file with bossPose, bossWalk, bossBones, bossSticks, mixPose, SCALE, STRIDE and BODY.
@@ -23,6 +24,8 @@ const LOOK={
   hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, extras:() => [Light] },
   greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks] } };
 
+// How long the weapon of a critical strike stays in him after the pause.
+const HAULED=.35;
 // How hard he shudders: a light hit, more for every point of damage, and the most.
 const SHUDDER={ least:.55, damage:.022, most:1.5 };
 // Out within 0.04 s, then back and forth, less and less.
@@ -56,7 +59,12 @@ export class Giant {
     if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
     this.blend+=dt; let was=this.from; if (was&&this.on&&this.blend<this.fade) { const o=this.on, spin=was.spin; was=bossPose(o.clip,Math.min(o.clip.total,o.t+this.blend),o.far); was.spin=spin; }
     if (was&&this.blend<this.fade) q=mixPose(was,q,ease(this.blend/this.fade)); this.now=q;
-    return this.shaken(sim,f,q); }
+    return f.state==='hit'?this.hauled(sim,f,q,t):this.shaken(sim,f,q); }
+  // A critical strike: as long as the weapon is in him it drags his hips along, by the way that weapon goes (HAUL in moves.js), and lets go of them when it is torn out.
+  hauled(sim, f, q, t) {
+    const p=sim.team.find(p => p.move==='critical'&&p.state==='attack'); if (!p||t<=0||t>HAULED+.20) return q;
+    const type=ARMS[p.w].type, [side,up,away]=HAUL[type](Math.min(t,HAULED)), k=(t<HAULED?1:1-ease((t-HAULED)/.20))/this.is.moves.SCALE, sn=Math.sin(f.face), cs=Math.cos(f.face), x=f.x-p.x, z=f.z-p.z, d=Math.hypot(x,z)||1, right=(z*sn-x*cs)/d, ahead=(x*sn+z*cs)/d;
+    const from=type==='axe'?0:1, far=Math.min(0,away)*k; return { ...q, p:[q.p[0]+(right*far+ahead*side*k*from),q.p[1]+Math.max(0,up)*k*from,q.p[2]+(ahead*far-right*side*k*from)] }; } // the axe's own way down is the chop, not a pull
   // A hit that doesn't stop him makes him shudder: the part that was struck gives way from the blow, the rest of him follows a little later, and it dies out within half a second. Only what is drawn:
   // his feet stay planted, and his weapon and the times of his attack stay as they are.
   shaken(sim, f, q) {
