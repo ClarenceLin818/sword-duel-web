@@ -74,17 +74,17 @@ test('block held for 0.15 s and then attack throws; sooner, or just after a bloc
   assert.deepEqual(swings(run(ready(6),40,toss(11))),['throw']); assert.deepEqual(swings(run(ready(6),40,toss(7))),['slash1']); assert.deepEqual(swings(run(ready(6),40,press('attack',20))),['slash1']);
   assert.ok(ready(6).throws(ready(6).s.f[0])===false); const d=run(ready(6),20,pack({block:1})); assert.ok(d.throws(d.s.f[0]));
   for (const [wait,mv] of [[30,'slash1'],[44,'throw']]) { const e=ready(1.9), g=e.s.f[1]; run(e,30,pack({block:1})); g.state='attack'; g.move='slash1'; g.t=.38; while (!find(e,'block')) e.tick(pack({block:1}),NEUTRAL); e.s.f[1].x=9; run(e,wait,pack({block:1})); run(e,3,pack({block:1,attack:1})); assert.deepEqual(swings(e),[mv],'after '+wait); } });
-test('a hit before 0.55 s cancels the throw and the weapon stays in the hand', () => {
+test('a hit before 0.60 s cancels the throw and the weapon stays in the hand', () => {
   const d=ready(1.9); run(d,75,toss(20),i=>pack({attack:i>=22&&i<25})); assert.deepEqual(swings(d),['throw']); assert.ok(find(d,'hit',0)); assert.ok(d.s.f[0].armed&&!d.s.f[0].thrown&&!find(d,'release')); run(d,20); assert.deepEqual(swings(run(d,10,press('attack',0))),['throw','slash1']); });
 test('the thrown weapon arrives when the notes say, for its own damage', () => {
-  for (const [w,ts] of [['quillblade',[.68,.83,1.04]],['broadwing',[.70,.87,1.12]],['longbill',[.65,.75,.91]]]) for (const [n,gap] of [3,5,8].entries()) { const d=ready(gap,w); run(d,90,toss(20)); const h=find(d,'hit',1); assert.ok(h,w+gap); near((h.tick-find(d,'swing').tick)*TICK,ts[n],.05,w+gap); assert.equal(h.damage,ARMS[w].M.throw.damage); assert.ok(!h.heavy); assert.equal(d.s.f[1].from||'hitL','hitL'); } });
+  for (const [w,ts] of [['quillblade',[.69,.79,.94]],['broadwing',[.72,.83,1.03]],['longbill',[.67,.75,.86]]]) for (const [n,gap] of [3,5,8].entries()) { const d=ready(gap,w); run(d,90,toss(20)); const h=find(d,'hit',1); assert.ok(h,w+gap); near((h.tick-find(d,'swing').tick)*TICK,ts[n],.05,w+gap); assert.equal(h.damage,ARMS[w].M.throw.damage); assert.ok(!h.heavy); assert.equal(d.s.f[1].from||'hitL','hitL'); } });
 test('it can be blocked, for double posture, and parried without recoil or lock', () => {
   const d=land(fly(5,'quillblade',pack({block:1})),pack({block:1})), b=find(d,'block',1); assert.equal(b.posture,40); assert.equal(d.s.f[1].health,100); near(d.s.f[0].restX,2.5-1.1,.2);
-  const p=land(fly(5),e=>pack({block:e.s.f[0].flyFor>.2})), f=p.s.f[0]; assert.ok(find(p,'parry',1)); assert.equal(f.posture,ARMS.quillblade.parried); assert.notEqual(f.state,'recoil'); assert.ok(!p.locked(f)&&p.s.f[1].riposteTill<0); near(f.restX,2.5+2.5,.2);
+  const p=land(fly(5),e=>pack({block:e.s.f[0].flyFor>.08})), f=p.s.f[0]; assert.ok(find(p,'parry',1)); assert.equal(f.posture,ARMS.quillblade.parried); assert.notEqual(f.state,'recoil'); assert.ok(!p.locked(f)&&p.s.f[1].riposteTill<0); near(f.restX,2.5+2.5,.2);
   const back=land(fly(5,'quillblade',pack({block:1,loose:1,yaw:Math.PI/2})),pack({block:1,loose:1,yaw:Math.PI/2})); assert.ok(find(back,'hit',1),'from behind'); });
-test('a parry that fills the meter still breaks the thrower', () => { const d=fly(5); d.s.f[0].posture=95; land(d,e=>pack({block:e.s.f[0].flyFor>.2})); assert.equal(d.s.f[0].state,'stagger'); });
+test('a parry that fills the meter still breaks the thrower', () => { const d=fly(5); d.s.f[0].posture=95; land(d,e=>pack({block:e.s.f[0].flyFor>.08})); assert.equal(d.s.f[0].state,'stagger'); });
 test('dash, roll and a far jump let it pass, a near jump does not', () => {
-  for (const k of ['dash','roll']) { const d=fly(5); land(d,e=>pack({side:1,[k]:e.s.f[0].flyFor>.13})); assert.ok(!find(d,'hit'),k); assert.equal(find(d,'miss',0)?.move,'throw'); }
+  for (const k of ['dash','roll']) { const d=fly(5); land(d,e=>pack({side:1,[k]:e.s.f[0].flyFor>.08})); assert.ok(!find(d,'hit'),k); assert.equal(find(d,'miss',0)?.move,'throw'); }
   const over=gap=>{ for (let at=0;at<50;at++) { const d=ready(gap); run(d,95,toss(20),i=>pack({jump:i>=20+at&&i<23+at})); if (!find(d,'hit',1)) return true; } return false; }; assert.ok(over(8)); assert.ok(!over(3)); });
 test('it goes where the thrower looks, and a miss flies its whole range', () => {
   const d=land(fly(6,'quillblade',NEUTRAL,0,{loose:1,yaw:0})), f=d.s.f[0]; near(f.fallX,-3,.01); near(f.fallZ,.36+.6+10,.2); assert.ok(f.restZ>f.fallZ-.6&&d.open(f.restX,f.restZ)>=THROW.inside-1e-6); assert.ok(find(d,'miss',0)); assert.equal(find(d,'miss',0).through,''); near(f.restAt-d.s.now,.4,.02); });

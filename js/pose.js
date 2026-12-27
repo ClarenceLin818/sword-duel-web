@@ -25,7 +25,7 @@ const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in me
 
 // q must have its forward travel taken out (root 0). turns: extra { crest, tail } degrees.
 export function solve(q, turns={}) {
-  const B={}, c=q.c, yaw=c[1]*.45, twist=c[1]*.55, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
+  const B={}, c=q.c, yaw=c[1]*.45+(q.hy||0), twist=c[1]-yaw, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
   const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
   B.root=new M(); B.pelvis=rigid(zx(yaw,lean*ps),J.pelvis,pel);
   let par='pelvis';

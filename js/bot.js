@@ -1,6 +1,7 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
 import { ARMS, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS } from './sim.js';
+import { flightTime } from './moves.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = m => m.ahead ?? m.hit;
@@ -107,11 +108,13 @@ class Bot {
   room(duel, me, foe, turn, far) { const a=Math.atan2(foe.x-me.x,foe.z-me.z)+turn; return duel.open(me.x+Math.sin(a)*far,me.z+Math.cos(a)*far)>.5; }
   // When a thrown weapon gets here, with the gap closing as fast as it does now.
   arrival(duel, me, foe, now, w) {
-    const T=THROW[foe.w], d=duel.dist(), touch=THROW.size+THROW.body, close=-((foe.x-me.x)*(foe.vx-me.vx)+(foe.z-me.z)*(foe.vz-me.vz))/(d||1);
+    const d=duel.dist(), touch=THROW.size+THROW.body, close=-((foe.x-me.x)*(foe.vx-me.vx)+(foe.z-me.z)*(foe.vz-me.vz))/(d||1);
     const own=((foe.x-me.x)*me.vx+(foe.z-me.z)*me.vz)/(d||1); // how fast this fighter walks into it
-    if (flying(foe)) return now+Math.max(0,Math.hypot(me.x-foe.flyX,me.z-foe.flyZ)-THROW.ahead-T.speed*foe.flyFor-touch)/(T.speed+own);
-    const wait=Math.max(0,w.start+THROW.release-now); return now+wait+Math.max(0,d-close*wait-THROW.ahead-touch)/(T.speed+own);
+    if (flying(foe)) return now+Math.max(0,this.flies(foe.w,Math.hypot(me.x-foe.flyX,me.z-foe.flyZ)-THROW.ahead-touch+own*foe.flyFor,own)-foe.flyFor);
+    const wait=Math.max(0,w.start+THROW.release-now); return now+wait+this.flies(foe.w,d-close*wait-THROW.ahead-touch,own);
   }
+  // Seconds a thrown weapon needs for this gap when its target walks towards it. It slows down on the way, so the walk is worked in step by step.
+  flies(w, gap, own) { let t=0; for (let i=0; i<4; i++) t=flightTime(w,Math.max(0,gap-own*t)); return t; }
   // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
   planDodge(duel, me, foe, now, hit, move) {
     if (move==='throw') return hit-now<.10||me.coolAt>hit-.15 ? null : { key:'roll', at:Math.max(now,hit-.15), forward:0, side:this.rnd()<.5?-1:1, reply:false, thrown:true };

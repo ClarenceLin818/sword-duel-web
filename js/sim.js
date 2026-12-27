@@ -2,7 +2,7 @@
 // copied, sent to the other player, and wound back and replayed when a late button press arrives.
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
-import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
+import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, hitPause, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
 import { BLADES } from './blades.js';
 import { BOSS_UNPARRYABLE } from './boss-moves.js';
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL };
@@ -131,6 +131,8 @@ export class Sim {
   still(i) { return this.s.freeze>0; } // is fighter i held by the pause of a blow?
   as(i, fn) { return fn(); } // asks something as fighter i, see boss.js
   kneelTill() { return CRITICAL.until; }
+  // Seconds both stand still when an attack lands on a body or a guard. Whoever has no weight of their own, like a boss, keeps the plain pause.
+  weight(f, m, blocked) { const W=IMPACT.weight, id=m.punch?'bare':f.w; return blocked?W.block[id]||0:id in W.hit?hitPause(id,m.heavy):RULES.hitPause; }
   riposte(f, foe) { return riposteStep(f.w,this.dist()+foe.slide); }
 
   dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
@@ -337,13 +339,13 @@ export class Sim {
         foe.clip=m.parry; foe.clipT=0; foe.lockUntil=foe.guardLock=-9; const broke=f.posture>=this.full(f);
         this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:ARMS[f.w].parried }); if (!far) f.slide=broke?.2:.25; // a thrower is too far away to be thrown back or caught
         if (broke) this.breaks(i); else if (!far) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
-      else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; if (jump) s.freeze=Math.max(s.freeze,jump.blockPause); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
+      else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; s.freeze=Math.max(s.freeze,jump?jump.blockPause:this.weight(f,m,true)); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
         if (UNPARRYABLE.includes(move)) f.lockUntil=f.guardLock=s.now+RULES.heavyLock, f.still=BLOCKED.hold[move]?.time||0; // blocking is the only guard against it, so that is what leaves the attacker open
         if (jump&&!broke) foe.lockUntil=s.now+RULES.jumpHold; // whoever blocked a jump attack is held as long, but can still block, turn and parry
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture, timed }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
-    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:RULES.hitPause); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
+    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:this.weight(f,m)); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
     if (m.special) f.vx=f.vz=0;
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,RULES.posture-1):Infinity); }
@@ -356,7 +358,7 @@ export class Sim {
       this.set(foe,'hit',{ hitFor:r.total, hitGuard:r.block, from, rootWas:0, lockUntil:s.now+r.act, queued:-9 }); return 'hit'; }
     if (foe.state==='stagger') return 'hit';
     if (broke) { this.breaks(1-i); return 'hit'; }
-    foe.slide=m.heavy?.30:.20; this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
+    foe.slide=(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy]; this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
   breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=false; this.emit('break',i); }
   finish() {

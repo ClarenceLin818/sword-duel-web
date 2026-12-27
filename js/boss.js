@@ -99,7 +99,7 @@ export class BossSim extends Sim {
     if (i===1) return super.resolve(1,move);
     const s=this.s, f=s.f[0], foe=s.f[1], m=ARMS[f.w].M[move], far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
     const damage=m.damage, cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
-    foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:SPECIAL.steady.jumpAttack.pause); if (m.special) f.vx=f.vz=0;
+    foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
     if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(foe.brim,before+cost*RULES.hitCost); }
     if (this.opts.pair) f.dealt+=damage; const broke=foe.posture>=foe.brim&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, shaft:false, was, steady:false, posture:foe.posture-before, broke });
