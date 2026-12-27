@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Sim, loadWeapons, pack } from '../js/sim.js'; import { Session } from '../js/session.js';
+import { Sim, loadWeapons, pack, MAP_IDS } from '../js/sim.js'; import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 // Two copies of the duel joined by a pretend network with delay, jitter and shuffled delivery.
 function play({ ping, jitter, seconds, late=0, breakAt }) {
@@ -22,3 +22,7 @@ test('waits when the other side goes quiet, and carries on after',()=>{ const r=
 import { logOnline, replay } from '../js/log.js';
 test('an online fight log plays again exactly',()=>{ const {P}=play({ ping:80, jitter:10, seconds:40 }); for (const p of P) { const log=logOnline(p,{weapons:[0,2],map:0}); const sim=replay(log,()=>{}), t=log.a.length; p.replay(); assert.deepEqual(sim.s,t===p.sim.s.tick?p.sim.s:p.snaps.get(t)); } });
 test('junk from the other side is ignored',()=>{ const r=play({ ping:20, jitter:0, seconds:2 }), p=r.P[1]; for (const m of [{t:'s',s:null},{t:'s',s:{tick:1,f:[{},{}]}},{t:'i',a:[],q:[[0,1e9,[1]]]},{t:'i',a:[1e9,'x'],q:[[0,p.inputs[0].length,['x',{},NaN]],[7,0,[1]],null],x:[[0,'x'],[9,9],4]},{t:'i'},{}]) p.receive(m); p.update(1/60,()=>0); });
+test('no map jumps to another one before the first buttons arrive',()=>{ for (let map=0;map<MAP_IDS.length;map++) { let now=0; const wire=[], seen=[];
+  const P=[0,1].map(me=>{ const s=new Sim(); s.begin([0,2],map); return new Session(s,me,2,pack({ weapon:me?2:0, map }),m=>wire.push([now+110,1-me,JSON.stringify(m)]),()=>now); });
+  for (let f=0;f<90;f++) { now+=1000/60; while (wire.length&&wire[0][0]<=now) { const [,to,m]=wire.shift(); P[to].receive(JSON.parse(m)); } P.forEach((p,me)=>seen.push(...p.update(1/60,()=>pack({ weapon:me?2:0, map })))); }
+  assert.deepEqual(seen.filter(e=>e.kind==='map'),[],MAP_IDS[map]); assert.deepEqual(P.map(p=>p.sim.s.map),[map,map]); assert.ok(P[1].known>60); } });

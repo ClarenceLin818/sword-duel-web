@@ -18,10 +18,10 @@ export const RULES = {
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
-export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle'];
+export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom'];
 // The room a fighter has on each map, and how far from the middle they start. walls: that many straight walls round the
 // middle, at distance arena. Without it the edge is a circle. Everything is already less the fighter's own radius.
-export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 }];
+export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 }];
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
@@ -81,13 +81,16 @@ export function loadWeapons(stats) {
 
 // ---------- packed input ----------
 // loose means not locked on: yaw is then where the player's camera looks, and directions are counted from that.
-// Weapon and map share four bits as one number, map * weapons + weapon. That holds five maps with three weapons, and all other bits are taken.
-export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = 0x7fffffff, SOFT = 1<<31, YAWS = 512; // soft marks an AI block that can't parry, and is never sent
-const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&1)<<30; }, chosen = n => (n>>3&7)|(n>>30&1)<<3;
+// Weapon and map share five bits (3 to 5, 30 and 31) as one number, map * weapons + weapon. That holds ten maps with three weapons. With bit 31 set the packed number is negative.
+// soft marks an AI block that can't parry. It is the lowest bit of yaw, which means nothing while loose is off, and the AI is always locked on.
+export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = ~0, SOFT = 1<<21, YAWS = 512;
+const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => (n>>3&7)|(n>>30&3)<<3;
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
-export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:0) | (i.soft?SOFT:0);
+export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:i.soft?SOFT:0);
 export const NEUTRAL = pack({});
-const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MAP_IDS.length-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!!(n&SOFT) });
+// What a player is taken to do before any of their buttons are known: stand still. The map must stay as it is, or the fight would jump to another one and back.
+export const unknown = idle => pack({ map:unpack(idle).map });
+const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MAP_IDS.length-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT) });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.
 export const thought = n => { const { attack, block, dash, roll, jump, sprint, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, sprint, forward, side, soft }; };
 // What to assume about a player whose next input has not arrived: they keep doing the same.

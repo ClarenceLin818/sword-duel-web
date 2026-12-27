@@ -12,9 +12,9 @@ export function level() { if (!ctx) return; out.fx.gain.value=volume.master*volu
 export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
   const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud; s.connect(g).connect(out.fx); s.start(); return g; }
-// ---------- the crowd in the two small arenas, and the sea and fires round the island ----------
+// ---------- the crowd in the two small arenas, the sea and fires round the island, and the bells of the kingdom ----------
 // Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. mood runs from 0 to 1 and makes the murmur louder; the menu halves it.
-const CROWDS={ birdcage:20, roost:18 }, AMBIENT={ emberisle:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, asked={};
+const CROWDS={ birdcage:20, roost:18 }, AMBIENT={ emberisle:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, asked={};
 const fetchOnce=(file,then) => { if (asked[file]) return; asked[file]=true; load(file).then(then).catch(() => { delete asked[file]; }); };
 export function crowd(place, mood=0, quiet=false) {
   if (!ctx) return; const t=ctx.currentTime, people=!!CROWDS[place], name=people||AMBIENT[place]?place:'';

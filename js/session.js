@@ -3,7 +3,7 @@
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // Player 0 is the host. He has a line to everyone and passes the buttons on; the others only have a line to him.
 // No network code here: send(message, player) goes out, receive(message, player) comes in.
-import { TICK, NEUTRAL, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, FLOORS, STRUCK, copyState } from './sim.js';
+import { TICK, NEUTRAL, unknown, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, FLOORS, STRUCK, copyState } from './sim.js';
 import { BOSS_MOVES } from './boss-moves.js';
 const KEEP=240, SYNC=60;
 
@@ -25,7 +25,7 @@ export class Session {
   get waiting() { return Math.max(0,...[...this.lines.values()].map(l => this.clock()-l.heard)); }
   // Whom the fight is waiting for, or -1: a line that has gone quiet, or the player whose buttons are furthest behind.
   get slow() { for (const [p,l] of this.lines) if (this.clock()-l.heard>700) return p; if (this.sim.s.tick-this.ready<this.ahead) return -1; return this.others.reduce((a,p) => this.upTo(p)<this.upTo(a)?p:a); }
-  input(p, t) { if (this.gone[p]!=null&&t>=this.gone[p]) return null; const q=this.inputs[p]; return t<q.length?q[t]:q.length?q.at(-1):NEUTRAL; }
+  input(p, t) { if (this.gone[p]!=null&&t>=this.gone[p]) return null; const q=this.inputs[p]; return t<q.length?q[t]:q.length?q.at(-1):this.idle==null?NEUTRAL:unknown(this.idle); }
   receive(m, from=this.me?0:1) {
     const now=this.clock(), l=this.lines.get(from); if (!l||(m.n|0)!==this.id) return;
     if (m.t==='i' && Array.isArray(m.q) && Array.isArray(m.a)) {
