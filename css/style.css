@@ -107,3 +107,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #lost{position:absolute;pointer-events:none;width:104px;margin:-60px 0 0 -52px;padding:5px 7px;background:var(--cream);border:4px solid var(--c);box-shadow:0 0 0 2px var(--ink)}#lost[hidden]{display:none}#lost img{display:block;width:100%;height:26px;object-fit:contain}#lost i{position:absolute;width:16px;height:16px;background:var(--c);left:calc(50% - 8px);bottom:-10px;transform:rotate(45deg)}
 #lost.left,#lost.right{margin:-22px 0 0 26px}#lost.right{margin-left:-130px}#lost.left i{left:-10px;bottom:calc(50% - 8px)}#lost.right i{left:auto;right:-10px;bottom:calc(50% - 8px)}
 #ui .row.wpn:has(.floor) img{width:150px}
+#foe.giant{width:300px}#foe.giant .hp{height:22px}#foe.giant .po{height:14px}
+#stage:has(#foe.giant) #you .pips{display:none}

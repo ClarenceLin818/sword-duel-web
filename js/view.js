@@ -5,6 +5,7 @@ import { ARMS, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { Mood } from './crowd.js';
+import { Giant } from './boss-view.js';
 
 const TEAMS=['Rooster','Heron'], FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
@@ -33,7 +34,7 @@ export class View {
   mesh(P, col, uv, mat, fat=1.3) {
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); if (uv) g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     else g.setAttribute('color',new T.Float32BufferAttribute(col.flatMap(c => [c.r,c.g,c.b,c.r,c.g,c.b,c.r,c.g,c.b]),3)); g.computeVertexNormals();
-    const m=new T.Mesh(g,mat), sum=new Map(), N=g.attributes.normal, n=P.length/3, key=i => P[i*3].toFixed(1)+','+P[i*3+1].toFixed(1)+','+P[i*3+2].toFixed(1), O=new Float32Array(P), v=new T.Vector3();
+    const m=new T.Mesh(g,mat), sum=new Map(), N=g.attributes.normal, n=P.length/3, near=fat<.1?3:1, key=i => P[i*3].toFixed(near)+','+P[i*3+1].toFixed(near)+','+P[i*3+2].toFixed(near), O=new Float32Array(P), v=new T.Vector3();
     m.castShadow=m.receiveShadow=true;
     for (let i=0;i<n;i++) { const k=key(i); if (!sum.has(k)) sum.set(k,new T.Vector3()); sum.get(k).add(v.fromBufferAttribute(N,i)); }
     for (let i=0;i<n;i++) { v.copy(sum.get(key(i))).normalize(); O[i*3]+=v.x*fat; O[i*3+1]+=v.y*fat; O[i*3+2]+=v.z*fat; }
@@ -69,7 +70,7 @@ export class View {
     const ring=(a,b) => { const P=[]; for (let i=0;i<64;i++) { const p=(k,r) => [Math.sin(k*Math.PI/32)*r,0,Math.cos(k*Math.PI/32)*r]; P.push(...p(i,a),...p(i+1,b),...p(i,b),...p(i,a),...p(i+1,a),...p(i+1,b)); }
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); m.visible=false; this.S.add(m); return m; };
     this.rings??=[0,1].map(() => [ring(.40,.56),ring(.975,1),ring(.965,1)]);
-    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=f.state==='attack'&&f.move!=='throw'&&f.move!=='critical'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
+    sim.s.f.forEach((f,i) => { const [body,reach,near]=this.rings[i], m=!f.giant&&f.state==='attack'&&f.move!=='throw'&&f.move!=='critical'?ARMS[f.w].M[f.move]:null, safe=MOBILE[f.state]?.safe, on=m&&f.t>=(m.ahead??m.hit)-1e-6&&f.t<=m.end+1e-6&&!f.landed;
       for (const r of [body,reach,near]) { r.position.set(at[i].x,.03+i*.004,at[i].z); r.visible=false; } body.visible=true; const arc=(r,lo,hi) => { r.rotation.y=f.face+lo; r.geometry.setDrawRange(0,Math.round((hi-lo)*32/Math.PI)*6); }; // only as wide as the attack or the guard is
       body.material.color.set(safe&&f.t>=safe[0]&&f.t<=safe[1]?INK.safe:sim.guarding(f)?(sim.s.now-f.blockAt<=f.window?INK.parry:INK.guard):on?INK.hit:sim.free(f)?'#fff6e0':INK.busy);
       if (m&&f.t<=m.end) { reach.visible=true; arc(reach,...m.arc); reach.scale.setScalar(m.reach); reach.material.color.set(on?INK.hit:INK.wind); if (m.near>1) { near.visible=true; arc(near,...m.arc); near.scale.setScalar(m.near); near.material.color.set(INK.busy); } }
@@ -89,6 +90,8 @@ export class View {
       const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3)); const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false; this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
     const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld); d.g.position.set(tip.x,0,tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor); d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
   }
+  // Dust where the boss's sticks meet the floor, or all round him after his leap.
+  quake(leap) { for (const i of [0,1]) { this.puff(i,this.F[0].kit&&this.F[0].kit!=='bare'?this.F[0].kit:'quillblade'); const d=this.dust[i], p=leap?this.F[1].root.position:this.giant.mallow(i); d.g.position.set(p.x,0,p.z); d.g.scale.setScalar(leap?3.4-i:1.9); } }
   drift(d, dt) {
     const D=IMPACT.dust; d.t+=dt; const v=d.t/D.life; d.g.visible=v<1; if (v>=1) return;
     for (const m of d.g.children) { if (m===d.ring) continue; const u=m.userData, o=.12+u.out*(1-(1-v)**2.2); m.position.set(Math.cos(u.a)*o,.03+u.up*4*v*(1-v),Math.sin(u.a)*o); m.rotation.set(v*4+u.a,u.a,0); m.scale.setScalar(u.size*(v<.15?.6+v*2.7:1.001-((v-.15)/.85)**2)); }
@@ -136,7 +139,8 @@ export class View {
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, extra=frozen||s.freeze>0?0:(alpha-1)/60; this.time+=dt; this.setMap(s.map); const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z }; });
-    s.f.forEach((f,i) => { const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra,dt), B=solve(q,turns);
+    const giant=s.f[1].giant; if (giant&&!this.giant) { this.giant=new Giant(this); this.giant.onStep=() => this.onGiantStep?.(); } if (this.giant) { if (!this.giant.root.parent) this.S.add(this.giant.root); this.giant.root.visible=!!giant; } this.F[1].root.visible=!giant;
+    s.f.forEach((f,i) => { if (f.giant) return this.big(sim,f,at[i],frozen||s.freeze>0?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,frozen||s.freeze>0?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=s.freeze>0&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const up=f.air>=0?height(f,Math.max(0,f.air+extra)):0; v.root.position.set(at[i].x+jolt,up,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw;
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point;
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
@@ -147,9 +151,11 @@ export class View {
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
     this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
-    this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => this.remember(this.F[i],f.state==='dash'));
+    this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => !f.giant&&this.remember(this.F[i],f.state==='dash'));
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
+  // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
+  big(sim, f, at, dt, extra) { const v=this.F[1]; this.giant.draw(sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,0,at.z); v.head.copy(this.giant.head); v.loose.visible=this.glow[1].visible=this.trails[1].visible=this.glint[1].visible=false; }
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
   remember(v, dashing) {
@@ -212,7 +218,7 @@ export class View {
     const A=this.aim, a=at[me], b=at[1-me], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const near=(1-clamp((d-1.8)/3,0,1))*this.hold, set=(-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=tall?5.4:4, arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const big=s.f[1].giant&&me===0, near=(1-clamp((d-(big?1:1.8))/3,0,1))*this.hold*(big?.4:1), set=(big?-2:-14-3*near)*Math.PI/180; if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near, long=(tall?5.4:4)*(big?2.1:1), arm=pitch>0?Math.min(long,(high-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
     const k=this.snap?1:1-Math.exp(-dt*14); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side);
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
@@ -220,10 +226,10 @@ export class View {
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(pitch-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,this.dir+inward+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
-  above(i) { return this.onScreen(this.F[i].head.clone(),.62); }
+  above(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,0,f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
-  spot(i) { return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
+  spot(i) { if (this.giant?.root.visible&&i===1) return this.onScreen(this.F[1].root.position.clone(),2.7); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
   // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
   ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=0; return this.onScreen(p,1.1); }
   onScreen(p, up) { p.y+=up; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, front:p.z<1, seen:p.z<1&&Math.abs(p.x)<1.1 }; }

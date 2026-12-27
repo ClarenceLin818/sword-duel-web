@@ -1,5 +1,6 @@
 // The inspect mode's panel: what each fighter is doing, which windows are open, why hits landed or missed, and the online delay.
 import { ARMS, MOBILE, PICKUP, RULES, TICK } from './sim.js';
+import { BOSS } from './boss.js';
 import { INK } from './view.js';
 import { describe, attackName } from './log.js';
 const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
@@ -12,7 +13,7 @@ export function doing(sim, f) {
   if (f.state==='pickup') return { name:'Picking up the weapon', t:f.t, total:PICKUP.total, parts:[[PICKUP.block,PICKUP.total,INK.guard]] };
   if (f.state==='hit') return { name:'Hit', t:f.t, total:f.hitFor, parts:[[f.hitGuard,f.hitFor,INK.guard]] };
   if (f.state==='recoil') return { name:'Thrown back by a parry', t:f.t, total:f.lockFor, parts:[] };
-  if (f.state==='stagger') return { name:'Staggered', t:f.t, total:RULES.stagger, parts:[] };
+  if (f.state==='stagger') return { name:'Staggered', t:f.t, total:f.giant?BOSS.kneel:RULES.stagger, parts:[] };
   if (f.state==='dead') return { name:'Down', t:0, total:1, parts:[] };
   if (sim.guarding(f)) { const w=Math.max(0,f.window), total=.6; return { name:held<=w?'Block, can parry':'Block', t:Math.min(held,total), total, parts:[[0,w,INK.parry],[w,total,INK.guard]] }; }
   return { name:f.sprint?'Sprint':f.armed?'Free':'Unarmed', t:0, total:1, parts:[] };
@@ -31,7 +32,7 @@ export class Inspector {
   pause() { this.ui.G.held=!this.ui.G.held; }
   step() { const G=this.ui.G; G.held=true; G.steps=1; } // buttons pressed while paused count on this step
   slower() { const G=this.ui.G; G.speed=SPEEDS[(SPEEDS.indexOf(G.speed)+1)%SPEEDS.length]; }
-  who(i) { const G=this.ui.G; return i===G.me?'You':G.mode==='ai'?'AI':G.foeName||'Friend'; }
+  who(i) { const G=this.ui.G; return i===G.me?'You':G.boss?'Big Toast':G.mode==='ai'?'AI':G.foeName||'Friend'; }
   add(e) { const s=this.ui.G.sim.s; if (e.kind==='round'||e.kind==='map') this.lines=[]; const text=describe(e,i => this.who(i)); if (!text) return; this.lines.unshift([sec(s.now),text]); this.lines.length=Math.min(this.lines.length,5); this.fresh=true; }
   frame() {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;
@@ -39,7 +40,7 @@ export class Inspector {
     [G.me,1-G.me].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
       ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(['Free','Unarmed','Sprint','Down'].includes(x.name)?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
       ui.put('ib'+k,x.name+f.w+x.parts.map(p => p[1]).join(),() => { q('.line div').innerHTML=x.parts.map(([a,b,c]) => `<i style="left:${pc(a)};width:${pc(b-a)};background:${c}"></i>`).join(''); }); q('.line u').style.left=pc(Math.min(x.t,x.total));
-      const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${RULES.posture}`+(m?f.move==='throw'?`, flies ${m.travel} m`:m.sure?', can’t miss':`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
+      const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${sim.full(f)}`+(m?f.move==='throw'?`, flies ${m.travel} m`:m.sure?', can’t miss':`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
     const S=G.session, st=S?.stats; ui.put('inet',`${d.toFixed(2)} m apart`+(ai||!S?'':`. Ping ${Math.round(S.rtt)} ms, your buttons act after ${Math.round(S.delay*TICK*1000)} ms. Corrected for late buttons ${st.rollbacks} times, by up to ${Math.round(st.deepest*TICK*1000)} ms.`),t => { this.net.textContent=t; });
     if (this.fresh) { this.fresh=false; this.list.replaceChildren(...this.lines.map(([t,x]) => { const li=document.createElement('li'), b=document.createElement('b'); b.textContent=t; li.append(b,x); return li; })); }
   }
