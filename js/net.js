@@ -1,6 +1,8 @@
 // Connects two browsers directly (WebRTC). PeerJS's free public service only introduces them to each other;
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
-export const VERSION = 18;
+import { FLOORS } from './sim.js';
+export const VERSION = 19;
+const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
 export const codeIn = hash => (/^#([a-z2-9]{8})$/.exec(hash)||[])[1];
@@ -35,12 +37,12 @@ export class Net {
     c.on('open',() => { if (!mine()) return; c.send({ t:'hi', v:VERSION, ...this.mine() }); });
     c.on('data',m => { if (!mine()||!m||typeof m!=='object') return;
       if (m.t==='hi') { if (m.v!==VERSION) { c.send({ t:'no', why:'version' }); return setTimeout(() => this.stop('version'),300); }
-        them={ name:String(m.name||'').slice(0,16), weapon:m.weapon&3, map:m.map&3 }; if (this.me===0) c.send({ t:'ping', c:performance.now() }); }
+        them={ name:String(m.name||'').slice(0,16), weapon:m.weapon&3, map:mapOf(m) }; if (this.me===0) c.send({ t:'ping', c:performance.now() }); }
       else if (m.t==='no') this.stop(WHY[m.why]?m.why:'gone');
       else if (m.t==='ping') c.send({ t:'pong', c:m.c });
       else if (m.t==='pong'&&this.me===0&&!this.live) { pings.push(performance.now()-m.c); if (pings.length<8) return c.send({ t:'ping', c:performance.now() });
         if (!them) return; const rtt=pings.sort((a,b) => a-b)[4], h=this.mine(); c.send({ t:'go', rtt, weapon:h.weapon, map:h.map }); this.begin({ ...them, rtt, mine:h, map:h.map },go); }
-      else if (m.t==='go'&&this.me===1&&them&&!this.live) this.begin({ ...them, weapon:m.weapon&3, rtt:Math.min(2000,Math.max(0,+m.rtt||0)), map:m.map&3 },go);
+      else if (m.t==='go'&&this.me===1&&them&&!this.live) this.begin({ ...them, weapon:m.weapon&3, rtt:Math.min(2000,Math.max(0,+m.rtt||0)), map:mapOf(m) },go);
       else if (m.t==='bye') this.drop(true);
       else if (this.live) this.on.message(m); });
     c.on('close',() => { if (mine()) this.drop(); }); c.on('error',() => { if (mine()&&!this.live&&this.me===1) this.stop('blocked'); });
