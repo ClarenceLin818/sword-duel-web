@@ -360,35 +360,35 @@ const guard = { p:[0,-.08,0], c:[5,10,0], g:[.09,.98,.46], d:[-.12,.84,.53], e:[
 const AG = { t:.15, root:0, p:[.02,-.12,-.05], c:[3,-14,0], g:[.20,1.14,.32], d:[.14,.94,.30], e:[-.2,-.3,.9], ...free, hs:.18 };
 // The left hand slides along the shaft: together for the swing, apart for control.
 const axe1 = [ ready(guard,0,0), AG,
-  { t:.36, root:0, p:[.06,-.14,-.13], c:[-3,-52,5], g:[.37,1.27,-.03], d:[.60,.56,-.57], e:[.3,.6,.7], hs:.25 },
-  { t:.50, root:.06, p:[.06,-.14,-.13], c:[-5,-60,7], g:[.37,1.28,-.09], d:[.60,.48,-.64], e:[.3,.7,.6], hs:.25, fr:[.13,.10,.35], fl:[-.15,0,-.20] },
-  { t:.53, d:[.83,.52,-.20], e:[-.05,.4,.92] },
+  { t:.36, root:0, p:[.06,-.14,-.13], c:[-4,-66,6], g:[.36,1.27,-.16], d:[.34,.50,-.80], e:[.75,.35,.5], hs:.23 },
+  { t:.50, root:.06, p:[.06,-.14,-.13], c:[-7,-80,9], g:[.31,1.27,-.30], d:[-.12,.30,-.95], e:[.99,.0,-.12], hs:.21, fr:[.13,.10,.35], fl:[-.15,0,-.20] },
+  { t:.515, d:[.45,.42,-.79], e:[.87,.05,.49] }, { t:.535, d:[.86,.46,-.20], e:[.20,.05,.98] },
   { t:.565, root:.38, c:[6,-24,2], g:[.33,1.17,.36], d:[.78,.36,.51], e:[-.55,-.1,.85], hs:.20 },
   { t:.60, root:.54, p:[0,-.19,.05], c:[14,6,-3], g:[.10,1.08,.55], d:[.12,.10,.99], e:[-.95,-.3,.1], hs:.18, fr:[.13,0,.78], fl:[-.15,.08,.12] },
   { t:.65, root:.58, c:[18,26,-6], g:[-.13,.97,.50], d:[-.50,-.14,.85], e:[-.80,-.4,-.4] },
-  { t:.72, root:.58, p:[-.03,-.22,.06], c:[20,42,-8], g:[-.27,.90,.30], d:[-.88,-.24,.42], e:[-.4,-.4,-.8], fl:[-.15,.08,.20] },
-  { t:.78, root:.58, p:[-.03,-.22,.06], c:[20,44,-8], g:[-.28,.90,.27], d:[-.90,-.24,.36], e:[-.35,-.4,-.85], fr:[.13,0,.78], fl:[-.15,.08,.20], ...free, hs:.18 },
-  { t:.98, root:.58, c:[19,42,-7], g:[-.27,.91,.29], d:[-.88,-.20,.42], e:[-.35,-.4,-.85], fr:[.13,0,.78], fl:[-.15,.08,.20] },
+  { t:.72, root:.58, p:[-.03,-.22,.06], c:[20,50,-9], g:[-.31,.92,.23], d:[-.93,-.24,.27], e:[-.25,-.3,-.92], fl:[-.15,.08,.20] },
+  { t:.78, root:.58, p:[-.03,-.22,.06], c:[20,53,-9], g:[-.32,.92,.20], d:[-.95,-.24,.16], e:[-.15,-.25,-.95], fr:[.13,0,.78], fl:[-.15,.08,.20], ...free, hs:.18 },
+  { t:.98, root:.58, c:[19,50,-8], g:[-.31,.93,.23], d:[-.94,-.20,.26], e:[-.25,-.25,-.93], fr:[.13,0,.78], fl:[-.15,.08,.20] },
   ready(guard,1.30,.58) ];
 const axe2 = [ from(axe1,.78),
   { t:.11, e:[0,-1,0] },
-  { t:.22, root:.02, p:[-.05,-.19,.02], c:[12,60,-6], g:[-.31,1.02,.10], d:[-.84,.10,-.53], e:[-.5,.2,.8], hs:.22, fl:[-.17,.10,-.12] },
-  { t:.38, root:.10, p:[-.05,-.18,.02], c:[10,66,-6], g:[-.30,1.05,.07], d:[-.72,.14,-.68], e:[-.65,.1,.75], hs:.22, fl:[-.17,.10,.20] },
-  { t:.415, d:[-.98,.13,-.17], e:[-.17,.1,.98] },
+  { t:.22, root:.02, p:[-.05,-.19,.02], c:[12,72,-7], g:[-.32,1.02,.06], d:[-.62,.10,-.78], e:[-.78,.1,.62], hs:.20, fl:[-.17,.10,-.12] },
+  { t:.38, root:.10, p:[-.05,-.18,.02], c:[9,84,-7], g:[-.31,1.05,-.02], d:[-.10,.16,-.98], e:[-.99,.05,.10], hs:.18, fl:[-.17,.10,.20] },
+  { t:.40, d:[-.62,.15,-.77], e:[-.78,.05,.62] }, { t:.42, d:[-.98,.13,-.15], e:[-.15,.1,.98] },
   { t:.46, root:.36, c:[10,32,-1], g:[-.17,1.08,.42], d:[-.76,.11,.64], e:[.64,.1,.76] },
   { t:.50, root:.44, p:[0,-.17,.05], c:[10,4,1], g:[-.02,1.07,.51], d:[-.38,.10,.92], e:[.92,.1,.38], hs:.18, fr:[.13,0,.20], fl:[-.16,0,.60] },
   { t:.55, root:.46, c:[8,-20,3], g:[.27,1.10,.44], d:[.64,.16,.75], e:[.75,0,-.64] },
-  { t:.62, root:.46, p:[.03,-.14,.03], c:[4,-38,4], g:[.41,1.14,.24], d:[.94,.30,.14], e:[.15,0,-.98] },
-  { t:.68, root:.46, p:[.03,-.14,.03], c:[4,-40,4], g:[.42,1.16,.20], d:[.93,.36,.02], e:[.05,0,-1], fr:[.13,0,.20], fl:[-.16,0,.60], ...free, hs:.18 },
-  { t:.86, root:.46, c:[4,-37,4], g:[.41,1.14,.23], d:[.94,.33,.10], e:[.1,0,-1], fr:[.13,0,.20], fl:[-.16,0,.60] },
+  { t:.62, root:.46, p:[.03,-.14,.03], c:[3,-46,5], g:[.41,1.14,.16], d:[.94,.29,.10], e:[.1,0,-.99] },
+  { t:.68, root:.46, p:[.03,-.14,.03], c:[3,-49,5], g:[.41,1.16,.12], d:[.94,.34,-.03], e:[-.03,0,-1], fr:[.13,0,.20], fl:[-.16,0,.60], ...free, hs:.18 },
+  { t:.86, root:.46, c:[3,-46,5], g:[.41,1.14,.15], d:[.94,.32,.06], e:[.06,0,-1], fr:[.13,0,.20], fl:[-.16,0,.60] },
   { t:1.04, fr:[.13,.05,.46], fl:[-.16,0,.46] },
   ready(guard,1.20,.46) ];
 const axe3 = [ from(axe2,.68),
   { t:.11, e:[.6,-.8,0] },
   { t:.26, root:0, p:[0,-.08,-.03], c:[-5,-18,1], g:[.17,1.48,.28], d:[.36,.80,-.48], e:[0,.5,.8], hs:.25, fr:[.13,.05,-.06] },
-  { t:.48, root:.03, p:[0,-.02,-.05], c:[-9,-4,0], g:[.03,1.52,.26], d:[.02,.70,-.71], e:[0,.71,.70], hs:.17, fr:[.14,.19,.10] },
-  { t:.61, root:.08, p:[0,-.01,-.05], c:[-11,-3,0], g:[.03,1.53,.23], d:[.01,.62,-.78], e:[0,.78,.62], hs:.16, fr:[.14,.23,.24], fl:[-.16,0,.14] },
-  { t:.637, d:[0,.95,-.31], e:[0,.31,.95] },
+  { t:.48, root:.03, p:[0,-.02,-.05], c:[-12,-32,2], g:[.25,1.47,.10], d:[.08,.28,-.96], e:[0,.96,.28], hs:.15, fr:[.14,.19,.10] },
+  { t:.61, root:.08, p:[0,-.01,-.05], c:[-16,-38,3], g:[.27,1.47,-.02], d:[.06,-.20,-.975], e:[0,.975,-.22], hs:.14, fr:[.14,.23,.24], fl:[-.16,0,.14] },
+  { t:.625, g:[.24,1.52,.12], d:[.05,.45,-.89], e:[0,.89,.45] }, { t:.645, d:[.02,.95,-.31], e:[0,.31,.95] },
   { t:.667, root:.42, c:[3,2,0], g:[.02,1.43,.495], d:[0,.88,.47], e:[0,-.47,.88], hs:.18, fr:[.13,.08,.66] },
   { t:.70, root:.56, p:[0,-.20,.04], c:[18,6,0], g:[0,1.07,.56], d:[0,.22,.98], e:[0,-.98,.22], hs:.18, fr:[.13,0,.80], fl:[-.16,.08,.22] },
   { t:.75, root:.60, c:[32,8,0], g:[0,.80,.58], d:[0,-.36,.93], e:[0,-.93,-.36] },
@@ -398,14 +398,14 @@ const axe3 = [ from(axe2,.68),
   ready(guard,1.55,.60) ];
 // Charged: a crouch, a long, high leap (3.40 m, off the ground from about 0.72 to 1.10), and the axe comes down with the landing.
 const axeC = [ ready(guard,0,0), AG,
-  { t:.40, root:-.04, p:[.03,-.24,-.12], c:[12,-34,3], g:[.34,1.12,-.02], d:[.42,.50,-.75], e:[0,.8,.55], hs:.25, fr:[.13,0,.20], fl:[-.15,0,-.20] },
-  { t:.64, root:-.05, p:[.03,-.33,-.13], c:[18,-40,3], g:[.34,1.05,-.08], d:[.40,.34,-.85], e:[0,.9,.4], hs:.25, fr:[.13,0,.20], fl:[-.15,0,-.20] },
+  { t:.40, root:-.04, p:[.03,-.24,-.12], c:[12,-46,4], g:[.35,1.12,-.10], d:[.28,.34,-.90], e:[.2,.9,.38], hs:.23, fr:[.13,0,.20], fl:[-.15,0,-.20] },
+  { t:.64, root:-.05, p:[.03,-.33,-.13], c:[17,-58,5], g:[.37,1.02,-.16], d:[.16,.06,-.98], e:[.2,.97,.06], hs:.20, fr:[.13,0,.20], fl:[-.15,0,-.20] },
   { t:.70, root:.18, p:[.02,-.20,-.06], c:[12,-32,2], fr:[.14,.08,.40], fl:[-.15,0,-.20] },
   { t:.75, root:.62, p:[.02,.03,0], c:[2,-20,1], g:[.28,1.46,.20], d:[.34,.70,-.63], e:[0,.67,.74], hs:.22, fr:[.14,.26,.88], fl:[-.15,.12,.30] },
   { t:.80, fl:[-.15,.42,.94] },
-  { t:.86, root:1.70, p:[0,.51,0], c:[-12,-8,0], g:[.06,1.98,.20], d:[.06,.60,-.80], e:[0,.80,.60], hs:.18, fr:[.14,.76,1.96], fl:[-.15,.60,1.36] },
-  { t:.94, root:2.36, p:[0,.58,0], c:[-14,-4,0], g:[.03,2.08,.22], d:[.02,.60,-.80], e:[0,.80,.60], hs:.18, fr:[.14,.80,2.64], fl:[-.15,.72,2.06] },
-  { t:1.02, root:2.96, p:[0,.38,.01], c:[-6,-1,0], g:[.02,1.88,.34], d:[.01,.92,-.39], e:[0,.39,.92], hs:.18, fr:[.13,.50,3.25], fl:[-.16,.52,2.67] },
+  { t:.86, root:1.70, p:[0,.51,0], c:[-15,-24,2], g:[.26,1.94,.06], d:[.08,.16,-.985], e:[0,.985,.16], hs:.15, fr:[.14,.76,1.96], fl:[-.15,.60,1.36] },
+  { t:.94, root:2.36, p:[0,.58,0], c:[-18,-36,3], g:[.27,2.03,-.03], d:[.06,-.20,-.975], e:[0,.975,-.22], hs:.14, fr:[.14,.80,2.64], fl:[-.15,.72,2.06] },
+  { t:1.02, root:2.96, p:[0,.38,.01], c:[-9,-12,1], g:[.17,1.89,.24], d:[.03,.80,-.60], e:[0,.60,.80], hs:.17, fr:[.13,.50,3.25], fl:[-.16,.52,2.67] },
   { t:1.06, root:3.21, p:[0,.13,.02], c:[4,2,0], g:[.02,1.58,.50], d:[0,.86,.51], e:[0,-.51,.86], hs:.18, fr:[.13,.20,3.48], fl:[-.16,.26,2.92] },
   { t:1.10, root:3.38, p:[0,-.20,.04], c:[20,6,0], g:[0,1.06,.56], d:[0,.20,.98], e:[0,-.98,.20], hs:.18, fr:[.13,0,3.60], fl:[-.16,.08,3.08] },
   { t:1.15, root:3.40, c:[36,8,0], g:[0,.76,.58], d:[0,-.36,.93], e:[0,-.93,-.36] },
@@ -614,14 +614,14 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   else if (!spear) S.sprintAttack = clip('Running chop','Wide, right to left',[.42,.51,null,.88,1.15], join(run(.42,.51,.88,1.15,2.3), pace([
     { t:0, g:[.30,.84,.14], d:[.30,.10,.95], e:[.2,-.97,.05], ...free, hs },
     { t:.10, c:[12,-20,1], g:[.40,1.00,.12], d:[.74,.32,.35], e:[.3,-.5,.6], hs:.20 },
-    { t:.24, c:[8,-46,4], g:[.38,1.18,0], d:[.70,.44,-.56], e:[.4,.5,.75], hs:.25 },
-    { t:.44, c:[6,-58,6], g:[.38,1.20,-.08], d:[.68,.40,-.61], e:[.4,.55,.72], hs:.25 },
-    { t:.475, d:[.88,.40,-.20], e:[.1,.4,.9] },
+    { t:.24, c:[7,-62,5], g:[.36,1.19,-.14], d:[.40,.38,-.83], e:[.8,.25,.5], hs:.23 },
+    { t:.44, c:[4,-80,8], g:[.31,1.21,-.27], d:[-.12,.24,-.96], e:[.99,0,-.12], hs:.21 },
+    { t:.458, d:[.45,.36,-.82], e:[.87,.05,.49] }, { t:.482, d:[.89,.38,-.20], e:[.2,.05,.98] },
     { t:.515, c:[9,-24,2], g:[.33,1.12,.35], d:[.80,.26,.54], e:[-.55,-.05,.85], hs:.20 },
     { t:.55, c:[15,6,-3], g:[.10,1.05,.55], d:[.12,.06,.99], e:[-.97,-.2,.1], hs },
     { t:.60, c:[19,26,-6], g:[-.13,.95,.50], d:[-.50,-.14,.85], e:[-.80,-.4,-.4] },
-    { t:.65, c:[21,42,-8], g:[-.27,.89,.30], d:[-.88,-.22,.42], e:[-.4,-.4,-.8] },
-    { t:1.03, c:[20,42,-8], g:[-.27,.90,.29], d:[-.88,-.20,.42], e:[-.35,-.4,-.85] } ], [.55,.65,1.15,1.45], [.42,.51,.88,1.15])), L, { heavy:true });
+    { t:.65, c:[21,51,-9], g:[-.31,.91,.23], d:[-.95,-.22,.20], e:[-.2,-.25,-.94] },
+    { t:1.03, c:[20,50,-9], g:[-.31,.92,.23], d:[-.94,-.20,.26], e:[-.25,-.25,-.93] } ], [.55,.65,1.15,1.45], [.42,.51,.88,1.15])), L, { heavy:true });
   else S.sprintAttack = clip('Running lunge','Level, behind the point',[.38,.47,null,.84,1.08], join(run(.38,.47,.84,1.08,2.2), pace([
     { t:0, c:[12,20,0], g:[-.16,.92,.30], d:[.14,.08,.99], e:[0,-.99,.08], ...free, hs },
     { t:.20, c:[8,20,0], g:[-.29,.95,.08], d:[.13,.04,.99], e:[0,-1,.04], hs:.38 },
@@ -650,15 +650,15 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.56, c:[12,28,0], g:[.03,1.05,.58], d:[-.02,.05,1], e:[0,-1,.05], lw:0, l:[-.32,.98,.02] } ], [.28,.36,.68,.90], [.20,.27,.50,.70])), L);
   else if (!spear) S.dashAttack = clip('Dash hook','Short, left to right',[.27,.35,null,.60,.82], join(poke(.27,.35,.60,.82,.24), pace([
     { t:0, g:[-.02,.96,.40], d:[-.40,.60,.69], e:[-.2,-.8,.5] },
-    { t:.18, c:[9,50,-4], g:[-.28,1.02,.14], d:[-.88,.16,-.44], e:[-.44,.1,.88], hs:.22 },
-    { t:.26, c:[9,54,-4], g:[-.29,1.03,.12], d:[-.84,.16,-.52], e:[-.52,.1,.84], hs:.22 },
+    { t:.18, c:[9,58,-5], g:[-.29,1.02,.10], d:[-.78,.16,-.60], e:[-.60,.1,.78], hs:.21 },
+    { t:.26, c:[9,64,-5], g:[-.30,1.03,.07], d:[-.66,.16,-.73], e:[-.73,.1,.66], hs:.21 },
     { t:.285, d:[-.98,.13,-.10], e:[-.10,.1,.99] },
     { t:.325, c:[10,28,-1], g:[-.16,1.07,.42], d:[-.76,.11,.64], e:[.64,.1,.76] },
     { t:.36, c:[10,4,1], g:[-.02,1.06,.52], d:[-.38,.08,.92], e:[.92,.1,.38], hs },
     { t:.39, c:[10,-6,2], g:[.10,1.07,.38], d:[-.08,.10,.99], e:[.99,.05,.08] },
     { t:.42, c:[8,-19,3], g:[.26,1.08,.33], d:[.48,.14,.87], e:[.87,0,-.48] },
-    { t:.45, c:[6,-28,3], g:[.36,1.07,.31], d:[.82,.22,.53], e:[.53,0,-.82] },
-    { t:.68, c:[5,-26,3], g:[.34,1.06,.38], d:[.80,.24,.55], e:[.5,-.2,-.8] } ], [.36,.45,.80,1.05], [.27,.35,.60,.82])), R);
+    { t:.45, c:[5,-40,4], g:[.41,1.08,.20], d:[.97,.22,.05], e:[.05,0,-.99] },
+    { t:.68, c:[5,-37,4], g:[.40,1.08,.23], d:[.96,.24,.10], e:[.1,-.1,-.98] } ], [.36,.45,.80,1.05], [.27,.35,.60,.82])), R);
   else S.dashAttack = clip('Dash jab','Straight, waist high',[.23,.30,null,.54,.74], join(poke(.23,.30,.54,.74,.22), pace([
     { t:0, c:[8,36,0], g:[-.22,.92,.30], d:[.14,.12,.98], e:[0,-.98,.12] },
     { t:.17, c:[0,18,0], g:[-.30,.90,.05], d:[.12,.08,.99], e:[0,-.99,.08], hs:.38 },
@@ -685,13 +685,13 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.40, c:[2,-32,3], g:[.40,1.24,.26], d:[.72,.66,.20], e:[.45,-.25,-.85] } ], [.30,.40,.62,.92], [.22,.31,.48,.74])), R);
   else if (!spear) S.rollAttack = clip('Rising hook','Low left to high right',[.30,.39,.48,.60,.96], join(rise(.30,.39,.48,.60,.96,.24), pace([
     { t:0, g:[-.08,.76,.44], d:[-.45,.05,.89], e:[-.3,-.9,-.1] },
-    { t:.18, c:[24,52,-6], g:[-.28,.72,.14], d:[-.84,-.16,-.52], e:[-.5,.2,.84], hs:.22 },
-    { t:.30, c:[23,56,-6], g:[-.28,.72,.11], d:[-.76,-.18,-.62], e:[-.62,.1,.77], hs:.22 },
+    { t:.18, c:[24,60,-7], g:[-.29,.73,.10], d:[-.74,-.14,-.66], e:[-.65,.15,.74], hs:.21 },
+    { t:.30, c:[23,68,-7], g:[-.29,.74,.06], d:[-.58,-.14,-.80], e:[-.80,.1,.58], hs:.21 },
     { t:.325, d:[-.98,-.16,-.10], e:[-.10,.1,.99] },
     { t:.365, c:[15,26,-1], g:[-.17,.84,.42], d:[-.72,-.18,.67], e:[.62,.30,.72] },
     { t:.40, c:[9,4,1], g:[-.02,1.00,.51], d:[-.36,.05,.93], e:[.77,.58,.27], hs },
     { t:.45, c:[5,-20,3], g:[.27,1.16,.43], d:[.56,.42,.71], e:[.72,.2,-.66] },
-    { t:.50, c:[3,-36,4], g:[.40,1.21,.25], d:[.80,.56,.20], e:[.4,-.2,-.89] } ], [.40,.50,.78,1.12], [.30,.39,.60,.96])), R);
+    { t:.50, c:[2,-44,5], g:[.41,1.21,.17], d:[.85,.51,.08], e:[.1,-.05,-.99] } ], [.40,.50,.78,1.12], [.30,.39,.60,.96])), R);
   else S.rollAttack = clip('Rising thrust','Upward, from the knees',[.26,.35,.44,.54,.80], join(rise(.26,.35,.44,.54,.80,.20), pace([
     { t:0, c:[20,34,0], g:[-.20,.74,.30], d:[.14,.06,.99], e:[0,-.99,.06] },
     { t:.18, c:[14,20,0], g:[-.30,.70,.06], d:[.12,.16,.98], e:[0,-.98,.16], hs:.38 },
@@ -715,8 +715,8 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:.82, c:[25,57,0], g:[-.27,.76,.64], d:[.15,-.44,.895], e:[0,-.895,-.44] },
     { t:.95, c:[24,56,0], g:[-.27,.77,.62], d:[.15,-.43,.90], e:[0,-.90,-.43], ...free, hs } ]
   : [ { t:.10, c:[4,4,0], g:[.05,1.02,.42], d:[0,.60,.80], e:[0,-.80,.60], hs },
-    { t:UP, c:[-13,-4,0], g:[.02,1.53,.25], d:[.02,.72,-.69], e:[0,.69,.72], hs:.17 },
-    { t:DOWN, c:[-17,-3,0], g:[.02,1.55,.20], d:[.01,.63,-.77], e:[0,.77,.63], hs:.16 },
+    sword ? { t:UP, c:[-13,-4,0], g:[.02,1.53,.25], d:[.02,.72,-.69], e:[0,.69,.72], hs:.17 } : { t:UP, c:[-13,-32,2], g:[.25,1.48,.12], d:[.08,.35,-.93], e:[0,.94,.35], hs:.15 },
+    sword ? { t:DOWN, c:[-17,-3,0], g:[.02,1.55,.20], d:[.01,.63,-.77], e:[0,.77,.63], hs:.16 } : { t:DOWN, c:[-18,-38,3], g:[.27,1.46,-.03], d:[.06,-.20,-.98], e:[0,.98,-.20], hs:.14 },
     { t:.515, d:[0,.92,-.38], e:[0,.38,.92] },
     { t:.555, c:[4,2,0], g:[.02,1.44,.48], d:[0,.88,.47], e:[0,-.47,.88], hs },
     { t:hit, c:[16,6,0], g:[0,1.08,.56], d:[0,.26,.965], e:[0,-.965,.26], hs },
@@ -761,9 +761,9 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
     { t:1.10, c:[5,-14,0], g:[.34,.92,.24], d:[.50,-.10,.86], e:[.2,-.95,0], lw:0, l:[-.20,1.06,.42] } ]);
   else if (!spear) strike('Critical strike','Down on the shoulder',.70,.60, [
     { t:.29, c:[8,-28,3], g:[.34,1.16,.0], d:[.46,.52,-.72], e:[0,.8,.6], hs:.25 },
-    { t:.50, c:[-8,-6,0], g:[.04,1.46,.26], d:[.03,.62,-.78], e:[0,.78,.62], hs:.18 },
-    { t:.60, c:[-10,-4,0], g:[.03,1.49,.22], d:[.02,.52,-.85], e:[0,.85,.52], hs:.18 },
-    { t:.64, d:[.01,.92,-.38], e:[0,.38,.92] },
+    { t:.50, c:[-11,-32,2], g:[.25,1.45,.10], d:[.08,.25,-.97], e:[0,.97,.25], hs:.15 },
+    { t:.60, c:[-15,-40,3], g:[.26,1.43,-.02], d:[.06,-.20,-.98], e:[0,.98,-.20], hs:.14 },
+    { t:.625, g:[.24,1.50,.12], d:[.05,.45,-.89], e:[0,.89,.45] }, { t:.647, d:[.02,.95,-.31], e:[0,.31,.95] },
     { t:.67, c:[2,2,0], g:[.02,1.30,.50], d:[0,.86,.51], e:[0,-.51,.86], hs:.18 },
     { t:.70, c:[12,6,0], g:[0,1.08,.60], d:[0,.20,.98], e:[0,-.98,.20], hs:.18 },
     { t:.78, c:[40,8,0], g:[0,.70,.56], d:[0,-.30,.954], e:[0,-.954,-.30] },
@@ -876,7 +876,11 @@ const MOMENTUM = {
   // lead: the hips are this far ahead of the chest. trail: the tip lags the hands by this at the start. lag: order in the blow.
   // settle: degrees past the guard on the way back.
   sword:{ run:.12, turn:25, past:13, at:.06, back:.16, hips:[.03,.02], thrust:[.05,.01], home:.15, lead:.04, trail:.02, lag:.25, settle:3 },
-  axe:{ run:.18, turn:20, past:27, at:.10, back:.30, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6 },
+  axe:{ run:.18, turn:20, past:42, at:.12, back:.34, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
+    // The hands circle the shoulders on long arms, in front of the chest, and never pass the neck (heavy-weapon-guide.md, rules 2 and 5).
+    // arms: how straight, 1 is stretched. low: metres under the shoulders in a level swing, and at the end of a chop. ahead: most degrees
+    // the hands run ahead of the chest or trail it. So that the reach stays, the body stays back in the blow: away metres, upright degrees.
+    hold:{ arms:.92, low:.17, down:.20, ahead:38, most:.47, away:.05, upright:8, floor:.22 } },
   spear:{ run:.12, turn:25, past:15, at:.08, back:.22, hips:[.04,.02], thrust:[.05,.01], home:.18, lead:.04, trail:.02, lag:.25, settle:3 },
   bare:{ run:.10, turn:99, past:0, at:.05, back:.12, hips:[.02,.01], thrust:[.02,.01], home:.12, lead:.03, trail:0, lag:.2, settle:0 },
   tip:{ sword:1.03, axe:1.07, spear:1.53, bare:.1 } };
@@ -934,7 +938,7 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     const beyond = t => { if (!past||t<=end) return 0; const v=Math.min(pace*W.at,3*past), b=end+W.back, r=.3*past; // peak, most of the way back, then a slow drift
       if (t<end+W.at) return glide((t-end)/W.at, past, v, 0); if (t<b) return past-glide((t-end-W.at)/(W.back-W.at), past-r, 0, r*(W.back-W.at)/(gone-b)); return r*(1-clamp((t-b)/(gone-b))); };
     // Where the weapon hangs still after the blow, on a thrust or near the floor, it sinks or rises slowly by its own weight.
-    const wait = m.jump ? .80 : end+.02, sag = t => past>4||m.critical||t<=wait ? 0 : 20*(Math.min(t,gone)-wait)*(1-ease((t-gone)/Math.max(.1,(total-gone)*.6)));
+    const wait = m.jump ? .80 : end+.02, sag = t => past>8||m.critical||t<=wait ? 0 : (type==='axe' ? 32 : 20)*(Math.min(t,gone)-wait)*(1-ease((t-gone)/Math.max(.1,(total-gone)*.6)));
     const swing = (q, a) => { if (!a) return; q.d=spin(unit(q.d),axis,a); q.e=spin(q.e,axis,a); const o=[0,1.15,0]; q.g=spin(q.g.map((v,i) => v-o[i]),axis,a*.35).map((v,i) => v+o[i]); q.c=q.c.map((v,i) => v+turn[i]*a*.35); };
     // A blow that ends near the floor goes only as far as the floor lets it.
     if (past) while (past>1) { const q=old(end); swing(q,past); if (tipOf(q)[1]>=(type==='axe'?.18:.10) || tipOf(q)[1]>=tipEnd[1]-.01) break; past-=1; }
@@ -945,13 +949,33 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     const pose = t => { const q=old(t), pick=(c, when) => { if (m.ch[c]) q[c]=at(m.ch[c],when); };
       const hands=back(arms(t,0),.05,.04), blade=back(arms(t<plan.from ? Math.max(0,t-hang(t)) : t,1),.06,.04), chest=back(arms(t,-1),.02,.02);
       pick('c',chest); for (const c of ['g','l','lw','hs']) pick(c,hands); pick('d',blade);
-      const then=at(m.ch.p,hands); for (const c of ['g','l']) if (q[c]) q[c]=q[c].map((v,i) => v+q.p[i]-then[i]); // the hands belong to the body, also in a leap pick('e',blade);
+      const then=at(m.ch.p,hands); for (const c of ['g','l']) if (q[c]) q[c]=q[c].map((v,i) => v+q.p[i]-then[i]); // the hands belong to the body, also in a leap
+      pick('e',blade);
       swing(q,beyond(t)); { const a=sag(t)*(swung?-1:1), side=[-1,0,0]; if (a) { q.d=spin(unit(q.d),side,-a); q.e=spin(q.e,side,-a); q.c=[q.c[0]+a*.3,q.c[1],q.c[2]]; } }
       if (settle) { const x=(t-(total-.18))/.18; if (x>0) { const a=settle*ease(x/.6)*(1-ease((x-.6)/.4)); q.d=spin(unit(q.d),homeAxis,a); q.e=spin(q.e,homeAxis,a); } }
       if (type==='bare'&&t>end) { const a=.5*(Math.min(t,gone)-end)*(1-ease((t-gone)/(total-gone))); for (const c of ['g','l']) if (q[c][2]>.5) q[c]=[q[c][0],q[c][1]-a*.3,q[c][2]-a]; } // the fist comes back a little by itself
       const k=carried(t); q.p=[q.p[0],q.p[1]-low*k,q.p[2]+ahead*k]; q.d=unit(q.d);
       return q; };
-    const all = t => { const q=pose(t), then=pose(Math.min(total,t+W.lead)).c[1]; q.hy=(.55*then-.45*q.c[1])*(before?1:ease(t/.08))*(1-ease((t-total+.12)/.12)); return q; };
+    const H = W.hold, level = m!==clips.slash3 && m!==clips.thrust && !stuck && swung, facing = [];
+    // Where the shaft points round the body, in degrees to the right, counted on past 180.
+    if (H) for (let i=0; i<=Math.ceil(total*240); i++) { const d=pose(Math.min(total,i/240)).d, a=Math.atan2(d[0],d[2])/D2R, b=i?facing[i-1]:a; facing.push(b+((a-b+540)%360+360)%360-180); }
+    // A vector of the chest in body axes, as rig.js turns it.
+    const turned = (c, v) => { const a=c[0]*D2R, b=c[1]*D2R, k=c[2]*D2R, x=-v[0]*Math.cos(k)-v[1]*Math.sin(k), y=v[1]*Math.cos(k)-v[0]*Math.sin(k), u=y*Math.cos(a)-v[2]*Math.sin(a), z=y*Math.sin(a)+v[2]*Math.cos(a); return [-(x*Math.cos(b)+z*Math.sin(b)),u,z*Math.cos(b)-x*Math.sin(b)]; };
+    const add = (a, b, k=1) => a.map((v,i) => v+b[i]*k);
+    const hold = (q, t) => { if (!H||!q.hs) return q;
+      const out=1-ease((t-rest)/(total-rest)), w=(level ? (before ? 1 : ease((t-keep)/.2)) : ease((t-hit+.11)/.11))*out; if (w<=0) return q;
+      const i=Math.min(facing.length-1,t*240), j=Math.floor(i), shaft=facing[j]+((facing[j+1]??facing[j])-facing[j])*(i-j), chest=-q.c[1];
+      const round=level ? chest+H.ahead*Math.tanh((shaft-chest)/60) : 0, front=(level ? ease((Math.cos(round*D2R)-.2)/.7) : 1)*w;
+      q.p=[q.p[0],q.p[1],q.p[2]-H.away*front]; q.c=[q.c[0]-H.upright*(level?1:1.5)*front,q.c[1],q.c[2]];
+      const neck=add([q.p[0],q.p[1]+.70,q.p[2]],turned(q.c,[0,.5,0])), R=add(neck,turned(q.c,[.22,0,0])), Lf=add(neck,turned(q.c,[-.22,0,0])), mid=add(q.g,q.d,-q.hs/2), up=mid[1]-neck[1];
+      const h=level ? up*.35-H.low : Math.min(up,.02-(H.down+.02)*ease((t-hit+.02)/(end-hit+.04))), side=[Math.sin(round*D2R),0,Math.cos(round*D2R)];
+      const place=r => add([neck[0],neck[1]+h,neck[2]],side,r), over=r => Math.max(len(add(add(place(r),q.d,q.hs/2),R,-1)),len(add(add(place(r),q.d,-q.hs/2),Lf,-1)))/.60-H.arms;
+      let a=.2, b=H.most; if (over(b)>0) for (let k=0; k<14; k++) { const x=(a+b)/2; if (over(x)>0) b=x; else a=x; } else a=b;
+      const to=add(place(a),q.d,q.hs/2); q.g=q.g.map((v,k) => v+(to[k]-v)*w);
+      // The head of the axe stays out of the floor.
+      if (!level) { const need=(H.floor-q.g[1])/TIP, y=unit(q.d)[1], lift=need-y; if (lift>-.12) { const n=y+(lift>.12 ? lift : (lift+.12)**2/.48)*w, d=unit(q.d), k=Math.sqrt((1-n*n)/Math.max(1e-6,1-y*y)); q.d=[d[0]*k,n,d[2]*k]; } }
+      return q; };
+    const all = t => { const q=hold(pose(t),t), then=pose(Math.min(total,t+W.lead)).c[1]; q.hy=(.55*then-.45*q.c[1])*(before?1:ease(t/.08))*(1-ease((t-total+.12)/.12)); return q; };
     // The clip starts in the pose the one before it chains from, and flows out of it.
     const mend = (q, d, k) => { for (const c in d) q[c]=Array.isArray(q[c]) ? q[c].map((v,i) => v+d[c][i]*k) : q[c]+d[c]*k; };
     const gap = (a, b) => { const o={}; for (const c of ['p','c','g','d','e','l','lw','hs','hy']) if (c in a && c in b) o[c]=Array.isArray(a[c]) ? a[c].map((v,i) => v-b[c][i]) : a[c]-b[c]; return o; };
@@ -961,6 +985,13 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     for (let i=0; i<=total*120; i++) { const t=+(i/120).toFixed(5), quick=t>plan.from && t<end+W.at+.02; if ((quick||i%2===0) && !exact.some(x => Math.abs(x-t)<.003)) times.push(t); }
     const round = v => Array.isArray(v) ? v.map(round) : +v.toFixed(5);
     m.keys = times.sort((a,b) => a-b).map(t => { const q=final(t), k={ t }; for (const c in q) k[c]=round(q[c]); return k; });
+    // Outside the blow the axe turns over in the hands little by little, never in a flick: the roll about the shaft is spread out in time.
+    if (H) { const K=m.keys, side=k => { const d=unit(k.d), x=dot(k.e,d); return unit(k.e.map((v,i) => v-d[i]*x)); }, carry=(v, a, b) => { const x=cross(a,b), l=len(x); return l<1e-6 ? v : spin(v,x.map(n => n/l),angle(a,b)); };
+      const base=[side(K[0])], roll=[0]; let sum=0;
+      for (let i=1; i<K.length; i++) { const d=unit(K[i].d), b=carry(base[i-1],unit(K[i-1].d),d), e=side(K[i]); base.push(b); let a=Math.atan2(dot(cross(b,e),d),dot(b,e))/D2R; a+=360*Math.round((sum-a)/360); roll.push(sum=a); }
+      const fixed=K.map((k,i) => i===0||i===K.length-1||k.t<=keep||(k.t>=hit-.05&&k.t<=end)||(meet&&k.t===m.chain));
+      for (let n=0; n<60; n++) { const was=[...roll]; for (let i=1; i<K.length-1; i++) if (!fixed[i]) { const x=(K[i].t-K[i-1].t)/(K[i+1].t-K[i-1].t); roll[i]+=.7*(was[i-1]+(was[i+1]-was[i-1])*x-was[i]); } }
+      K.forEach((k,i) => { if (!fixed[i]) k.e=round(spin(base[i],unit(k.d),roll[i])); }); }
     m.momentum = { from:+plan.from.toFixed(3), past }; prepare(m);
   };
   const joins = m => m && m.keys.find(k => k.t===m.chain);
