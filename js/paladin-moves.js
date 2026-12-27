@@ -71,9 +71,16 @@ const light = { name:'Dawnfall', side:'parryL', heavy:true, total:4.20, aim:.60,
   { t:2.36, ...UP, c:[-12,0,0], h:[6,75,.615], w:[1,90], s:.01, p:[0,.032,0], look:-25 }, { t:2.45, ...UP, c:[-6,0,0], h:[6,71,.58], w:[0,87], s:.02, p:[0,-.02,0], look:-17 }, { t:2.72, ...UP, c:[-13,1,.5], h:[6,74,.60], w:[-1,91], s:.02, p:[.005,.02,0], look:-24 }, { t:3.04, ...UP, c:[-8,-2,0], h:[7,70,.57], w:[2,88], s:.05, p:[0,.01,0], look:-15 },
   { t:3.48, c:[14,-7,0], h:[18,-28,.45], w:[30,34], s:.13, p:[0,-.13,.01], look:5 }, { t:3.80, c:[4,-8,0], h:[20,-15,.44], w:[44,58], s:.10, p:[0,-.055,0], look:0 }, { t:4.20, ...G } ] };
 
+// Spears of light out of the sky, an attack of its own: legs apart, the hammer thrust up and forwards in one hand, the other hand out towards the players. He thrusts it up again for every volley.
+// calls: when he calls the first spear, and the last one before and after half health. Those between are spread evenly; how many there are is in paladin.js. Each lands `falls` later. alarm: when the red warning is over, here while he still lifts the hammer.
+const CALLS=[.90,2.90,3.15], FALLS=1.0, MOST=25, BEAT=[0,1,2,3,4].map(i => .90+i*.50), CALL={ c:[-7,-26,0], h:[22,54,.55], w:[2,84], s:.04, p:[0,-.06,.03], l:[-.30,1.06,.52], ld:[-.05,.30,.95], look:-4, g:0 }, THRUST={ ...CALL, c:[-13,-30,0], h:[20,64,.60], w:[0,90], p:[0,-.02,.05], look:-12 };
+const spears = { name:'Sunspears', side:'parryL', heavy:false, total:4.80, aim:.80, alarm:.75, raised:.60, damage:16, posture:12, calls:CALLS, falls:FALLS, shows:{ from:.60, to:3.95, f:[1,0,0] }, hits:Array.from({ length:MOST },(_,i) => CALLS[0]+i*(CALLS[2]-CALLS[0])/(MOST-1)+FALLS).map(t => ({ at:+t.toFixed(3), end:+(t+.08).toFixed(3), by:'r', ring:1.2 })), go:[[0,0],[1,0]], steps:[['r',.14,.42,.26,-.16],['l',.40,.68,-.24,.16],['r',4.16,4.38,.18,-.04],['l',4.40,4.62,-.17,.12]], keys:[
+  { t:0, ...G }, { t:.28, c:[14,8,0], h:[4,-30,.44], w:[-14,30], s:.12, p:[0,-.13,0], look:6 }, { t:.68, ...CALL }, ...BEAT.flatMap(b => [{ t:b-.06, ...CALL, h:[24,50,.53], p:[0,-.09,.02] }, { t:b+.10, ...THRUST }, { t:b+.34, ...CALL }]),
+  { t:3.90, ...CALL, c:[-9,-24,0] }, { t:4.24, c:[8,-14,0], h:[22,-10,.45], w:[34,48], s:.10, p:[0,-.10,.01], g:.6, look:2 }, { t:4.80, ...G } ] };
+
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
-export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead, uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
-export const PALADIN_UNPARRYABLE = ['quake','whirl','light'];
+export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead, uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light, spears }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
+export const PALADIN_UNPARRYABLE = ['quake','whirl','light','spears'];
 
 // Kneeling, leaning on the hammer with its head on the floor.
 const KNEEL = [['l',.05,.33,-.17,-.30,.03],['r',.24,.42,.18,.22]], K1 = { p:[0,-.30,.02], h:[20,-4,.52], w:[4,-23], s:0, g:0, l:[-.24,.50,.34], ld:[0,-.5,.86] };

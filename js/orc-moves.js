@@ -216,3 +216,34 @@ export const BOSS_CLIPS = Object.fromEntries(Object.entries({
   // the player is beaten: the axe goes over his shoulder, a fist in the air
   victory:{ total:1.2, keys:[{ t:0, ...G }, { t:.5, c:[-8,0,0], two:0, r:[.46,.96,.24], rd:[.10,.62,-.78], ed:[0,.78,.62], l:[-.56,1.50,.10], look:-12 }, { t:1.2, c:[-6,0,0], l:[-.56,1.56,.08], look:-10 }] },
 }).map(([k,m]) => [k,m.keys.length>1?stepped(fill(m)):fill(m)]));
+
+// ---------- the axe throw ----------
+// He jumps back to make room, hurls the axe with both hands, over his head (hurl) or flat from his right side (skim), waits for it with an open hand, and catches it. out: when it leaves his hands. wait: from when he waits, over loops equal rounds
+// of round seconds; the rules leave out the rounds he doesn't need (orc.js). back: when it lands in his hand again. pivot: how far up the haft from the right fist it spins.
+export const HURL={ out:1.16, wait:1.55, loops:4, round:.70, back:4.70, pivot:.35 };
+const throwOf=(id, name, throwing) => {
+  const F=flow(throwing,throwing.swing).keys.filter(k => k.t<=HURL.out+.10), last=F.at(-1), free=F.map(k => ({ ...k, two:1-S1((k.t-HURL.out)/.10) }));
+  const stand={ fr:last.fr, fl:last.fl, two:0, sl:0, spin:0, up:0 }, open={ rd:[0,.80,.60], ed:[0,-.60,.80] };
+  // one round: he sinks and rises and beckons with his open hand
+  const low={ ...stand, ...open, p:[0,-.13,.02], c:[15,-14,0], turn:-6, r:[.42,1.00,.72], l:[-.56,.56,.16], look:-10, er:34, el:50 }, high={ ...low, p:[0,-.08,.01], c:[9,-18,0], turn:-8, r:[.46,1.18,.68], l:[-.58,.62,.10], look:-14 };
+  const keys=[...free,{ ...low, t:HURL.wait }]; for (let i=0;i<HURL.loops;i++) keys.push({ ...high, t:HURL.wait+(i+.5)*HURL.round },{ ...low, t:HURL.wait+(i+1)*HURL.round });
+  const t=HURL.back; keys.push({ ...high, t:t-.10, r:[.46,1.14,.70], c:[8,-14,0] },{ ...high, t, r:[.46,1.12,.64], c:[6,-20,0] },
+    { ...high, t:t+.12, r:[.56,1.06,.10], rd:[.10,.86,-.50], ed:[.1,.50,.86], c:[-10,-34,4], turn:-18, p:[0,-.10,-.08], l:[-.60,.78,.20], look:-4 }, { ...high, t:t+.34, r:[.44,.92,.30], rd:[.45,.86,-.10], ed:[-.1,.10,.95], c:[6,-14,2], turn:-6, p:[0,-.12,-.03], l:[-.44,.70,.30], look:-6 },
+    { ...G, fr:last.fr, fl:last.fl, t:t+.70 }, { ...G, t:t+1.05 });
+  const total=t+1.05, land=(b, w, x) => { const a=S1((x-b)/w); return a; }, set=(f, k, x, b) => { const a=land(b,.30,x), u=Math.max(0,Math.min(1,(x-b)/.30)); return f.map((v,j) => v+(G[k][j]-v)*a+(j===1?.05*Math.sin(u*Math.PI):0)); };
+  const feet=keys.filter(k => k.t<=t+.10), rest=[]; for (let x=t+.10+1/30;x<total+1e-6;x+=1/30) { const q=bossPose({ keys },x); q.t=+x.toFixed(4); q.fr=set(last.fr,'fr',x,t+.68); q.fl=set(last.fl,'fl',x,t+.36); rest.push(q); } rest.push({ ...copy(G), t:total });
+  const blow={ damage:14, posture:14, heavy:true, side:'parryL', tall:3.2, by:'flight' };
+  BOSS_MOVES[id]={ name, id, side:'parryL', heavy:true, total, aim:HURL.out-.18, damage:14, posture:14, go:[[.24,0],[.62,1]], turns:0, keys:[...feet,...rest], hits:[{ ...blow, at:HURL.out, end:HURL.out+.05 },{ ...blow, at:t-.05, end:t }] }; BOSS_UNPARRYABLE.push(id); };
+throwOf('hurl','Homing axe',{ total:1.9, hits:[], swing:{ air:true, edge:[[.92,0],[1.40,0]],
+    axe:[[.18,58,36],[.46,32,84],[.70,12,124],[.90,5,142],[1.00,3,132],[1.08,1,102],[1.16,0,58],[1.24,0,14],[1.34,0,-8],[1.50,0,-10]],
+    body:[[.18,24,8,0],[.40,2,-4,0],[.62,4,-6,0],[.78,-15,-8,0],[.92,-20,-7,0],[1.04,0,-2,0],[1.16,24,3,0],[1.26,36,8,0],[1.40,35,10,0],[1.55,26,8,0]],
+    hips:[[.18,0,-.18,.02],[.32,0,-.02,-.02],[.54,0,-.03,-.02],[.66,0,-.15,-.03],[.80,0,-.04,-.07],[.92,0,0,-.10],[1.04,0,-.07,.02],[1.18,0,-.15,.08],[1.30,0,-.18,.09],[1.55,0,-.14,.05]], slide:[[.20,.20],[.90,.16],[1.16,0]],
+    up:[[.24,0],[.34,.15],[.43,.19],[.52,.15],[.62,0]],
+    right:[[.24,.21,0,-.06],[.36,.22,.07,-.02],[.50,.23,.05,-.12],[.62,.23,0,-.20]], left:[[.24,-.21,0,.12],[.36,-.21,.10,.16],[.50,-.21,.07,.10],[.62,-.21,0,.06],[.84,-.21,0,.06],[.96,-.21,.07,.22],[1.10,-.21,0,.36]] } });
+// Wound up behind his right shoulder and swung level round to his left, so that the axe leaves him lying flat, its edge to his left.
+throwOf('skim','Homing axe, sideways',{ total:1.9, hits:[], swing:{ air:true, edge:[[.62,-90],[1.40,-90]],
+    axe:[[.18,70,30],[.40,96,34],[.62,122,20],[.82,138,8],[.92,136,3],[1.00,114,0],[1.08,68,-1],[1.16,4,0],[1.24,-56,2],[1.34,-92,6],[1.50,-96,8]],
+    body:[[.18,24,2,0],[.40,6,-20,2],[.62,14,-36,4],[.82,20,-46,5],[.92,22,-42,5],[1.02,24,-14,1],[1.16,24,22,-4],[1.28,24,40,-6],[1.42,22,40,-5],[1.55,18,20,0]],
+    hips:[[.18,0,-.18,.02],[.32,0,-.02,-.02],[.54,.01,-.03,-.03],[.66,.03,-.15,-.05],[.84,.05,-.18,-.06],[1.00,.01,-.18,.03],[1.18,-.02,-.17,.08],[1.32,-.03,-.16,.08],[1.55,0,-.14,.05]], slide:[[.20,.16],[.90,.14],[1.16,0]],
+    up:[[.24,0],[.34,.15],[.43,.19],[.52,.15],[.62,0]],
+    right:[[.24,.21,0,-.06],[.36,.22,.07,-.02],[.50,.23,.05,-.12],[.62,.23,0,-.20]], left:[[.24,-.21,0,.12],[.36,-.21,.10,.16],[.50,-.21,.07,.10],[.62,-.21,0,.06],[.84,-.21,0,.06],[.96,-.21,.07,.22],[1.10,-.21,0,.36]] } });

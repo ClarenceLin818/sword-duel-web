@@ -107,11 +107,14 @@ async function start() {
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
-    if (e.kind==='swing'&&!thrown) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='swing'&&!thrown&&!(G.boss&&e.by===1&&G.sim.kit.M[e.move]?.calls)) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
     const kit=G.boss&&G.sim.kit, his=kit&&e.by===1&&kit.M[e.move];
-    if (e.kind==='swing'&&his) { for (const h of his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',his.hits[0].at/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
+    if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    if (e.kind==='mark') { const F=s.f[1], loud=Math.min(1,Math.sqrt(F.every/.5)); sound.play('skymark',{ exact:true, loud:.8*loud }); later('skystrike',kit.M[e.move].falls-.20,{ pitch:.94+.03*(e.spear%3), loud }); } if (e.kind==='strike') { const F=s.f[1], me=s.f[G.me]; let d=99; for (let k=0;k<F.marks.length;k+=3) if (F.marks[k]===e.spear) d=Math.min(d,Math.hypot(me.x-F.marks[k+1],me.z-F.marks[k+2])); view.bump(1.3*Math.max(.15,1-d/8),.6); }
     if (e.kind==='heal') view.bump(1.4*Math.max(.25,1-G.sim.span(G.me)/14),1);
+    // The orc's thrown axe is louder the nearer it is.
+    if (['hurl','whirr','bounce','caught'].includes(e.kind)) { const o=s.f[1], q=o.axeT>=0?G.sim.axeAt(o,o.axeT):o, close=Math.max(.2,1-Math.hypot(q.x-s.f[G.me].x,q.z-s.f[G.me].z)/18); if (e.kind==='hurl') sound.play('swing',{ pitch:.5, loud:1.4 }); else sound.play(e.kind,{ exact:e.kind!=='whirr', loud:e.kind==='whirr'?.9*close*close+.1:Math.max(.5,close) }); if (e.kind==='bounce') view.bump(1.3*close,.6); if (e.kind==='caught') view.bump(.4*close); }
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged');
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint-RULES.tapHold); later('swing',w.hit-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.

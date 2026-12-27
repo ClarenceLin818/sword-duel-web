@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
-import { OrcSim, ORC, AXE } from '../js/orc.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossStretch, mixPose, bossWalk } from '../js/orc-moves.js';
+import { OrcSim, ORC, AXE, THROWN } from '../js/orc.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, HURL, bossPose, bossStretch, mixPose, bossWalk } from '../js/orc-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -14,7 +14,7 @@ const of=(g,kind) => g.events.filter(e => e.kind===kind&&e.by!==1), at=k => k===
 test('orc: he is in the list, fights in The Bonepit and has four and a half times a player’s health, and more for two to four', () => { assert.ok(who>0); assert.equal(ORC.pair.size[0][0],4.5*RULES.health); assert.equal(ORC.health,ORC.pair.size[0][0]); for (const [i,[h,p]] of ORC.pair.size.entries()) { const g=new OrcSim({ seed:1, players:i+1 }); g.begin(Array(i+1).fill(0)); assert.equal(g.s.map,6); assert.equal(g.s.f[1].health,h); assert.equal(g.s.f[1].brim,p); assert.equal(g.s.f[1].w,'greataxe'); } });
 test('orc: every pose keeps both hands on the axe where it should, with nothing broken', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(BOSS_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.02,`${k} ${t}`); const x=mixPose(q,bossWalk(.3,1,0,1),.5); assert.ok([...x.r,...x.rd,...x.c].every(Number.isFinite)); } });
 test('orc: every attack hits close by and further out', () => { for (const k in M) for (const d of [1.7,2.6,3.6]) assert.ok(of(against(face(d,at(k)),k),'hit').length,`${k} at ${d}`); });
-test('orc: all but the stomp and the whirlwind can be parried, and those two are only blocked', () => { for (const k in M) { const g=against(face(2.6,at(k)),k,(t,g) => ({ block:g.s.f[1].state==='attack'&&t>lands[k]-.10 })), hard=['stomp','whirl'].includes(k); assert.equal(UNPARRYABLE.includes(k),hard); assert.equal(of(g,'parry').length>0,!hard,k); if (hard) assert.ok(of(g,'block').length,k); } });
+test('orc: all but the stomp, the whirlwind and the axe throws can be parried, and those are only blocked', () => { for (const k in M) { const g=against(face(2.6,at(k)),k,(t,g) => ({ block:g.s.f[1].state==='attack'&&t>lands[k]-.10 })), hard=['stomp','whirl','hurl','skim'].includes(k); assert.equal(UNPARRYABLE.includes(k),hard); assert.equal(of(g,'parry').length>0,!hard,k); if (hard) assert.ok(of(g,'block').length,k); } });
 const lands={}; for (const k in M) { const g=face(2.6,at(k)); against(g,k,(t,g) => { if (lands[k]===undefined&&of(g,'hit').length) lands[k]=t; return {}; }); }
 test('orc: the stomp hurts everyone round him on the ground, not outside its reach, and can be jumped or rolled through', () => {
   for (let i=0;i<8;i++) assert.ok(of(against(face(3.6,i*Math.PI/4),'stomp'),'hit').length,i*45+''); const four=against(face(2.6,0,4),'stomp'); assert.deepEqual([...new Set(of(four,'hit').map(e => e.who??e.by))].length,4);
@@ -28,3 +28,31 @@ test('orc: four players over slow, uneven connections see the same fight', () =>
   let now=0, q=9; const rnd=() => (q=(q*16807)%2147483647)/2147483647, wire=[], P=[0,1,2,3].map(() => ({})), all=[0,1,2,3].map(me => { const g=new OrcSim({ seed:77, players:4 }); g.begin([0,2,1,0]); return new Session(g,me,2,pack({ weapon:[0,2,1,0][me] }),(m,to) => wire.push([now+90+rnd()*70,me?0:to,me,JSON.stringify(m)]),() => now,4,7); });
   for (let i=0;i<1500;i++) { now+=1000/60; for (let k=wire.length-1;k>=0;k--) if (wire[k][0]<=now) { const [,to,from,m]=wire.splice(k,1)[0]; all[to].receive(JSON.parse(m),from); } all.forEach((s,p) => { if (i%20===0) P[p]={ forward:rnd()*2-.6, side:rnd()*2-1, attack:rnd()<.4, block:rnd()<.4, roll:rnd()<.15, jump:rnd()<.1 }; s.update(1/60,() => pack({ weapon:[0,2,1,0][p], ...P[p] })); }); }
   all.forEach(s => s.replay()); const t=Math.min(...all.map(s => s.known))-1; assert.ok(t>1300); for (const s of all) { assert.deepEqual(s.snaps.get(t),all[0].snaps.get(t)); assert.equal(s.stats.repairs,0); } });
+
+// ---------- the axe throw ----------
+// He stands at (x, z) and throws at player 0, who does what press says at every tick.
+const hurl=({ x=0, z=0, at:[ax,az]=[0,8], map=6, players=1, god=false, hot=false, move='hurl' }, press=() => ({})) => {
+  const g=face(5,0,players), [a,b]=g.s.f; g.s.map=map; g.opts.god=god; b.x=x; b.z=z; a.x=ax; a.z=az; b.hot=hot; b.face=Math.atan2(ax-x,az-z); g.begins(b,a,move); const way=[]; let n=0;
+  while (b.state==='attack'&&n++<600) { g.tick(g.seats.map((i,k) => pack(k?{}:press(b,g)))); if (b.axeT>=0) way.push(g.axeAt(b,b.axeT)); } return { g, a:g.s.f[0], b:g.s.f[1], way, n, kinds:g.events.map(e => e.kind) }; };
+const legs=e => e.g.events.filter(x => x.kind==='hit'&&x.by!==1), aside=() => ({ side:1 });
+test('orc: the thrown axe bounces off the edge of every map and comes back to his hand, wherever he stands', () => {
+  for (const map of [0,1,2,3,4,5,6]) for (const [x,z,ax,az] of [[0,0,0,5],[-3,1,2,-1],[2,3,-2,-3]]) for (const hot of [false,true]) for (const move of ['hurl','skim']) { const e=hurl({ x, z, at:[ax,az], map, hot, move },aside), what=`${move} on map ${map} from ${x},${z}`;
+    assert.deepEqual(e.kinds.filter(k => ['hurl','bounce','caught'].includes(k)),['hurl','bounce','caught'],what); assert.equal(e.b.axeT,-1); for (const p of e.way) assert.ok(e.g.open(p.x,p.z)>.2,what);
+    for (const [i,p] of e.way.entries()) if (i) assert.ok(Math.hypot(p.x-e.way[i-1].x,p.z-e.way[i-1].z)<.6,what+' jumps'); } });
+test('orc: the axe lands in his hand when his hand closes', () => { for (const [x,z] of [[0,0],[-7,2],[8,-3],[-10,0]]) for (const move of ['hurl','skim']) for (const hot of [false,true]) { const g=face(5), [a,b]=g.s.f; b.hot=hot; b.x=x; b.z=z; a.x=0; a.z=5; b.face=Math.atan2(-x,5-z); g.begins(b,a,move); let done=0; for (let i=0;i<600&&!done;i++) { const was=b.axeT; g.tick(NEUTRAL,NEUTRAL); if (was>=0&&b.axeT<0) done=b.t; } assert.ok(Math.abs(done-HURL.back)<.05,`${x},${z}: ${done}`); } });
+test('orc: the axe hurts someone who stays in its way once on each way, and nobody who steps aside', () => { assert.equal(legs(hurl({})).length,2); assert.equal(legs(hurl({},aside)).length,0); });
+test('orc: the thrown axe can be blocked by someone facing it, never parried, and rolled through', () => {
+  const held=hurl({},b => ({ block:b.t>.5 })), late=hurl({},b => ({ block:b.axeT>.05&&b.axeT<.6 })); for (const e of [held,late]) { assert.ok(e.kinds.includes('block')); assert.ok(!e.kinds.includes('parry')); }
+  assert.equal(legs(held).length,1); // on the way back it comes from behind
+  assert.ok(legs(hurl({},b => ({ roll:b.axeT>.22&&b.axeT<.30, forward:1 }))).length<2); });
+test('orc: friends in the way of the axe are hurt too, each once on each way', () => { const g=face(5,0,3), F=g.s.f, b=F[1]; for (const [i,p] of [F[0],F[2],F[3]].entries()) { p.x=i===2?5:0; p.z=5+i*2.5; } b.face=0; g.begins(b,F[0],'hurl'); for (let i=0;i<330;i++) g.tick([NEUTRAL,NEUTRAL,NEUTRAL]); const n=k => of(g,'hit').filter(e => (e.who??e.by)===k).length; assert.equal(n(0),2); assert.equal(n(2),2); assert.equal(n(3),0); });
+test('orc: God mode holds against the axe', () => { const e=hurl({ god:true }); assert.ok(legs(e).length>0); assert.equal(e.a.health,100); assert.equal(e.a.posture,0); });
+test('orc: brought to his knees while the axe is away, he gets it back and it hurts nobody', () => { const g=face(5), [a,b]=g.s.f; a.z=8; g.begins(b,a,'hurl'); while (b.axeT<.05) g.tick(NEUTRAL,NEUTRAL); g.breaks(1); for (let i=0;i<200;i++) g.tick(NEUTRAL,NEUTRAL); assert.equal(of(g,'hit').length,0); assert.equal(b.axeT,-1); });
+test('orc: he throws only from far enough away, not too often, and never while the axe is out', () => { for (const seed of [1,2,3]) { const g=new OrcSim({ seed }); g.begin([0]); let last=-99, n=0; for (let i=0;i<60*80;i++) { const [a,b]=g.s.f; a.health=100; b.health=Math.max(b.health,240); g.tick(pack({ forward:i%500<120?1:-1, side:.4 }),NEUTRAL); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) { if (!['hurl','skim'].includes(e.move)) { assert.equal(b.axeT,-1); continue; } n++; assert.ok(g.s.now-last>=THROWN.apart-.1); last=g.s.now; } } assert.ok(n>=2&&n<=7,n+' throws'); } });
+test('orc: the axe thrown from the side sweeps wide and low: stepping aside is not enough, but it can be jumped, rolled through and blocked', () => {
+  const step=b => ({ side:b.t>.98&&b.axeT<.10?1:0 }), soon=(b, g) => { if (b.axeT<0) return false; const w=g.course(b), a=g.axeAt(b,Math.min(w.total,b.axeT+.18),w), p=g.s.f[0]; return Math.hypot(p.x-a.x,p.z-a.z)<1.9; };
+  assert.equal(legs(hurl({ move:'skim' })).length,2); assert.equal(legs(hurl({},step)).length,0); assert.ok(legs(hurl({ move:'skim' },step)).length>0);
+  assert.equal(legs(hurl({ move:'skim', at:[0,5] },(b,g) => ({ jump:soon(b,g) }))).length,0); assert.equal(legs(hurl({ at:[0,5] },(b,g) => ({ jump:soon(b,g) }))).length,2);
+  const e=hurl({ move:'skim' },b => ({ block:b.t>.5 })); assert.ok(e.kinds.includes('block')); assert.ok(!e.kinds.includes('parry')); });
+test('orc: which of the two throws comes is random, about half and half', () => { const seen={ hurl:0, skim:0 }; let again=0, last=''; for (let seed=1;seed<=300;seed++) { const g=face(6), [a,b]=g.s.f; b.seed=seed*7919; b.axeAt=0; b.hot=false; for (let i=0;i<20&&b.state!=='attack';i++) g.special(b,a); seen[b.move]++; if (b.move===last) again++; last=b.move; } assert.ok(seen.hurl>110&&seen.skim>110,JSON.stringify(seen)); assert.ok(again>100); });
+test('orc: after half health the axe flies faster', () => { for (const move of ['hurl','skim']) { const [calm,mad]=[false,true].map(hot => { const e=hurl({ move, hot },aside); return e.way.length; }); assert.ok(mad<calm*.70,`${move}: ${mad} and ${calm} ticks`); } });
