@@ -10,12 +10,14 @@ const flying = f => f.flyFor>=0 && f.restAt<0;
 const STRIKE = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30 };
 // Can't be parried: blocking one still costs posture, so its skill at parrying goes into getting out of the way.
 const HEAVY = /^(thrust|charge|jumpAttack)/;
-const OPEN = 1.7; // how much of its counter chance it strikes back after blocking one of those
+// After a blocked charged attack only the attacker is held. After a blocked jump attack both are, so there is nothing to strike back at.
+const CHARGE = /^(thrust|charge)/;
+const OPEN = 1.7; // how much of its counter chance it strikes back after blocking a charged attack
 const JAB = .6; // how much of its counter chance it strikes into the wind-up of a charged attack
 const PRESETS = {
-  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false, moving:0,   throws:0,   wary:0,   strike:.40, charge:0 },
-  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05, sprint:true, moving:.50, throws:.25, wary:.40, strike:.85, charge:.15 },
-  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9, dodge:.45, dash:.60, jump:.35, through:.20, sprint:true, moving:.70, throws:.40, wary:0,   strike:1, charge:.25 },
+  easy:  { reaction:.35, parry:.10, block:.50, pause:2.5, combo:1, thrust:0,   sharpen:0,   counter:0,  dodge:.10, dash:0,   jump:0,   through:0, sprint:false, moving:0,   throws:0,   wary:0,   strike:.40, charge:0, learn:.10 },
+  normal:{ reaction:.25, parry:.35, block:.75, pause:1.5, combo:2, thrust:.15, sharpen:.20, counter:.5, dodge:.30, dash:.30, jump:.20, through:.05, sprint:true, moving:.50, throws:.25, wary:.40, strike:.85, charge:.15, learn:.25 },
+  hard:  { reaction:.18, parry:.70, block:.95, pause:.8,  combo:3, thrust:.30, sharpen:.15, counter:.9, dodge:.45, dash:.60, jump:.35, through:.20, sprint:true, moving:.70, throws:.40, wary:0,   strike:1, charge:.25, learn:.25 },
 };
 // dodge: chance to roll or jump away from a charged attack it has recognised. jump and through: how many of those are
 // jumps, or a dash straight through at the last moment. The rest are rolls.
@@ -24,6 +26,7 @@ const PRESETS = {
 // moving: chance to attack out of its sprint, dash, roll or jump instead of ending that move first.
 // throws: chance to throw its weapon when a good moment comes up, at most once a round.
 // wary: added to its parry chance once its posture is at 60 or more.
+// learn: how much of the remaining chance to be hit it takes away for each earlier jump attack in the last 10 s, by dodging the next.
 // strike: chance to go for the critical strike when the opponent is on one knee. Otherwise it stands back.
 // charge: chance to end a combo by holding its next attack, which turns it into the charged one.
 // mode: idle | block | parry | dodge | attack | full
@@ -78,10 +81,10 @@ class Bot {
     // Every swing looks like a slash until the sword goes back for the thrust, so the thrust is noticed later.
     if (e.kind==='charge' && this.seen) this.seen.thrustAt=e.t+this.seen.full; // nobody expects the change, so this takes the full reaction time
     if (e.by===me && e.kind==='block') { this.blocks++; if (HEAVY.test(e.move)&&s.mode==='full') this.shut=now+RULES.heavyLock; // a slash that would land after that time is parried too easily, so then it waits
-      // A blocked sprint attack leaves them open for a moment, and a blocked charged or jump attack for 0.70 s, which is hard to miss.
-      if (!e.broke&&(e.move==='sprintAttack'||HEAVY.test(e.move))&&s.mode==='full'&&this.rnd()<s.counter*(HEAVY.test(e.move)?OPEN:1)) { this.readyAt=now+.05; this.reply=true; this.next=null;
+      // A blocked sprint attack leaves them open for a moment, and a blocked charged attack for 0.70 s, which is hard to miss.
+      if (!e.broke&&(e.move==='sprintAttack'||CHARGE.test(e.move))&&s.mode==='full'&&this.rnd()<s.counter*(CHARGE.test(e.move)?OPEN:1)) { this.readyAt=now+.05; this.reply=true; this.next=null;
         // The slash has to land before that time is over, or they can parry it, so it starts at once.
-        if (HEAVY.test(e.move)) { this.readyAt=now; this.plan=null; this.open=now+RULES.heavyLock-arm(me).M.slash1.hit-.02; } } }
+        if (CHARGE.test(e.move)) { this.readyAt=now; this.plan=null; this.open=now+RULES.heavyLock-arm(me).M.slash1.hit-.02; } } }
     if (e.by===me && e.kind==='hit') { this.blocks=0; if (this.string) { this.string=null; this.wait(now); } } // an interrupted attack still costs the pause
     if (e.by===me && e.kind==='parry') { this.blocks=0; this.lockedTill=-9; if (this.rnd()<s.counter) { this.readyAt=now+.05; this.reply=true; this.next=null; this.sure=e.broke||e.move==='throw'?-9:now+RIPOSTE.window-.05; this.thought='Parried, so striking back'; } }
     if (e.by===foe && (e.kind==='block'||e.kind==='hit')) this.guarded=e.kind==='block';
@@ -140,7 +143,7 @@ class Bot {
     if (heavy&&!leap&&!w.asked&&!w.jabbed) { w.jabbed=true; const m=arm(me).M.slash1; if (s.mode==='full'&&me.armed&&duel.free(me)&&me.state!=='attack'&&duel.dist()<=m.travel-.15&&now+m.hit+.05<lands('thrust')&&this.rnd()<s.counter*JAB) {
       this.next=null; this.reply=false; this.string={ slashes:1, begun:false, until:now+.1 }; w.asked=true; w.roll='miss'; this.thought='Striking into the wind-up'; return; } }
     if ((known&&!w.asked)||((only||!me.armed)&&!w.dodge&&!w.tried)) { if (known) w.asked=true; else w.tried=true;
-      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(me.armed?(heavy?1-(1-s.dodge)*(1-this.parries(me,foe,leap?w.move:'thrust')):s.dodge):Math.max(s.dodge,s.parry)))) { const move=heavy&&!leap?'thrust':w.move; w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); if (w.dodge&&leap) w.dodge.leap=true; } }
+      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(me.armed?(heavy?1-(1-s.dodge)*(1-this.parries(me,foe,leap?w.move:'thrust'))*(leap?(1-s.learn)**this.habit(now):1):s.dodge):Math.max(s.dodge,s.parry)))) { const move=heavy&&!leap?'thrust':w.move; w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); if (w.dodge&&leap) w.dodge.leap=true; } }
     if (w.dodge?.thrown&&!w.dodge.done) w.dodge.at=lands('throw')-.15;
     if (w.dodge) { this.dodge(o,duel,me,now,w.dodge); return; }
     if (only||!me.armed) { this.thought='Too late to dodge'; return; }
@@ -196,6 +199,8 @@ class Bot {
     if (!down&&!reply&&this.rnd()<s.thrust*(this.guarded?2:1)) return { thrust:true, reach:arm(me).M.thrust.travel-.37 };
     const slashes=down||reply?s.combo:1+Math.floor(this.rnd()*s.combo);
     return !down&&slashes<3&&s.combo>1&&this.rnd()<s.charge ? { slashes:slashes+1, charge:true, reach } : { slashes, reach }; }
+  // How many jump attacks before this one it has seen in the last 10 s, up to 4.
+  habit(now) { return Math.max(0,Math.min(4,this.jumps.filter(t=>now-t<10).length-1)); }
   // They have attacked out of a jump, or out of two dashes, in the last 6 s. Such a move avoids a slash and hits right after it.
   jumped(now) { return this.jumps.length>0&&now-this.jumps[0]<6; }
   evasive(now) { return this.jumped(now)||(this.dashes.length>1&&now-this.dashes[1]<6); }

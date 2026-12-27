@@ -12,7 +12,7 @@ export const RULES = {
   health:100, posture:100, recoverDelay:1.5, recover:10, recoverHurt:4, hurtBelow:25,
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
-  blockCost:2, hitCost:1, heavyLock:.70, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json, a clean one once; how long someone can't act after an attack that can't be parried was blocked (all three are read from that file); wait between one dash or roll and the next
+  blockCost:2, hitCost:1, heavyLock:.70, jumpHold:.70, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json, a clean one once; how long someone can't act after an attack that can't be parried was blocked; how long someone who blocked a jump attack can only block (all four are read from that file); wait between one dash or roll and the next
   spearStop:.07, // how far outside its near a charged spear stops, in metres
   aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the camera, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
@@ -54,7 +54,7 @@ const rise = air => JUMP.launch*air-JUMP.gravity*air*air/2;
 export const height = (f, air=f.air) => { if (air<0) return 0; const u=f.dive<0?-1:air-f.dive; return Math.max(0,u<=0?rise(air):rise(f.dive)+(JUMP.launch-JUMP.gravity*f.dive)*u-f.pull*u*u/2); };
 
 export function loadWeapons(stats) {
-  const { blockPosture, hitPosture, blockedHeavyLock }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, heavyLock:blockedHeavyLock });
+  const { blockPosture, hitPosture, blockedHeavyLock, blockedJumpHold }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, heavyLock:blockedHeavyLock, jumpHold:blockedJumpHold });
   for (const id of WEAPON_IDS) {
     const s = stats.weapons[id], type = s.set, a = { id, type, speed:s.speed, parried:s.parried, M:{} };
     ATTACKS.forEach((mv,i) => {
@@ -321,6 +321,7 @@ export class Sim {
         if (broke) this.breaks(i); else if (!far) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
       else { foe.posture+=posture; foe.clip=jump?jump.jolt:'jolt'; if (jump) s.freeze=Math.max(s.freeze,jump.blockPause); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=RULES.posture;
         if (UNPARRYABLE.includes(move)) f.lockUntil=f.guardLock=s.now+RULES.heavyLock, f.still=BLOCKED.hold[move]?.time||0; // blocking is the only guard against it, so that is what leaves the attacker open
+        if (jump&&!broke) foe.lockUntil=s.now+RULES.jumpHold; // whoever blocked a jump attack is held as long, but can still block, turn and parry
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture, timed }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
