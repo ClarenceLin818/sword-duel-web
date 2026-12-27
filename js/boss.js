@@ -22,7 +22,7 @@ const EDGE=BOSS.radius-RULES.radius; // how much further out his body starts tha
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
-const STRINGS=[
+export const STRINGS=[
   { id:'swat', moves:['swat'], near:0, far:5.6, w:2, hot:1 }, { id:'swats', moves:['swat','swat2'], near:0, far:5.6, w:3, hot:2 }, { id:'combo', moves:['swat','swat2','smash'], near:0, far:5.2, w:2, hot:5 },
   { id:'smash', moves:['smash'], near:0, far:5.4, w:2, hot:1 }, { id:'drum', moves:['drum'], near:0, far:4.8, w:2, hot:3 }, { id:'clap', moves:['clap'], near:0, far:4.8, w:2.5, hot:2 },
   { id:'poke', moves:['poke'], near:3.2, far:7.2, w:4, hot:3 }, { id:'spin', moves:['spin'], near:0, far:6.0, w:2.5, hot:4, wait:'spinAt' }, { id:'leap', moves:['flop'], near:0, far:12, w:1.5, hot:2.5, wait:'leapAt' } ];
