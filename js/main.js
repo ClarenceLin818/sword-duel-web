@@ -6,6 +6,7 @@ import { BOSSES } from './bosses.js';
 import { BrawlSim } from './brawl.js';
 import { ISLAND } from './island.js';
 import { LANDS, landOf } from './lands.js';
+import { SPOTS, place } from './jump-spots.js';
 import { Bot } from './bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
 import { View } from './view.js';
@@ -39,8 +40,12 @@ async function start() {
   // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from lands.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on again as soon as someone is after the player.
   // mob: the opponent of the last practice fight, from mobs.js. rival: the one chosen in the menu.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
-  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false, gripped:-1, // gripped: whom the lock holds on Scout Island, or -1
-    respawn() { if (!G.god) return; G.orders.push(ISLAND.spawn.button); ui.close(); ui.toast(`Back ${G.land.at}.`); }, // from the menu of a level, through the buttons like a level bought there
+  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, trial:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false, gripped:-1, // gripped: whom the lock holds on Scout Island, or -1
+    respawn() { if (!G.god) return; G.endTrial(); G.orders.push(ISLAND.spawn.button); ui.close(); ui.toast(`Back ${G.land.at}.`); }, // from the menu of a level, through the buttons like a level bought there
+    // Jump Testing, only in God mode: the game you were in waits meanwhile, and goes on just as it was. trial: the place being tried, by its number in jump-spots.js, and that game.
+    tryJump(n) { if (!G.god) return; const T=G.trial?.game??{ sim:G.sim, land:G.land }, spot=SPOTS[(n+SPOTS.length)%SPOTS.length]; G.land=LANDS[spot.land]; G.fresh({ seed:4, level:S.diff.toLowerCase(), god:true },[wid()],G.land.map); G.trial={ at:SPOTS.indexOf(spot), game:T };
+      place(G.sim,spot); input.locked=G.relock=false; G.front(); input.pitch=-.12; ui.close(); },
+    endTrial(text) { if (!G.trial) return; ({ sim:G.sim, land:G.land }=G.trial.game); G.trial=null; prev=null; acc=0; view.snap=true; G.orders=[]; G.gap=false; input.clear(); input.foe=G.gripped=-1; G.front(); G.apply(); if (text) { ui.close(); ui.toast(text); } },
     buy(k) { G.orders.push(k+2); }, // a level from the menu: a button for one tick, then none for one tick, so that the same one can follow. See IslandSim.shop
     get god() { return (G.boss&&!G.pair||G.island&&!G.crew)&&!G.tutor&&G.mode==='ai'&&S.god==='On'; }, // God mode: only in a boss fight or on Scout Island, started alone
     get rival() { return mobCalled(S.rival); }, get stale() { return G.mode==='ai'&&!G.boss&&!G.island&&!G.tutor&&G.mob!==G.rival; }, // stale: another opponent has been chosen since the fight began
@@ -74,8 +79,8 @@ async function start() {
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
-    stand() { G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
-    fresh(opts,weapons,map) { G.sim=new (G.island?G.land.Sim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
+    stand() { G.trial=null; G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
+    fresh(opts,weapons,map) { G.trial=null; G.sim=new (G.island?G.land.Sim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
     // The camera's direction as the rules need it, see trued.
     yaw() { const f=G.sim.s.f; return G.sim.trued(f[G.me],f[G.foe],input.yaw,view.side??view.shoulder); },
     front() { const f=G.sim.s.f, me=f[G.me]; input.yaw=S.aim==='Locked on'||G.island?me.face:view.facing(me,f[G.foe])??me.face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
@@ -146,6 +151,9 @@ async function start() {
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
     if (e.kind==='load') { sound.play('step',{ loud:1.6 }); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
     if (e.kind==='fire') { if (G.land.ride==='catapult') { sound.play('swing',{ pitch:.45, loud:1.6 }); sound.play('woodblock',{ pitch:.45, loud:1.4 }); } else { sound.play('smash',{ pitch:.6, loud:1.3 }); sound.play('slam',{ pitch:.5, loud:1.3 }); } view.fired=0; view.bump(own?2.4:sound.volume.near,+own); if (own) input.pitch=-.2; }
+    if (e.kind==='sink') { if (e.sea) { sound.play('splash'); view.splash(e.by,f.x,f.z); } }
+    if (e.kind==='back'&&own) { view.snap=true; }
+    if (e.kind==='land'&&e.hard) { sound.play('slam',{ pitch:1.2, loud:.7 }); view.puff(e.by,f.w); view.bump(own?.9:0,own?1.1:0); }
     if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.thud(e.by,f.w); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
   const happened=e => {
     if (!G.crew||e.by===G.me||e.vs===G.me) ui.insp.add(e); const s=G.sim.s, isle=G.island;
@@ -216,7 +224,7 @@ async function start() {
     const tune=G.mode==='title'||!(G.boss||G.island)?null:scene(G.sim,G.island); sound.music(G.left?null:tune,ui.open); sound.crowd(G.mode==='title'?'':G.island?G.sim.atTop&&G.land.top||G.land.sound:MAP_IDS[s.map],view.mood.level,ui.open,PIECES[tune?.piece]?.crowd); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); return dt; };
-  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };
+  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.trial=!!G.trial; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.dip(G.island&&G.sim.s.f[G.me].sunk>=0); ui.frame(view); };
   // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
   try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
 
@@ -235,6 +243,8 @@ async function start() {
   // ---------- buttons ----------
   addEventListener('pointerdown',sound.wake,true); addEventListener('keydown',sound.wake,true);
   addEventListener('keydown',e => { if (ui.open||e.ctrlKey&&e.code!=='ControlLeft'||e.metaKey||e.key==='Escape') return; ui.device('key'); if (!e.repeat) input.press(nameOf(e),e.timeStamp); if (e.altKey||/^(Arrow|Space|Tab|Alt)/.test(e.code)) e.preventDefault(); }); // for anyone who puts a move on Alt: the browser's own Alt shortcuts must stay out of the fight
+  // Jump Testing: T tries the same place again, N the next one, unless the key does something else.
+  addEventListener('keydown',e => { const d=['T','N'].indexOf(nameOf(e)); if (d<0||!G.trial||ui.open||e.repeat||e.ctrlKey||e.metaKey||Object.values(S.keys).some(k => k[0]===nameOf(e))) return; G.tryJump(G.trial.at+d); });
   addEventListener('keyup',e => { input.release(nameOf(e)); if (e.key==='Alt') e.preventDefault(); }); // letting go of Alt would move the focus to the browser's menu
   addEventListener('beforeunload',e => { if (G.mode==='net'&&!G.left&&G.sim.s.phase!=='over') e.preventDefault(); });
   // Mouse buttons are read from mousedown and mouseup, because a second button pressed while one is down sends no new pointerdown.

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES } from '../js/sim.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, AIR } from '../js/sim.js';
 import { Bot, PRESETS } from '../js/bot.js';
 import { Recorder, replay, write, read, logOnline } from '../js/log.js';
 import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, BITS, FLOORS, MAP_IDS, thought } from '../js/sim.js';
@@ -40,10 +40,10 @@ test('every AI mode and weapon plays a round without errors', () => {
     if (mode==='attack') assert.ok(d.events.some(e=>e.kind==='swing'&&e.by===1),w);
     if (mode==='parry') assert.ok(d.events.some(e=>e.kind==='parry'),w); } });
 const once=(k,o={})=>i=>i<3?pack({[k]:1,...o}):NEUTRAL;
-test('dash and roll cover their distance in every direction, a jump keeps its speed', () => {
+test('dash and roll cover their distance in every direction, a jump keeps its speed but for a little steering', () => {
   for (const [k,m] of [['dash',DASH],['roll',ROLL]]) for (const [f,s] of [[1,0],[-1,0],[0,1],[0,-1],[-1,1],[0,0]]) { const d=ready(12), g=d.s.f[0], x=g.x; run(d,60,once(k,{forward:f,side:s})); const back=f||s?f:-1, n=Math.hypot(back,s);
     assert.ok(Math.abs(Math.hypot(g.x-x,g.z)-m.distance)<.12,`${k} ${f} ${s} ${Math.hypot(g.x-x,g.z)}`); assert.ok(Math.sign(Math.round((g.x-x)*5))===Math.sign(back)&&Math.abs(Math.abs(g.z)-Math.abs(s)/n*m.distance)<.12,`${k} way`); if (s) assert.ok(g.z*s>0); }
-  const d=ready(12), g=d.s.f[0]; run(d,30,pack({forward:1})); const v=g.vx; run(d,25,i=>pack({jump:i<3,forward:i<3?1:-1})); assert.ok(Math.abs(g.vx-v)<1e-9&&g.air>0); run(d,40); assert.equal(g.state,'free'); assert.equal(g.air,-1); });
+  const d=ready(12), g=d.s.f[0]; run(d,30,pack({forward:1})); const v=g.vx; run(d,25,i=>pack({jump:i<3,forward:i<3?1:-1})); assert.ok(g.vx<v&&g.vx>v-AIR.steer*25/60&&g.air>0); run(d,40); assert.equal(g.state,'free'); assert.equal(g.air,-1); });
 test('a hit in the safe time does nothing, just before or after it lands', () => {
   const m=ARMS.quillblade.M.slash1.hit; for (const [k,M] of [['dash',DASH],['roll',ROLL]]) for (const [at,safe] of [[M.safe[0]+.03,true],[M.safe[0]-.03,false],[M.safe[1]+.05,false]]) {
     const d=ready(1.7), press=Math.round((m-at)*60); d.lands0=d.lands; run(d,60,tap,i=>i>=press&&i<press+3?pack({[k]:1,forward:-1}):NEUTRAL); const e=d.events.find(e=>e.kind==='hit'), miss=d.events.find(e=>e.kind==='miss');

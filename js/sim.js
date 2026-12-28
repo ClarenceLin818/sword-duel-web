@@ -52,8 +52,16 @@ export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f 
 export function warning(f, t) {
   if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.move==='jumpAttack'?t-f.begun:(t-ARMS[f.w].M[f.move].hit)/tempo(f)+before;
   return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); }
-// How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on.
-export const height = (f, air=f.air) => { if (air<0) return 0; const u=f.dive<0?-1:air-f.dive; if (u<=0) return Math.max(0,jumpArc(air).h); const top=jumpArc(f.dive); return Math.max(0,top.h+top.v*u-f.pull*u*u/2); };
+// Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
+// keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.
+export const AIR={ hop:3.5, steer:4, keeps:8, most:22, hard:3, heavy:2 };
+// How high the feet are over where they left the ground, air seconds later. Less than 0 once they are below that, which only happens where the land has ledges, see island.js.
+const falls=(h, v, g, u) => { const top=(AIR.most+v)/g, w=Math.min(u,top); return h+v*w-g*w*w/2-AIR.most*(u-w); };
+const TOP=JUMP.launch/JUMP.gravity, PEAK=JUMP.launch*TOP/2;
+const speed=air => air<TOP?JUMP.launch-JUMP.gravity*air:Math.max(-AIR.most,-JUMP.fall*(air-TOP));
+export const soar=(f, air=f.air) => { const free=t => t<=TOP?jumpArc(t).h:falls(PEAK,0,JUMP.fall,t-TOP); return f.dive<0||air<=f.dive?free(air):falls(free(f.dive),speed(f.dive),f.pull,air-f.dive); };
+// How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on. f.sink: how much lower the ground is here than where they left it.
+export const height = (f, air=f.air) => air<0?0:Math.max(0,soar(f,air)+(f.sink||0));
 
 export function loadWeapons(stats) {
   const { blockPosture, hitPosture, missedJumpHold }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, missHold:missedJumpHold });
@@ -107,6 +115,7 @@ export const held = n => n;
 export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
+  leap:0, hard:false, aloft:false, base:0, sink:0, due:0, skid:0, sunk:-1, sx:0, sz:0, // leap: how fast the jump began. hard: it ends in a deep landing. The rest is for land with ledges, see island.js
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, backed:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
@@ -211,6 +220,12 @@ export class Sim {
     const q=this.prey(f); if (q&&!q.giant&&q.state==='recoil'&&this.locked(q)) q.lockUntil=q.guardLock=this.s.now; }
   // Sprinting forwards, or at most diagonally, and up to speed. ang is which way is forwards.
   rushing(f, ang) { const v=Math.hypot(f.vx,f.vz); return f.sprint && v>=SPECIAL.sprintSpeed && f.vx*Math.sin(ang)+f.vz*Math.cos(ang)>=v*Math.cos(Math.PI*.28); }
+  // Which way the player holds, as a direction on the ground, or [0, 0]. ang is which way is forwards.
+  held(i, ang) { const n=Math.hypot(i.forward,i.side); return n<.2?[0,0]:[(Math.sin(ang)*i.forward-Math.cos(ang)*i.side)/n,(Math.cos(ang)*i.forward+Math.sin(ang)*i.side)/n]; }
+  // The feet leave the ground.
+  lifts(f, i, idle) { f.air=0; f.hard=false; f.sink=f.skid=0; const v=Math.hypot(f.vx,f.vz), [x,z]=idle?[0,0]:this.held(i,i.loose?i.yaw:this.toward(f,this.s.f[1-this.s.f.indexOf(f)])); if ((x||z)&&v<AIR.hop) { f.vx=x*AIR.hop; f.vz=z*AIR.hop; } f.leap=Math.max(v,x||z?AIR.hop:0); }
+  downs(f) { return f.dive<0?f.air>=JUMP.land-JUMP.leave-1e-6:height(f)<=0; } // are they back on it?
+  hangs(f) { return false; } // does a jump's clip wait, because the ground is further down?
   leaping(f) { return f.state==='jump' ? f.t<JUMP.land : f.move==='jumpAttack'&&f.air>=0; }
   // Which attack the button gives now, or '' if it has to wait. A press in a dash, roll or early jump is kept until its attack can start.
   strike(f, aim, ang=aim) {
@@ -279,13 +294,13 @@ export class Sim {
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
   set(f, state, extra) { if (!['stagger','hit','dead'].includes(state)) f.backed=false; f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
   advance(f, foe, i, idle) {
-    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still+=STEP; else f.t+=STEP*tempo(f); f.clipT+=STEP;
+    const s=this.s, me=s.f.indexOf(f), M=ARMS[f.w].M; if (stands(f)) f.still+=STEP; else if (!this.hangs(f)) f.t+=STEP*tempo(f)/(f.hard&&f.state==='jump'?AIR.heavy:1); f.clipT+=STEP;
     if (f.state==='attack') { let m=M[f.move];
       // Tap or hold, for all three attacks of the combo: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
       if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold*tempo(f)) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
       if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,this.heads(f,foe,i)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
       else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&!this.locked(f)&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
-      if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { const { h, v }=jumpArc(f.air); f.dive=f.air; f.pull=diveGravity(h,v); }
+      if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { const late=f.air>SPECIAL.press[1]-JUMP.leave+.02, { h, v }=jumpArc(late?SPECIAL.dive.from-JUMP.leave:f.air), pull=diveGravity(h,v); f.pull=late?JUMP.fall:pull; f.dive=f.air; f.due=SPECIAL.dive.from+(v+Math.sqrt(v*v+2*pull*h))/pull; } // due: when on its clip the feet are down
       this.spares(f);
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
       const at=x => f.t>=x-1e-6&&f.t-STEP<x-1e-6; if (f.move==='jumpAttack'?at(IMPACT.jumpAttack.slam):f.move==='critical'&&f.w==='broadwing'&&at(m.hit+.06)) this.emit('slam',me,{ move:f.move }); if (f.move==='critical'&&at(m.free)) this.emit('pull',me); }
@@ -296,9 +311,9 @@ export class Sim {
     else if (f.state==='stagger' && f.backed) { if (!this.executes(foe)) this.set(f,'free'); } // whoever struck them has left the fight
     else if (f.state==='stagger' && f.t>=RULES.stagger && !this.executes(foe)) { f.posture=0; this.set(f,'free'); }
     else if (f.state==='dash'||f.state==='roll') { const k=f.state, r=curve(PATH[k],f.t); this.push(f,f.heading,r-f.rootWas); f.rootWas=r; f.vx=f.vz=0; if (f.t>=MOBILE[k].total) this.set(f,'free'); }
-    else if (f.state==='jump') { if (f.air<0&&f.t>=JUMP.leave&&f.t<JUMP.land-1e-6) f.air=0; if (f.t>=JUMP.total) this.set(f,'free'); }
+    else if (f.state==='jump') { if (f.air<0&&f.t>=JUMP.leave&&f.t<JUMP.land-1e-6) this.lifts(f,i,idle); if (f.t>=JUMP.total||f.t>=JUMP.act&&!f.hard&&!idle&&(i.forward||i.side)) this.set(f,'free'); } // whoever keeps the direction held runs on a little sooner
     else if (f.state==='pickup') { if (!f.armed&&f.t>=PICKUP.grab) this.rearm(f); if (f.t>=PICKUP.total) this.set(f,'free'); }
-    if (f.air>=0) { f.air+=STEP; if (f.dive<0?f.air>=JUMP.land-JUMP.leave-1e-6:height(f)<=0) { f.air=f.dive=-1; this.emit('land',me); if (f.move==='jumpAttack'&&!f.landed) { this.brake(f,Math.hypot(f.vx,f.vz),Math.atan2(f.vx,f.vz),SPECIAL.carry.dash); f.vx=f.vz=0; } } } // someone hit in the air still has to come down
+    if (f.air>=0) { f.air+=STEP; if (this.downs(f)) { f.air=f.dive=-1; if (f.state==='jump') f.t=Math.max(f.t,JUMP.land); this.emit('land',me,f.hard?{ hard:true }:{}); if (f.move==='jumpAttack'&&!f.landed) { this.brake(f,Math.hypot(f.vx,f.vz),Math.atan2(f.vx,f.vz),SPECIAL.carry.dash); f.vx=f.vz=0; } } } // someone hit in the air still has to come down
     const ang=i.loose?i.yaw:this.toward(f,foe), aim=this.heads(f,foe,i); f.loose=i.loose; f.aim=aim; // which way is forwards for the feet, and for the weapon
     if (!idle && f.want && s.now-f.wantAt<RULES.buffer && this.canMove(f,f.want)) this.leave(f,f.want,ang);
     if (f.state==='dash'||f.state==='roll') f.coolAt=s.now+RULES.coolDown; // so the wait starts when the move ends, however it ends
@@ -320,8 +335,10 @@ export class Sim {
     let wx=0, wz=0;
     if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
       const side=Math.max(0,Math.min(1,n?fw/Math.hypot(fw,sd)*Math.SQRT2:1)), top=this.guarding(f)?RULES.walk:f.sprint?SPRINT.other+(SPRINT.forward-SPRINT.other)*side:RULES.run; wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
-    if (this.leaping(f)) { wx=f.vx; wz=f.vz; } // the speed at take-off, with no steering
-    const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,RULES.accel*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
+    let pull=RULES.accel; const [ux,uz]=idle||f.state!=='jump'?[0,0]:this.held(i,ang);
+    if (this.leaping(f)) { wx=f.vx; wz=f.vz; if ((ux||uz)&&f.air>=0&&f.skid<=0) { const top=Math.max(f.leap,AIR.hop); wx+=ux*AIR.steer*STEP; wz+=uz*AIR.steer*STEP; const v=Math.hypot(wx,wz); if (v>top) { wx*=top/v; wz*=top/v; } } } // the speed at take-off, with a little steering
+    else if (!f.hard&&f.vx*ux+f.vz*uz>.5*Math.hypot(f.vx,f.vz)) pull=AIR.keeps; // a run goes on through the landing
+    const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,pull*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
     f.x+=f.vx*STEP; f.z+=f.vz*STEP;
     if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); this.push(f,f.carryA,f.carryV*(f.carry-u/2)/f.carryFor*u); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
     if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=r-f.rootWas; f.rootWas=r;

@@ -110,10 +110,16 @@ function level(x, z) {
   for (const [a,b,r,w] of [...PADS,...FLAT]) if (fits(Math.hypot(x-a,z-b)-r,w)) return true;
   for (const W of WAYS) for (let i=1;i<W.p.length;i++) { const [e,w]=seg(x,z,W.p[i-1],W.p[i]); if (fits(e-W.w,w)) return true; }
   return d<ROCK.far&&good(h); }
+// For someone in the air, with their feet this high, as in island-map.js. Nobody jumps over a palisade, a rope or a shut gate.
+export const DEEP=-3, TALL=4;
+const gated=(x, z) => GATES.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<4.5);
+export function bars(x, z, y, through) {
+  if (x>232) return false; const c=caveAt(x,z); if (y<CAVE.top&&c.r<c.edge+.4&&c.r>c.edge-CAVE.wall-BODY&&Math.abs(turn(c.a,CAVE.door.a))>CAVE.door.half*.8) return true;
+  return !through&&gated(x,z)||fenced(x,z)||SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY&&y<ground(a,b)+TALL); }
 // through: the shortcut is open. bare: as if no rocks, huts and the like stood there; the fences still count, because the land behind them goes on.
 export function open(x, z, through, bare) {
   if (x>232) return Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<12; const f=floorAt(x,z); if (f.d>-BODY&&(f.d>10||f.kind==='den'||!level(x,z)||fenced(x,z))) return false;
-  if (!through&&GATES.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<4.5)) return false;
+  if (!through&&gated(x,z)) return false;
   return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY); }
 export function rock(x, y, z) { const c=caveAt(x,z); if (c.r>c.edge+.3||y>CAVE.top) return false; const k=c.r/(c.edge-CAVE.wall-.45); if (k<1) return y-CAVE.floor>ceiling(k)-.35; const m=.55/c.r; return y-CAVE.floor>=Math.min(lintel(c.a-m),lintel(c.a+m))-.3; }
 

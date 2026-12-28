@@ -20,7 +20,7 @@ export const CANYON={
 const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, far:FAR, boss:ORC, chests:[CHEST,CHEST2],
   keeps:{ more:false, take2:-1, rich:false }, // more: they have the fourth healing pot. take2: seconds since they picked up what is in the small chest, or -1. rich: they have its Souls
   kinds:{ orcclub:{ name:'Orc', Sim:ClubOrcSim, bot:scoutBot }, orcaxe:{ name:'Orc', Sim:AxeOrcSim, bot:scoutBot },
-    troll:{ name:'Troll', Sim:TrollSim, wide:.52, tall:1.25, wakes:(m,now) => { m.leapAt=now+.6; } }, bullhorn:{ name:'Bullhorn', Sim:BullhornSim, wide:.80, tall:2, wakes:(m,now,spec) => { m.leapAt=now+spec.firstSlam; } },
+    troll:{ name:'Troll', Sim:TrollSim, throws:true, wide:.52, tall:1.25, wakes:(m,now) => { m.leapAt=now+.6; } }, bullhorn:{ name:'Bullhorn', Sim:BullhornSim, wide:.80, tall:2, wakes:(m,now,spec) => { m.leapAt=now+spec.firstSlam; } },
     chop:{ name:ORC.name, Sim:OrcSim, wide:ORC.radius, wakes:(m,now) => { m.axeAt=now+THROWN.first; } } } });
 // The two gates of the shortcut as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE]));
@@ -33,6 +33,7 @@ export class CanyonSim extends ROAD.Sim {
   get through() { return this.s.lever>=CANYON.lever.opens; }
   get shut() { return this.through?[]:barred(); }
   open(x, z) { return x>FAR?PIT-Math.hypot(x-BOSS.at[0],z-BOSS.at[1]):LAND.open(x,z,this.through)?1:-1; }
+  bars(x, z, y) { return LAND.bars(x,z,y,this.through); }
   // Besides fighters there is the corner that the way of Big Chop's axe bends about. It has to stay in the pit.
   keep(f, inside=0) {
     if (f.lx!==undefined) return super.keep(f,inside);

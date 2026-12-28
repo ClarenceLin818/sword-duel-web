@@ -24,6 +24,7 @@ export class Barriers {
     const g=new T.Group(); if (!land) { g.add(this.wall([ring(FLOORS[sim.s.map].arena)],TALL,INK.edge)); return g; }
     const { edge, hill }=linesOf(sim.s.map===4?'isle':'canyon',land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
   // at: where the player is drawn.
-  frame(sim, at) {
-    const id=!sim.god?'':(sim.opts.island?'way':'arena')+sim.s.map; if (id&&!this.made[id]) this.scene.add(this.made[id]=this.build(sim,sim.opts.island?sim.land:null)); for (const k in this.made) this.made[k].visible=k===id; this.me.set(at.x,at.y+1,at.z); }
+  // off: in Jump Testing they would only be in the way.
+  frame(sim, at, off=false) {
+    const id=off||!sim.god?'':(sim.opts.island?'way':'arena')+sim.s.map; if (id&&!this.made[id]) this.scene.add(this.made[id]=this.build(sim,sim.opts.island?sim.land:null)); for (const k in this.made) this.made[k].visible=k===id; this.me.set(at.x,at.y+1,at.z); }
 }

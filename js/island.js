@@ -4,7 +4,7 @@
 // The player, or the host, is fighter 0, mob k of MOBS (island-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
-import { Sim, RULES, STEP, WEAPON_IDS, ARMS, MOBILE, JUMP, NEUTRAL, fighter } from './sim.js';
+import { Sim, RULES, STEP, WEAPON_IDS, ARMS, MOBILE, JUMP, AIR, NEUTRAL, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BossSim, BOSS } from './boss.js';
 import { ScoutSim, scoutBot } from './scout.js';
@@ -52,6 +52,11 @@ export const ISLAND={
   // at: seconds from the button to the shot. free: when the player can do something else. total: when the arm is down again. pace: how fast the player walks until free. wait: how long a press is remembered. kick: metres a second backwards. throws: how far a mob is thrown.
   gun:{ damage:50, posture:40, far:7, arc:28/3*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
   box:{ near:1.75, shows:.57, gives:.3, button:6 }, // how close the player has to stand to a chest, how many seconds after it opens its treasure has come up, how long that takes to reach whoever picks it up, and the number for the map that means the button for both
+  // Jumping off a ledge, asked for by Clarence: walking stops at an edge, but a jump goes over it, and then the player falls until there is ground under them.
+  // step: ground this much higher than the feet can still be jumped on to. slope: ground that climbs more than this in 0.45 metres holds nobody, as in steep: they slide down it, slides metres a second, over ground dips at drop. stuck: after so many seconds of that without finding a hold, or in the sea, they are put back where they jumped, waits seconds later.
+  fall:{ step:.35, slope:.75, slides:5, drop:6, stuck:1.6, flat:.4, waits:.55 },
+  // An enemy who can't get to a player on another level: he looks for a way round, and gives up if there is none. every: he checks once in so many steps. run: how fast he goes round. over: from how many metres of difference in height on.
+  cut:{ every:12, run:4, over:.9 },
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
   // With friends. again: seconds until someone who fell is back on the beach. rows: where each player starts and lands, in metres to the side of the first. wary: how near someone comes to Big Toast before he stops waiting for the others.
@@ -76,7 +81,7 @@ export const sidesOf=list => list.map(([n,top,x,y,z,pitch,yaw,roll,a,b,c]) => ({
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first. chests: how the chests stand, as { at, face, size }, because they hide a player too.
 // A kind is { name, Sim, bot, wide, tall, wakes }. bot: how he fights, if he does it with buttons. wide: his body's radius, if it isn't a player's. tall: how many times a player's size he is. wakes: what else begins when he notices somebody. turns: how fast he can turn at most while he isn't fighting, in radians a second.
 export const trail=({ land, objects, kinds:KINDS, map, far:FAR, boss, chests, keeps={} }) => {
-const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight }=land, TOP=MOBS.length-1; // TOP: the boss
+const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, DEEP }=land, TOP=MOBS.length-1; // TOP: the boss
 // Which fighter player k is, and which player fighter i is, or -1 for a mob.
 const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
@@ -92,7 +97,8 @@ function clear(a, b, more=[]) { // more: what only sometimes stands there, as in
   for (let t=.4;t<l-.2;t+=.4) { const u=t/l, x=a[0]+d[0]*u, y=a[1]+d[1]*u, z=a[2]+d[2]*u; if (ground(x,z)>y||rock(x,y,z)) return false; }
   return true; }
 // Is anything of b's body open to a, from this height over the ground?
-const reaches=(a, up, b, more, parts=b.low?ISLAND.low.seen:ISLAND.seen) => { const d=far(a,b), y=ground(b.x,b.z), from=[a.x,ground(a.x,a.z)+up,a.z], ux=d>.01?(b.z-a.z)/d:1, uz=d>.01?-(b.x-a.x)/d:0; return parts.some(([side,h]) => clear(from,[b.x+ux*side,y+h,b.z+uz*side],more)); };
+const feet=f => f.aloft?f.base+soar(f):ground(f.x,f.z); // how high somebody's feet are, also in a jump
+const reaches=(a, up, b, more, parts=b.low?ISLAND.low.seen:ISLAND.seen) => { const d=far(a,b), y=feet(b), from=[a.x,ground(a.x,a.z)+up,a.z], ux=d>.01?(b.z-a.z)/d:1, uz=d>.01?-(b.x-a.x)/d:0; return parts.some(([side,h]) => clear(from,[b.x+ux*side,y+h,b.z+uz*side],more)); };
 
 class Trail extends Sim {
   get land() { return land; }
@@ -154,7 +160,7 @@ class Trail extends Sim {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
     J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at), to=at(...(M.face||M.patrol[1]));
-    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, eyed:0, dawns:0, eyesOn:-1 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
+    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, cut:false, bar:-1, eyed:0, dawns:0, eyesOn:-1 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
     if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (k===TOP&&this.many) this.resize(); }
   chance(k) { const m=this.s.f[k+1], n=m.luck=m.luck+0x6D2B79F5|0; let t=Math.imul(n^n>>>15,1|n); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
   // Big Toast has as much health and posture as in the boss fight against as many as are in the game, and keeps the share he has left.
@@ -164,6 +170,8 @@ class Trail extends Sim {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
     Object.assign(J,{
       path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
+      lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) Object.assign(f,{ aloft:true, base:ground(f.x,f.z), sx:f.x, sz:f.z }); },
+      downs:f => me(f)&&f.aloft?isle.downs(f):up('downs',f), hangs:f => me(f)&&f.aloft&&isle.hangs(f),
       keep:(f,inside) => isle.keep(f,inside), open:(x,z) => isle.open(x,z),
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
@@ -206,13 +214,38 @@ class Trail extends Sim {
 
   // ---------- the land ----------
   open(x, z) { return land.open(x,z)?1:-1; }
-  level(a, b) { return Math.abs(ground(a.x,a.z)-ground(b.x,b.z))<ISLAND.step; }
+  level(a, b) { return Math.abs(feet(a)-feet(b))<ISLAND.step; }
   // Nobody walks up or down something steeper than this.
   steep(x, z, a) { const u=Math.sin(a)*.45, v=Math.cos(a)*.45; return Math.abs(ground(x+u,z+v)-ground(x,z))>.75; }
+  // ---------- jumping and falling ----------
+  // Only players fall. While one is in the air (aloft), base is how high the ground was where they jumped, and soar in sim.js how far over or under that they are, so nothing adds up from step to step.
+  // Can someone who comes down here stay?
+  holds(x, z, top) { if (top) return true; if (x>FAR) return false; if (this.open(x,z)<=0) return false; for (let k=0;k<8;k++) if (Math.abs(ground(x+Math.sin(k*Math.PI/4)*.45,z+Math.cos(k*Math.PI/4)*.45)-ground(x,z))>ISLAND.fall.slope) return false; return true; }
+  // Does the clip of a jump or a jump attack wait, because it would be over before the feet are down?
+  hangs(f) { if (f.sunk>=0||f.skid>0) return f.state==='jump'; const t=f.state==='jump'?f.t>=SPECIAL.dive.from&&f.t<JUMP.land?JUMP.land:0:f.move==='jumpAttack'&&f.dive>=0?f.due:0; return t>f.t&&soar(f,f.air+t-f.t)+f.base-ground(f.x,f.z)>.06; }
+  // Are they down? On ground that holds nobody they slide on.
+  downs(f) {
+    const N=ISLAND.fall, y=ground(f.x,f.z), up=f.base+soar(f), dead=f.state==='dead', fell=f.base-y; f.sink=fell; if (f.sunk<0&&f.skid>0) f.skid+=STEP; if (f.sunk>=0||soar(f)>soar(f,f.air-STEP)) return false;
+    if (!dead&&up<DEEP&&y<DEEP) { f.sunk=0; this.say('sink',{ sea:true }); return false; } if (up>y) return false;
+    if (dead||this.holds(f.x,f.z,f.top)) { f.hard=fell>AIR.hard&&f.state==='jump'; f.aloft=false; f.sink=0; f.skid=0; return true; }
+    const e=.3, gx=(ground(f.x+e,f.z)-ground(f.x-e,f.z))/2/e, gz=(ground(f.x,f.z+e)-ground(f.x,f.z-e))/2/e, g=Math.hypot(gx,gz), level=g<.35; f.skid+=STEP*(level?N.stuck/N.flat:!f.skid);
+    if (f.skid>N.stuck) { f.sunk=0; f.vx=f.vz=0; this.say('sink'); return false; }
+    if (!level) { f.vx=-gx/g*N.slides; f.vz=-gz/g*N.slides; if (f.state!=='jump') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; } }
+    if (f.state==='attack') this.set(f,'jump',{ queued:-9 }); if (f.state==='jump') f.t=SPECIAL.dive.from; f.dive=-1; f.air=JUMP.launch/JUMP.gravity+N.drop/JUMP.fall; f.base+=y-f.base-soar(f); return false; }
+  // Whoever fell into the sea, or slid to where nobody can stand, is put back where they jumped, unhurt.
+  fetchBack(p) {
+    if (p.aloft&&(p.air<0||p.state==='held'||p.state==='shot')) { p.aloft=false; p.air=p.dive=-1; p.sink=0; } if (!(p.sunk>=0)) return; if (!p.aloft||p.state==='dead') { p.sunk=-1; return; }
+    p.vx=p.vz=0; p.sunk+=STEP; if (p.sunk<ISLAND.fall.waits) return; Object.assign(p,{ x:p.sx, z:p.sz, lx:p.sx, lz:p.sz, aloft:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, hard:false, sprint:false, slide:0, carry:0 }); this.set(p,'free',{ queued:-9, want:'', clip:'' }); this.say('back'); }
+  // In the air only what is higher than the feet stops a player: rock, trees, fences, shut gates. They slide along it.
+  glides(f) {
+    const dx=f.x-f.lx, dz=f.z-f.lz, d=Math.hypot(dx,dz), y=f.base+soar(f); if (d<1e-9) return; const a=Math.atan2(dx,dz), can=(x,z) => ground(x,z)<=y+ISLAND.fall.step&&!this.bars(x,z,y);
+    if (can(f.x,f.z)) return; for (const e of [.5,-.5,1,-1,1.5,-1.5]) { const x=f.lx+Math.sin(a+e)*d*.9, z=f.lz+Math.cos(a+e)*d*.9; if (can(x,z)) { f.x=x; f.z=z; return; } } f.x=f.lx; f.z=f.lz; }
+  bars(x, z, y) { return bars(x,z,y); }
   // Whoever has moved to where nobody can stand slides along the edge instead, or stays where he was.
   keep(f, inside=0) {
     if (f.lx===undefined) return; const dx=f.x-f.lx, dz=f.z-f.lz, d=Math.hypot(dx,dz);
-    if (f.lx>FAR) { const [cx,cz]=at(...ARENA.at), x=f.x-cx, z=f.z-cz, r=Math.hypot(x,z), most=12-Math.max(0,inside); if (r>most) { f.x=cx+x*most/r; f.z=cz+z*most/r; } }
+    if (f.lx>FAR&&!(f.aloft&&!f.top)) { const [cx,cz]=at(...ARENA.at), x=f.x-cx, z=f.z-cz, r=Math.hypot(x,z), most=12-Math.max(0,inside); if (r>most) { f.x=cx+x*most/r; f.z=cz+z*most/r; } }
+    else if (f.aloft) this.glides(f);
     else if (d>1e-9) { const a=Math.atan2(dx,dz), y=ground(f.lx,f.lz), can=(x,z,b) => this.open(x,z)>0&&!this.steep(x,z,b)&&Math.abs(ground(x,z)-y)<.4; // and nobody steps off a ledge
       if (!can(f.x,f.z,a)) { let to; for (const e of [.5,-.5,1,-1,1.5,-1.5]) { const x=f.lx+Math.sin(a+e)*d*.9, z=f.lz+Math.cos(a+e)*d*.9; if (can(x,z,a+e)) { to=[x,z]; break; } } [f.x,f.z]=to||[f.lx,f.lz]; } }
     f.lx=f.x; f.lz=f.z; }
@@ -260,12 +293,12 @@ class Trail extends Sim {
   // Does he see p, or a body, of which he has to see one of these parts?
   views(m, p, parts) {
     const d=far(p,m); if (d>ISLAND.sees||Math.abs(wrap(this.toward(m,p)-m.face))>ISLAND.cone) return false;
-    const a=ground(m.x,m.z), b=ground(p.x,p.z); if (Math.abs(a-b)>=ISLAND.high) return false;
+    const a=ground(m.x,m.z), b=feet(p); if (Math.abs(a-b)>=ISLAND.high) return false;
     return reaches(m,ISLAND.eyes*(kindOf(this.s.f.indexOf(m)-1).tall||1),p,this.shut,parts); }
   // Can a mob be after this player at all now? Not while they fly, or get up after the landing.
   fair(i) { const p=this.s.f[i]; return p.state!=='dead'&&p.state!=='rise'&&p.shot<0&&!p.gone; }
   wake(k, i=this.me) {
-    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.ear=m.shock=-1; m.task=0; m.lead=m.eyed=0; m.eyesOn=-1; this.sets(m); m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
+    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.bar=-1; m.cut=false; m.ear=m.shock=-1; m.task=0; m.lead=m.eyed=0; m.eyesOn=-1; this.sets(m); m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
     if (B) { B.reset(); B.next=null; B.readyAt=s.now+.2+.6*B.rnd(); } else { m.wait=this.J[k].spec.first; m.leapAt=s.now+3; m.spinAt=s.now; kindOf(k).wakes?.(m,s.now,this.J[k].spec); } }
   // He goes for another player from now on, and forgets what the last one was doing.
   turnTo(k, i) { const m=this.s.f[k+1], B=this.B[k], J=this.J[k]; if (m.hunts===i) return; m.hunts=i; if (m.giant) m.run=0; if (B) { B.seen=B.plan=B.landing=B.last=null; B.staggerAt=null; } J.events=J.events.filter(e => e.by); }
@@ -314,7 +347,7 @@ class Trail extends Sim {
   turnsTo(m, task, x=m.bx, z=m.bz) { m.task=task; m.clock=0; m.eyesOn=-1; m.gx=x; m.gz=z; m.ahead=m.face; this.sets(m); }
   sets(m) { m.best=1e6; m.idle=0; m.bends=0; m.round=false; } // he sets out for somewhere else
   // Can he walk straight from here to there?
-  path(a, x, z) { const n=Math.ceil(Math.hypot(x-a.x,z-a.z)/.2); let y=ground(a.x,a.z); for (let i=1;i<=n;i++) { const u=a.x+(x-a.x)*i/n, v=a.z+(z-a.z)*i/n, h=ground(u,v); if (Math.abs(h-y)>=.4||this.open(u,v)<=0) return false; y=h; } return true; }
+  path(a, x, z) { const n=Math.ceil(Math.hypot(x-a.x,z-a.z)/.2), way=Math.atan2(x-a.x,z-a.z); let y=ground(a.x,a.z); for (let i=1;i<=n;i++) { const u=a.x+(x-a.x)*i/n, v=a.z+(z-a.z)*i/n, h=ground(u,v); if (Math.abs(h-y)>=.4||this.open(u,v)<=0||this.steep(u,v,way)) return false; y=h; } return true; }
   // Where a mob who wants to get to x, z walks now: straight there, or first to a bend if he got stuck. null: he can't get any nearer.
   goes(m, x, z) {
     let d=m.round?Math.hypot(m.wx-m.x,m.wz-m.z):0; if (m.round&&d<.3) { m.round=false; m.best=1e6; m.idle=0; } if (!m.round) d=Math.hypot(x-m.x,z-m.z);
@@ -343,7 +376,7 @@ class Trail extends Sim {
     if (!to) { if (m.task===6) this.seeks(m); else this.turnsTo(m,m.task+1,m.bx,m.bz); return [null,0,m.face]; }
     return [to,m.task===4?N.seek:N.walk,m.face]; }
   // The nearest player whom he sees, or -1.
-  sights(m, up) { const F=this.s.f; return up.filter(i => far(F[i],m)<=ISLAND.sees&&this.within(m,F[i])).sort((a,b) => far(F[a],m)-far(F[b],m)).find(i => this.spots(m,F[i]))??-1; }
+  sights(m, up) { const F=this.s.f; if (m.bar>=0&&(!up.includes(m.bar)||!F[m.bar].aloft&&Math.abs(feet(F[m.bar])-feet(m))<=ISLAND.cut.over)) m.bar=-1; return up.filter(i => i!==m.bar&&far(F[i],m)<=ISLAND.sees&&this.within(m,F[i])).sort((a,b) => far(F[a],m)-far(F[b],m)).find(i => this.spots(m,F[i]))??-1; }
   // Big Toast waits until everyone is on his island, up again after the landing and moving, asked for by Clarence, or until somebody who is comes near, but never while someone is still getting up. A hit wakes him at once. When nobody is left there he is as good as new.
   guard(m, up) {
     const F=this.s.f, on=up.filter(i => F[i].top&&!F[i].fresh), next=() => on.reduce((a,i) => far(F[i],m)<far(F[a],m)?i:a);
@@ -369,7 +402,7 @@ class Trail extends Sim {
       this.judge(p.mark).buttons(p,i,idle); this.choose(i); this.rise(input[k]);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
-    this.crowd();
+    this.crowd(); each(p => this.fetchBack(p));
     if (over) return;
     // Every blade is checked before any result is applied, so two hits in the same step trade.
     const due=[]; each((p,n) => { if (p.state==='dead'||p.shot>=0) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,m.move,this.me]); } });
@@ -392,8 +425,16 @@ class Trail extends Sim {
   mob(k, idle) {
     const s=this.s, m=s.f[k+1], J=this.J[k], B=this.B[k]; if (m.held_) { if (!B) J.events.length=0; return; }
     if (m.state!=='dead'&&m.mood!=='after'&&m.state==='free') { J.events.length=0; return this.stroll(m,MOBS[k]); }
+    if (!idle&&this.parted(k)) { J.events.length=0; return; }
     let o=STILL; if (!idle&&m.mood==='after'&&m.state!=='dead'&&B) { o={ ...STILL, ...B.step(J,m) }; m.asked=false; this.spread(m,o); } J.events.length=0; B&&(B.logAt=0);
     if (!m.giant) J.buttons(m,o,idle); J.advance(m,this.p,o,idle); }
+  // Has the player got to another level, where he can't follow? Then he goes round, if there is a way with one bend, and otherwise gives up. True if that is all he does in this step.
+  // cut: he is cut off from the player. bar: the player he gave up like this, or -1: until they are within reach again he doesn't go after them for seeing them.
+  parted(k) {
+    const s=this.s, m=s.f[k+1], p=this.p, N=ISLAND.cut; if (m.mood!=='after'||m.state!=='free'||k===TOP||kindOf(k).throws||s.phase!=='fight') { m.cut=false; return false; }
+    if (!p.aloft&&(s.tick+k)%N.every===0) { const was=m.cut; m.cut=Math.abs(feet(p)-feet(m))>N.over&&!this.path(m,p.x,p.z); if (m.cut&&!was) this.sets(m); } if (!m.cut) return false;
+    const to=this.goes(m,p.x,p.z); if (!to) { m.cut=false; m.bar=this.me; m.mood='back'; this.sets(m); m.eyesOn=this.follows(m,this.me)?this.me:-1; return true; }
+    m.t+=STEP; m.clipT+=STEP; m.block=false; const a=Math.atan2(to[0]-m.x,to[1]-m.z), most=5*STEP; m.face+=Math.max(-most,Math.min(most,wrap(a-m.face))); const dx=Math.sin(a)*N.run-m.vx, dz=Math.cos(a)*N.run-m.vz, n=Math.hypot(dx,dz), u=n?Math.min(1,12*STEP/n):0; m.vx+=dx*u; m.vz+=dz*u; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); return true; }
   // Shoulder to shoulder with another one, he goes round the player to an open side, so that they end up all round him.
   spread(m, o) {
     const p=this.p, d=far(p,m); if (o.attack||o.block||o.dash||o.sprint||m.state!=='free'||d>4) return; const mine=Math.atan2(m.x-p.x,m.z-p.z); let push=0;
@@ -411,7 +452,7 @@ class Trail extends Sim {
   // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump goes past a friend.
   crowd() {
     const s=this.s, up=this.close.filter(k => s.f[k+1].state!=='dead'), us=this.crew.filter(i => s.f[i].shot<0);
-    for (const i of us) { this.be(i); const p=s.f[i]; for (const k of up) if (far(p,s.f[k+1])<4&&(p.state!=='held'||s.f[k+1].move==='hold'&&p.hitBy===k+1)) this.J[k].separate(); }
+    for (const i of us) { this.be(i); const p=s.f[i]; for (const k of up) if (far(p,s.f[k+1])<4&&this.level(p,s.f[k+1])&&(p.state!=='held'||s.f[k+1].move==='hold'&&p.hitBy===k+1)) this.J[k].separate(); }
     const still=us.map(i => s.f[i]).filter(p => !['dead','held','dash','roll'].includes(p.state)&&p.air<0); still.forEach((A,n) => { for (const B of still.slice(n+1)) this.ease(A,B,2*RULES.radius,ISLAND.ease,this.yields(A,B,.5)); });
     for (const a of up) for (const b of up) if (b>a) this.ease(s.f[a+1],s.f[b+1],(kindOf(a).wide||RULES.radius)+(kindOf(b).wide||RULES.radius),3,.5);
     for (const i of us) this.keep(s.f[i]); for (const k of up) this.keep(s.f[k+1]); }
@@ -508,7 +549,7 @@ class Trail extends Sim {
   get atCannon() { const [x,z]=at(...CANNON.at); return Math.hypot(this.p.x-x,this.p.z-z); }
   // One at a time climbs in.
   board() {
-    const s=this.s, p=this.p; if (this.chased||p.state!=='free'||p.sip>=0||p.trig>=0||!p.armed||this.atCannon>ISLAND.board||this.crew.some(i => { const q=s.f[i]; return q.shot>=0&&q.shot<SHOT.load+.25; })) return;
+    const s=this.s, p=this.p; if (this.chased||p.state!=='free'||p.air>=0||p.sip>=0||p.trig>=0||!p.armed||this.atCannon>ISLAND.board||this.crew.some(i => { const q=s.f[i]; return q.shot>=0&&q.shot<SHOT.load+.25; })) return;
     p.shot=0; p.bx=p.x; p.bz=p.z; this.set(p,'shot',{ block:false, sprint:false }); p.vx=p.vz=0; this.events.push({ kind:'load', by:this.me, vs:this.me, tick:s.tick }); }
   shoot() {
     const s=this.s, p=this.p, was=p.shot, side=ISLAND.rows[playerAt(this.me)]; p.shot+=STEP; p.t+=STEP; p.face=Math.PI/2; const u=p.shot-SHOT.load;

@@ -99,6 +99,12 @@ export function open(x, z, bare) {
   const d=shore(x,z), h=ground(x,z); if (h<-.45||(h>4&&d<.9)||d<-3||over(x,z,d,h)||niche(x,z)) return false;
   const c=caveAt(x,z); if (c.r<c.edge+.4&&c.r>c.edge-CAVE.wall-.5&&Math.abs(turn(c.a,CAVE.door.a))*c.r>CAVE.door.half*c.edge-.75) return false;
   return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35); }
+// For someone in the air, with their feet this high: is something here that they can't jump over or on to? The land itself doesn't count.
+export const DEEP=-.6; // whoever comes down lower than this has fallen into the sea
+const TALL=4; // how high the things in SOLID count
+export function bars(x, z, y) {
+  const c=caveAt(x,z); if (y<CAVE.top&&c.r<c.edge+.4&&c.r>c.edge-CAVE.wall-.5&&Math.abs(turn(c.a,CAVE.door.a))*c.r>CAVE.door.half*c.edge-.75) return true;
+  return SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35&&y<ground(a,b)+TALL); }
 // Is this point in the rock of the cave? For the camera.
 export function rock(x, y, z) { const c=caveAt(x,z); if (c.r>c.edge+.3||y>CAVE.top) return false; const k=c.r/(c.edge-CAVE.wall-.45); if (k<1) return y-CAVE.floor>ceiling(k)-.35; const m=.55/c.r; return y-CAVE.floor>=Math.min(lintel(c.a-m),lintel(c.a+m))-.3; }
 
