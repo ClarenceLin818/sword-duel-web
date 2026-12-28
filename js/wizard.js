@@ -32,8 +32,8 @@ export class WizardSim extends TrollSim {
   get shot() { return SHOT; }
   resolve(i, move) {
     const how=super.resolve(i,move); if (i!==1||move!=='throw'||how!=='block'||this.opts.endless) return how;
-    const p=this.s.f[0], damage=Math.round(this.blow(this.s.f[1],move).damage*FIRE.through); if (!damage) return how; // in God mode it does none
-    p.health=Math.max(0,p.health-damage); p.flash=0; this.emit('burn',0,{ move:SHOT.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
+    const p=this.s.f[0], damage=Math.round(this.blow(this.s.f[1],move).damage*(this.shot.flight.through||0)); if (!damage) return how; // in God mode it does none
+    p.health=Math.max(0,p.health-damage); p.flash=0; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
     return how; }
   shakes(f) { return f.move==='bolt'&&f.t<THROWN.out-1e-6; }
 }

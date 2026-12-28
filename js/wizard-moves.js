@@ -34,7 +34,7 @@ export function bossBones(q) {
     L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*12,0); }
   L.crest=frame(put(L.head,[0,.33,-.16]),pitch*.25+q.look-2.2*(q.late||0),yaw*.25,roll*.5+q.tilt); return L; }
 // The staff in real metres: [fist, point]. This is what hits.
-export function bossSticks(q) { const b=bossBones(q).staff; return { staff:[b.at,add(b.at,b.y,BODY.tip)].map(v => v.map(x => x*SCALE)) }; }
+export function bossSticks(q, size=SCALE) { const b=bossBones(q).staff; return { staff:[b.at,add(b.at,b.y,BODY.tip)].map(v => v.map(x => x*size)) }; }
 // How far each fist is from the place on the shaft it should hold.
 export const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k].at,B['fore_'+k].y,BODY.fore), on=x => add(B.staff.at,B.staff.y,q.hold[0]+x); return Math.max(len(sub(at('r'),on(0))),q.hold[2]>.99?len(sub(at('l'),on(q.hold[1]))):0); };
 
@@ -53,10 +53,11 @@ const flat = (side, up, roll) => { const x=[Math.cos(side*R),0,-Math.sin(side*R)
 // body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open].
 // right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the floor.
 const REST={ hand:[.16,-.02,.25], staff:[-16,50,0], hold:[0,.30,1], off:[-.26,.04,.22], body:[7,-22,0], hips:[0,-.035,-.01], head:[-5,0,0], fr:[.13,0,-.16], fl:[-.12,0,.17] }, LEAD=.08, LINES=['hand','staff','hold','off','body','hips','head'];
-function drawn(m) {
+// size: how many times a fighter's size he is, for a bigger mage with the same skeleton (grandwizard-moves.js).
+export function drawn(m, size=SCALE) {
   const K=m.tracks||{}, end=m.stays?null:m.total, start=m.after&&(name => track(m.after.lines[name],m.after.chain)), lines={};
   for (const name of LINES) lines[name]=[[0,...(m.from?.[name]||start?.(name)||REST[name])],...(K[name]||[]),...(end?[[end,...REST[name]]]:[])];
-  const go=t => m.go?along(m.go,t)/SCALE:0, feet=['right','left'].map((name,i) => { const rest=(m.after?m.after.feet[i]:m.from?.[name])||(i?REST.fl:REST.fr), steps=(K[name]||[]).map(([a,b,x,z,h=.08,y=0]) => ({ a, b, h, to:[x,y,z+go(b)] }));
+  const go=t => m.go?along(m.go,t)/size:0, feet=['right','left'].map((name,i) => { const rest=(m.after?m.after.feet[i]:m.from?.[name])||(i?REST.fl:REST.fr), steps=(K[name]||[]).map(([a,b,x,z,h=.08,y=0]) => ({ a, b, h, to:[x,y,z+go(b)] }));
     return t => { let at=rest; for (const s of steps) { if (t>=s.b) { at=s.to; continue; } if (t>s.a) { const u=(t-s.a)/(s.b-s.a), e=ease((u-.12)/.76); at=at.map((v,j) => v+(s.to[j]-v)*e); at[1]+=s.h*Math.sin(u*Math.PI); } break; } return [at[0],at[1],at[2]-go(t)]; }; });
   return { ...m, lines, footing:feet }; }
 // The end of the shaft stands on the floor: it slides up through his fist.
@@ -89,7 +90,9 @@ const retreat = { name:'Hop back', side:'parryL', calls:true, total:.80, aim:.44
   hand:[[.12,.18,-.04,.22],[.28,.24,.14,.18],[.46,.22,.04,.20]], staff:[[.12,-10,46,0],[.28,2,66,0],[.46,-8,52,0]], body:[[.12,20,-22,0],[.27,-4,-26,2],[.44,18,-26,1],[.62,8,-22,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.44,0,-.18,-.04],[.62,0,-.05,-.02]], head:[[.12,-16,0,.2],[.28,2,0,.6],[.46,-12,0,.2]],
   left:[[.08,.37,-.13,.19,.18]], right:[[.12,.42,.14,-.19,.17]] } };
 
-export const WIZARD_MOVES={}; for (const [k,m] of Object.entries({ bolt, crook, retreat })) WIZARD_MOVES[k]=drawn({ ...m, id:k, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) });
+export const PLAIN={ bolt, crook, retreat }; // as written above
+export const finished=(moves, size=SCALE) => Object.fromEntries(Object.entries(moves).map(([k,m]) => [k,drawn({ ...m, id:k, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8*size, ...h })) },size)]));
+export const WIZARD_MOVES=finished(PLAIN);
 
 const KNEEL={ body:[30,-6,0], hips:[0,-.45,.02], hand:[.20,.16,.32], staff:[4,85,0], hold:[.04,.24,1] }, DOWN={ ...KNEEL, right:[.14,.03,-.36], left:[-.14,0,.22], head:[14,0,.4] };
 // How someone behind him has him, from the moment the critical strike can't be stopped until it lands: up on his toes, his hands off the staff but for two fingers. He doesn't turn round.
@@ -97,7 +100,7 @@ const CAUGHT={ body:[-8,-14,3], hips:[0,-.02,.05], hand:[.34,.12,.16], staff:[14
 const at=(t, pose) => Object.fromEntries(Object.entries(pose).map(([k,v]) => [k,[[t,...v]]])), then=(a, b) => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([k,v]) => [k,[...(a[k]||[]),...v]])) });
 // While the weapon is in his back he is bent over it backwards, both arms thrown up in front of him.
 const PIERCED={ hand:[[.08,.36,.30,.18],[.35,.34,.26,.20]], staff:[[.08,26,62,0],[.35,24,58,0]], hold:[[.35,.02,.30,0]], off:[[.08,-.38,.38,.20],[.35,-.36,.32,.22]], body:[[.08,-22,-14,5],[.22,-26,-12,4],[.35,-20,-12,5]], hips:[[.08,0,-.05,.12],[.35,0,-.07,.13]], head:[[.08,-30,8,1],[.35,-24,12,.8]] };
-export const WIZARD_CLIPS=Object.fromEntries(Object.entries({
+const REACTIONS={
   guard:{ total:1 },
   // thrown back by a parry, or shorter by a hit: the staff flies up, and he claps his free hand on his hood. Stretched to as long as he is held.
   recoil:{ total:.85, tracks:{ hand:[[.08,.22,.18,.26],[.20,.30,.38,.12],[.34,.32,.36,.06],[.56,.22,.08,.18]], staff:[[.08,8,62,0],[.20,40,84,0],[.34,46,86,0],[.56,0,58,0]], hold:[[.12,0,.30,.2],[.18,0,.30,0],[.48,0,.30,0],[.66,0,.30,1]], off:[[.10,-.24,.26,.28],[.24,-.18,.52,.12],[.38,-.18,.52,.10],[.58,-.20,.12,.28]], body:[[.10,-6,-28,4],[.24,-16,-36,7],[.38,-13,-34,6],[.60,4,-24,1]], hips:[[.14,.02,-.05,-.10],[.32,.03,-.08,-.14],[.60,0,-.06,-.04]], head:[[.10,-18,8,.8],[.32,-12,10,.4]], right:[[.03,.22,.17,-.32]], left:[[.18,.36,-.13,.04],[.62,.80,-.12,.17]] } },
@@ -123,7 +126,9 @@ export const WIZARD_CLIPS=Object.fromEntries(Object.entries({
     body:[[.22,-14,-22,5],[.60,14,-8,2],[1.00,26,-4,4],[1.24,36,-6,8],[1.62,87,-8,0],[2.3,87,-8,0]], hips:[[.22,0,-.05,-.08],[.62,0,-.46,.02],[1.02,0,-.47,.03],[1.30,0,-.56,.05],[1.62,0,-.725,.12],[2.3,0,-.725,.12]], head:[[.22,-22,0,1],[.62,4,0,.6],[1.02,20,-8,.4],[1.26,18,-10,.3],[1.64,-22,-26,.2],[2.3,-22,-28,.1]], right:[[.28,.60,.14,-.36,.05,.02],[1.28,1.62,.13,-.69,.02,.03]], left:[[.34,.66,-.13,-.32,.05,.02],[1.32,1.66,-.13,-.65,.02,.03]] } },
   // he has won: he plants the staff in front of him and holds one hand up, as if to bless whoever he has beaten
   victory:{ total:2.0, stays:true, tracks:{ hand:[[.35,.26,.16,.24],[.60,.28,.06,.26],[2.0,.28,.06,.26]], staff:[[.35,4,84,0],[.60,2,88,0],[2.0,2,88,0]], hold:[[.16,0,.30,1],[.32,.16,.30,0],[2.0,.16,.30,0]], off:[[.40,-.32,.14,.24],[.80,-.42,.44,.26],[1.30,-.40,.50,.26],[1.70,-.43,.44,.26],[2.0,-.42,.45,.26]], body:[[.60,0,-6,0],[2.0,-2,-4,0]], hips:[[.60,0,-.01,0],[2.0,0,-.01,0]], head:[[.60,-4,0,0],[1.0,-8,4,.5],[1.5,-6,-3,.3],[2.0,-6,0,0]], right:[[.30,.50,.12,-.03]], left:[[.42,.62,-.12,.06]] } },
-}).map(([k,m]) => [k,drawn(m)]));
+};
+export const reactions=(size=SCALE) => Object.fromEntries(Object.entries(REACTIONS).map(([k,m]) => [k,drawn(m,size)]));
+export const WIZARD_CLIPS=reactions();
 
 // Short calm steps under a long robe, the staff held ready. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right; k how fast.
 // calm, 0 to 1: how much he holds it like a walking stick instead, upright beside him, because he suspects nothing. stoop, 0 to 1: how far he bends down to a dead ally.

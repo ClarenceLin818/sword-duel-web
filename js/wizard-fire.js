@@ -11,15 +11,15 @@ const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(
 export class Robe {
   static absolute=true;
   constructor(scene, view, giant) {
-    this.giant=giant; this.lag=[0,0]; const N=ROBE.round, R=ROBE.rows.length-1, n=N*R*6, col=[]; for (let i=0;i<R;i++) for (let k=0;k<N;k++) { const c=new T.Color(PAINT[i===R-1?'gold':k===1||k===2?'cream':k===0||k===3?'gold':k%2?'deep':'deep2']); for (let j=0;j<6;j++) col.push(c.r,c.g,c.b); }
+    this.giant=giant; this.lag=[0,0]; const N=ROBE.round, R=ROBE.rows.length-1, n=N*R*6, col=[]; for (let i=0;i<R;i++) for (let k=0;k<N;k++) { const c=new T.Color((giant.is.paint||PAINT)[i===R-1?'gold':k===1||k===2?'cream':k===0||k===3?'gold':k%2?'deep':'deep2']); for (let j=0;j<6;j++) col.push(c.r,c.g,c.b); }
     const g=this.g=new T.BufferGeometry(), h=this.h=new T.BufferGeometry(); for (const x of [g,h]) x.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3)); g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3)); g.setAttribute('color',new T.Float32BufferAttribute(col,3));
     const m=new T.Mesh(g,view.toon({ vertexColors:true, side:T.DoubleSide },giant.hit)); m.castShadow=m.receiveShadow=true; const ink=new T.Mesh(h,view.ink); m.frustumCulled=ink.frustumCulled=false; giant.root.add(m,ink); }
   hide() {}
   draw(f, at, t, dt) {
     const sn=Math.sin(f.face), cs=Math.cos(f.face), k=1-Math.exp(-dt/.09), to=[-.030*(f.vz*sn-f.vx*cs),-.030*(f.vx*sn+f.vz*cs)]; this.lag=this.lag.map((v,i) => v+(to[i]-v)*k);
-    const rows=robe(bossBones(this.giant.shown),this.lag), N=ROBE.round, P=this.g.attributes.position.array, O=this.h.attributes.position.array; let n=0;
+    const S=this.giant.is.moves.SCALE, rows=robe(bossBones(this.giant.shown),this.lag), N=ROBE.round, P=this.g.attributes.position.array, O=this.h.attributes.position.array; let n=0;
     const mid=rows.map(r => r.reduce((a,p) => [a[0]+p[0]/N,a[1]+p[1]/N,a[2]+p[2]/N],[0,0,0])), fat=(p,i) => { const d=p.map((v,j) => v-mid[i][j]), l=Math.hypot(...d)||1; return p.map((v,j) => v+d[j]/l*.013); };
-    for (let i=1;i<rows.length;i++) for (let k=0;k<N;k++) { const j=(k+1)%N; for (const [r,q] of [[i-1,k],[i,j],[i-1,j],[i-1,k],[i,k],[i,j]]) { const a=rows[r][q], b=fat(a,r); P[n]=-a[0]; P[n+1]=a[1]; P[n+2]=a[2]; O[n]=-b[0]; O[n+1]=b[1]; O[n+2]=b[2]; n+=3; } }
+    for (let i=1;i<rows.length;i++) for (let k=0;k<N;k++) { const j=(k+1)%N; for (const [r,q] of [[i-1,k],[i,j],[i-1,j],[i-1,k],[i,k],[i,j]]) { const a=rows[r][q], b=fat(a,r); P[n]=-a[0]*S; P[n+1]=a[1]*S; P[n+2]=a[2]*S; O[n]=-b[0]*S; O[n+1]=b[1]*S; O[n+2]=b[2]*S; n+=3; } }
     this.g.attributes.position.needsUpdate=this.h.attributes.position.needsUpdate=true; this.g.computeVertexNormals(); }
 }
 

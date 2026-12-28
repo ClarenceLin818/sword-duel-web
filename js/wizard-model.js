@@ -6,7 +6,7 @@ export const FURY={};
 // Turns every triangle of one convex piece outwards.
 const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
   for (let i=from;i<p.c.length;i++) { const [a,b,c]=[0,3,6].map(j => p.v.slice(i*9+j,i*9+j+3)), u=b.map((v,j) => v-a[j]), w=c.map((v,j) => v-a[j]), o=(u[1]*w[2]-u[2]*w[1])*(a[0]-m[0])+(u[2]*w[0]-u[0]*w[2])*(a[1]-m[1])+(u[0]*w[1]-u[1]*w[0])*(a[2]-m[2]); if (o<0) p.v.splice(i*9+3,6,...c,...b); } };
-const T=[]; let P; // P: the part being built
+let T=[], P; // P: the part being built
 const part=(bone, group='body') => { P={ bone, group, v:[], c:[] }; T.push(P); };
 const tri=(a,b,c,col) => { P.v.push(...a,...b,...c); P.c.push(col); };
 // Rings of points from bottom to top, closed at both ends. Every ring has the same number of points, going round the same way.
@@ -72,3 +72,5 @@ part('staff','staff'); { const C=S.mallow;
   for (const k of [-1,1]) tube([[0,C-.120,k*.010,.014],[0,C-.075,k*.052,.012],[0,C-.030,k*.058,.003]],'gold2',5);
   loft([[-.074,.004],[-.030,.044],[.024,.048],[.084,.004]].map(([y,r]) => ring(r,r,C+y,0,0,6,.5,0)),(i,k) => ['crystal2','crystal','crystal3'][(i+k)%3]); }
 export const PARTS=T;
+// More pieces in the same style, for a mage who wears more than he does (grandwizard-model.js).
+export const more=make => { const was=T; T=[]; make({ part, loft, ring, blob, box, disc, cone, tube, facing }); const made=T; T=was; return made; };

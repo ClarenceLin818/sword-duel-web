@@ -20,6 +20,9 @@ import * as horse from './mounted-moves.js';
 import * as HORSE from './mounted-model.js';
 import { reddens } from './mounted.js';
 import { Gait, Dust } from './mounted-view.js';
+import * as grand from './grandwizard-moves.js';
+import * as GRAND from './grandwizard-model.js';
+import { GrandStorm } from './grandwizard-storm.js';
 import { Cracks } from './crack.js';
 import { FlyingAxe } from './orc-axe.js';
 import { kitOf, pace } from './boss.js';
@@ -46,7 +49,8 @@ const LOOK={
   trollspear:{ moves:hunter, parts:HUNTER.PARTS, paint:HUNTER.PAINT, fury:HUNTER.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.210, mouth:.042, hands:['spear'], chest:1.35, flows:true, jaw:true, calmBrows:true, frame:{ long:1.18, from:1.8, near:.9, tilt:-9 }, extras:() => [TrollSpears] },
   treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] },
   wizardstaff:{ moves:mage, parts:MAGE.PARTS, paint:MAGE.PAINT, fury:MAGE.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.208, mouth:.088, hands:['staff'], chest:1.15, flows:true, calmBrows:true, frame:{ long:1, from:1.8, near:1, tilt:-14 }, extras:() => [Robe,WizardFire] },
-  cavalry:{ moves:horse, parts:HORSE.PARTS, paint:HORSE.PAINT, fury:HORSE.FURY, trail:['#fff1d6','#fff1d6'], eyes:HORSE.EYES, pupils:HORSE.EYES, mouth:.143, hands:['sword'], chest:1.45, flows:true, brows:true, frame:{ long:1.42, from:1.7, near:.8, tilt:-7 }, gait:Gait, lands:['hoof_fr','hoof_fl'], reddens, extras:() => [Dust] } };
+  cavalry:{ moves:horse, parts:HORSE.PARTS, paint:HORSE.PAINT, fury:HORSE.FURY, trail:['#fff1d6','#fff1d6'], eyes:HORSE.EYES, pupils:HORSE.EYES, mouth:.143, hands:['sword'], chest:1.45, flows:true, brows:true, frame:{ long:1.42, from:1.7, near:.8, tilt:-7 }, gait:Gait, lands:['hoof_fr','hoof_fl'], reddens, extras:() => [Dust] },
+  grandstaff:{ moves:grand, parts:GRAND.PARTS, paint:GRAND.PAINT, fury:GRAND.FURY, trail:['#e6f6ff','#e6f6ff'], eyes:.212, pupils:.208, mouth:.088, hands:['staff'], chest:1.32, flows:true, calmBrows:true, frame:{ long:1.12, from:1.8, near:.95, tilt:-11 }, extras:() => [Robe,GrandStorm] } };
 
 // The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.
 class Split extends Cracks {
