@@ -41,7 +41,7 @@ To find where one thing is wired in, grep for an example's id instead of reading
 - **New mob**: `docs/NEW_MOB.md`. A Scout-like mob is a 1 KB rules file plus a look and clips.
 - **New boss**: `docs/NEW_BOSS.md`, with the list of what every boss must have.
 - **New level**: `docs/NEW_LEVEL.md`, with the rules Clarence set for all levels.
-- **Is it too easy or too hard?** `npm run balance` plays scripted fights against every enemy in seconds, with no AI tokens.
+- **Is it too easy or too hard?** `npm run balance` plays scripted fights against every enemy in seconds, with no AI tokens. It also runs every night on GitHub; the report is `BALANCE.md` on the branch `balance`.
 - **Anything bigger than a tweak**: fill in `docs/FEATURE_CARD.md` with Clarence before building. Check it against the pillars in `docs/DESIGN.md`.
 
 ## Tests

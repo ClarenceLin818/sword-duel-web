@@ -1,0 +1,24 @@
+# Every night: scripted fights against every enemy, no AI tokens. The report is BALANCE.md on the branch `balance`; a night without a change writes nothing.
+# GitHub switches a schedule off after 60 days without a commit in the repository; it can be turned on again on the Actions page.
+name: Nightly balance
+on:
+  schedule: [{ cron: '17 17 * * *' }] # 3:17 in the night in Brisbane
+  workflow_dispatch:
+  push: { branches: [main], paths: ['.github/workflows/balance.yml', 'tools/balance*.mjs'] }
+permissions: { contents: write }
+concurrency: { group: balance }
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fight and compare with the last report
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code origin refs/heads/balance; then git fetch --depth 1 origin balance; git worktree add -B balance ../report FETCH_HEAD
+          else git worktree add --orphan -b balance ../report; fi
+          node tools/balance-night.mjs ../report 60 "$GITHUB_SHA"
+          [ ! -f ../report/BALANCE.md ] || cat ../report/BALANCE.md >> "$GITHUB_STEP_SUMMARY"
+          cd ../report; git add -A
+          git diff --cached --quiet || { git commit -m "Balance report for ${GITHUB_SHA:0:7}"; git push origin balance; }
