@@ -41,7 +41,7 @@ export class ScoutmasterSim extends BossSim {
   resolve(i, move) {
     if (i!==1||move!=='grab'&&move!=='hold') return super.resolve(i,move); const s=this.s, [p,f]=s.f;
     if (move==='grab') { f.from=this.span(); this.set(p,'held',{ block:false, guardUntil:-9, queued:-9, want:'', clip:'', sprint:false, slide:0, air:-1, dive:-1, carry:0, riposteTill:-9, vx:0, vz:0 }); this.emit('grab',0,{ move }); this.begins(f,p,'hold'); return 'grab'; }
-    const damage=M.hold.damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); p.flash=0; p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false }); return 'hit'; }
+    const { damage }=this.blow(f,move); if (!this.opts.endless) p.health=Math.max(0,p.health-damage); p.flash=0; p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false }); return 'hit'; }
   // Whoever he holds goes where his hands go, and falls when he throws them down. Someone the scream has killed dies there.
   during(f) {
     if (f.move!=='hold') return; const p=this.s.f[0]; if (p.state!=='held') return; if (f.t>=HOLD.release-1e-6) return this.drop(p,f,.9);

@@ -111,7 +111,7 @@ class Trail extends Sim {
   get shut() { return []; } // what only sometimes stands in the way, for clear
   fills() { return ISLAND.pot.count; } // how many healing pots a player has when they are all full
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
-  // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop, push or grab them, and they do double damage. It can change at any time. helped: it was on at some moment since the beach.
+  // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop or push them, and they do double damage. They can still be grabbed, asked for by Clarence, but it costs them nothing. It can change at any time. helped: it was on at some moment since the beach.
   constructor(opts={}) { super({ seed:1, level:'normal', players:1, eye:0, ...opts, practice:true, island:true }); }
   // The judges and the mobs' heads (B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the host's.
   get s() { return this.state; }
@@ -197,8 +197,8 @@ class Trail extends Sim {
         if (f.stopped||f.struck&bit||f.move==='critical'&&f.mark!==k+1) return false; const was=f.landed; f.landed=false; try { return up('lands',f)&&isle.level(p,m); } finally { f.landed=was; } },
       resolve:(i,move) => {
         const p=isle.p, m=J.s.f[1], n=i&&m.giant&&isle.many?took():'', was=m.hitN; if (i&&move==='grab'&&m.move!=='grab') return ''; // he has only two hands
-        const god=!!i&&isle.god, { slide, flash }=p; if (god&&(move==='grab'||move==='hold')) return ''; // his hands close on nothing, and someone he already held is let go unharmed
-        if (n) m.hitN=m[n]; J.s.freeze=0; const how=up('resolve',i,move), z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; isle.events.at(-1).god=true; } } // seen and heard, and nothing else
+        const god=!!i&&isle.god, { slide, flash, health, posture }=p;
+        if (n) m.hitN=m[n]; J.s.freeze=0; const how=up('resolve',i,move), z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; p.health=health; p.posture=posture; Object.assign(isle.events.findLast(e => e.kind==='hit'),{ damage:0, god:true }); } } // seen and heard, and nothing else; a grab still holds them
         if (n&&how!=='grab') m.hitN=was; if (z>0) { p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
         if (i) { p.hitBy=k+1; m.struck|=1<<playerAt(isle.me); if (how==='parry') { p.prey=k+1; m.hitBy=isle.me; } if (how==='grab') m.hunts=isle.me; }
         else { p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP) p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0; if (isle.after(k+1)) { if (!m.giant&&m.state!=='attack') isle.turnTo(k,isle.me); } else isle.wake(k); if (m.state==='dead') isle.beaten(k); } return how; },
