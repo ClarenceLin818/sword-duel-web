@@ -146,7 +146,7 @@ async function start() {
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
     if (e.kind==='load') { sound.play('step',{ loud:1.6 }); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
     if (e.kind==='fire') { if (G.land.ride==='catapult') { sound.play('swing',{ pitch:.45, loud:1.6 }); sound.play('woodblock',{ pitch:.45, loud:1.4 }); } else { sound.play('smash',{ pitch:.6, loud:1.3 }); sound.play('slam',{ pitch:.5, loud:1.3 }); } view.fired=0; view.bump(own?2.4:sound.volume.near,+own); if (own) input.pitch=-.2; }
-    if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
+    if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.thud(e.by,f.w); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
   const happened=e => {
     if (!G.crew||e.by===G.me||e.vs===G.me) ui.insp.add(e); const s=G.sim.s, isle=G.island;
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
