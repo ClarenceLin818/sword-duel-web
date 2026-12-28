@@ -37,8 +37,8 @@ class Cone {
 export class Cones {
   constructor(scene) { this.scene=scene; this.all=new Map(); this.high=new Map(); this.first=0; }
   // The ground's height between the four nearest places where it is known. Asking the land itself every time would be too slow.
-  floor=(x, z) => {
-    const X=x/CELL, Z=z/CELL, i=Math.floor(X), j=Math.floor(Z), u=X-i, w=Z-j, at=(a,b) => { const k=a*4096+b; let y=this.high.get(k); if (y===undefined) this.high.set(k,y=this.land.ground(a*CELL,b*CELL)); return y; };
+  floor=(x, z, up=0) => {
+    const X=x/CELL, Z=z/CELL, i=Math.floor(X), j=Math.floor(Z), u=X-i, w=Z-j, at=(a,b) => { const k=(a*4096+b)*4+up; let y=this.high.get(k); if (y===undefined) this.high.set(k,y=this.land.ground(a*CELL,b*CELL,up)); return y; };
     return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-w)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*w; };
   // at: where everyone is drawn. me: whose screen this is.
   frame(sim, at, me, dt) {
@@ -50,7 +50,7 @@ export class Cones {
     let fresh=0; for (const i of near) {
       let c=this.all.get(i); if (!c) { if (fresh++) continue; this.all.set(i,c=new Cone(this.scene)); } // one new one a frame
       const f=F[i], turn=c.face==null?0:Math.atan2(Math.sin(f.face-c.face),Math.cos(f.face-c.face)); c.face=c.face==null?f.face:c.face+turn*(1-Math.exp(-dt*32));
-      const { mesh }=c, { ink, full }=mesh.material.uniforms, place=[at[i].x,at[i].z,c.face].map(v => v.toFixed(3)).join(); mesh.visible=!!c.whole; ink.value.set(f.mood==='after'?INK.after:INK.calm); full.value=Math.min(1,(SHOWN-Math.hypot(at[i].x-at[me].x,at[i].z-at[me].z))/6); if (c.place!==place) { c.place=place; c.lay(at[i].x,at[i].z,c.face,this.floor); } }
+      const { mesh }=c, { ink, full }=mesh.material.uniforms, place=[at[i].x,at[i].z,c.face].map(v => v.toFixed(3)).join(); mesh.visible=!!c.whole; ink.value.set(f.mood==='after'?INK.after:INK.calm); full.value=Math.min(1,(SHOWN-Math.hypot(at[i].x-at[me].x,at[i].z-at[me].z))/6); if (c.place!==place) { c.place=place; c.lay(at[i].x,at[i].z,c.face,(x,z) => this.floor(x,z,f.up||0)); } }
     // First whoever isn't drawn yet, the nearest first, then a ray for each in turn, until the time is up.
     const start=performance.now(), much=i => Math.hypot(at[i].x-at[me].x,at[i].z-at[me].z), todo=near.filter(i => this.all.has(i)), look=i => this.all.get(i).look(sim,F[i],!!p.low), late=todo.filter(i => !this.all.get(i).whole).sort((a,b) => much(a)-much(b)), over=() => performance.now()-start>=MOST;
     for (const i of late) while (!over()&&!this.all.get(i).whole) look(i);

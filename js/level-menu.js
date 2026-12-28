@@ -31,7 +31,7 @@ function weaponInfo(p) {
 
 // The map, see level-map.js. It fills the page, and ui.frame draws it. Which way the player looks doesn't turn it.
 export function mapPage(ui) {
-  const G=ui.G; return { h:G.land.name, sub:G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); handle(e,PICTURES[G.land.id],() => whereIs(G.sim.land,G.sim.p),() => ui.look,to => { ui.look=to; }); return e; } }] }; }
+  const G=ui.G; return { h:G.land.name, sub:G.sim.freed?G.land.after(G.sim.s):G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); handle(e,PICTURES[G.land.id],() => whereIs(G.sim.land,G.sim.p),() => ui.look,to => { ui.look=to; }); return e; } }] }; }
 
 // Everything the player carries. It is a list to read: pointing at something explains it.
 export function bagPage(ui, gun) {

@@ -23,8 +23,8 @@ export class Session {
   get ready() { return Math.min(...this.others.map(p => this.upTo(p))); }
   get known() { return Math.min(this.ready,this.inputs[this.me].length,this.sim.s.tick); }
   get waiting() { return Math.max(0,...[...this.lines.values()].map(l => this.clock()-l.heard)); }
-  // Has this player been silent for so long that the others go on without them? Before the first word there is more time, because a slow computer takes a while to draw a map for the first time.
-  lost(p) { const l=this.lines.get(p); return !!l&&this.clock()-l.heard>(!l.met?25000:this.count>2?6000:9000); }
+  // Has this player been silent for so long that the others go on without them? Before the first word there is more time, because a slow computer takes a while to draw a map for the first time, and with several players also in the first twenty seconds, because it can stand still again when it first meets the enemies.
+  lost(p) { const l=this.lines.get(p); return !!l&&this.clock()-l.heard>(!l.met?25000:this.count<3?9000:this.sim.s.tick<20/TICK?15000:6000); }
   // Whom the fight is waiting for, or -1: a line that has gone quiet, or the player whose buttons are furthest behind.
   get slow() { for (const [p,l] of this.lines) if (this.clock()-l.heard>700) return p; if (this.sim.s.tick-this.ready<this.ahead) return -1; return this.others.reduce((a,p) => this.upTo(p)<this.upTo(a)?p:a); }
   input(p, t) { if (this.gone[p]!=null&&t>=this.gone[p]) return null; const q=this.inputs[p]; return t<q.length?q[t]:q.length?q.at(-1):this.idle==null?NEUTRAL:unknown(this.idle); }
@@ -115,7 +115,7 @@ function validBoss(s, sim) {
 // The same for Scout Island: the players are checked like duellists, and every mob has to be who he is, with a move that is his.
 function validIsland(s, sim) {
   try { const num=(f,keys) => keys.every(k => Number.isFinite(f[k])), n=sim.seats.length, us=sim.seats.map(i => s.f[i]), who=i => Number.isInteger(i)&&i>=-1&&i<s.f.length;
-    return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && Number.isFinite(s.chest) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise']) &&
+    return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && Number.isFinite(s.chest) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise','push']) &&
       us.every(p => num(p,['pause','struck','dealt','shot','bx','bz','pots','sip','thirst','trig','itch','ready','turned','point','take','falls','duck','leap','base','sink','due','skid','sunk','sx','sz',...NUMBERS])&&p.most>0&&p.brim>0 && ['gone','top','fresh','aloft','off','onward','hard','gun','low','stoops','darts','used'].every(k => typeof p[k]==='boolean') && [p.foe,p.mark].every(i => who(i)&&i>0&&sim.playerAt(i)<0) && who(p.prey) && who(p.hitBy)) &&
       sim.mobs.every(i => { const m=s.f[i], own=sim.s.f[i]; return m.w===own.w && !!m.giant===!!own.giant && m.mob===own.mob && Object.values(m).every(v => typeof v!=='number'||Number.isFinite(v)) && num(m,Object.keys(own).filter(k => typeof own[k]==='number')) && ['after','alert','back','home'].includes(m.mood) && sim.seats.includes(m.hunts) &&
         ['free','attack','hit','recoil','stagger','dead','ignite','dash','roll','jump'].includes(m.state) && (m.state==='attack'?!!ARMS[m.w].M[m.move]:m.move==='') && (m.moves??'').split(',').every(k => !k||!!ARMS[m.w].M[k]) && Array.isArray(m.home) && m.home.length===2 && m.home.every(Number.isFinite); });

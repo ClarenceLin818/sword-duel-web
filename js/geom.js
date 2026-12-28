@@ -21,6 +21,7 @@ export function polys(p){ // local convex polygons
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
 export function worldPolys(p){
+  if(p.own)return p.own;                        // a shape of its own, already in its place: [{ verts, normal, uv }]
   const A=axes(p.rotation),L=[p.location.x,p.location.y,p.location.z];
   const rot=v=>[0,1,2].map(i=>v[0]*A[0][i]+v[1]*A[1][i]+v[2]*A[2][i]);
   return polys(p).map(poly=>{

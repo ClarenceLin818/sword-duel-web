@@ -22,7 +22,7 @@ export class Barriers {
     const m=new T.Mesh(g,new T.ShaderMaterial({ vertexShader:VERTEX, fragmentShader:FRAGMENT, uniforms:{ ink:{ value:new T.Color(ink) }, me:{ value:this.me } }, transparent:true, depthWrite:false, side:T.DoubleSide })); m.frustumCulled=false; m.renderOrder=2; return m; }
   build(sim, land) {
     const g=new T.Group(); if (!land) { g.add(this.wall([ring(FLOORS[sim.s.map].arena)],TALL,INK.edge)); return g; }
-    const { edge, hill }=linesOf(sim.s.map===4?'isle':'canyon',land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
+    const { edge, hill }=linesOf({ 4:'isle', 5:'kingdom', 6:'canyon' }[sim.s.map],land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
   // at: where the player is drawn.
   // off: in Jump Testing they would only be in the way.
   frame(sim, at, off=false) {

@@ -5,7 +5,7 @@ import { PIECES, scene, follower } from '../js/music.js';
 import { BOSSES } from '../js/bosses.js';
 import { NEUTRAL, loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js';
+import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
 loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 
 const heard=() => { const log=[]; return { log, start(p,again) { log.push(`start ${p}${again?' again':''}`); }, rage(t) { if (log.at(-1)!=='rage') log.push('rage'); this.since??=t; }, end(won) { log.push(won?'won':'lost'); }, stop() { log.push('stop'); } }; };
@@ -33,4 +33,4 @@ test('on Scout Island it plays once Big Toast has noticed someone on his island,
 test('only Big Chop\'s music is louder and only his crowd quieter, in his boss fight and at the end of Orc Canyon',() => {
   for (const p in PIECES) { const { loud=1, crowd=1 }=PIECES[p]; if (p==='chop') assert.ok(loud>1&&crowd<1); else assert.deepEqual([loud,crowd],[1,1]); }
   const b=new (BOSSES.at(-1).Sim)({}); b.begin([0,0],4); assert.equal(scene(b).piece,'chop');
-  const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(scene(g,true),null); g.p.top=true; assert.equal(scene(g,true).piece,'chop'); });
+  const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(scene(g,true),null); g.p.top=true; assert.equal(scene(g,true).piece,'chop'); const k=new KingdomSim({ seed:4 }); k.begin([0]); k.p.top=true; assert.equal(scene(k,true).piece,'brightmane'); });

@@ -7,6 +7,8 @@ import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
 import { buildCanyon } from './canyon-world.js';
+import { buildKingdom } from './kingdom-world.js';
+import { pushPose } from './push.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
 import { ISLAND } from './island.js';
@@ -33,7 +35,7 @@ export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:
 LOOKS[10]={ team:'Scout', colour:'#5db4f0', glow:'#a5dcff', body:{ parts:SERGEANT, paint:BRASS, head:HEAD, held:{ twigs:STICKS }, wood:WOOD, moods:STERN, pair:true } }; // the Scout Sergeant. pair: his weapon is in both hands, one in each
 ['orcclub','orcaxe'].forEach((id,i) => { LOOKS[11+i]={ team:'Orc', colour:PAINTS[id].skin, glow:'#b9e08a', body:{ parts:BODIES[id], paint:PAINTS[id], head:BROW, held:{ [id]:GEAR[id] }, wood:TIMBER, moods:FIERCE } }; }); // the two orcs: 11 with the club, 12 with the axe
 LOOKS[16]={ team:'Knight', colour:'#d5dce8', glow:'#ffe08a', body:{ parts:KNIGHT, paint:LIVERY, head:HELM, held:{ knight:SWORD }, wood:STEEL, moods:DUTIFUL, pair:SWORD.left, top:.74 } }; // the Knight. pair can also be something else for the left hand: his shield
-const MOST=22, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
+const MOST=26, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
@@ -134,7 +136,7 @@ export class View {
     this.lens=(this.lenses??={})[key]??=new Lens(this.arenas[key]); this.lens.reset();
     for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(key)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
   // A whole level: { group, haze, floor, frame, chests }.
-  inland(i, sim) { const W=(i===4?buildIsland:buildCanyon)(this.data.maps[i],this.ramp); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
+  inland(i, sim) { const W=({ 4:buildIsland, 5:buildKingdom, 6:buildCanyon })[i](this.data.maps[i],this.ramp); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
   blast(i, f, cone) { this.F[i]?.gun?.fire(f.face,cone); }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'||kind==='heal'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15+this.floor((a.x+b.x)/2,(a.z+b.z)/2),(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff', heal:'#63e07a' }[kind]); }
@@ -142,8 +144,8 @@ export class View {
   // A shake that goes on: full at first, then dying away over about a second and a half.
   rumble(size, dip=0) { this.bump(size,dip); if (!this.calm.matches) this.rumbling={ t:0, size:size*this.shakeSize }; }
   bump(size, dip=0) { if (this.calm.matches) return; this.shake=Math.max(this.shake,size*this.shakeSize); if (dip) this.dips=[...(this.dips||[]).filter(d => d.t<.6),{ t:0, by:dip*this.shakeSize }]; }
-  // How high the floor is. Only Scout Island and Orc Canyon have hills.
-  floor(x, z) { return this.land?this.land.ground(x,z):0; }
+  // How high the floor is. Only the levels have hills, and a tower has floors above each other: then it is the one the player is on.
+  floor(x, z) { return this.land?this.land.ground(x,z,this.storey):0; }
   // Dust where fighter i's weapon meets the floor: chunks thrown outwards, and a flat ring.
   puff(i, w) {
     if (!this.F[i]) return; const D=IMPACT.dust, floor=new T.Color(this.land?this.world.floor:Object.values(this.data.maps[this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
@@ -201,6 +203,7 @@ export class View {
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='held') q=this.dangle(clip('stagger',.48),this.holder(s,f));
       else if (f.state==='rise') { q=clip('landing',t); const k=ease(clamp((t-LANDING.total)/LANDING.easy+1,0,1)); if (k>0) q=mix(q,W.walkPose(v.phase,0,0,1,this.time+i*2.3),k); v.relax=1; } // after the landing
+      else if (f.state==='push') q=pushPose(f.heave+extra,v.phase,W.walkPose(v.phase,0,Math.min(sp,1.6),1)); // against the castle's doors
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
       else if (f.state==='dead') { id='dead'; q=clip(f.prone?'slump':'defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
@@ -237,7 +240,7 @@ export class View {
   // ---------- one frame ----------
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, dt, frozen) {
-    const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; const isle=!!sim.opts.island; this.setMap(s.map,isle&&sim); this.gi=isle?sim.giant:1; const you=isle?sim.me:0, seen=isle?i => i===you||Math.hypot(s.f[i].x-s.f[you].x,s.f[i].z-s.f[you].z)<(s.f[i].giant&&s.f[i].most>=300?400:s.f[i].shot>=0?160:s.f[i].giant?100:75):() => true; const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
+    const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; const isle=!!sim.opts.island; this.setMap(s.map,isle&&sim); this.gi=isle?sim.giant:1; this.storey=isle&&sim.p.up||0; const you=isle?sim.me:0, seen=isle?i => i===you||Math.hypot(s.f[i].x-s.f[you].x,s.f[i].z-s.f[you].z)<(s.f[i].giant&&s.f[i].most>=300?400:s.f[i].shot>=0?160:s.f[i].giant?100:75):() => true; const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const worn={}; s.f.forEach((_,i) => { const look=sim.look(i), n=worn[look]=(worn[look]??-1)+1, v=this.wear(look,n); if (this.F[i]===v) return; this.F[i]=v; this.glow[i].material.color.set(LOOKS[look].glow); }); this.F.length=s.f.length; for (const v of this.worn) if (v&&!this.F.includes(v)) v.root.visible=v.loose.visible=false;
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z, y:0 }; }); if (isle) { this.rise(sim,prev,alpha,at,dt); for (const i of sim.mobs) { const t=sim.startled(i), H=sim.hop; if (t>=0&&t<H.lasts) { const u=clamp((t+late(i))/H.lasts,0,1); at[i].y+=H.high*4*u*(1-u); } } }
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
@@ -247,7 +250,7 @@ export class View {
     for (let i=0;i<MOST;i++) if (s.f[i]?.giant) this.F[i].root.visible=false; else if (!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone&&seen(i)))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone||!seen(i)) return; const extra=late(i); if (f.giant) return this.big(sim,f,i,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') { const g=this.holder(s,f); v.lift=carried(g.t+extra,g.from)[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(isle&&v.floats!=null?v.floats:f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (isle&&sim.playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point; if (isle&&sim.playerAt(i)>=0) { this.pot(v,B,f.sip+extra); if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,f.gun); } else { if (v.flask) v.flask.visible=false; v.gun?.hold(v,B,-1,false); }
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point; if (isle&&sim.playerAt(i)>=0) { this.pot(v,B,f.sip+extra); if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,f.gun); } else { if (v.flask) v.flask.visible=false; v.gun?.hold(v,B,-1,false); }
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -263,7 +266,7 @@ export class View {
   }
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
   big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giantOf[i]; g.idle=!!sim.opts.island&&f.state==='free'&&!sim.ready(i); g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
-  // ---------- Scout Island and Orc Canyon ----------
+  // ---------- the levels ----------
   // The healing pot in the player's left hand. It is drawn beside the body and not in the hand's own frame, so that its neck always points at the mouth.
   pot(v, B, t) {
     if (t<.06||t>ISLAND.pot.total-.04) { if (v.flask) v.flask.visible=false; return; }
@@ -271,17 +274,17 @@ export class View {
     v.flask.visible=true; v.flask.position.setFromMatrixPosition(FINGER.m).applyMatrix4(B.hand_l); v.flask.rotation.x=-raised(t)*(1.8+.12*Math.sin(t*19)); }
   // How high everyone stands, and the players' flight out of the cannon or off the catapult, which can be seen throwing them. A step up or down is taken smoothly.
   rise(sim, prev, alpha, at, dt) {
-    const s=sim.s, { ground, flight, ride, SHOT }=this.land; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand;
+    const s=sim.s, { ground, stand, flight, ride, SHOT }=this.land; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=stand?stand(s.f[i],a.x,a.z):ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand;
       // In a jump the feet follow the rules exactly, and the camera only goes along where they fall below the ground they left. floats: how far the feet are over a.y.
-      const f=s.f[i]; v.floats=null; if (f.aloft&&f.air>=0) { const up=soar(f,Math.max(0,f.air+(sim.still(i)?0:(alpha-1)/60))), y=f.base+up; a.y=Math.max(this.land.DEEP,Math.min(f.base,y)); v.floats=y-a.y; v.stand=y; } });
+      const f=s.f[i]; v.floats=null; if (f.aloft&&f.air>=0) { const up=soar(f,Math.max(0,f.air+(sim.still(i)?0:(alpha-1)/60))), y=f.base+up; a.y=f.hop>=0?y:Math.max(this.land.DEEP,Math.min(f.base,y)); v.floats=y-a.y; v.stand=y; } });
     for (const i of sim.crew) { const f=s.f[i], w=prev?.f[i]?.shot; if (f.shot<0) continue; const t=lerp(w>=0?w:f.shot,f.shot,alpha), u=t-SHOT.load, a=at[i]; if (u<0&&ride) { [a.x,a.y,a.z]=ride(t,[f.bx,ground(f.bx,f.bz),f.bz]); this.soar[i]=[0,0,false]; }
     else if (u<0) { const k=ease(clamp(t/.55,0,1)); a.y=lerp(ground(f.bx,f.bz),SHOT.mouth[1]-.6,k)+Math.sin(k*Math.PI)*2.2; this.soar[i]=[0,0,t>.6]; }
     else { const [x,y,z,vx,vy]=flight(u); a.x=x; a.z=z+ISLAND.rows[sim.playerAt(i)]*Math.min(1,u/SHOT.fly); a.y=y-.9; const k=ease(clamp((u-SHOT.fly)/.4+1,0,1)); a.x-=.7*k; a.y+=1.12*k; this.soar[i]=[lerp(Math.PI/2-Math.atan2(vy,vx)-.1,Math.PI/2,k),Math.sin(u*2)*.3*(1-k),false]; } this.F[i].stand=a.y; } }
   // The sun and its shadows go along with the player. sprung: the catapult's arm goes back down after the player has left it.
   scene(sim, a, dt, late) {
     if (this.fired>=0) this.fired+=dt; const L=this.sun, way=this.noonThere??=(p => new T.Vector3(-Math.cos(-p)*Math.cos(-52*Math.PI/180),Math.sin(p),-Math.cos(-p)*Math.sin(-52*Math.PI/180)))(50*Math.PI/180);
-    L.target.position.set(Math.round(a.x+Math.sin(this.dir)*10),Math.round(a.y),Math.round(a.z+Math.cos(this.dir)*10)); L.position.copy(L.target.position).addScaledVector(way,75); L.target.updateMatrixWorld(); const s=sim.s, shot=Math.max(-1,...sim.crew.map(i => s.f[i].shot)); if (this.map==='way6') this.sprung=shot>=0?shot+late:this.sprung>=0&&this.sprung<4?this.sprung+dt:-1;
-    this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung }); }
+    L.target.position.set(Math.round(a.x+Math.sin(this.dir)*10),Math.round(a.y),Math.round(a.z+Math.cos(this.dir)*10)); L.position.copy(L.target.position).addScaledVector(way,75); L.target.updateMatrixWorld(); const s=sim.s, shot=Math.max(-1,...sim.crew.map(i => s.f[i].shot)); if (this.land.swing) this.sprung=shot>=0?shot+late:this.sprung>=0&&this.sprung<4?this.sprung+dt:-1;
+    this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung, after:sim.freed }); }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.

@@ -1,9 +1,9 @@
-// The map of Scout Island and of Orc Canyon, on its own page of the menu, and the minimap at the top left. Asked for by Clarence.
+// The map of every level, on its own page of the menu, and the minimap at the top left. Asked for by Clarence.
 // Both draw on a picture of the level from straight above, made by tools/level-maps.html, and show only the players and the places, never the enemies.
 import { INK as BARRIER, linesOf } from './barrier-lines.js';
 
 // The part of a level that its picture shows, in metres: its corner, how wide and how high. DOTS: how many pixels a metre has.
-export const PICTURES={ isle:{ x:-12, z:-22, w:305, h:122 }, canyon:{ x:-22, z:-60, w:314, h:108 } }, DOTS=10;
+export const PICTURES={ isle:{ x:-12, z:-22, w:305, h:122 }, canyon:{ x:-22, z:-60, w:314, h:108 }, kingdom:{ x:-14, z:-60, w:432, h:124 } }, DOTS=10;
 export const ZOOM={ most:5, step:1.25 }; // how many times larger the big map can get, and by how much one notch of the wheel changes it
 export const MINI={ sees:64, dots:3 }; // how many metres the minimap shows in every direction, and how many pixels a metre has in its own, smaller copy of the picture: shrinking the large one every time would make it flicker
 const INK='#2b2636', CREAM='#f4e8cf', FONT='Rubik,sans-serif';
@@ -48,7 +48,7 @@ const SIGNS={
   start:(c, x, y, r) => shape(c,CREAM,() => poly(c,[[x-r*.7,y-r],[x+r,y-r*.45],[x-r*.3,y+r*.1],[x-r*.3,y+r],[x-r*.7,y+r]])),
   ride:(c, x, y, r) => shape(c,'#ffc93c',() => poly(c,[...Array(10)].map((_,i) => { const a=i*Math.PI/5, q=i%2?r*.55:r*1.2; return [x+Math.sin(a)*q,y-Math.cos(a)*q]; }))),
   boss:(c, x, y, r) => { shape(c,'#d8412f',() => c.arc(x,y,r,0,7)); c.fillStyle='#fff'; for (const e of [-1,1]) { c.beginPath(); poly(c,[[x+e*r*.65,y-r*.35],[x+e*r*.12,y-r*.02],[x+e*r*.6,y+r*.12]]); c.fill(); } c.fillRect(x-r*.4,y+r*.4,r*.8,r*.18); } };
-// The gates of the shortcut in Orc Canyon, as long as they are shut.
+// The gates of the shortcut in Orc Canyon and on Kingsbell Road, as long as they are shut.
 const gates=(c, sim) => { const L=sim.land; if (!L.GATES||sim.through) return; for (const { at:[x,z], dir:[u,w] } of L.GATES) { c.beginPath(); c.moveTo(x-w*2.6,z+u*2.6); c.lineTo(x+w*2.6,z-u*2.6); c.strokeStyle=INK; c.lineWidth=1.7; c.stroke(); c.strokeStyle='#e9b44c'; c.lineWidth=.8; c.stroke(); } };
 const ground=(c, id, P, sim, i=picture(id)) => { if (i) c.drawImage(i,P.x,P.z,P.w,P.h); gates(c,sim); };
 
@@ -70,7 +70,7 @@ export function drawMap(cv, G, colour, look) {
 // The minimap. dir: the way the player's camera looks, which is always up here. key: the button that opens the big map, shown at the edge.
 export function drawMini(cv, G, dir, colour, key='') {
   const b=begin(cv); if (!b) return; const { c, W }=b, r=W/2, edge=r-5, k=edge/MINI.sees, sim=G.sim, land=sim.land, id=G.land.id, f=sim.s.f, me=whereIs(land,f[G.me]);
-  c.save(); c.beginPath(); c.arc(r,r,edge,0,7); c.clip(); c.fillStyle=id==='isle'?'#1d86ae':'#c98b62'; c.fillRect(0,0,W,W); c.translate(r,r); c.scale(k,k); c.rotate(dir-Math.PI); c.translate(-me.x,-me.z); ground(c,id,PICTURES[id],sim,copyOf(id,PICTURES[id])); c.restore();
+  c.save(); c.beginPath(); c.arc(r,r,edge,0,7); c.clip(); c.fillStyle={ isle:'#1d86ae', kingdom:'#6d9a4e' }[id]||'#c98b62'; c.fillRect(0,0,W,W); c.translate(r,r); c.scale(k,k); c.rotate(dir-Math.PI); c.translate(-me.x,-me.z); ground(c,id,PICTURES[id],sim,copyOf(id,PICTURES[id])); c.restore();
   c.beginPath(); c.arc(r,r,edge,0,7); c.strokeStyle=INK; c.lineWidth=8; c.stroke(); c.strokeStyle=CREAM; c.lineWidth=2.5; c.stroke();
   // What is too far away waits at the edge if it matters: the way to the boss, and friends.
   const put=(p, size, draw) => { const q=turned(p,me,dir,(edge-size)/k); return draw(r+q.right*k,r+q.down*k,q.rim); }, s=Math.max(7,W/22), top=f[G.me].top;

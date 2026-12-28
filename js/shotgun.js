@@ -79,7 +79,7 @@ export class Chest {
     arch(W,D/2,wood); for (const x of [-.44,.44]) arch(.13,D/2+.035,iron,x); box(lid,.24,.26,.09,0,-.02,D+.02,brass); box(lid,.07,.1,.03,0,-.03,D+.07,'#2b2636');
     const gold=this.gold=new T.Mesh(piece([round(.18,-.55,8),round(.42,.55,8)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide })); gold.position.set(0,1.0,0); root.add(gold);
     this.gun=new T.Group(); this.gun.add(TREASURE[spot.holds](view)); this.gun.visible=false; root.add(this.gun);
-    const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.upright=spot.holds!=='gun'; root.position.set(x,land.ground(x,z),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
+    const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.upright=spot.holds!=='gun'; root.position.set(x,land.ground(x,z,spot.up||0),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
   // t: seconds since it was opened, or -1. near: is it worth drawing. waits: what is in it is still there for this player. take: seconds since somebody picked it up, or -1. you: where they stand.
   frame(t, near, waits, take, you, dt) {
     this.root.visible=near; if (!near) return; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);

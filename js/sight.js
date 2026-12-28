@@ -8,4 +8,4 @@ export const reach=j => ISLAND.sees*(j+1)/RINGS-(j===RINGS-1?.001:0), side=i => 
 // A mob whose eyes count at all: not a dead one, and not the boss at the end, who waits for whoever comes to him.
 export const watches=(sim, i) => i>0&&i<sim.land.MOBS.length&&sim.s.f[i].state!=='dead';
 // Which places along ray i this mob would see the player at, from the nearest to the furthest, as 0 or 1.
-export const along=(sim, m, i, low) => { const a=m.face+side(i), u=Math.sin(a), w=Math.cos(a); return Array.from({ length:RINGS },(_,j) => sim.spots(m,{ x:m.x+u*reach(j), z:m.z+w*reach(j), low })?1:0); };
+export const along=(sim, m, i, low) => { const a=m.face+side(i), u=Math.sin(a), w=Math.cos(a); return Array.from({ length:RINGS },(_,j) => sim.spots(m,{ x:m.x+u*reach(j), z:m.z+w*reach(j), low, up:m.up||0 })?1:0); };

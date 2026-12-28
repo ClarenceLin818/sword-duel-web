@@ -30,3 +30,6 @@ test('session: a player is only given up after real silence, not while they firs
   let now=0; const S=new Session(new Sim(),0,2,NEUTRAL,() => {},() => now,2,1), hear=() => S.receive({ t:'i', n:1, q:[], a:[0,0] },1), pass=(ms, step=16) => { for (let t=0;t<ms;t+=step) { now+=step; S.update(0,() => 0); } };
   pass(20000); assert.ok(!S.lost(1)); pass(6000); assert.ok(S.lost(1));
   hear(); assert.ok(!S.lost(1)); pass(8000); assert.ok(!S.lost(1)); now+=8000; S.update(0,() => 0); assert.ok(!S.lost(1)); pass(1500); assert.ok(S.lost(1)); });
+test('session: with several players, one who stands still in the first twenty seconds gets more time than later', () => {
+  let now=0; const S=new Session(new Sim(),0,2,NEUTRAL,() => {},() => now,3,1), hear=() => S.receive({ t:'i', n:1, q:[], a:[0,0,0] },1);
+  hear(); now=14000; assert.ok(!S.lost(1)); now=15500; assert.ok(S.lost(1)); S.sim.s.tick=1300; hear(); now+=5500; assert.ok(!S.lost(1)); now+=1000; assert.ok(S.lost(1)); });

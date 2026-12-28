@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js';
+import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const recovers=.5; // posture goes down by less than this in one tick anyway
 const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','falls','upHealth','upDamage','most','force','w'];
@@ -9,7 +9,7 @@ const game=(Sim, god=true, opts={}) => { const g=new Sim({ seed:4, god, ...opts 
 // In the middle of the way, hurt, with one mob beaten, the next one after the player, and things they have found.
 const onTheWay=Sim => { const g=game(Sim), m=g.s.f[3]; Object.assign(g.s.f[2],{ state:'dead', health:0, t:9 }); Object.assign(g.p,{ x:m.x+1.5, z:m.z, lx:m.x+1.5, lz:m.z, health:40, posture:30, pots:1, souls:777, gun:Sim===IslandSim, upHealth:1, most:125 }); m.health-=5; g.wake(2); g.tick([still]); return g; };
 
-for (const Sim of [IslandSim,CanyonSim]) {
+for (const Sim of [IslandSim,CanyonSim,KingdomSim]) {
   test(`respawn, ${Sim.name}: back at the start with everything, and everyone beaten stays beaten`, () => {
     const g=onTheWay(Sim), was=Object.fromEntries(KEEPS.map(k => [k,g.p[k]])); const low=g.p.posture; assert.ok(low>25&&away(g)>5); assert.ok(g.chased); g.events.length=0; g.tick([asks]);
     assert.ok(away(g)<.1); for (const k of KEEPS) assert.equal(g.p[k],was[k],k); assert.ok(Math.abs(g.p.posture-low)<recovers); assert.equal(g.s.falls,0); assert.equal(g.s.f[2].state,'dead'); assert.equal(g.s.phase,'fight'); assert.ok(g.events.some(e => e.kind==='round'));

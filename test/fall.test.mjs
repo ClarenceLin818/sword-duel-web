@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js';
+import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 import { SPOTS, place } from '../js/jump-spots.js';
 const alone=(Sim, opts={}, keep=[]) => { const g=new Sim({ seed:4, ...opts }); g.begin([0]); for (let i=1;i<g.s.f.length-1;i++) if (!keep.includes(i)) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9 }); return g; };
@@ -66,8 +66,8 @@ test('fall: momentum in every mode: a standing jump goes the way that is held, t
   const run=back => { const d=duel(); go(d,30,() => ({ forward:1 })); return go(d,30,i => ({ jump:i<3, forward:i>6?back:1 })); }; const on=run(1), off=run(-1); assert.ok(Math.abs(on.vx-5)<1e-6); assert.ok(off.vx<on.vx-1&&off.vx>on.vx-AIR.steer*.5,`steered to ${off.vx}`);
   const after=hold => { const d=duel(); go(d,30,() => ({ forward:1 })); return go(d,45,i => ({ jump:i<3, forward:i<30||hold?1:0 })).vx; }; assert.ok(after(true)>3.4,`${after(true)}`); assert.ok(after(false)<2.1,`${after(false)}`); });
 test('jump testing: a sprint jump works at every place, nobody else is about, and the enemy is where he should be', () => {
-  for (const S of SPOTS) { const g=new [IslandSim,CanyonSim][S.land]({ seed:4, god:true }); g.begin([0]); place(g,S); const p=g.p, [x,z,yaw]=S.from, u=Math.sin(yaw), w=Math.cos(yaw), y=(a,b) => g.land.ground(a,b); assert.ok(g.open(x,z)>0,S.name);
+  for (const S of SPOTS) { const g=new [IslandSim,CanyonSim,KingdomSim][S.land]({ seed:4, god:true }); g.begin([0]); place(g,S); const p=g.p, [x,z,yaw]=S.from, u=Math.sin(yaw), w=Math.cos(yaw), y=(a,b) => g.land.stand?g.land.stand(p,a,b):g.land.ground(a,b); assert.ok(g.open(x,z,p)>0,S.name);
     assert.equal(g.s.f.filter((m,i) => i&&i<g.s.f.length-1&&m.state!=='dead').length,S.mob?1:0); if (S.mob?.chases) assert.equal(g.s.f[S.mob.who].mood,'after');
-    let from=null, to=null, press=-1, sank=false, low=0; for (let i=0;i<400&&!to&&!sank;i++) { if (press<0&&i>15&&(S.name==='The beach'&&i>40||y(p.x,p.z)-y(p.x+u*1.6,p.z+w*1.6)>1.2)) press=i; g.tick([pack({ loose:true, yaw, forward:1, sprint:i>2, jump:press>=0&&i<press+3, attack:!!S.mob&&!S.mob.chases&&from&&p.air>.3&&p.air<.36 })]); if (p.aloft&&!from) { from=[p.x,p.z]; low=y(p.x,p.z); } sank=p.sunk>=0; if (from&&!p.aloft) to=[p.x,p.z]; }
+    let from=null, to=null, press=-1, sank=false, low=0; for (let i=0;i<400&&!to&&!sank;i++) { if (press<0&&i>15&&(S.name==='The beach'&&i>40||y(p.x,p.z)-y(p.x+u*1.6,p.z+w*1.6)>1.2||S.up&&y(p.x+u,p.z+w)-y(p.x,p.z)>.5)) press=i; g.tick([pack({ loose:true, yaw, forward:1, sprint:i>2, jump:press>=0&&i<press+3, attack:!!S.mob&&!S.mob.chases&&from&&p.air>.3&&p.air<.36 })]); if (p.aloft&&!from) { from=[p.x,p.z]; low=y(p.x,p.z); } sank=p.sunk>=0; if (from&&!p.aloft) to=[p.x,p.z]; }
     assert.ok(from,`${S.name}: no jump`); if (S===SPOTS[0]) { assert.ok(sank); continue; } assert.ok(to,`${S.name}: no landing`); const far=Math.hypot(to[0]-from[0],to[1]-from[1]); assert.ok(S.name==='The beach'?far>4:far>5.5&&low-y(...to)>1.5,`${S.name}: ${far} m, ${low-y(...to)} m down`);
     if (S.mob&&!S.mob.chases) { for (let i=0;i<8;i++) g.tick([pack({ loose:true, yaw })]); assert.equal(g.s.f[S.mob.who].state,'dead'); } } });
