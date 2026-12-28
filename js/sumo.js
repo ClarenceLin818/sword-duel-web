@@ -74,16 +74,16 @@ export class SumoSim extends BossSim {
   during(f, m) {
     const p=this.s.f[0];
     if (f.move==='tackle') { if (f.t>=m.run) this.runs(f,p); return; }
-    if (f.move==='skid') { f.gait=Math.max(0,f.gait-CHARGE.brake*STEP); this.goes(f); return; }
+    if (f.move==='skid') { f.gait=Math.max(0,f.gait-CHARGE.brake*STEP); this.trots(f); return; }
     // Whoever he holds goes where his arms go, and falls when he opens them. Someone he has crushed to death falls just the same.
     if (f.move!=='hold'||p.state!=='held') return; if (f.t>=HOLD.release-1e-6) return this.drop(p,.45);
     const [ahead]=carried(f.t,f.from); p.x=f.x+Math.sin(f.face)*ahead; p.z=f.z+Math.cos(f.face)*ahead; p.vx=p.vz=0; if (!p.loose) p.face=this.toward(p,f); this.keep(p,0); }
   // One step of the run. False: there is something in the way.
-  goes(f) { const x=f.x+Math.sin(f.face)*f.gait*STEP, z=f.z+Math.cos(f.face)*f.gait*STEP; if (!this.path(f,x,z)) { f.gait=0; return false; } f.x=x; f.z=z; f.ran+=f.gait*STEP; return true; }
+  trots(f) { const x=f.x+Math.sin(f.face)*f.gait*STEP, z=f.z+Math.cos(f.face)*f.gait*STEP; if (!this.path(f,x,z)) { f.gait=0; return false; } f.x=x; f.z=z; f.ran+=f.gait*STEP; return true; }
   runs(f, foe) {
     const C=CHARGE, to=this.toward(f,foe), d=this.span(), ahead=d*Math.cos(to-f.face), up=this.s.phase==='fight'&&foe.state!=='dead';
     if (up&&f.past<0&&ahead>C.blind) this.turn(f,to,C.steer*STEP); f.gait=Math.min(C.speed,f.gait+C.gain*STEP); if (f.past<0&&(ahead<0||!up||f.hitN>=0)) f.past=f.hitN>=0?C.past:0; else if (f.past>=0) f.past+=f.gait*STEP;
-    const free=this.goes(f); if (!free||f.past>=C.past||f.ran>=C.most) { const v=f.gait; this.begins(f,foe,'skid'); f.gait=v; f.moves=''; } }
+    const free=this.trots(f); if (!free||f.past>=C.past||f.ran>=C.most) { const v=f.gait; this.begins(f,foe,'skid'); f.gait=v; f.moves=''; } }
   drop(p, slide) { p.block=false; if (p.health<=0) this.set(p,'dead'); else { this.set(p,'hit',{ hitFor:FLOORED, hitGuard:FLOORED-.1, from:'floored', queued:-9 }); p.slide=slide; } this.emit('drop',0,{ move:'hold' }); }
   apart() { const [p,f]=this.s.f; if (p.state!=='held'&&!charging(f)) return super.apart(); this.keep(p,0); this.keep(f,this.edge); } // he runs right through people
   giant(f, foe, idle) {
