@@ -1,6 +1,7 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
 import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
+import { drill } from './drills.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 
 export const BOSS = {
@@ -43,7 +44,7 @@ export const STRINGS=[
 // steady: moves that never run faster. numbers: what else his state holds, checked online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; for (const m of k.unparryable) if (!UNPARRYABLE.includes(m)) UNPARRYABLE.push(m);
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,{ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]] }]; })) }; return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', leap:'leap', unparryable:BOSS_UNPARRYABLE });
+export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', leap:'leap', unparryable:BOSS_UNPARRYABLE });
 
 // Where his weapons are during every hit, worked out once: for each half tick, [fist, head] per weapon, before he is moved and turned.
 const path=(kit, k) => kit.paths[k]??=(m => m.hits.map(h => { const rows=[]; for (let t=h.at;t<=h.end+STEP;t+=STEP) { const s=kit.sticks(kit.pose(m,t)); rows.push((h.by==='both'?['r','l']:[h.by]).map(x => s[x])); } return rows; }))(kit.M[k]);
@@ -57,10 +58,12 @@ export class BossSim extends Sim {
   // opts.seed: any whole number. The same seed and buttons give the same fight. opts.players: how many, up to 4.
   // opts.pair is short for two, and is on whenever there is more than one.
   // opts.god: God mode, for a player who fights him alone. No blow costs them health or posture, moves them or stops what they are doing, and their own do double damage. It can change at any time.
+  // opts.only: the attack he repeats, by its id in drills.js, or '' for all of them. For a player who fights him alone, and it can change at any time too.
   constructor(opts={}) { const players=opts.players||(opts.pair?2:1); super({ practice:true, seed:1, ...opts, players, pair:players>1, boss:true }); }
   // Player 0 is the host. A null in place of someone's buttons takes them out of the fight for good.
   tick(a, b) { const all=Array.isArray(a)?[...a]:[a,b]; while (all.length<2) all.push(NEUTRAL); if (this.god&&this.s.phase==='fight') this.helped=true; super.tick(all.map((x,k) => { if (x===null) this.quit(seat(k)); return x??NEUTRAL; })); }
   get god() { return !!this.opts.god&&!this.opts.pair; }
+  get only() { return this.opts.pair?null:drill(this.kit,this.opts.only); }
   begin(weapons) { this.helped=false; super.begin([weapons[0],0],this.spec.map); this.place(weapons); }
   round(input) { const gone=this.s.f.map(f => !!f.gone); super.round([input[0],{ ...input[1], weapon:0 }]); this.place(input.map(i => i.weapon)); gone.forEach((g,i) => { if (g) this.quit(i); }); }
   place(weapons) {
@@ -189,6 +192,11 @@ export class BossSim extends Sim {
     if (side>.6) return; // keeps turning
     const can=this.kit.strings.filter(o => d>=o.near&&d<=o.far&&(!o.wait||s.now>=f[o.wait])), both=o => o.id===this.kit.spin&&this.team.filter(p => p.state!=='dead'&&Math.hypot(p.x-f.x,p.z-f.z)<=o.far).length>1?this.spec.pair.spin:1, w=o => (hot?o.hot:o.w)*(o.id===f.last?.25:1)*both(o), sum=can.reduce((a,o) => a+w(o),0); if (!sum) return;
     let r=this.random(f)*sum; const o=can.find(q => (r-=w(q))<0)||can[0]; this.string(f,foe,o.id); }
+  // The one attack the player has chosen. He starts it as soon as he has rested, is near enough and looks at them. For the blow at someone behind him he turns his back on them first.
+  busy() { return false; } // whether he can't attack yet
+  repeats(f, foe, o) {
+    if (this.busy(f)||this.span()>o.far) return; const off=wrap(this.toward(f,foe)-f.face); if (o.back?Math.abs(off)<2.7:Math.abs(off)>.6) return;
+    f.last=o.id; f.moves=o.moves.slice(1).join(); this.begins(f,foe,o.back&&off>=0?'behindL':o.moves[0]); }
   string(f, foe, id) { const o=this.kit.strings.find(q => q.id===id); f.last=id; if (id===this.kit.spin) f.spinAt=this.s.now+this.spec.spinWait*(f.hot?.7:1); if (id===this.kit.leap) f.leapAt=this.s.now+this.spec.leapWait; f.moves=o.moves.slice(1).join(); this.begins(f,foe,o.moves[0]); }
   rests(f, extra=0) { const [a,b]=this.spec.pause[+f.hot]; this.set(f,'free',{ wait:a+(b-a)*this.random(f)+extra, moves:'' }); if (this.opts.pair) this.pick(f); }
   giant(f, foe, idle) {
@@ -210,10 +218,12 @@ export class BossSim extends Sim {
     else if (f.state==='hit') { const go=f.backed&&this.kit.clips.pierced?.go; if (go) this.push(f,f.face,along(go,f.t)-along(go,f.t-STEP)); // struck from behind he is thrown forwards
       if (f.t>=this.spec.struck) this.rests(f,-.4); }
     else if (f.state==='ignite') { if (f.t>=this.spec.ignite) this.rests(f,-.6); }
-    if (f.state==='free') { f.wait-=STEP; this.turn(f,to,this.spec.turn*STEP); const d=this.span();
-      if (!f.hot&&f.health<=f.most*this.spec.hot) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }
-      else if (f.wait<=0&&foe.state!=='dead'&&!this.special(f,foe)) this.decide(f,foe);
-      if (f.state==='free') speed=d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0; }
+    if (f.state==='free') { const d=this.span(), only=this.only, back=only?.back&&d<=only.far; f.wait-=STEP; this.turn(f,back?to+Math.PI:to,this.spec.turn*STEP);
+      if (only?.cold) f.hot=false; // an attack of the first phase takes him back to it, one of the second starts that at once
+      if (!f.hot&&(only?.hot||!only?.cold&&f.health<=f.most*this.spec.hot)) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }
+      else if (f.wait<=0&&foe.state!=='dead') { if (only) this.repeats(f,foe,only); else if (!this.special(f,foe)) this.decide(f,foe); }
+      if (f.state==='free') speed=d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0;
+      if (f.state==='free'&&only) speed=back?0:d>only.far-.3?Math.max(speed,this.spec.walk):speed; } // near enough for that attack
     const vx=Math.sin(f.face)*speed, vz=Math.cos(f.face)*speed, dx=vx-f.vx, dz=vz-f.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,this.spec.accel*STEP/n):0; f.vx+=dx*k; f.vz+=dz*k; if (f.state==='free') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; }
     if (f.state!=='stagger'&&f.posture>0&&s.now-f.calmAt>RULES.recoverDelay) f.posture=Math.max(0,f.posture-(f.health<f.most*RULES.hurtBelow/100?RULES.recoverHurt:RULES.recover)*STEP);
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,to+Math.PI,q); } }

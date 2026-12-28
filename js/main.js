@@ -3,6 +3,7 @@ import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
+import { drill } from './drills.js';
 import { BrawlSim } from './brawl.js';
 import { KINGDOM } from './kingdom.js';
 import { ISLAND } from './island.js';
@@ -50,6 +51,9 @@ async function start() {
     vow(n) { G.answered=performance.now(); G.orders.push(n===1?KINGDOM.vow.take:KINGDOM.vow.kneel); ui.close(); }, // the answer to the question on the throne, through the buttons as well
     buy(k) { G.orders.push(k+2); }, // a level from the menu: a button for one tick, then none for one tick, so that the same one can follow. See IslandSim.shop
     get god() { return (G.boss&&!G.pair||G.island&&!G.crew)&&!G.tutor&&G.mode==='ai'&&S.god==='On'; }, // God mode: only in a boss fight or on Scout Island, started alone
+    // The one attack each boss repeats, by his name in bosses.js, as its id in drills.js. Not saved: a new visit starts with all attacks.
+    drills:{}, get only() { return G.boss&&!G.pair&&!G.tutor&&G.mode==='ai'&&G.drills[BOSSES[G.who].name]||''; },
+    repeats() { const b=BOSSES[G.who], o=drill(b.kit,G.only); return o?`${b.name} repeats: ${o.name}.`:''; },
     get rival() { return mobCalled(S.rival); }, get stale() { return G.mode==='ai'&&!G.boss&&!G.island&&!G.tutor&&G.mob!==G.rival; }, // stale: another opponent has been chosen since the fight began
     get giant() { return !!G.sim?.s.f[1]?.giant; }, // the opponent is a giant with a set of moves of his own: a boss, or a big one in practice
     get foe() { return G.boss?1:G.sim.facing(G.me); }, get chosen() { return Math.max(0,BOSSES.findIndex(b => b.name===S.boss)); }, hostWho:0, get hostBoss() { return G.hostKind==='boss'; }, get invited() { return kindOf(room); },
@@ -80,7 +84,7 @@ async function start() {
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
-      if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
+      if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) { G.sim.opts.god=G.god; G.sim.opts.only=G.only; } if (G.mode==='title') G.stand(); },
     stand() { G.trial=null; G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
     fresh(opts,weapons,map) { G.trial=null; G.sim=new (G.island?G.land.Sim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
     // The camera's direction as the rules need it, see trued.
@@ -97,7 +101,7 @@ async function start() {
       if (G.tutor) { if (G.tutor.done) G.tutor=new Tutorial(); G.teach(); ui.close(); return; }
       G.pair=false; G.me=0;
       if (G.island) { G.fresh({ seed:Math.floor(Math.random()*1e9), level:S.diff.toLowerCase(), god:S.god==='On' },[wid()],G.land.map); bot=null; G.held=G.regain=false; G.log=null; ui.close(); if (text) ui.toast(text); return; }
-      if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed, god:G.god },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); if (text) ui.toast(text); return; }
+      if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed, god:G.god, only:G.only },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); text=[text,G.repeats()].filter(Boolean).join(' '); if (text) ui.toast(text); return; }
       G.mob=G.rival; const seed=G.mob.bot?undefined:Math.floor(Math.random()*1e9); G.fresh({ practice:true, endless:S.endless==='On', mob:G.mob.id, ...(seed!=null&&{ seed }) },[wid(),botId()],S.map); bot=G.mob.bot?new Bot(tuned()):null; G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map,seed); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
     leave() { G.cancel(true); G.tutor=null; G.boss=G.brawl=G.island=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },

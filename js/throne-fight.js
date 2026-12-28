@@ -2,6 +2,7 @@
 // The rules are a free-for-all's, see brawl.js. Everyone has their player number here, while in the level they have the one of their place in its list, so who is up against whom is put into the one before each step and back into the other after it.
 import { Sim, RULES } from './sim.js';
 import { BrawlSim } from './brawl.js';
+import { ISLAND } from './island.js';
 import { harder } from './levels.js';
 import { RING, place } from './throne.js';
 
@@ -17,13 +18,20 @@ export class ThroneFight extends BrawlSim {
   constructor(road) { super({ sides:road.seats.map((_,k) => k) }); this.road=road; this.on=[]; Object.assign(this,inside,levelled(road)); }
   get everyone() { return this.on??[]; } // the numbers of those who fight, also of those who have fallen
   finish() {} // the level decides what happens then
+  guarding(f) { return !this.blasting&&super.guarding(f); } // nobody blocks a shotgun
+  poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); }
+  // Secondary weapons count too, but no healing pots. The shotgun is the level's own (trigger and shotgun in island.js); here is what happens to somebody it hits. a, b: their places in the level's list.
+  shot(a, b) {
+    const r=this.road, i=r.playerAt(a), j=r.playerAt(b), q=r.s.f[b]; this.events=[]; this.blasting=true; try { this.duel(i,j,() => this.resolve(0,'shotgun')); } finally { this.blasting=false; } if (q.state!=='dead') q.slide=ISLAND.gun.throws; q.hitBy=a; this.tells(); }
+  tells() { const r=this.road; for (const e of this.events) r.events.push({ ...e, by:r.seat(e.by), vs:r.seat(e.vs??e.by), tick:r.s.tick }); }
   // One step for these players. idle: they stand ready, and it hasn't begun.
-  run(input, on, idle) {
-    const r=this.road, s=r.s, F=r.seats.map(i => s.f[i]), other=k => on.find(j => j!==k&&F[j].state!=='dead')??on.find(j => j!==k)??k; this.on=on;
+  run(all, on, idle) {
+    const input=[...all], r=this.road, s=r.s, F=r.seats.map(i => s.f[i]), other=k => on.find(j => j!==k&&F[j].state!=='dead')??on.find(j => j!==k)??k; this.on=on;
+    if (!idle) for (const k of on) { const f=F[k]; f.held_=f.pause>0; if (f.state!=='dead') input[k]=r.as(r.seat(k),() => r.trigger(input[k])); }
     for (const k of on) for (const w of WHO) { const j=r.playerAt(F[k][w]); F[k][w]=j>=0&&on.includes(j)&&j!==k?j:w==='foe'||w==='mark'?other(k):-1; }
     this.s={ ...s, f:F, freeze:0, phase:idle?'count':'fight' }; this.events=[]; this.step(input.map(i => i.loose?i:{ ...i, foe:r.playerAt(i.foe) })); s.now=this.s.now;
     for (const k of on) for (const w of WHO) if (F[k][w]>=0) F[k][w]=r.seat(F[k][w]);
-    for (const e of this.events) r.events.push({ ...e, by:r.seat(e.by), vs:r.seat(e.vs??e.by), tick:s.tick }); }
+    this.tells(); if (!idle) for (const k of on) if (F[k].state!=='dead') r.as(r.seat(k),() => r.shotgun(input[k])); }
 }
 // Any two of them as in a duel, for what the screen asks: would this attack reach, who is on their knees, and so on.
 export class ThronePair extends Sim {

@@ -534,13 +534,16 @@ class Trail extends Sim {
     const s=this.s, p=this.p, N=ISLAND.gun; if (p.trig<0||p.state!=='free') return;
     if (p.trig<N.free) { if (!p.fired) p.point=this.points(i); const most=N.turn*STEP; p.turned+=Math.max(-most,Math.min(most,wrap(p.point-p.turned))); p.face=p.turned; } // point: where it points. turned: how far the player has come round to that
     if (p.fired||p.trig<N.at-1e-6) return; p.face=p.turned=p.point; p.fired=true; p.ready=s.now+N.load; p.vx-=Math.sin(p.face)*N.kick; p.vz-=Math.cos(p.face)*N.kick;
-    const all=MOBS.map((_,k) => k).filter(k => this.inCone(k)); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) { const m=s.f[k+1]; this.J[k].resolve(0,'shotgun'); if (!m.giant) m.slide=N.throws; } } finally { this.blasting=false; } }
+    const all=this.coned(); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) this.pellets(k); } finally { this.blasting=false; } }
+  // Whom a shot in this direction hits, and what it does to them.
+  coned(face) { return MOBS.map((_,k) => k).filter(k => this.inCone(k,face)); }
+  pellets(k) { const m=this.s.f[k+1]; this.J[k].resolve(0,'shotgun'); if (!m.giant) m.slide=ISLAND.gun.throws; }
   // Is mob k in front of the barrels, near enough, with nothing but air in between?
   inCone(k, face=this.p.face) {
     const p=this.p, m=this.s.f[k+1], N=ISLAND.gun, d=far(p,m), w=kindOf(k).wide||RULES.radius; if (m.state==='dead'||d-w>N.far) return false;
     return Math.abs(wrap(this.toward(p,m)-face))<=N.arc+Math.asin(Math.min(1,w/Math.max(d,.01)))&&Math.abs(stand(m)-stand(p))<=1+.5*d&&reaches(p,1.2,m,this.shut); }
   // Is the shotgun ready, and would a shot hit anyone now, with the camera looking this way, or locked on? Then the reticle's dot is red, asked for by Clarence.
-  covers(yaw, locked) { const p=this.p; if (!p.gun||this.loads(p)>1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false; const face=this.points({ loose:!locked, yaw }); return MOBS.some((_,k) => this.inCone(k,face)); }
+  covers(yaw, locked) { const p=this.p; if (!p.gun||this.loads(p)>1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false; const face=this.points({ loose:!locked, yaw }); return this.coned(face).length>0; }
   poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); } // no attack comes out before the arm is free again
   // The chest opens at the press of a button, and a second press picks up what is in it, both asked for by Clarence. Then the shotgun is theirs for good. There is one in it for everybody.
   get atChest() { const [x,z]=at(...land.CHEST.at); return Math.hypot(this.p.x-x,this.p.z-z); }

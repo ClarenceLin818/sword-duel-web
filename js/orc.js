@@ -18,7 +18,7 @@ const STRINGS=[
   { id:'charge', moves:['charge'], near:3.0, far:7.0, w:3, hot:3 }, { id:'rush', moves:['rush'], near:4.5, far:10, w:3, hot:4 },
   { id:'whirl', moves:['whirl'], near:0, far:6.0, w:1.5, hot:2.5, wait:'spinAt' }, { id:'stomp', moves:['stomp'], near:0, far:9, w:3, hot:4, wait:'leapAt' } ];
 
-export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, thick:ORC.blade, arms:'greataxe', strings:STRINGS, spin:'whirl', leap:'stomp', unparryable:BOSS_UNPARRYABLE, patient:true,
+export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ hurl:15, skim:15, behind:4.4 } }, thick:ORC.blade, arms:'greataxe', strings:STRINGS, spin:'whirl', leap:'stomp', unparryable:BOSS_UNPARRYABLE, patient:true,
   numbers:['axeT','axeX','axeZ','axeA','axeOut','axeRate','axeAt','axeFlat'], check:b => [0,1].includes(b.axeFlat)&&(b.axeT===-1||b.axeT>=0&&b.axeT<9&&b.axeOut>0&&b.axeOut<40&&b.axeRate>0), sounds:{ stomp:[['roar',.80],['crack',M.stomp.hits[0].at]], ignite:'roar' } });
 
 // Where the haft and the cutting edge are at every half tick of every hit, worked out once.
@@ -54,8 +54,9 @@ export class OrcSim extends BossSim {
   axeAt(f, t, w=this.course(f)) {
     if (t<w.out) { const s=Math.sin(f.axeA), c=Math.cos(f.axeA); return { x:f.axeX+s*THROWN.out*t, z:f.axeZ+c*THROWN.out*t, dx:s, dz:c, leg:0 }; }
     const u=Math.min(1,(t-w.out)/w.back), v=1-u, dx=v*(w.mx-w.x)+u*(w.hx-w.mx), dz=v*(w.mz-w.z)+u*(w.hz-w.mz), n=Math.hypot(dx,dz)||1; return { x:v*v*w.x+2*u*v*w.mx+u*u*w.hx, z:v*v*w.z+2*u*v*w.mz+u*u*w.hz, dx:dx/n, dz:dz/n, leg:1 }; }
+  busy(f) { return f.axeT>=0; }
   special(f, foe) {
-    if (f.axeT>=0) return true; const d=this.span(), a=this.toward(f,foe), off=a-f.face; if (this.s.now<f.axeAt||d<THROWN.near||d>THROWN.far||Math.cos(off)<.83||this.reach(f.x,f.z,a)<THROWN.room||this.random(f)>=THROWN.odds[+f.hot]) return false;
+    if (this.busy(f)) return true; const d=this.span(), a=this.toward(f,foe), off=a-f.face; if (this.s.now<f.axeAt||d<THROWN.near||d>THROWN.far||Math.cos(off)<.83||this.reach(f.x,f.z,a)<THROWN.room||this.random(f)>=THROWN.odds[+f.hot]) return false;
     f.axeAt=this.s.now+THROWN.apart; f.moves=''; f.last='hurl'; this.begins(f,foe,this.random(f)<THROWN.flat.often?'skim':'hurl'); return true; }
   begins(f, foe, k) { super.begins(f,foe,k); if (throwing(f)) f.far=-THROWN.hop; }
   // The axe leaves his hands.

@@ -27,7 +27,7 @@ const STRINGS=[
 
 // When he calls spear number i.
 export const called=(f,i) => SPEARS.calls[0]+i*f.every;
-export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', leap:'quake', unparryable:PALADIN_UNPARRYABLE, blows:BLOWS, patient:true, steady:['light','spears'],
+export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', leap:'quake', unparryable:PALADIN_UNPARRYABLE, blows:BLOWS, patient:true, steady:['light','spears'],
   numbers:['lights','lightAt','dented','spearsAt','spears','every'], check:b => Array.isArray(b.marks)&&b.marks.length<=75&&b.spears<=25&&b.marks.length%3===0&&b.marks.every(Number.isFinite), sounds:{ light:[['gather',1.35],['light',LIGHT.at-.02]], ignite:'gather' } });
 
 const turnTo=(f,foe) => { const a=Math.atan2(foe.x-f.x,foe.z-f.z)-f.face; return Math.atan2(Math.sin(a),Math.cos(a)); };
@@ -39,7 +39,7 @@ export class PaladinSim extends BossSim {
   spoilt(f, was, damage, broke) { if (was!=='attack'||f.move!=='light'||f.t<LIGHT.raise||f.t>=LIGHT.at) return false; f.dented+=damage; return broke||f.dented>=LIGHT.breaks[this.team.filter(p => !p.gone).length-1]; }
   standing() { return this.team.filter(p => p.state!=='dead'); }
   begins(f, foe, k) {
-    if (f.marks.length) f.marks=[]; if (k==='spears') { const [one,more]=SPEARS.count[+f.hot], [a,...z]=SPEARS.calls; f.spears=one+more*Math.max(0,this.standing().length-1); f.every=(z[+f.hot]-a)/(f.spears-1); }
+    if (k==='light') f.dented=0; if (f.marks.length) f.marks=[]; if (k==='spears') { const [one,more]=SPEARS.count[+f.hot], [a,...z]=SPEARS.calls; f.spears=one+more*Math.max(0,this.standing().length-1); f.every=(z[+f.hot]-a)/(f.spears-1); }
     super.begins(f,foe,k); }
   during(f, m, quick) {
     if (f.move==='spears') { const now=t => f.t>=t-1e-6&&f.t-STEP*quick<t-1e-6;
@@ -58,5 +58,5 @@ export class PaladinSim extends BossSim {
   rains(f, foe) { const s=this.s; if (s.now<f.spearsAt||Math.abs(turnTo(f,foe))>1) return false; if (this.random(f)>=SPEARS.often[this.span()>SPEARS.far?0:1]) { f.spearsAt=s.now+SPEARS.again; return false; }
     f.spearsAt=s.now+SPEARS.apart[+f.hot]; f.lightAt=Math.max(f.lightAt,s.now+M.spears.total+SPEARS.alone); f.moves=''; f.last='spears'; this.begins(f,foe,'spears'); return true; }
   shines(f, foe) { if (f.lights>=LIGHT.below.length||f.health>=f.most*LIGHT.below[f.lights]||this.s.now<f.lightAt) return false;
-    f.lights++; f.lightAt=this.s.now+LIGHT.apart; f.spearsAt=Math.max(f.spearsAt,this.s.now+M.light.total+SPEARS.alone); f.dented=0; f.moves=''; f.last='light'; this.begins(f,foe,'light'); return true; }
+    f.lights++; f.lightAt=this.s.now+LIGHT.apart; f.spearsAt=Math.max(f.spearsAt,this.s.now+M.light.total+SPEARS.alone); f.moves=''; f.last='light'; this.begins(f,foe,'light'); return true; }
 }

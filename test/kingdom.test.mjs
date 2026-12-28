@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, copyState, soar } from '../js/sim.js';
+import { ARMS, loadWeapons, pack, copyState, soar } from '../js/sim.js';
 import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { LEVELS } from '../js/levels.js';
 import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
 import { THRONE, place, shotAt, finaleAt } from '../js/throne.js';
@@ -94,6 +94,13 @@ test('kingdom: only one who wants it gets the throne without a fight, and it goe
 test('kingdom: the fight for the throne can be copied and played again to the same end, and if both fall together they fight again', () => {
   const g=ask([1,1]); vote(g,[1,1]); run(g,200); const was=copyState(g.s), press=(i,k) => pack({ loose:false, foe:g.seats[k===1?2:1], forward:1, attack:i%35<3, block:i%80>60 }); run(g,400,press); const end=JSON.stringify(g.s); g.s=was; run(g,400,press); assert.equal(JSON.stringify(g.s),end);
   for (const i of g.seats.slice(1)) Object.assign(g.s.f[i],{ state:'dead', health:0, t:0 }); g.s.act=2; g.s.phase='fight'; run(g,KINGDOM.vow.fallen*60+5); assert.equal(g.s.act,2); assert.ok(g.s.f[g.seats[1]].health>0); });
+test('kingdom: the shotgun counts in the fight for the throne, for whoever has it, healing pots do not, and a dodge gets out of its way', () => {
+  const stand=(gun, health=100) => { const g=ask([1,1]), [a,b]=g.seats.slice(1), F=g.s.f; F[a].gun=gun; vote(g,[1,1]); run(g,KINGDOM.vow.ready*60+5); const [x]=place(16); Object.assign(F[a],{ x, z:0, face:Math.PI/2 }); Object.assign(F[b],{ x:x+2.5, z:0, health }); g.events.length=0; return [g,F[a],F[b],b]; }, press=(g, b, map=1) => run(g,60,(i,k) => pack({ loose:false, foe:b, map:k===1&&i<3?map:0 }));
+  { const [g,p,q,b]=stand(true), full=q.health; q.block=true; press(g,b); assert.equal(kinds(g,'blast').length,1); assert.equal(kinds(g,'hit').length,1); assert.equal(kinds(g,'hit')[0].vs===b||kinds(g,'hit')[0].by===b,true); assert.ok(q.health<full); assert.ok(p.ready>g.s.now); valid(g); press(g,b); assert.equal(kinds(g,'blast').length,1,'it has to load first'); }
+  { const [g,,q,b]=stand(false); press(g,b); assert.equal(kinds(g,'blast').length,0); assert.equal(q.health,100); }
+  { const [g,,q,b]=stand(true,5); press(g,b); assert.equal(q.state,'dead'); until(g,3); valid(g); }
+  { const [g,p,,b]=stand(true); p.health=40; run(g,150,(i,k) => pack({ loose:false, foe:b, rematch:k===1&&i<3 })); assert.equal(p.health,40); assert.equal(p.pots,3); }
+  { const [g,p,q]=stand(true), M=ARMS[p.w].M.shotgun; assert.ok(M); g.be(g.seats[1]); assert.equal(g.coned(Math.PI/2).length,1); Object.assign(q,{ state:'roll', t:.2 }); assert.equal(g.coned(Math.PI/2).length,0); } });
 test('kingdom: what the camera sees while the throne is taken has nothing in front of it', () => {
   for (const again of [false,true]) for (let t=0;t<=THRONE.total;t+=.1) { const S=shotAt(t,again), [x,z]=place(S.at[0],S.at[1]), [u,w]=place(S.look[0]+.35,S.look[1]), y=17.5; assert.ok(open(x,z,true,false,{ bridge:-1, doors:20 }),`camera in something at ${t}`); assert.ok(clear([x,y+S.at[2],z],[u,y+S.look[2],w],[]),`hidden at ${t}`); }
   for (let t=0;t<=THRONE.finale;t+=.1) { const S=finaleAt(t), [x,z]=place(S.at[0],S.at[1]); assert.ok(clear([x,17.5+S.at[2],z],[place(.3)[0],17.5+1.6,0],[]),`the king's face hidden at ${t}`); } });
