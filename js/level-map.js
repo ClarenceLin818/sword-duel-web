@@ -1,5 +1,6 @@
 // The map of Scout Island and of Orc Canyon, on its own page of the menu, and the minimap at the top left. Asked for by Clarence.
 // Both draw on a picture of the level from straight above, made by tools/level-maps.html, and show only the players and the places, never the enemies.
+import { INK as BARRIER, linesOf } from './barrier-lines.js';
 
 // The part of a level that its picture shows, in metres: its corner, how wide and how high. DOTS: how many pixels a metre has.
 export const PICTURES={ isle:{ x:-12, z:-22, w:305, h:122 }, canyon:{ x:-22, z:-60, w:314, h:108 } }, DOTS=10;
@@ -52,10 +53,15 @@ const SIGNS={
 const gates=(c, sim) => { const L=sim.land; if (!L.GATES||sim.through) return; for (const { at:[x,z], dir:[u,w] } of L.GATES) { c.beginPath(); c.moveTo(x-w*2.6,z+u*2.6); c.lineTo(x+w*2.6,z-u*2.6); c.strokeStyle=INK; c.lineWidth=1.7; c.stroke(); c.strokeStyle='#e9b44c'; c.lineWidth=.8; c.stroke(); } };
 const ground=(c, id, P, sim, i=picture(id)) => { if (i) c.drawImage(i,P.x,P.z,P.w,P.h); gates(c,sim); };
 
+// The invisible barriers, only in God mode, asked for by Clarence. In metres like the picture, and k: how many units of the map a metre has, so that the lines stay thin however large the map is.
+const paths={}; const barriers=(c, id, sim, k) => {
+  if (!sim.god) return; const P=paths[id]??=Object.fromEntries(Object.entries(linesOf(id,sim.land)).map(([kind,lines]) => { const p=new Path2D(); for (const l of lines) for (let i=0;i<l.length;i+=3) i?p.lineTo(l[i],l[i+2]):p.moveTo(l[i],l[i+2]); return [kind,p]; }));
+  for (const [ink,wide] of [[INK,5],[null,2.6]]) for (const kind of ['hill','edge']) { c.strokeStyle=ink||BARRIER[kind]; c.lineWidth=wide/k; c.stroke(P[kind]); } };
+
 // The big map. mates: the numbers of the friends, colour(i): the colour of fighter i.
 export function drawMap(cv, G, colour, look) {
   const b=begin(cv); if (!b) return; const { c, W, H }=b, sim=G.sim, land=sim.land, id=G.land.id, P=PICTURES[id], f=sim.s.f, me=whereIs(land,f[G.me]), { k, left, top }=laid(P,W,H,me,look), X=x => left+(x-P.x)*k, Y=z => top+(z-P.z)*k, seen=p => X(p.x)>0&&X(p.x)<W&&Y(p.z)>0&&Y(p.z)<H;
-  c.save(); c.translate(left-P.x*k,top-P.z*k); c.scale(k,k); ground(c,id,P,sim); c.restore();
+  c.save(); c.translate(left-P.x*k,top-P.z*k); c.scale(k,k); ground(c,id,P,sim); barriers(c,id,sim,k); c.restore();
   const taken=[], label=(t, x, y, size, fill) => { c.font=`700 ${size}px ${FONT}`; c.textAlign='center'; c.textBaseline='middle'; const w=c.measureText(t).width+8, h=size*1.15; x=Math.min(W-w/2,Math.max(w/2,x)); const hits=() => taken.find(q => Math.abs(q.x-x)<(q.w+w)/2&&Math.abs(q.y-y)<(q.h+h)/2); for (let n=0,q;n<8&&(q=hits());n++) y=q.y+(q.h+h)/2+1; taken.push({ x, y, w, h }); c.strokeStyle=INK; c.lineWidth=size*.32; c.strokeText(t,x,y); c.fillStyle=fill; c.fillText(t,x,y); };
   const spots=places(G.land,land); for (const p of spots) SIGNS[p.kind](c,X(p.x),Y(p.z),p.kind==='boss'?15:12);
   const mates=G.mates.map(i => ({ i, down:f[i].state==='dead', ...whereIs(land,f[i]) })); for (const p of [...mates,me]) taken.push({ x:X(p.x), y:Y(p.z), w:30, h:30 });

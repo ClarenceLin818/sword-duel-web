@@ -1,9 +1,9 @@
-// Draws what stops the player though nothing stands there, as walls of light. Only in God mode, asked for by Clarence. The lines come from barriers.js, and the edge of an arena from the rules.
+// Draws what stops the player though nothing stands there, as walls of light. Only in God mode, asked for by Clarence. The lines come from barrier-lines.js, and the edge of a boss fight's arena from the rules.
 import * as T from 'three';
 import { FLOORS } from './sim.js';
-import { BARRIERS } from './barriers.js';
+import { INK, ring, linesOf } from './barrier-lines.js';
 
-const TALL=2.4, LOW=.7, SHOWN=[26,38], INK={ edge:'#e14dff', hill:'#ff9d3c' }; // SHOWN: from how far they fade, and where they are gone, in metres. hill: too steep, but one can get over it at a slant
+const TALL=2.4, LOW=.7, SHOWN=[26,38]; // SHOWN: from how far they fade, and where they are gone, in metres
 const VERTEX=`attribute float up; varying float vUp; varying vec3 vAt; void main() { vUp=up; vAt=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 // Brightest at the foot, with a line there, and gone at the top. Between the camera and the player only the line is left, or everything would be seen through it.
 const FRAGMENT=`uniform vec3 ink, me; varying float vUp; varying vec3 vAt;
@@ -12,8 +12,6 @@ void main() {
   gl_FragColor=vec4(ink,(.48*(1.-vUp)*front+.45*(1.-smoothstep(.02,.05,vUp)))*near);
   #include <colorspace_fragment>
 }`;
-// The edge of an arena as a line: where the middle of a fighter comes to a stop.
-export const ring=(r, x=0, y=0, z=0) => Array.from({ length:73 },(_,i) => { const a=i*Math.PI/36; return [x+Math.sin(a)*r,y,z+Math.cos(a)*r]; }).flat();
 
 export class Barriers {
   constructor(scene) { this.scene=scene; this.made={}; this.me=new T.Vector3(); }
@@ -24,7 +22,7 @@ export class Barriers {
     const m=new T.Mesh(g,new T.ShaderMaterial({ vertexShader:VERTEX, fragmentShader:FRAGMENT, uniforms:{ ink:{ value:new T.Color(ink) }, me:{ value:this.me } }, transparent:true, depthWrite:false, side:T.DoubleSide })); m.frustumCulled=false; m.renderOrder=2; return m; }
   build(sim, land) {
     const g=new T.Group(); if (!land) { g.add(this.wall([ring(FLOORS[sim.s.map].arena)],TALL,INK.edge)); return g; }
-    const { edge, hill }=BARRIERS[sim.s.map===4?'isle':'canyon'], [x,z]=land.at(...land.BOSS.at); g.add(this.wall([...edge,ring(12,x,land.BOSS.up,z)],TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
+    const { edge, hill }=linesOf(sim.s.map===4?'isle':'canyon',land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
   // at: where the player is drawn.
   frame(sim, at) {
     const id=!sim.god?'':(sim.opts.island?'way':'arena')+sim.s.map; if (id&&!this.made[id]) this.scene.add(this.made[id]=this.build(sim,sim.opts.island?sim.land:null)); for (const k in this.made) this.made[k].visible=k===id; this.me.set(at.x,at.y+1,at.z); }

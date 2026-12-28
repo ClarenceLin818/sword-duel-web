@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { PICTURES, MINI, places, whereIs, turned, laid, moved, ZOOM } from '../js/level-map.js';
+import { linesOf } from '../js/barrier-lines.js';
 import { LANDS } from '../js/lands.js';
 import { DEFAULT_KEYS } from '../js/input.js';
 import { loadWeapons } from '../js/sim.js'; loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -19,3 +20,5 @@ test('zooming keeps the place under the mouse where it is, dragging moves it alo
   look=moved(P,W,H,me,look,0,0,1e5,1e5); const a=laid(P,W,H,me,look); near(a.left,0); near(a.top,0); for (let n=0;n<20;n++) look=moved(P,W,H,me,look,9,9,0,0,2); assert.equal(look.zoom,ZOOM.most); for (let n=0;n<20;n++) look=moved(P,W,H,me,look,9,9,0,0,.5); assert.deepEqual(laid(P,W,H,me,look),laid(P,W,H,me)); } });
 test('during the shot the map follows the flight to the boss', () => { for (const [,sim] of sims) { const land=sim.land, S=land.SHOT, f=t => whereIs(land,{ x:1, z:2, face:3, shot:t }); assert.deepEqual(f(-1),{ x:1, z:2, face:3 }); assert.equal(f(S.load/2).x,1); near(f(S.load+S.fly).x,S.to[0]); near(f(S.load+S.fly).z,S.to[2]); } });
 test('M and the controller’s View button are free for the map', () => { assert.deepEqual(DEFAULT_KEYS.Map,['M','View']); for (const k in DEFAULT_KEYS) if (k!=='Map') assert.ok(!DEFAULT_KEYS[k].includes('M')&&!DEFAULT_KEYS[k].includes('View')); });
+test('the barriers that God mode shows are all on the picture', () => { for (const [L,sim] of sims) { const P=PICTURES[L.id], { edge, hill }=linesOf(L.id,sim.land); assert.ok(edge.length>1&&hill.length);
+  for (const l of [...edge,...hill]) for (let i=0;i<l.length;i+=3) assert.ok(l[i]>P.x&&l[i]<P.x+P.w&&l[i+2]>P.z&&l[i+2]<P.z+P.h,`${L.id} ${l[i]} ${l[i+2]}`); } });
