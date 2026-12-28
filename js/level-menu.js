@@ -38,7 +38,7 @@ export function bagPage(ui, gun) {
     ...(p.gun||G.land.empty?[{ head:'Secondary weapon' },p.gun?item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.gun.load} seconds.`} Levels don’t change it.`):item(drawn('pic',gun),'Empty','Not found yet','',G.land.empty,true)]:[]),
     { head:'Weapon' },item(img,name,p.armed?'In your hand':'On the floor',ui.key('Attack'),p.armed?`Your main weapon. The Level tab makes it stronger and faster, and the Menu tab changes it.`:'Walk over it to pick it up.')] }; }
 
-// The Souls at the bottom right of the fight screen. New amounts count up.
+// The Souls at the top right of the fight screen. New amounts count up.
 export function soulsBar(ui, dt) {
   const G=ui.G, on=G.island&&!G.left, box=document.querySelector('#souls'); ui.put('souls',on,v => { box.hidden=!v; ui.purse=null; box.querySelector('i').innerHTML=BADGE; }); if (!on) return;
   const sim=G.sim, p=sim.p; ui.purse=ui.purse==null||p.souls<ui.purse?p.souls:Math.min(p.souls,ui.purse+Math.max(1,(p.souls-ui.purse)*Math.min(1,dt*5))); ui.put('soulsn',Math.round(ui.purse),n => { box.querySelector('b').textContent=n; });

@@ -289,7 +289,7 @@ export class UI {
   }
   // The mobs who are listening, the nearest first.
   wonders(isle) { const f=isle.s.f, d=i => Math.hypot(f[i].x-isle.p.x,f[i].z-isle.p.z); return isle.mobs.filter(i => f[i].ear>=0&&isle.stands(i)&&!isle.after(i)&&d(i)<ISLAND.lock).sort((a,b) => d(a)-d(b)); }
-  // In a level with friends: how each of them is and where, at the top left, because they can be far away. Their bars also float over them, as those of friends do in the boss fight.
+  // In a level with friends: how each of them is and where, at the top left under the objective, because they can be far away. Their bars also float over them, as those of friends do in the boss fight.
   friends(isle, colour) {
     const G=this.G, L=G.mates, s=G.sim.s, you=s.f[G.me], box=$('#crew'); this.put('crew',L.map(i => [i,G.nameOf(i),colour(i)].join()).join('|'),() => {
       box.hidden=!L.length; $('#ui').classList.toggle('crewed',!!L.length); box.replaceChildren(...L.map((i,k) => { const e=el('div'), h=el('i'); h.append(el('u')); e.style.setProperty('--c',colour(i)); $('#pal'+(k+3)).style.setProperty('--c',colour(i)); $('#pal'+(k+3)+' b').textContent=G.nameOf(i); e.append(el('b','',G.nameOf(i)),h,el('span')); return e; })); });
