@@ -94,11 +94,11 @@ export function ground(x, z) { if (Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<BOSS.r)
 // ---------- the shortcut ----------
 // Barred until someone pulls the lever at the top. size: of each gate, along the way, across it and up. dir: which way the ravine goes through the gate.
 export const GATES=[{ at:[80.3,13.4], dir:[.34,.94] },{ at:[162.2,13.6], dir:[.62,-.78] }], GATE=[.55,4.8,3.9], LEVER={ at:[168.2,10.6] };
-// through: the shortcut is open.
-export function open(x, z, through) {
+// through: the shortcut is open. bare: as if no rocks, huts and the like stood there.
+export function open(x, z, through, bare) {
   if (x>232) return Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<12; if (floorAt(x,z).d>-.35) return false;
   if (!through&&GATES.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<3)) return false;
-  return !SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35); }
+  return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35); }
 export function rock(x, y, z) { const c=caveAt(x,z); if (c.r>c.edge+.3||y>CAVE.top) return false; const k=c.r/(c.edge-CAVE.wall-.45); if (k<1) return y-CAVE.floor>ceiling(k)-.35; const m=.55/c.r; return y-CAVE.floor>=Math.min(lintel(c.a-m),lintel(c.a+m))-.3; }
 
 // ---------- the catapult ----------

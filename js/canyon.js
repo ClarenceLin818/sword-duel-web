@@ -1,5 +1,6 @@
 // Orc Canyon: one player, or up to four friends, on the way from the dry ford up to Big Chop, past Orcs, Trolls and two Bullhorns. Asked for by Clarence.
 // The rules are Scout Island's (island.js), but nothing is carried over from there: no Souls, no levels and no shotgun. What is different is here: a shortcut with a lever, two chests, spears that fly downhill, and The Bonepit.
+import { LEVELS } from './levels.js';
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
 import { ORC, THROWN, OrcSim } from './orc.js';
@@ -28,6 +29,7 @@ const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z);
 export class CanyonSim extends ROAD.Sim {
   // s.lever: seconds since somebody pulled it, or -1. s.small: the same for the small chest.
   begin(weapons) { super.begin(weapons); Object.assign(this.s,{ lever:-1, small:-1 }); }
+  get costs() { return LEVELS.costs.canyon; }
   get through() { return this.s.lever>=CANYON.lever.opens; }
   get shut() { return this.through?[]:barred(); }
   open(x, z) { return x>FAR?PIT-Math.hypot(x-BOSS.at[0],z-BOSS.at[1]):LAND.open(x,z,this.through)?1:-1; }

@@ -11,6 +11,7 @@ import { FLASK, raised, sipping } from './flask.js';
 import { ISLAND } from './island.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
 import { Cones } from './sight-view.js';
+import { Barriers } from './barrier-view.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
@@ -168,10 +169,11 @@ export class View {
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
-    v.low=clamp((v.low||0)+(f.low?dt:-dt)/.16,0,1); const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
+    const mob=!!sim.opts.island&&sim.playerAt(i)<0, bends=mob&&f.mood==='alert'&&f.task===3&&f.ear<0; v.low=clamp((v.low||0)+(f.low?dt/.16:bends?dt/.4:-dt/.16),0,1); // a mob bends down to a dead ally
+     const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
     const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&sim.playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
     const foot=Math.floor(v.phase*2);
-    v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
+    v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=(((mob?!sim.ready(i):sim.dist(i)>5)&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
     const t=stands(f)?f.t:f.t+extra*tempo(f); let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
@@ -221,7 +223,7 @@ export class View {
   draw(sim, prev, alpha, me, dt, frozen) {
     const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; const isle=!!sim.opts.island; this.setMap(s.map,isle&&sim); this.gi=isle?sim.giant:1; const you=isle?sim.me:0, seen=isle?i => i===you||Math.hypot(s.f[i].x-s.f[you].x,s.f[i].z-s.f[you].z)<(s.f[i].giant&&s.f[i].most>=300?400:s.f[i].shot>=0?160:s.f[i].giant?100:75):() => true; const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const worn={}; s.f.forEach((_,i) => { const look=sim.look(i), n=worn[look]=(worn[look]??-1)+1, v=this.wear(look,n); if (this.F[i]===v) return; this.F[i]=v; this.glow[i].material.color.set(LOOKS[look].glow); }); this.F.length=s.f.length; for (const v of this.worn) if (v&&!this.F.includes(v)) v.root.visible=v.loose.visible=false;
-    const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z, y:0 }; }); if (isle) this.rise(sim,prev,alpha,at,dt);
+    const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z, y:0 }; }); if (isle) { this.rise(sim,prev,alpha,at,dt); for (const i of sim.mobs) { const t=sim.startled(i), H=sim.hop; if (t>=0&&t<H.lasts) { const u=clamp((t+late(i))/H.lasts,0,1); at[i].y+=H.high*4*u*(1-u); } } }
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
     const [up,since]=erupted(s.f[this.gi],late(this.gi)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[this.gi].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
     // Every giant has a body of his own, by his weapon and how many with the same one come before him.
@@ -236,7 +238,7 @@ export class View {
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
     if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, taker=sim.crew.find(i => b.take(s.f[i])>=0); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:b.take(s.f[taker])+late(taker),at[taker]); }); this.scene(sim,at[you],dt,late(you)); }
-    this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt);
+    this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you]);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
     this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }

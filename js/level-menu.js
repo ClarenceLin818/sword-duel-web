@@ -1,7 +1,7 @@
 // The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
 import { ARMS } from './sim.js';
 import { ISLAND } from './island.js';
-import { LEVELS, STATS, points, level, price, worth, refuses, harder } from './levels.js';
+import { STATS, points, level, price, worth, refuses, harder } from './levels.js';
 
 const el=(tag, cls, txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; }, drawn=(cls, html) => { const e=el('span',cls); e.innerHTML=html; return e; };
 export const BADGE='<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#2b2636" d="M20 1h24l19 19v24L44 63H20L1 44V20z"/><path fill="#ffc93c" d="M22 6h20l16 16v20L42 58H22L6 42V22z"/><path fill="#d8412f" d="M32 13l5.6 12.2L51 27l-9.8 9.2L43.8 50 32 43.2 20.2 50l2.6-13.800L13 27l13.4-1.800z"/></svg>';
@@ -9,20 +9,20 @@ const POT='<svg viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="M23 3h
 export const TABS=[['main','Menu'],['chart','Map'],['level','Level'],['bag','Inventory']];
 
 const share=x => `+${Math.round((x-1)*100)}%`, shown=(stat, n) => ({ damage:share, speed:share }[stat.id]||Math.round)(worth(stat,n));
-const WHY={ full:s => `${s.name} is as high as it goes.`, poor:(s, p) => `You need ${price(p)-p.souls} more Souls.`, chased:() => 'Not while somebody is after you.' };
-export const whyNot=(sim, stat) => { const p=sim.p, why=refuses(p,stat)||(sim.calm?'':'chased'); return why&&WHY[why](stat,p); };
-export const canLevel=sim => sim.calm&&STATS.some(s => !refuses(sim.p,s));
+const WHY={ done:() => 'You can only level up twice in each level.', poor:sim => `You need ${price(sim.p,sim.costs)-sim.p.souls} more Souls.`, chased:() => 'Not while somebody is after you.' };
+export const whyNot=sim => { const why=refuses(sim.p,sim.costs)||(sim.calm?'':'chased'); return why&&WHY[why](sim); };
+export const canLevel=sim => sim.calm&&!refuses(sim.p,sim.costs);
 
 // One stat: its points, and what it is worth now and after the next one.
 function row(ui, stat, k) {
-  const sim=ui.G.sim, p=sim.p, n=points(p,stat), full=n>=LEVELS.most, no=whyNot(sim,stat), e=el('button','row stat'+(no?' dim':'')+(ui.fresh?.id===stat.id&&performance.now()<ui.fresh.till?' up':'')); e.type='button'; e.dataset.stat=stat.id;
-  const pips=el('span','five'); for (let i=0;i<LEVELS.most;i++) pips.append(el('i',i<n?'on':'')); const now=shown(stat,n), v=el('span','worth',full?now:`${now} → `); if (!full) v.append(el('b','',shown(stat,n+1)));
-  e.append(el('span','',stat.name),pips,v); e.setAttribute('aria-label',`${stat.name}, ${n} of ${LEVELS.most}, ${full?now:`${now}, next ${shown(stat,n+1)}`}${no?'. '+no:''}`); e.onclick=() => { const no=whyNot(ui.G.sim,stat); if (no) ui.toast(no); else ui.G.buy(k); }; return e; }
+  const sim=ui.G.sim, p=sim.p, n=points(p,stat), most=sim.costs.length, full=refuses(p,sim.costs)==='done', no=whyNot(sim), e=el('button','row stat'+(no?' dim':'')+(ui.fresh?.id===stat.id&&performance.now()<ui.fresh.till?' up':'')); e.type='button'; e.dataset.stat=stat.id;
+  const pips=el('span','five'); for (let i=0;i<most;i++) pips.append(el('i',i<n?'on':'')); const now=shown(stat,n), v=el('span','worth',full?now:`${now} → `); if (!full) v.append(el('b','',shown(stat,n+1)));
+  e.append(el('span','',stat.name),pips,v); e.setAttribute('aria-label',`${stat.name}, ${n} of ${most}, ${full?now:`${now}, next ${shown(stat,n+1)}`}${no?'. '+no:''}`); e.onclick=() => { const no=whyNot(ui.G.sim); if (no) ui.toast(no); else ui.G.buy(k); }; return e; }
 export function levelPage(ui) {
-  const sim=ui.G.sim, p=sim.p, all=STATS.every(s => refuses(p,s)==='full'), purse=() => { const e=el('div','purse'); e.append(drawn('badge',BADGE),el('b','',p.souls),el('span','','Souls'),el('em','',all?'Every stat is full':`Next level: ${price(p)}`)); return e; };
+  const sim=ui.G.sim, p=sim.p, all=refuses(p,sim.costs)==='done', purse=() => { const e=el('div','purse'); e.append(drawn('badge',BADGE),el('b','',p.souls),el('span','','Souls'),el('em','',all?'Both level ups used':`Next level up: ${price(p,sim.costs)}`)); return e; };
   return { h:`Level ${level(p)}`, big:1, info:() => weaponInfo(p), rows:[{ make:purse },...(sim.calm?[]:[{ note:'You can only level up while nobody is after you.', warn:1 }]),
     ...STATS.map((s,k) => ({ make:() => row(ui,s,k) })),
-    { note:'Every enemy you beat gives you Souls, once. You keep them when you fall.'+(ui.G.mode==='net'?'':' Souls and levels last until you start again.') }] }; }
+    { note:'You can level up twice in each level. Each time also fills your health.'+(ui.G.mode==='net'?'':' You keep Souls and levels until you start again.') }] }; }
 // What the weapon in hand does with these levels. The mark on a bar is the weapon without them.
 function weaponInfo(p) {
   const m=ARMS[p.w].M.slash1, h=harder(p,m,'slash1'), B=[['Damage of a hit',h.damage,m.damage,v => v/20,v => +v.toFixed(1)],['Time to first hit',m.hit/p.fast,m.hit,v => .25/v,v => v.toFixed(2)+' s']], name=p.w[0].toUpperCase()+p.w.slice(1);

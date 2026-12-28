@@ -1,0 +1,40 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { loadWeapons, pack, copyState, RULES } from '../js/sim.js';
+import { IslandSim, ISLAND, seat } from '../js/island.js';
+import { CanyonSim } from '../js/canyon.js';
+import { Session } from '../js/session.js';
+loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+const N=ISLAND.alarm, idle=pack({ loose:true }), put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const run=(g, n, each=() => {}) => { for (let i=0;i<n;i++) { g.tick(g.seats.map(() => idle)); each(i); } return g; }, kill=(g, i) => { g.s.f[i].health=0; g.set(g.s.f[i],'dead'); };
+// Mob 5 on open ground, looking along z, a body that far ahead of him and that far to the side, and nobody else there.
+const scene=(ahead, side=0, opts={}, Sim=IslandSim) => { const g=new Sim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(0)); for (const i of g.mobs) if (i!==5&&i!==g.mobs.length) put(Object.assign(g.s.f[i],{ state:'dead', health:0, t:9 }),-300,-300);
+  const m=g.s.f[5], b=g.s.f[4]; put(m,57,37); m.home=[57,37]; m.face=m.eyes=0; put(b,57+side,37+ahead); b.t=0; return { g, m, b }; };
+
+test('alarm: a mob who sees a dead ally goes to the body, looks at it, searches places near it and goes home', () => {
+  const { g, m, b }=scene(6); let near=9, first=-1; const tasks=[], away=[]; run(g,60*50,i => { if (m.mood==='alert') { if (first<0) first=i; if (tasks.at(-1)!==m.task) tasks.push(m.task); if (m.task===3) near=Math.min(near,far(m,b)); if (m.task===5&&m.clock<.02) away.push(far(m,b)); } });
+  assert.ok(first>=N.fallen*60-1&&first<N.fallen*60+N.every+2,`at ${first}`); assert.deepEqual(tasks.slice(0,3),[1,2,3]); assert.equal(tasks.filter(t => t===5).length,N.places); assert.ok(near<N.near+RULES.radius+.2); assert.ok(away.every(d => d>N.from-1&&d<N.to+1),away.join());
+  assert.equal(m.mood,'home'); assert.ok(Math.hypot(m.x-57,m.z-37)<.3); assert.equal(kinds(g,'alarm').length,1,'each body once'); });
+test('alarm: only bodies in his cone of vision, within ten metres, with nothing in the way', () => {
+  for (const [ahead,side,sees] of [[9.5,0,true],[10.4,0,false],[-3,0,false],[2,3.4,false],[3,3,true]]) { const { g, m }=scene(ahead,side); run(g,80); assert.equal(m.mood==='alert',sees,`${ahead}, ${side}`); }
+  const { g, m, b }=scene(6); g.views=(a,c,parts) => { assert.equal(parts,N.lies); return false; }; run(g,80); assert.equal(m.mood,'home'); assert.ok(b); });
+test('alarm: nobody else is told, and the boss does not care', () => { const { g, m }=scene(6), o=g.s.f[6]; Object.assign(o,{ state:'free', health:o.most }); put(o,60,37); o.home=[60,37]; o.face=o.eyes=Math.PI; run(g,90); assert.equal(m.mood,'alert'); assert.equal(o.mood,'home'); assert.equal(g.s.f[14].mood,'home'); });
+test('alarm: while he looks into it he goes for a player as soon as he sees one, and not before', () => {
+  for (const seen of [true,false]) { const { g, m }=scene(6); run(g,150); assert.equal(m.mood,'alert'); const d=seen?4:-4; put(g.p,m.x+Math.sin(m.face)*d,m.z+Math.cos(m.face)*d); run(g,2); assert.equal(g.after(5),seen); if (seen) assert.equal(m.task,0); } });
+test('alarm: he still turns round for footsteps, and then goes on', () => { const { g, m }=scene(6); run(g,150); m.ear=0; m.hx=m.x; m.hz=m.z-1; const t=m.task; run(g,60); assert.ok(m.ear>0); run(g,240); assert.equal(m.ear,-1); assert.equal(m.mood,'alert'); assert.ok(t); });
+test('alarm: bodies from before the player’s fall alarm nobody', () => { const { g, m, b }=scene(6); put(b,...m.home.map((v,i) => v+i*4)); g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+90); assert.equal(g.s.phase,'fight'); assert.ok(g.s.f[5].known&1<<3); assert.equal(g.s.f[5].mood,'home'); });
+test('alarm: a mob holds his weapon ready only once he has noticed a player or a dead ally', () => {
+  const { g, m }=scene(-30); put(g.p,57,36); run(g,60); assert.ok(!g.ready(5),'a player close behind him'); m.ear=0; assert.ok(!g.ready(5),'footsteps'); m.ear=-1; g.wake(4); assert.ok(g.ready(5)); m.mood='back'; assert.ok(!g.ready(5));
+  const h=scene(6); run(h.g,80); assert.ok(h.g.ready(5)); });
+test('alarm: with friends it goes on the same from a copy of the state', () => { const { g }=scene(6,0,{ players:3 }); run(g,400); assert.equal(g.s.f[5].mood,'alert'); const s=copyState(g.s); s.minds=structuredClone(s.minds); s.heard=structuredClone(s.heard); run(g,300); const end=JSON.stringify(g.s); g.s=s; run(g,300); assert.equal(JSON.stringify(g.s),end); assert.ok(g.s.f[seat(1)]); });
+test('alarm: in Orc Canyon too, also round a wall', () => {
+  const g=new CanyonSim({ seed:4 }); g.begin([0]); kill(g,12); run(g,70); assert.equal(g.s.f[13].mood,'alert');
+  const h=new CanyonSim({ seed:4 }); h.begin([0]); const m=h.s.f[6]; put(m,78.93,6.1); m.mood='back'; run(h,60*8); assert.equal(m.mood,'home'); });
+test('startled: footsteps and a dead ally make a mob jump a little before he turns or sets off, and nothing else does', () => {
+  assert.ok(ISLAND.hop.lasts<=ISLAND.ears.wait&&ISLAND.hop.lasts<=N.starts); const { g, m }=scene(-30); put(g.p,57,34); run(g,10); assert.equal(g.startled(5),-1); m.ear=0; run(g,6); assert.ok(g.startled(5)>.05&&g.startled(5)<.15); assert.equal(m.face,0); m.ear=-1; g.wake(4); assert.equal(g.startled(5),-1);
+  const h=scene(6); while (h.m.mood!=='alert') run(h.g,1); assert.ok(h.g.startled(5)>=0); run(h.g,40); assert.equal(h.m.task,2); assert.equal(h.g.startled(5),-1); });
+test('alarm: three friends on a slow line see the same mobs looking into the same body', () => {
+  const N3=3; let r=9, now=0; const rnd=() => (r=r*16807%2147483647)/2147483647, mail=[], sim=k => { const { g }=scene(6,0,{ players:N3, eye:seat(k) }); g.seats.forEach((i,n) => put(g.s.f[i],57+n,30)); return g; };
+  const ss=[0,1,2].map(me => new Session(sim(me),me,2,idle,(m,to) => { if (rnd()>.05) mail.push([now+40+rnd()*80,me,to??(me?0:1),JSON.stringify(m)]); },() => now,N3,1)); let alert=0, same=0;
+  for (let i=0;i<60*14;i++) { now+=1000/60; for (let k=mail.length-1;k>=0;k--) if (mail[k][0]<=now) { const [,from,to,d]=mail.splice(k,1)[0]; ss[to].receive(JSON.parse(d),from); } for (const s of ss) s.update(1/60,() => idle);
+    const F=ss.map(s => s.sim.s.f[5]); if (F.every(m => m.mood==='alert')) alert++; if (i>200&&F.every(m => m.task===F[0].task&&Math.hypot(m.x-F[0].x,m.z-F[0].z)<.6)) same++; }
+  assert.ok(ss.every(s => s.stats.repairs===0),'nothing had to be put right'); assert.ok(alert>300,`${alert}`); assert.ok(same>500,`${same}`); });
