@@ -1,1 +1,1 @@
-{"type":"module","private":true}
+{"type":"module","private":true,"scripts":{"test":"node tools/test-quick.mjs --all","test:quick":"node tools/test-quick.mjs","test:verbose":"node --test test/*.test.mjs","roster":"node tools/roster.mjs","balance":"node tools/balance.mjs"}}

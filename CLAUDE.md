@@ -1,0 +1,71 @@
+# Sword Duel, browser version: guide for Claude
+
+Read this instead of exploring. It is the map of the code, the rules that must not be broken, and the cheapest way to do the common jobs. Keep it under 200 lines; put detail in `docs/`.
+
+## Never open these (they cost tens of thousands of tokens and tell you nothing)
+
+- `data/*.json` except `data/weapon-stats.json` (3 KB). The others are models and arenas, up to 4.4 MB.
+- `vendor/` (three.js, PeerJS), `js/blades.js` and `js/*-objects.js` (all written by tools), `sounds/`, `img/`.
+- `README.md` is for players. `docs/ROSTER.md` has every number of every weapon, mob and boss: read that, not the mob files, to compare or look up numbers.
+- A `*-model.js` or `*-moves.js` file of a mob you are not changing. Each is 10 to 50 KB of coordinates.
+
+## What the game is
+
+Plain ES modules and Three.js, no build step, no server. `index.html` loads `js/main.js`. Live at GitHub Pages from `main`: a push to `main` publishes within 1 to 5 minutes.
+
+One rule shapes everything: **a fight is a pure function of the players' inputs.** `js/sim.js` steps the fight 60 times a second from packed inputs (one number per player per tick). Online play, rollback, fight logs and replays all depend on that. So:
+
+- Anything that changes a fight goes through the packed input or the state `sim.s`. Drawing code (`view`, `*-view.js`, `*-world.js`, audio, UI) must never write to `sim.s`.
+- No `Math.random()` or clocks in rules. Enemies use the seed in their state.
+- New state is plain numbers on a fighter or on `sim.s`, so it copies and replays.
+
+## Map of `js/`
+
+| Area | Files |
+| --- | --- |
+| Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js` |
+| Players' numbers | `data/weapon-stats.json` (damage, posture, timings per weapon), `RULES` in `sim.js`, `levels.js` (Souls, stats) |
+| AI duelist | `bot.js` (also the brain of Scout-like mobs, through `scoutBot` and friends) |
+| Mobs | `mobs.js` is the list. Each mob: `<id>.js` (numbers and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones are built like a boss with `enlist` from `boss.js` |
+| Bosses | `bosses.js` is the list. `boss.js` (BossSim, Big Toast), `paladin.js`, `orc.js`, `shogun.js`, each with `-moves` and `-model`; `boss-view.js` draws them; `boss-gun.js`, `gift.js` (Gods' offer), `shock.js` (phase two shockwave), `music.js` |
+| Levels | `island.js` is the level engine (mobs who see, hear, chase; pots; chests; cannon). Per level: `<name>.js` rules and placements, `<name>-map.js` land, `<name>-objects.js` (made by `tools/<name>-objects.mjs`), `<name>-world.js` drawing. Shared: `lands.js`, `barriers.js` (made by `tools/barriers.mjs`), `barrier-view.js`, `level-map.js`, `jump-spots.js`, `levels.js`. Levels are `island`, `canyon`, `kingdom` |
+| Arenas | `arena.js` draws from `data/<map>.json`; `MAP_IDS` and `FLOORS` in `sim.js`; `MAPS` in `ui.js`; `crowd.js` |
+| Screen | `view.js` (fighters, LOOKS, camera), `lens.js` (camera never clips), `pose.js`, `ui.js` (menus, HUD), `level-menu.js`, `inspect.js`, `audio.js` |
+| Modes and online | `main.js` (the loop and every mode), `net.js` (VERSION, PeerJS, rollback), `session.js` (up to 4), `brawl.js` (PvP for 4), `tutorial.js`, `drills.js`, `log.js` (fight logs), `input.js` |
+
+To find where one thing is wired in, grep for an example's id instead of reading: `grep -il peasant js/*.js index.html tools/*.mjs test/*.mjs`.
+
+## Common jobs
+
+- **Change a number** (health, damage, posture, speed): find it in `docs/ROSTER.md`, edit the file its last column names, then `npm run roster`. Collect several tweaks into one change.
+- **New mob**: `docs/NEW_MOB.md`. A Scout-like mob is a 1 KB rules file plus a look and clips.
+- **New boss**: `docs/NEW_BOSS.md`, with the list of what every boss must have.
+- **New level**: `docs/NEW_LEVEL.md`, with the rules Clarence set for all levels.
+- **Is it too easy or too hard?** `npm run balance` plays scripted fights against every enemy in seconds, with no AI tokens.
+- **Anything bigger than a tweak**: fill in `docs/FEATURE_CARD.md` with Clarence before building. Check it against the pillars in `docs/DESIGN.md`.
+
+## Tests
+
+- `npm run test:quick` runs only the tests that read the files you changed and prints only failures. Use it while working. `node tools/test-quick.mjs sumo boss` runs named test files.
+- `npm test` runs everything the same quiet way (about 900 tests, two minutes). Run it once, right before publishing.
+- Never run `node --test` bare for a look: it prints about 200 KB. `npm run test:verbose` exists for the rare case you need it; pipe it to a file and grep.
+- Don't re-run a suite that passed if nothing changed since.
+
+## Publishing (one release at a time)
+
+1. Work on a branch. Hand work to another thread as a branch name, not as a patch file.
+2. `git fetch origin main` and rebase or merge right before. Never force push `main`. Never push a clone made before 27 Dec 2026 12:56 (history was rewritten then to remove a sound that must not return).
+3. If any file under `js/`, `css/`, `data/` or `index.html` changed: raise `VERSION` in `js/net.js` and every `?v=` in `index.html` to the same number (`test/files.test.mjs` checks; every `js/` file must be in the import map). Changes to `docs/`, `tools/`, `test/` and this file need no new version.
+4. `npm run roster`, then `npm test`. All must pass.
+5. Commit as `Version N: what changed for players`, push to `main`.
+6. Don't open the live page's js files with the new `?v=` before the Pages run is done: that browser keeps the old file under the new number for ten minutes.
+
+All players in a fight need the same version.
+
+## House rules
+
+- Sounds are our own synthesised ones. Music only in boss fights, each piece after Clarence's OK.
+- Original designs only: inspired by other games, never their names, characters or assets. This repo is public.
+- New mobs, bosses and maps get a preview that Clarence approves before they go live.
+- Comments say what and why in plain words, as the existing ones do. Match the style of the file you are in.
+- Keep the game engine-neutral where it is cheap: numbers in data or in one spec object, behaviour in code. The game will be ported to an engine once it is complete.
