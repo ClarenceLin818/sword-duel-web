@@ -1,7 +1,7 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
-import { erupted, pace, seat } from './boss.js';
+import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
 import { BrawlSim } from './brawl.js';
 import { IslandSim, ISLAND, seat as berth, playerAt } from './island.js';
@@ -167,6 +167,8 @@ async function start() {
     if (e.kind==='heal') view.bump(1.4*Math.max(.25,1-apart/14),1);
     // The orc's thrown axe is louder the nearer it is.
     if (['hurl','whirr','bounce','caught'].includes(e.kind)) { const o=s.f[gi], q=o.axeT>=0?rules.axeAt(o,o.axeT):o, close=Math.max(.2,1-Math.hypot(q.x-s.f[G.me].x,q.z-s.f[G.me].z)/18); if (e.kind==='hurl') sound.play('swing',{ pitch:.5, loud:1.4 }); else sound.play(e.kind,{ exact:e.kind!=='whirr', loud:e.kind==='whirr'?.9*close*close+.1:Math.max(.5,close) }); if (e.kind==='bounce') view.bump(1.3*close,.6); if (e.kind==='caught') view.bump(.4*close); }
+    // The Troll's spear: when it leaves his hand, and when it strikes the ground or the edge of the floor.
+    if (e.kind==='spear') sound.play('swing',{ pitch:.85, loud:1.2 }); if (e.kind==='stuck') { const o=s.f[gi], me=s.f[G.me]; sound.play('woodblock',{ pitch:.75, loud:.7*Math.max(.25,1-Math.hypot(o.spX+Math.sin(o.spA)*17*o.spEnd-me.x,o.spZ+Math.cos(o.spA)*17*o.spEnd-me.z)/14) }); }
     if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(1.1);
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged');
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint/pace(at)-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
@@ -243,7 +245,7 @@ async function start() {
   const st=$('#stick'), knob=st.firstElementChild, drag=e => { const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n; input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
   st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); }; st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };
 
-  view.onGiantStep=w => { const s=G.sim.s, f=s.f.find(q => q.giant&&q.w===w)||s.f[1], d=Math.hypot(f.x-s.f[G.me].x,f.z-s.f[G.me].z); if (G.island&&d>25) return; sound.play('step',{ pitch:.5, loud:2 }); view.bump(.25*Math.max(0,1-d/10)); };
+  view.onGiantStep=w => { const s=G.sim.s, f=s.f.find(q => q.giant&&q.w===w)||s.f[1], d=Math.hypot(f.x-s.f[G.me].x,f.z-s.f[G.me].z); if (G.island&&d>25) return; if (kitOf(f)?.spec.quiet) { if (d<16) sound.play('step',{ loud:.7*(1-d/16) }); return; } sound.play('step',{ pitch:.5, loud:2 }); view.bump(.25*Math.max(0,1-d/10)); };
   view.onStep=i => { const s=G.sim.s; if (s.f[i].low) return; const d=G.island&&i!==G.me?Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z):0; if (d<16) sound.play('step',{ loud:i===G.me?1:.7*(1-d/16) }); }; view.aim=input; G.stand(); ui=new UI(G); G.apply(); if (room) ui.root('join'); $('#load').hidden=true; requestAnimationFrame(frame);
   if (['localhost','127.0.0.1'].includes(location.hostname)) window.duel={ G, ui, view, input }; // for tests
 }

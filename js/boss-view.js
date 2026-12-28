@@ -8,6 +8,11 @@ import * as PALADIN from './paladin-model.js';
 import * as ORC from './orc-model.js';
 import * as lanky from './scoutmaster-moves.js';
 import * as LANKY from './scoutmaster-model.js';
+import * as hunter from './troll-moves.js';
+import * as HUNTER from './troll-model.js';
+import { TrollSpears } from './troll-spear.js';
+import * as bull from './bullhorn-moves.js';
+import * as BULL from './bullhorn-model.js';
 import { Cracks } from './crack.js';
 import { FlyingAxe } from './orc-axe.js';
 import { kitOf, pace } from './boss.js';
@@ -29,7 +34,15 @@ const LOOK={
   sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], flows:true, chest:2.7 },
   hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, blaze:{ color:'#fff3b0', move:'spears', from:.55, until:3.95 }, extras:() => [Light,Spears] },
   greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe] },
-  longarms:{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LANKY.FURY, trail:['#fff1d6','#fff1d6'], eyes:.300, pupils:.296, mouth:.085, hands:['r','l'], chest:1.55, flows:true, jaw:true, calmBrows:true, frame:{ long:1.28, from:1.7, near:.85, tilt:-7 } } };
+  longarms:{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LANKY.FURY, trail:['#fff1d6','#fff1d6'], eyes:.300, pupils:.296, mouth:.085, hands:['r','l'], chest:1.55, flows:true, jaw:true, calmBrows:true, frame:{ long:1.28, from:1.7, near:.85, tilt:-7 } },
+  trollspear:{ moves:hunter, parts:HUNTER.PARTS, paint:HUNTER.PAINT, fury:HUNTER.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.210, mouth:.042, hands:['spear'], chest:1.35, flows:true, jaw:true, calmBrows:true, frame:{ long:1.18, from:1.8, near:.9, tilt:-9 }, extras:() => [TrollSpears] },
+  treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] } };
+
+// The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.
+class Split extends Cracks {
+  constructor(...a) { super(...a); this.root.scale.setScalar(.5); }
+  happened(e) { if (e.kind==='slam'&&e.move==='timber') this.due=true; }
+  draw(f, at, t, dt) { const d=bull.BULLHORN_MOVES.timber.hits[0].splash.ahead; super.draw(f,{ x:at.x+Math.sin(f.face)*d, z:at.z+Math.cos(f.face)*d },t,dt); } }
 
 // How long the weapon of a critical strike stays in him after the pause.
 const HAULED=.35;
@@ -47,7 +60,7 @@ export class Giant {
     for (const p of L.parts) { const b=this.bones[p.bone]??=(() => { const g=new T.Group(); g.matrixAutoUpdate=false; this.root.add(g); return g; })(), P=[], cols=[];
       // right becomes minus x, so the corners go round the other way
       for (let i=0;i<p.c.length;i++) { for (const j of [0,2,1]) { const k=i*9+j*3; P.push(-p.v[k],p.v[k+1],p.v[k+2]); } cols.push(new T.Color(L.paint[p.c[i]])); }
-      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe','arms'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
+      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe','arms','spear'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
       p.c.forEach((c,i) => { if (L.fury[c]) { const mad=new T.Color(L.fury[c]); this.paints.push({ at:m.children[0].geometry.attributes.color, i:i*3, calm:cols[i], mad, mid:L.between?new T.Color(L.between):cols[i].clone().lerp(mad,.5) }); } });
       if (p.group==='body') for (const h of this.halo) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
       if (p.group==='mallow'&&p.bone==='hammer') for (const h of this.flare) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
@@ -108,7 +121,7 @@ export class Giant {
   happened(e) { if (e.kind==='hit'&&e.by!==1) this.fresh.push({ who:e.who??e.by, move:e.move, damage:e.damage }); for (const x of this.extras) x.happened?.(e); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }
   // Where the head of his weapon is, or his hand.
-  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow??.12,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones['stick_'+'rl'[i]]||this.bones['hand_'+'rl'[i]]).matrixWorld); }
+  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow??.12,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones.spear||this.bones.log||this.bones['stick_'+'rl'[i]]||this.bones['hand_'+'rl'[i]]).matrixWorld); }
   trail(f, t) {
     const { bossPose, bossSticks }=this.is.moves, m=f.state==='attack'&&!kitOf(f).steady?.includes(f.move)&&kitOf(f).M[f.move], h=m&&m.hits.find(h => t>h.at-.08&&t<h.end+.06); this.is.hands.forEach((k,i) => { const M=this.trails[i], on=h&&(h.by==='both'||h.by===k); M.visible=!!on; if (!on) return; const p=M.geometry.attributes.position.array; let n=0, last=null; M.material.color.set(this.is.trail[+f.hot]);
       for (let j=0;j<=12;j++) { const u=j/12, [a,b]=bossSticks(bossPose(m,t-.12*(1-u),f.far))[k], w=.35+.65*(1-u)*.0, at=x => [-(a[0]+(b[0]-a[0])*x),a[1]+(b[1]-a[1])*x,a[2]+(b[2]-a[2])*x], e=[at(1.08-.55*u*1),at(1.08)];

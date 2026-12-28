@@ -13,7 +13,8 @@ const row=(id,m,t) => {
 const { STICK }=await import(here('js/scout-model.js')), { SCOUT }=await import(here('js/scout.js')); shapes[SCOUT.arm]=STICK;
 const { SPLINTER }=await import(here('js/depraved-model.js')), { DEPRAVED }=await import(here('js/depraved.js')); shapes[DEPRAVED.arm]=SPLINTER;
 const { STICKS }=await import(here('js/sergeant-model.js')), { SERGEANT }=await import(here('js/sergeant.js')); shapes[SERGEANT.arm]=STICKS;
-const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
+const { WEAPONS:GEAR }=await import(here('js/orcmob-model.js')), { ORCS }=await import(here('js/orcmob.js')); Object.assign(shapes,GEAR);
+const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS)].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
 fs.writeFileSync(here('js/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge, and in a blow with both sticks along the left one.
