@@ -1,9 +1,10 @@
-// Levelling on Scout Island, asked for by Clarence after Dark Souls and Sekiro: beaten mobs give Souls, and Souls buy levels in the menu. Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
+// Levelling on Scout Island and in Orc Canyon, asked for by Clarence after Dark Souls and Sekiro: beaten mobs give Souls, and Souls buy levels in the menu. Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
 // Everything a player has is plain numbers on their own fighter, so it is copied, sent and wound back with the rest of the state. Duels, practice and the boss fights know nothing of it.
 import { RULES } from './sim.js';
 
 export const LEVELS={
-  earns:{ scout:100, depraved:250, sergeant:500, scoutmaster:800, toast:2000 }, // for everyone who beats him with the others, once
+  earns:{ scout:100, depraved:250, sergeant:500, scoutmaster:800, toast:2000,
+    orcclub:100, orcaxe:100, troll:250, bullhorn:500, chop:2500 }, // for everyone who beats him with the others, once
   most:5, price:n => 200+50*n, // points in each stat, and what the next level costs after n of them, whichever stat it goes to
 };
 // The four stats, in the order of the menu and of the buttons that buy them. gives: what one point adds. Damage and speed are shares of what the weapon has.

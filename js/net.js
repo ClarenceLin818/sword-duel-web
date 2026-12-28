@@ -2,19 +2,19 @@
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
 import { bossNo } from './bosses.js';
-export const VERSION = 74;
+export const VERSION = 75;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
-// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, and one to Scout Island with isle-, so that whoever opens it knows what they are joining.
+// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle- and one to Orc Canyon with canyon-, so that whoever opens it knows what they are joining.
 export const newCode = kind => (kind?kind+'-':'')+[...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
-export const kindOf = code => (/^(boss|pvp|isle)-/.exec(code)||[])[1]||'';
-export const codeIn = hash => (/^#((?:boss-|pvp-|isle-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
+export const kindOf = code => (/^(boss|pvp|isle|canyon)-/.exec(code)||[])[1]||'';
+export const codeIn = hash => (/^#((?:boss-|pvp-|isle-|canyon-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
 // For testing on one computer: ?broker=9000 uses a PeerServer on that port. Ignored anywhere but localhost.
 const local = () => { const p=new URLSearchParams(location.search).get('broker'); return p&&['localhost','127.0.0.1'].includes(location.hostname) ? { host:'localhost', port:+p, path:'/', secure:false, config:{ iceServers:[] } } : {}; };
 const WHY = { gone:'That invite isn’t open any more. Ask your friend for a new link.', full:'That invite already has as many players as fit.', version:'Your friend has a different version of the game. Both of you should reload the page.',
   service:'Can’t reach the free service that connects players. Check your internet, or try again in a few minutes.', blocked:'Your two networks wouldn’t connect. Try a phone hotspot, or another Wi-Fi.', old:'This browser can’t play online. Try the latest Chrome, Edge, Firefox or Safari.' };
 
-export const ROOM = 4; // the most players in the boss fight, in a fight between friends and on Scout Island, the host included
+export const ROOM = 4; // the most players in the boss fight, in a fight between friends and in the levels, the host included
 // Who is on which side of a team fight: those who chose stay there, the others fill up the smaller side in the order they joined.
 export const split = cards => { const n=[0,1].map(s => cards.filter(c => c.side===s).length); return cards.map(c => { if (c.side===0||c.side===1) return c.side; const s=n[1]<n[0]?1:0; n[s]++; return s; }); };
 export const uneven = sides => new Set(sides).size<2; // nobody to fight
@@ -23,7 +23,7 @@ export const uneven = sides => new Set(sides).size<2; // nobody to fight
 // connected. Any other invite has a waiting room instead, and the host starts the fight for everyone in it.
 export class Net {
   // on: { open(), room(list, busy, me, mode, boss, level), start(info), message(m, player), left(player), gone(), fail(text) }
-  // info: { n, me, rtt, names, weapons, map, seed, id, mode, sides, boss, level }. level is the difficulty on Scout Island. mode is 'ffa' or 'team', and sides holds everyone's side in a team fight, and boss is which one it is, by his number in bosses.js. The player's number in the fight is 0 for the host and 1 to 3 for the others.
+  // info: { n, me, rtt, names, weapons, map, seed, id, mode, sides, boss, level }. level is the difficulty in one of the levels. mode is 'ffa' or 'team', and sides holds everyone's side in a team fight, and boss is which one it is, by his number in bosses.js. The player's number in the fight is 0 for the host and 1 to 3 for the others.
   constructor(on) { this.on=on; this.peer=null; this.links=[]; this.live=false; this.fights=0; this.told=0; this.list=[]; } // fights and told count up, because messages can overtake each other
   hello(h) { this.mine=h; } // () => ({ name, weapon, map, seed, side, mode, boss, level }). The host's seed decides what the boss does
   get kind() { return kindOf(this.code); }

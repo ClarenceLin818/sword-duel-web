@@ -1,4 +1,4 @@
-// The Level and Inventory tabs of the menu on Scout Island, and the Souls on the fight screen. The rules are in levels.js.
+// The Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
 import { ARMS } from './sim.js';
 import { ISLAND } from './island.js';
 import { LEVELS, STATS, points, level, price, worth, refuses, harder } from './levels.js';
@@ -32,10 +32,10 @@ function weaponInfo(p) {
 export function bagPage(ui, gun) {
   const G=ui.G, p=G.sim.p, N=ISLAND.pot, heals=Math.round(p.most*N.heals), W=p.w, say=t => { document.querySelector('#info').innerHTML=''; document.querySelector('#info').append(el('p','',t)); }, name=W[0].toUpperCase()+W.slice(1);
   const item=(pic, title, sub, key, text, off) => ({ make:() => { const e=el('button','row bag'+(off?' off':'')), t=el('span','',title); e.type='button'; t.append(el('small','',sub)); e.append(pic,t); if (key) e.append(el('kbd','',key)); e.onclick=e.onfocus=e.onmouseenter=() => say(text); return e; } });
-  const pot=`Gives back half of your health. Being hit or dodging stops you, and then the pot stays full. All ${N.count} are refilled on the beach.`;
+  const most=G.land.pots(p), pot=`Gives back half of your health. Being hit or dodging stops you, and then the pot stays full. All ${most} are refilled when you start again ${G.land.at}.`;
   const img=el('span','pic wide'), i=el('img'); i.src=`img/l-${W}.png`; i.alt=''; img.append(i);
-  return { h:'Inventory', info:() => say(pot), rows:[{ head:'Healing' },item(drawn('pic',POT),'Healing pot',`${p.pots} of ${N.count} left. Heals ${heals}`,ui.key('Heal'),pot,!p.pots),
-    { head:'Secondary weapon' },p.gun?item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. Ready again after ${ISLAND.gun.load} seconds. Levels don’t change it.`):item(drawn('pic',gun),'Empty','Not found yet','','There is a secondary weapon on this island. Somebody big stands in front of it.',true),
+  return { h:'Inventory', info:() => say(pot), rows:[{ head:'Healing' },item(drawn('pic',POT),'Healing pot',`${p.pots} of ${most} left. Heals ${heals}`,ui.key('Heal'),pot,!p.pots),
+    ...(p.gun||G.land.empty?[{ head:'Secondary weapon' },p.gun?item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. Ready again after ${ISLAND.gun.load} seconds. Levels don’t change it.`):item(drawn('pic',gun),'Empty','Not found yet','',G.land.empty,true)]:[]),
     { head:'Weapon' },item(img,name,p.armed?'In your hand':'On the floor',ui.key('Attack'),p.armed?`Your main weapon. The Level tab makes it stronger and faster, and the Menu tab changes it.`:'Walk over it to pick it up.')] }; }
 
 // The Souls at the bottom right of the fight screen. New amounts count up.

@@ -6,10 +6,10 @@ import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
+import { buildCanyon } from './canyon-world.js';
 import { FLASK, raised, sipping } from './flask.js';
-import { ISLAND, playerAt } from './island.js';
+import { ISLAND } from './island.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
-import { ground, rock, flight, SHOT } from './island-map.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
@@ -27,7 +27,7 @@ export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:
   { team:'Depraved', colour:'#7f95a3', glow:'#c4d5df', body:{ parts:RAGS, paint:GRIME, head:SKULL, held:{ splinter:SPLINTER }, wood:ROT, moods:MOODS } }]; // 9 is the Depraved Scout
 LOOKS[10]={ team:'Scout', colour:'#5db4f0', glow:'#a5dcff', body:{ parts:SERGEANT, paint:BRASS, head:HEAD, held:{ twigs:STICKS }, wood:WOOD, moods:STERN, pair:true } }; // the Scout Sergeant. pair: his weapon is in both hands, one in each
 ['orcclub','orcaxe'].forEach((id,i) => { LOOKS[11+i]={ team:'Orc', colour:PAINTS[id].skin, glow:'#b9e08a', body:{ parts:BODIES[id], paint:PAINTS[id], head:BROW, held:{ [id]:GEAR[id] }, wood:TIMBER, moods:FIERCE } }; }); // the two orcs: 11 with the club, 12 with the axe
-const MOST=18, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
+const MOST=22, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
@@ -101,7 +101,7 @@ export class View {
     for (let k=0;k<3;k++) { const g=new T.Group(), m=new T.MeshBasicMaterial(); g.visible=false; S.add(g);
       for (let i=0;i<14;i++) { const q=new T.Mesh(star,m), a=i*2.4, y=1-2*(i+.5)/14, h=Math.sqrt(1-y*y); q.userData.v=new T.Vector3(h*Math.cos(a),y,h*Math.sin(a)); q.quaternion.setFromUnitVectors(UP,q.userData.v); g.add(q); }
       this.sparks.push({ g, m, t:1 }); }
-    const each=[...Array(MOST).keys()]; this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
+    this.giantOf=[]; const each=[...Array(MOST).keys()]; this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
     this.trails=each.map(() => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(16*18),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false; S.add(m); return m; });
     const N=64, dot=new Uint8Array(N*N*4); for (let i=0;i<N*N;i++) { const r=Math.hypot(i%N-31.5,(i/N|0)-31.5)/31.5; dot.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4); } const soft=new T.DataTexture(dot,N,N); soft.magFilter=soft.minFilter=T.LinearFilter; soft.needsUpdate=true;
     const pad=new T.BufferGeometry(); pad.setAttribute('position',new T.Float32BufferAttribute([-1.2,0,1.2,1.2,0,1.2,1.2,0,-1.2,-1.2,0,1.2,1.2,0,-1.2,-1.2,0,-1.2],3)); pad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
@@ -120,11 +120,13 @@ export class View {
       else if (sim.guarding(f)) { near.visible=true; arc(near,-RULES.guardArc,RULES.guardArc); near.scale.setScalar(.8); near.material.color.set(INK.guard); } });
   }
   quality(q) { const k={ Low:[1,1024,false,6], Medium:[1.5,2048,true,8], High:[2,4096,true,12] }[q]||[2,4096,true,12]; this.shots=k[3]; this.ratio=k[0]; this.sun.shadow.mapSize.set(k[1],k[1]); this.sun.shadow.map?.dispose(); this.sun.shadow.map=null; this.sun.castShadow=k[2]; this.size=''; }
-  setMap(i) { if (this.map===i) return; this.map=i; const isle=i==='island'; if (isle) this.arenas[i]??=this.inland(); else this.arenas[i]??=buildArena(this.data.maps[i],this.ramp);
-    // The island has its own haze and its own time of day, and the sun goes along with the player.
-    this.S.fog=isle?this.haze??={ isFog:true, isFogExp2:false, name:'', color:new T.Color('#5597C8'), near:90, far:560 }:null; this.cam.far=isle?1300:900; this.noon??=this.sun.position.clone(); if (!isle) { this.sun.position.copy(this.noon); this.sun.target.position.set(0,0,0); this.sun.target.updateMatrixWorld(); } this.fired=-1;
-    for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(i)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
-  inland() { this.isle=buildIsland(this.data.maps[4],this.ramp); this.chest=new Chest(this,this.isle.group); return this.isle.group; }
+  // i: the number of an arena. sim: only on Scout Island or in Orc Canyon, where the arena is just the end of the way.
+  setMap(i, sim) { const key=sim?'way'+i:i; if (this.map===key) return; this.map=key; this.land=sim?sim.land:null; const isle=!!sim; if (isle) { const W=this.worlds??={}; W[key]??=this.inland(i,sim); this.world=W[key]; this.arenas[key]??=this.world.group; } else this.arenas[key]??=buildArena(this.data.maps[i],this.ramp);
+    // These levels have a haze and a time of day of their own, and the sun goes along with the player.
+    const [hue,near,far]=isle?this.world.haze:[]; this.S.fog=isle?{ isFog:true, isFogExp2:false, name:'', color:new T.Color(hue), near, far }:null; this.cam.far=isle?1300:900; this.noon??=this.sun.position.clone(); if (!isle) { this.sun.position.copy(this.noon); this.sun.target.position.set(0,0,0); this.sun.target.updateMatrixWorld(); } this.fired=-1;
+    for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(key)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
+  // A whole level: { group, haze, floor, frame, chests }.
+  inland(i, sim) { const W=(i===4?buildIsland:buildCanyon)(this.data.maps[i],this.ramp); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
   blast(i, f) { this.F[i]?.gun?.fire(f.face); }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'||kind==='heal'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15+this.floor((a.x+b.x)/2,(a.z+b.z)/2),(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff', heal:'#63e07a' }[kind]); }
@@ -132,18 +134,18 @@ export class View {
   // A shake that goes on: full at first, then dying away over about a second and a half.
   rumble(size, dip=0) { this.bump(size,dip); if (!this.calm.matches) this.rumbling={ t:0, size:size*this.shakeSize }; }
   bump(size, dip=0) { if (this.calm.matches) return; this.shake=Math.max(this.shake,size*this.shakeSize); if (dip) this.dips=[...(this.dips||[]).filter(d => d.t<.6),{ t:0, by:dip*this.shakeSize }]; }
-  // How high the floor is. Only the island has hills.
-  floor(x, z) { return this.map==='island'?ground(x,z):0; }
+  // How high the floor is. Only Scout Island and Orc Canyon have hills.
+  floor(x, z) { return this.land?this.land.ground(x,z):0; }
   // Dust where fighter i's weapon meets the floor: chunks thrown outwards, and a flat ring.
   puff(i, w) {
-    if (!this.F[i]) return; const D=IMPACT.dust, floor=new T.Color(Object.values(this.data.maps[this.map==='island'?4:this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
+    if (!this.F[i]) return; const D=IMPACT.dust, floor=new T.Color(this.land?this.world.floor:Object.values(this.data.maps[this.map].materials)[0].hex).lerp(new T.Color('#fff'),.3);
     this.dust??=[...Array(MOST)].map(() => { const g=new T.Group(), rock=this.toon({ color:'#fff' }), P=[]; for (let k=0;k<20;k++) { const p=(n,r) => [Math.sin(n*Math.PI/10)*r,0,Math.cos(n*Math.PI/10)*r]; P.push(...p(k,.8),...p(k,1),...p(k+1,1),...p(k,.8),...p(k+1,1),...p(k+1,.8)); }
       for (let n=0;n<D.chunks;n++) { const f=(n*.618)%1, m=new T.Mesh(new T.OctahedronGeometry(1,0),rock); m.castShadow=true; m.userData={ a:n*2*Math.PI/D.chunks+f*.4, out:lerp(...D.out,f), size:lerp(...D.size,(n*.382)%1), up:D.up*(.6+.4*((n*.75)%1)) }; g.add(m); }
       const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3)); const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false; this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
     const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld); d.g.position.set(tip.x,this.floor(tip.x,tip.z),tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor); d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
   }
-  // Dust where the boss's weapon meets the floor, or all round him after his leap.
-  quake(leap) { for (const i of [0,1]) { this.puff(i,this.F[0].kit&&this.F[0].kit!=='bare'?this.F[0].kit:'quillblade'); const d=this.dust[i], p=leap?this.F[this.gi].root.position:this.giant.mallow(i); d.g.position.set(p.x,this.floor(p.x,p.z),p.z); d.g.scale.setScalar(leap?3.4-i:1.9); } }
+  // Dust where a giant's weapon meets the floor, or all round him after his leap. gi: which fighter he is.
+  quake(leap, gi=this.gi) { const G=this.giantOf[gi]; if (!G) return; for (const i of [0,1]) { this.puff(i,this.F[0].kit&&this.F[0].kit!=='bare'?this.F[0].kit:'quillblade'); const d=this.dust[i], p=leap?this.F[gi].root.position:G.mallow(i); d.g.position.set(p.x,this.floor(p.x,p.z),p.z); d.g.scale.setScalar(leap?3.4-i:1.9); } }
   drift(d, dt) {
     const D=IMPACT.dust; d.t+=dt; const v=d.t/D.life; d.g.visible=v<1; if (v>=1) return;
     for (const m of d.g.children) { if (m===d.ring) continue; const u=m.userData, o=.12+u.out*(1-(1-v)**2.2); m.position.set(Math.cos(u.a)*o,.03+u.up*4*v*(1-v),Math.sin(u.a)*o); m.rotation.set(v*4+u.a,u.a,0); m.scale.setScalar(u.size*(v<.15?.6+v*2.7:1.001-((v-.15)/.85)**2)); }
@@ -166,7 +168,7 @@ export class View {
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     v.low=clamp((v.low||0)+(f.low?dt:-dt)/.16,0,1); const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
-    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
+    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&sim.playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
@@ -207,7 +209,7 @@ export class View {
     v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:this.holder(s,f)?.t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
     return { q, turns };
   }
-  holder(s, f) { return s.f[this.map==='island'?f.hitBy:this.gi]; } // whose hands fighter f is in
+  holder(s, f) { return s.f[this.land?f.hitBy:this.gi]; } // whose hands fighter f is in
   // In the Scoutmaster's hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream.
   dangle(q, g) {
     const soft=x => ease(clamp(x,0,1)), lerp3=(a,b,k) => a.map((x,j) => lerp(x,b[j],k)), t=g.t, up=soft((t-HOLD.up[0])/.4), blown=soft((t-HOLD.scream[0])/.12)*(1-soft((t-HOLD.scream[1])/.15)), T=this.time, kick=(1-.6*blown)*up, w=Math.sin(T*13), u=Math.sin(T*13+2.4), far=-.16*blown;
@@ -216,22 +218,23 @@ export class View {
   // ---------- one frame ----------
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, dt, frozen) {
-    const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; const isle=!!sim.opts.island; this.setMap(isle?'island':s.map); this.gi=isle?sim.giant:1; const you=isle?sim.me:0, seen=isle?i => i===you||Math.hypot(s.f[i].x-s.f[you].x,s.f[i].z-s.f[you].z)<(s.f[i].giant?400:s.f[i].shot>=0?160:75):() => true; const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
+    const s=sim.s, held=i => frozen||sim.still(i), late=i => held(i)?0:(alpha-1)/60; this.time+=dt; const isle=!!sim.opts.island; this.setMap(s.map,isle&&sim); this.gi=isle?sim.giant:1; const you=isle?sim.me:0, seen=isle?i => i===you||Math.hypot(s.f[i].x-s.f[you].x,s.f[i].z-s.f[you].z)<(s.f[i].giant&&s.f[i].most>=300?400:s.f[i].shot>=0?160:s.f[i].giant?100:75):() => true; const cheer=this.mood.tick(dt); if (!this.calm.matches) { crowd.uTime.value+=dt; crowd.uCheer.value+=(cheer-crowd.uCheer.value)*(1-Math.exp(-dt*9)); } const fit=1-Math.exp(-dt/.08);
     const worn={}; s.f.forEach((_,i) => { const look=sim.look(i), n=worn[look]=(worn[look]??-1)+1, v=this.wear(look,n); if (this.F[i]===v) return; this.F[i]=v; this.glow[i].material.color.set(LOOKS[look].glow); }); this.F.length=s.f.length; for (const v of this.worn) if (v&&!this.F.includes(v)) v.root.visible=v.loose.visible=false;
     const at=s.f.map((f,i) => { const p=prev?.f[i]||f, far=Math.hypot(p.x-f.x,p.z-f.z)>1, v=this.F[i]; v.err.multiplyScalar(1-fit); return { x:(far?f.x:lerp(p.x,f.x,alpha))+v.err.x, z:(far?f.z:lerp(p.z,f.z,alpha))+v.err.z, y:0 }; }); if (isle) this.rise(sim,prev,alpha,at,dt);
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
     const [up,since]=erupted(s.f[this.gi],late(this.gi)), E=crowd.uErupt; if (up) { E.value=1; crowd.uSince.value=this.calm.matches?99:since; } else { E.value=s.phase==='count'||!s.f[this.gi].giant||this.snap?0:Math.max(0,E.value-dt); crowd.uSince.value=99; }
-    this.giants??={}; const big=s.f.filter(f => f.giant).map(f => f.w); for (const w in this.giants) if (!big.includes(w)) this.giants[w].hide(); for (const w of big) { if (!this.giants[w]) { const g=this.giants[w]=new Giant(this,w); g.onStep=() => this.onGiantStep?.(w); this.S.add(g.root); } this.giants[w].root.visible=true; } this.giant=s.f[this.gi].giant?this.giants[s.f[this.gi].w]:null;
+    // Every giant has a body of his own, by his weapon and how many with the same one come before him.
+    this.giants??={}; this.giantOf=[]; const count={}, used=new Set(); s.f.forEach((f,i) => { if (!f.giant) return; const n=count[f.w]=(count[f.w]??-1)+1, id=n?f.w+n:f.w, there=seen(i); if (!there&&!this.giants[id]) return; const g=this.giants[id]??=(g => { this.S.add(g.root); return g; })(new Giant(this,f.w)); if (!there) return; used.add(id); g.onStep=() => this.onGiantStep?.(i); g.root.visible=true; this.giantOf[i]=g; }); for (const id in this.giants) if (!used.has(id)) this.giants[id].hide(); this.giant=this.giantOf[this.gi]||null;
     for (let i=0;i<MOST;i++) if (s.f[i]?.giant) this.F[i].root.visible=false; else if (!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone&&seen(i)))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone||!seen(i)) return; const extra=late(i); if (f.giant) return this.big(sim,f,i,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
-      const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') { const g=this.holder(s,f); v.lift=carried(g.t+extra,g.from)[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (isle&&playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point; if (isle&&playerAt(i)>=0) { this.pot(v,B,f.sip+extra); if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,f.gun); } else { if (v.flask) v.flask.visible=false; v.gun?.hold(v,B,-1,false); }
+      const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; if (f.state==='held') { const g=this.holder(s,f); v.lift=carried(g.t+extra,g.from)[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (isle&&sim.playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w; v.finger.visible=v.point; if (isle&&sim.playerAt(i)>=0) { this.pot(v,B,f.sip+extra); if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,f.gun); } else { if (v.flask) v.flask.visible=false; v.gun?.hold(v,B,-1,false); }
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
-    if (isle) { const c=this.chest.root.position, taker=sim.crew.find(i => s.f[i].take>=0&&!s.f[i].gun); this.chest.frame(s.chest<0?-1:s.chest+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:s.f[taker].take+late(taker),at[taker]); this.scene(sim,at[you],dt); }
+    if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, taker=sim.crew.find(i => b.take(s.f[i])>=0); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:b.take(s.f[taker])+late(taker),at[taker]); }); this.scene(sim,at[you],dt,late(you)); }
     this.marks(sim,at);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
@@ -240,22 +243,24 @@ export class View {
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
-  big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giants[f.w]; g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
-  // ---------- Scout Island ----------
+  big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giantOf[i]; g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
+  // ---------- Scout Island and Orc Canyon ----------
   // The healing pot in the player's left hand. It is drawn beside the body and not in the hand's own frame, so that its neck always points at the mouth.
   pot(v, B, t) {
     if (t<.06||t>ISLAND.pot.total-.04) { if (v.flask) v.flask.visible=false; return; }
     if (!v.flask) { v.flask=this.mesh(FLASK.tris,FLASK.cols,null,this.toon({ vertexColors:true },v.hit)); v.up.add(v.flask); }
     v.flask.visible=true; v.flask.position.setFromMatrixPosition(FINGER.m).applyMatrix4(B.hand_l); v.flask.rotation.x=-raised(t)*(1.8+.12*Math.sin(t*19)); }
-  // How high everyone stands, and the players' flight out of the cannon. A step up or down is taken smoothly.
+  // How high everyone stands, and the players' flight out of the cannon or off the catapult, which can be seen throwing them. A step up or down is taken smoothly.
   rise(sim, prev, alpha, at, dt) {
-    const s=sim.s; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand; });
-    for (const i of sim.crew) { const f=s.f[i], w=prev?.f[i]?.shot; if (f.shot<0) continue; const t=lerp(w>=0?w:f.shot,f.shot,alpha), u=t-SHOT.load, a=at[i]; if (u<0) { const k=ease(clamp(t/.55,0,1)); a.y=lerp(ground(f.bx,f.bz),SHOT.mouth[1]-.6,k)+Math.sin(k*Math.PI)*2.2; this.soar[i]=[0,0,t>.6]; }
-    else { const [x,y,z,vx,vy]=flight(u); a.x=x; a.z=z+ISLAND.rows[playerAt(i)]*Math.min(1,u/SHOT.fly); a.y=y-.9; this.soar[i]=[Math.PI/2-Math.atan2(vy,vx)-.1,Math.sin(u*2)*.3,false]; } this.F[i].stand=a.y; } }
-  // The sun and its shadows go along with the player.
-  scene(sim, a, dt) {
+    const s=sim.s, { ground, flight, ride, SHOT }=this.land; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand; });
+    for (const i of sim.crew) { const f=s.f[i], w=prev?.f[i]?.shot; if (f.shot<0) continue; const t=lerp(w>=0?w:f.shot,f.shot,alpha), u=t-SHOT.load, a=at[i]; if (u<0&&ride) { [a.x,a.y,a.z]=ride(t,[f.bx,ground(f.bx,f.bz),f.bz]); this.soar[i]=[0,0,false]; }
+    else if (u<0) { const k=ease(clamp(t/.55,0,1)); a.y=lerp(ground(f.bx,f.bz),SHOT.mouth[1]-.6,k)+Math.sin(k*Math.PI)*2.2; this.soar[i]=[0,0,t>.6]; }
+    else { const [x,y,z,vx,vy]=flight(u); a.x=x; a.z=z+ISLAND.rows[sim.playerAt(i)]*Math.min(1,u/SHOT.fly); a.y=y-.9; this.soar[i]=[Math.PI/2-Math.atan2(vy,vx)-.1,Math.sin(u*2)*.3,false]; } this.F[i].stand=a.y; } }
+  // The sun and its shadows go along with the player. sprung: the catapult's arm goes back down after the player has left it.
+  scene(sim, a, dt, late) {
     if (this.fired>=0) this.fired+=dt; const L=this.sun, way=this.noonThere??=(p => new T.Vector3(-Math.cos(-p)*Math.cos(-52*Math.PI/180),Math.sin(p),-Math.cos(-p)*Math.sin(-52*Math.PI/180)))(50*Math.PI/180);
-    L.target.position.set(Math.round(a.x+Math.sin(this.dir)*10),Math.round(a.y),Math.round(a.z+Math.cos(this.dir)*10)); L.position.copy(L.target.position).addScaledVector(way,75); L.target.updateMatrixWorld(); this.isle.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired); }
+    L.target.position.set(Math.round(a.x+Math.sin(this.dir)*10),Math.round(a.y),Math.round(a.z+Math.cos(this.dir)*10)); L.position.copy(L.target.position).addScaledVector(way,75); L.target.updateMatrixWorld(); const s=sim.s, shot=Math.max(-1,...sim.crew.map(i => s.f[i].shot)); if (this.map==='way6') this.sprung=shot>=0?shot+late:this.sprung>=0&&this.sprung<4?this.sprung+dt:-1;
+    this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung }); }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
@@ -331,7 +336,7 @@ export class View {
     const A=this.aim, a=at[me], isle=!!sim.opts.island, b=at[!isle&&s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw-(this.slew||0)*(this.snap?0:this.hold??0), d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(this.shoulder,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giantOf[isle?sim.facing(me):1]?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(this.shoulder,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
     const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); { const x=a.x-this.look.x, z=a.z-this.look.z, off=(z*fx-x*fz)*(1-k)*(1-this.hold); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.look.x-=off*fz; this.look.z+=off*fx; } this.snap=false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); let yaw=this.dir+inward, tip=pitch;
     // While he holds you, the camera comes round to the side, so that both faces are seen.
@@ -340,21 +345,21 @@ export class View {
     if (isle) this.clip(cam.position,dt);
     this.side=A.locked||G>0?this.shoulder:(cam.position.z-a.z)*fx-(cam.position.x-a.x)*fz; // how far to the right of the fighter the middle of the screen is
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
-    { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; if (big&&s.map!==4) clear.uClear.value.set(a.x,a.z,x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
+    { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; const mid=isle?this.land.BOSS.at:[0,0]; if (big&&s.map!==4&&(!isle||sim.p.top)) clear.uClear.value.set(a.x-mid[0],a.z-mid[1],x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(tip-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,yaw+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // On the island a hill or the wall of the cave can be behind the player. The camera comes closer then, at once, and goes back slowly.
   clip(c, dt) {
-    const from=this.look, x=c.x-from.x, y=c.y-from.y, z=c.z-from.z, n=Math.hypot(x,y,z)||1; let to=1; for (let d=.3;d<=n;d+=.2) { const k=d/n, X=from.x+x*k, Y=from.y+y*k, Z=from.z+z*k; if (Y<ground(X,Z)+.3||Y<.35||rock(X,Y,Z)) { to=Math.max(.12,(d-.25)/n); break; } }
+    const { ground, rock }=this.land, from=this.look, x=c.x-from.x, y=c.y-from.y, z=c.z-from.z, n=Math.hypot(x,y,z)||1; let to=1; for (let d=.3;d<=n;d+=.2) { const k=d/n, X=from.x+x*k, Y=from.y+y*k, Z=from.z+z*k; if (Y<ground(X,Z)+.3||Y<.35||rock(X,Y,Z)) { to=Math.max(.12,(d-.25)/n); break; } }
     this.near=to<(this.near??1)?to:(this.near??1)+(to-(this.near??1))*(1-Math.exp(-dt*5)); c.set(from.x+x*this.near,from.y+y*this.near,from.z+z*this.near); }
   // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
-  above(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.giant.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
+  above(i) { const g=this.giantOf[i]; if (g) return this.onScreen(g.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,this.floor(f.restX,f.restZ),f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
   // The middle of the body as it is now, also on one knee.
-  middle(i) { const v=this.F[i], g=this.giant; return this.onScreen(g?.root.visible&&i===this.gi?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
-  spot(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.F[i].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
+  middle(i) { const v=this.F[i], g=this.giantOf[i]; return this.onScreen(g?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
+  spot(i) { const g=this.giantOf[i]; if (g) return this.onScreen(this.F[i].root.position.clone(),g.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
   onScreen(p, up) { p.y+=up; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, front:p.z<1, seen:p.z<1&&Math.abs(p.x)<1.1 }; }
 }
 export { FACE };
