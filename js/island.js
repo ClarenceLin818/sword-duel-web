@@ -17,6 +17,7 @@ import { LANDING, slid } from './landing.js';
 import { OBJECTS } from './island-objects.js';
 import { worldPolys } from './geom.js';
 import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
+import { GIFT, PLAIN, lays, picks } from './gift.js';
 
 export const ISLAND={
   // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
@@ -68,7 +69,7 @@ export const ISLAND={
 const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','coolAt','lockUntil','guardLock','riposteTill','quietAt'];
 const STILL={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, loose:false, yaw:0 };
 // The shot as an attack, so that a hit follows the same rules as a blow.
-const SHOTGUN={ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far, near:0, travel:ISLAND.gun.far, parry:'parryL', heavy:true, root:[[0,0]] };
+export const SHOTGUN={ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far, near:0, travel:ISLAND.gun.far, parry:'parryL', heavy:true, root:[[0,0]] };
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const copy=x => Array.isArray(x)?x.map(copy):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v]) => [k,copy(v)])):x;
 // Everything a mob's head keeps from one step to the next, always in the same order. The rest of it is set anew every time.
@@ -87,7 +88,7 @@ const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, D
 // Which fighter player k is, and which player fighter i is, or -1 for a mob.
 const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
-const FIRST={ gun:false, take:-1, falls:0, ...keeps }, PAIR=boss.pair, SIZE=PAIR.size, kindOf=k => KINDS[MOBS[k].kind];
+const FIRST={ gun:false, take:-1, falls:0, ...PLAIN, ...keeps }, PAIR=boss.pair, SIZE=PAIR.size, kindOf=k => KINDS[MOBS[k].kind];
 // A level can have floors above each other: then its land says how high the ground is for a fighter (stand) and which storey a place is on for someone who comes from another (storey), and fighters have a number up. See kingdom-map.js.
 const stand=land.stand||((f,x=f.x,z=f.z) => ground(x,z)), storey=land.storey||(() => 0);
 let sides; const box=C => (([x,z],[X,Z]) => [0,1,x,ground(x,z,C.up||0)+C.size[2]/2,z,0,-Math.atan2(X-x,Z-z)*180/Math.PI,0,...C.size])(at(...C.at),at(...C.face));
@@ -430,7 +431,7 @@ class Trail extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (this.rides(p)) return this.carried(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.gift(i); this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i); this.rise(input[k]);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.minds(p); p.onward=!idle&&!!(i.forward||i.side); this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -517,6 +518,10 @@ class Trail extends Sim {
     if (fresh) p.duck=N.wait; else if (!p.held_) p.duck=Math.max(0,p.duck-STEP);
     if (!p.low&&p.duck>0&&p.state==='free'&&p.air<0&&p.trig<0&&!i.block) { p.low=true; p.duck=0; } if (!p.low) return i;
     const n=Math.max(1,Math.hypot(i.forward,i.side)); return { ...i, sprint:false, forward:i.forward/n*N.pace, side:i.side/n*N.pace }; }
+  // The Gods' offer, see gift.js: the shotgun is laid in front of the player, or they pick it up. Never while the throne is being decided, where the same number means something else.
+  gift(i) {
+    const s=this.s, p=this.p; if (i.map===GIFT.gives&&!this.god&&!s.act) { const from=p.aloft?[p.sx,p.sz]:[p.x,p.z]; if (lays(p,(x,z) => this.path({ x:from[0], z:from[1], up:p.up },x,z),...from)) this.say('boon'); }
+    if (i.map===ISLAND.box.button&&picks(p,true,s.now)) this.say('found',{ what:'gun', boon:true }); }
   // ---------- the shotgun ----------
   // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise to the reticle.
   points(i) { const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; if (!i.loose) return can?this.toward(p,foe):p.face; const to=this.judge(p.foe).heads(p,foe,i); return can&&this.aims(p,foe,to)?this.toward(p,foe):to; }

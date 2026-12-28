@@ -51,6 +51,8 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/level-map.js`, `img/level-*.jpg` | The map (M) and the minimap in the levels. The pictures are made by `tools/level-maps.html`: run it after changing how a level looks |
 | `js/lands.js` | What the menus and the fight screen say about the levels |
 | `js/shotgun.js` | How the shotgun and its chest look, and the arm that fires it. The numbers are in `ISLAND.gun` in `island.js` |
+| `js/gift.js` | The Gods' offer: after five deaths to the same boss a player is asked whether they want help. Yes lays the shotgun in front of them. All its numbers and words |
+| `js/boss-gun.js` | The shotgun in a boss fight, put round every boss's rules in `js/bosses.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
 | `js/music.js` | The boss fights' music: which piece, when it changes, how it ends (files in `sounds/music/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |

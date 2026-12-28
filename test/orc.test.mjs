@@ -1,10 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
-import { OrcSim, ORC, AXE, THROWN } from '../js/orc.js';
+import { ORC, AXE, THROWN } from '../js/orc.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, HURL, bossPose, bossStretch, mixPose, bossWalk } from '../js/orc-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, replay, write, read } from '../js/log.js';
+const OrcSim=BOSSES.find(b => b.kit.id==='orc').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const who=BOSSES.findIndex(b => b.Sim===OrcSim), first=k => M[k].hits[0].at;
 const face=(d, angle=0, players=1) => { const g=new OrcSim({ seed:5, players }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const F=g.s.f, b=F[1]; b.wait=1e9; b.x=b.z=b.face=0; F.forEach((a,i) => { if (i!==1) { const w=angle+(i?i-1:0)*2*Math.PI/players; a.x=Math.sin(w)*d; a.z=Math.cos(w)*d; } }); g.events.length=0; return g; };

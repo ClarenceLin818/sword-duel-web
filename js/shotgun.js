@@ -62,6 +62,17 @@ export class Shotgun {
     const q=t/.8, o=1-(1-q)**3; for (const m of this.smoke) { const u=m.userData; m.position.set(Math.sin(u.side)*u.far*o*1.3,u.up*o+.55*q*q,Math.cos(u.side)*u.far*o); m.scale.setScalar(Math.max(.001,u.size*(.5+1.2*o)*(1-q)**.7)); m.rotation.set(q*3+u.side*9,u.far*5,0); } }
 }
 
+// ---------- the Gods' gift ----------
+// The shotgun as it waits to be picked up, see gift.js: it drops out of the sky, then turns slowly in a pillar of light. Everyone sees only their own.
+export class Boon {
+  constructor(view) {
+    const light=(r,h,o) => { const m=new T.Mesh(piece([round(r,0,10),round(r*.8,h,10)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:o, depthWrite:false, side:T.DoubleSide })); this.root.add(m); return m; };
+    this.t=0; this.root=new T.Group(); this.gun=make(view); this.gun.scale.setScalar(.018); this.spin=new T.Group(); this.spin.add(this.gun); this.root.add(this.spin); this.gun.rotation.set(0,0,1.25); this.gun.position.set(.25,-.1,0); this.rays=[light(.5,7,.16),light(.24,7,.26)]; this.ring=light(.62,.05,.7); view.S.add(this.root); }
+  frame(on, x, y, z, dt) {
+    if (!on) { this.root.visible=false; this.t=0; return; } this.t=(this.root.visible?this.t:0)+dt; this.root.visible=true; this.root.position.set(x,y,z);
+    const u=Math.min(1,this.t/.45); this.spin.position.y=.75+6*(1-u*u)+.06*Math.sin(this.t*2.4)*u; this.spin.rotation.y=this.t*1.5; for (const [k,m] of this.rays.entries()) m.material.opacity=(k?.26:.16)*(1+.25*Math.sin(this.t*3+k)); }
+}
+
 // ---------- the chest ----------
 // It faces its front to z, in metres. The lid turns about its back edge, and what is in it comes up out of it and goes to the player.
 // land: where it stands. spot: { at, face, size, holds }, see boxes in island.js.

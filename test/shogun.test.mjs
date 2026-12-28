@@ -1,10 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
-import { ShogunSim, SHOGUN, DAISHO, bloody, wave } from '../js/shogun.js';
+import { SHOGUN, DAISHO, bloody, wave } from '../js/shogun.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, THROW, OATH, TIDES, bossPose, bossSticks, bossWalk, mixPose, bossBones } from '../js/shogun-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, replay, write, read } from '../js/log.js';
+const ShogunSim=BOSSES.find(b => b.kit.id==='shogun').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const who=BOSSES.findIndex(b => b.Sim===ShogunSim), RED=['seize','cast'];
 const face=(d, { players=1, hot=false, god=false }={}) => { const g=new ShogunSim({ seed:5, players, god }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const F=g.s.f, b=F[1]; b.wait=1e9; b.hot=hot; b.x=b.z=b.face=0; F.forEach((a,i) => { if (i!==1) { const w=(i?i-1:0)*2*Math.PI/players; a.x=Math.sin(w)*d; a.z=Math.cos(w)*d; } }); g.events.length=0; return g; };

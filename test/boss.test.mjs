@@ -1,9 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/sim.js';
-import { BossSim, BOSS, erupted, seat } from '../js/boss.js';
+import { BOSS, erupted, seat } from '../js/boss.js';
+import { BOSSES } from '../js/bosses.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along } from '../js/boss-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, logOnline, replay, write, read } from '../js/log.js';
+const BossSim=BOSSES.find(b => b.kit.id==='toast').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const calm=(opts) => { const g=new BossSim({ seed:5, ...opts }); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); g.s.f[1].wait=1e9; g.events.length=0; return g; };
 const face=(d, angle=0, opts) => { const g=calm(opts), [a,b]=g.s.f; b.x=b.z=b.face=0; a.x=Math.sin(angle)*d; a.z=Math.cos(angle)*d; return g; };
