@@ -6,7 +6,7 @@ loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',impor
 const SECOND=60;
 // Starts the given lesson the way main.js does; step plays one tick and returns what the tutorial said.
 const open=(at,w=0) => { const isle=!!LESSONS[at].isle, sim=new (isle?IslandSim:Sim)({ practice:true, endless:true }), t=new Tutorial(at); t.begin(sim,[w,0],0);
-  const step=(buttons={},locked=!buttons.loose) => { const n=sim.events.length, a=pack({ weapon:w, ...buttons }); if (isle) sim.tick([a]); else sim.tick(a,pack({ weapon:0 }),()=>thought(pack(t.think(sim)))); return t.tick(sim,sim.events.slice(n),{ locked, foe:buttons.foe??-1 }); };
+  const step=(buttons={},locked=!buttons.loose&&LESSONS[at]?.id!=='lock') => { const n=sim.events.length, a=pack({ weapon:w, ...buttons }); if (isle) sim.tick([a]); else sim.tick(a,pack({ weapon:0 }),()=>thought(pack(t.think(sim)))); return t.tick(sim,sim.events.slice(n),{ locked, foe:buttons.foe??-1 }); };
   return { sim, t, step }; };
 const scout=sim => { const f=sim.s.f[5]; return Math.hypot(f.x-sim.p.x,f.z-sim.p.z); }, low=(i,o={}) => ({ foe:5, map:i===2?ISLAND.low.button:0, ...o }); // crouching is one tick of its button
 const near=(sim,d) => sim.dist()>d;
@@ -38,7 +38,7 @@ test('there are 23 lessons and a script for each', () => { assert.equal(LESSONS.
 for (const [at,L] of LESSONS.entries()) {
   for (const w of [0,1,2]) test(`${L.id}: can be passed with weapon ${w}, then both start again`, () => {
     const { sim, t, step }=open(at,w); assert.equal(sim.s.f[0].w,WEAPON_IDS[w]); let i=0, got='';
-    for (;i<20*SECOND&&!got;i++) got=step(PLAY[L.id](i,sim),L.id==='lock'?i<30||i>=60:undefined);
+    for (;i<20*SECOND&&!got;i++) got=step(PLAY[L.id](i,sim),L.id==='lock'?i>=30:undefined);
     assert.equal(got,'passed',`not passed in 20 s; last events ${sim.events.slice(-6).map(e=>e.by+e.kind+(e.move||''))}`);
     for (i=0;i<3*SECOND&&got!=='next';i++) got=step();
     assert.equal(got,'next'); assert.equal(t.at,at+1); assert.equal(t.done,at===LESSONS.length-1); if (!t.done) { const { sim:next }=open(at+1,w); fresh(next); assert.equal(next.s.phase,'fight'); } });

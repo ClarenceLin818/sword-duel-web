@@ -293,6 +293,7 @@ class Trail extends Sim {
   aims(f, foe, yaw) { return this.J[this.s.f.indexOf(foe)-1].aims(f,foe,yaw); }
   finisher(i) { return this.crew.find(j => this.immune(this.s.f[j])&&this.s.f[j].mark===i)??-1; } // who is landing a critical strike on mob i, or -1
   stands(i) { return i>0&&i<=TOP+1&&this.s.f[i]?.state!=='dead'; }
+  chief(i) { return i===TOP+1; } // is i the level's boss?
   after(i) { return this.stands(i)&&this.s.f[i].mood==='after'; }
   alarmed(i) { return this.stands(i)&&this.s.f[i].mood==='alert'; } // by a dead ally, or by one who is after a player
   ready(i) { return this.after(i)||this.alarmed(i)||this.stands(i)&&this.s.f[i].eyesOn>=0; } // Only then does a mob hold his weapon ready, however near the player is. Asked for by Clarence

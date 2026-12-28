@@ -20,12 +20,13 @@ const noticed=sim => sim.after(ONE)&&sim.p.move!=='critical'&&'He noticed you. T
 // key: the actions of the Controls page a lesson is about. does: what the dummy does, stand (default), strike or charge.
 // text(k, dev): k are the player's own names for these actions, dev is key, pad or touch.
 // won(e, look): is this event the goal? lost(sim): what to say if the lesson has to start again.
+// locked: whether the lesson starts with the camera locked on; without it the lock stays as the player left it.
 // watch(t, sim, look): the same for goals that are not one event, asked every tick. keep(sim): what is put right every tick.
 export const LESSONS=[
-  { id:'move', title:'Move', key:['Forward','Left','Back','Right'], text:k => `Walk around with ${k.join(', ')}.`, watch:(t,sim) => { const f=sim.s.f[0]; t.far+=Math.hypot(f.vx,f.vz)*TICK; return t.far>=4; } },
-  { id:'lock', title:'Lock on', key:['Lock'], text:k => `Your camera is locked on to the enemy. Press ${k[0]} to look around freely, then press it again to lock back on.`, watch:(t,sim,look) => { if (!look.locked) t.freed=true; return t.freed&&look.locked; } },
+  { id:'move', locked:false, title:'Move', key:['Forward','Left','Back','Right'], text:k => `Walk around with ${k.join(', ')}.`, watch:(t,sim) => { const f=sim.s.f[0]; t.far+=Math.hypot(f.vx,f.vz)*TICK; return t.far>=4; } },
+  { id:'lock', locked:false, title:'Lock on', key:['Lock'], text:k => `Press ${k[0]} to lock your camera on to the enemy, so that you always face them. Press it again to let go. Only with bosses it locks on by itself.`, watch:(t,sim,look) => look.locked },
   { id:'attack', title:'Attack', key:['Attack'], text:k => `Walk up to the dummy and tap ${k[0]} to hit it.`, won:e => e.kind==='hit'&&onDummy(e) },
-  { id:'aim', title:'Aim freely', key:['Lock'], text:k => `Press ${k[0]} to let go of the lock. The ring in the middle of the screen is where your attacks go. Point it at the dummy and hit it.`, won:(e,look) => e.kind==='hit'&&onDummy(e)&&!look.locked },
+  { id:'aim', locked:true, title:'Aim freely', key:['Lock'], text:k => `Press ${k[0]} to let go of the lock. The ring in the middle of the screen is where your attacks go. Point it at the dummy and hit it.`, won:(e,look) => e.kind==='hit'&&onDummy(e)&&!look.locked },
   { id:'combo', title:'Three attacks in a row', key:['Attack'], text:k => `Tap ${k[0]} three times and land the third attack.`, won:e => e.kind==='hit'&&onDummy(e)&&e.move==='slash3' },
   { id:'charge', title:'Charged attack', key:['Attack'], text:k => `Hold ${k[0]} to charge, and hit the dummy. It leaps forward, so start from a few steps away.`, won:e => e.kind==='hit'&&onDummy(e)&&CHARGES.includes(e.move) },
   { id:'block', title:'Block', key:['Block'], does:'strike', text:k => `Hold ${k[0]} until the dummy’s attack lands on your guard. Blocking fills your posture bar.`, won:e => e.kind==='block'&&mine(e) },
@@ -39,7 +40,7 @@ export const LESSONS=[
   { id:'critical', title:'Critical strike', key:['Attack'], text:k => `The dummy’s posture is almost full. Hit it to drop it to one knee, then press ${k[0]} up close while the red circle shows. Nothing can hurt you during it.`, begin:sim => { sim.s.f[1].posture=RULES.posture-1; }, keep:sim => { const f=sim.s.f[1]; if (f.state==='free') f.posture=Math.max(f.posture,RULES.posture-1); }, won:e => e.kind==='hit'&&onDummy(e)&&e.move==='critical' },
   { id:'throw', title:'Throw your weapon', touch:'Press the Throw button.', key:['Block','Attack'], text:k => `Hold ${k[0]}, then press ${k[1]} to throw your weapon. It flies where the ring points.`, won:e => e.kind==='release'&&mine(e) },
   { id:'pickup', title:'Pick it up', key:['Block','Attack'], text:() => 'Throw your weapon again, then walk over it to pick it up. Without it you can only punch.', won:e => e.kind==='pickup'&&mine(e) },
-  { id:'switch', title:'Switch the lock', isle:true, key:['Switch'], text:(k,dev) => `You’re locked on to one of two Scouts. ${dev==='touch'?'Swipe sideways':dev==='pad'?'Flick the right stick to the side':`Move the mouse towards the other one${k[0]?` or press ${k[0]}`:''}`} to lock on to ${dev==='key'?'him':'the other one'}.`, begin:sim => stage(sim,[[ONE,2.2,5,true],[TWO,-2.2,5,true]]), keep:heal, watch:(t,sim,look) => { if (!look.locked||!(look.foe>0)) return false; t.foe??=look.foe; return look.foe!==t.foe; } },
+  { id:'switch', locked:true, title:'Switch the lock', isle:true, key:['Switch'], text:(k,dev) => `You’re locked on to one of two Scouts. ${dev==='touch'?'Swipe sideways':dev==='pad'?'Flick the right stick to the side':`Move the mouse towards the other one${k[0]?` or press ${k[0]}`:''}`} to lock on to ${dev==='key'?'him':'the other one'}.`, begin:sim => stage(sim,[[ONE,2.2,5,true],[TWO,-2.2,5,true]]), keep:heal, watch:(t,sim,look) => { if (!look.locked||!(look.foe>0)) return false; t.foe??=look.foe; return look.foe!==t.foe; } },
   { id:'crouch', title:'Crouch', isle:true, key:['Crouch'], text:k => `Enemies in the levels hear footsteps within ${ISLAND.ears.near} metres. Press ${k[0]} to crouch: you’re slow, but silent. Sneak up right behind the Scout.`, begin:sim => stage(sim,[[ONE,0,5.5,false]]), keep:heal, watch:(t,sim) => { t.near=sim.p.low&&apart(sim)<=1.7&&sim.s.f[ONE].ear<0?t.near+TICK:0; return t.near>=.3; }, lost:noticed },
   { id:'backstab', title:'Backstab', isle:true, key:['Attack','Crouch'], text:k => `Get close behind the Scout, crouching with ${k[1]} if you like. When a red circle shows on him, press ${k[0]}: an attack from behind is a critical strike.`, begin:sim => stage(sim,[[ONE,0,5.5,false]]), keep:heal, won:e => e.kind==='hit'&&e.by===ONE&&e.move==='critical', lost:noticed },
   { id:'heal', title:'Healing pot', isle:true, key:['Heal'], text:k => `In the levels you carry ${ISLAND.pot.count} healing pots. Press ${k[0]} to drink one. Being hit or dodging before it’s empty stops you.`, begin:sim => { stage(sim,[]); sim.p.health=Math.round(sim.most(sim.p)*.4); }, won:e => e.kind==='healed' },
@@ -52,7 +53,7 @@ export class Tutorial {
   constructor(at=0) { this.at=at; this.fresh(); }
   get lesson() { return LESSONS[this.at]; }
   get done() { return this.at>=LESSONS.length; }
-  fresh() { this.far=0; this.ran=0; this.freed=false; this.passed=-1; this.failed=-1; this.why=''; this.near=0; this.foe=undefined; this.wait=1; this.press=0; }
+  fresh() { this.far=0; this.ran=0; this.passed=-1; this.failed=-1; this.why=''; this.near=0; this.foe=undefined; this.wait=1; this.press=0; }
   // Puts both fighters back in their places. There is no countdown, and nobody can lose health.
   begin(sim, weapons, map) { sim.begin(weapons,map); sim.opts.endless=true; sim.s.phase='fight'; this.fresh(); this.lesson?.begin?.(sim); }
   // The dummy's buttons, asked every half tick.

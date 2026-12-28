@@ -39,7 +39,7 @@ async function start() {
   // me: this player's fighter. In a duel that is 0 or 1. In the boss fight he is 1, the host is 0 and the friends are 2 to 4, and pair is on when there was more than one player at the start.
   // who: which boss it is, by his number in bosses.js, or the last one there was. hostWho: the one the host of the waiting room has chosen.
   // brawl is on in a free-for-all or team fight, where fighters have their player's number. team: the side this player wants there, or -1.
-  // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from lands.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on again as soon as someone is after the player.
+  // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from lands.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on as soon as the boss is after the player.
   // mob: the opponent of the last practice fight, from mobs.js. rival: the one chosen in the menu.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
   const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, trial:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false, gripped:-1, // gripped: whom the lock holds on Scout Island, or -1
@@ -68,13 +68,15 @@ async function start() {
     inReach() { const can=G.sim.targets(G.me); return G.island?can.filter(i => i===G.foe||G.sim.after(i)||G.sim.inView(i)):can; },
     // The one of these the player looks at most nearly. Whoever is after somebody comes first unless he is far off to the side.
     ahead(list) { const s=G.sim.s, me=s.f[G.me], cost=i => { const q=s.f[i], d=Math.atan2(q.x-me.x,q.z-me.z)-G.sim.sight(me,q,G.yaw()); return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))+Math.hypot(q.x-me.x,q.z-me.z)*.02+(G.sim.after(i)?0:.5); }; return [...list].sort((a,b) => cost(a)-cost(b))[0]??-1; },
-    // The lock on Scout Island. The button takes any mob in view. By itself the camera only locks on to those who are after somebody, and it lets go when the last of them is gone. Letting go of a mob who suspects nothing doesn't change that.
+    // The lock on Scout Island. The button takes any mob in view, and the lock ends with him. By itself the camera only locks on to the boss, once he is after somebody. Asked for by Clarence.
     grip() {
-      const can=G.sim.targets(G.me), hot=can.filter(i => G.sim.after(i)), take=i => { input.foe=G.gripped=i; input.locked=true; G.relock=false; };
-      if (!input.locked) { if (G.gripped>=0&&!hot.length&&S.aim==='Locked on') G.relock=true; G.gripped=-1; if (G.relock&&hot.length) take(G.ahead(hot)); return; }
+      const can=G.sim.targets(G.me), hot=can.filter(i => G.sim.chief(i)&&G.sim.after(i)), take=i => { input.foe=G.gripped=i; input.locked=true; if (G.sim.chief(i)) G.relock=false; };
+      if (!input.locked) { if (G.gripped>=0&&!hot.length) G.relock=S.aim==='Locked on'; G.gripped=-1; if (G.relock&&hot.length) take(G.ahead(hot)); return; }
       if (G.gripped<0) { const i=G.ahead(can.filter(i => G.sim.after(i)||G.sim.inView(i))); if (i>=0) return take(i); }
-      else { const now=can.includes(input.foe)?input.foe:G.gripped; if (can.includes(now)) { G.gripped=now; input.foe=now; return; } if (hot.length) return take(G.sim.closest(hot)); }
-      input.locked=false; input.foe=G.gripped=-1; G.relock=true; },
+      else { const now=can.includes(input.foe)?input.foe:G.gripped; if (can.includes(now)) { G.gripped=now; input.foe=now; return; } if (G.relock&&hot.length) return take(hot[0]); }
+      input.locked=false; input.foe=G.gripped=-1; if (!hot.length) G.relock=S.aim==='Locked on'; },
+    // The lock in a free-for-all or a team fight: it ends when the one it holds falls, instead of moving on to the next one.
+    holds() { const s=G.sim.s, now=G.gripped; G.gripped=-1; if (!input.locked||s.f[G.me].state==='dead') return; if (s.f[now]?.state==='dead'&&G.sim.targets(G.me).length) { input.locked=false; input.foe=-1; } else G.gripped=G.foe; },
     // Locks on to the next enemy to the right (1) or left (-1) on the screen.
     // Locks on to the enemy the mouse is aimed at, if it has turned far enough towards one.
     sway() { if (!input.off) return; const s=G.sim.s, me=s.f[G.me], can=G.inReach(), now=can.includes(input.foe)?input.foe:G.foe, to=i => Math.atan2(s.f[i].x-me.x,s.f[i].z-me.z), rest=can.filter(i => i!==now); if (!rest.length) { input.off=0; return; } const a=aimed(input.off,rest.map(i => { const d=to(now)-to(i); return Math.atan2(Math.sin(d),Math.cos(d)); })); if (a.to>=0) { input.foe=rest[a.to]; input.off=a.off; } },
@@ -86,12 +88,12 @@ async function start() {
       G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) { G.sim.opts.god=G.god; G.sim.opts.only=G.only; } if (G.mode==='title') G.stand(); },
     stand() { G.trial=null; G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
-    fresh(opts,weapons,map) { G.trial=null; G.sim=new (G.island?G.land.Sim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
+    fresh(opts,weapons,map) { G.trial=null; G.sim=new (G.island?G.land.Sim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); G.relock=S.aim==='Locked on'; input.locked=G.boss&&G.relock; G.front(); }, // only bosses are locked on to from the start
     // The camera's direction as the rules need it, see trued.
     yaw() { const f=G.sim.s.f; return G.sim.trued(f[G.me],f[G.foe],input.yaw,view.side??view.shoulder); },
-    front() { const f=G.sim.s.f, me=f[G.me]; input.yaw=S.aim==='Locked on'||G.island?me.face:view.facing(me,f[G.foe])??me.face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
+    front() { const f=G.sim.s.f, me=f[G.me]; input.yaw=input.locked||G.island?me.face:view.facing(me,f[G.foe])??me.face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
     tutorial() { G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
-    teach() { G.island=!!G.tutor.lesson.isle; G.fresh({ practice:true, endless:true, ...(G.island&&{ level:'easy' }) },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=true; G.front(); }, // the lesson from its start, locked on
+    teach() { const L=G.tutor.lesson, held=L.locked??input.locked; G.island=!!G.tutor.lesson.isle; G.fresh({ practice:true, endless:true, ...(G.island&&{ level:'easy' }) },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=held; G.front(); }, // the lesson from its start. The lock stays as the player left it, unless the lesson needs it on or off
     skip() { if (G.tutor.done||++G.tutor.at>=LESSONS.length) return ui.root('taught'); G.teach(); ui.close(); },
     practice() { G.tutor=null; G.mob=G.rival; G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
     explore(land) { G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // one of the levels in lands.js, from its start
@@ -214,7 +216,7 @@ async function start() {
     view.mood.cheer({ go:CHEER.start, hit:e.move==='critical'?CHEER.break:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
     const loudly={ go:[2,{ loud:.6, after:0 }], hit:e.move==='critical'?[3,{ loud:.8 }]:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
-    const first=s.wins.every(w => !w); if (e.kind==='round'&&(!isle||e.by===G.me)) { G.front(); input.foe=G.gripped=-1; if (isle) { view.snap=true; G.relock=S.aim==='Locked on'; } else if (first) input.locked=S.aim==='Locked on'; } if (e.kind==='round'&&G.mode==='net'&&(G.again||!isle&&ui.path[0]==='main'&&first)) { G.again=false; if (ui.open) ui.close(); }
+    const first=s.wins.every(w => !w); if (e.kind==='round'&&(!isle||e.by===G.me)) { if (G.boss&&first) input.locked=S.aim==='Locked on'; G.front(); input.foe=G.gripped=-1; if (isle) { view.snap=true; G.relock=S.aim==='Locked on'; } } if (e.kind==='round'&&G.mode==='net'&&(G.again||!isle&&ui.path[0]==='main'&&first)) { G.again=false; if (ui.open) ui.close(); }
   };
   // What is heard while somebody pushes the castle's doors open: seconds after their hands are on them, the sound, how high and how loud.
   const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]];
@@ -228,7 +230,7 @@ async function start() {
   const grabs=i => { G.grab=!!(!ui.open&&G.island&&i.interact&&(G.grab||G.sim.offers)); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
   const read=() => { const held=input.locked, i=grabs(ui.open?input.still():input.read()); if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
-    if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
+    if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); else if (G.brawl) G.holds(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
     const order=G.island&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:G.island?order||(G.grab?ISLAND.box.button:+!!i.shotgun):G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, opens the chest, crouches, buys levels and respawns
