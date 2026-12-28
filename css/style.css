@@ -170,3 +170,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #mini{position:absolute;left:34px;top:24px;width:180px;height:180px;pointer-events:none}#mini[hidden],.title #mini,.slim.menu-open #mini,.menu-open:has(#menu.wide) #mini{display:none}
 .slim:not(.touch) #mini{left:14px;top:58px;width:120px;height:120px}.touch #mini{width:120px;height:120px;top:calc(20px + 106px*var(--hud,1))}.touch.slim #mini{top:calc(96px + 106px*var(--hud,1))}
 #tabs.five{gap:4px}#tabs.five button{font-size:17px;padding:0 6px;min-width:max-content;white-space:nowrap}#tabs.five kbd{font-size:15px;padding:3px 7px}.slim #tabs.five{flex-wrap:wrap}.slim #tabs.five kbd{display:none}
+/* a cutscene: black bars, and nothing else on the screen */
+#ui.cine>:not(#menu):not(#in):not(#load){visibility:hidden}#ui.cine::before,#ui.cine::after{content:'';position:absolute;left:0;right:0;height:10%;background:#000;top:0}#ui.cine::after{top:auto;bottom:0}

@@ -1,7 +1,8 @@
 // Kingsbell Road: one player, or up to four friends, on the way from the fields up to Sir Brightmane, past Knights, Wizards and two Mounted Knights.
 // The rules are Scout Island's (island.js), and nothing is carried over from the other levels. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
 import { LEVELS } from './levels.js';
-import { STEP, JUMP, soar } from './sim.js';
+import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
+import { flight } from './moves.js';
 import { ISLAND, trail, sidesOf } from './island.js';
 import { PALADIN, SPEARS, PaladinSim } from './paladin.js';
 import { KnightSim } from './knight.js';
@@ -11,18 +12,25 @@ import { MountedSim, wakes } from './mounted.js';
 import { scoutBot } from './scout.js';
 import { OBJECTS } from './kingdom-objects.js';
 import * as LAND from './kingdom-map.js';
+import { THRONE, WATCH, KNEEL, RING, place, front, playerStands, castStands } from './throne.js';
+import { ThroneFight, ThronePair } from './throne-fight.js';
 const { MOBS, BOSS, CHEST, CHEST2, LEVER, LEVER2, GATES, GATE, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
 
 export const KINGDOM={
   lever:{ near:2.2, opens:.8 },  // how close the player has to stand to pull it, and how many seconds later one can go through the gates
   bridge:{ near:3.2 },           // the same for the lever of the drawbridge, which works both ways and answers again once the bridge stands still
   doors:{ from:367.4, wide:3.6, comes:.9, lets:.55, reach:.60 }, // from here on, and this far from the middle, one can push the castle's doors. comes: seconds until the hands are on them. lets: the player lets go this long after the last shove. reach: how far in front of the player the hands are
-  throne:{ near:2.6 },           // how close to the big throne one can end the level
+  throne:{ near:2.6, most:3, arc:.35, strikes:.55, line:1 }, // near: how close to the king one gets the prompt. most: whoever attacks him from further off begins the end from this far in front of him. arc, strikes: a blow counts as one at him if he is this nearly ahead (a cosine) and at most this much further off than it reaches. A blow counts from 0.6 of the way to its hit, because without a lock a lunge can go past him. line: the same for a thrown weapon, how far it may pass from his middle, in metres
+  // With friends, once the king is dead. asks: how many seconds the others have to choose, and then they bend the knee. take, kneel: the numbers for the map that mean the two answers. walk: how fast one goes to kneel. ready: seconds before the fight begins, fallen: and after it is decided.
+  vow:{ asks:30, take:9, kneel:8, walk:1.9, ready:3, fallen:2.4 },
   hop:{ takes:.75, over:.9 },    // back over a wall on to a way: how many seconds it takes. Anything lower than over is an ordinary jump
   throws:1.1,                    // a Wizard whom nobody can reach, because he stands higher or lower, casts again after this many seconds at the latest. See decide
 };
 // What a player has here besides Scout Island's, all numbers. up: the storey of the tower. su: the one of the place they are put back to. hop, heave: seconds since they began to climb over a wall, or to push the doors, or -1. hx, hy, hz: from where. jx, jy, jz: to where. top_: how high the wall is.
-const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0 }, WORLD=['lever','small','since','bridge','lift','doors'];
+const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['lever','small','since','bridge','lift','doors','crown'];
+// vow: 0 they haven't chosen, 1 they want the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
+// What happens once the king is dead, in this order: 0 nothing yet, 1 the others choose, 2 those who want the throne fight for it, 3 the last one standing takes it, 4 the last shot.
+const ACT={ choose:1, fight:2, takes:3, last:4 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1 };
 const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN, chests:[CHEST,CHEST2],
   keeps:{ more:false, take2:-1 }, // more: they have the fourth healing pot. take2: seconds since they picked it up, or -1
   kinds:{ knight:{ name:'Knight', Sim:KnightSim, bot:scoutBot }, wizard:{ name:'Wizard', Sim:WizardSim, throws:true, wide:.40, tall:1, wakes:(m,now) => { m.leapAt=now+.6; } },
@@ -31,11 +39,13 @@ const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN, che
 // The two gates of the shortcut as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE]));
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), away=(x, z) => Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1]), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
+const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, loose:true }); // nobody does anything while somebody takes the throne
 const NOW={}; // the same object each time, because it is asked for very often
 
 export class KingdomSim extends ROAD.Sim {
-  // s.lever: seconds since somebody pulled it, or -1. s.small: the same for the small chest. s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1.
-  begin(weapons) { super.begin(weapons); for (const k of WORLD) this.s[k]=-1; }
+  // s.lever: seconds since somebody pulled it, or -1. s.small: the same for the small chest. s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1. s.crown: seconds since somebody began to take the throne, see throne.js, or -1.
+  // s.act: see ACT, and s.span: seconds since it began. s.reign: who sits on the throne, or -1. s.heir: who took it from the first player, or -1. s.fell: seconds since the fight for it was decided, or -1.
+  begin(weapons) { super.begin(weapons); for (const k of WORLD) this.s[k]=-1; Object.assign(this.s,COURT); }
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],OWN,{ out:false }); }
   settle(k) { super.settle(k); const m=this.s.f[k+1]; m.up=MOBS[k].up||0; m.tied=MOBS[k].kind==='grandwizard'; } // tied: he never leaves the roof, not even by the stairs
   get costs() { return LEVELS.costs.kingdom; }
@@ -91,8 +101,83 @@ export class KingdomSim extends ROAD.Sim {
     const p=this.p, s=this.s, N=KINGDOM.doors, turn=Math.atan2(Math.sin(Math.PI/2-p.hy),Math.cos(Math.PI/2-p.hy)); p.heave+=STEP; p.t+=STEP; const t=p.heave-N.comes, over=t-DOOR.strain-DOOR.push, x=DOOR.x+LAND.handAt(Math.min(LAND.doorAt(Math.max(0,t)),DOOR.slip))[0]-N.reach;
     if (t>0&&s.doors<0) { s.doors=0; this.say('doors'); } if (t<=0) { const k=ease(p.heave/N.comes); p.x=mix(p.hx,x,k); p.z=mix(p.hz,0,k); } else if (over<0) { p.x=x; p.z=0; } p.face=p.hy+turn*ease(p.heave/.6); p.lx=p.x; p.lz=p.z; p.vx=p.vz=0;
     if (over>N.lets) { p.heave=-1; this.set(p,'free',{ queued:-9, want:'', clip:'' }); } }
-  rides(p) { return p.shot>=0||p.hop>=0||p.heave>=0; }
-  carried() { const p=this.p; if (p.shot>=0) this.shoot(); else if (p.hop>=0) this.hops(); else this.heaves(); }
+  // ---------- the king and his throne ----------
+  // Whom the camera shows, for everyone: the player who takes the throne, and at the very end the one who has it. Otherwise -1.
+  get kinged() { const s=this.s; return s.act===ACT.last?s.f[s.reign]?.gone?-1:s.reign:s.crown>=0&&(!s.act||s.act===ACT.takes)?this.crew.find(i => s.f[i].state==='crown')??-1:-1; }
+  get last() { return this.s.act===ACT.last?this.s.span:-1; } // seconds since the last shot began, or -1
+  get fights() { return this.s.act===ACT.fight; }
+  // Does this player still have to choose? And how many seconds are left for it.
+  get asked() { const s=this.s, p=this.p; return s.phase==='fight'&&s.act===ACT.choose&&!p.vow&&!p.gone&&this.me!==s.reign; }
+  get left_() { return Math.max(0,KINGDOM.vow.asks-this.s.span); }
+  get dais() { return ground(...place(2)); }
+  // One press in front of the king begins it, and so does any attack on him: a blow, a thrown weapon, the shotgun.
+  crowns() {
+    const p=this.p, s=this.s, [f,z]=front(p.x,p.z), a=Math.atan2(z,Math.max(.1,f)), d=Math.min(Math.hypot(f,z),KINGDOM.throne.most), near=Math.max(d*Math.cos(a),1.1); if (s.crown>=0||s.phase!=='fight') return;
+    const [x,y]=place(near,Math.max(-2,Math.min(2,d*Math.sin(a)))); Object.assign(p,{ x, z:y, lx:x, lz:y, hx:x, hz:y, hy:p.face, vx:0, vz:0, slide:0, armed:true, flyFor:-1, restAt:-1, aloft:false, air:-1, sink:0, skid:0, pause:0, low:false, sip:-1, trig:-1, heave:-1 });
+    this.set(p,'crown',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); s.crown=0; this.say('crown',{ w:p.w }); }
+  // Does what this player does now strike the king?
+  strikes(p) {
+    const N=KINGDOM.throne, [x,z]=place(0), dx=x-p.x, dz=z-p.z, d=Math.hypot(dx,dz), ahead=(dx*Math.sin(p.face)+dz*Math.cos(p.face))/(d||1);
+    if (p.flyFor>=0) { const u=Math.sin(p.flyA), v=Math.cos(p.flyA), X=x-p.flyX, Z=z-p.flyZ, along=X*u+Z*v; if (along>0&&Math.abs(X*v-Z*u)<=N.line&&Math.max(flight(p.w,p.flyFor).along,p.restAt>=0?(p.restX-p.flyX)*u+(p.restZ-p.flyZ)*v:0)>=along-1.5) return true; }
+    if (p.trig>=0&&p.fired&&p.trig<ISLAND.gun.free) return d-RULES.radius<=ISLAND.gun.far&&Math.acos(Math.min(1,ahead))<=ISLAND.gun.arc+Math.asin(Math.min(1,RULES.radius/Math.max(d,.01)));
+    if (p.state!=='attack'||p.move==='throw') return false; const m=this.judge(p.mark).move(p); return !!m&&p.t>=(m.ahead??m.hit)*.6&&p.t<=m.end+1e-6&&d<=m.reach+N.strikes&&ahead>=N.arc; }
+  // One step of it. Friends who are in the hall step aside and watch.
+  crowned() {
+    const p=this.p, s=this.s, k=playerStands(s.crown,[...front(p.hx,p.hz),p.hy],ARMS[p.w].type,s.act===ACT.takes), [x,z]=place(k.f,k.z); p.t+=STEP; p.vx=p.vz=0; p.x=p.lx=x; p.z=p.lz=z; p.face=k.yaw;
+    if (s.act||s.phase!=='fight'||s.crown>1.4) return; for (const i of this.crew) { const q=s.f[i], [a,b]=place(...WATCH[playerAt(i)]); if (q===p||q.x<396||q.state==='dead'||q.gone) continue; if (q.state!=='free') this.set(q,'free',{ block:false, queued:-9, want:'', clip:'' }); const u=1-Math.exp(-STEP*5); q.x=q.lx=mix(q.x,a,u); q.z=q.lz=mix(q.z,b,u); q.vx=q.vz=0; q.face=Math.atan2(place(0)[0]-q.x,place(0)[1]-q.z); } }
+  // Once the player sits, the others choose, if there are any, and otherwise comes the last shot.
+  ends() {
+    const s=this.s, i=this.kinged; if (s.phase!=='fight'||s.crown<0) return; if (i<0) return this.closes(); if (s.crown<THRONE.total) return; s.crown=THRONE.total; s.reign=i; this.set(s.f[i],'reign');
+    const rest=this.crew.filter(j => j!==i); this.acts(rest.length?ACT.choose:ACT.last); for (const j of rest) { const [f,z]=WATCH[playerAt(j)]; this.stage(j,f,z,Math.atan2(f,-z)); } }
+  // The end of the level. It comes at once if whoever has the throne leaves the game.
+  closes() { const s=this.s; s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:0, vs:TOP, tick:s.tick }); }
+  acts(n) { const s=this.s; if (s.act===ACT.fight) for (const i of this.seats) Object.assign(s.f[i],{ foe:TOP, mark:TOP, prey:-1, hitBy:-1, posture:0 }); s.act=n; s.span=0; s.fell=-1; this.events.push({ kind:'act', by:Math.max(0,s.reign), vs:Math.max(0,s.reign), act:n, tick:s.tick }); }
+  // Puts a player somewhere in the hall, on their feet and as good as new, wherever they were and whatever they did.
+  stage(i, f, z, face) {
+    const p=this.s.f[i], [x,y]=place(f,z); Object.assign(p,{ x, z:y, lx:x, lz:y, sx:x, sz:y, face, up:0, su:0, out:false, top:false, fresh:false, shot:-1, hop:-1, heave:-1, aloft:false, off:false, hard:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, vx:0, vz:0, slide:0, pause:0, low:false, sip:-1, trig:-1, held_:false, backed:false,
+      health:this.most(p), posture:0, armed:true, flyFor:-1, restAt:-1, struck:0, lockUntil:-9, guardLock:-9, guardUntil:-9, riposteTill:-9, prey:-1, hitBy:-1, foe:TOP, mark:TOP }); this.set(p,'free',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); }
+  // ---------- who else wants the throne ----------
+  // From here on nothing else in the level goes on.
+  courtly(input) {
+    const s=this.s, on=ACT, T=KINGDOM.vow, F=s.f, crew=this.crew; s.span+=STEP; if (F[s.reign]?.gone&&s.act!==on.takes) return this.closes(); if (s.act!==on.fight) { s.now+=STEP; for (const i of crew) F[i].flash+=STEP; } for (const i of crew) if (['reign','kneel','cast'].includes(F[i].state)||F[i].state==='dead'&&s.act!==on.fight) F[i].t+=STEP;
+    const kneeling=crew.filter(i => F[i].vow===2), takers=this.seats.filter(i => F[i].vow===1&&!F[i].gone); for (const i of kneeling) this.bends(F[i]);
+    if (s.act===on.choose) {
+      for (const i of crew) { const p=F[i]; if (i===s.reign) continue; if (!p.vow) { const map=input[playerAt(i)].map, vow=map===T.take?1:map===T.kneel||s.span>=T.asks?2:0; if (vow) { p.vow=vow; if (vow===2) p.row=this.seats.filter(j => F[j].row>=0).length; this.as(i,() => this.say('vow',{ vow })); } } if (p.vow!==2) p.t+=STEP; }
+      if (crew.some(i => i!==s.reign&&!F[i].vow)) return; if (takers.length>1) this.duels(takers); else if (takers.length) this.usurps(takers[0]); else if (crew.every(i => F[i].state!=='free')) this.acts(on.last); return; }
+    if (s.act===on.fight) {
+      (this.fight??=new ThroneFight(this)).run(input,takers.map(playerAt),s.span<T.ready); const up=takers.filter(i => F[i].state!=='dead'); if (s.span<T.ready||up.length>1) return; s.fell=Math.max(0,s.fell)+STEP; if (s.fell<T.fallen) return;
+      if (up.length) this.usurps(up[0]); else if (takers.length) this.duels(takers); else this.acts(on.last); return; } // if the last ones fall together they fight again
+    if (s.act===on.takes) {
+      s.crown+=STEP; const p=F[s.heir], q=F[s.reign]; if (p.gone) return this.closes(); this.as(s.heir,() => this.crowned()); const k=castStands(s.crown); [q.x,q.z]=place(k.f,k.z); q.lx=q.x; q.lz=q.z; q.face=k.yaw;
+      if (s.crown>=THRONE.total) { s.crown=THRONE.total; s.reign=s.heir; this.set(p,'reign'); this.acts(on.last); } return; }
+    for (const i of kneeling) if (F[i].state==='free') { [F[i].x,F[i].z]=place(...KNEEL[F[i].row]); this.kneelsDown(F[i]); } if (s.span>=THRONE.finale) this.closes(); }
+  // One step of the way to the place beside the throne, and down on one knee there.
+  bends(p) {
+    if (p.state!=='free') return; const [x,z]=place(...KNEEL[p.row]), dx=x-p.x, dz=z-p.z, d=Math.hypot(dx,dz), v=KINGDOM.vow.walk; p.t+=STEP; if (d<=v*STEP) { p.x=x; p.z=z; return this.kneelsDown(p); }
+    p.vx=dx/d*v; p.vz=dz/d*v; p.x+=p.vx*STEP; p.z+=p.vz*STEP; p.lx=p.x; p.lz=p.z; const off=Math.atan2(dx,dz)-p.face; p.face+=Math.atan2(Math.sin(off),Math.cos(off))*(1-Math.exp(-STEP*8)); }
+  kneelsDown(p) { p.vx=p.vz=0; p.lx=p.x; p.lz=p.z; p.face=Math.atan2(place(0)[0]-p.x,-p.z); this.set(p,'kneel'); }
+  // They stand in a circle in the middle of the hall and look at each other.
+  duels(all) {
+    this.acts(ACT.fight); all.forEach((i,k) => { const a=k*2*Math.PI/all.length, f=(RING.from+RING.to)/2; this.stage(i,f+4.4*Math.cos(a),3.6*Math.sin(a),0); const p=this.s.f[i], [x]=place(f); p.face=Math.atan2(x-p.x,-p.z); p.foe=p.mark=all[(k+1)%all.length]; }); for (const i of all) this.as(i,() => this.say('round')); }
+  // The last one standing comes for the crown.
+  usurps(i) {
+    const s=this.s, old=s.f[s.reign]; this.acts(ACT.takes); this.stage(i,THRONE.near,0,Math.PI/2); const p=s.f[i]; Object.assign(p,{ hx:p.x, hz:p.z, hy:p.face }); this.set(p,'crown'); this.set(old,'cast'); s.heir=i; s.crown=0; this.as(i,() => this.say('crown',{ w:p.w, again:true })); }
+  // ---------- what the screen and the camera ask during the fight ----------
+  rival(i) { return this.fights&&playerAt(i)>=0&&this.s.f[i]?.vow===1&&!this.s.f[i].gone; }
+  stands(i) { return this.rival(i)?this.s.f[i].state!=='dead':super.stands(i); }
+  judge(i) { return this.rival(i)?(this.pair??=new ThronePair(this)).of(this.s,this.p,this.s.f[i]):super.judge(i); }
+  targets() { if (!this.s.act) return super.targets(); return this.rival(this.me)?this.seats.filter(i => i!==this.me&&this.stands(i)):[]; }
+  side(i) { return this.rival(i)?10+playerAt(i):super.side(i); }
+  dist(i=this.me) { return this.fights&&playerAt(i)>=0?this.as(i,() => { const p=this.p, q=this.s.f[p.foe]; return Math.hypot(p.x-q.x,p.z-q.z); }):super.dist(i); }
+  aims(f, foe, yaw) { const i=this.s.f.indexOf(foe); return this.rival(i)?this.judge(i).aims(f,foe,yaw):super.aims(f,foe,yaw); }
+  kneels(f, foe, ang) { const i=this.s.f.indexOf(foe); return this.rival(i)?this.stands(i)&&this.judge(i).kneels(f,foe,ang):super.kneels(f,foe,ang); }
+  kneeler(ang) { return this.fights?this.targets().find(i => this.kneels(this.p,this.s.f[i],ang))??-1:super.kneeler(ang); }
+  inView(i) { return this.rival(i)||super.inView(i); }
+  step(input) {
+    if (this.s.act&&this.s.phase==='fight') return this.courtly(input); const s=this.s, still=s.crown>=0&&s.phase==='fight'; super.step(still?input.map(resting):input); if (s.phase!=='fight') return;
+    if (s.crown<0&&s.since>=0&&s.doors>=0) for (const i of this.crew) { const p=s.f[i]; if (s.crown<0&&p.x>380&&!p.up&&p.state!=='dead'&&!this.rides(p)&&this.strikes(p)) this.as(i,() => this.crowns()); } this.ends(); }
+  rides(p) { return p.shot>=0||p.hop>=0||p.heave>=0||['crown','reign','kneel','cast'].includes(p.state); }
+  carried() { const p=this.p; if (p.shot>=0) this.shoot(); else if (p.hop>=0) this.hops(); else if (p.state==='crown') this.crowned(); else if (p.heave>=0) this.heaves(); }
 
   // ---------- the enemies ----------
   bind(J, k) {
@@ -113,19 +198,19 @@ export class KingdomSim extends ROAD.Sim {
   get crossed() { return this.crew.some(i => { const { x, z, state }=this.s.f[i]; return state!=='dead'&&x>BRIDGE.from-.6&&x<BRIDGE.hinge[0]+1&&Math.abs(z-BRIDGE.z)<BRIDGE.w+.8; }); }
   // What the button would do where the player stands: '' for nothing.
   get spot() {
-    const s=this.s, p=this.p, near=ISLAND.box.near, up=p.up||0; if (p.state==='dead'||this.rides(p)||p.aloft||s.phase!=='fight') return ''; const after=this.freed;
+    const s=this.s, p=this.p, near=ISLAND.box.near, up=p.up||0; if (p.state==='dead'||this.rides(p)||p.aloft||s.act||s.phase!=='fight') return ''; const after=this.freed;
     if (!p.gun&&p.take<0&&up===LAST&&far(p,CHEST)<=near) return 'chest'; if (up) return ''; if (!p.more&&p.take2<0&&far(p,CHEST2)<=near) return 'small'; if (s.lever<0&&far(p,LEVER)<=KINGDOM.lever.near) return 'lever'; if (!after) return '';
     if (LAND.bridgeStill(after)&&far(p,LEVER2)<=KINGDOM.bridge.near) return s.bridge>=0&&this.crossed?'busy':'bridge'; const N=KINGDOM.doors; if (s.doors<0&&!this.crew.some(i => s.f[i].heave>=0)&&p.x>N.from&&p.x<DOOR.x&&Math.abs(p.z)<N.wide) return 'doors';
-    return s.doors>=0&&Math.hypot(p.x-THRONES[0][0]+1.4,p.z)<=KINGDOM.throne.near?'throne':''; }
+    const [f,z]=front(p.x,p.z); return s.doors>=0&&s.crown<0&&f>.6&&Math.hypot(f-1.4,z)<=KINGDOM.throne.near?'throne':''; }
   get boxes() { const s=this.s; return [{ ...CHEST, holds:'gun', open:s.chest, has:p => p.gun, take:p => p.gun?-1:p.take }, { ...CHEST2, holds:'pot', open:s.small, has:p => p.more, take:p => p.more?-1:p.take2 }]; }
   get offers() { return !!this.spot; }
-  get offer() { const s=this.s; return { chest:s.chest<0?'Open the chest':'Pick up the shotgun', small:s.small<0?'Open the chest':'Pick up the healing pot', lever:'Pull the lever', bridge:s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Finish the level' }[this.spot]||''; }
+  get offer() { const s=this.s; return { chest:s.chest<0?'Open the chest':'Pick up the shotgun', small:s.small<0?'Open the chest':'Pick up the healing pot', lever:'Pull the lever', bridge:s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Take the throne' }[this.spot]||''; }
   get found() { const { gun, take, more, take2 }=this.p, s=this.s, { gives }=ISLAND.box, on=t => t>=gives&&t<gives+3.2; return gun&&on(take)?'gun':more&&on(take2)?'pot':s.lever>=0&&s.lever<3.2?'gates':s.since>=.7&&s.since<5.5?'freed':''; }
   reach(i) {
     const s=this.s, p=this.p, what=this.spot; if (!this.presses(i)) return;
     if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='chest') { if (s.chest<0) { s.chest=0; this.say('open'); } else p.take=0; } else if (what==='small') { if (s.small<0) { s.small=0; this.say('open'); } else p.take2=0; }
     else if (what==='bridge') { const raise=s.bridge>=0; s[raise?'lift':'bridge']=0; this.say('lever',{ bridge:raise?'up':'down' }); } else if (what==='doors') { Object.assign(p,{ heave:0, hx:p.x, hz:p.z, hy:p.face, low:false, sip:-1, trig:-1 }); this.set(p,'push',{ block:false, sprint:false, queued:-9, want:'' }); }
-    else if (what==='throne') { s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:0, vs:TOP, tick:s.tick }); } }
+    else if (what==='throne') this.crowns(); }
   // There is something in both chests for everybody.
   lid() {
     const s=this.s, p=this.p, { gives, shows }=ISLAND.box; if (p.take>=0&&p.take<9&&s.chest>=shows) p.take+=STEP; if (p.take2>=0&&p.take2<9&&s.small>=shows) p.take2+=STEP;
@@ -137,10 +222,10 @@ export class KingdomSim extends ROAD.Sim {
     this.J.forEach((J,k) => { const f=s.f[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (s.f[i].x-f.spX)*Math.sin(f.spA)+(s.f[i].z-f.spZ)*Math.cos(f.spA);
       if (!this.crew.filter(i => this.fair(i)&&this.shares(s.f[i],f)).sort((a,b) => at(a)-at(b)).some(i => this.as(i,() => J.pierces(q)))) J.comes(q); }); }
   // ---------- once Sir Brightmane is beaten ----------
-  // That isn't the end: the way back and the castle open. It ends at the throne, or when the player falls who is on their own.
+  // That isn't the end: the way back and the castle open. It ends on the throne, or when the player falls who is on their own.
   get won() { return false; }
   frees() { const s=this.s; s.since=0; for (const i of this.seats) { s.f[i].top=s.f[i].fresh=false; } this.events.push({ kind:'freed', by:0, vs:TOP, tick:s.tick }); }
   // What a state that comes over the network has to hold besides Scout Island's.
-  sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return WORLD.every(k => Number.isFinite(s[k]))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&Number.isFinite(p.take2)&&typeof p.more==='boolean'&&typeof p.out==='boolean'); }
+  sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir].every(Number.isInteger)&&s.act>=0&&s.act<=ACT.last&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&Number.isFinite(p.take2)&&typeof p.more==='boolean'&&typeof p.out==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;

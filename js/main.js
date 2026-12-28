@@ -4,6 +4,7 @@ import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copySta
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
 import { BrawlSim } from './brawl.js';
+import { KINGDOM } from './kingdom.js';
 import { ISLAND } from './island.js';
 import { LANDS, landOf } from './lands.js';
 import { SPOTS, place } from './jump-spots.js';
@@ -46,6 +47,7 @@ async function start() {
     tryJump(n) { if (!G.god) return; const T=G.trial?.game??{ sim:G.sim, land:G.land }, spot=SPOTS[(n+SPOTS.length)%SPOTS.length]; G.land=LANDS[spot.land]; G.fresh({ seed:4, level:S.diff.toLowerCase(), god:true },[wid()],G.land.map); G.trial={ at:SPOTS.indexOf(spot), game:T };
       place(G.sim,spot); input.locked=G.relock=false; G.front(); input.pitch=-.12; ui.close(); },
     endTrial(text) { if (!G.trial) return; ({ sim:G.sim, land:G.land }=G.trial.game); G.trial=null; prev=null; acc=0; view.snap=true; G.orders=[]; G.gap=false; input.clear(); input.foe=G.gripped=-1; G.front(); G.apply(); if (text) { ui.close(); ui.toast(text); } },
+    vow(n) { G.answered=performance.now(); G.orders.push(n===1?KINGDOM.vow.take:KINGDOM.vow.kneel); ui.close(); }, // the answer to the question on the throne, through the buttons as well
     buy(k) { G.orders.push(k+2); }, // a level from the menu: a button for one tick, then none for one tick, so that the same one can follow. See IslandSim.shop
     get god() { return (G.boss&&!G.pair||G.island&&!G.crew)&&!G.tutor&&G.mode==='ai'&&S.god==='On'; }, // God mode: only in a boss fight or on Scout Island, started alone
     get rival() { return mobCalled(S.rival); }, get stale() { return G.mode==='ai'&&!G.boss&&!G.island&&!G.tutor&&G.mob!==G.rival; }, // stale: another opponent has been chosen since the fight began
@@ -145,6 +147,9 @@ async function start() {
     // Kingsbell Road: the drawbridge comes down, the castle's doors groan and give way step by step, and Sir Brightmane is beaten.
     if (e.kind==='thump') { sound.play('slam',{ pitch:.6, loud:1.2 }); sound.play('woodblock',{ pitch:.4 }); view.bump(1.2); }
     if (e.kind==='doors') { for (const [t,name,pitch,loud] of DOORS) soon(t,name,{ pitch, loud }); view.rumble(.5,9); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
+    if (e.kind==='crown') { input.locked=false; input.yaw=Math.PI/2; for (const [t,name,pitch,loud] of e.again?CROWN2:CROWN) soon(t,name,{ pitch, loud }); }
+    if (e.kind==='act') { view.snap=true; input.clear(); if (e.act===1) { input.yaw=G.me===e.by?-Math.PI/2:Math.PI/2; input.pitch=-.1; } if (e.act===2) { for (const t of [0,1,2]) soon(t,'count',{ exact:true, loud:1 }); soon(3,'go',{ exact:true, loud:1 }); } }
+    if (e.kind==='vow') sound.play(e.vow===1?'raise':'step',{ loud:.8 });
     if (e.kind==='freed') { view.bump(1.2); setTimeout(() => { if (!sound.endingPlays()) sound.play('matchwon',{ exact:true }); },700); }
     if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
     if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); if (own&&!G.sim.god) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(e.by,f,!!G.sim.god); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
@@ -209,6 +214,10 @@ async function start() {
   };
   // What is heard while somebody pushes the castle's doors open: seconds after their hands are on them, the sound, how high and how loud.
   const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]];
+  // And while they take the throne, by throne.js: steps, the stab, the throw, the crown on the floor, and the seat.
+  const CROWN=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.88,'swing',.9,1.2],[2.05,'critical',1,1.1],[3.0,'swing',1.3,.6],[3.6,'step',.8,1],[4.0,'swing',.6,1.4],[4.72,'smash',.8,1],[4.76,'fall',1,.9],[4.95,'woodblock',1.9,.6],[5.4,'step',1,1],[5.75,'step',1,1],[6.05,'step',1,1],[7.05,'slam',.55,.8],[8.1,'woodblock',2.2,.5]],
+    // The first time the crown is caught and put on, the second time it is taken off somebody's head.
+    CROWN2=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.93,'woodblock',1.9,.5],[2.6,'woodblock',2.2,.4],...CROWN.filter(([t]) => t>3.5&&t<4.9),...CROWN.filter(([t]) => t>5.1&&t<7.8)];
   const soon=(after, name, o) => cues.push({ at:G.sim.s.now+after, gun:true, name, o:{ ...o, loud:o.loud*sound.volume.near } });
   let cues=[], beat=0, burning=false;
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
