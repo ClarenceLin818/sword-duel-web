@@ -13,6 +13,9 @@ import * as HUNTER from './troll-model.js';
 import { TrollSpears } from './troll-spear.js';
 import * as bull from './bullhorn-moves.js';
 import * as BULL from './bullhorn-model.js';
+import * as mage from './wizard-moves.js';
+import * as MAGE from './wizard-model.js';
+import { Robe, WizardFire } from './wizard-fire.js';
 import { Cracks } from './crack.js';
 import { FlyingAxe } from './orc-axe.js';
 import { kitOf, pace } from './boss.js';
@@ -36,7 +39,8 @@ const LOOK={
   greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe] },
   longarms:{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LANKY.FURY, trail:['#fff1d6','#fff1d6'], eyes:.300, pupils:.296, mouth:.085, hands:['r','l'], chest:1.55, flows:true, jaw:true, calmBrows:true, frame:{ long:1.28, from:1.7, near:.85, tilt:-7 } },
   trollspear:{ moves:hunter, parts:HUNTER.PARTS, paint:HUNTER.PAINT, fury:HUNTER.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.210, mouth:.042, hands:['spear'], chest:1.35, flows:true, jaw:true, calmBrows:true, frame:{ long:1.18, from:1.8, near:.9, tilt:-9 }, extras:() => [TrollSpears] },
-  treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] } };
+  treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] },
+  wizardstaff:{ moves:mage, parts:MAGE.PARTS, paint:MAGE.PAINT, fury:MAGE.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.208, mouth:.088, hands:['staff'], chest:1.15, flows:true, calmBrows:true, frame:{ long:1, from:1.8, near:1, tilt:-14 }, extras:() => [Robe,WizardFire] } };
 
 // The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.
 class Split extends Cracks {
@@ -61,7 +65,7 @@ export class Giant {
     for (const p of L.parts) { const b=this.bones[p.bone]??=(() => { const g=new T.Group(); g.matrixAutoUpdate=false; this.root.add(g); return g; })(), P=[], cols=[];
       // right becomes minus x, so the corners go round the other way
       for (let i=0;i<p.c.length;i++) { for (const j of [0,2,1]) { const k=i*9+j*3; P.push(-p.v[k],p.v[k+1],p.v[k+2]); } cols.push(new T.Color(L.paint[p.c[i]])); }
-      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe','arms','spear'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
+      const m=view.mesh(P,cols,null,GLOWS.includes(p.group)?glow:['wood','mallow','burning','axe','arms','spear','staff'].includes(p.group)?weapon:skin,.011); if (GLOWS.includes(p.group)) m.remove(m.children[1]), m.children[0].castShadow=false;
       p.c.forEach((c,i) => { if (L.fury[c]) { const mad=new T.Color(L.fury[c]); this.paints.push({ at:m.children[0].geometry.attributes.color, i:i*3, calm:cols[i], mad, mid:L.between?new T.Color(L.between):cols[i].clone().lerp(mad,.5) }); } });
       if (p.group==='body') for (const h of this.halo) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
       if (p.group==='mallow'&&p.bone==='hammer') for (const h of this.flare) { const s=view.mesh(P,cols,null,skin,h.fat).children[1]; s.material=h.m; s.visible=false; b.add(s); h.all.push(s); }
@@ -71,6 +75,8 @@ export class Giant {
   }
   pose(sim, f, dt, extra) {
     const { bossPose, bossWalk, mixPose, STRIDE }=this.is.moves, K=kitOf(f), C=K.clips, s=sim.s, t=f.t+extra, sp=Math.hypot(f.vx,f.vz), n=Math.sin(f.face), c=Math.cos(f.face), won=(s.phase==='end'||s.phase==='over')&&sim.team.every(p => p.state==='dead'); let q, id=f.state;
+    // In the levels he only holds his weapon ready while he is after somebody or alarmed, and he bends down to a dead ally. Not all of them have a second way to stand (bossWalk). idle comes from view.js.
+    const near=(v, on, time) => Math.max(0,Math.min(1,v+(on?dt:-dt)/time)); this.calm=near(this.calm||0,this.idle,.35); this.stoop=near(this.stoop||0,f.state==='free'&&f.mood==='alert'&&f.task===3&&f.ear<0,.4);
     const foot=Math.floor(this.phase*2); this.phase=(this.phase+dt/STRIDE.cycle*Math.min(1.4,sp/STRIDE.speed+Math.min(.5,sp)))%1; if (Math.floor(this.phase*2)!==foot&&sp>.5&&f.state==='free') this.onStep?.();
     if (f.state==='attack') { q=bossPose(K.M[f.move],t,f.far); id=f.move; }
     else if (f.state==='dead') { // a critical strike that kills looks different from in front and from behind
@@ -80,7 +86,7 @@ export class Giant {
     else if (f.state==='stagger') q=bossPose(C.stagger,Math.min(t,sim.team.some(p => sim.executes(p))?2.5:9)*C.stagger.total/K.spec.kneel);
     else if (f.state==='hit') q=bossPose(f.backed&&C.pierced||C.struck,t); else if (f.state==='ignite') q=bossPose(C.ignite,t);
     else if (won) { const since=s.phase==='over'?9:s.t+extra-.4; id=since>0?'victory':'free'; q=bossPose(since>0?C.victory:C.guard,Math.max(0,since)); }
-    else q=bossWalk(this.phase,sp>.05?(f.vx*n+f.vz*c)/sp:0,0,Math.min(1,sp/1.2)), q.p[1]+=.008*Math.sin(this.view.time*2.2), q.r[1]+=.012*Math.sin(this.view.time*2.2), q.l[1]+=.012*Math.sin(this.view.time*2.2+.5);
+    else q=bossWalk(this.phase,sp>.05?(f.vx*n+f.vz*c)/sp:0,0,Math.min(1,sp/1.2),ease(this.calm),ease(this.stoop)), q.p[1]+=.008*Math.sin(this.view.time*2.2), q.r[1]+=.012*Math.sin(this.view.time*2.2), q.l[1]+=.012*Math.sin(this.view.time*2.2+.5);
     if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'||id==='seized'||FATAL.includes(id)?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
     this.blend+=dt; let was=this.from; if (was&&this.on&&this.blend<this.fade) { const o=this.on, spin=was.spin; was=bossPose(o.clip,Math.min(o.clip.total,o.t+this.blend),o.far); was.spin=spin; }
     if (was&&this.blend<this.fade) q=mixPose(was,q,ease(this.blend/this.fade)); this.now=q;
@@ -105,7 +111,7 @@ export class Giant {
     return o; }
   draw(sim, f, at, dt, extra, flashSize) {
     const quick=pace(f), { bossBones, SCALE, BODY }=this.is.moves, L=this.is, clips=kitOf(f).clips; extra*=quick; this.sim=sim;
-    const q=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
+    const q=this.shown=this.pose(sim,f,dt,extra), B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
     const shake=(sim.opts.pair||s.freeze>0)&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,at.y||0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
     for (const k in this.bones) { let b=B[k]; if (!b&&k.startsWith('flame')) { const a=B['stick_'+k.slice(-1)]; b={ at:a.at.map((v,i) => v+a.y[i]*BODY.mallow), x:[1,0,0], y:[0,1,0], z:[0,0,1] }; } set(this.bones[k],b); }
     const lit=f.hot&&(f.state!=='ignite'||f.t>clips.ignite.burst)&&f.state!=='dead', G=this.groups, show=(k,on) => { for (const m of G[k]) m.visible=on; }; if (G.burning) { show('mallow',!lit); show('burning',lit); show('flames',lit); }
@@ -124,7 +130,7 @@ export class Giant {
   happened(e) { if (e.kind==='hit'&&e.by!==1) this.fresh.push({ who:e.who??e.by, move:e.move, damage:e.damage }); for (const x of this.extras) x.happened?.(e); }
   squash(m, y, k) { m.scale.y=k; m.position.y=y*(1-k); }
   // Where the head of his weapon is, or his hand.
-  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow??.12,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones.spear||this.bones.log||this.bones['stick_'+'rl'[i]]||this.bones['hand_'+'rl'[i]]).matrixWorld); }
+  mallow(i) { return new T.Vector3(0,this.is.moves.BODY.mallow??.12,0).applyMatrix4((this.bones.hammer||this.bones.axe||this.bones.spear||this.bones.staff||this.bones.log||this.bones['stick_'+'rl'[i]]||this.bones['hand_'+'rl'[i]]).matrixWorld); }
   trail(f, t) {
     const { bossPose, bossSticks }=this.is.moves, m=f.state==='attack'&&!kitOf(f).steady?.includes(f.move)&&kitOf(f).M[f.move], h=m&&m.hits.find(h => t>h.at-.08&&t<h.end+.06); this.is.hands.forEach((k,i) => { const M=this.trails[i], on=h&&(h.by==='both'||h.by===k); M.visible=!!on; if (!on) return; const p=M.geometry.attributes.position.array; let n=0, last=null; M.material.color.set(this.is.trail[+f.hot]);
       for (let j=0;j<=12;j++) { const u=j/12, [a,b]=bossSticks(bossPose(m,t-.12*(1-u),f.far))[k], w=.35+.65*(1-u)*.0, at=x => [-(a[0]+(b[0]-a[0])*x),a[1]+(b[1]-a[1])*x,a[2]+(b[2]-a[2])*x], e=[at(1.08-.55*u*1),at(1.08)];

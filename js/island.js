@@ -164,7 +164,7 @@ class Trail extends Sim {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
     Object.assign(J,{
       keep:(f,inside) => isle.keep(f,inside), open:(x,z) => isle.open(x,z),
-      emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,data); },
+      emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
       aims:(f,foe,yaw) => (!me(f)||far(f,foe)<ISLAND.near)&&up('aims',f,foe,yaw),
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),

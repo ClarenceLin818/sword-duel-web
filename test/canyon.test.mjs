@@ -35,7 +35,7 @@ test('canyon: a player starts with nothing, and every mob pays', () => {
   const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.gun],[0,3,false]); assert.deepEqual(MOBS.map(m => LEVELS.earns[m.kind]).filter(n => !(n>0)),[]); });
 test('canyon: a Troll on his ledge throws spears down at a player whom he can not reach, and they strike whoever is in the way', () => {
   const k=MOBS.findIndex(m => m.kind==='troll'&&m.at[0]===181), g=game({ players:2 }); beat(g,...all.filter(i => i!==k+1)); put(g,174,-4); put(g,150,8,g.seats[1]); g.wake(k,0); run(g,900); const t=kinds(g,'hit').filter(e => e.vs===k+1);
-  assert.ok(t.length>=3&&t.every(e => e.move==='throw'),'he throws, and never comes down: '+t.map(e => e.move)); assert.ok(ground(g.s.f[k+1].x,g.s.f[k+1].z)>19); assert.ok(ground(181,-4)-ground(174,-4)>2);
+  assert.ok(t.length>=3&&t.every(e => e.move==='javelin'),'he throws, and never comes down: '+t.map(e => e.move)); assert.ok(ground(g.s.f[k+1].x,g.s.f[k+1].z)>19); assert.ok(ground(181,-4)-ground(174,-4)>2);
   const h=game({ players:2 }); beat(h,...all.filter(i => i!==k+1)); put(h,172,-4); put(h,175,-4,h.seats[1]); h.wake(k,0); run(h,420); assert.ok(h.events.some(e => ['hit','block'].includes(e.kind)&&e.vs===k+1&&e.by===h.seats[1])); });
 test('canyon: the catapult takes a player into The Bonepit, where Big Chop waits, and his axe stays inside', () => {
   const g=game(); beat(g,...all); put(g,CANNON.at[0]-5,0); assert.ok(walk(g,...CANNON.at,2)||g.p.shot>=0); run(g,30); assert.ok(g.p.shot>=0); run(g,Math.ceil((SHOT.load+SHOT.fly)*120)+60); assert.ok(g.p.top); assert.equal(g.p.shot,-1); assert.equal(g.giant,CHOP);
@@ -56,3 +56,5 @@ test('canyon: friends keep in step over a poor connection, with a Troll throwing
 test('canyon: an invite to it says what it is, and each level has its own words', () => {
   const c=newCode('canyon'); assert.equal(kindOf(c),'canyon'); assert.equal(codeIn('#'+c),c); assert.equal(landOf('canyon').Sim,CanyonSim); assert.equal(landOf('boss'),undefined);
   for (const L of LANDS) { const g=new L.Sim({ seed:1 }); g.begin([0]); assert.equal(g.left,L.others); assert.equal(g.s.map,L.map); assert.equal(g.name(L.others+1),L.boss); assert.equal(L.pots(g.p),g.p.pots); } });
+test('canyon: a Troll’s spear is told as his spear, not as a weapon a player threw', () => {
+  const g=game(), i=g.land.MOBS.findIndex(m => m.kind==='troll')+1, J=g.judge(i); while (g.s.phase==='count') g.tick([NEUTRAL]); const m=g.s.f[i], p=g.p; Object.assign(m,{ flyX:p.x, flyZ:p.z }); g.events.length=0; J.resolve(1,'throw'); const e=g.events.find(q => q.kind==='hit'); assert.equal(e.move,'javelin'); });

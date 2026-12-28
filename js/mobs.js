@@ -11,6 +11,7 @@ import { ClubOrcSim, AxeOrcSim } from './orcmob.js';
 import { KnightSim } from './knight.js';
 import { TrollSim, SPEARS } from './troll.js';
 import { BullhornSim, LOG } from './bullhorn.js';
+import { WizardSim, STAFF } from './wizard.js';
 const THREE={ full:'Attacks, blocks and parries.', lacks:{ rows:['botw','combo','thrust','dodge','dash'], beh:['Dodge only'], atk:['Charged attack'] } }; // for whoever has three blows, a block, a parry and nothing else
 export const MOBS=[
   { id:'duelist', name:'Duelist', the:'the AI', who:'A fighter like you, with any of the three weapons and every move.', Sim, bot:set => set },
@@ -29,5 +30,6 @@ export const MOBS=[
   { id:'troll', name:'Troll', the:'the Troll', weapon:'spears', who:'A stooping hunter, a quarter taller than you, with a long spear. He strikes up to three times, and from further away he throws his spears. He never runs out of them. He never blocks or parries. Five hits beat him, and two parries break his posture.', Sim:TrollSim, bot:false, kit:SPEARS },
   { id:'bullhorn', name:'Bullhorn', the:'Bullhorn', weapon:'tree log', who:'A bull twice your size who fights with a whole tree log. You can block and parry his three blows. When the log flashes red he is about to slam it down, and nothing stops that: roll, dash or step aside, then hit him while he catches his breath.', Sim:BullhornSim, bot:false, kit:LOG },
   { id:'knight', name:'Knight', the:'the Knight', weapon:'sword and shield', who:'One of Sir Brightmane’s foot soldiers, your size, in steel, with a sword and a shield. He cuts twice and then thrusts past his shield, blocks and parries. Three hits beat him, and one parry breaks his posture.', Sim:KnightSim, bot:scoutBot, ...THREE },
+  { id:'wizard', name:'Wizard', the:'the Wizard', weapon:'staff', who:'A hooded mage of Sir Brightmane’s kingdom, your size. He shoots fire bolts from his staff, and swings it at you when you come close. You can block and parry both, but fire you only block still burns. He never does either. Hit him while he gathers his fire and it goes out. Two hits beat him.', Sim:WizardSim, bot:false, kit:STAFF },
 ];
 export const mobOf=id => MOBS.find(m => m.id===id)||MOBS[0], mobCalled=name => MOBS.find(m => m.name===name)||MOBS[0];

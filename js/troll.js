@@ -28,59 +28,68 @@ export const SPEARS=enlist({ id:'troll', spec:TROLL, M, clips:TROLL_CLIPS, pose:
 const FROM=(b => b.at.map(v => v*SCALE))(bossBones(bossPose(M.javelin,THROWN.out)).spear), REACH=BODY.tip*SCALE;
 export const HOW={ flies:0, ground:1, struck:2, parried:3, edge:4 };
 // Where the point of the spear is t seconds after it left his hand, and how far that is along its way. fall: how steeply it points down.
-export const pointAt=(f, t) => { const far=FLIGHT.speed*t; const past=Math.max(0,far-f.spFar); return { along:far, x:f.spX+Math.sin(f.spA)*far, y:f.spY-f.spFall*far-FLIGHT.bend*past*past, z:f.spZ+Math.cos(f.spA)*far, fall:Math.atan(f.spFall+2*FLIGHT.bend*past) }; };
+export const pointAt=(f, t, F=FLIGHT) => { const far=F.speed*t; const past=Math.max(0,far-f.spFar); return { along:far, x:f.spX+Math.sin(f.spA)*far, y:f.spY-f.spFall*far-F.bend*past*past, z:f.spZ+Math.cos(f.spA)*far, fall:Math.atan(f.spFall+2*F.bend*past) }; };
+// What he throws, for whoever fights like him with something else (wizard.js). move: the attack it leaves his hand in, at out seconds. back: the move that gets him out of reach first. from: where his fist is then.
+// reach: how far in front of that its point starts. near: how far behind its start it can already strike somebody.
+const SHOT={ move:'javelin', back:'skip', out:THROWN.out, flight:FLIGHT, from:FROM, reach:REACH, near:REACH };
 // Does he hold a spear now?
 export const armed=(f, t=f.t) => !(f.state==='attack'&&f.move==='javelin'&&t>=THROWN.out-1e-6&&t<THROWN.next);
 
 // f.spT: seconds since the last spear left his hand, or -1; spX, spY, spZ: where its point was then; spA: which way it goes; spFall: how much it sinks for every metre as far as spFar, where the player was; spEnd: when its flight ended, or -1; spHow: how (HOW); spLead: how far ahead of the player he aims this time.
 export class TrollSim extends BossSim {
   get kit() { return SPEARS; }
+  get shot() { return SHOT; }
   get goal() { return RULES.wins; }
   get fixed() { return false; } // the player chooses the map
   constructor(opts={}) { super({ ...opts, players:1, pair:false }); }
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; Object.assign(f,{ x:at, leapAt:1, spT:-1, spX:0, spY:0, spZ:0, spA:0, spFall:0, spFar:0, spEnd:-1, spHow:0, spLead:0 }); }
   blow(f, move) {
-    if (f.giant) return super.blow(f,move==='throw'?'javelin':move);
+    if (f.giant) return super.blow(f,move==='throw'?this.shot.move:move);
     const m=super.blow(f,move); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?['free','attack','recoil'].includes(foe.state):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }
   decide(f, foe) {
     const d=this.span(), a=this.toward(f,foe)-f.face; if (Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.5) return; // keeps turning
-    const can=STRINGS.filter(o => d>=o.near&&d<=o.far&&(!o.wait||this.s.now>=f[o.wait])), w=o => o.w*(o.id===f.last?.5:1), sum=can.reduce((n,o) => n+w(o),0); if (!sum) return;
+    const can=this.kit.strings.filter(o => d>=o.near&&d<=o.far&&(!o.wait||this.s.now>=f[o.wait])), w=o => o.w*(o.id===f.last?.5:1), sum=can.reduce((n,o) => n+w(o),0); if (!sum) return;
     let r=this.random(f)*sum; this.string(f,foe,(can.find(o => (r-=w(o))<0)||can[0]).id); }
-  string(f, foe, id) { super.string(f,foe,id); if (id==='spring') f.leapAt=this.s.now+this.spec.leapWait; }
-  begins(f, foe, k) { super.begins(f,foe,k); if (k==='javelin') f.spLead=this.random(f)<FLIGHT.odds?FLIGHT.lead:0; }
+  string(f, foe, id) { super.string(f,foe,id); if (this.kit.strings.find(o => o.id===id).wait==='leapAt') f.leapAt=this.s.now+this.spec.leapWait; }
+  begins(f, foe, k) { super.begins(f,foe,k); const F=this.shot.flight; if (k===this.shot.move) f.spLead=this.random(f)<F.odds?F.lead:0; }
   // Until the spear leaves his hand he turns to where he means to throw it.
   during(f, m, quick) {
-    if (f.move==='skip'&&f.t>=m.chain) return this.begins(f,this.s.f[0],'javelin');
-    if (f.move!=='javelin'||f.t>THROWN.out+STEP) return; const foe=this.s.f[0], late=f.spLead*(Math.max(0,THROWN.out-f.t)+this.span()/FLIGHT.speed), x=foe.x+foe.vx*late, z=foe.z+foe.vz*late, sn=Math.sin(f.face), cs=Math.cos(f.face), d=Math.hypot(x-f.x,z-f.z);
-    this.turn(f,Math.atan2(x-f.x,z-f.z)+Math.asin(Math.min(.5,FROM[0]/Math.max(1,d))),this.spec.aim*quick*STEP); // FROM[0]: his fist is to the right of his middle
-    if (f.t<THROWN.out-1e-6||f.t-STEP*quick>=THROWN.out-1e-6) return;
-    const px=f.x+FROM[2]*sn-FROM[0]*cs, pz=f.z+FROM[2]*cs+FROM[0]*sn, far=Math.max(2.5,(foe.x-px)*sn+(foe.z-pz)*cs)-REACH, up=this.floor(f.x,f.z), y=up+FROM[1], under=this.floor(foe.x,foe.z)-up; // the point is already an arm's and a spear's length in front of him
-    Object.assign(f,{ spT:0, spX:px+sn*REACH, spY:y, spZ:pz+cs*REACH, spA:f.face, spFall:Math.max(FLIGHT.drop,(FROM[1]-FLIGHT.high)/Math.max(1.5,far))-under/Math.max(1.5,far), spFar:Math.max(1.5,far), spEnd:-1, spHow:HOW.flies, flyX:px, flyZ:pz }); this.emit('spear',1); }
-  lands(f) { return f.giant&&(f.move==='javelin'||f.move==='skip')?false:super.lands(f); } // his hand doesn't hurt, the spear does
+    const { move, back, out, flight:F, from, reach }=this.shot; if (f.move===back&&f.t>=m.chain) return this.begins(f,this.s.f[0],move);
+    if (f.move!==move||f.t>out+STEP) return; const foe=this.s.f[0], late=f.spLead*(Math.max(0,out-f.t)+this.span()/F.speed), x=foe.x+foe.vx*late, z=foe.z+foe.vz*late, sn=Math.sin(f.face), cs=Math.cos(f.face), d=Math.hypot(x-f.x,z-f.z);
+    this.turn(f,Math.atan2(x-f.x,z-f.z)+Math.asin(Math.min(.5,from[0]/Math.max(1,d))),this.spec.aim*quick*STEP); // from[0]: his fist is to the right of his middle
+    if (f.t<out-1e-6||f.t-STEP*quick>=out-1e-6) return;
+    const px=f.x+from[2]*sn-from[0]*cs, pz=f.z+from[2]*cs+from[0]*sn, far=Math.max(2.5,(foe.x-px)*sn+(foe.z-pz)*cs)-reach, up=this.floor(f.x,f.z), y=up+from[1], under=this.floor(foe.x,foe.z)-up; // the point is already an arm's and a spear's length in front of him
+    Object.assign(f,{ spT:0, spX:px+sn*reach, spY:y, spZ:pz+cs*reach, spA:f.face, spFall:Math.max(F.drop,(from[1]-F.high)/Math.max(1.5,far))-under/Math.max(1.5,far), spFar:Math.max(1.5,far), spEnd:-1, spHow:HOW.flies, flyX:px, flyZ:pz }); this.emit('spear',1); }
+  lands(f) { return f.giant&&(f.move===this.shot.move||f.move===this.shot.back)?false:super.lands(f); } // his hand doesn't hurt, the spear does
   // A level with hills brings its own floor and its own things in the way (canyon.js), and several players whom the spear can strike.
   floor() { return 0; }
-  stops(from, to) { return this.open(to.x,to.z)<=-FLIGHT.edge; }
+  stops(from, to) { return this.open(to.x,to.z)<=-this.shot.flight.edge; }
   fly(i) { if (i!==1) return super.fly(i); const q=this.glide(); if (q&&!this.pierces(q)) this.comes(q); }
   // One step of the spear: where its point is now and was before, or nothing while none is flying.
   glide() {
-    const f=this.s.f[1]; if (f.spT<0) return null; f.spT+=STEP; if (f.spEnd>=0) { if (f.spT-f.spEnd>FLIGHT.stays) f.spT=-1; return null; }
-    const now=pointAt(f,f.spT); return { now, was:f.spT<=STEP+1e-6?-REACH:now.along-FLIGHT.speed*STEP }; }
+    const f=this.s.f[1], F=this.shot.flight; if (f.spT<0) return null; f.spT+=STEP; if (f.spEnd>=0) { if (f.spT-f.spEnd>F.stays) f.spT=-1; return null; }
+    const now=pointAt(f,f.spT,F); return { now, was:f.spT<=STEP+1e-6?-this.shot.near:now.along-F.speed*STEP }; }
+  // Where it is now, or where it ended.
+  get point() { const f=this.s.f[1]; return pointAt(f,f.spEnd>=0?f.spEnd:f.spT,this.shot.flight); }
   ended(how) { const f=this.s.f[1]; f.spEnd=f.spT; f.spHow=how; }
   // Does it strike the player in this step?
   pierces({ now, was }) {
-    const [foe,f]=this.s.f, sn=Math.sin(f.spA), cs=Math.cos(f.spA), dx=foe.x-f.spX, dz=foe.z-f.spZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn, feet=this.floor(foe.x,foe.z);
-    if (this.s.phase!=='fight'||foe.state==='dead'||this.immune(foe)||Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)>FLIGHT.size+RULES.radius) return false;
-    const safe=MOBILE[foe.state]?.safe; if (feet+height(foe)>=now.y+FLIGHT.size||now.y>feet+FLIGHT.over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) return false;
+    const F=this.shot.flight, [foe,f]=this.s.f, sn=Math.sin(f.spA), cs=Math.cos(f.spA), dx=foe.x-f.spX, dz=foe.z-f.spZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn, feet=this.floor(foe.x,foe.z);
+    if (this.s.phase!=='fight'||foe.state==='dead'||this.immune(foe)||Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)>F.size+RULES.radius) return false;
+    const safe=MOBILE[foe.state]?.safe; if (feet+height(foe)>=now.y+F.size||now.y>feet+F.over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) return false;
     this.ended(this.resolve(1,'throw')==='parry'?HOW.parried:HOW.struck); return true; }
   // Does it come down, or strike something?
-  comes({ now, was }) { if (now.y<=this.floor(now.x,now.z)) this.ended(HOW.ground); else if (this.stops(pointAt(this.s.f[1],Math.max(0,was)/FLIGHT.speed),now)) this.ended(HOW.edge); else return; this.emit('stuck',1); }
+  comes({ now, was }) { if (now.y<=this.floor(now.x,now.z)) this.ended(HOW.ground); else if (this.stops(pointAt(this.s.f[1],Math.max(0,was)/this.shot.flight.speed,this.shot.flight),now)) this.ended(HOW.edge); else return; this.emit('stuck',1); }
+  // What he throws strikes by the rules for thrown weapons, but it is told as his own move, also in the levels (island.js), and not as a player's throw.
+  named(data) { return this.flung&&data?.move==='throw'?{ ...data, move:this.shot.move }:data; }
+  emit(kind, by, data) { super.emit(kind,by,this.named(data)); }
+  shakes() { return false; } // whether a hit stops the attack he is in
   resolve(i, move) {
-    const [,f]=this.s.f, was=f.state, n=this.events.length, how=super.resolve(i,move);
-    if (i===1&&move==='throw') for (const e of this.events.slice(n)) if (e.move==='throw') e.move='javelin'; // the rules for thrown weapons, but not the player's own throw
-    if (i===0&&was==='free'&&f.state==='free'&&how==='hit') { const s=this.s; f.vx=f.vz=0; this.set(f,'recoil',{ lockFor:this.spec.flinch, lockUntil:s.now+this.spec.flinch }); }
+    const [,f]=this.s.f, was=f.state; let how; this.flung=i===1&&move==='throw'; try { how=super.resolve(i,move); } finally { this.flung=false; }
+    if (i===0&&how==='hit'&&(was==='free'&&f.state==='free'||was==='attack'&&f.state==='attack'&&this.shakes(f))) { const s=this.s; f.vx=f.vz=0; f.moves=''; this.set(f,'recoil',{ lockFor:this.spec.flinch, lockUntil:s.now+this.spec.flinch }); }
     return how; }
 }

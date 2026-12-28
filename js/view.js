@@ -258,7 +258,7 @@ export class View {
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
-  big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giantOf[i]; g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
+  big(sim, f, i, at, dt, extra) { const v=this.F[i], g=this.giantOf[i]; g.idle=!!sim.opts.island&&f.state==='free'&&!sim.ready(i); g.draw(sim.opts.island?sim.judge(i):sim,f,at,dt,extra,this.flashSize); v.root.position.set(at.x,at.y,at.z); v.head.copy(g.head); this.unseen(i); }
   // ---------- Scout Island and Orc Canyon ----------
   // The healing pot in the player's left hand. It is drawn beside the body and not in the hand's own frame, so that its neck always points at the mouth.
   pot(v, B, t) {
