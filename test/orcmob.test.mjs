@@ -1,11 +1,12 @@
-// The two orcs: the Scout's health, posture and damage, three blows, a block and a parry, each with a weapon of his own.
+// The two orcs and the Knight: the Scout's health, posture and damage, three blows, a block and a parry, each with a weapon of his own.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES, Sim } from '../js/sim.js';
-import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/orcmob.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
+import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/orcmob.js'; import { KNIGHT } from '../js/knight.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+const THEY={ ...ORCS, knight:KNIGHT };
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
-test('their health, posture and damage are the Scout’s', () => { for (const s of Object.values(ORCS)) for (const k of ['health','posture','damage','cost','basic','parried']) assert.deepEqual(s[k],SCOUT[k],k); });
-for (const [id,spec] of Object.entries(ORCS)) {
+test('their health, posture and damage are the Scout’s', () => { for (const s of Object.values(THEY)) for (const k of ['health','posture','damage','cost','basic','parried']) assert.deepEqual(s[k],SCOUT[k],k); });
+for (const [id,spec] of Object.entries(THEY)) {
 const fight=(w=0, gap=1.4) => { const sim=new (mobOf(id).Sim)({ practice:true, mob:id }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
 const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=move; f.landed=false; sim.s.freeze=0; return sim.resolve(i,move); };
 
@@ -32,7 +33,7 @@ test(`${id}: against a player on one knee he goes on with his combo, and never s
 test(`${id}: a practice fight with him can be won and lost, and its log plays back exactly`, () => {
   const sim=new (mobOf(id).Sim)({ practice:true, mob:id }); sim.begin([1,0],0); const log=new Recorder(sim,[1,0],0), you=seeded(9), bot=new Bot(scoutBot({ ...PRESETS.normal, mode:'full', attackChoice:'any', hold:false }),seeded(3));
   for (let i=0;i<60*40;i++) { const a=pack({ weapon:1, attack:i%40<4, block:i%130>90, forward:you()<.7?1:0 }), said=[]; sim.tick(a,NEUTRAL,() => { const n=pack(bot.step(sim,sim.s.f[1])); said.push(n); return thought(n); }); log.tick(a,NEUTRAL,said); }
-  const text=write(log.done({}),56), back=replay(read(text),() => {}); assert.deepEqual(back.s,sim.s); assert.match(text,/Orc with/); assert.equal(JSON.parse(text).weapons[1],mobOf(id).weapon);
+  const text=write(log.done({}),56), back=replay(read(text),() => {}); assert.deepEqual(back.s,sim.s); assert.ok(text.includes(mobOf(id).name)); assert.equal(JSON.parse(text).weapons[1],mobOf(id).weapon);
 });
 test(`${id}: every clip of his is whole, and each blow starts where the one before it goes on`, () => {
   for (const id in EXTRA) if (id.startsWith(id+'_')) for (let t=0;t<=EXTRA[id].total;t+=.02) for (const v of Object.values(samplePose(id,t)).flat()) assert.ok(Number.isFinite(v),id);

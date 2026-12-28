@@ -80,7 +80,7 @@ const patch={
   stagger:{ .38:{ g:[.46,.95,.34], d:[.40,-.62,.67] }, .48:{ g:[.31,.86,.42], d:[.10,-.92,.36] }, .76:{ g:[.31,.87,.42], d:[.10,-.92,.36] }, 1.06:{ g:[.31,.86,.42], d:[.10,-.92,.36] }, 1.28:{ g:[.26,.96,.38], d:[.30,.30,.90] } }, // he leans on the stick
   victory:{ .30:{ g:[.32,.98,.24], d:[.14,.86,-.48], e:[0,.5,.86] }, .46:{ g:[.33,1.00,.20], d:[.12,.72,-.68], e:[0,.68,.73] }, .64:{ g:[.32,1.00,.14], d:[.18,.66,-.73], e:[0,.73,.68] }, .90:{ g:[.32,1.00,.14], d:[.18,.64,-.75], e:[0,.75,.66] } } }; // on his shoulder
 const same=(a, b) => a&&b&&a.every((v,i) => v===b[i]);
-const refit=(clip, id, guard, hold, patch) => ({ ...clip, keys:clip.keys.map(k => { const n={ ...k }, own=same(k.g,G.g)&&same(k.d,G.d)?guard:same(k.g,HOLD.g)&&same(k.d,HOLD.d)?hold:null;
+export const refit=(clip, id, guard, hold, patch) => ({ ...clip, keys:clip.keys.map(k => { const n={ ...k }, own=same(k.g,G.g)&&same(k.d,G.d)?guard:same(k.g,HOLD.g)&&same(k.d,HOLD.d)?hold:null;
   if (own) for (const c in own) if (c!=='c'||same(k.c,own===guard?G.c:HOLD.c)) n[c]=own[c]; if ('g' in n&&!own||'lw' in n&&!own) n.hs=guard.hs; return Object.assign(n,patch[id]?.[k.t]); }) });
 const poseOf=c => t => { const o={}; for (const k in c.ch) o[k]=Array.isArray(c.ch[k][0][0])?c.ch[k].map(a => curve(a,t)):curve(c.ch[k],t); return o; };
 // Turns a set of clips into those of a weapon called type: the fighters' reactions and endings with its stance, unless it has its own, and all the ways of being hit.

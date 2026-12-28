@@ -19,6 +19,7 @@ import { erupted } from './boss.js';
 import { PARTS, PAINT, STICK, WOOD, HEAD } from './scout-model.js';
 import { RAGS, GRIME, SPLINTER, ROT, SKULL, MOODS } from './depraved-model.js';
 import { PARTS as SERGEANT, PAINT as BRASS, STICKS, MOODS as STERN } from './sergeant-model.js';
+import { PARTS as KNIGHT, PAINT as LIVERY, SWORD, STEEL, MOODS as DUTIFUL, HEAD as HELM } from './knight-model.js';
 import { BODIES, PAINTS, WEAPONS as GEAR, TIMBER, MOODS as FIERCE, HEAD as BROW } from './orcmob-model.js';
 
 // What fighters can wear: one of the two figures, in its own colours or others. 0 to 3 are the players in the order they joined; 4 and 5 are more warm ones, 6 and 7 more cool ones, for the two sides of a team fight. sim.look(i) says which one fighter i wears.
@@ -30,6 +31,7 @@ export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:
   { team:'Depraved', colour:'#7f95a3', glow:'#c4d5df', body:{ parts:RAGS, paint:GRIME, head:SKULL, held:{ splinter:SPLINTER }, wood:ROT, moods:MOODS } }]; // 9 is the Depraved Scout
 LOOKS[10]={ team:'Scout', colour:'#5db4f0', glow:'#a5dcff', body:{ parts:SERGEANT, paint:BRASS, head:HEAD, held:{ twigs:STICKS }, wood:WOOD, moods:STERN, pair:true } }; // the Scout Sergeant. pair: his weapon is in both hands, one in each
 ['orcclub','orcaxe'].forEach((id,i) => { LOOKS[11+i]={ team:'Orc', colour:PAINTS[id].skin, glow:'#b9e08a', body:{ parts:BODIES[id], paint:PAINTS[id], head:BROW, held:{ [id]:GEAR[id] }, wood:TIMBER, moods:FIERCE } }; }); // the two orcs: 11 with the club, 12 with the axe
+LOOKS[16]={ team:'Knight', colour:'#d5dce8', glow:'#ffe08a', body:{ parts:KNIGHT, paint:LIVERY, head:HELM, held:{ knight:SWORD }, wood:STEEL, moods:DUTIFUL, pair:SWORD.left, top:.74 } }; // the Knight. pair can also be something else for the left hand: his shield
 const MOST=22, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
@@ -86,13 +88,13 @@ export class View {
     return { team, root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, warn, struck:false, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   // A figure that isn't made of the fighters' data: flat triangles by bone. Its face is made of groups that are closed, squashed and swapped.
-  stranger(team, { parts, paint, held:things, wood, moods, pair }) {
+  stranger(team, { parts, paint, held:things, wood, moods, pair, top }) {
     const hit={ value:0 }, warn={ value:0 }, skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const make=(P, colours, mat, fat) => { const pal={}; return this.mesh(P.v,P.c.map(c => pal[c]??=new T.Color(colours[c])),null,mat,fat); }, bones={}, face={}; for (const b of this.data.fighters.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
     for (const P of parts) { const m=make(P,paint,skin,P.group==='body'?1.3:.6); if (P.group==='body') { bones[P.bone].add(m); continue; } P.mid??=[0,1,2].map(j => { let a=1e9, b=-1e9; for (let i=j;i<P.v.length;i+=3) { a=Math.min(a,P.v[i]); b=Math.max(b,P.v[i]); } return (a+b)/2; }); const g=face[P.group]=new T.Group(); g.position.set(...P.mid); m.position.set(...P.mid.map(x => -x)); g.add(m); bones[P.bone].add(g); }
     const hand=new T.Group(), loose=new T.Group(), held={}; loose.visible=false; hand.matrixAutoUpdate=false; up.add(hand); this.S.add(loose); for (const id in things) hand.add(held[id]=make(things[id].part,wood,steel,1));
-    const left=pair?hand.clone():null; if (left) up.add(left); // the second weapon
-    return { team, root, up, bones, hand, left, held, loose, out:{}, kit:'', fade:.07, finger:new T.Group(), hit, warn, struck:false, parts:face, moods, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
+    const left=pair?.v?new T.Group().add(make(pair,wood,steel,1)):pair?hand.clone():null; if (left) left.matrixAutoUpdate=false; if (left) up.add(left); // the second weapon
+    return { team, top, root, up, bones, hand, left, held, loose, out:{}, kit:'', fade:.07, finger:new T.Group(), hit, warn, struck:false, parts:face, moods, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   // His face: how open the eyes and the mouth are, and teeth instead of the mouth when he strains.
   express(v) {
@@ -366,8 +368,8 @@ export class View {
   clip(c, dt) {
     const { ground, rock }=this.land, from=this.look, x=c.x-from.x, y=c.y-from.y, z=c.z-from.z, n=Math.hypot(x,y,z)||1; let to=1; for (let d=.3;d<=n;d+=.2) { const k=d/n, X=from.x+x*k, Y=from.y+y*k, Z=from.z+z*k; if (Y<ground(X,Z)+.3||Y<.35||rock(X,Y,Z)) { to=Math.max(.12,(d-.25)/n); break; } }
     this.near=to<(this.near??1)?to:(this.near??1)+(to-(this.near??1))*(1-Math.exp(-dt*5)); c.set(from.x+x*this.near,from.y+y*this.near,from.z+z*this.near); }
-  // where to put the opponent's bar: 62 cm above the head joint, in fractions of the screen
-  above(i) { const g=this.giantOf[i]; if (g) return this.onScreen(g.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),.62); }
+  // where to put the opponent's bar: 62 cm above the head joint, or more over a tall helmet, in fractions of the screen
+  above(i) { const g=this.giantOf[i]; if (g) return this.onScreen(g.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),this.F[i].top||.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(s, i) { const f=s.f[i]; if (f.armed||f.restAt<0||s.now<f.restAt) return null; const p=new T.Vector3(f.restX,this.floor(f.restX,f.restZ),f.restZ), at=this.onScreen(p.clone(),.5); at.side=p.applyMatrix4(this.cam.matrixWorldInverse).x<0?-1:1; return at; }
   // The middle of the body as it is now, also on one knee.

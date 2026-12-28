@@ -8,6 +8,7 @@ import { DepravedSim, depravedBot } from './depraved.js';
 import { ScoutmasterSim, LONGARMS } from './scoutmaster.js';
 import { SergeantSim, sergeantBot } from './sergeant.js';
 import { ClubOrcSim, AxeOrcSim } from './orcmob.js';
+import { KnightSim } from './knight.js';
 import { TrollSim, SPEARS } from './troll.js';
 import { BullhornSim, LOG } from './bullhorn.js';
 const THREE={ full:'Attacks, blocks and parries.', lacks:{ rows:['botw','combo','thrust','dodge','dash'], beh:['Dodge only'], atk:['Charged attack'] } }; // for whoever has three blows, a block, a parry and nothing else
@@ -27,5 +28,6 @@ export const MOBS=[
   { id:'orcaxe', name:'Orc with an axe', the:'the Orc', weapon:'small axe', who:'One of Big Chop’s people, your size. His small axe is quick but short, and he leaps at you with the third chop. He blocks and parries. Three hits beat him, and one parry breaks his posture.', Sim:AxeOrcSim, bot:scoutBot, ...THREE },
   { id:'troll', name:'Troll', the:'the Troll', weapon:'spears', who:'A stooping hunter, a quarter taller than you, with a long spear. He strikes up to three times, and from further away he throws his spears. He never runs out of them. He never blocks or parries. Five hits beat him, and two parries break his posture.', Sim:TrollSim, bot:false, kit:SPEARS },
   { id:'bullhorn', name:'Bullhorn', the:'Bullhorn', weapon:'tree log', who:'A bull twice your size who fights with a whole tree log. You can block and parry his three blows. When the log flashes red he is about to slam it down, and nothing stops that: roll, dash or step aside, then hit him while he catches his breath.', Sim:BullhornSim, bot:false, kit:LOG },
+  { id:'knight', name:'Knight', the:'the Knight', weapon:'sword and shield', who:'One of Sir Brightmane’s foot soldiers, your size, in steel, with a sword and a shield. He cuts twice and then thrusts past his shield, blocks and parries. Three hits beat him, and one parry breaks his posture.', Sim:KnightSim, bot:scoutBot, ...THREE },
 ];
 export const mobOf=id => MOBS.find(m => m.id===id)||MOBS[0], mobCalled=name => MOBS.find(m => m.name===name)||MOBS[0];
