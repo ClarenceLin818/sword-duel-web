@@ -3,8 +3,10 @@
 // The music is our own. How it was made is in the project's files (music/source); it is played on CC0 recordings of single notes by Versilian Studios (VSCO 2 CE, VCSL).
 export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how long the boss's rage takes. lead: when phase 1 begins after the intro. again: where phase 1 may begin on another try, in seconds
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },
+  brightmane:{ loops:[20*240/96,24*240/108], lead:8*60/96, rage:2.4, again:[0,4*240/96] },
+  chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104] },
 };
-const OF={ sticks:'toast' }; // whose music, by his weapon. A boss who is not in here has none
+const OF={ sticks:'toast', hammer:'brightmane', greataxe:'chop' }; // whose music, by his weapon. A boss who is not in here has none
 const PARTS=['intro','p1','rise','p2','win','lose'], PAD=.5; // each loop file has half a second of its other end on both sides
 export function bossMusic(ctx, out, folder) {
   const bank={}; let now=null, boss='', filter=ctx.createBiquadFilter(), calm=ctx.createGain(); filter.type='lowpass'; filter.frequency.value=20000; filter.connect(calm).connect(out);
