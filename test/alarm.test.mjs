@@ -61,3 +61,21 @@ test('startled: not a second time when he is alert or has heard them, not when h
   let { g, m }=scene(-30); put(g.p,57,42); m.ear=.45; run(g,1); assert.ok(g.after(5)); ({ g, m }=scene(6)); run(g,150); put(g.p,m.x+Math.sin(m.face)*4,m.z+Math.cos(m.face)*4); run(g,1); assert.ok(g.after(5));
   ({ g, m }=scene(-30)); put(g.p,57,42); run(g,3); assert.ok(m.shock>0); g.wake(4); assert.ok(g.after(5)); assert.equal(m.shock,-1);
   ({ g, m }=scene(-30)); put(g.p,57,42); run(g,3); put(g.p,57,33); run(g,30); assert.ok(g.after(5)); });
+test('follow: it takes a moment until he grasps that an ally is after a player, not the same for everybody, and nothing else waits for it', () => {
+  const [a,b]=ISLAND.follow.takes, all=new Set(); for (let seed=1;seed<9;seed++) { const { g, m }=chase(6,{ seed }); g.wake(5); let n=0; while (m.mood!=='alert'&&n<99) { assert.equal(g.startled(5),-1); assert.ok(!g.ready(5)); run(g,1); n++; } assert.ok(n/60>a-.02&&n/60<b+2*N.every/60+.02,`${n/60}`); all.add(n); } assert.ok(all.size>2);
+  { const { g, m }=chase(); g.wake(5); run(g,20); assert.ok(m.eyed===6); g.s.f[6].face=0; m.face=Math.PI; run(g,60); assert.equal(m.lead,6,'also when he no longer sees him'); }
+  { const { g, m }=chase(); g.wake(5); run(g,20); g.spots=() => true; put(g.p,57,41); run(g,1); assert.ok(m.shock>=0); run(g,30); assert.ok(g.after(5)); assert.equal(m.eyed,0); }
+  { const { g, m }=chase(); g.wake(5); run(g,20); g.s.f[6].mood='back'; g.fair=() => false; run(g,90); assert.equal(m.mood,'home'); assert.equal(m.eyed,0); } });
+// Mob 5 is after the player, who is as far as the leash allows from his place, ahead metres in front of him, and then a step further.
+const leaves=(ahead=6, opts={}) => { const o=scene(-30,0,opts), { g, m }=o; g.B[4].step=() => ({}); g.wake(4,0); m.home=[57,37-ISLAND.leash+ahead-.5]; put(g.s.f[0],57,37+ahead); run(g,1); assert.ok(!g.after(5)); return o; };
+test('giving up: he keeps facing the player and backs away slowly, ready to fight, until something comes between them', () => {
+  const { g, m }=leaves(); assert.equal(m.mood,'back'); assert.equal(m.eyesOn,0); assert.ok(g.ready(5)); const z=m.z; run(g,120); assert.ok(z-m.z>ISLAND.parts.pace*1.6&&z-m.z<ISLAND.parts.pace*2.1,`${z-m.z}`); assert.ok(Math.abs(Math.atan2(Math.sin(m.face),Math.cos(m.face)))<.05); assert.ok(m.vz<0);
+  put(g.p,60,43); run(g,60); assert.ok(Math.abs(m.face-Math.atan2(g.p.x-m.x,g.p.z-m.z))<.05,'he turns with them');
+  g.follows=() => false; run(g,60); assert.equal(m.eyesOn,-1); assert.ok(!g.ready(5)); assert.ok(Math.cos(m.face-Math.PI)>.9); assert.ok(Math.abs(m.vz)>ISLAND.parts.pace*1.5); });
+test('giving up: the chase goes on without a startle when the player comes back near enough, and a hit counts as always', () => {
+  const { g, m }=leaves(); run(g,60); put(g.p,57,m.z+5); assert.ok(g.within(m,g.p)); run(g,1); assert.ok(g.after(5)); assert.equal(m.eyesOn,-1);
+  const h=leaves(); run(h.g,20); h.g.wake(4,0); assert.ok(h.g.after(5)); });
+test('giving up: not with a player who fell or is too far away, and in his place he is well again and still looks until they are gone', () => {
+  { const { g, m }=scene(-30,0,{ players:2 }); g.B[4].step=() => ({}); put(g.p,57,41); g.wake(4,0); run(g,3); kill(g,0); run(g,2); assert.ok(!g.after(5)); assert.equal(m.eyesOn,-1); }
+  const { g, m }=leaves(); put(g.p,57,37+ISLAND.parts.far+3); run(g,8); assert.equal(m.eyesOn,-1);
+  const h=leaves(); h.m.health=5; h.m.home=[57,36]; h.g.within=() => false; run(h.g,120); assert.equal(h.m.health,h.m.most); assert.equal(h.m.eyesOn,0); assert.equal(h.m.mood,'back'); h.g.follows=() => false; run(h.g,20); assert.equal(h.m.mood,'home'); });

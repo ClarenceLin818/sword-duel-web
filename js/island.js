@@ -37,8 +37,11 @@ export const ISLAND={
   alarm:{ every:6, fallen:.8, lies:[[0,.35],[-.4,.3],[.4,.3]], starts:.4, walk:2.6, seek:1.9, near:1, looks:2.2, places:3, from:3, to:8, scans:2, turn:1.1, stuck:1.5 },
   // An ally who is after a player, asked for by Clarence: a mob who sees him, again with the same eyes, is startled and follows him to find out why. The player he still has to see himself, and only whoever is after a player startles others.
   // run: how fast he follows. behind: how far from the ally he stops, besides the width of both. When the ally is no longer after anybody, he searches where he last was, as at a body.
-  follow:{ run:4, behind:1.6 },
+  // takes: seconds until it dawns on somebody who suspected nothing, from and to, drawn anew each time so that a group doesn't jump all at once. Asked for by Clarence.
+  follow:{ run:4, behind:1.6, takes:[.6,1] },
   leash:25,                   // how far the player gets from a mob's place before he gives up
+  // Giving up, asked for by Clarence: he keeps his eyes on the player and backs away slowly towards his place, until something comes between them or they are far metres apart. pace: how fast, in metres a second.
+  parts:{ far:30, pace:1.1 },
   lock:18, near:14,           // how far away someone can be locked on to, and an attack without the lock looks for someone to turn to
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
   // Healing pots, asked for by Clarence: three of them, each for half the player's health. at and total: when it works and when it is empty, in seconds. pace: how fast the player walks meanwhile. wait: how long a press is remembered.
@@ -143,11 +146,13 @@ class Trail extends Sim {
   // mood: 'home' in his place, 'after' a player, 'alert' because of a dead ally, see inquire, or 'back' on his way home. known: the bodies he has seen, a bit for each mob. Those from before the player's last fall alarm nobody.
   // task: what he is doing while alert. clock: for how long. bx, bz: the body. gx, gz: where he is going. best, idle: how near he has come to that, and seconds since he last came nearer. round: he goes by way of wx, wz, and bends: how often he has done so. left: how many places he still wants to search. ahead: which way he looks round. lead: the ally he follows, or 0. heed: whom he has already seen be after a player, a bit for each mob, until that one calms down.
   // shock: seconds since he saw a player and was startled, or -1. spied: which player.
+  // eyed: the ally whom he has seen be after a player, before he has grasped it, or 0. dawns: when he will.
+  // eyesOn: the player on whom he keeps his eyes while he backs away, or -1.
   settle(k) {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
     J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at), to=at(...(M.face||M.patrol[1]));
-    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
+    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, eyed:0, dawns:0, eyesOn:-1 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
     if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (k===TOP&&this.many) this.resize(); }
   chance(k) { const m=this.s.f[k+1], n=m.luck=m.luck+0x6D2B79F5|0; let t=Math.imul(n^n>>>15,1|n); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
   // Big Toast has as much health and posture as in the boss fight against as many as are in the game, and keeps the share he has left.
@@ -226,7 +231,7 @@ class Trail extends Sim {
   stands(i) { return i>0&&i<=TOP+1&&this.s.f[i]?.state!=='dead'; }
   after(i) { return this.stands(i)&&this.s.f[i].mood==='after'; }
   alarmed(i) { return this.stands(i)&&this.s.f[i].mood==='alert'; } // by a dead ally, or by one who is after a player
-  ready(i) { return this.after(i)||this.alarmed(i); } // Only then does a mob hold his weapon ready, however near the player is. Asked for by Clarence
+  ready(i) { return this.after(i)||this.alarmed(i)||this.stands(i)&&this.s.f[i].eyesOn>=0; } // Only then does a mob hold his weapon ready, however near the player is. Asked for by Clarence
   get hop() { return ISLAND.hop; }
   startled(i) { const m=this.s.f[i]; return !this.stands(i)||m.state!=='free'||this.after(i)?-1:m.shock>=0?m.shock:m.ear>=0?m.ear:m.mood==='alert'&&m.task===1?m.clock:-1; } // seconds since something startled mob i, or -1
   get mobs() { return MOBS.map((_,k) => k+1); }
@@ -257,7 +262,7 @@ class Trail extends Sim {
   // Can a mob be after this player at all now?
   fair(i) { const p=this.s.f[i]; return p.state!=='dead'&&p.shot<0&&!p.gone; }
   wake(k, i=this.me) {
-    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.ear=m.shock=-1; m.task=0; m.lead=0; this.sets(m); m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
+    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.ear=m.shock=-1; m.task=0; m.lead=m.eyed=0; m.eyesOn=-1; this.sets(m); m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
     if (B) { B.reset(); B.next=null; B.readyAt=s.now+.2+.6*B.rnd(); } else { m.wait=this.J[k].spec.first; m.leapAt=s.now+3; m.spinAt=s.now; kindOf(k).wakes?.(m,s.now,this.J[k].spec); } }
   // He goes for another player from now on, and forgets what the last one was doing.
   turnTo(k, i) { const m=this.s.f[k+1], B=this.B[k], J=this.J[k]; if (m.hunts===i) return; m.hunts=i; if (m.giant) m.run=0; if (B) { B.seen=B.plan=B.landing=B.last=null; B.staggerAt=null; } J.events=J.events.filter(e => e.by); }
@@ -271,9 +276,12 @@ class Trail extends Sim {
     const s=this.s, on=s.phase==='fight', up=on?this.crew.filter(i => this.fair(i)):[];
     MOBS.forEach((_,k) => { const m=s.f[k+1]; if (m.state==='dead') return; if (k===TOP) return this.guard(m,up);
       if (m.mood==='after') { if (up.includes(m.hunts)&&this.within(m,s.f[m.hunts])) return; if (m.move==='hold') return;
-        const to=this.many?this.sights(m,up):-1; if (to<0) m.mood='back'; else if (m.state==='free') this.turnTo(k,to); return; }
+        const to=this.many?this.sights(m,up):-1; if (to<0) { m.mood='back'; this.sets(m); m.eyesOn=this.follows(m,m.hunts)?m.hunts:-1; } else if (m.state==='free') this.turnTo(k,to); return; }
+      if (m.eyesOn>=0&&(!up.includes(m.eyesOn)||(s.tick+k)%ISLAND.alarm.every===0&&!this.follows(m,m.eyesOn))) m.eyesOn=-1;
       if (m.shock>=0) { if (!(m.pause>0)) m.shock+=STEP; if (m.shock<ISLAND.startle-1e-6) return; m.shock=-1; if (up.includes(m.spied)&&this.within(m,s.f[m.spied])) return this.wake(k,m.spied); }
-      const to=this.sights(m,up); if (to>=0) { if (m.mood==='alert'||m.ear>=0||m.state!=='free') return this.wake(k,to); m.shock=0; m.spied=to; this.events.push({ kind:'spot', by:k+1, vs:to, tick:s.tick }); return; } this.listen(k,up); if (on&&(s.tick+k)%ISLAND.alarm.every===0) this.notices(k); }); }
+      const to=this.sights(m,up); if (to>=0) { if (m.mood==='alert'||m.eyesOn>=0||m.ear>=0||m.state!=='free') return this.wake(k,to); m.shock=0; m.spied=to; this.events.push({ kind:'spot', by:k+1, vs:to, tick:s.tick }); return; } this.listen(k,m.eyesOn<0?up:up.filter(i => i!==m.eyesOn)); if (on&&(s.tick+k)%ISLAND.alarm.every===0) this.notices(k); }); }
+  // Can he still see this player, whom he has been after? Only the clear line counts, because he turns to them.
+  follows(m, i) { const p=this.s.f[i]; return this.fair(i)&&far(p,m)<=ISLAND.parts.far&&reaches(m,ISLAND.eyes*(kindOf(this.s.f.indexOf(m)-1).tall||1),p,this.shut); }
   // Does this player make a sound? Every step does, unless they crouch, and so do a dash, a roll and coming down from a jump.
   loud(p) { return !p.low&&p.air<0&&p.shot<0&&!p.gone&&(p.state==='dash'||p.state==='roll'||p.state==='jump'&&p.t>=JUMP.land||p.state==='free'&&Math.hypot(p.vx,p.vz)>ISLAND.ears.from); }
   // Footsteps near a mob who isn't after anybody. Nothing blocks the sound. It only makes him turn round, see stroll: he still has to see the player himself.
@@ -285,7 +293,9 @@ class Trail extends Sim {
   notices(k) { const m=this.s.f[k+1]; for (const i of this.mobs) if (m.heed&1<<i-1&&!this.after(i)) m.heed&=~(1<<i-1); if (m.state!=='free'||m.lead) return; if (!this.joins(k)) this.discover(k); }
   // Does he see an ally who is after a player? The nearest one makes him follow, once for each time that one gets angry.
   joins(k) {
-    const F=this.s.f, m=F[k+1]; let lead=0; for (const i of this.mobs) if (i!==k+1&&i!==TOP+1&&this.after(i)&&!(m.heed&1<<i-1)&&(!lead||far(F[i],m)<far(F[lead],m))&&this.within(m,F[i])&&this.views(m,F[i])) lead=i; if (!lead) return false;
+    const F=this.s.f, m=F[k+1], now=this.s.now, [a,b]=ISLAND.follow.takes; if (m.eyed&&(!this.after(m.eyed)||!this.within(m,F[m.eyed]))) m.eyed=0; if (m.eyed&&now<m.dawns-1e-6) return false;
+    let lead=m.eyed; if (!lead) for (const i of this.mobs) if (i!==k+1&&i!==TOP+1&&this.after(i)&&!(m.heed&1<<i-1)&&(!lead||far(F[i],m)<far(F[lead],m))&&this.within(m,F[i])&&this.views(m,F[i])) lead=i; if (!lead) return false;
+    if (!m.eyed&&m.mood!=='alert') { m.eyed=lead; m.dawns=now+a+(b-a)*this.chance(k); return false; } m.eyed=0;
     m.heed|=1<<lead-1; Object.assign(m,{ mood:'alert', lead, bx:F[lead].x, bz:F[lead].z, left:ISLAND.alarm.places }); this.turnsTo(m,1); this.events.push({ kind:'alarm', by:k+1, vs:lead, tick:this.s.tick }); return true; }
   // Behind the ally: near him he looks the way that one looks. b is where he was last. If he fell, that is where to look, see discover.
   trails(m) {
@@ -298,7 +308,7 @@ class Trail extends Sim {
     MOBS.forEach((_,n) => { const b=F[n+1]; if (n===k||n===TOP||m.known&1<<n||b.state!=='dead'||b.t<N.fallen||best>=0&&far(b,m)>=far(F[best+1],m)) return; if (this.within(m,b)&&this.views(m,b,N.lies)) best=n; }); if (best<0) return;
     const b=F[best+1]; m.known|=1<<best; Object.assign(m,{ mood:'alert', bx:b.x, bz:b.z, left:N.places }); this.turnsTo(m,1); this.events.push({ kind:'alarm', by:k+1, vs:best+1, tick:this.s.tick }); }
   // His next task: 1 he stops and stares at the body, 2 he goes to it, 3 he looks at it closely, 4 he goes to a place near it, 5 he looks round there, 6 he goes back past the body, because there is no straight way home, 7 he follows an ally.
-  turnsTo(m, task, x=m.bx, z=m.bz) { m.task=task; m.clock=0; m.gx=x; m.gz=z; m.ahead=m.face; this.sets(m); }
+  turnsTo(m, task, x=m.bx, z=m.bz) { m.task=task; m.clock=0; m.eyesOn=-1; m.gx=x; m.gz=z; m.ahead=m.face; this.sets(m); }
   sets(m) { m.best=1e6; m.idle=0; m.bends=0; m.round=false; } // he sets out for somewhere else
   // Can he walk straight from here to there?
   path(a, x, z) { const n=Math.ceil(Math.hypot(x-a.x,z-a.z)/.2); let y=ground(a.x,a.z); for (let i=1;i<=n;i++) { const u=a.x+(x-a.x)*i/n, v=a.z+(z-a.z)*i/n, h=ground(u,v); if (Math.abs(h-y)>=.4||this.open(u,v)<=0) return false; y=h; } return true; }
@@ -387,14 +397,14 @@ class Trail extends Sim {
     for (const k of this.close) { const q=this.s.f[k+1]; if (q===m||q.hunts!==m.hunts||q.mood!=='after'||q.state==='dead'||far(p,q)>4) continue; const g=wrap(mine-Math.atan2(q.x-p.x,q.z-p.z)); if (Math.abs(g)<1.25) push+=(g<0?-1:1)*(1.25-Math.abs(g)); }
     if (Math.abs(push)>.12) o.side=Math.sign(push)*Math.min(.6,.25+Math.abs(push)*.4); }
   stroll(m, M) {
-    m.t+=STEP; m.clipT+=STEP; m.block=false; let to=null, v=0, faces=null; const E=ISLAND.ears, shocked=m.shock>=0, hears=!shocked&&m.ear>=0; if (hears) m.ear+=STEP;
+    m.t+=STEP; m.clipT+=STEP; m.block=false; let to=null, v=0, faces=null; const E=ISLAND.ears, shocked=m.shock>=0, hears=!shocked&&m.ear>=0, away=m.mood==='back'&&m.eyesOn>=0; if (hears) m.ear+=STEP;
     if (shocked) faces=this.toward(m,this.s.f[m.spied]); // he stands and stares at the player
     else if (hears) {} // he stands still and listens
     else if (m.mood==='alert') [to,v,faces]=this.inquire(m);
-    else if (m.mood==='back') { to=m.home; v=ISLAND.home; if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } else if (!(to=this.goes(m,...m.home))) { m.bends=0; to=m.home; } }
+    else if (m.mood==='back') { to=m.home; v=away?ISLAND.parts.pace:ISLAND.home; if (away) faces=this.toward(m,this.s.f[m.eyesOn]); if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { if (!away) m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } else if (!(to=this.goes(m,...m.home))) { m.bends=0; to=m.home; } }
     else if (M.patrol) { to=at(...M.patrol[m.leg>0?1:0]); v=ISLAND.walk; if (m.rest>0) { m.rest-=STEP; to=null; } else if (Math.hypot(to[0]-m.x,to[1]-m.z)<.15) { m.leg=-m.leg; m.rest=.7; to=null; } }
-    const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to?Math.atan2(to[0]-m.x,to[1]-m.z):faces!==null?faces:M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=(hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||Math.abs(off)>.6) v=0;
-    const dx=Math.sin(m.face)*v-m.vx, dz=Math.cos(m.face)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
+    const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to&&!away?Math.atan2(to[0]-m.x,to[1]-m.z):faces!==null?faces:M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=(hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||!away&&Math.abs(off)>.6) v=0;
+    const goes=away&&to?Math.atan2(to[0]-m.x,to[1]-m.z):m.face, dx=Math.sin(goes)*v-m.vx, dz=Math.cos(goes)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
   // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump goes past a friend.
   crowd() {
     const s=this.s, up=this.close.filter(k => s.f[k+1].state!=='dead'), us=this.crew.filter(i => s.f[i].shot<0);
