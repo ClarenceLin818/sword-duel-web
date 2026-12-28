@@ -56,13 +56,17 @@ export const noise=(x, y) => { const i=Math.floor(x), j=Math.floor(y), u=step(0,
 // Kept level, because fights happen there: every mob, campfire, the start and the cannon.
 const LEVEL=[...MOBS.filter(m => m.kind!=='toast').map(m => [...m.at,18]),...FIRES.map(f => [...f.at,52]),[...SPAWN.at,60],[...CANNON.at,66],[157,203,55],[660,60,45]];
 export const flatAt=(px, py) => { let k=0; for (const [x,y,r] of LEVEL) k=Math.max(k,1-step(r,r*1.5,Math.hypot(px-x,py-y))); return k; };
-export function height(x, z) {
-  const px=x/K, py=z/K, d=shore(x,z), c=caveAt(x,z); if (d>0&&c.r<c.edge-1.55) return CAVE.floor;
+// How high the land is without its coast, and how it ends there. high: 0 for a beach to 1 for a cliff. soft: 1 where the south side runs down to a beach, however high it is.
+function inland(x, z, c) {
+  const px=x/K, py=z/K;
   const flat=flatAt(px,py), way=step(3,8,pathDist(px,py))*(1-flat), bent=px+(noise(py/34+3,px/160)-.5)*74*way+(noise(py/11,7)-.5)*14*way, base=lerp(climb(px,false),climb(bent,true),way); let h=base;
   let up=0; for (const [hx,hy,r,t] of HILLS) { const u=Math.hypot(px-hx,py-hy)/r; if (u<1) up=Math.max(up,t*(1-u*u)**1.2); } h+=up*step(1.5,6,pathDist(px,py))*(1-flat);
   h+=(noise(px/38,py/38)-.5)*1.1*(1-flat)*step(1.5,4,base)*way;
   if (c.r<c.edge+2&&c.r>c.edge-3) h=Math.min(h,CAVE.floor+6);
-  const high=step(3,8,base), soft=step(300,400,py)*(1-step(1130,1215,px)), wide=lerp(px<120?6:8,lerp(1.7,22,soft),high); if (d<=0) return Math.max(-5,d*lerp(.22,1.6,high*(1-soft*.8))-.12*(d<0));
+  return { h, high:step(3,8,base), soft:step(300,400,py)*(1-step(1130,1215,px)) }; }
+export function height(x, z) {
+  const px=x/K, d=shore(x,z), c=caveAt(x,z); if (d>0&&c.r<c.edge-1.55) return CAVE.floor;
+  const { h, high, soft }=inland(x,z,c), wide=lerp(px<120?6:8,lerp(1.7,22,soft),high); if (d<=0) return Math.max(-5,d*lerp(.22,1.6,high*(1-soft*.8))-.12*(d<0));
   return Math.max(soft>.5&&high>.5?lerp(clamp(d*.3,-.1,1.1),h,step(3,wide,d)):lerp(-.1,h,high>.5?step(0,wide,d+.55):Math.pow(clamp(d/wide,0,1),.8)),-.1); }
 
 // ---------- the land as triangles ----------
@@ -85,10 +89,14 @@ export function pentagon(x, z) { let m=-1e9; for (let k=0;k<5;k++) { const a=(72
 // Trees, rocks, crates, the campfires, the chest and the cannon, all round: [x, z, radius]. island-world.js draws them.
 const SOLID=[[37.65,12.3,0.45],[70.65,49.95,0.45],[180,15.9,0.65],[183,47.55,0.65],[186.45,29.85,1.75],[47.7,69.3,0.48],[59.25,70.5,0.58],[67.8,73.8,0.52],[81,71.4,0.6],[91.8,74.4,0.56],[103.5,75,0.6],[115.5,72.9,0.64],[126.75,75,0.54],[138.75,73.5,0.6],[151.5,73.2,0.54],[163.5,72.9,0.52],[143.25,-7.8,0.56],[152.25,-9.3,0.6],[162.75,-7.8,0.52],[172.5,-5.1,0.48],[108.24,65.74,0.5],[126.33,43.43,0.57],[136.96,15.28,0.63],[62.68,7.9,0.5],[87.77,49.7,0.56],[158.76,18.52,0.52],[170.42,71.53,0.56],[161.45,-9.81,0.66],[48.16,41.68,0.56],[62.79,67.49,0.48],[124.83,55.41,0.72],[74.24,75.49,0.59],[94.68,78.59,0.75],[166.01,23.82,0.53],[80.34,19.03,0.67],[48.41,3.34,0.74],[90.41,56.92,0.79],[76.31,33.49,0.56],[178.03,8.66,0.69],[146.13,4.18,0.78],[173.76,49.16,0.58],[132.67,23.89,0.58],[132,64.54,0.78],[13.8,13.8,0.48],[14.7,14.85,0.39],[29.4,55.8,0.48],[12.6,14.85,0.45],[28.2,57.15,0.45],
   ...FIRES.map(f => [...at(...f.at),.62]), [...at(...CHEST.at),CHEST.r]];
+// Has the ground begun to fall towards the sea here, at the top of a cliff? The rock below has small shelves that one could climb down to and never leave.
+const LIP=.45, NICHE=[[176.2,71.8],[175.8,74.7],1.35]; // NICHE: a fold in the last steep bank in the south that one could fall into: from, to, half its width
+const niche=(x, z) => { const [[a,b],[c,e],r]=NICHE, u=c-a, w=e-b, t=clamp(((x-a)*u+(z-b)*w)/(u*u+w*w),0,1); return Math.hypot(x-a-u*t,z-b-w*t)<r; };
+function over(x, z, d, h) { if (d>4.5) return false; const c=caveAt(x,z); if (c.r<c.edge+.4) return false; const l=inland(x,z,c); return l.high>.5&&l.soft<=.5&&h<l.h-LIP&&!(l.soft>.05&&h<3); } // but the beach goes on a little round the last corner in the south
 // Can someone stand here? bare: as if no trees, rocks and the like stood there.
 export function open(x, z, bare) {
   const db=Math.hypot(x-BOSS.at[0]*K,z-BOSS.at[1]*K); if (x>205) return db<12;
-  const d=shore(x,z), h=ground(x,z); if (h<-.45||(h>4&&d<.9)||d<-3) return false;
+  const d=shore(x,z), h=ground(x,z); if (h<-.45||(h>4&&d<.9)||d<-3||over(x,z,d,h)||niche(x,z)) return false;
   const c=caveAt(x,z); if (c.r<c.edge+.4&&c.r>c.edge-CAVE.wall-.5&&Math.abs(turn(c.a,CAVE.door.a))*c.r>CAVE.door.half*c.edge-.75) return false;
   return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35); }
 // Is this point in the rock of the cave? For the camera.

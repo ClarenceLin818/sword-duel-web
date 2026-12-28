@@ -94,11 +94,27 @@ export function ground(x, z) { if (Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<BOSS.r)
 // ---------- the shortcut ----------
 // Barred until someone pulls the lever at the top. size: of each gate, along the way, across it and up. dir: which way the ravine goes through the gate.
 export const GATES=[{ at:[80.3,13.4], dir:[.34,.94] },{ at:[162.2,13.6], dir:[.62,-.78] }], GATE=[.55,4.8,3.9], LEVER={ at:[168.2,10.6] };
-// through: the shortcut is open. bare: as if no rocks, huts and the like stood there.
+// Palisades behind the camps, on an arc OFF metres outside a level place: [place, from, to (degrees), height]. None where a way passes. And the rope along the drop of the goat ledge, from post to post.
+const place=(x, z) => PADS.find(p => p[0]===x&&p[1]===z), CAMP=place(70,6), TOTEM=place(42,-15), YARD=place(132,4), WAR=place(172,0), YONDER=place(205,0);
+export const RIMS=[[CAMP,20,160,3.2],[CAMP,200,340,3.0],[TOTEM,180,360,2.8],[YARD,-150,-30,3.4],[WAR,-175,-60,3.6],[WAR,30,150,3.4],[YONDER,-160,-25,3.6],[YONDER,25,160,3.6]], RIM={ off:.75, thick:.72, clear:.45 };
+export const ROPES=[]; { const W=WAYS.find(w => w.kind==='ledge').p; let last=null;
+  for (let s=2;s<6;s++) { const [a,b]=[W[s],W[s+1]], l=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/l, dz=(b[1]-a[1])/l; for (let u=0;u<l;u+=2.1) { const x=a[0]+dx*u-dz*1.2, z=a[1]+dz*u+dx*1.2; if (Math.hypot(x-100,z+7)<2.9||floorAt(x,z).d<-.4) { last=null; continue; } if (!last) ROPES.push(last=[]); last.push([x,z]); } } }
+const BODY=.35; // how far from things the middle of a body stays
+function fenced(x, z) {
+  for (const [[a,b,r],from,to] of RIMS) { const u=Math.hypot(x-a,z-b)-r-RIM.off; if (Math.abs(u)>RIM.thick/2+BODY) continue; let w=Math.atan2(z-b,x-a)/D; while (w<from-2) w+=360; if (w<=to+2&&floorAt(a+Math.cos(w*D)*(r+RIM.off),b+Math.sin(w*D)*(r+RIM.off)).d>=RIM.clear) return true; }
+  return ROPES.some(l => l.some((p,i) => i?seg(x,z,[...l[i-1],0],[...p,0])[0]<BODY:Math.hypot(x-p[0],z-p[1])<BODY+.08)); }
+// Someone can go as far as the rock itself: to where the ground is no longer level with a floor nearby. up, down: how much higher or lower it may be. near, far: how far that floor may be away, for any floor and for the nearest one.
+const ROCK={ up:.9, down:.7, near:1.6, far:3.2 }, FLAT=[[175.5,-22.5,5.5,17]]; // FLAT: level ground beside the secret ledge that is no floor of its own, as in PADS
+function level(x, z) {
+  const y=ground(x,z), good=w => y<=w+ROCK.up&&y>=w-ROCK.down; let d=1e9, h=0; const fits=(e, w) => { if (e<d) { d=e; h=w; } return e<ROCK.near&&good(w); };
+  for (const [a,b,r,w] of [...PADS,...FLAT]) if (fits(Math.hypot(x-a,z-b)-r,w)) return true;
+  for (const W of WAYS) for (let i=1;i<W.p.length;i++) { const [e,w]=seg(x,z,W.p[i-1],W.p[i]); if (fits(e-W.w,w)) return true; }
+  return d<ROCK.far&&good(h); }
+// through: the shortcut is open. bare: as if no rocks, huts and the like stood there; the fences still count, because the land behind them goes on.
 export function open(x, z, through, bare) {
-  if (x>232) return Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<12; if (floorAt(x,z).d>-.35) return false;
-  if (!through&&GATES.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<3)) return false;
-  return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35); }
+  if (x>232) return Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<12; const f=floorAt(x,z); if (f.d>-BODY&&(f.d>10||f.kind==='den'||!level(x,z)||fenced(x,z))) return false;
+  if (!through&&GATES.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<4.5)) return false;
+  return !!bare||!SOLID.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY); }
 export function rock(x, y, z) { const c=caveAt(x,z); if (c.r>c.edge+.3||y>CAVE.top) return false; const k=c.r/(c.edge-CAVE.wall-.45); if (k<1) return y-CAVE.floor>ceiling(k)-.35; const m=.55/c.r; return y-CAVE.floor>=Math.min(lintel(c.a-m),lintel(c.a+m))-.3; }
 
 // ---------- the catapult ----------

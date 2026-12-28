@@ -8,7 +8,7 @@ export async function objects() {
   try {
     const { buildCanyon }=await import(pathToFileURL(path.join(tmp,'js/canyon-world.js')).href), { floorAt }=await import(pathToFileURL(path.join(tmp,'js/canyon-map.js')).href), { pieces, solid }=buildCanyon(JSON.parse(fs.readFileSync(path.join(ROOT,'data/orcpit.json'))));
     const r=(v,n=100) => Math.round(v*n)/n+0, big=p => Math.max(p.size.x,p.size.y,p.size.z);
-    return { solid:solid.map(([x,z,w]) => [r(x),r(z),r(w)]), objects:pieces.filter(p => p.motion?.kind!=='flame'&&!['sage','sage2','rope'].includes(p.material)&&big(p)>50&&p.location.x<23000&&floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200))
+    return { solid:solid.filter(([x,z,w]) => floorAt(x,z).d<w+3).map(([x,z,w]) => [r(x),r(z),r(w)]), objects:pieces.filter(p => p.motion?.kind!=='flame'&&!['sage','sage2','rope'].includes(p.material)&&big(p)>50&&p.location.x<23000&&floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200))
       .map(p => [p.shape==='box'?0:p.shape==='cone'?-p.sides:p.sides,p.top??1,r(p.location.x/100),r(p.location.z/100),r(p.location.y/100),r(p.rotation.pitch,10),r(p.rotation.yaw,10),r(p.rotation.roll,10),r(p.size.x/100),r(p.size.y/100),r(p.size.z/100)]) };
   } finally { fs.rmSync(tmp,{ recursive:true }); } }
 if (process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) { const { objects:all, solid }=await objects(), rows=a => a.map(o => JSON.stringify(o)).join(',\n');
