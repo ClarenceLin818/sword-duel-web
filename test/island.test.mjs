@@ -43,7 +43,7 @@ test('island: a mob gives up when the player is far enough away', () => {
 test('island: there is no limit on how many attack at once', () => { const g=game(); beside(g,9,2); for (const k of [6,7,8,9]) g.wake(k); let most=0; for (let i=0;i<60*20;i++) { g.p.health=100; g.p.posture=0; g.tick([look(0)]); most=Math.max(most,g.s.f.filter((m,n) => n&&m.state==='attack').length); } assert.ok(most>=3,`only ${most}`); });
 test('island: one swing hits everyone it touches, and a blow only reaches those at the same height', () => {
   const g=game(), p=g.p, [a,b]=[g.s.f[4],g.s.f[5]]; beat(g,1,2,3,6); put(g,57,37); p.face=0; g.wake(3); g.wake(4); for (const [m,z] of [[a,.9],[b,1.7]]) { m.x=m.lx=57.1; m.z=m.lz=37+z; m.face=Math.PI; g.B[g.s.f.indexOf(m)-1].set.mode='idle'; }
-  run(g,60,i => pack({ loose:true, yaw:0, attack:i<3 })); assert.deepEqual(kinds(g,'hit').map(e => e.by).sort(),[4,5]);
+  run(g,60,i => pack({ loose:true, yaw:.4, attack:i<3 })); assert.deepEqual(kinds(g,'hit').map(e => e.by).sort(),[4,5]);
   assert.equal(g.level({ x:57, z:37 },{ x:57.1, z:37 }),true); const [cx,cz]=at(...CANNON.at); assert.equal(g.level({ x:57, z:37 },{ x:cx, z:cz }),false); });
 test('island: a parry breaks a Scout’s posture, and the critical strike goes to whoever kneels', () => {
   const g=game(), m=g.s.f[1]; beat(g,2,3); put(g,m.x-1.5,m.z); g.wake(0); let kneeled=false, struck=false; for (let i=0;i<60*40&&!struck;i++) { const t=m.state==='attack'?.32-m.t:9; if (m.state==='stagger') kneeled=true; g.p.health=100; g.tick([pack({ foe:1, block:m.state==='attack'&&m.t>.05&&i%30<20, attack:m.state==='stagger'&&i%8<3, forward:Math.hypot(m.x-g.p.x,m.z-g.p.z)>1.8?1:0 })]); struck=g.events.some(e => e.kind==='swing'&&e.by===0&&e.move==='critical'); if (!g.stands(1)) break; }

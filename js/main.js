@@ -53,7 +53,7 @@ async function start() {
     // Whom the lock can move to now. On Scout Island also mobs who haven't noticed anybody, but those only if the player sees them.
     inReach() { const can=G.sim.targets(G.me); return G.island?can.filter(i => i===G.foe||G.sim.after(i)||G.sim.inView(i)):can; },
     // The one of these the player looks at most nearly. Whoever is after somebody comes first unless he is far off to the side.
-    ahead(list) { const s=G.sim.s, me=s.f[G.me], cost=i => { const q=s.f[i], d=Math.atan2(q.x-me.x,q.z-me.z)-input.yaw; return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))+Math.hypot(q.x-me.x,q.z-me.z)*.02+(G.sim.after(i)?0:.5); }; return [...list].sort((a,b) => cost(a)-cost(b))[0]??-1; },
+    ahead(list) { const s=G.sim.s, me=s.f[G.me], cost=i => { const q=s.f[i], d=Math.atan2(q.x-me.x,q.z-me.z)-G.sim.sight(me,q,G.yaw()); return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))+Math.hypot(q.x-me.x,q.z-me.z)*.02+(G.sim.after(i)?0:.5); }; return [...list].sort((a,b) => cost(a)-cost(b))[0]??-1; },
     // The lock on Scout Island. The button takes any mob in view. By itself the camera only locks on to those who are after somebody, and it lets go when the last of them is gone. Letting go of a mob who suspects nothing doesn't change that.
     grip() {
       const can=G.sim.targets(G.me), hot=can.filter(i => G.sim.after(i)), take=i => { input.foe=G.gripped=i; input.locked=true; G.relock=false; };
@@ -73,7 +73,9 @@ async function start() {
       if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
     fresh(opts,weapons,map) { G.sim=new (G.island?IslandSim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
-    front() { input.yaw=G.sim.s.f[G.me].face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
+    // The camera's direction as the rules need it, see trued.
+    yaw() { const f=G.sim.s.f; return G.sim.trued(f[G.me],f[G.foe],input.yaw,view.side??view.shoulder); },
+    front() { const f=G.sim.s.f, me=f[G.me]; input.yaw=S.aim==='Locked on'||G.island?me.face:view.facing(me,f[G.foe])??me.face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
     tutorial() { G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
     teach() { G.fresh({ practice:true, endless:true },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=true; G.front(); }, // the lesson from its start, locked on
     skip() { if (G.tutor.done||++G.tutor.at>=LESSONS.length) return ui.root('taught'); G.teach(); ui.close(); },
@@ -187,7 +189,7 @@ async function start() {
   let cues=[], beat=0, burning=false;
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const grabs=i => { G.grab=!!(!ui.open&&G.island&&i.interact&&(G.grab||G.sim.offers)); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
-  const read=() => { const i=grabs(ui.open?input.still():input.read()); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
+  const read=() => { const held=input.locked, i=grabs(ui.open?input.still():input.read()); if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.

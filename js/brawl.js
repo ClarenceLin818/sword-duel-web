@@ -56,7 +56,7 @@ export class BrawlSim extends Sim {
   choose(i, input) {
     const F=this.F, f=F[i], can=this.targets(i);
     if (can.length) {
-      if (input.loose) { let best=Infinity; for (const j of can) { const x=F[j], d=Math.hypot(x.x-f.x,x.z-f.z), a=Math.abs(Math.atan2(Math.sin(this.toward(f,x)-input.yaw),Math.cos(this.toward(f,x)-input.yaw))), v=this.duel(i,j,() => this.aims(f,x,input.yaw))?d:100+a; if (v<best) { best=v; f.foe=j; } } }
+      if (input.loose) { let best=Infinity; for (const j of can) { const x=F[j], d=Math.hypot(x.x-f.x,x.z-f.z), to=this.sight(f,x,input.yaw), a=Math.abs(Math.atan2(Math.sin(this.toward(f,x)-to),Math.cos(this.toward(f,x)-to))), v=this.duel(i,j,() => this.aims(f,x,to))?d:100+a; if (v<best) { best=v; f.foe=j; } } }
       else if (can.includes(input.foe)) f.foe=input.foe; else if (!can.includes(f.foe)) f.foe=this.closest(F,f,can); }
     if (f.state==='attack'&&f.homing) return; // it goes on to whom it was meant for
     const by=f.state==='stagger'?this.finisher(i):-1; f.mark=by<0?f.foe:by; }
@@ -69,7 +69,7 @@ export class BrawlSim extends Sim {
   kneeler(f, ang) { const me=this.F.indexOf(f); return [f.foe,...this.rivals(me)].find(j => this.sides[j]!==this.sides[me]&&this.finisher(j)<0&&this.duel(me,j,() => super.kneels(f,this.F[j],ang))); }
   kneels(f, foe, ang) { return this.kneeler(f,ang)!==undefined; }
   victim(f, ang) { return this.kneeler(f,ang)??-1; }
-  strike(f, ang) { const what=super.strike(f,ang); this.bound=what==='critical'?this.kneeler(f,ang):-1; return what; }
+  strike(f, aim, ang) { const what=super.strike(f,aim,ang); this.bound=what==='critical'?this.kneeler(f,aim):-1; return what; }
   start(f, move) {
     const me=this.F.indexOf(f), prey=move==='slash1'&&this.s.now<f.riposteTill&&this.F[f.prey]&&this.standing(f.prey)?f.prey:-1, to=move==='critical'?this.bound:prey>=0?prey:this.other; if (prey<0) f.riposteTill=-9; // the one they parried is down already
     this.duel(me,to,() => { super.start(f,move); f.mark=to; f.struck=0; if (this.F[to].backed) this.F[to].mark=me; }); }

@@ -15,7 +15,7 @@ export const RULES = {
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, hitCost:1, heavyLock:.70, jumpHold:.70, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json, a clean one once; how long someone can't act after an attack that can't be parried was blocked; how long someone who blocked a jump attack can only block (all four are read from that file); wait between one dash or roll and the next
   spearStop:.07, // how far outside its near a charged spear stops, in metres
-  aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the camera, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
+  aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the reticle, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
@@ -89,6 +89,9 @@ export function loadWeapons(stats) {
 // soft marks an AI block that can't parry. It is the lowest bit of yaw, which means nothing while loose is off, and the AI is always locked on.
 // foe is the fighter someone is locked on to when there are several (brawl.js). It uses the next four bits of yaw, as foe + 1; 0 leaves the choice to the rules.
 const MOST_MAPS=10; // on Scout Island, where the map never changes, the numbers past the last map are buttons too
+// The free camera and the reticle in the middle of the screen. side: how far the camera stands to the right of the fighter, in metres. far: attacks cross the middle of the screen this far ahead when no enemy is there.
+// least: never nearer than this. wide: an enemy this close to the line through the middle of the screen counts as aimed at, and fades out over fade more metres.
+export const SIGHT = { side:1.2, far:10, least:1.7, wide:1, fade:1 };
 export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = ~0, SOFT = 1<<21, YAWS = 512;
 const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => (n>>3&7)|(n>>30&3)<<3;
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
@@ -206,10 +209,10 @@ export class Sim {
   rushing(f, ang) { const v=Math.hypot(f.vx,f.vz); return f.sprint && v>=SPECIAL.sprintSpeed && f.vx*Math.sin(ang)+f.vz*Math.cos(ang)>=v*Math.cos(Math.PI*.28); }
   leaping(f) { return f.state==='jump' ? f.t<JUMP.land : f.move==='jumpAttack'&&f.air>=0; }
   // Which attack the button gives now, or '' if it has to wait. A press in a dash, roll or early jump is kept until its attack can start.
-  strike(f, ang) {
+  strike(f, aim, ang=aim) {
     if (f.block&&f.queued<f.blockAt) return '';
     if (f.state==='pickup') return ''; const from=f.armed&&SPECIAL.from[f.state], now=this.s.now;
-    if (f.queued>=0 && this.kneels(f,this.s.f[1-this.s.f.indexOf(f)],ang)) { const m=f.state==='attack'&&this.move(f); // a press during an earlier attack is kept for this
+    if (f.queued>=0 && this.kneels(f,this.s.f[1-this.s.f.indexOf(f)],aim)) { const m=f.state==='attack'&&this.move(f); // a press during an earlier attack is kept for this
       if (from?f.t>=from-1e-6:m?f.t>=(m.next?m.chain:m.guard)-1e-6:this.free(f)&&!(MOBILE[f.state]&&f.t<MOBILE[f.state].act)&&f.queued>now-RULES.buffer) return 'critical'; }
     if (from) return f.queued>=0 && f.t>=from-1e-6 ? f.state+'Attack' : '';
     if (f.armed && f.state==='jump' && f.air>=0) return f.queued>=0 && f.t>=SPECIAL.press[0]-1e-6 && f.t<=SPECIAL.press[1]+1e-6 ? 'jumpAttack' : '';
@@ -237,9 +240,20 @@ export class Sim {
   yields(a, b, usual) { const holds=(f,g) => this.immune(f)&&!this.immune(g)&&g.state!=='stagger'&&g.state!=='hit'; return holds(a,b)?0:holds(b,a)?1:usual; }
   toward(f, foe) { return Math.atan2(foe.x-f.x,foe.z-f.z); }
   off(f, foe) { const a=this.toward(f,foe)-f.face; return Math.abs(Math.atan2(Math.sin(a),Math.cos(a))); } // how far to the side of f the other fighter is
-  // Is the enemy close enough to where the camera points for an attack to turn to them? The ring turns gold by the same rule.
+  // The camera looks past the fighter's right shoulder, so an attack has to go a little to the right of the camera's direction to end up at the reticle, in the middle of the screen: more for an enemy close by than for one far off.
+  // This is the direction from the fighter, for a camera that looks along yaw. foe: whoever is nearest to the reticle.
+  sight(f, foe, yaw, side=SIGHT.side) { return yaw-Math.atan2(side,this.depth(f,foe,yaw,side)); }
+  // How far ahead of the fighter the thing under the reticle is.
+  depth(f, foe, yaw, side=SIGHT.side) {
+    const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(yaw), c=Math.cos(yaw), ahead=x*s+z*c, beside=Math.abs(z*s-x*c-side)-(this.wide(foe)-THROW.body); if (ahead<=0||foe.state==='dead') return SIGHT.far;
+    const u=Math.max(0,Math.min(1,(beside-SIGHT.wide)/SIGHT.fade)), on=(1-u*u*(3-2*u))*Math.min(1,ahead/.5); return 1/(on/Math.max(SIGHT.least,ahead)+(1-on)/SIGHT.far); }
+  // The direction to send for a camera that stands somewhere else than SIGHT.side, on an upright phone or with a hill behind the player, so that attacks still end up at the reticle.
+  trued(f, foe, yaw, side) { const way=this.sight(f,foe,yaw,side); let to=yaw; if (Math.abs(side-SIGHT.side)>1e-3) for (let n=0;n<6;n++) to=way+Math.atan2(SIGHT.side,this.depth(f,foe,to)); return to; }
+  // Where a fighter's attacks and guard point, for these buttons. straight: along yaw itself, there is no camera behind it.
+  heads(f, foe, i) { return !i.loose?this.toward(f,foe):i.straight?i.yaw:this.sight(f,foe,i.yaw); }
+  // Is the enemy close enough to this direction, the one to the reticle, for an attack to turn to them? The ring turns gold by the same rule.
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc) || front>0&&Math.abs(Math.sin(a))*this.dist()<=RULES.aimLine; }
-  // Where an attack goes: to the enemy if they are near the aim or were just parried, otherwise exactly where the camera points. Throws get no help.
+  // Where an attack goes: to the enemy if they are near the aim or were just parried, otherwise exactly to the reticle. Throws get no help.
   goes(f, foe, ang) { return f.homing||f.move!=='throw'&&this.aims(f,foe,ang) ? this.toward(f,foe) : ang; }
   // Does the weapon touch the enemy? Straight ahead that is a matter of reach. To the side it has to pass through them.
   touches(f, foe, m) {
@@ -265,7 +279,7 @@ export class Sim {
     if (f.state==='attack') { let m=M[f.move];
       // Tap or hold, for all three attacks of the combo: the first 0.15 s is shared, then a button still held turns the attack into the charged one.
       if (f.opening && CHARGED[f.move] && f.t>=RULES.tapHold*tempo(f)) { f.opening=false; if (f.held && f.heldFor>=RULES.tapHold-1e-6) { f.move=CHARGED[f.move]; f.extra=0; m=M[f.move]; this.emit('charge',me,{ move:f.move }); } }
-      if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,i.loose?i.yaw:this.toward(f,foe)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
+      if (m.next && f.t>=m.chain && f.t<m.guard && !this.kneels(f,foe,this.heads(f,foe,i)) && (f.queued>s.now-RULES.buffer||f.held&&(m.punch||f.queued>=0))) { f.combo++; this.start(f,m.next); f.opening=f.held; } // a new press that is still held waits for its turn
       else if (f.t>=m.total || m.special&&f.t>=m.guard-1e-6&&!idle&&!this.locked(f)&&(i.block||i.forward||i.side)) this.set(f,'free'); // nobody has to wait for the end of these four
       if (f.move==='jumpAttack'&&f.air>=0&&f.dive<0&&f.t>=SPECIAL.dive.from-1e-6) { const { h, v }=jumpArc(f.air); f.dive=f.air; f.pull=diveGravity(h,v); }
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
@@ -280,11 +294,11 @@ export class Sim {
     else if (f.state==='jump') { if (f.air<0&&f.t>=JUMP.leave&&f.t<JUMP.land-1e-6) f.air=0; if (f.t>=JUMP.total) this.set(f,'free'); }
     else if (f.state==='pickup') { if (!f.armed&&f.t>=PICKUP.grab) this.rearm(f); if (f.t>=PICKUP.total) this.set(f,'free'); }
     if (f.air>=0) { f.air+=STEP; if (f.dive<0?f.air>=JUMP.land-JUMP.leave-1e-6:height(f)<=0) { f.air=f.dive=-1; this.emit('land',me); if (f.move==='jumpAttack'&&!f.landed) { this.brake(f,Math.hypot(f.vx,f.vz),Math.atan2(f.vx,f.vz),SPECIAL.carry.dash); f.vx=f.vz=0; } } } // someone hit in the air still has to come down
-    const ang=i.loose?i.yaw:this.toward(f,foe); f.loose=i.loose; f.aim=i.yaw; // which way is forwards
+    const ang=i.loose?i.yaw:this.toward(f,foe), aim=this.heads(f,foe,i); f.loose=i.loose; f.aim=aim; // which way is forwards for the feet, and for the weapon
     if (!idle && f.want && s.now-f.wantAt<RULES.buffer && this.canMove(f,f.want)) this.leave(f,f.want,ang);
     if (f.state==='dash'||f.state==='roll') f.coolAt=s.now+RULES.coolDown; // so the wait starts when the move ends, however it ends
     if (!idle) this.fetch(f);
-    const strike=!idle&&f.state!=='dead'&&this.strike(f,ang); if (strike) { f.combo=strike==='rollAttack'?2:1; f.opening=f.held&&strike==='slash1'; this.start(f,strike); }
+    const strike=!idle&&f.state!=='dead'&&this.strike(f,aim,ang); if (strike) { f.combo=strike==='rollAttack'?2:1; f.opening=f.held&&strike==='slash1'; this.start(f,strike); }
     if (f.state==='attack'&&f.move==='throw'&&f.armed&&f.t>=THROW.release-1e-6) this.release(f);
     // Posture drains after a quiet spell, but never while block is held.
     if (f.state!=='stagger' && !MOBILE[f.state] && !this.guarding(f) && !f.sprint && !SPECIALS.includes(f.move) && f.posture>0 && s.now-f.calmAt>RULES.recoverDelay)
@@ -293,10 +307,10 @@ export class Sim {
     // fighter, so it keeps its facing until it can block again and then turns.
     const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
     if (f.sprint&&(idle||this.guarding(f)||!free&&f.state!=='jump')) f.sprint=false; // a jump carries the sprint through, anything else ends it
-    if (f.backed) { if (f.state==='hit'&&f.t>=BACKSTAB.back) this.turn(f,ang,BACKSTAB.turn*STEP); }
+    if (f.backed) { if (f.state==='hit'&&f.t>=BACKSTAB.back) this.turn(f,aim,BACKSTAB.turn*STEP); }
     else if (f.state==='stagger'&&this.executes(foe)) this.turn(f,this.toward(f,foe),RULES.turn*STEP);
-    else if (past) { if (f.t>=MOBILE[f.state].block) this.turn(f,ang,24*STEP); }
-    else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,ang):ang,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
+    else if (past) { if (f.t>=MOBILE[f.state].block) this.turn(f,aim,24*STEP); }
+    else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,aim):aim,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>this.steers(f))) f.face=ang;
     let wx=0, wz=0;
     if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }

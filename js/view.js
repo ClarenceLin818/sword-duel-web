@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { HOLD, carried } from './scoutmaster-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
-import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, stands, warns, warning } from './sim.js';
+import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
 import { clear, lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
@@ -317,19 +317,26 @@ export class View {
       if (u>=1) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+this.floor(f.restX,f.restZ),f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
     o.position.y+=this.floor(o.position.x,o.position.z); o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=roll; // the edge leads while it spins, and it comes to lie flat
   }
+  // How far the free camera stands to the right of the fighter.
+  get shoulder() { const c=this.R.domElement; return c.clientWidth<c.clientHeight?.75:SIGHT.side; }
+  // The camera for a fighter at a that has the enemy at b behind the reticle, or null if they are too close for that.
+  facing(a, b) { const d=Math.hypot(b.x-a.x,b.z-a.z), k=this.shoulder/d; return k<.9?Math.atan2(b.x-a.x,b.z-a.z)+Math.asin(k):null; }
+  // The lock was let go of: turns the camera over to the enemy, so that the reticle is on them.
+  release(a, b) { const to=this.facing(a,b); this.slew=0; if (to===null) return; const d=to-this.aim.yaw; this.slew=Math.atan2(Math.sin(d),Math.cos(d)); this.aim.yaw+=this.slew; }
   camera(sim, at, me, dt) {
     const s=sim.s, cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
     if (me<0) { clear.uClear.value.set(0,0,0,0); const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
-    const A=this.aim, a=at[me], isle=!!sim.opts.island, b=at[!isle&&s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
+    const A=this.aim, a=at[me], isle=!!sim.opts.island, b=at[!isle&&s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw-(this.slew||0)*(this.snap?0:this.hold??0), d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
-    const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
+    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(this.shoulder,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); { const x=a.x-this.look.x, z=a.z-this.look.z, off=(z*fx-x*fz)*(1-k)*(1-this.hold); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.look.x-=off*fz; this.look.z+=off*fx; } this.snap=false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); let yaw=this.dir+inward, tip=pitch;
     // While he holds you, the camera comes round to the side, so that both faces are seen.
     const caught=s.f[me].state==='held', G=this.clasp=caught?Math.min(1,(this.clasp||0)+dt/.45):Math.max(0,(this.clasp||0)-dt/.55); if (caught) this.claspedAt={ x:(a.x+b.x)/2, z:(a.z+b.z)/2, dir:Math.atan2(b.x-a.x,b.z-a.z) };
     if (G>0) { const g=this.claspedAt, k=ease(G), away=(tall?4.6:3.5), y=g.dir+56*Math.PI/180, p=new T.Vector3(g.x-Math.sin(y)*away,1.45+a.y,g.z-Math.cos(y)*away); cam.position.lerp(p,k); yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k; tip=lerp(tip,6*Math.PI/180,k); }
     if (isle) this.clip(cam.position,dt);
+    this.side=A.locked||G>0?this.shoulder:(cam.position.z-a.z)*fx-(cam.position.x-a.x)*fz; // how far to the right of the fighter the middle of the screen is
     if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
     { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; if (big&&s.map!==4) clear.uClear.value.set(a.x,a.z,x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
@@ -346,8 +353,6 @@ export class View {
   // The middle of the body as it is now, also on one knee.
   middle(i) { const v=this.F[i], g=this.giant; return this.onScreen(g?.root.visible&&i===this.gi?v.root.position.clone().lerp(g.head,.44):new T.Vector3(0,0,92).applyMatrix4(v.bones.spine_03.matrixWorld),0); }
   spot(i) { if (this.giant?.root.visible&&i===this.gi) return this.onScreen(this.F[i].root.position.clone(),this.giant.is.chest); return this.onScreen(this.F[i].root.position.clone(),1.02); } // the middle of the chest
-  // Where attacks go without the lock: straight ahead of your own fighter, not of the camera, which stands to its right.
-  ahead(i, far) { const p=this.F[i].root.position.clone(), y=this.aim.yaw; p.x+=Math.sin(y)*far; p.z+=Math.cos(y)*far; p.y=this.map==='island'?this.F[i].stand:0; return this.onScreen(p,1.1); }
   onScreen(p, up) { p.y+=up; const d=p.distanceTo(this.cam.position); this.cam.updateMatrixWorld(); p.project(this.cam); return { x:(p.x+1)/2, y:(1-p.y)/2, d, front:p.z<1, seen:p.z<1&&Math.abs(p.x)<1.1 }; }
 }
 export { FACE };

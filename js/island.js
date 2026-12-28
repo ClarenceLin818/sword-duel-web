@@ -144,7 +144,7 @@ export class IslandSim extends Sim {
       guarding:f => !isle.blasting&&up('guarding',f), // nobody blocks a shotgun
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
       // A critical strike goes to whoever kneels in front of the player, and the sure hit after a parry to the one who was parried.
-      strike:(f,ang) => { const what=up('strike',f,ang), s=isle.s; if (me(f)) isle.bound=what==='critical'?isle.kneeler(ang):what==='slash1'&&s.now<f.riposteTill&&isle.stands(f.prey)?f.prey:-1; return what; },
+      strike:(f,aim,ang) => { const what=up('strike',f,aim,ang), s=isle.s; if (me(f)) isle.bound=what==='critical'?isle.kneeler(aim):what==='slash1'&&s.now<f.riposteTill&&isle.stands(f.prey)?f.prey:-1; return what; },
       start:(f,move) => { f.struck=0; if (!me(f)) return up('start',f,move); const to=isle.bound>0?isle.bound:k+1; isle.bound=-1; f.mark=to; const q=isle.judge(to); Object.getPrototypeOf(q).start.call(q,f,move); },
       // One swing can hit several, each once.
       lands:f => {
@@ -271,7 +271,7 @@ export class IslandSim extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (p.shot>=0) return this.shoot(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -289,7 +289,7 @@ export class IslandSim extends Sim {
   choose(i) {
     const s=this.s, p=this.p, all=this.mobs.filter(n => this.stands(n)), near=all.filter(n => far(p,s.f[n])<ISLAND.near), can=this.targets();
     if (!i.loose) { if (can.includes(i.foe)) p.foe=i.foe; else if (!can.includes(p.foe)) { const hot=can.filter(n => this.after(n)); p.foe=this.closest(hot.length?hot:can); } }
-    else if (near.length) { let best=1e9; for (const n of near) { const m=s.f[n], v=this.judge(n).aims(p,m,i.yaw)?far(p,m):100+Math.abs(wrap(this.toward(p,m)-i.yaw)); if (v<best) { best=v; p.foe=n; } } }
+    else if (near.length) { let best=1e9; for (const n of near) { const m=s.f[n], to=this.judge(n).heads(p,m,i), v=this.judge(n).aims(p,m,to)?far(p,m):100+Math.abs(wrap(this.toward(p,m)-to)); if (v<best) { best=v; p.foe=n; } } }
     else if (all.length) p.foe=this.closest(all);
     if (!(p.state==='attack'&&p.homing&&p.mark>0)) p.mark=p.foe; }
   // One mob for one step: he fights, walks home, or does what he did before the player came.
@@ -345,8 +345,8 @@ export class IslandSim extends Sim {
     if (!p.low&&p.duck>0&&p.state==='free'&&p.air<0&&p.trig<0&&!i.block) { p.low=true; p.duck=0; } if (!p.low) return i;
     const n=Math.max(1,Math.hypot(i.forward,i.side)); return { ...i, sprint:false, forward:i.forward/n*N.pace, side:i.side/n*N.pace }; }
   // ---------- the shotgun ----------
-  // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise where the camera looks.
-  points(i) { const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; return !i.loose?can?this.toward(p,foe):p.face:can&&this.aims(p,foe,i.yaw)?this.toward(p,foe):i.yaw; }
+  // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise to the reticle.
+  points(i) { const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; if (!i.loose) return can?this.toward(p,foe):p.face; const to=this.judge(p.foe).heads(p,foe,i); return can&&this.aims(p,foe,to)?this.toward(p,foe):to; }
   // Can the trigger be pulled now? Like a tool in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
   handy() { const p=this.p, J=this.judge(p.mark), m=p.state==='attack'&&J.move(p); if (p.air>=0||J.locked(p)||p.state==='pickup'||J.executes(p)) return false; return m&&m.next&&p.t>=m.chain||J.free(p)&&!(MOBILE[p.state]&&p.t<MOBILE[p.state].act); }
   // The button, and what the player can do meanwhile. Whatever stops the player before the shot leaves it loaded. On the island the number for the map is the shotgun's button, because the map never changes there. It is pressed while that number is 1.

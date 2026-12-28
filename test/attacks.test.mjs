@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning } from '../js/sim.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -28,7 +28,7 @@ test('sideways, backwards or still slow, a sprint gives the first attack', () =>
   assert.equal(swings(run(ready(14),40,press('attack',30,{sprint:1,forward:1,side:1})))[0],'sprintAttack'); });
 test('without the lock, forwards is where the camera looks', () => {
   const go=yaw=>{ const d=ready(14), o={ loose:1, yaw, sprint:1, forward:1 }; run(d,40,press('attack',30,o)); return d; }; assert.equal(swings(go(0))[0],'sprintAttack'); assert.equal(swings(run(ready(14),40,press('attack',30,{loose:1,yaw:0,sprint:1,side:1})))[0],'slash1');
-  const d=ready(14); run(d,26,i=>i<20?pack({jump:i<3,loose:1,yaw:Math.PI/2}):pack({attack:1,loose:1,yaw:0})); assert.equal(d.s.f[0].move,'jumpAttack'); near(Math.sin(d.s.f[0].face),0,.01,'faces'); });
+  const d=ready(14), to=camera(d,...d.s.f,0); run(d,26,i=>i<20?pack({jump:i<3,loose:1,yaw:Math.PI/2}):pack({attack:1,loose:1,yaw:to})); assert.equal(d.s.f[0].move,'jumpAttack'); near(Math.sin(d.s.f[0].face),0,.01,'faces'); });
 test('a press is kept until a dash or roll lets go, whichever way it went', () => {
   for (const [k,mv,total] of [['dash','dashAttack',.36],['roll','rollAttack',.70]]) for (const at of [4,Math.round(total*60)-3]) for (const forward of [1,-1]) { const d=ready(14), press0=i=>pack({forward,[k]:i<3,attack:i>=at&&i<at+3}); let i=0; while (!swings(d).length&&i<80) d.tick(press0(i++),NEUTRAL);
     assert.deepEqual(swings(d),[mv],k+at); near(i*TICK,Math.max(SPECIAL.from[k],at*TICK),.05,k+at); near(d.s.f[0].face,Math.PI/2,.01); }
@@ -87,7 +87,7 @@ test('dash, roll and a far jump let it pass, a near jump does not', () => {
   for (const k of ['dash','roll']) { const d=fly(5); land(d,e=>pack({side:1,[k]:e.s.f[0].flyFor>.08})); assert.ok(!find(d,'hit'),k); assert.equal(find(d,'miss',0)?.move,'throw'); }
   const over=gap=>{ for (let at=0;at<50;at++) { const d=ready(gap); run(d,95,toss(20),i=>pack({jump:i>=20+at&&i<23+at})); if (!find(d,'hit',1)) return true; } return false; }; assert.ok(over(8)); assert.ok(!over(3)); });
 test('it goes where the thrower looks, and a miss flies its whole range', () => {
-  const d=land(fly(6,'quillblade',NEUTRAL,0,{loose:1,yaw:0})), f=d.s.f[0]; near(f.fallX,-3,.01); near(f.fallZ,.36+.6+10,.2); assert.ok(f.restZ>f.fallZ-.6&&d.open(f.restX,f.restZ)>=THROW.inside-1e-6); assert.ok(find(d,'miss',0)); assert.equal(find(d,'miss',0).through,''); near(f.restAt-d.s.now,.4,.02); });
+  const d=land(fly(6,'quillblade',NEUTRAL,0,{loose:1,yaw:camera(ready(6),...ready(6).s.f,0)})), f=d.s.f[0]; near(f.fallX,-3,.07); near(f.fallZ,.36+.6+10,.2); assert.ok(f.restZ>f.fallZ-.6&&d.open(f.restX,f.restZ)>=THROW.inside-1e-6); assert.ok(find(d,'miss',0)); assert.equal(find(d,'miss',0).through,''); near(f.restAt-d.s.now,.4,.02); });
 test('it always comes to rest where its owner can get it', () => {
   for (const map of [0,2,3]) for (const w of WEAPON_IDS) for (let a=0;a<12;a++) for (const [x,z] of [[0,0],[4,3],[-5,0]]) { const d=ready(1,w,map), f=d.s.f[0]; d.s.f[1].x=9; d.s.f[1].z=-9; d.keep(d.s.f[1],0); f.x=x; f.z=z; f.face=a*Math.PI/6; d.release(f); for (let i=0;i<90&&f.restAt<0;i++) d.tick(pack({map}),pack({map}));
     assert.ok(f.restAt>0); if (!find(d,'hit')) assert.ok(d.open(f.restX,f.restZ)>=THROW.inside-1e-6,`${map} ${w} ${a}`); assert.ok(d.open(f.fallX,f.fallZ)>-.65); } });
@@ -145,7 +145,7 @@ test('attack near someone on one knee is a critical strike that lands on time, f
     thaw(d); const x=g.x; let guard, act; const t0=d.s.now; while (d.s.now-t0<1) { d.tick(NEUTRAL,NEUTRAL); if (guard==null&&d.ready(g)) guard=d.s.now-t0; if (act==null&&d.free(g)) act=d.s.now-t0; if (guard==null) assert.equal(g.state,'hit'); } near(guard,.7,.03); near(act,.8,.03); near(g.x-x,1,.02,'thrown back'); assert.ok(find(d,'pull',0)); assert.equal(!!find(d,'slam',0),w==='broadwing'); } });
 test('it is not for a late press, a far or sideways enemy, a parried one or an empty hand', () => {
   const first=(d,o={})=>swings(run(d,20,press('attack',0,o)))[0]; assert.equal(first(knee(1.5,'quillblade',1.31)),'slash1'); assert.equal(first(knee(1.5,'quillblade',1.25)),'critical'); assert.equal(first(knee(2.5)),'slash1'); assert.equal(first(knee(2.5,'longbill')),'critical');
-  assert.equal(first(knee(1.5),{loose:1,yaw:Math.PI/2+.95}),'critical'); assert.equal(first(knee(1.5),{loose:1,yaw:Math.PI/2+1.15}),'slash1'); const p=parried(); assert.equal(first(p),undefined); assert.ok(!swings(run(p,5),1).includes('critical'));
+  const by=a=>{ const d=knee(1.5); return first(d,{loose:1,yaw:camera(d,...d.s.f,Math.PI/2+a)}); }; assert.equal(by(.95),'critical'); assert.equal(by(1.15),'slash1'); const p=parried(); assert.equal(first(p),undefined); assert.ok(!swings(run(p,5),1).includes('critical'));
   const b=knee(1.2); b.s.f[0].armed=false; b.s.f[0].restAt=9e9; b.s.f[0].restX=9; run(b,90,press('attack',0)); assert.deepEqual(swings(b),['punchR']); assert.equal(find(b,'hit').damage,3); });
 test('it takes the place of every attack on the ground', () => {
   const on=(k,at)=>{ const d=knee(1.5), g=d.s.f[1]; run(d,at,i=>{ g.t=.1; g.x=d.s.f[0].x+1.5; g.z=d.s.f[0].z; return k(i); }); return swings(d); };

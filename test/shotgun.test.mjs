@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
 import { loadWeapons, pack, RULES, ARMS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { SERGEANT } from '../js/sergeant.js';
@@ -39,14 +39,14 @@ test('shotgun: it goes off in the middle of a combo, out of a block and without 
 test('shotgun: a hit before the shot stops it and leaves it loaded, and afterwards an attack follows at once', () => {
   const g=range([]); run(g,1,() => pull(0)); run(g,3); g.set(g.p,'hit',{ from:'hitL', hitFor:.3 }); run(g,40); assert.equal(kinds(g,'blast').length,0); assert.ok(g.p.ready<=g.s.now); shoot(g); assert.equal(kinds(g,'blast').length,1);
   const h=range([]); run(h,40,i => go(0,{ map:+!i, attack:i>8 })); const swing=kinds(h,'swing')[0]; assert.ok(swing); assert.ok(swing.tick/60<N.free+.06); });
-test('shotgun: it turns to the enemy near the aim, or goes where the camera looks', () => { const g=range([[1,.2,5]]); shoot(g); assert.ok(Math.abs(g.p.face-.2)<.02); const h=range([[1,2.5,5]]); run(h,1,() => pull(-2)); run(h,11,() => go(-2)); assert.ok(Math.abs(Math.cos(h.p.face+2)-1)<.001); assert.deepEqual(hits(h),[]); });
+test('shotgun: it turns to the enemy near the aim, or goes where the camera looks', () => { const g=range([[1,.2,5]]), to=camera(g.judge(1),g.p,g.s.f[1],0); run(g,1,() => pull(to)); run(g,11,() => go(to)); assert.ok(Math.abs(g.p.face-.2)<.02); const h=range([[1,2.5,5]]); run(h,1,() => pull(-2)); run(h,11,() => go(-2)); assert.ok(Math.abs(Math.cos(h.p.face-h.judge(1).sight(h.p,h.s.f[1],-2))-1)<.001); assert.deepEqual(hits(h),[]); });
 test('shotgun: whoever survives a shot comes for the player, and the others who don’t see it do not', () => { const g=range([[MASTER,0,5],[1,Math.PI/2,6]]); shoot(g); assert.deepEqual(hits(g),[MASTER]); assert.ok(g.after(MASTER)); assert.ok(!g.after(1)); assert.equal(g.s.f[MASTER].health,g.s.f[MASTER].most-N.damage); });
 test('shotgun: it stays the player’s after falling, loaded again, and works on Big Toast; a new game starts without it', () => {
   const g=game(); g.s.chest=9; shoot(g); g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); const [x,z]=at(...SPAWN.at); assert.ok(Math.hypot(g.p.x-x,g.p.z-z)<1); assert.ok(g.p.gun); assert.ok(g.p.ready<=g.s.now); assert.equal(g.s.chest>=9,true);
   beat(g,...all); g.p.top=true; put(g.p,SHOT.to[0],SHOT.to[2]); g.wake(MASTER); g.p.foe=14; const b=g.s.f[14], a=g.toward(g.p,b); put(g.p,b.x-Math.sin(a)*4,b.z-Math.cos(a)*4); run(g,1,() => pack({ foe:14, map:1 })); run(g,11,() => pack({ foe:14 })); assert.equal(b.health,b.most-N.damage);
   g.match([{ weapon:0 }]); assert.ok(!g.p.gun); assert.equal(g.s.chest,-1); });
 test('shotgun: the reticle knows whether a shot would hit, whichever way the player faces, and stays quiet while it loads', () => {
-  const says=(a, d, yaw=0, locked=false) => { const g=range([[SERG,a,d]]); g.p.face=2; g.p.foe=SERG; return g.covers(yaw,locked); };
+  const says=(a, d, yaw=0, locked=false) => { const g=range([[SERG,a,d]]); g.p.face=2; g.p.foe=SERG; return g.covers(camera(g.judge(SERG),g.p,g.s.f[SERG],yaw),locked); };
   assert.ok(says(0,3)); assert.ok(says(.4,6)); assert.ok(!says(0,8)); assert.ok(!says(.9,4)); assert.ok(!says(0,3,Math.PI)); assert.ok(says(.9,4,0,true)); assert.ok(!says(0,8,0,true));
   const g=range([[SERG,0,3]]); assert.ok(g.covers(0)); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.p.ready=0; g.p.gun=false; assert.ok(!g.covers(0)); g.p.gun=true; beat(g,SERG); assert.ok(!g.covers(0));
-  for (let a=-.9;a<.95;a+=.15) for (const d of [2,5,6.5,7.3,8]) { const g=range([[SERG,a,d]]), want=g.covers(0); shoot(g); assert.equal(hits(g).length>0,want,`${a} ${d}`); } });
+  for (let a=-.9;a<.95;a+=.15) for (const d of [2,5,6.5,7.3,8]) { const g=run(range([[SERG,a,d]]),1), want=g.covers(0); shoot(g); assert.equal(hits(g).length>0,want,`${a} ${d}`); } });
