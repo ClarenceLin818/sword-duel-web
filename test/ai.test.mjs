@@ -1,0 +1,20 @@
+// The AI against attacks that flash red, which no guard stops.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { Sim, ARMS, loadWeapons, WEAPON_IDS, UNPARRYABLE } from '../js/sim.js'; import { Bot, PRESETS } from '../js/bot.js';
+loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+const chance=seed => () => (seed=(seed*16807)%2147483647)/2147483647, none={ attack:false, block:false, forward:0, side:0 };
+// Fighter 0 holds the attack button again and again from 2.5 m away. What happens to its charged attacks?
+const charged=(set, w='quillblade', foe='quillblade') => { const c={ n:0, hit:0, block:0, parry:0, swing:0, dodge:0, press:0 };
+  for (let seed=1; seed<=12; seed++) { const d=new Sim({ endless:true }), bot=new Bot({ ...set, pause:99 },chance(seed*7919)); d.s.phase='fight'; const [a,b]=d.s.f; a.w=foe; b.w=w; a.x=-1.25; b.x=1.25; let n=0, was=false;
+    while (d.s.now<12) { d.s.f.forEach(f => f.asked=false); const o=bot.step(d,b), go=a.state==='free'?d.dist()<3&&Math.floor(d.s.now*2)%2===0:a.state==='attack'&&a.t<.3; d.step([{ ...none, attack:go, forward:d.dist()>2.6?1:0 },{ soft:false, ...o }]); if (o.block&&!was) c.press++; was=o.block;
+      for (; n<d.events.length; n++) { const e=d.events[n]; if (d.s.now>11) continue; if (e.kind==='charge'&&e.by===0&&d.s.now<10) c.n++; if (e.by===1&&UNPARRYABLE.includes(e.move)&&e.move in ARMS[foe].M&&e.kind in c) c[e.kind]++; if (e.by===1&&['dash','roll','jump'].includes(e.kind)) c.dodge++; } } }
+  assert.ok(c.n>20,`only ${c.n} charged attacks`); return c; };
+test('the AI gets out of the way of charged attacks, more often the better it is', () => { const [e,n,h]=['easy','normal','hard'].map(l => { let hit=0, all=0; for (const foe of WEAPON_IDS) { const c=charged(PRESETS[l],'quillblade',foe); assert.equal(c.block+c.parry,0); hit+=c.hit; all+=c.n; } return hit/all; });
+  assert.ok(h<.15&&h<n&&n<e&&e<.5,`hit by ${[e,n,h].map(x => Math.round(100*x)+'%').join(', ')}`); });
+test('"Block only" and "Parry only" do just that and are hit by charged attacks', () => { for (const mode of ['block','parry']) { const c=charged({ ...PRESETS.hard, parry:1, mode }); assert.equal(c.dodge,0,mode); assert.ok(c.press>0,mode); assert.ok(c.hit>=.9*c.n,`${mode}: ${c.hit} of ${c.n}`); } });
+test('with the chance to dodge at 0 the AI never rolls, dashes or jumps away from them', () => assert.equal(charged({ ...PRESETS.hard, dodge:0, dash:0, jump:0 }).dodge,0));
+// Fighter 0 parries the AI's first attack and answers with a charged one.
+test('after it was parried, the AI gets out of the way of a charged attack', () => { let hit=0, n=0; for (const foe of WEAPON_IDS) for (let seed=1; seed<=20; seed++) { const d=new Sim({ endless:true }), bot=new Bot({ ...PRESETS.hard, pause:99 },chance(seed*104729)); d.s.phase='fight'; const [a,b]=d.s.f; a.w=foe; a.x=-.95; b.x=.95; d.start(b,'slash1'); let parried=0, k=0, res='';
+    while (d.s.now<4&&!res) { const o=bot.step(d,b); d.step([{ ...none, block:!parried&&b.t>.32, attack:!!parried&&d.s.now-parried>.02&&d.s.now-parried<.5 },{ soft:false, ...o }]); for (; k<d.events.length; k++) { const e=d.events[k]; if (e.kind==='parry'&&e.by===0) parried=d.s.now; if (e.move==='thrust'&&(e.kind==='hit'&&e.by===1||e.kind==='miss'&&e.by===0)) res=e.kind; } }
+    assert.ok(parried&&res); n++; if (res==='hit') hit++; }
+  assert.ok(hit/n<.25,`hit by ${hit} of ${n}`); });

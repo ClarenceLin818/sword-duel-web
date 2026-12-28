@@ -537,17 +537,13 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // The jump attack can't be interrupted: from the moment it starts until this time on its clip, a hit costs health and pauses
   // both fighters for pause seconds, but the attack goes on. Only losing the last health stops it.
   steady:{ jumpAttack:{ until:.67, pause:.10 } },
-  // These can't be parried, whatever the weapon: a press that would have parried them blocks them instead.
+  // These flash red and can't be blocked or parried, whatever the weapon: a guard does nothing against them.
   // flash: the attacker's whole weapon turns red as a warning, the body keeps its colour. On a charged attack it starts before seconds ahead of the hit, on a
   // jump attack with the attack itself. It is full after rise, starts to fade at hold and is gone at time, or when the blow lands.
   // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
   // at the clip's glint time, as before, but in red. size is against the old one.
   unparryable:{ moves:['thrust','charge2','charge3','jumpAttack'], flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
-    glint:{ color:'#ff1026', size:1.5, time:.20 },
-    // When it is blocked, the attacker can do nothing for lock seconds, counted from the hit time on the clip. The charged clips
-    // are long enough. The jump attack's landing pose is held: its clip stands still at at for time seconds, then goes on.
-    // blocker: the one who blocked it can only block for this long, counted the same way.
-    blocked:{ lock:.70, blocker:{ jumpAttack:.70 }, hold:{ jumpAttack:{ at:.90, time:.28 } } } },
+    glint:{ color:'#ff1026', size:1.5, time:.20 } },
   // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
   hits:{ quillblade:[[12,16],[6,9],[8,12],[23,16]], broadwing:[[21,28],[11,15],[15,21],[30,12]], longbill:[[16,16],[9,9],[12,12],[24,12]] },
   // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
@@ -558,13 +554,14 @@ const IMPACT = {
   // (third, charged and sprint attacks). block is the pause when it is blocked. push: metres the one who was hit slides back, [normal, heavy].
   weight:{ hit:{ quillblade:.08, broadwing:.14, longbill:.10, bare:.08 }, strong:.02, block:{ quillblade:.03, broadwing:.05, longbill:.03, bare:0 },
     push:{ quillblade:[.20,.30], broadwing:[.30,.40], longbill:[.20,.30], bare:[.20,.20] } },
-  // jumpAttack: seconds both fighters freeze on a clean hit and on a block. The slam is when the weapon meets the floor.
-  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, blockPause:.06, slam:.70, hurt:'hitS', jolt:'joltH' },
+  // jumpAttack: seconds both fighters freeze when it hits. The slam is when the weapon meets the floor.
+  // One that hits nobody holds its landing pose: the clip stands still at missed.at for missed.time seconds, then goes on.
+  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, slam:.70, hurt:'hitS', missed:{ at:.90, time:.20 } },
   critical:{ pause:.25, hurt:{ quillblade:'struck', broadwing:'struckDown', longbill:'struck' } },
   // Camera. shake is the strength both games already use; dip is a single nod downwards in degrees that is over after about
   // 0.35 s: dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
-  shake:{ jumpHit:[2.4,2.0], jumpBlock:[.9,.9], slam:[.9,.5], critical:[2.8,2.4], pull:[.8,.8] },
-  dip:{ jumpHit:[1.2,1.6], jumpBlock:[.5,.6], slam:[.5,.25], critical:[1.4,1.8], pull:[0,0] }, slamRange:5,
+  shake:{ jumpHit:[2.4,2.0], slam:[.9,.5], critical:[2.8,2.4], pull:[.8,.8] },
+  dip:{ jumpHit:[1.2,1.6], slam:[.5,.25], critical:[1.4,1.8], pull:[0,0] }, slamRange:5,
   // Dust: chunks thrown out from the floor, and a flat ring. out and up are metres, life seconds.
   dust:{ chunks:10, size:[.05,.11], out:[.45,1.05], up:.42, life:.50, ring:[.15,1.15], ringLife:.28, scale:{ quillblade:1, broadwing:1.35, longbill:.9 } } };
 // Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the

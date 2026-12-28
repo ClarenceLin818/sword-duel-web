@@ -47,7 +47,7 @@ export class PaladinSim extends BossSim {
         if (now(t)) { const up=this.standing(), p=up[up.length>1?this.random(f)*up.length|0:0]; if (p) { f.marks=[...f.marks,i,p.x,p.z]; this.emit('mark',1,{ move:'spears', spear:i }); } }
         if (now(t+SPEARS.falls)) this.emit('strike',1,{ move:'spears', spear:i }); } return; }
     if (f.move!=='light'||f.t<LIGHT.at-1e-6||f.t-STEP*quick>=LIGHT.at-1e-6) return; const was=f.health; f.health=Math.min(f.most,f.health+f.most*LIGHT.heal); this.emit('heal',1,{ amount:f.health-was }); }
-  // A spear hits whoever stands on its spot, whomever it was meant for. After one has hit or been blocked, those already on their way spare that player: there would be no time left to get out of them.
+  // A spear hits whoever stands on its spot, whomever it was meant for. After one has hit, those already on their way spare that player: there would be no time left to get out of them.
   lands(f) {
     if (!f.giant||f.state!=='attack'||f.move!=='spears') return super.lands(f); const foe=this.s.f[0]; if (foe.state==='dead') return false;
     const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6||this.immune(foe)) return false;

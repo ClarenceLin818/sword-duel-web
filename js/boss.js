@@ -181,7 +181,7 @@ export class BossSim extends Sim {
     if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
     const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall),this.kit.thick)[0]<=this.spec.body[2]); }
-  begins(f, foe, k) { const m=this.kit.M[k]; for (const p of this.team) if (this.opts.pair) p.took=-1; Object.assign(f,{ hitN:-1, landed:false, stopped:false, goWas:0, begun:0, still:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
+  begins(f, foe, k) { const m=this.kit.M[k]; for (const p of this.team) if (this.opts.pair) p.took=-1; Object.assign(f,{ hitN:-1, landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;

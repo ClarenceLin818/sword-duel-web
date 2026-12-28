@@ -138,7 +138,7 @@ export class IslandSim extends Sim {
       aims:(f,foe,yaw) => (!me(f)||far(f,foe)<ISLAND.near)&&up('aims',f,foe,yaw),
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
-      waive:f => { if (isle.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=isle.s.f[f.prey]; if (q) q.guardLock=-9; },
+      prey:f => isle.s.f[f.prey],
       full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:m; const b=harder(f,m,move); return god?{ ...b, damage:b.damage*2 }:b; }, // what the player's levels change, and God mode on top
       steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
       guarding:f => !isle.blasting&&up('guarding',f), // nobody blocks a shotgun

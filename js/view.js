@@ -32,7 +32,7 @@ const MOST=18, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happ
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
 const PIVOT={ sword:.40, axe:.35, spear:.35 }; // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
-const SUDDEN=['felled','hitS','joltH',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
+const SUDDEN=['felled','hitS',...STRUCK]; // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
 const blowOf=id => ARMS[id].blow||ARMS[id].type; // whose reactions a weapon causes
 const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:c==='hy'?0:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
@@ -53,7 +53,7 @@ export class View {
     this.effects(); this.quality('High');
   }
   // ---------- set up ----------
-  // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be parried.
+  // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be blocked or parried.
   // shine: the same for a golden glow, under the red.
   toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }); if (shine) m.customProgramCacheKey=() => 'shine';
     if (red) m.onBeforeCompile=s => { s.uniforms.red=red; if (shine) s.uniforms.shine=shine; s.fragmentShader=(shine?'uniform float shine;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); }; return m; }

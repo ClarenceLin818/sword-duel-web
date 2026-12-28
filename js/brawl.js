@@ -64,7 +64,8 @@ export class BrawlSim extends Sim {
   executes(f) { return super.executes(f)&&(!this.all||this.F[f.mark]===this.s.f[f===this.s.f[0]?1:0]); }
 
   // ---------- parry, critical strike, one swing at several ----------
-  waive(f) { if (this.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=this.F[f.prey]; if (q) q.guardLock=-9; }
+  waive(f) { if (this.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=this.prey(f); if (q) q.guardLock=-9; }
+  prey(f) { return this.F[f.prey]; }
   // The one in front of them if they kneel or show their back, or else any other enemy who does, in reach and to the same side. One critical strike for each time someone kneels.
   kneeler(f, ang) { const me=this.F.indexOf(f); return [f.foe,...this.rivals(me)].find(j => this.sides[j]!==this.sides[me]&&this.finisher(j)<0&&this.duel(me,j,() => super.kneels(f,this.F[j],ang))); }
   kneels(f, foe, ang) { return this.kneeler(f,ang)!==undefined; }

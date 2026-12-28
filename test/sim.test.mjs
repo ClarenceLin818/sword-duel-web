@@ -70,9 +70,9 @@ test('after being parried nothing works until the winner has had time to hit', (
 test('the first attack after a parry always lands, from any distance and against anything', () => {
   for (const w of WEAPON_IDS) for (const loser of WEAPON_IDS) for (const gap of [1.2,1.8,ARMS[loser].M.slash1.travel-.04]) for (const wait of [0,10,22]) for (const o of [{block:1},{roll:1,forward:-1},{jump:1},{forward:-1}]) {
     const d=parried(w,loser,gap), n=d.events.length; let bad=0; for (let i=0;i<70;i++) { d.tick(o.block||i%2?pack(o):NEUTRAL,i>=wait&&i<wait+4?pack({attack:1}):NEUTRAL); const e=d.events.slice(n).find(e=>['hit','block','parry','miss'].includes(e.kind)); if (e) { assert.equal(e.kind,'hit',`${w} v ${loser} ${gap} ${wait} ${JSON.stringify(o)}`); bad=1; break; } } assert.ok(bad,'nothing happened'); assert.ok(d.dist()>.83); } });
-test('an attack pressed during the parry pause is kept, and a held charged attack is not free', () => {
-  const at=w=>{ const d=ready(1.9); let i=0; while (d.s.f[0].state!=='recoil') { d.tick(tap(i),i>=18?pack({block:1}):NEUTRAL); i++; } d.tick(NEUTRAL,pack({attack:1})); if (w) return run(d,90,pack({block:1}),pack({attack:1})); return run(d,45,pack({block:1})); };
-  assert.ok(at().events.some(e=>e.kind==='hit'&&e.by===0)); const c=at(true).events.filter(e=>e.move==='thrust'&&['hit','block'].includes(e.kind)); assert.equal(c[0].kind,'block'); });
+test('an attack pressed during the parry pause is kept, and a held charged attack leaves time to get away', () => {
+  const at=(w,o)=>{ const d=ready(1.9); let i=0; while (d.s.f[0].state!=='recoil') { d.tick(tap(i),i>=18?pack({block:1}):NEUTRAL); i++; } d.tick(NEUTRAL,pack({attack:1})); if (w) return run(d,90,o.block?pack(o):i=>i%2?pack(o):NEUTRAL,pack({attack:1})); return run(d,45,pack({block:1})); };
+  assert.ok(at().events.some(e=>e.kind==='hit'&&e.by===0)); for (const [o,hits] of [[{block:1},true],[{roll:1,forward:-1},false]]) { const d=at(true,o); assert.equal(d.events.some(e=>e.move==='thrust'&&e.kind==='hit'),hits,JSON.stringify(o)); } });
 test('the hit after a parry gives back the block but not the attack', () => {
   const d=parried(), t0=d.s.now, f=d.s.f[0]; let guard, swing; for (let i=0;i<90;i++) { d.tick(swing==null&&guard!=null?(i%2?pack({attack:1}):NEUTRAL):pack({block:1}),i<4?pack({attack:1}):NEUTRAL); if (guard==null&&d.guarding(f)) guard=d.s.now-t0; if (swing==null&&f.state==='attack') swing=d.s.now-t0; }
   assert.ok(guard<.66,'guard '+guard); assert.ok(swing>=.79,'swing '+swing); });

@@ -26,8 +26,8 @@ const paths={}, path=k => paths[k]??=M[k].hits.map(h => { const rows=[]; for (le
 // Does a piece of the axe come within r of an upright line from y0 to y1 at (x, z)?
 const near=([a,b], x, z, y0, y1, r) => { for (let i=0;i<=8;i++) { const u=i/8, [px,py,pz]=a.map((v,j) => v+(b[j]-v)*u), dy=py<y0?y0-py:py>y1?py-y1:0; if (Math.hypot(px-x,dy,pz-z)<=r) return true; } return false; };
 
-// The axe throw. He throws it at one player; it flies on to the edge of the arena, bounces off and comes back to his hand, and can hurt everyone once on each way. It can be blocked by someone facing it,
-// but not parried. near, far: how far away the player is when he does it; room: how much way there has to be to the edge; hop: how far he jumps back first; apart: seconds between two throws; odds: how likely each time he could, before and after half health.
+// The axe throw. He throws it at one player; it flies on to the edge of the arena, bounces off and comes back to his hand, and can hurt everyone once on each way. It flashes red, so neither a block nor a parry helps.
+// near, far: how far away the player is when he does it; room: how much way there has to be to the edge; hop: how far he jumps back first; apart: seconds between two throws; odds: how likely each time he could, before and after half health.
 // out, back: metres a second; least: seconds it is away at least. wide, long: how far to the side and along its way it reaches, besides the player's own radius. edge: how far from a fighter's last place at the edge its middle turns round.
 // hot: how many times faster it flies after half health, on top of his own faster pace, asked for by Clarence.
 // flat: the same for the axe thrown from the side, which spins lying flat, close to the floor: often is its share of the throws, and whoever has their feet higher than clear jumps over it.

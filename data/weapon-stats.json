@@ -268,7 +268,6 @@
  "rules": {
   "blockPosture": 2,
   "hitPosture": 1,
-  "blockedHeavyLock": 0.7,
-  "blockedJumpHold": 0.7
+  "missedJumpHold": 0.2
  }
 }
