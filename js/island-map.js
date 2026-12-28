@@ -72,10 +72,11 @@ export const V=[], TRI=[]; const CELL=[];
 export function survey() { if (V.length) return;
   for (let j=0;j<=NZ;j++) for (let i=0;i<=NX;i++) { const x=X0+(i+(hash(i,j*1.7)-.5)*.62)*S, z=Z0+(j+(hash(i*2.3,j)-.5)*.62)*S; V.push([x,height(x,z),z]); }
   for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) { const a=I(i,j), b=I(i+1,j), c=I(i+1,j+1), d=I(i,j+1), n=TRI.length; if (hash(i+.5,j+.5)<.5) TRI.push([a,c,b],[a,d,c]); else TRI.push([a,d,b],[b,d,c]); CELL.push([n,n+1]); } }
-// The height of the land as it is drawn, so that feet stand on it.
+// The height of the land as it is drawn, so that feet stand on it. The step up to the cannon's platform is a slope this wide in metres, or nobody could walk up it: keep() in island.js lets nobody step up or down more than 0.4 m at once.
+const EDGE=.7;
 export function ground(x, z) { survey();
   const db=Math.hypot(x-BOSS.at[0]*K,z-BOSS.at[1]*K); if (db<BOSS.beach) return db<23?BOSS.up:lerp(BOSS.up,0,(db-23)/4);
-  const [cx,cz]=at(...CANNON.at), up=pentagon(x-cx,z-cz)<0?.55:0, i0=Math.floor((x-X0)/S), j0=Math.floor((z-Z0)/S);
+  const [cx,cz]=at(...CANNON.at), up=.55*clamp(1-pentagon(x-cx,z-cz)/EDGE,0,1), i0=Math.floor((x-X0)/S), j0=Math.floor((z-Z0)/S);
   for (const dj of [0,-1,1]) for (const di of [0,-1,1]) { const i=i0+di, j=j0+dj; if (i<0||j<0||i>=NX||j>=NZ) continue;
     for (const t of CELL[j*NX+i]) { const [A,B,C]=TRI[t].map(k => V[k]), det=(B[2]-C[2])*(A[0]-C[0])+(C[0]-B[0])*(A[2]-C[2]), u=((B[2]-C[2])*(x-C[0])+(C[0]-B[0])*(z-C[2]))/det, v=((C[2]-A[2])*(x-C[0])+(A[0]-C[0])*(z-C[2]))/det; if (u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6) return u*A[1]+v*B[1]+(1-u-v)*C[1]+up; } }
   return -5; }

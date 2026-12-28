@@ -61,6 +61,11 @@ test('island: campfires do nothing, and whoever falls starts on the beach with t
   const g=game(), [x,z]=at(...FIRES[0].at), [sx,sz]=at(...SPAWN.at); beat(g,1,4,5,6); put(g,x-1.5,z-1.2); g.p.health=40; run(g,120); assert.equal(g.p.health,40);
   for (const top of [false,true]) { if (top) { g.p.top=true; put(g,SHOT.to[0],SHOT.to[2]); g.wake(13); } g.p.pots=1; g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'fight'); assert.equal(g.p.health,100); assert.equal(g.p.pots,3); assert.ok(!g.atTop); assert.ok(Math.hypot(g.p.x-sx,g.p.z-sz)<1); assert.equal(g.left,9); assert.equal(g.s.f[14].mood,'home'); }
   assert.equal(g.s.falls,2); });
+test('island: the player can walk, sprint, dash, roll and jump up to the cannon from every side, and back down', () => {
+  const [cx,cz]=at(...CANNON.at); for (const how of ['walk','sprint','dash','roll','jump']) for (let k=0;k<24;k++) { const g=game(), p=g.p, a=k*Math.PI/12; for (let n=1;n<=13;n++) beat(g,n); put(g,cx+Math.sin(a)*8.5,cz+Math.cos(a)*8.5); if (!open(p.x,p.z)) continue;
+    let chased=true; Object.defineProperty(g,'chased',{ get:() => chased }); let t=0; const go=(yaw,n) => run(g,n,() => pack({ loose:true, yaw, forward:1, [how]:how==='sprint'||t++%70===12 })); // while somebody is after him he can't climb in
+    let near=99; for (let n=0;n<24;n++) { go(Math.atan2(cx-p.x,cz-p.z),10); near=Math.min(near,g.atCannon); } assert.ok(near<ISLAND.board-.2,`${how} from ${k*15} degrees stopped ${near.toFixed(2)} m away`); go(a,240); assert.ok(g.atCannon>6.5,`${how} back to ${k*15} degrees`);
+    if (how==='walk') { chased=false; put(g,cx+Math.sin(a)*8.5,cz+Math.cos(a)*8.5); for (let n=0;n<24&&p.shot<0;n++) go(Math.atan2(cx-p.x,cz-p.z),10); assert.ok(p.shot>=0||p.top); } } });
 test('island: the cannon waits until nobody is after the player, then shoots them to Big Toast, and beating him ends it', () => {
   const g=game(), [x,z]=at(...CANNON.at); g.wake(9); const m=g.s.f[10]; m.x=m.lx=m.home[0]=x-8; m.z=m.lz=m.home[1]=z; put(g,x-2.6,z); run(g,2); assert.equal(g.p.shot,-1); beat(g,...all); run(g,2); assert.ok(g.p.shot>=0);
   run(g,Math.ceil((SHOT.load+SHOT.fly)*60)+3); assert.equal(g.p.shot,-1); assert.ok(g.atTop); assert.equal(g.p.foe,14); assert.deepEqual(g.targets(),[14]); assert.ok(Math.hypot(g.p.x-SHOT.to[0],g.p.z-SHOT.to[2])<.5);
