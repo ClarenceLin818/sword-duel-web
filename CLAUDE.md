@@ -62,6 +62,12 @@ To find where one thing is wired in, grep for an example's id instead of reading
 
 All players in a fight need the same version.
 
+## Which model does what (Clarence, 29 Dec 2026)
+
+- Sonnet: releases, number changes, simple mobs built from the recipe.
+- Opus: new bosses, levels, combat mechanics, animation.
+- Fable: only when Clarence asks for it, or for research and bugs Opus can't solve.
+
 ## House rules
 
 - Sounds are our own synthesised ones. Music only in boss fights, each piece after Clarence's OK.

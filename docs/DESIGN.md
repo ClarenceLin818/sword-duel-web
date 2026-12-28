@@ -1,14 +1,14 @@
 # Design: what this game is
 
-One page. Read it before proposing or building a feature. The pillars below are a DRAFT written from Clarence's decisions so far; Clarence has not confirmed them yet. Once confirmed, an idea that serves none of them is reshaped or dropped before anyone builds it.
+One page. Read it before proposing or building a feature. Clarence confirmed the pillars below on 29 Dec 2026. An idea that serves none of them is reshaped or dropped before anyone builds it.
 
 ## The game in one line
 
 An online sword game with a chunky low-poly look and demanding parry-based fights: duels, boss fights and levels with mobs, alone or with up to three friends.
 
-## Pillars (draft)
+## Pillars
 
-1. **Read, then react.** Every attack shows itself before it lands. A red flash means it can't be blocked or parried, so move; anything else can be blocked or parried. Nobody should be hit without knowing why.
+1. **Read, then react.** Every attack shows itself before it lands. A red flash means it can't be blocked or parried, so move; anything else can be blocked or parried. Nobody should be hit without knowing why: if a playtester says "I couldn't have seen that coming", the attack is fixed.
 2. **The parry is the best answer.** A parry guarantees a hit back and fills the enemy's posture bar. A full bar is a stagger and a critical strike. Blocking is safe but costs posture; dodging is for red attacks.
 3. **Friendly look, serious fights.** Round faces and toy-like shapes, with fights that take skill. Humour lives in the look and the names, never in sloppy rules.
 4. **Better with friends.** Every mode works alone and for up to four, and enemies stay interesting when they are outnumbered.
