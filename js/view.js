@@ -377,7 +377,7 @@ export class View {
   toss(s, i, extra) {
     const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
     for (const id in v.out) v.out[id].visible=id===f.w;
-    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP), e=Math.min(1,t/.08), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
+    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP), e=ease(Math.min(1,t/THROW.join)), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
     let tilt=(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e), roll=-Math.PI/2;
     if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.up,e),f.flyZ+cs*far-sn*side); }
     else { // it bounces off what it hit, or slides on, and ends up flat on the floor

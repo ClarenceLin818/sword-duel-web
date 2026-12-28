@@ -349,9 +349,12 @@ const prepare = mv => {
   }
 };
 [MOVES, DEFENCE, REACT, FINISH, MOBILITY].forEach(set => Object.values(set).forEach(prepare));
+// A throw lets go at the top of the arm's swing: the arms, chest and weapon are a little behind the clip's clock until the release, and catch up afterwards (LETGO). Steps and hips keep their times.
+const LETGO = { throw:.575, axe_throw:.56, spear_throw:.57, arms:['c','g','d','e','l','lw','ld','le','look','hs'] };
 function samplePose(id, t) {
-  const o = {};
-  for (const [c,k] of Object.entries((MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id]).ch)) o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,t)) : curve(k,t);
+  const o = {}, mv = MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id], top = LETGO[id];
+  const late = top ? (t < mv.release ? t*top/mv.release : top+(t-mv.release)*(mv.total-top)/(mv.total-mv.release)) : t;
+  for (const [c,k] of Object.entries(mv.ch)) { const u = top && LETGO.arms.includes(c) ? late : t; o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,u)) : curve(k,u); }
   return o;
 }
 
@@ -795,7 +798,8 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
 const THROW = {
   held:.15,        // block must have been held this long before the attack press
   quiet:.60,       // and no hit blocked or parried for this long; otherwise the press is the normal first attack
-  height:1.30, ahead:.60, // where the weapon leaves the hand, metres above the floor and in front of the thrower
+  height:1.60, ahead:.60, // where the flight begins, metres above the floor and in front of the thrower: the hand lets go at the top of its swing, see LETGO
+  join:.15,        // seconds in which the weapon comes from the hand onto that line
   size:.20,        // radius of the flying weapon for the hit test
   pick:1.20,       // the owner picks it up from this far away
   inside:1.0,      // it always comes to rest at least this far inside the edge a fighter can reach

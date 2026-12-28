@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime } from '../js/moves.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
@@ -98,6 +98,10 @@ test('with the free camera it can be thrown upwards: over a head, higher and fur
   const low=land(up(5,.12)); assert.ok(find(low,'hit',1),'a little upwards still hits the chest or head');
   assert.equal(land(up(5,.6,{ locked:true })).s.f[0].flyP,0,'locked on it goes level'); assert.ok(up(5,.6,{ keys:i => i>40?{ forward:1, roll:1 }:{} }).s.f[0].flyP>.5,'a roll pressed while it is drawn back keeps the aim');
   for (const w of WEAPON_IDS) { let was=0; for (const a of [0,.15,.3]) { let t=0; while (!flight(w,t,a).done) t+=1/240; assert.ok(flight(w,t,a).along>was,w+' further at '+a); was=flight(w,t,a).along; assert.ok(t<3); } let t=0; while (!flight(w,t,LOFT.most).done) t+=1/240; assert.ok(t<3&&flight(w,t,LOFT.most).along>5,w+' comes down'); } });
+test('the weapon leaves the hand at the top of the swing, and its flight begins at that height', () => {
+  for (const id of ['throw','axe_throw','spear_throw']) { const at=t => samplePose(id,t), q=at(THROW.release), tops=Math.max(...Array.from({ length:116 },(_,i) => at(i/100).g[1])); assert.ok(q.g[1]>tops-.07&&q.g[1]>=1.37,id+' lets go at '+q.g[1]+', top '+tops); assert.ok(at(THROW.release+.1).g[1]<q.g[1]-.3,id+' follows through'); assert.ok(q.g[2]>.25,id+' in front');
+    near(at(.3).root,curve(EXTRA.throw.ch.root,.3),1e-9); near(at(THROW.release).root,.32,.001); assert.deepEqual(at(0).g,EXTRA[id].ch.g.map(k => k[0][1])); assert.deepEqual(at(EXTRA[id].total).g,EXTRA[id].ch.g.map(k => k.at(-1)[1])); }
+  near(flight('quillblade',0).up,1.6,1e-9); assert.ok(Math.abs(samplePose('throw',THROW.release).g[1]-flight('quillblade',0).up)<.25); });
 test('it always comes to rest where its owner can get it', () => {
   for (const map of [0,2,3]) for (const w of WEAPON_IDS) for (let a=0;a<12;a++) for (const [x,z] of [[0,0],[4,3],[-5,0]]) { const d=ready(1,w,map), f=d.s.f[0]; d.s.f[1].x=9; d.s.f[1].z=-9; d.keep(d.s.f[1],0); f.x=x; f.z=z; f.face=a*Math.PI/6; d.release(f); for (let i=0;i<90&&f.restAt<0;i++) d.tick(pack({map}),pack({map}));
     assert.ok(f.restAt>0); if (!find(d,'hit')) assert.ok(d.open(f.restX,f.restZ)>=THROW.inside-1e-6,`${map} ${w} ${a}`); assert.ok(d.open(f.fallX,f.fallZ)>-.65); } });
