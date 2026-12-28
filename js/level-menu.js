@@ -1,4 +1,4 @@
-// The Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
+// The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
 import { ARMS } from './sim.js';
 import { ISLAND } from './island.js';
 import { LEVELS, STATS, points, level, price, worth, refuses, harder } from './levels.js';
@@ -6,7 +6,7 @@ import { LEVELS, STATS, points, level, price, worth, refuses, harder } from './l
 const el=(tag, cls, txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; }, drawn=(cls, html) => { const e=el('span',cls); e.innerHTML=html; return e; };
 export const BADGE='<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#2b2636" d="M20 1h24l19 19v24L44 63H20L1 44V20z"/><path fill="#ffc93c" d="M22 6h20l16 16v20L42 58H22L6 42V22z"/><path fill="#d8412f" d="M32 13l5.6 12.2L51 27l-9.8 9.2L43.8 50 32 43.2 20.2 50l2.6-13.800L13 27l13.4-1.800z"/></svg>';
 const POT='<svg viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="M23 3h18v18l15 16v13L45 62H19L8 50V37l15-16z"/><path class="g" d="M27 13h10v11l3 4H24l3-4z"/><path class="c" d="M26 6h12v7H26z"/><path class="r" d="M23 29h18l11 11v8l-9 10H21l-9-10v-8z"/></svg>';
-export const TABS=[['main','Menu'],['level','Level'],['bag','Inventory']];
+export const TABS=[['main','Menu'],['chart','Map'],['level','Level'],['bag','Inventory']];
 
 const share=x => `+${Math.round((x-1)*100)}%`, shown=(stat, n) => ({ damage:share, speed:share }[stat.id]||Math.round)(worth(stat,n));
 const WHY={ full:s => `${s.name} is as high as it goes.`, poor:(s, p) => `You need ${price(p)-p.souls} more Souls.`, chased:() => 'Not while somebody is after you.' };
@@ -27,6 +27,10 @@ export function levelPage(ui) {
 function weaponInfo(p) {
   const m=ARMS[p.w].M.slash1, h=harder(p,m,'slash1'), B=[['Damage of a hit',h.damage,m.damage,v => v/20,v => +v.toFixed(1)],['Time to first hit',m.hit/p.fast,m.hit,v => .25/v,v => v.toFixed(2)+' s']], name=p.w[0].toUpperCase()+p.w.slice(1);
   document.querySelector('#info').innerHTML=`<p>${name} at your level</p>`+B.map(([t,v,o,f,s]) => `<div><span>${t}</span><i><b style="width:${Math.min(100,f(v)*100)}%"></b><u style="left:${Math.min(100,f(o)*100)}%"></u></i><output>${s(v)}</output></div>`).join(''); }
+
+// The map, see level-map.js. It fills the page, and ui.frame draws it. Which way the player looks doesn't turn it.
+export function mapPage(ui) {
+  const G=ui.G; return { h:G.land.name, sub:G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); return e; } }] }; }
 
 // Everything the player carries. It is a list to read: pointing at something explains it.
 export function bagPage(ui, gun) {

@@ -39,6 +39,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/bosses.js`, `js/boss*.js`, `js/paladin*.js` | The bosses: the list of them, their rules, moves, models and drawing. How to add one is at the top of `bosses.js` |
 | `js/island-map.js`, `js/island.js`, `js/island-world.js` | Scout Island: heights, places and who stands where; the rules, for one to four players; the drawing. Each mob fights with the rules of his own practice duel |
 | `js/canyon-map.js`, `js/canyon.js`, `js/canyon-world.js`, `js/canyon-objects.js` | The same for Orc Canyon, on the rules in `island.js`. The last one is made by `tools/canyon-objects.mjs`: run it after changing what stands there |
+| `js/level-map.js`, `img/level-*.jpg` | The map (M) and the minimap in the two levels. The pictures are made by `tools/level-maps.html`: run it after changing how a level looks |
 | `js/lands.js` | What the menus and the fight screen say about the two levels |
 | `js/shotgun.js` | How the shotgun and its chest look, and the arm that fires it. The numbers are in `ISLAND.gun` in `island.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |

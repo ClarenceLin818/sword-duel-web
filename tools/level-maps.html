@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Draws img/level-isle.jpg and img/level-canyon.jpg, the pictures behind the map and the minimap (js/level-map.js): both levels seen straight from above.
+Run it again after changing how a level looks: serve this folder, open tools/level-maps.html, and save the two pictures it shows under those names. -->
+<meta charset="utf-8"><title>Level maps</title><body>
+<script>
+document.write(`<script type="importmap">${JSON.stringify({ imports:{ three:'../vendor/three.min.js' } })}<\/script>`);
+</script>
+<script type="module">
+import * as T from 'three';
+import { lights, clear } from '../js/arena.js';
+import { buildIsland } from '../js/island-world.js';
+import { buildCanyon } from '../js/canyon-world.js';
+import { PICTURES, DOTS } from '../js/level-map.js';
+clear.uClear.value.set(0,0,0,0); // nothing is left out for the camera's sake
+const get=n => fetch(`../data/${n}.json`).then(r => r.json()), [salt,isle,pit]=await Promise.all(['saltworks','emberisle','orcpit'].map(get));
+for (const [id,build,data] of [['isle',buildIsland,isle],['canyon',buildCanyon,pit]]) {
+  const { x, z, w, h }=PICTURES[id], R=new T.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true }), S=new T.Scene(), L=lights(salt), W=build(data,L.ramp);
+  R.setSize(w*DOTS,h*DOTS); L.sun.castShadow=false; S.add(L.sun,L.ambient,W.group);
+  const FAR=4000, C=new T.PerspectiveCamera(2*Math.atan(h/2/FAR)*180/Math.PI,w/h,FAR-300,FAR+100); C.position.set(x+w/2,FAR,z+h/2); C.up.set(0,0,-1); C.lookAt(x+w/2,0,z+h/2); // from so far up that nothing leans outwards
+  W.frame(0,C.position,-1,{ x:200, y:0, z:0, top:true, lever:-1, ride:-1 }); R.render(S,C); // top: without the smoke that hides the pit
+  const i=new Image(); i.id=id; i.src=R.domElement.toDataURL('image/jpeg',.82); i.style.width='100%'; document.body.append(id,i); }
+document.title='done';
+</script>
