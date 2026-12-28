@@ -10,6 +10,7 @@ import { buildCanyon } from './canyon-world.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { ISLAND } from './island.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
+import { Cones } from './sight-view.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { erupted } from './boss.js';
@@ -235,7 +236,7 @@ export class View {
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
     if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, taker=sim.crew.find(i => b.take(s.f[i])>=0); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:b.take(s.f[taker])+late(taker),at[taker]); }); this.scene(sim,at[you],dt,late(you)); }
-    this.marks(sim,at);
+    this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
     this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
