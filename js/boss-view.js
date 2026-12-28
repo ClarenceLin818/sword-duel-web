@@ -34,7 +34,7 @@ import * as RIKISHI from './sumo-model.js';
 import { reddens as flushed } from './sumo.js';
 import { Stamps } from './sumo-view.js';
 import { Cracks } from './crack.js';
-import { FlyingAxe } from './orc-axe.js';
+import { FlyingAxe, Trample } from './orc-axe.js';
 import { Shock } from './shock.js';
 import { KITS, kitOf, pace, flares } from './boss.js';
 import { LIGHT, SPEARS, called } from './paladin.js';
@@ -57,7 +57,7 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 const LOOK={
   sticks:{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125, hands:['r','l'], flows:true, chest:2.7 },
   hammer:{ moves:paladin, parts:PALADIN.PARTS, paint:PALADIN.PAINT, fury:PALADIN.FURY, trail:['#fff1d6','#ffe27a'], eyes:.250, pupils:.243, mouth:.066, hands:['r'], chest:2.2, brows:true, flows:true, glow:{ color:'#ffd21f', times:[.40,.80] }, blaze:{ color:'#fff3b0', move:'spears', from:.55, until:3.95 }, extras:() => [Light,Spears] },
-  greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe] },
+  greataxe:{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085, hands:['axe'], chest:2.5, flows:true, extras:() => [Cracks,FlyingAxe,Trample] },
   longarms:{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LANKY.FURY, trail:['#fff1d6','#fff1d6'], eyes:.300, pupils:.296, mouth:.085, hands:['r','l'], chest:1.55, flows:true, jaw:true, calmBrows:true, frame:{ long:1.28, from:1.7, near:.85, tilt:-7 } },
   trollspear:{ moves:hunter, parts:HUNTER.PARTS, paint:HUNTER.PAINT, fury:HUNTER.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.210, mouth:.042, hands:['spear'], chest:1.35, flows:true, jaw:true, calmBrows:true, frame:{ long:1.18, from:1.8, near:.9, tilt:-9 }, extras:() => [TrollSpears] },
   treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] },

@@ -3,7 +3,7 @@
 import { LEVELS } from './levels.js';
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
-import { ORC, THROWN, OrcSim } from './orc.js';
+import { ORC, OrcSim, wakes } from './orc.js';
 import { ClubOrcSim, AxeOrcSim } from './orcmob.js';
 import { scoutBot } from './scout.js';
 import { TrollSim } from './troll.js';
@@ -21,7 +21,7 @@ const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, far:FAR, boss:ORC, chests:
   keeps:{ more:false, take2:-1, rich:false }, // more: they have the fourth healing pot. take2: seconds since they picked up what is in the small chest, or -1. rich: they have its Souls
   kinds:{ orcclub:{ name:'Orc', Sim:ClubOrcSim, bot:scoutBot }, orcaxe:{ name:'Orc', Sim:AxeOrcSim, bot:scoutBot },
     troll:{ name:'Troll', Sim:TrollSim, throws:true, wide:.52, tall:1.25, wakes:(m,now) => { m.leapAt=now+.6; } }, bullhorn:{ name:'Bullhorn', Sim:BullhornSim, wide:.80, tall:2, wakes:(m,now,spec) => { m.leapAt=now+spec.firstSlam; } },
-    chop:{ name:ORC.name, Sim:OrcSim, wide:ORC.radius, wakes:(m,now) => { m.axeAt=now+THROWN.first; } } } });
+    chop:{ name:ORC.name, Sim:OrcSim, wide:ORC.radius, wakes } } });
 // The two gates of the shortcut as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE]));
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z);

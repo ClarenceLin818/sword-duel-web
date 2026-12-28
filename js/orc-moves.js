@@ -186,11 +186,29 @@ const whirl = { name:'Red whirlwind', side:'parryL', heavy:true, total:3.50, aim
   hips:[[.40,.03,-.14,-.03],[.80,.05,-.19,-.04],[1.10,0,-.12,0],[2.16,0,-.12,0],[2.42,-.06,-.12,.02],[2.68,.05,-.15,.02],[2.95,-.03,-.10,0]], slide:[[.40,.12],[.80,.12],[1.10,0],[2.80,0],[3.10,.06]],
   spin:[[.40,-14],[.74,-24],[.92,-14],[1.10,46],[1.28,146],[1.50,282],[1.90,528],[2.10,648],[2.24,708],[2.40,746],[2.54,752],[2.84,712],[3.10,724]], right:[...whirlSteps(0,1),[2.52,2.72,.27,.10],[3.14,3.36,.21,-.06]], left:[...whirlSteps(1,-1),[2.74,2.96,-.25,.12]] } };
 
+// THE SHOULDER CHARGE. Can't be blocked or parried: he steps back, scrapes the ground with his foot like a bull, turns his left shoulder to the player with the axe trailing behind him, and runs. RAMS.run: when he sets off; from then on orc.js moves him,
+// as far as the arena goes. cycle: seconds for a step with each foot, stand: the share of it a foot is on the ground, long: how far it reaches to the front and back then.
+export const RAMS = { run:1.10, cycle:.40, stand:.45, long:.36, most:4.0 };
+const ramming = (name, every, key) => { const out=[]; for (let t=RAMS.run+.10;t<RAMS.most+1e-6;t+=every) out.push([+t.toFixed(4),...key((t-RAMS.run)/RAMS.cycle)]); return out; };
+const ramFoot = (side, off) => u => { u=((u+off)%1+1)%1; const { stand:s, long:l }=RAMS, k=(u-s)/(1-s); return u<s?[side*.17,0,l-2*l*u/s]:[side*.17,.20*Math.sin(k*Math.PI),-l+2*l*S1(k)]; }, beat = u => Math.cos(u*4*Math.PI);
+const shoulder = { name:'Shoulder charge', side:'parryL', heavy:true, total:4.6, aim:.90, run:RAMS.run, chain:RAMS.run+2*RAMS.cycle, damage:26, posture:26, hits:[{ at:RAMS.run, end:RAMS.most, by:'body' }], go:[[.10,0],[.50,-1.3]], swing:{ air:true,
+  axe:[[.26,96,34],[.50,126,14],[.74,144,-4],[1.00,164,-9],[1.14,172,-5],...ramming('axe',.10,u => [172,-3+4*beat(u)])],
+  body:[[.22,8,-10,2],[.48,4,-34,2],[.72,20,-54,-8],[.98,27,-64,-14],[1.10,20,-64,-30],...ramming('body',.05,u => [17+3*beat(u),-62+4*Math.sin(u*2*Math.PI),-43])],
+  hips:[[.24,0,-.10,-.03],[.50,0,-.09,-.06],[.74,0,-.17,-.05],[1.00,0,-.24,-.09],[1.12,0,-.17,.03],...ramming('hips',.05,u => [0,-.155-.025*beat(u),.10])],
+  look:[[.50,-8],[.98,-16],[1.20,-12],[RAMS.most,-12]],
+  left:[[.10,...G.fl],[.20,-.21,.07,.10],[.32,-.21,0,.16],[1.06,-.20,0,.16],[1.13,-.18,.09,.16],...ramming('left',1/60,ramFoot(-1,.0))],
+  right:[[.26,...G.fr],[.36,.21,.07,-.12],[.48,.22,0,-.20],[.56,.22,.03,-.16],[.64,.21,.08,.04],[.70,.21,.015,.02],[.86,.22,.004,-.34],[1.04,.21,0,-.34],[1.12,.19,.05,-.34],...ramming('right',1/60,ramFoot(1,.5))] } };
+// How it ends: he digs both heels in, slides, sways and gets his breath back. An opening.
+const halt = { name:'slide to a stop', side:'parryL', heavy:true, calls:true, total:1.75, aim:0, damage:26, posture:26, hits:[{ at:0, end:.52, by:'body' }], go:[[0,0],[1,0]], swing:{
+  axe:[[.16,132,2],[.36,100,14],[.60,80,2],[.86,72,-4],[1.10,72,0],[1.40,66,28]], body:[[.14,0,-46,-10],[.32,-12,-26,2],[.54,4,-4,4],[.80,27,4,0],[1.02,22,2,0],[1.20,26,4,0],[1.46,15,8,0]],
+  hips:[[.14,0,-.20,-.10],[.34,0,-.20,-.13],[.56,0,-.13,-.02],[.82,0,-.17,.02],[1.02,0,-.13,.01],[1.20,0,-.16,.01],[1.48,0,-.08,0]], look:[[.30,4],[.80,8],[1.10,2],[1.40,4]],
+  left:[[.00,.12,-.22,.32,.04],[.62,.84,-.23,.16]], right:[[.02,.16,.22,.12,.05],[.92,1.12,.21,-.06]] } };
+
 const ready = {}; const build = (id, m) => { const f=flow(m,m.swing); ready[id]={ ...f, chain:m.chain, at:t => ({ ...bossPose({ keys:f.keys },t), roll:f.roll(t) }) }; return f.keys; };
-const order = { chop, chop2, cleave, hook, charge, short, behind, behindL, rush, stomp, whirl };
-export const BOSS_MOVES = Object.fromEntries(Object.entries(order).map(([k,{ swing,...m }]) => { if (k==='chop2') { const p=ready.chop.at(chop.chain); swing.after={ ...ready.chop, pose:{ roll:p.roll, right:p.fr, left:p.fl } }; }
+const order = { chop, chop2, cleave, hook, charge, short, behind, behindL, rush, stomp, whirl, shoulder, halt };
+export const BOSS_MOVES = Object.fromEntries(Object.entries(order).map(([k,{ swing,...m }]) => { const was=k==='chop2'?'chop':k==='halt'&&'shoulder'; if (was) { const from=ready[was], p=from.at(from.chain); swing.after={ ...from, pose:{ roll:p.roll, right:p.fr, left:p.fl } }; }
   return [k,{ ...m, id:k, keys:build(k,{ ...m, swing }), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:m.turns||0 }]; }));
-export const BOSS_UNPARRYABLE = ['stomp','whirl'];
+export const BOSS_UNPARRYABLE = ['stomp','whirl','shoulder'];
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.58; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 // Clips are drawn as poses. A foot that has to be somewhere else in the next one steps there instead of sliding.
