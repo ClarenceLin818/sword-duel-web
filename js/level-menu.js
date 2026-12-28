@@ -47,4 +47,5 @@ export function soulsBar(ui, dt) {
   const G=ui.G, on=G.island&&!G.left, box=document.querySelector('#souls'); ui.put('souls',on,v => { box.hidden=!v; ui.purse=null; box.querySelector('i').innerHTML=BADGE; }); if (!on) return;
   const sim=G.sim, p=sim.p; ui.purse=ui.purse==null||p.souls<ui.purse?p.souls:Math.min(p.souls,ui.purse+Math.max(1,(p.souls-ui.purse)*Math.min(1,dt*5))); ui.put('soulsn',Math.round(ui.purse),n => { box.querySelector('b').textContent=n; });
   const up=canLevel(sim); ui.put('soulsup',up+'/'+ui.dev,() => { const e=box.querySelector('span'); e.hidden=!up; e.textContent='Level up in the menu'; box.classList.toggle('up',up); }); }
-export function gained(n) { const e=document.querySelector('#souls u'); e.textContent='+'+n; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+export function gained(n) { const e=document.querySelector('#souls u'); e.textContent='+'+n; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+  e.onanimationend=e.onanimationcancel=() => { if (!e.getAnimations().length) e.classList.remove('go'); }; } // or it would play again, with the old amount, each time the menu closes and the Souls come back on the screen
