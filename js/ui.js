@@ -47,7 +47,7 @@ export class UI {
   constructor(G) {
     this.G=G; this.open=true; this.path=['title']; this.dev='key'; this.capture=null; this.want=0; this.seen={};
     const bars='<div class="hp"><div class="late"></div><div class="now"></div><u></u></div><div class="po"><i></i><i></i><u></u></div>';
-    $('#foe').innerHTML='<b></b>'+bars; $('#boss').innerHTML=`<div class="life"><b></b><output></output>${bars}</div>`; $('#boss').append($('#boss .po')); for (const e of document.querySelectorAll('.pal')) e.insertAdjacentHTML('beforeend',bars); $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" hidden>${GUN_ICON}<u></u><b></b><i>∞</i><kbd></kbd></div>`;
+    $('#foe').innerHTML='<b></b>'+bars; $('#boss').innerHTML=`<div class="life"><b></b><output></output>${bars}</div>`; $('#boss').append($('#boss .po')); for (const e of document.querySelectorAll('.pal')) e.insertAdjacentHTML('beforeend',bars); $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div>`;
     this.insp=new Inspector(this); this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
   }
   get S() { return this.G.S; }
