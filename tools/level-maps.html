@@ -7,11 +7,10 @@ document.write(`<script type="importmap">${JSON.stringify({ imports:{ three:'../
 </script>
 <script type="module">
 import * as T from 'three';
-import { lights, clear } from '../js/arena.js';
+import { lights } from '../js/arena.js';
 import { buildIsland } from '../js/island-world.js';
 import { buildCanyon } from '../js/canyon-world.js';
 import { PICTURES, DOTS } from '../js/level-map.js';
-clear.uClear.value.set(0,0,0,0); // nothing is left out for the camera's sake
 const get=n => fetch(`../data/${n}.json`).then(r => r.json()), [salt,isle,pit]=await Promise.all(['saltworks','emberisle','orcpit'].map(get));
 for (const [id,build,data] of [['isle',buildIsland,isle],['canyon',buildCanyon,pit]]) {
   const { x, z, w, h }=PICTURES[id], R=new T.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true }), S=new T.Scene(), L=lights(salt), W=build(data,L.ramp);

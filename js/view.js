@@ -4,10 +4,11 @@ import { HOLD, carried } from './scoutmaster-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
 import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, soar, stands, warns, warning } from './sim.js';
 import { solve, FINGER } from './pose.js';
-import { clear, lights, buildArena, crowd } from './arena.js';
+import { lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
 import { buildCanyon } from './canyon-world.js';
 import { FLASK, raised, sipping } from './flask.js';
+import { Lens, LENS } from './lens.js';
 import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
 import { Shotgun, Chest, levelling } from './shotgun.js';
@@ -130,6 +131,7 @@ export class View {
   setMap(i, sim) { const key=sim?'way'+i:i; if (this.map===key) return; this.map=key; this.land=sim?sim.land:null; const isle=!!sim; if (isle) { const W=this.worlds??={}; W[key]??=this.inland(i,sim); this.world=W[key]; this.arenas[key]??=this.world.group; } else this.arenas[key]??=buildArena(this.data.maps[i],this.ramp);
     // These levels have a haze and a time of day of their own, and the sun goes along with the player.
     const [hue,near,far]=isle?this.world.haze:[]; this.S.fog=isle?{ isFog:true, isFogExp2:false, name:'', color:new T.Color(hue), near, far }:null; this.cam.far=isle?1300:900; this.noon??=this.sun.position.clone(); if (!isle) { this.sun.position.copy(this.noon); this.sun.target.position.set(0,0,0); this.sun.target.updateMatrixWorld(); } this.fired=-1;
+    this.lens=(this.lenses??={})[key]??=new Lens(this.arenas[key]); this.lens.reset();
     for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(key)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
   // A whole level: { group, haze, floor, frame, chests }.
   inland(i, sim) { const W=(i===4?buildIsland:buildCanyon)(this.data.maps[i],this.ramp); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
@@ -351,28 +353,27 @@ export class View {
   release(a, b) { const to=this.facing(a,b); this.slew=0; if (to===null) return; const d=to-this.aim.yaw; this.slew=Math.atan2(Math.sin(d),Math.cos(d)); this.aim.yaw+=this.slew; }
   camera(sim, at, me, dt) {
     const s=sim.s, cam=this.cam, c=this.R.domElement, asp=c.clientWidth/(c.clientHeight||1); cam.aspect=asp; const tall=asp<1;
-    if (me<0) { clear.uClear.value.set(0,0,0,0); const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
+    if (me<0) { const a=this.time*.05+2.3; cam.fov=42; cam.position.set(Math.cos(a)*7.5,2.3,Math.sin(a)*7.5); cam.lookAt(tall?0:Math.sin(a)*1.9,1.15,tall?0:-Math.cos(a)*1.9); cam.updateProjectionMatrix(); this.snap=true; return; }
     const A=this.aim, a=at[me], isle=!!sim.opts.island, b=at[!isle&&s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw-(this.slew||0)*(this.snap?0:this.hold??0), d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
     const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giantOf[isle?sim.facing(me):1]?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const drop=isle&&s.f[me].aloft?clamp((s.f[me].base-a.y-1)/3,0,1):0, plunge=this.plunge=this.snap?0:(this.plunge||0)+(drop-(this.plunge||0))*(1-Math.exp(-dt*(drop?9:5))), pitch=A.pitch-.30*plunge, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0)+.45*(this.F[me].down||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(this.shoulder,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
     // plunge: in a fall the camera keeps up and looks down at where the player will land.
-    const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); { const x=a.x-this.look.x, z=a.z-this.look.z, off=(z*fx-x*fz)*(1-k)*(1-this.hold); const y=lerp(this.look.y,high,lerp(k,1-Math.exp(-dt*45),plunge)); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.look.y=y; this.look.x-=off*fz; this.look.z+=off*fx; } this.snap=false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
-    cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); let yaw=this.dir+inward, tip=pitch;
+    const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); { const x=a.x-this.look.x, z=a.z-this.look.z, off=(z*fx-x*fz)*(1-k)*(1-this.hold); const y=lerp(this.look.y,high,lerp(k,1-Math.exp(-dt*45),plunge)); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.look.y=y; this.look.x-=off*fz; this.look.z+=off*fx; } const fresh=this.snap; this.snap=false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
+    const flies=s.f[me].shot>=0, who=this.bodies(s,at,me), eye=this.lens.place({ chest:[a.x,a.y+1.05,a.z], head:[a.x,high,a.z], knees:[a.x,a.y+.45,a.z], look:this.look.toArray(), dir:this.dir, pitch, long:arm, side, bodies:who, dt, snap:fresh }); cam.position.set(...eye.at); let yaw=this.dir+inward*eye.side, tip=pitch+eye.tilt;
+    if (flies) { const [x,y,z]=this.look, p=[x-fx*h*arm-fz*side,y-Math.sin(pitch)*arm,z-fz*h*arm+fx*side]; cam.position.set(...this.lens.straight([x,y,z],p,dt,fresh,2.6)); yaw=this.dir+inward; tip=pitch; } // out of the cannon or off the catapult, which the player is still inside of
     // While he holds you, the camera comes round to the side, so that both faces are seen.
     const caught=s.f[me].state==='held', G=this.clasp=caught?Math.min(1,(this.clasp||0)+dt/.45):Math.max(0,(this.clasp||0)-dt/.55); if (caught) this.claspedAt={ x:(a.x+b.x)/2, z:(a.z+b.z)/2, dir:Math.atan2(b.x-a.x,b.z-a.z) };
     if (G>0) { const g=this.claspedAt, k=ease(G), away=(tall?4.6:3.5), y=g.dir+56*Math.PI/180, p=new T.Vector3(g.x-Math.sin(y)*away,1.45+a.y,g.z-Math.cos(y)*away); cam.position.lerp(p,k); yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k; tip=lerp(tip,6*Math.PI/180,k); }
-    if (isle) this.clip(cam.position,dt);
+    if (G>0) cam.position.set(...this.lens.straight([this.look.x,this.look.y,this.look.z],cam.position.toArray(),dt,false));
+    // So close that the camera would be inside the player's own body: it isn't drawn then.
+    { const p=cam.position, y=p.y-a.y; if (Math.hypot(p.x-a.x,p.z-a.z)<LENS.body&&y>-.2&&y<2.05) this.F[me].root.visible=false; }
     this.side=A.locked||G>0?this.shoulder:(cam.position.z-a.z)*fx-(cam.position.x-a.x)*fz; // how far to the right of the fighter the middle of the screen is
-    if (FLOORS[s.map].walls) { const out=RULES.radius-sim.open(cam.position.x,cam.position.z), low=lerp(.3,1.35,clamp((out+.9)/.9,0,1)); if (cam.position.y<low) cam.position.y=low; } // looking up from outside the small arenas, stay above the padded edge
-    { const x=cam.position.x-a.x, z=cam.position.z-a.z, n=Math.hypot(x,z)||1; const mid=isle?this.land.BOSS.at:[0,0]; if (big&&s.map!==4&&(!isle||sim.p.top)) clear.uClear.value.set(a.x-mid[0],a.z-mid[1],x/n,z/n); else clear.uClear.value.set(0,0,0,0); } // Ember Isle has nothing high enough at its edge
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
     cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(tip-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,yaw+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
-  // On the island a hill or the wall of the cave can be behind the player. The camera comes closer then, at once, and goes back slowly.
-  clip(c, dt) {
-    const { ground, rock }=this.land, from=this.look, x=c.x-from.x, y=c.y-from.y, z=c.z-from.z, n=Math.hypot(x,y,z)||1; let to=1; for (let d=.3;d<=n;d+=.2) { const k=d/n, X=from.x+x*k, Y=from.y+y*k, Z=from.z+z*k; if (Y<ground(X,Z)+.3||Y<.35||rock(X,Y,Z)) { to=Math.max(.12,(d-.25)/n); break; } }
-    this.near=to<(this.near??1)?to:(this.near??1)+(to-(this.near??1))*(1-Math.exp(-dt*5)); c.set(from.x+x*this.near,from.y+y*this.near,from.z+z*this.near); }
+  // Everybody else who can be seen, as upright cylinders the camera stays out of. The big ones also stop it when they stand behind the player.
+  bodies(s, at, me) { const out=[]; s.f.forEach((f,i) => { if (i===me||f.gone||f.state==='dead'||f.state==='held') return; const g=this.giantOf[i]; if (g?g.root.visible:this.F[i]?.root.visible) { const tall=g?Math.max(1.9,(g.head.y-at[i].y)*1.15):1.9; out.push({ x:at[i].x, y:at[i].y, z:at[i].z, r:g?clamp(tall*.25,.42,1.7):.42, tall, big:tall>3 }); } }); return out; }
   // where to put the opponent's bar: 62 cm above the head joint, or more over a tall helmet, in fractions of the screen
   above(i) { const g=this.giantOf[i]; if (g) return this.onScreen(g.head.clone(),.35); return this.onScreen(this.F[i].head.clone(),this.F[i].top||.62); }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
