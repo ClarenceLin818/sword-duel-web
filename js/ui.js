@@ -163,7 +163,7 @@ export class UI {
     $('#ttl').textContent=p.h; $('#sub').textContent=p.sub||''; $('#sub').hidden=!p.sub; this.live(); this.tabs(); $('#menu').classList.toggle('wide',!!p.wide);
     list.className=(p.big?'big':'')+(p.rows.length>7&&p.big?' many':''); $('#info').hidden=!p.info; if (typeof p.info==='function') p.info(); else if (p.info) this.info(this.S.wep); list.replaceChildren(...p.rows.map(r => this.row(r)));
     const root=this.path.length<2, can=p.rows.some(r => r.o||r.f), fixed=root&&(end||title), pad=this.dev==='pad';
-    $('#keys').replaceChildren(...[...(p.wide?[]:[[pad?'A':'Enter','Select']]),...(fixed?[]:[[pad?'B':'Esc',root?'Close':'Back']]),...(can?[[pad?'◄ ►':'← →','Change']]:[])].map(([a,b]) => { const s=el('span'); s.append(el('b','',a),b); return s; }));
+    $('#keys').replaceChildren(...[...(p.wide?pad?[]:[['Wheel','Zoom'],['Left mouse','Drag']]:[[pad?'A':'Enter','Select']]),...(fixed?[]:[[pad?'B':'Esc',root?'Close':'Back']]),...(can?[[pad?'◄ ►':'← →','Change']]:[])].map(([a,b]) => { const s=el('span'); s.append(el('b','',a),b); return s; }));
     if (at!=null||had) { list.scrollTop=at!=null?0:top; this.focusAt(at??Math.max(0,k)); }
   }
   live() { const G=this.G, on=G.mode==='net'&&!this.over&&G.sim.s.phase!=='end', e=$('#live'); if (e.hidden===on) e.hidden=!on; if (on) this.put('live',G.island?'game':G.boss||G.brawl?'fight':'duel',b => { e.textContent=`The ${b} is still running. You can be hit.`; }); }
@@ -177,7 +177,7 @@ export class UI {
   // Opens the map, or closes it. Only the levels have one.
   chart() { const G=this.G; if (G.mode==='title'||this.over) return; if (!G.island||G.tutor) { if (!this.open) this.toast(`There’s a map in ${LANDS.map(l => l.name).join(' and in ')}.`); return; } if (!this.open||this.path[0]!=='chart') return this.root('chart'); this.G.sound('menuback'); this.close(); }
   go(p) { this.path.push(p); this.draw(0); }
-  root(p) { this.path=[p]; this.open=true; this.capture=null; this.draw(0); }
+  root(p) { this.path=[p]; this.look={ zoom:1 }; this.open=true; this.capture=null; this.draw(0); }
   show() { this.root(this.G.mode==='title'?'title':'main'); }
   close() { this.open=false; this.path=['main']; this.capture=null; this.draw(); $('#stage').focus({ preventScroll:true }); this.G.resumed(); }
   back() {
@@ -295,7 +295,7 @@ export class UI {
   // The minimap, all the way through a level, and the big one while its page is open.
   maps(view) {
     const G=this.G, on=G.island&&!G.tutor&&!this.over, colour=i => LOOKS[G.sim.look(i)].colour; this.put('mapped',on,v => { $('#ui').classList.toggle('mapped',v); $('#mini').hidden=!v; }); if (!on) return;
-    const big=this.open&&$('#list .chart'); if (big) drawMap(big,G,colour); else drawMini($('#mini'),G,view.dir,colour,this.key('Map')); }
+    const big=this.open&&$('#list .chart'); if (big) drawMap(big,G,colour,this.look); else drawMini($('#mini'),G,view.dir,colour,this.key('Map')); }
   // The mobs who are listening, the nearest first.
   wonders(isle) { const f=isle.s.f, d=i => Math.hypot(f[i].x-isle.p.x,f[i].z-isle.p.z); return isle.mobs.filter(i => f[i].ear>=0&&isle.stands(i)&&!isle.after(i)&&d(i)<ISLAND.lock).sort((a,b) => d(a)-d(b)); }
   // In a level with friends: how each of them is and where, at the top left under the objective, because they can be far away. Their bars also float over them, as those of friends do in the boss fight.

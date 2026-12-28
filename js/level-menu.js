@@ -1,6 +1,7 @@
 // The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
 import { ARMS } from './sim.js';
 import { ISLAND } from './island.js';
+import { PICTURES, handle, whereIs } from './level-map.js';
 import { LEVELS, STATS, points, level, price, worth, refuses, harder } from './levels.js';
 
 const el=(tag, cls, txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; }, drawn=(cls, html) => { const e=el('span',cls); e.innerHTML=html; return e; };
@@ -30,7 +31,7 @@ function weaponInfo(p) {
 
 // The map, see level-map.js. It fills the page, and ui.frame draws it. Which way the player looks doesn't turn it.
 export function mapPage(ui) {
-  const G=ui.G; return { h:G.land.name, sub:G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); return e; } }] }; }
+  const G=ui.G; return { h:G.land.name, sub:G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); handle(e,PICTURES[G.land.id],() => whereIs(G.sim.land,G.sim.p),() => ui.look,to => { ui.look=to; }); return e; } }] }; }
 
 // Everything the player carries. It is a list to read: pointing at something explains it.
 export function bagPage(ui, gun) {
