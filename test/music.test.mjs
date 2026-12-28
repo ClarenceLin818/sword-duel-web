@@ -24,9 +24,9 @@ test('win, another try, a fight wound back online, and leaving',() => {
   go(w({ hot:true, over:'won' })); go(w({ hot:true, over:'won' })); go(w({ count:true })); assert.deepEqual(p.log,['start toast','rage','won','start toast again']);
   go(w({ hot:true })); go(w({ count:true })); assert.equal(p.log.at(-1),'start toast again'); go(null); go(null); assert.equal(p.log.at(-1),'stop'); });
 
-const SILENT='The Shogun'; // he has no music yet
-test('every boss but the Shogun has a piece of his own, whose change takes as long as his rage',() => { const b=new (BOSSES.find(b => b.name===SILENT).Sim)({}); b.begin([0,0],4); assert.equal(scene(b),null);
-  const all=BOSSES.filter(b => b.name!==SILENT).map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,BOSSES.length-1); });
+const SILENT=['The Shogun','Mountain Witch']; // they have no music yet
+test('every boss with music has a piece of his own, whose change takes as long as his rage',() => { const b=new (BOSSES.find(b => b.name===SILENT[0]).Sim)({}); b.begin([0,0],4); assert.equal(scene(b),null);
+  const all=BOSSES.filter(b => !SILENT.includes(b.name)).map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,all.length); });
 
 test('on Scout Island it plays once Big Toast has noticed someone on his island, and stops with him',() => {
   const g=new IslandSim({ seed:4 }), p=heard(), go=follower(p); g.begin([0]); go(scene(g,true)); assert.deepEqual(p.log,[]);

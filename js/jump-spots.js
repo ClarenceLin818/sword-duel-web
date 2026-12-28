@@ -8,6 +8,7 @@ export const SPOTS=[
   { name:'A canyon ledge', hint:'jump down to the canyon floor', land:1, from:[158.6,3.6,3.93] },
   { name:'Escape from an Orc', hint:'jump off the ledge ahead', land:1, from:[158.1,-7.6,5.5], mob:{ who:1, at:[162.8,-12.4], face:5.5, chases:true } },
   { name:'The wizards’ tower', hint:'walk or jump off the roof, over its low wall', land:2, from:[126,21,Math.PI], up:3 },
+  { name:'The Shogun’s terrace', hint:'sprint and jump down into the courtyard', land:3, from:[244,10,-1.57] },
 ];
 // Puts the player there in a level that has just begun. Everyone else on the way is gone, except the boss, who is the last one, and whoever belongs to the place.
 export function place(sim, { from:[x,z,face], up=0, mob }) {

@@ -31,6 +31,10 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .po u{position:absolute;left:calc(50% - 1.5px);top:0;bottom:0;width:3px;background:var(--cream)}
 .po.hot i{background:#ff7a1f}.po.gone i{background:#fff}
 .low #you .now{animation:beat .9s infinite}@keyframes beat{50%{filter:brightness(1.45)}}
+.ven{flex:1;display:flex;align-items:center;position:relative;min-width:120px;max-width:260px;margin-left:auto}.ven[hidden]{display:none}.ven svg{flex:none;width:26px;height:30px;margin:-3px -9px -3px 0;z-index:1;overflow:visible}.ven path{fill:#7ed348;stroke:var(--ink);stroke-width:3.5;stroke-linejoin:round;paint-order:stroke}
+.ven i{flex:1;height:20px;background:var(--ink);padding:4px 5px 4px 12px;clip-path:polygon(0 0,99% 6%,100% 92%,.6% 100%)}.ven u{display:block;height:100%;width:0;background:#7ed348;box-shadow:inset 0 -4px #0003;transition:width .12s}
+.ven em{display:none;position:absolute;inset:0 0 0 20px;font-style:normal;font-size:14px;line-height:20px;top:50%;margin-top:-10px;text-align:center;color:#fff;text-shadow:0 1px 0 var(--ink),1px 0 0 var(--ink),-1px 0 0 var(--ink),0 -1px 0 var(--ink)}.ven.ill em{display:block}.ven.ill u{background:#4f9a2c}
+.ven.hot svg{animation:drop .5s infinite}@keyframes drop{50%{transform:scale(1.3)}}.ill #you .hp .now{background:#76b53a}
 #tag{position:absolute;right:28px;top:26px;background:var(--ink);padding:8px 16px;font-weight:500;clip-path:polygon(1% 6%,100% 0,98.5% 100%,0 94%)}
 #rnd{position:absolute;z-index:2;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);font-weight:900;font-size:27px;line-height:1;padding:10px 20px 12px;white-space:nowrap;clip-path:polygon(0 0,100% 6%,96% 100%,4% 94%)}.mid.menu-open #rnd{left:calc((100% - max(46%,560px))/2)}.slim.menu-open #rnd{left:auto;right:20px;transform:none;background:var(--plum)}
 #score{position:absolute;z-index:2;left:50%;top:70px;transform:translateX(-50%);display:flex;gap:6px;font-weight:700;font-size:17px;line-height:1;white-space:nowrap}#score span{background:var(--ink);padding:7px 11px;border-left:8px solid var(--c)}#score span.out{opacity:.5}.menu-open #score,.title #score{display:none}

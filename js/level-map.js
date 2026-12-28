@@ -3,7 +3,7 @@
 import { INK as BARRIER, linesOf } from './barrier-lines.js';
 
 // The part of a level that its picture shows, in metres: its corner, how wide and how high. DOTS: how many pixels a metre has.
-export const PICTURES={ isle:{ x:-12, z:-22, w:305, h:122 }, canyon:{ x:-22, z:-60, w:314, h:108 }, kingdom:{ x:-14, z:-60, w:432, h:124 } }, DOTS=10;
+export const PICTURES={ isle:{ x:-12, z:-22, w:305, h:122 }, canyon:{ x:-22, z:-60, w:314, h:108 }, kingdom:{ x:-14, z:-60, w:432, h:124 }, castle:{ x:-16, z:-130, w:370, h:172 } }, DOTS=10;
 export const ZOOM={ most:5, step:1.25 }; // how many times larger the big map can get, and by how much one notch of the wheel changes it
 export const MINI={ sees:64, dots:3 }; // how many metres the minimap shows in every direction, and how many pixels a metre has in its own, smaller copy of the picture: shrinking the large one every time would make it flicker
 const INK='#2b2636', CREAM='#f4e8cf', FONT='Rubik,sans-serif';
@@ -12,9 +12,9 @@ const upper=t => t[0].toUpperCase()+t.slice(1);
 // The places with a name: where one starts, what takes one to the boss, and his arena. Clarence didn't want the campfires on either map.
 export function places(L, land) {
   const { at }=land, spot=(kind, name, p) => ({ kind, name, x:at(...p)[0], z:at(...p)[1] });
-  return [spot('start',upper(L.start),land.SPAWN.at),spot('ride',upper(L.ride),land.CANNON.at),spot('boss',L.boss,land.BOSS.at)]; }
+  return [spot('start',upper(L.start),land.SPAWN.at),spot('ride',upper(L.ride),land.CANNON?.at||[land.DOOR.x,0]),spot('boss',L.boss,land.BOSS.at)]; }
 // Where someone is and which way he faces. In the air between the two islands that is not in his place in the rules.
-export function whereIs(land, f) { const t=f.shot-land.SHOT.load; if (!(f.shot>=0&&t>0)) return { x:f.x, z:f.z, face:f.face }; const [x,,z]=land.flight(t); return { x, z, face:Math.PI/2 }; }
+export function whereIs(land, f) { const t=f.shot>=0?f.shot-land.SHOT.load:-1; if (!(t>0)) return { x:f.x, z:f.z, face:f.face }; const [x,,z]=land.flight(t); return { x, z, face:Math.PI/2 }; }
 // Where a place is on the minimap, in metres to the right of its middle and down from it, when up is the direction the player looks in. rim: it is further away than the minimap shows, and is moved to the edge.
 export function turned(p, me, dir, most=MINI.sees) {
   const x=p.x-me.x, z=p.z-me.z, s=Math.sin(dir), c=Math.cos(dir), right=-x*c+z*s, down=-x*s-z*c, d=Math.hypot(right,down), k=d>most?most/d:1; return { right:right*k, down:down*k, rim:d>most }; }
@@ -70,7 +70,7 @@ export function drawMap(cv, G, colour, look) {
 // The minimap. dir: the way the player's camera looks, which is always up here. key: the button that opens the big map, shown at the edge.
 export function drawMini(cv, G, dir, colour, key='') {
   const b=begin(cv); if (!b) return; const { c, W }=b, r=W/2, edge=r-5, k=edge/MINI.sees, sim=G.sim, land=sim.land, id=G.land.id, f=sim.s.f, me=whereIs(land,f[G.me]);
-  c.save(); c.beginPath(); c.arc(r,r,edge,0,7); c.clip(); c.fillStyle={ isle:'#1d86ae', kingdom:'#6d9a4e' }[id]||'#c98b62'; c.fillRect(0,0,W,W); c.translate(r,r); c.scale(k,k); c.rotate(dir-Math.PI); c.translate(-me.x,-me.z); ground(c,id,PICTURES[id],sim,copyOf(id,PICTURES[id])); c.restore();
+  c.save(); c.beginPath(); c.arc(r,r,edge,0,7); c.clip(); c.fillStyle={ isle:'#1d86ae', kingdom:'#6d9a4e', castle:'#8f9468' }[id]||'#c98b62'; c.fillRect(0,0,W,W); c.translate(r,r); c.scale(k,k); c.rotate(dir-Math.PI); c.translate(-me.x,-me.z); ground(c,id,PICTURES[id],sim,copyOf(id,PICTURES[id])); c.restore();
   c.beginPath(); c.arc(r,r,edge,0,7); c.strokeStyle=INK; c.lineWidth=8; c.stroke(); c.strokeStyle=CREAM; c.lineWidth=2.5; c.stroke();
   // What is too far away waits at the edge if it matters: the way to the boss, and friends.
   const put=(p, size, draw) => { const q=turned(p,me,dir,(edge-size)/k); return draw(r+q.right*k,r+q.down*k,q.rim); }, s=Math.max(7,W/22), top=f[G.me].top;

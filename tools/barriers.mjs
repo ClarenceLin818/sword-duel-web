@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import * as ISLE from '../js/island-map.js';
 import * as CANYON from '../js/canyon-map.js';
 import * as KINGDOM from '../js/kingdom-map.js';
+import * as CASTLE from '../js/samurai-map.js';
 import { over, rimmed } from '../js/edges.js';
 const H=.5, LEAST=6, PIECE=1.5, NEAR=.07; // H: between two places, in metres. LEAST: smaller steep patches are left out, in places. PIECE: the longest straight piece, so that a line follows the ground. NEAR: how far a line may be from what was found
 const LANDS={ isle:{ land:ISLE, bars:ISLE.bars, ground:ISLE.ground, open:(x,z) => ISLE.open(x,z,true), from:ISLE.at(...ISLE.SPAWN.at), x:[-12,204], z:[-24,97] }, canyon:{ land:CANYON, bars:(x,z,y) => CANYON.bars(x,z,y,true), ground:CANYON.ground, open:(x,z) => CANYON.open(x,z,true,true), from:CANYON.at(...CANYON.SPAWN.at), x:[-8,228], z:[-52,40] },
-  kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] } }; // walled: a wall stands along every way, so nobody falls off one
+  kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] },
+  castle:{ land:CASTLE, bars:(x,z,y) => CASTLE.bars(x,z,y,true,99), ground:CASTLE.ground, open:(x,z) => CASTLE.open(x,z,true,true,99), from:CASTLE.at(...CASTLE.SPAWN.at), x:[-16,350], z:[-130,40] } }; // walled: a wall stands along every way, so nobody falls off one
 
 function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], z:[Z0,Z1] }) {
   const open=(x,z) => bare(x,z)||!walled&&rimmed(land,bare,bars,x,z,2), W=(X1-X0)/H+1, D=(Z1-Z0)/H+1, N=W*D, px=i => X0+i*H, pz=j => Z0+j*H, rises=(x,z,a) => Math.abs(ground(x+Math.sin(a)*.45,z+Math.cos(a)*.45)-ground(x,z))>.75, steep=(x,z) => [...Array(8)].some((_,k) => rises(x,z,k*Math.PI/4));

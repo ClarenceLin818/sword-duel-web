@@ -35,6 +35,7 @@ export function describe(e, who) {
   switch (e.kind) {
     case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the jump attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes red.':''}`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
+    case 'poisoned': return `${D} ${D==='You'?'are':'is'} poisoned.`; case 'ail': return `The poison takes ${e.damage} health from ${D==='You'?'you':D}.`;
     case 'burn': return `${e.move==='stream'?'The stream of lightning burns':e.move==='zap'?'The lightning still shocks':'The fire still burns'} ${D==='You'?'you':D}: ${e.damage} damage.`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;

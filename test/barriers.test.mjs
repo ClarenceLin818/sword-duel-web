@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
+import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { BARRIERS } from '../js/barriers.js';
 import { found } from '../tools/barriers.mjs';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -13,7 +13,7 @@ const away=([ax,az,bx,bz], x, z) => { const dx=bx-ax, dz=bz-az, t=Math.min(1,Mat
 const step=(g, a, d, own=false) => { const p=g.p; p.onward=own; p.vx=own?Math.sin(a)*5:0; p.vz=own?Math.cos(a)*5:0; p.x+=Math.sin(a)*d; p.z+=Math.cos(a)*d; g.keep(p); };
 
 test('barriers: the drawn lines are those of the land as it is now', () => { assert.equal(JSON.stringify(found()),JSON.stringify(BARRIERS)); });
-for (const [id,Sim] of [['isle',IslandSim],['canyon',CanyonSim],['kingdom',KingdomSim]]) test(`barriers, ${id}: nobody gets past a purple wall, and there is a wall wherever someone is stopped and nothing stands there`, () => {
+for (const [id,Sim] of [['isle',IslandSim],['canyon',CanyonSim],['kingdom',KingdomSim],['castle',CastleSim]]) test(`barriers, ${id}: nobody gets past a purple wall, and there is a wall wherever someone is stopped and nothing stands there`, () => {
   const g=game(Sim), p=g.p, edge=pieces(BARRIERS[id].edge), hill=pieces(BARRIERS[id].hill), gaps=BARRIERS[id].edge.filter(l => Math.hypot(l[0]-l.at(-3),l[2]-l.at(-1))>.01).flatMap(l => [[l[0],l[2]],[l.at(-3),l.at(-1)]]), // where a ledge begins, a line ends
      from=g.land.MOBS.slice(0,-1).map(m => g.land.at(...m.at)), open=(x,z,bare) => id==='isle'?g.land.open(x,z,bare):g.land.open(x,z,true,bare); let seed=7, met=0, past=0; const rnd=() => (seed=(seed*16807)%2147483647)/2147483647, none=[];
   for (let n=0;n<(id==='isle'?400:160);n++) { const [x,z]=from[n%from.length]; Object.assign(p,{ x, z, lx:x, lz:z }); const a=rnd()*2*Math.PI, near=l => l.filter(w => away(w,x,z)<32), E=near(edge), all=[...E,...near(hill)]; let out=false;

@@ -1,0 +1,12 @@
+// Which things on the way to the Shogun reach into a wall, a house or each other, and which hang in the air. node tools/samurai-clips.mjs
+import { layout } from './samurai-objects.mjs';
+const W=await layout(), D=Math.PI/180, { ground, land }=W.map;
+const obb=p => { const { pitch:a, yaw:b, roll:c }=p.rotation, [sp,cp,sy,cy,sr,cr]=[Math.sin(a*D),Math.cos(a*D),Math.sin(b*D),Math.cos(b*D),Math.sin(c*D),Math.cos(c*D)], k=p.shape==='box'?1:p.shape==='cone'?.55:.84; return { p, o:[p.location.x/100,p.location.y/100,p.location.z/100], u:[[cp*cy,cp*sy,sp],[sr*sp*cy-cr*sy,sr*sp*sy+cr*cy,-sr*cp],[-(cr*sp*cy+sr*sy),cy*sr-cr*sp*sy,cr*cp]], h:[p.size.x/200*k,p.size.y/200*k,p.size.z/200] }; };
+const dot=(a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a, b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const deep=(A, B) => { const t=B.o.map((v,i) => v-A.o[i]); let least=9; for (const x of [...A.u,...B.u,...A.u.flatMap(a => B.u.map(b => cross(a,b)))]) { const l=Math.hypot(...x); if (l<1e-4) continue; const r=A.u.reduce((s,u,i) => s+Math.abs(dot(u,x))*A.h[i],0)+B.u.reduce((s,u,i) => s+Math.abs(dot(u,x))*B.h[i],0), q=(r-Math.abs(dot(t,x)))/l; if (q<=0) return 0; least=Math.min(least,q); } return least; };
+const all=W.pieces.filter(p => !p.floor&&!p.motion&&!p.own&&p.location.y<6000).map(obb), found=new Map(), name=b => b.p.tag||('wall '+b.p.material), near=(a, b) => Math.hypot(a.o[0]-b.o[0],a.o[1]-b.o[1])<Math.hypot(...a.h)+Math.hypot(...b.h);
+const tree=n => /cedar|pine|maple|bamboo|tree/.test(n||''); // leaves may touch leaves, and a trunk's own roots the ground
+all.forEach((a,i) => { if (!a.p.tag) return; all.forEach((b,j) => { if (b.p.tag===a.p.tag||b.p.tag&&j<=i||!near(a,b)) return; if (tree(a.p.tag)&&tree(b.p.tag)) return; const v=deep(a,b); if (v>.04) { const k=[name(a),name(b)].sort().join(' in '); if (v>(found.get(k)?.[0]||0)) found.set(k,[v,a.o.map(q => +q.toFixed(1)).join(' ')]); } }); });
+// Does everything stand on the ground? The lowest point of each thing over the ground beneath it.
+const low=new Map(); for (const b of all) if (b.p.tag) { const y=b.o[2]-b.u.reduce((s,u,i) => s+Math.abs(u[2])*b.h[i],0), g=ground(b.o[0],b.o[1]), e=low.get(b.p.tag); if (!e||y-g<e[0]) low.set(b.p.tag,[y-g,b.o.map(q => +q.toFixed(1)).join(' ')]); }
+console.log(low.size+' things, '+found.size+' clips'); for (const [k,[v,at]] of [...found].sort((a,b) => b[1][0]-a[1][0]).slice(0,70)) console.log(v.toFixed(2),k,'at',at); for (const [k,[v,at]] of low) if (v>.04) console.log('in the air by',v.toFixed(2),k,at);

@@ -164,7 +164,8 @@ async function start() {
     if (e.kind==='lever') { sound.play('woodblock',{ pitch:.6, loud:1.2 }); sound.play('crack',{ pitch:.7, loud:.8 }); view.bump(own?.8:0); if (e.bridge) for (let i=1;i<9;i++) soon(i*.55,'crack',{ pitch:.5+.04*(i%3), loud:.35 }); }
     // Kingsbell Road: the drawbridge comes down, the castle's doors groan and give way step by step, and Sir Brightmane is beaten.
     if (e.kind==='thump') { sound.play('slam',{ pitch:.6, loud:1.2 }); sound.play('woodblock',{ pitch:.4 }); view.bump(1.2); }
-    if (e.kind==='doors') { for (const [t,name,pitch,loud] of DOORS) soon(t,name,{ pitch, loud }); view.rumble(.5,9); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
+    if (e.kind==='shuts') { soon(.1,'crack',{ pitch:.45, loud:.7 }); soon(1.45,'slam',{ pitch:.5, loud:1.1 }); soon(1.5,'woodblock',{ pitch:.35, loud:1 }); }
+    if (e.kind==='doors') { for (const [t,name,pitch,loud] of G.land.walks?GATE:DOORS) soon(t,name,{ pitch, loud }); view.rumble(.5,G.land.walks?6:9); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
     if (e.kind==='crown') { input.locked=false; input.yaw=Math.PI/2; for (const [t,name,pitch,loud] of e.again?CROWN2:CROWN) soon(t,name,{ pitch, loud }); }
     if (e.kind==='act') { view.snap=true; input.clear(); if (e.act===1) { input.yaw=G.me===e.by?-Math.PI/2:Math.PI/2; input.pitch=-.1; } if (e.act===2) { for (const t of [0,1,2]) soon(t,'count',{ exact:true, loud:1 }); soon(3,'go',{ exact:true, loud:1 }); } }
     if (e.kind==='vow') sound.play(e.vow===1?'raise':'step',{ loud:.8 });
@@ -198,7 +199,7 @@ async function start() {
   const sounds=(e,s,isle,gi,big,rules,apart) => {
     const other=G.brawl||isle?e.vs??(e.by<0?0:e.by):big?e.by===1?e.who??0:1:1-e.by, a=s.f[G.brawl||isle?Math.max(0,e.by):big?e.by===1?other:e.by:0], b=s.f[G.brawl||isle?other:1], mine=e.by===G.me, near=!(G.pair||G.brawl||G.crew)||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
     const span=Math.hypot(a.x-b.x,a.z-b.z);
-    const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => s.f[by].giant?.62:Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
+    const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => s.f[by].giant?big&&rules.kit?.pitch||.62:Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
     const own=(f,kind) => f.armed&&ARMS[f.w].sounds?.[kind], meets=(kind,by,on) => own(by,kind)||kind!=='hit'&&own(on,kind)||kind; // a wooden weapon sounds of wood, also against metal
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o:{ ...o, loud:(o?.loud??1)*sound.volume.near } }); };
@@ -207,7 +208,7 @@ async function start() {
     // Once for each time round, the last one the loudest.
     if (e.kind==='whirl') { sound.play('swing',{ pitch:pitch(e.by,e.move)*(.92+.1*e.turn), loud:1.15+.15*e.turn }); if (mine) view.bump(.35); }
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
-    if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
+    if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:kit.pitch||.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
     // The shockwave of his rage, louder and harder the nearer he is.
     if (e.kind==='ignite') cues.push({ at:s.now+Math.max(0,kit.clips.ignite.burst-.4), by:e.by, move:'', name:'charged', o:{ pitch:.8, loud:sound.volume.near } });
@@ -220,8 +221,10 @@ async function start() {
     if (['hurl','whirr','bounce','caught'].includes(e.kind)) { const o=s.f[gi], q=o.axeT>=0?rules.axeAt(o,o.axeT):o, close=Math.max(.2,1-Math.hypot(q.x-s.f[G.me].x,q.z-s.f[G.me].z)/18); if (e.kind==='hurl') sound.play('swing',{ pitch:.5, loud:1.4 }); else sound.play(e.kind,{ exact:e.kind!=='whirr', loud:e.kind==='whirr'?.9*close*close+.1:Math.max(.5,close) }); if (e.kind==='bounce') view.bump(1.3*close,.6); if (e.kind==='caught') view.bump(.4*close); }
     // The Troll's spear: when it leaves his hand, and when it strikes the ground or the edge of the floor.
     // The Archer's bow has sounds of its own. The Wizard's bolt of fire instead roars when it leaves the staff, and bursts wherever it ends.
+    // A kit can say itself how something of his sounds: a list of [name, how].
+    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
     const fire=!!kit?.fire, cries={ out:'firebolt', ends:'fireburst', ...kit?.cries }, shoots=kit?.shoots, burns=fire&&e.move===kit.fire&&['hit','block','parry'].includes(e.kind);
-    if (e.kind==='spear') fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 }); if (e.kind==='stuck') { const o=rules.point, me=s.f[G.me], close=Math.max(.25,1-Math.hypot(o.x-me.x,o.z-me.z)/14); fire?sound.play(cries.ends,{ loud:.8*close }):shoots?sound.play('arrowstick',{ loud:close }):sound.play('woodblock',{ pitch:.75, loud:.7*close }); } if (burns) sound.play(cries.ends);
+    if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 }); if (e.kind==='stuck'&&!tells) { const o=rules.point, me=s.f[G.me], close=Math.max(.25,1-Math.hypot(o.x-me.x,o.z-me.z)/14); fire?sound.play(cries.ends,{ loud:.8*close }):shoots?sound.play('arrowstick',{ loud:close }):sound.play('woodblock',{ pitch:.75, loud:.7*close }); } if (burns) sound.play(cries.ends);
     if (e.kind==='burn'&&kit&&e.move!==kit.fire) { sound.play(cries.ends,{ pitch:1.35, loud:.35 }); if (other===G.me||mine) view.bump(.35); } // a stream that hurts again and again
     if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(kit?.grip?.55:1.1);
     if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged'); if (e.kind==='swing'&&!big&&e.move==='grab') later('charged',m(e.by,'grab').glint/pace(at)-e.since);
@@ -244,7 +247,8 @@ async function start() {
     const first=s.wins.every(w => !w); if (e.kind==='round'&&(!isle||e.by===G.me)) { if (G.boss&&first) input.locked=S.aim==='Locked on'; G.front(); input.foe=G.gripped=-1; if (isle) { view.snap=true; G.relock=S.aim==='Locked on'; } } if (e.kind==='round'&&G.mode==='net'&&(G.again||!isle&&ui.path[0]==='main'&&first)) { G.again=false; if (ui.open) ui.close(); }
   };
   // What is heard while somebody pushes the castle's doors open: seconds after their hands are on them, the sound, how high and how loud.
-  const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]];
+  const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]],
+    GATE=[[.1,'woodblock',.5,.9],[.6,'crack',.48,.7],[1.1,'crack',.52,.8],...[...Array(4)].flatMap((_,i) => [[1.6+i*1.1,'crack',.45+.03*(i%2),.8],[1.8+i*1.1,'slam',.48,.35]]),[6.1,'woodblock',.38,1.1],[8.9,'slam',.52,1]]; // the same for the great gate of the Shogun
   // And while they take the throne, by throne.js: steps, the stab, the throw, the crown on the floor, and the seat.
   const CROWN=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.88,'swing',.9,1.2],[2.05,'critical',1,1.1],[3.0,'swing',1.3,.6],[3.6,'step',.8,1],[4.0,'swing',.6,1.4],[4.72,'smash',.8,1],[4.76,'fall',1,.9],[4.95,'woodblock',1.9,.6],[5.4,'step',1,1],[5.75,'step',1,1],[6.05,'step',1,1],[7.05,'slam',.55,.8],[8.1,'woodblock',2.2,.5]],
     // The first time the crown is caught and put on, the second time it is taken off somebody's head.
@@ -292,7 +296,7 @@ async function start() {
   document.addEventListener('mousemove',e => { if (ui.open||thumb||!(mine()||noGrab)) return; const k=.0014*S.mouse; input.mouse(clampMove(e.movementX)*k,-clampMove(e.movementY)*k*tilt()); });
 
   // ---------- buttons ----------
-  addEventListener('pointerdown',sound.wake,true); addEventListener('keydown',sound.wake,true);
+  for (const e of ['pointerdown','pointerup','touchend','click','keydown']) addEventListener(e,sound.wake,true); // iPhones only allow sound once a finger is lifted, not when it touches
   addEventListener('keydown',e => { if (ui.open||e.ctrlKey&&e.code!=='ControlLeft'||e.metaKey||e.key==='Escape') return; ui.device('key'); if (!e.repeat) input.press(nameOf(e),e.timeStamp); if (e.altKey||/^(Arrow|Space|Tab|Alt)/.test(e.code)) e.preventDefault(); }); // for anyone who puts a move on Alt: the browser's own Alt shortcuts must stay out of the fight
   // Jump Testing: T tries the same place again, N the next one, unless the key does something else.
   addEventListener('keydown',e => { const d=['T','N'].indexOf(nameOf(e)); if (d<0||!G.trial||ui.open||e.repeat||e.ctrlKey||e.metaKey||Object.values(S.keys).some(k => k[0]===nameOf(e))) return; G.tryJump(G.trial.at+d); });

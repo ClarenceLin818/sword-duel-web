@@ -3,7 +3,7 @@ import { loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warn
 import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
-import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { MOBS as CANYON_MOBS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js';
+import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { MOBS as CANYON_MOBS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
 const COSTS=LEVELS.costs.isle;
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });
@@ -15,13 +15,13 @@ const facing=(g, i, d=1.6) => { const m=g.s.f[i], p=g.p; for (let n=1;n<14;n++) 
 test('levels: the price goes by the levels already bought, whichever stat they went to', () => {
   const p=outfit({}); assert.equal(level(p),1); assert.equal(price(p,COSTS),600); p.souls=1700; assert.ok(buy(p,STATS[0],COSTS)); assert.equal(price(p,COSTS),1200); assert.equal(refuses(p,COSTS),'poor'); assert.ok(!buy(p,STATS[3],COSTS)); p.souls+=100; assert.ok(buy(p,STATS[3],COSTS)); assert.equal(p.souls,0); assert.equal(level(p),3); });
 test('levels: nobody levels up more than twice in a level, however many Souls they have, also after falling, each player for themselves', () => {
-  for (const [Sim,list] of [[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS]]) { const g=new Sim({ seed:4, players:2 }); g.begin([0,0]); for (let i=1;i<list.length;i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); // all but the boss
+  for (const [Sim,list] of [[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]]) { const g=new Sim({ seed:4, players:2 }); g.begin([0,0]); for (let i=1;i<list.length;i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); // all but the boss
     const all=n => g.seats.map(i => i===g.seats[0]?press({ map:n }):press());
     const me=() => g.s.f[g.seats[0]], up=() => STATS.reduce((n,s) => n+points(me(),s),0); me().souls=1e6; for (let k=0;k<12;k++) { g.tick(all(2+k%4)); g.tick(all(0)); } assert.equal(up(),2);
     const was=me(); was.health=0; g.set(was,'dead'); for (let i=0;i<60*8&&me()===was;i++) g.tick(all(0)); assert.notEqual(me(),was); for (let k=0;k<8;k++) { g.tick(all(2+k%4)); g.tick(all(0)); } assert.equal(up(),2);
     const other=g.s.f[g.seats[1]]; assert.equal(STATS.reduce((n,s) => n+points(other,s),0),0); assert.equal(refuses(other,g.costs),'poor'); } });
 test('levels: beating most of the enemies before the boss pays for both, and half of them do not', () => {
-  for (const [list,costs,boss] of [[MOBS,LEVELS.costs.isle,'toast'],[CANYON_MOBS,LEVELS.costs.canyon,'chop'],[KINGDOM_MOBS,LEVELS.costs.kingdom,'bright']]) { const all=list.filter(m => m.kind!==boss).reduce((n,m) => n+LEVELS.earns[m.kind],0), both=costs.reduce((a,b) => a+b,0); assert.equal(costs.length,2); assert.ok(both<=all*.85&&both>all*.6,`${both} of ${all}`); assert.ok(costs[0]<all*.35); } });
+  for (const [list,costs,boss] of [[MOBS,LEVELS.costs.isle,'toast'],[CANYON_MOBS,LEVELS.costs.canyon,'chop'],[KINGDOM_MOBS,LEVELS.costs.kingdom,'bright'],[CASTLE_MOBS,LEVELS.costs.castle,'shogun']]) { const all=list.filter(m => m.kind!==boss).reduce((n,m) => n+LEVELS.earns[m.kind],0), both=costs.reduce((a,b) => a+b,0); assert.equal(costs.length,2); assert.ok(both<=all*.85&&both>all*.6,`${both} of ${all}`); assert.ok(costs[0]<all*.35); } });
 test('levels: whoever is beaten pays once, and everyone in the game gets all of it', () => {
   for (const players of [1,3]) { const g=game({ players }), m=facing(g,1); m.health=1; g.J[0].resolve(0,'slash1'); assert.equal(m.state,'dead'); for (let i=0;i<30;i++) g.tick(g.seats.map(() => press())); for (const i of g.crew) assert.equal(g.s.f[i].souls,100); assert.equal(kinds(g,'souls').length,players); } });
 test('levels: a point is bought with a button, once for each press, and only while nobody is after the player', () => {

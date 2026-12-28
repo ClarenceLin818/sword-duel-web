@@ -2,13 +2,13 @@
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
 import { bossNo } from './bosses.js';
-export const VERSION = 117;
+export const VERSION = 118;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
-// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle-, one to Orc Canyon with canyon- and one to Kingsbell Road with kingdom-, so that whoever opens it knows what they are joining.
+// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle-, one to Orc Canyon with canyon-, one to Kingsbell Road with kingdom- and one to the Road to the Shogun with castle-, so that whoever opens it knows what they are joining.
 export const newCode = kind => (kind?kind+'-':'')+[...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
-export const kindOf = code => (/^(boss|pvp|isle|canyon|kingdom)-/.exec(code)||[])[1]||'';
-export const codeIn = hash => (/^#((?:boss-|pvp-|isle-|canyon-|kingdom-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
+export const kindOf = code => (/^(boss|pvp|isle|canyon|kingdom|castle)-/.exec(code)||[])[1]||'';
+export const codeIn = hash => (/^#((?:boss-|pvp-|isle-|canyon-|kingdom-|castle-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
 // For testing on one computer: ?broker=9000 uses a PeerServer on that port. Ignored anywhere but localhost.
 const local = () => { const p=new URLSearchParams(location.search).get('broker'); return p&&['localhost','127.0.0.1'].includes(location.hostname) ? { host:'localhost', port:+p, path:'/', secure:false, config:{ iceServers:[] } } : {}; };
 const WHY = { gone:'That invite isn’t open any more. Ask your friend for a new link.', full:'That invite already has as many players as fit.', version:'Your friend has a different version of the game. Both of you should reload the page.',
