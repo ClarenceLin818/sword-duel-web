@@ -1,6 +1,8 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
 import { tools, along, mixPose } from './wizard-moves.js';
+import { blows } from './numbers.js';
+const HURT=blows('archer'); // damage and posture of every attack
 export { along, mixPose };
 const { add, sub, dot, len, unit, cross, frame, put, pointing, bend, ease, track, aimed, flat }=tools;
 export const SCALE = 1;
@@ -64,27 +66,27 @@ const joined=(a, b) => { const o={ ...a }; for (const k in b) o[k]=[...(a[k]||[]
 // out: when the arrow leaves the string.
 export const THROWN={ out:.96 }, HEAVY={ out:1.72, draws:.46 };
 // The usual shot: up with the bow, draw to the cheek, a short look along the arrow.
-const arrow={ name:'Arrow', side:'parryL', calls:true, total:2.06, aim:0, chain:1.84, damage:10, posture:12, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], gone:[THROWN.out,THROWN.out+TAKE], tracks:joined({
+const arrow={ name:'Arrow', side:'parryL', calls:true, total:2.06, aim:0, chain:1.84, ...HURT.arrow, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], gone:[THROWN.out,THROWN.out+TAKE], tracks:joined({
   hand:[[.16,.06,1.16,.50],[.34,.20,1.36,.62],[.60,.25,1.335,.74],[.94,.25,1.33,.75],[1.02,.24,1.32,.77],[1.30,.10,1.18,.62],[1.60,-.08,1.03,.46]], bow:[[.16,4,72,90],[.34,0,88,90],[.60,0,90,90],[.94,0,90,90],[1.04,0,83,90],[1.30,4,68,90],[1.62,6,58,90]],
   string:[[.18,1,.02],[.34,1,.16],[.62,1,.68]], elbow:[[.20,.3],[.50,1]], body:[[.20,2,-54,0],[.40,-1,-68,-1],[.62,-2,-76,-2],[.94,-2,-77,-2],[1.02,-3,-80,-2],[1.30,3,-62,0],[1.46,7,-42,3],[1.70,6,-42,0]], hips:[[.30,0,-.05,-.02],[.60,0,-.07,-.03],[.96,0,-.07,-.03],[1.05,0,-.065,-.02],[1.46,0,-.07,-.02]], head:[[.34,-4,2,0],[.62,-2,5,0],[.94,-2,5,0],[1.02,-5,2,.2],[1.40,4,-4,0],[1.66,-2,0,0]],
   left:[[.10,.34,-.05,.26,.06],[1.52,1.74,-.11,.17,.05]], right:[[.22,.46,.13,-.24,.05],[1.70,1.92,.15,-.17,.04]] },reload(THROWN.out,.69)) };
 // The charged shot: a deep, wide stance, the string drawn far behind his ear and held there. The bow turns red before the arrow leaves, see warning in sim.js.
-const O=HEAVY.out, longdraw={ name:'Charged arrow', side:'parryL', calls:true, heavy:true, total:O+1.20, aim:0, chain:O+.96, damage:20, posture:24, hits:[{ at:O, end:O+.02, by:'none' }], gone:[O,O+TAKE], tracks:joined({
+const O=HEAVY.out, longdraw={ name:'Charged arrow', side:'parryL', calls:true, heavy:true, total:O+1.20, aim:0, chain:O+.96, ...HURT.longdraw, hits:[{ at:O, end:O+.02, by:'none' }], gone:[O,O+TAKE], tracks:joined({
   hand:[[.18,.08,1.24,.46],[.40,.22,1.56,.50],[.62,.24,1.50,.60],[1.04,.27,1.29,.77],[O-.02,.27,1.285,.785],[O+.06,.25,1.27,.82],[O+.34,.10,1.14,.64],[O+.72,-.08,1.0,.46]], bow:[[.18,4,76,90],[.40,0,90,90],[1.04,0,90,90],[O-.02,0,90,90],[O+.07,0,74,90],[O+.34,4,62,90],[O+.74,6,58,90]],
   string:[[.20,1,.04],[.42,1,.16],[.64,1,.34],[1.10,1,.80],[O-.02,1,.83]], elbow:[[.24,.4],[.60,1]], body:[[.22,0,-54,0],[.42,-8,-66,-3],[.70,-5,-76,-3],[1.10,3,-84,-3],[O-.02,4,-86,-3],[O+.05,-2,-90,-4],[O+.30,4,-68,0],[O+.50,9,-44,4],[O+.76,6,-42,0]], hips:[[.40,0,-.04,-.04],[.70,0,-.10,-.04],[1.10,0,-.16,-.05],[O-.02,0,-.17,-.05],[O+.06,0,-.14,-.08],[O+.50,0,-.10,-.02],[O+.80,0,-.06,-.01]], head:[[.42,-10,2,0],[.70,-6,5,.1],[1.10,-4,6,0],[O-.02,-4,6,0],[O+.05,-10,2,.8],[O+.42,4,-4,.2],[O+.70,-2,0,0]],
   left:[[.36,.66,-.02,.34,.09],[O+.62,O+.86,-.11,.17,.06]], right:[[.62,.94,.14,-.34,.06],[O+.84,O+1.08,.15,-.17,.05]] },reload(O,.84)) };
 // Up close: the arrow comes off the string into his right hand, and he swings the bow's long end round from his right to his left, and if that isn't enough back again with a step.
 const ASIDE={ string:[[.06,1,0],[.14,0,0]], arrow:[[.14,-10,-20],[.30,50,-50]] };
-const bowswipe={ name:'Bow swing', side:'parryL', total:1.30, aim:.32, chain:.74, damage:8, posture:12, hits:[{ at:.42, end:.54, by:'bow', front:1.15 }], go:[[.24,0],[.48,.50]], tracks:{ ...ASIDE,
+const bowswipe={ name:'Bow swing', side:'parryL', total:1.30, aim:.32, chain:.74, ...HURT.bowswipe, hits:[{ at:.42, end:.54, by:'bow', front:1.15 }], go:[[.24,0],[.48,.50]], tracks:{ ...ASIDE,
   hand:[[.12,.02,1.10,.42],[.28,.26,1.30,.24],[.35,.26,1.28,.28],[.42,.16,1.20,.50],[.48,-.08,1.12,.62],[.54,-.34,1.08,.54],[.66,-.52,1.06,.26],[.82,-.48,1.04,.26],[1.06,-.18,1.0,.40]], bow:[[.12,40,60,110],[.28,122,40,170],[.35,116,30,180],[.42,62,10,180],[.48,2,4,180],[.54,-52,4,180],[.66,-104,14,180],[.82,-96,24,160],[1.06,-20,50,110]], string:[[.06,1,0],[.14,0,0],[1.02,0,0],[1.16,1,0]],
   off:[[.12,.10,1.04,.26],[.30,.34,.98,.06],[.50,.44,1.02,-.16],[.70,.42,.98,-.10],[.94,.28,.98,.12]], arrow:[[.14,-10,-20],[.30,40,-50],[.70,50,-40],[.96,0,-24]], body:[[.14,4,-58,2],[.30,0,-80,5],[.36,3,-78,4],[.43,12,-42,0],[.50,16,-4,-3],[.58,16,18,-5],[.68,13,24,-4],[.84,11,14,-2],[1.10,6,-34,0]], hips:[[.28,.02,-.05,-.06],[.44,0,-.10,.04],[.60,-.02,-.10,.05],[.90,0,-.07,.02]], head:[[.28,-6,-4,.2],[.46,-10,0,.8],[.70,-8,4,.2]],
   left:[[.24,.44,-.13,.26,.08],[1.02,1.22,-.11,.17,.05]], right:[[.50,.70,.17,-.12,.05],[.92,1.10,.15,-.17,.04]] } };
-const bowreturn={ name:'Bow backswing', side:'parryR', total:1.36, aim:.26, damage:8, posture:12, hits:[{ at:.36, end:.48, by:'bow', front:1.15 }], go:[[.16,0],[.42,.55]], tracks:{ string:[[1.06,0,0],[1.20,1,0]],
+const bowreturn={ name:'Bow backswing', side:'parryR', total:1.36, aim:.26, ...HURT.bowreturn, hits:[{ at:.36, end:.48, by:'bow', front:1.15 }], go:[[.16,0],[.42,.55]], tracks:{ string:[[1.06,0,0],[1.20,1,0]],
   hand:[[.14,-.52,1.20,.12],[.26,-.54,1.24,.12],[.35,-.42,1.18,.44],[.41,-.16,1.12,.62],[.47,.10,1.08,.60],[.58,.26,1.06,.42],[.78,.24,1.04,.36],[1.10,-.06,1.0,.42]], bow:[[.14,-124,30,60],[.26,-128,26,10],[.35,-66,8,0],[.41,-6,3,0],[.47,52,2,0],[.58,98,8,0],[.78,92,22,40],[1.10,20,54,90]],
   off:[[.20,.34,1.06,.14],[.42,.46,1.08,-.08],[.62,.46,1.02,-.14],[.96,.26,.98,.12]], arrow:[[.30,40,-30],[.64,60,-30],[1.0,0,-24]], body:[[.14,8,34,-4],[.26,6,42,-5],[.35,13,12,-2],[.42,18,-22,1],[.50,17,-54,4],[.62,13,-66,4],[.82,10,-60,3],[1.12,6,-42,0]], hips:[[.24,-.02,-.07,-.03],[.40,0,-.13,.05],[.60,.02,-.13,.06],[.96,0,-.07,.01]], head:[[.24,-6,4,.2],[.42,-12,0,.9],[.70,-8,-4,.2]],
   right:[[.14,.36,.15,.10,.09],[.96,1.20,.15,-.17,.05]], left:[[.44,.64,-.14,.20,.05],[1.18,1.32,-.11,.17,.03]] } };
 // He springs back out of reach, the arrow still on the string, to shoot from there. It hurts nobody.
-const hopback={ name:'Spring back', side:'parryL', calls:true, total:.84, aim:.46, chain:.48, damage:0, posture:0, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.44,-2.7]], tracks:{
+const hopback={ name:'Spring back', side:'parryL', calls:true, total:.84, aim:.46, chain:.48, ...HURT.hopback, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.44,-2.7]], tracks:{
   hand:[[.12,-.10,.88,.40],[.28,.02,1.16,.44],[.46,-.04,.94,.44]], bow:[[.12,8,50,90],[.28,4,70,90],[.46,6,58,90]], body:[[.12,20,-44,0],[.27,-4,-50,3],[.46,18,-46,1],[.64,8,-42,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.46,0,-.18,-.04],[.64,0,-.07,-.02]], head:[[.12,-14,0,.2],[.28,2,0,.6],[.46,-12,0,.2]], left:[[.08,.38,-.12,.20,.20]], right:[[.12,.43,.16,-.21,.19]] } };
 
 export const ARCHER_UNPARRYABLE=['longdraw'];

@@ -4,18 +4,12 @@
 import { LEVELS } from './levels.js';
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
-import { SHOGUN, ShogunSim } from './shogun.js';
-import { PeasantSim } from './peasant.js';
-import { SamuraiSim } from './samurai.js';
-import { ArcherSim } from './archer.js';
-import { HatamotoSim, hatamotoBot } from './hatamoto.js';
-import { SumoSim, wakes as sumoWakes } from './sumo.js';
-import { WITCH, WitchSim } from './witch.js';
+import { SHOGUN } from './shogun.js';
+import { WITCH } from './witch.js';
 import { healthy, cure } from './poison.js';
-import { scoutBot } from './scout.js';
 import { OBJECTS } from './samurai-objects.js';
 import * as LAND from './samurai-map.js';
-const { MOBS, BOSS, CHEST, CHEST2, GATES, GATE, DOOR, ground }=LAND, TOP=MOBS.length, HAG=MOBS.findIndex(m => m.kind==='witch')+1; // TOP: the Shogun's number. HAG: the witch's
+const { MOBS, BOSS, GATES, GATE, DOOR, ground }=LAND, TOP=MOBS.length, HAG=MOBS.findIndex(m => m.kind==='witch')+1; // TOP: the Shogun's number. HAG: the witch's
 
 export const CASTLE={
   gate:{ opens:.8 },             // how many seconds after the witch has fallen one can go through the gate behind her hut
@@ -23,15 +17,10 @@ export const CASTLE={
   doors:{ from:266.6, wide:3.4, comes:.9, lets:.55, reach:.60, shuts:1.6, room:3.9 },
   ring:13.5, porch:273.4, wing:2.2, // where the Shogun can go: ring metres round the middle, and wing to each side of the way in, as far as porch
   inside:BOSS.at[0]-13.4,        // whoever is past this x is in the arena
-  throws:1.1,                    // an Archer whom nobody can reach, because he stands higher or lower, shoots again after this many seconds at the latest. See bind
 };
 const OPEN=DOOR.strain+DOOR.push+DOOR.swing; // so many seconds after somebody laid hands on it the gate stands open
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:7, far:DOOR.x+1, boss:SHOGUN, chests:[CHEST,CHEST2],
-  keeps:{ more:false, take2:-1, heave:-1, hx:0, hy:0, hz:0 }, // more: they have the fourth healing pot. take2: seconds since they picked it up, or -1. heave: seconds since they began to push the gate, or -1. hx, hz, hy: from where, and which way they looked
-  kinds:{ peasant:{ name:'Peasant', Sim:PeasantSim, bot:scoutBot }, samurai:{ name:'Samurai', Sim:SamuraiSim, bot:scoutBot }, hatamoto:{ name:'Hatamoto', Sim:HatamotoSim, bot:hatamotoBot, taste:{ hurt:2 } },
-    archer:{ name:'Archer', Sim:ArcherSim, throws:true, taste:{ far:true }, wide:.40, tall:1, wakes:(m,now) => { m.leapAt=now+.6; m.spinAt=now+4; } }, sumo:{ name:'Sumo', Sim:SumoSim, wide:.66, tall:1.5, wakes:sumoWakes },
-    witch:{ name:WITCH.name, Sim:WitchSim, wide:WITCH.radius, tall:1.5, wakes:(m,now,spec) => { for (const k in spec.firsts) m[k]=now+spec.firsts[k]; } },
-    shogun:{ name:SHOGUN.name, Sim:ShogunSim, wide:SHOGUN.radius, wakes:(m,now) => { m.grabAt=now+5; m.lanceAt=m.tidesAt=now; } } } });
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:7, far:DOOR.x+1, boss:SHOGUN,
+  keeps:{ heave:-1, hx:0, hy:0, hz:0 } }); // heave: seconds since they began to push the gate, or -1. hx, hz, hy: from where, and which way they looked
 // The gate behind the hut and the great one as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=[sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE])),sidesOf([[0,1,DOOR.x,BOSS.up+DOOR.high/2,0,0,0,0,DOOR.thick,2*DOOR.half,DOOR.high]])], some=[[],[],[],[]];
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
@@ -39,8 +28,8 @@ const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), ease=x => { x=Math.min(1
 const within=(x, z) => Math.max(CASTLE.ring-Math.hypot(x-BOSS.at[0],z-BOSS.at[1]),x<BOSS.at[0]?Math.min(x-CASTLE.porch,CASTLE.wing-Math.abs(z)):-99);
 
 export class CastleSim extends ROAD.Sim {
-  // s.small: seconds since the small chest was opened, or -1. s.hag: seconds since the witch fell, or -1. s.doors: seconds since somebody laid hands on the great gate, or -1 while it is shut. s.shuts: seconds since it began to fall shut, or -1. s.known: it has been open before.
-  begin(weapons) { super.begin(weapons); Object.assign(this.s,{ small:-1, hag:-1, doors:-1, shuts:-1, known:false }); }
+  // s.hag: seconds since the witch fell, or -1. s.doors: seconds since somebody laid hands on the great gate, or -1 while it is shut. s.shuts: seconds since it began to fall shut, or -1. s.known: it has been open before.
+  begin(weapons) { super.begin(weapons); Object.assign(this.s,{ hag:-1, doors:-1, shuts:-1, known:false }); }
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],healthy(),{ heave:-1 }); }
   get costs() { return LEVELS.costs.castle; }
   get through() { return this.s.hag>=CASTLE.gate.opens; }
@@ -48,7 +37,6 @@ export class CastleSim extends ROAD.Sim {
   get shut() { const n=+!this.through+2*!(this.gate>2.5); return some[n].length||!n?some[n]:some[n]=[...n&1?barred()[0]:[],...n&2?barred()[1]:[]]; }
   get arena() { return false; } // nothing but what stands there holds the players
   get dry() { return true; }
-  fills(p) { return ISLAND.pot.count+(p.more?1:0); }
 
   // ---------- the land ----------
   isLord(f) { return f===this.s.f[TOP]; }
@@ -70,10 +58,7 @@ export class CastleSim extends ROAD.Sim {
 
   // ---------- the enemies ----------
   bind(J, k) {
-    super.bind(J,k); const road=this, { kind }=MOBS[k]; if (kind!=='archer'&&kind!=='witch') return; const own=Object.getPrototypeOf(J);
-    J.floor=ground; J.stops=(a,b) => !ROAD.clear([a.x,a.y,a.z],[b.x,b.y,b.z],road.shut);
-    // Somebody whom his bow can't reach, because one of the two stands on a ledge, gets an arrow from any distance.
-    if (kind==='archer') { J.decide=(f, foe) => { if (road.level(f,foe)) return own.decide.call(J,f,foe); f.leapAt=Math.min(f.leapAt,road.s.now+CASTLE.throws); if (road.s.now>=f.leapAt-1e-6&&Math.cos(J.toward(f,foe)-f.face)>.88) J.string(f,foe,road.s.now>=f.spinAt?'charged':'throw'); }; return; }
+    super.bind(J,k); if (k!==HAG-1) return; const road=this, own=Object.getPrototypeOf(J);
     J.most=p => road.most(p); J.named=data => J.flung&&data?.move==='throw'?{ ...data, move:J.flung }:data;
     J.doses=(p, much) => { if (!road.god) own.doses.call(J,p,much); };
     J.anyone=fn => road.crew.some(i => !road.rides(road.s.f[i])&&road.as(i,() => fn(road.p))); }
@@ -89,23 +74,12 @@ export class CastleSim extends ROAD.Sim {
   get lord() { return this.p.top?TOP:this.after(HAG)&&far(this.s.f[HAG],{ at:[this.p.x,this.p.z] })<ISLAND.leash+10?HAG:0; }
 
   // ---------- two chests and the great gate ----------
-  // What the button would do where the player stands: '' for nothing.
-  get spot() {
-    const s=this.s, p=this.p, near=ISLAND.box.near, N=CASTLE.doors; if (p.state==='dead'||this.rides(p)||p.aloft||s.phase!=='fight') return '';
-    if (!p[this.prize]&&p.take<0&&far(p,CHEST)<=near) return 'chest'; if (!p.more&&p.take2<0&&far(p,CHEST2)<=near) return 'small';
-    return this.gate<0&&s.shuts<0&&p.x>N.from&&p.x<DOOR.x&&Math.abs(p.z)<N.wide&&!this.crew.some(i => s.f[i].heave>=0)?this.chased&&!this.god?'busy':'doors':''; }
-  get boxes() { const s=this.s; return [{ ...CHEST, holds:this.prize, open:s.chest, has:p => p[this.prize], take:p => p[this.prize]?-1:p.take }, { ...CHEST2, holds:'pot', open:s.small, has:p => p.more, take:p => p.more?-1:p.take2 }]; }
-  get offers() { return !!this.spot; }
-  get offer() { const s=this.s; return { chest:this.prized, small:s.small<0?'Open the chest':'Pick up the healing pot', doors:'Push the gate open', busy:'The gate only opens once nobody is after you' }[this.spot]||''; }
-  get found() { const { take, more, take2 }=this.p, { gives }=ISLAND.box, h=this.s.hag, on=t => t>=gives&&t<gives+3.2; return this.p[this.prize]&&on(take)?this.prize:more&&on(take2)?'pot':h>=1.2&&h<4.4?'witch':''; }
-  reach(i) {
-    const s=this.s, p=this.p, what=this.spot; if (!this.presses(i)) return;
-    if (what==='chest') { if (s.chest<0) { s.chest=0; this.say('open'); } else p.take=0; } else if (what==='small') { if (s.small<0) { s.small=0; this.say('open'); } else p.take2=0; }
-    else if (what==='doors') { Object.assign(p,{ heave:0, hx:p.x, hz:p.z, hy:p.face, low:false, sip:-1, trig:-1 }); this.set(p,'push',{ block:false, sprint:false, queued:-9, want:'' }); } }
-  // There is something in both chests for everybody.
-  lid() {
-    const s=this.s, p=this.p, { gives, shows }=ISLAND.box; if (p.take>=0&&p.take<9&&s.chest>=shows) p.take+=STEP; if (p.take2>=0&&p.take2<9&&s.small>=shows) p.take2+=STEP;
-    if (!p[this.prize]&&p.take>=gives) this.gains(); if (!p.more&&p.take2>=gives) { p.more=true; p.pots++; this.say('found',{ what:'pot' }); } }
+  get usable() { return super.usable&&!this.p.aloft; }
+  // Besides the chests: the great gate.
+  get other() { const s=this.s, p=this.p, N=CASTLE.doors; return this.gate<0&&s.shuts<0&&p.x>N.from&&p.x<DOOR.x&&Math.abs(p.z)<N.wide&&!this.crew.some(i => s.f[i].heave>=0)?this.chased&&!this.god?'busy':'doors':''; }
+  get prompts() { return { doors:'Push the gate open', busy:'The gate only opens once nobody is after you' }; }
+  get news() { const h=this.s.hag; return h>=1.2&&h<4.4?'witch':''; }
+  uses(what) { const p=this.p; if (what!=='doors') return; Object.assign(p,{ heave:0, hx:p.x, hz:p.z, hy:p.face, low:false, sip:-1, trig:-1 }); this.set(p,'push',{ block:false, sprint:false, queued:-9, want:'' }); }
   // Nothing takes a player to the Shogun but their own feet.
   get atCannon() { return Infinity; }
   board() {}
@@ -117,12 +91,9 @@ export class CastleSim extends ROAD.Sim {
     if (over>N.lets) { p.heave=-1; this.set(p,'free',{ queued:-9, want:'', clip:'' }); } }
 
   // ---------- what goes on besides the fighters ----------
-  missiles() {
-    const s=this.s, F=s.f, up=this.crew.filter(i => F[i].state!=='dead'); if (s.small>=0&&s.small<9) s.small+=STEP; if (s.hag>=0&&s.hag<99) s.hag+=STEP; else if (s.hag<0&&F[HAG].state==='dead') { s.hag=0; for (const i of this.crew) cure(F[i]); this.events.push({ kind:'lever', by:0, vs:0, tick:s.tick }); }
-    if (this.god) cure(this.p); this.gates(up); this.J[HAG-1].brews();
-    // Each arrow strikes the first player in its way, whomever it was meant for.
-    this.J.forEach((J,k) => { const f=F[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (F[i].x-f.spX)*Math.sin(f.spA)+(F[i].z-f.spZ)*Math.cos(f.spA);
-      if (!up.filter(i => this.fair(i)).sort((a,b) => at(a)-at(b)).some(i => this.as(i,() => J.pierces(q)))) J.comes(q); }); }
+  clocks() {
+    super.clocks(); const s=this.s, F=s.f, up=this.crew.filter(i => F[i].state!=='dead'); if (s.hag>=0&&s.hag<99) s.hag+=STEP; else if (s.hag<0&&F[HAG].state==='dead') { s.hag=0; for (const i of this.crew) cure(F[i]); this.events.push({ kind:'lever', by:0, vs:0, tick:s.tick }); }
+    if (this.god) cure(this.p); this.gates(up); this.J[HAG-1].brews(); }
   // Who is in the arena, and the great gate: it falls shut once the fight has begun and nobody stands in it, and a friend who comes later pushes it open again. When nobody is left inside it stands open for good.
   gates(up) {
     const s=this.s, F=s.f, N=CASTLE.doors; for (const i of up) { const p=F[i]; if (!p.top&&p.x>CASTLE.inside&&!this.rides(p)) { p.top=true; p.foe=TOP; } else if (p.top&&p.x<DOOR.x) p.top=false; }
@@ -134,6 +105,6 @@ export class CastleSim extends ROAD.Sim {
   // What the view draws: the gates, see samurai-world.js.
   get shows() { const { hag, doors, shuts }=this.s; return { witch:hag, doors, shuts:shuts<0?0:shuts/CASTLE.doors.shuts }; }
   // What a state that comes over the network has to hold besides Scout Island's.
-  sound(s, us) { return [s.small,s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['take2','heave','hx','hy','hz','venom','venomAt','ill','sick'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
+  sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz','venom','venomAt','ill','sick'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;

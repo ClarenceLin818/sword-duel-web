@@ -3,7 +3,8 @@ import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '..
 import { MOBS, mobOf } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
 import { SCOUT } from '../js/scout.js';
-import { TrollSim, SPEARS, HOW, FLIGHT, armed } from '../js/troll.js';
+import { HOW } from '../js/blocks.js';
+import { TrollSim, SPEARS, FLIGHT, armed } from '../js/troll.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, SCALE, bossPose, bossBones, bossStretch, bossSticks } from '../js/troll-moves.js';
 import { Recorder, replay, write } from '../js/log.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));

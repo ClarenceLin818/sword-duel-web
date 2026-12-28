@@ -1,12 +1,13 @@
 // Boss fight music: phase 1 loops until the boss loses half his health; then a build-up that fits after any moment of it, and phase 2 loops until the end.
 // Everything is timed on the audio clock, so a busy picture can't make it stumble. Only for the ears: it never touches the fight.
 // The music is our own. How it was made is in the project's files (music/source); it is played on CC0 recordings of single notes by Versilian Studios (VSCO 2 CE, VCSL).
+import { KITS } from './boss.js';
+// A boss's kit says which piece is his (music, see boss.js). One without has none.
 export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how long the boss's rage takes. lead: when phase 1 begins after the intro. again: where phase 1 may begin on another try, in seconds. loud: how loud it is played, if not 1. crowd: how loud the arena's crowd is in his fight, if not 1
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },
   brightmane:{ loops:[20*240/96,24*240/108], lead:8*60/96, rage:2.4, again:[0,4*240/96] },
   chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104], loud:1.6, crowd:.45 },
 };
-const OF={ sticks:'toast', hammer:'brightmane', greataxe:'chop' }; // whose music, by his weapon. A boss who is not in here has none
 const PARTS=['intro','p1','rise','p2','win','lose'], PAD=.5; // each loop file has half a second of its other end on both sides
 export function bossMusic(ctx, out, folder) {
   const bank={}; let now=null, boss='', filter=ctx.createBiquadFilter(), calm=ctx.createGain(); filter.type='lowpass'; filter.frequency.value=20000; filter.connect(calm).connect(out);
@@ -33,7 +34,7 @@ export function bossMusic(ctx, out, folder) {
 // What should be heard now, from the state of the fight. null: nothing.
 // hot: he is in his second phase, since when in seconds (99: long ago). over: '', 'won' or 'lost'. waits: he hasn't started yet. count: the countdown runs.
 export function scene(sim, island) {
-  const s=sim.s, f=s.f[island?sim.giant:1], piece=f?.giant&&OF[f.w]; if (!piece||island&&!sim.atTop) return null;
+  const s=sim.s, f=s.f[island?sim.giant:1], piece=f?.giant&&KITS[f.w].music; if (!piece||island&&!sim.atTop) return null;
   const over=island?f.state==='dead'?'won':sim.p.state==='dead'?'lost':'':s.phase==='end'||s.phase==='over'?s.winner===0?'won':'lost':'';
   return { piece, hot:!!f.hot, since:f.state==='ignite'?f.t:99, over, waits:!!island&&!sim.after(sim.giant), count:s.phase==='count' }; }
 // Keeps a player (bossMusic) in step with scene(), called every frame. Online a fight can be wound back a little, so only a countdown takes phase 2 back to phase 1.

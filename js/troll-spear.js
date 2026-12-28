@@ -2,7 +2,8 @@
 // Only for show: where it is comes from the rules (TrollSim in troll.js).
 import * as T from 'three';
 import { SCALE, BODY } from './troll-moves.js';
-import { FLIGHT, HOW, pointAt, armed } from './troll.js';
+import { HOW, pointAt } from './blocks.js';
+import { FLIGHT, armed } from './troll.js';
 const clamp=x => Math.max(0,Math.min(1,x)), REACH=BODY.tip*SCALE, DEEP=.22;
 export class TrollSpears {
   static absolute=true;
@@ -13,7 +14,7 @@ export class TrollSpears {
   hide() { this.spear.visible=false; for (const c of this.chips) c.m.visible=false; }
   draw(f, at, t) {
     this.giant.bones.spear.visible=armed(f,t); if (f.spT<0) return this.hide();
-    const now=f.spT+(f.spEnd<0?Math.max(0,t-f.t)*(f.state==='attack'):0), flown=f.spEnd>=0?f.spEnd:now, p=pointAt(f,flown), since=f.spEnd<0?-1:f.spT-f.spEnd, stuck=f.spHow===HOW.ground, k=stuck?DEEP:0, fall=p.fall;
+    const now=f.spT+(f.spEnd<0?Math.max(0,t-f.t)*(f.state==='attack'):0), flown=f.spEnd>=0?f.spEnd:now, p=pointAt(f,flown,FLIGHT), since=f.spEnd<0?-1:f.spT-f.spEnd, stuck=f.spHow===HOW.ground, k=stuck?DEEP:0, fall=p.fall;
     const dir=this.to.set(Math.sin(f.spA)*Math.cos(fall),-Math.sin(fall),Math.cos(f.spA)*Math.cos(fall)).normalize(), tip=new T.Vector3(p.x,p.y,p.z).addScaledVector(dir,k), breaks=stuck?FLIGHT.stays-.55:0, gone=since>=0?since-breaks:-1; this.spear.visible=gone<0;
     if (stuck&&since<.4) { const shake=Math.exp(-since/.09)*Math.sin(since*75)*.06; dir.x+=Math.cos(f.spA)*shake; dir.z-=Math.sin(f.spA)*shake; dir.y+=shake*.5; dir.normalize(); }
     if (this.spear.visible) { this.q.setFromUnitVectors(this.up,dir); this.spear.matrix.compose(tip.clone().addScaledVector(dir,-REACH),this.q,new T.Vector3(SCALE,SCALE,SCALE)); this.spear.matrixWorldNeedsUpdate=true; this.streak.visible=since<0; this.streak.material.opacity=.5*clamp(now/.08); }

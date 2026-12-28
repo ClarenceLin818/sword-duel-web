@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { BODY, CAST, STORM, STREAM, BLINK } from './grandwizard-moves.js';
 import { LIGHTNING, vanished, flows, streamAt } from './grandwizard.js';
-import { HOW, pointAt } from './troll.js';
+import { HOW, pointAt } from './blocks.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, ADD=2; // three's AdditiveBlending
 const paint=(color, opacity=1, more={}) => new T.MeshBasicMaterial({ color, transparent:opacity<1, opacity, depthWrite:opacity===1, side:T.DoubleSide, ...more });
 const noise=n => { const x=Math.sin(n*127.1+311.7)*43758.5453; return (x-Math.floor(x))*2-1; };

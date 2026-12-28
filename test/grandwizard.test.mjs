@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
-import { HOW } from '../js/troll.js';
+import { HOW } from '../js/blocks.js';
 import { WIZARD } from '../js/wizard.js';
 import { WIZARD_MOVES } from '../js/wizard-moves.js';
 import { GrandWizardSim, GRAND, GRANDSTAFF, vanished, streamAt } from '../js/grandwizard.js';

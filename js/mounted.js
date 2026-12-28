@@ -1,29 +1,27 @@
 // The Mounted Knight, an opponent for practice and for a level: an armoured rider on an armoured horse, asked for by Clarence. Three times a Knight's health and one and a half times his damage, a combo of three blows, and a charge that can neither be blocked nor parried and goes on through whoever it hits.
 // Horse and rider are one body with one health bar. They fight by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and he looks where he is going.
-import { leapt } from './scout.js';
-import { RULES, STEP, FLOORS, ATTACKS, Sim } from './sim.js';
-import { BossSim, BOSS, enlist } from './boss.js';
-import { KNIGHT } from './knight.js';
+import { RULES, STEP, Sim } from './sim.js';
+import { BOSS, built, enlist } from './boss.js';
+import { MobSim } from './blocks.js';
 import { MOUNTED_MOVES as M, MOUNTED_CLIPS, MOUNTED_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
 
 // Nine basic hits beat him. The posture is ours, three times a Knight's too: three parries break it, or fewer and some hits.
-export const LIFE=[KNIGHT.health*3,KNIGHT.posture*3], HURTS={ hew:KNIGHT.damage[0]*1.5, cross:KNIGHT.damage[1]*1.5, trample:KNIGHT.damage[2]*1.5, ridedown:KNIGHT.damage[2]*2.25 };
-for (const k in HURTS) for (const h of [M[k],...M[k].hits]) h.damage=HURTS[k];
-export const MOUNTED={ ...BOSS, name:'Mounted Knight', health:LIFE[0], posture:LIFE[1], pair:{ ...BOSS.pair, size:[LIFE] }, parried:KNIGHT.parried, basic:KNIGHT.basic, dent:13, // basic, dent: as in scout.js
+export const MOUNTED={ ...built('mounted'), name:'Mounted Knight',
   radius:.80, kneel:2.4, critical:1.85, struck:MOUNTED_CLIPS.struck.total, ignite:MOUNTED_CLIPS.ignite.total, hot:0, haste:1, // hot 0: he never gets a second phase
   turn:2.6, aim:3.6, walk:STRIDE.speed, accel:7, hooves:true, // radians a second standing and winding up, metres a second. hooves: how his steps sound
-  step:3, pause:[[.35,.85],[.35,.85]], nag:.06, first:.6, front:.62,
+  step:3, nag:.06, front:.62,
   keep:[2.55,1.65], follow:4.4, // he rides up to within the first distance and backs under the second; a string goes on while the player is within follow
+  waits:{ leapAt:5.5 }, firsts:{ ...BOSS.firsts, leapAt:3 }, // seconds between two charges, and none sooner than this in a round
   fast:6.2, far:7 };            // how fast he canters, to somebody further away than this
 
-// The charge. wait: seconds between two, first: none sooner than this in a round. near, most: from how far away it can start. beyond: how much free room he needs behind the player.
+// The charge. near, most: from how far away it can start. beyond: how much free room he needs behind the player.
 // speed, gain, brake: metres a second, and how quickly he gets there and stops again. steer: radians a second while he is further than blind from the player; nearer than that he goes straight on. past: how far past the player he starts to brake.
 // side, reach: how far to the side and ahead of the middle of the horse somebody is ridden down, and sword: the same for the blade, on his right.
 // off: he first rides away if the player is too close: how fast, how far, and for how long at most.
-export const CHARGE={ wait:5.5, first:3, near:4.6, most:15, beyond:1.4, speed:11.5, gain:17, brake:16, steer:.95, blind:4.2, past:1.2, side:.82, reach:[-.9,1.45], sword:[.3,1.12,2.0], off:{ speed:6.2, far:7.5, least:4, time:2.6 } };
+export const CHARGE={ near:4.6, most:15, beyond:1.4, speed:11.5, gain:17, brake:16, steer:.95, blind:4.2, past:1.2, side:.82, reach:[-.9,1.45], sword:[.3,1.12,2.0], off:{ speed:6.2, far:7.5, least:4, time:2.6 } };
 const STRINGS=[ { id:'hew', moves:['hew'], near:0, far:3.0, w:1 }, { id:'cuts', moves:['hew','cross'], near:0, far:3.0, w:2 }, { id:'combo', moves:['hew','cross','trample'], near:0, far:3.0, w:5 }, { id:'charge', moves:['ridedown'], near:0, far:CHARGE.most, w:5, wait:'leapAt' } ];
-export const SABRE=enlist({ id:'mounted', spec:MOUNTED, M, clips:MOUNTED_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'cavalry', strings:STRINGS, spin:'', leap:'charge', unparryable:MOUNTED_UNPARRYABLE, steady:MOUNTED_UNPARRYABLE,
-  numbers:['gait','offT','offA','round','stopAt','past'], sounds:{ ridedown:[['neigh',.22]] } });
+export const SABRE=enlist({ id:'mounted', spec:MOUNTED, M, clips:MOUNTED_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'cavalry', strings:STRINGS, spin:'', wakes:{ leapAt:MOUNTED.firsts.leapAt*.5 }, own:{ gait:0, offT:0, offA:0, round:0, stopAt:-1, past:-1 }, bare:['free','attack','recoil'], fresh:{ gait:0, offT:0, round:0, stopAt:-1, past:-1 }, unparryable:MOUNTED_UNPARRYABLE, steady:MOUNTED_UNPARRYABLE,
+  sounds:{ ridedown:[['neigh',.22]] } });
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 // Is he galloping, with nothing that can stop him? Is his blade red?
 // With a wall behind the player he brakes before he reaches them, and still rides them down until he has slowed to 4 m/s.
@@ -31,22 +29,12 @@ const runs=f => f.stopAt<0||f.past<0&&f.gait>4;
 export const rides=f => f.state==='attack'&&f.move==='ridedown'&&f.t>=M.ridedown.run&&runs(f);
 export const reddens=(f, t) => f.state==='attack'&&f.move==='ridedown'&&runs(f)?clamp((t-M.ridedown.alarm+.40)/.06,0,1):0;
 
-// What else begins in a level when he notices somebody.
-export const wakes=(m, now) => Object.assign(m,{ leapAt:now+CHARGE.first*.5, gait:0, offT:0, round:0, stopAt:-1, past:-1 });
 
 // f.gait: his speed forwards. f.offT: seconds left of riding away, or 0, and offA: which way. f.round: 1 while he turns round for a charge. f.stopAt: when he began to brake after one, or -1. f.past: how far he has gone since he passed the player, or -1.
-export class MountedSim extends BossSim {
+export class MountedSim extends MobSim {
   get kit() { return SABRE; }
-  get goal() { return RULES.wins; }
-  get fixed() { return false; } // the player chooses the map
-  constructor(opts={}) { super({ ...opts, players:1, pair:false }); }
-  begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
-  place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; Object.assign(f,{ x:at, leapAt:CHARGE.first, gait:0, offT:0, offA:0, round:0, stopAt:-1, past:-1 }); }
-  // Every basic hit takes the same from him, whatever the weapon, as from the Knight.
-  blow(f, move) { const m=super.blow(f,move); return !f.giant&&move==='jumpAttack'?leapt(m,this.spec.basic):!f.giant&&ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
-  // Unlike the bosses he can be struck from behind, but not at a gallop.
-  exposed(foe) { return foe.giant?['free','attack','recoil'].includes(foe.state)&&!rides(foe):super.exposed(foe); }
-  seize(foe) { super.seize(foe); if (foe.giant) { foe.moves=''; this.calms(foe); } }
+  covered(foe) { return rides(foe); } // nobody strikes him from behind at a gallop
+  seize(foe) { super.seize(foe); if (foe.giant) this.calms(foe); }
   calms(f) { f.gait=0; f.offT=0; f.round=0; f.stopAt=-1; f.past=-1; }
   breaks(i) { super.breaks(i); if (i) this.calms(this.s.f[1]); }
 
@@ -82,13 +70,9 @@ export class MountedSim extends BossSim {
       const through=Math.cos(a-Math.atan2(foe.x-f.x,foe.z-f.z)); if (through>.35) continue; const w=Math.min(d,CHARGE.off.far)+1.2*Math.cos(a-f.face); if (w>best) { best=w; to=a; } } return to; }
 
   // ---------- what he does ----------
-  decide(f, foe) {
-    const d=this.span(); if (Math.abs(wrap(Math.atan2(foe.x-f.x,foe.z-f.z)-f.face))>.5) return; // keeps turning
-    const can=STRINGS.filter(o => o.id==='charge'?this.s.now>=f.leapAt&&(d>=CHARGE.near&&d<=o.far?this.lane(f,foe):d<CHARGE.near&&this.away2(f,foe)!==null):d>=o.near&&d<=o.far), w=o => o.w*(o.id===f.last?.5:1), sum=can.reduce((n,o) => n+w(o),0); if (!sum) return;
-    let r=this.random(f)*sum; const o=can.find(o => (r-=w(o))<0)||can[0];
-    if (o.id==='charge'&&d<CHARGE.near) { f.offA=this.away2(f,foe); f.offT=CHARGE.off.time; f.last='charge'; f.leapAt=this.s.now+CHARGE.wait; return; }
-    this.string(f,foe,o.id); }
-  string(f, foe, id) { super.string(f,foe,id); if (id==='charge') f.leapAt=this.s.now+CHARGE.wait; }
+  may(o, f, foe, d) { return super.may(o,f,foe,d)&&(o.id!=='charge'||(d>=CHARGE.near?this.lane(f,foe):this.away2(f,foe)!==null)); }
+  // Too close for a charge he rides off first.
+  string(f, foe, id) { if (id!=='charge'||this.span()>=CHARGE.near) return super.string(f,foe,id); f.offA=this.away2(f,foe); f.offT=CHARGE.off.time; f.last=id; this.waits(f,this.kit.strings.find(o => o.id===id)); }
   begins(f, foe, k) { super.begins(f,foe,k); f.stopAt=-1; f.past=-1; f.offT=f.round=0; if (k==='ridedown') f.gait=0; }
   rests(f, extra) { super.rests(f,extra); this.calms(f); }
   // In a blow he keeps the player to the side of the horse's neck where the sword comes down.

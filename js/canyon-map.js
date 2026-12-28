@@ -1,27 +1,10 @@
-// Orc Canyon, the way to Big Chop: what stands where, and the shape of the land. No drawing here.
+// Orc Canyon, the way to Big Chop: the shape of the land. What stands where is in canyon-places.js. No drawing here.
 // Metres: x from the west edge, z across (minus is north), y up. The names are those of island-map.js, so that the rules can use either.
 import { SOLID } from './canyon-objects.js';
+import { BOSS, PLATFORM, GATES } from './canyon-places.js';
+export * from './canyon-places.js';
 export const K=1, at=(x,z) => [x,z];
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
-
-// ---------- what stands where ----------
-export const SPAWN={ at:[6,0] };
-export const FIRES=[{ at:[70,6], name:'Skinners’ fire' },{ at:[172,0], name:'War camp' }];
-export const CANNON={ at:[214,0], r:5 }, BOSS={ at:[266,0], r:21, up:22 };
-export const CHEST={ at:[124.6,-34.6], face:[118,-28], r:.55, size:[1.25,.78,.86] }, CHEST2={ at:[185.6,-22.4], face:[181,-17], r:.45, size:[.9,.6,.62] };
-export const PLATFORM={ x:[179,183], z:[-6,-2], up:2.5, ramp:-11.5 }; // the ramp goes up from z -11.5 to -6
-export const MOBS=[
-  { kind:'orcclub', at:[26,-7], patrol:[[26,-7],[26,7]] },
-  { kind:'orcaxe', at:[40.5,-15], face:[43.5,-15] }, { kind:'orcclub', at:[43.5,-15], face:[40.5,-15] },
-  { kind:'orcclub', at:[67,4.5], face:[70,6] }, { kind:'orcaxe', at:[67,7.5], face:[70,6] }, { kind:'orcclub', at:[78,6], face:[70,6] },
-  { kind:'troll', at:[100,-7], face:[90,0] },
-  { kind:'troll', at:[121,-33], face:[110.5,-20.5] }, { kind:'troll', at:[126,-30], face:[110.5,-20.5] },
-  { kind:'bullhorn', at:[125,4], patrol:[[125,4],[139,4]] },
-  { kind:'orcaxe', at:[169,0], face:[172,0] }, { kind:'orcclub', at:[173.5,2.6], face:[172,0] }, { kind:'orcaxe', at:[173.5,-2.6], face:[172,0] },
-  { kind:'troll', at:[181,-4], face:[172,0] },
-  { kind:'bullhorn', at:[200,-5], patrol:[[200,-5],[210,3]] },
-  { kind:'orcclub', at:[203,7], face:[206,7] }, { kind:'orcaxe', at:[206,7], face:[203,7] },
-  { kind:'chop', at:[266,0], face:[250,0] } ];
 
 // ---------- where one can walk ----------
 // Level places: x, z, radius, height. And ways between them: [x, z, height] at each bend, half their width, and what they are.
@@ -91,9 +74,7 @@ export function land(x, z) { survey(); const i0=Math.floor((x-X0)/S), j0=Math.fl
 export function ground(x, z) { if (Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<BOSS.r) return BOSS.up; const P=PLATFORM, y=land(x,z);
   return x>P.x[0]&&x<P.x[1]&&z<P.z[1]&&z>P.z[0]?17+P.up:x>P.x[0]+.6&&x<P.x[1]-.6&&z<=P.z[0]&&z>P.ramp?17+P.up*(z-P.ramp)/(P.z[0]-P.ramp):y; }
 
-// ---------- the shortcut ----------
-// Barred until someone pulls the lever at the top. size: of each gate, along the way, across it and up. dir: which way the ravine goes through the gate.
-export const GATES=[{ at:[80.3,13.4], dir:[.34,.94] },{ at:[162.2,13.6], dir:[.62,-.78] }], GATE=[.55,4.8,3.9], LEVER={ at:[168.2,10.6] };
+// ---------- the fences ----------
 // Palisades behind the camps, on an arc OFF metres outside a level place: [place, from, to (degrees), height]. None where a way passes. And the rope along the drop of the goat ledge, from post to post.
 const place=(x, z) => PADS.find(p => p[0]===x&&p[1]===z), CAMP=place(70,6), TOTEM=place(42,-15), YARD=place(132,4), WAR=place(172,0), YONDER=place(205,0);
 export const RIMS=[[CAMP,20,160,3.2],[CAMP,200,340,3.0],[TOTEM,180,360,2.8],[YARD,-150,-30,3.4],[WAR,-175,-60,3.6],[WAR,30,150,3.4],[YONDER,-160,-25,3.6],[YONDER,25,160,3.6]], RIM={ off:.75, thick:.72, clear:.45 };

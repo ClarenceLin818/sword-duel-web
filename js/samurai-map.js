@@ -1,30 +1,11 @@
-// The way to the Shogun: what stands where, and the shape of the land. No drawing here.
+// The way to the Shogun: the shape of the land. What stands where is in samurai-places.js. No drawing here.
 // Metres: x from the west edge, z across (minus is north), y up. The names are those of island-map.js and canyon-map.js, so that the rules can use any of them.
 // Here one can walk wherever the ground isn't too steep. What stops the player is rock, a drop, or something that stands there; there is no line of any other kind.
 import { SOLID } from './samurai-objects.js';
+import { RING, HUT, GATES, GATE, DOOR } from './samurai-places.js';
+export * from './samurai-places.js';
 export const K=1, at=(x, z) => [x,z];
 const D=Math.PI/180, clamp=(x, a, b) => Math.min(b,Math.max(a,x)), lerp=(a, b, k) => a+(b-a)*k, step=(a, b, x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
-
-// ---------- who and what stands where ----------
-export const SPAWN={ at:[6,0] };
-export const FIRES=[{ at:[52,3], name:'Village' },{ at:[206,0], name:'Castle court' }];
-export const BOSS={ at:[289,0], r:14, up:23 };
-export const RING={ at:[150,0], r:5.2, up:.32 }; // the sumo ring
-export const HUT={ at:[111,-104], half:[6.6,4.6], floor:26.25, wall:.4, door:1.5, high:3.3 }; // the witch's hut; its door looks south
-export const CHEST={ holds:'spin', at:[111,-107], face:[111,-100], r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[196.5,22], face:[204,21], r:.45, size:[.9,.6,.62] };
-export const MOBS=[
-  { kind:'peasant', at:[31,-3.5], patrol:[[31,-3.5],[31,6.5]] },
-  { kind:'peasant', at:[25,14.2], face:[25,18] }, { kind:'peasant', at:[29.5,13], face:[33,13] },
-  { kind:'peasant', at:[50,1], face:[52,3] }, { kind:'peasant', at:[50.4,5], face:[52,3] }, { kind:'peasant', at:[54.6,3.6], face:[52,3] },
-  { kind:'samurai', at:[84,0], face:[74,0] },
-  { kind:'samurai', at:[113.5,-1.3], face:[116.5,-1.3] }, { kind:'samurai', at:[116.5,-1.3], face:[113.5,-1.3] },
-  { kind:'archer', at:[131.5,-7], face:[121,-1] },
-  { kind:'sumo', at:[150,0], face:[140,0] },
-  { kind:'witch', at:[111,-92], face:[108,-80] },
-  { kind:'hatamoto', at:[175.5,13], face:[169,5] },
-  { kind:'samurai', at:[204,-2.6], face:[206,0] }, { kind:'samurai', at:[204,2.6], face:[206,0] }, { kind:'hatamoto', at:[209.4,0], face:[206,0] }, { kind:'archer', at:[218,-11], face:[207,-1] },
-  { kind:'sumo', at:[247,-7], patrol:[[247,-7],[247,7]] }, { kind:'samurai', at:[257,9], face:[260,9] }, { kind:'samurai', at:[260,9], face:[257,9] }, { kind:'archer', at:[261.6,-10.6], face:[251,-2] },
-  { kind:'shogun', at:[293,0], face:[280,0] } ];
 
 // ---------- floors ----------
 // PADS: round level places, [x, z, radius, height]. WAYS: [x, z, height] at each bend, w: half their width. PLOTS: level squares for houses and rice fields, [x, z, half along x, half along z, height, kind]. HILLS: only shape the land between them.
@@ -127,9 +108,6 @@ export const slabAt=(x, z) => { let best=null; for (const [a,b,u,v,,p,q] of SLAB
 export function ground(x, z) { const y=land(x,z), s=slabAt(x,z); return s!==null&&s>y-.3?s:y; }
 
 // ---------- gates ----------
-// GATE: the way behind the witch's hut, shut while she lives. DOOR: the great gate of the Shogun, pushed open by hand.
-export const GATES=[{ at:[128.5,-89.5], dir:[.93,.37], half:3.2 }], GATE=[.4,6.4,3];
-export const DOOR={ x:270.9, half:3, long:2.96, high:5.8, thick:.42, strain:1.4, push:4.6, swing:3, slip:.65, wide:1.5 };
 export const doorAt=t => { const { strain:a, push:b, swing:c, slip, wide }=DOOR; if (t<=0) return 0; if (t<a) return .004*Math.max(0,Math.sin(t*9))*step(.5,1.2,t); if (t<a+b) { const u=(t-a)/b, s=u-Math.sin(u*Math.PI*8)/(Math.PI*8)*.75; return slip*s**1.4; } const v=slip*1.4*.25/b*2, w=clamp((t-a-b)/c,0,1); return slip*(2*w**3-3*w*w+1)+wide*(3*w*w-2*w**3)+v*c*(w**3-2*w*w+w); };
 // Where a hand rests on its leaf, metres before the doors' line and from the middle.
 export const handAt=k => { const { half, long, thick }=DOOR, h=Math.max(.27,half-long*Math.cos(k)+.12), s=(half-h)/Math.cos(k); return [s*Math.sin(k)-thick/2/Math.cos(k),h]; };

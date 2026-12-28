@@ -1,10 +1,11 @@
 // The Depraved Scout, an opponent for practice: the Scout gone wild. Asked for by Clarence: tattered, much faster and wilder, he falls over at the end of his combo, and he
 // never blocks or parries. His health and posture are the Scout's. Once he starts swinging he can't stop until all five blows are done, and then he lies on the floor.
+import { NUMBERS } from './numbers.js';
 import { Sim, ARMS, IMPACT } from './sim.js';
 import { SCOUT, ScoutSim, armWith } from './scout.js';
 import { FALL } from './depraved-moves.js';
-export const DEPRAVED={ ...SCOUT, id:'depraved', aside:false, arm:'splinter', look:9,
-  damage:[6,6,6,6,12], cost:[6,6,6,6,10], reach:[1.62,1.62,1.62,1.62,1.72], clears:[[.24,.46],[.24,.46],[.24,.46],[.24,.46],[.28,.44]],
+export const DEPRAVED={ ...SCOUT, ...NUMBERS.depraved, id:'depraved', aside:false, arm:'splinter', look:9,
+  reach:[1.62,1.62,1.62,1.62,1.72], clears:[[.24,.46],[.24,.46],[.24,.46],[.24,.46],[.28,.44]],
   weight:{ hit:.05, block:.02, push:[.12,.30] } };
 export const LAST='slash'+DEPRAVED.damage.length;
 armWith(DEPRAVED); ARMS[DEPRAVED.arm].M[LAST].falls=true; IMPACT.dust.scale[DEPRAVED.arm]=1.2;

@@ -1,0 +1,20 @@
+// What every boss and every big mob must have, so that a new one can't be missing something the others got. Boxes that a machine can't tick, such as the music Clarence has to hear first, are in docs/NEW_BOSS.md.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
+import { NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
+loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8')));
+const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];
+
+test('kits: every kit is whole: moves for all strings, numbers in his state for everything a string waits on', () => { for (const { kit:k, Sim, name } of kits) {
+  assert.equal(KITS[k.arms],k,name); const f=new Sim({ seed:1 }).s.f[1]; for (const o of k.strings) { for (const m of o.moves) assert.ok(k.M[m],`${name}: ${o.id} needs ${m}`); if (o.wait) assert.ok(Number.isFinite(f[o.wait]),`${name}: ${o.id} waits on ${o.wait}`); for (const h in o.holds) assert.ok(Number.isFinite(f[h]),`${name}: ${h}`); }
+  for (const m of k.unparryable) assert.ok(k.M[m]&&UNPARRYABLE.includes(m),`${name}: ${m} flashes red`); for (const n of k.numbers) assert.ok(Number.isFinite(f[n]),`${name}: ${n} is in his state`); for (const n in f) if (Array.isArray(f[n])) assert.ok(k.check?.(f),`${name}: ${n} is a list, which needs a check`); } });
+test('numbers: plain numbers for every enemy, and what he does in a fight is what they say', () => {
+  for (const [id,{ blows:all={}, ...n }] of Object.entries(NUMBERS)) { assert.ok(n.souls>0&&n.parried>0,id); (function plain(x) { if (typeof x==='object') Object.values(x).forEach(plain); else assert.ok(Number.isFinite(x),id); })({ all, ...n }); }
+  for (const { kit:k } of kits) { const id={ boss:'toast', paladin:'bright', orc:'chop' }[k.id]||k.id, N=NUMBERS[id]; assert.ok(N?.blows,id); for (const [m,[damage]] of Object.entries(N.blows)) if (k.M[m]) assert.equal(k.M[m].damage,damage,`${id}: ${m}`); } });
+test('kits: every boss has the shockwave, a second phase, drills, sizes for four, and tips', () => { for (const b of BOSSES) { const k=b.kit, S=k.spec;
+  assert.ok(S.hot>0&&S.shock.reach>0&&k.clips.ignite.burst>0,b.name); assert.equal(S.pair.size.length,4); assert.ok(drills(k).length>=k.strings.length/2,b.name); assert.ok(b.tips.length>=3&&/shockwave/.test(b.tips.at(-1)),b.name); if (k.music) assert.ok(PIECES[k.music],b.name);
+  const sim=new b.Sim({ seed:2, endless:true }); sim.begin([0]); sim.s.f[1].health=S.hot*sim.s.f[1].most-1; let out=false; for (let i=0;i<60*20&&!out;i++) { sim.tick(pack({})); out=shocks(sim.s.f[1])>=0; } assert.ok(out,`${b.name} sends out the shockwave`); } });
+test('kits: in God mode one hit beats every boss, and he takes no health', () => { for (const b of BOSSES) { const sim=new b.Sim({ seed:3, god:true }); sim.begin([0]); for (let i=0;i<60*8;i++) sim.tick(pack({})); assert.equal(sim.s.f[0].health,RULES.health,b.name); sim.resolve(0,'slash1'); assert.equal(sim.s.f[1].health,0,b.name); } });
+test('kits: every big mob is made of the blocks, plays in rounds, and wakes with what his kit says', () => { for (const m of BIG) { const sim=new m.Sim({}), k=m.kit; assert.ok(sim instanceof MobSim&&sim instanceof BossSim,m.name); assert.equal(sim.goal,RULES.wins); assert.ok(!sim.fixed);
+  for (const w in k.wakes) assert.ok(Number.isFinite(sim.s.f[1][w]),`${m.name}: ${w}`); const f=wakes(k,{ ...sim.s.f[1] },100); for (const w in k.wakes) assert.equal(f[w],100+k.wakes[w]);
+  if (k.grabs) for (const x of [k.grabs.by,k.grabs.hold]) assert.ok(k.M[x]); if (k.charge) { assert.ok(k.M[k.charge.by].run>0&&k.M[k.charge.stop]); assert.ok(charging({ w:k.arms, state:'attack', move:k.charge.by, t:9 })); } if (k.shot) assert.ok(k.M[k.shot.move]&&k.M[k.shot.back]&&k.shot.flight.speed>0); assert.ok(ARMS[k.arms]); } });

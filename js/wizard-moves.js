@@ -1,5 +1,7 @@
 // The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
+import { blows } from './numbers.js';
+const HURT=blows('wizard'); // damage and posture of every attack
 export const SCALE = 1;
 export const BODY = { hip:.86, spine:.97, shoulder:[.185,1.27,0], neck:1.32, headZ:.02, upper:.30, fore:.32, thigh:.42, shin:.40, hipX:.095, ankle:.07, tip:1.00, butt:.80, mallow:.87, thick:.09 };
 // upper, fore: arm lengths, the second up to the fist. tip, butt: how far the staff stands out before and behind the place where his right fist holds it. mallow: where on it the crystal is, which the fire comes out of. thick: how close the head of the staff has to come to hit.
@@ -73,20 +75,20 @@ export const mixPose = (a, b, k) => { const o={}; for (const c in b) o[c]=Array.
 // hits, go, aim, chain, front, near, tall: as in boss-moves.js.
 // He lifts the staff over his shoulder, the crystal flares up, and he whips it forward: the fire leaves it at out. gather: when it begins to flare up.
 export const THROWN={ out:.94, gather:.14 };
-const bolt = { name:'Fire bolt', side:'parryL', calls:true, total:1.72, aim:0, chain:1.40, damage:12, posture:12, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.76,0],[.95,.22]], tracks:{
+const bolt = { name:'Fire bolt', side:'parryL', calls:true, total:1.72, aim:0, chain:1.40, ...HURT.bolt, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.76,0],[.95,.22]], tracks:{
   hand:[[.18,.27,.10,.10],[.42,.31,.28,-.05],[.62,.32,.32,-.10],[.78,.32,.35,-.11],[.86,.27,.36,.12],[.94,.17,.25,.42],[1.04,.14,.17,.47],[1.18,.15,.14,.42],[1.44,.17,.03,.28]],
   staff:[[.18,4,66,20],[.42,14,86,50],[.62,16,98,70],[.78,16,104,80],[.86,8,70,86],[.94,0,23,90],[1.04,-2,8,90],[1.18,-3,9,80],[1.44,-13,42,20]], hold:[[.14,.05,.30,.6],[.26,.06,.30,0],[1.14,.0,.30,0],[1.42,0,.30,1]],
   off:[[.18,-.18,.14,.36],[.40,-.10,.30,.42],[.60,-.02,.40,.36],[.78,-.06,.42,.34],[.88,-.26,.24,.28],[.96,-.40,.10,.02],[1.08,-.42,.06,-.06],[1.30,-.32,.02,.14]],
   body:[[.20,2,-32,2],[.44,-6,-46,5],[.62,-10,-52,6],[.78,-11,-54,6],[.87,8,-14,1],[.95,24,22,-3],[1.06,28,30,-3],[1.20,24,22,-2],[1.46,11,-14,0]], hips:[[.30,.02,-.02,-.05],[.62,.03,0,-.10],[.78,.03,-.02,-.11],[.94,0,-.12,.08],[1.08,0,-.15,.11],[1.24,0,-.12,.08],[1.5,0,-.05,0]], head:[[.44,-6,-4,.1],[.76,-2,-6,.3],[.92,-20,0,.9],[1.10,-20,0,.3],[1.40,-8,0,0]],
   left:[[.74,.93,-.13,.30,.09],[1.36,1.56,-.12,.17]], right:[[1.48,1.66,.13,-.16,.05]] } };
 // Up close he takes the staff in both hands and swings its head round from his right to his left.
-const crook = { name:'Staff swing', side:'parryL', total:1.42, aim:.36, damage:12, posture:12, hits:[{ at:.54, end:.66, by:'staff', front:1.35 }], go:[[.28,0],[.58,.55]], tracks:{
+const crook = { name:'Staff swing', side:'parryL', total:1.42, aim:.36, ...HURT.crook, hits:[{ at:.54, end:.66, by:'staff', front:1.35 }], go:[[.28,0],[.58,.55]], tracks:{
   hand:[[.16,.26,.14,.10],[.34,.32,.26,-.10],[.44,.31,.25,-.08],[.52,.27,.17,.20],[.59,.13,.11,.40],[.66,-.03,.09,.42],[.80,-.12,.10,.34],[.98,-.02,.02,.30],[1.18,.12,-.02,.27]],
   staff:[[.16,50,58,0],[.34,118,46,0],[.44,112,34,0],[.52,68,12,0],[.59,8,0,0],[.66,-46,0,0],[.80,-88,10,0],[.98,-72,30,0],[1.18,-30,46,0]], hold:[[.20,-.10,.30,1],[.40,-.24,.28,1],[.90,-.22,.28,1],[1.18,0,.30,1]],
   body:[[.16,5,-38,2],[.34,3,-58,5],[.44,6,-50,4],[.53,15,-14,0],[.60,20,14,-2],[.67,20,34,-4],[.80,16,46,-5],[.98,13,30,-3],[1.20,8,-6,0]], hips:[[.34,.03,-.03,-.08],[.44,.02,-.06,-.05],[.56,0,-.12,.06],[.70,-.02,-.13,.07],[.98,0,-.08,.03],[1.24,0,-.04,0]], head:[[.34,-8,-4,.2],[.54,-12,0,.8],[.80,-10,5,.2]],
   left:[[.28,.54,-.13,.28,.09],[1.02,1.24,-.12,.17]], right:[[.60,.82,.15,-.06,.05],[1.14,1.34,.13,-.16]] } };
 // He hops back out of reach, to shoot from there. It hurts nobody.
-const retreat = { name:'Hop back', side:'parryL', calls:true, total:.80, aim:.44, chain:.46, damage:0, posture:0, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.42,-2.1]], tracks:{
+const retreat = { name:'Hop back', side:'parryL', calls:true, total:.80, aim:.44, chain:.46, ...HURT.retreat, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.42,-2.1]], tracks:{
   hand:[[.12,.18,-.04,.22],[.28,.24,.14,.18],[.46,.22,.04,.20]], staff:[[.12,-10,46,0],[.28,2,66,0],[.46,-8,52,0]], body:[[.12,20,-22,0],[.27,-4,-26,2],[.44,18,-26,1],[.62,8,-22,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.44,0,-.18,-.04],[.62,0,-.05,-.02]], head:[[.12,-16,0,.2],[.28,2,0,.6],[.46,-12,0,.2]],
   left:[[.08,.37,-.13,.19,.18]], right:[[.12,.42,.14,-.19,.17]] } };
 

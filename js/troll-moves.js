@@ -1,5 +1,7 @@
 // The Troll: a tall, stooping spearman, a quarter taller than a player. His size, moves and skeleton. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+import { blows } from './numbers.js';
+const HURT=blows('troll'); // damage and posture of every attack
 export const SCALE = 1.25;
 export const BODY = { hip:.90, spine:1.01, shoulder:[.255,1.46,0], neck:1.49, headZ:.07, upper:.39, fore:.41, thigh:.46, shin:.42, hipX:.12, ankle:.07, tip:1.30, butt:.62, mallow:1.12, thick:.09, quiver:[.05,.22,-.17] };
 // upper, fore: arm lengths, the second up to the fist. tip, butt: how far the spear stands out before and behind the place where his right fist holds it. thick: how close the point has to come to hit. quiver: where the spears on his back are, on his chest.
@@ -68,19 +70,19 @@ export const mixPose = (a, b, k) => { const o={}; for (const c in b) o[c]=Array.
 
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in boss-moves.js.
-const stab = { name:'Long stab', side:'parryL', total:1.45, aim:.46, chain:.80, damage:12, posture:15, hits:[{ at:.56, end:.66, by:'spear', front:1.5 }], go:[[.30,0],[.60,.95]], tracks:{
+const stab = { name:'Long stab', side:'parryL', total:1.45, aim:.46, chain:.80, ...HURT.stab, hits:[{ at:.56, end:.66, by:'spear', front:1.5 }], go:[[.30,0],[.60,.95]], tracks:{
   hand:[[.18,.31,.08,-.06],[.36,.34,.13,-.27],[.44,.33,.14,-.29],[.52,.22,.17,.18],[.58,.16,.21,.56],[.66,.14,.21,.60],[.82,.12,.17,.48],[1.10,.26,.06,.12]],
   spear:[[.20,-10,7,0],[.36,-7,3,30],[.46,-6,2,50],[.56,-3,0,90],[.68,2,-1,96],[.86,-6,3,80],[1.12,-14,11,20]], hold:[[.36,0,.52,1],[.48,0,.46,1],[.58,0,.17,1],[.70,0,.15,1],[.92,0,.30,1],[1.15,0,.46,1]],
   body:[[.20,24,-32,2],[.40,16,-50,4],[.48,20,-40,3],[.58,33,24,-2],[.68,36,36,-3],[.86,33,28,-2],[1.14,27,-12,0]], hips:[[.36,.02,-.13,-.11],[.52,0,-.17,.05],[.64,-.01,-.20,.12],[.86,0,-.17,.08],[1.16,0,-.12,0]], head:[[.36,-12,-6,.2],[.56,-20,0,.8],[.80,-18,0,.3]],
   left:[[.30,.54,-.15,.36,.11],[1.02,1.24,-.14,.19]], right:[[.10,.28,.19,-.24,.05],[1.20,1.40,.17,-.17]] } };
 // The point swings on past his left side and comes back level, from left to right.
-const sweep = { name:'Wide sweep', side:'parryR', total:1.50, aim:.38, chain:.90, damage:12, posture:15, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.60]], tracks:{
+const sweep = { name:'Wide sweep', side:'parryR', total:1.50, aim:.38, chain:.90, ...HURT.sweep, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.60]], tracks:{
   hand:[[.16,.10,.20,.34],[.34,.02,.22,.32],[.44,.04,.21,.36],[.56,.14,.18,.44],[.68,.26,.14,.42],[.80,.33,.12,.30],[.96,.35,.10,.18],[1.20,.29,.05,.12]],
   spear:[[.14,-48,14,40],[.28,-108,22,8],[.38,-128,20,0],[.46,-114,10,-4],[.56,-62,1,0],[.64,-4,-3,0],[.72,46,0,0],[.84,86,8,4],[.96,92,12,6],[1.20,30,20,2]], hold:[[.20,0,.36,1],[.56,0,.40,1],[.90,0,.40,1],[1.20,0,.46,1]],
   body:[[.16,26,46,-4],[.32,18,58,-6],[.44,20,46,-4],[.56,28,12,0],[.68,32,-26,4],[.80,30,-46,5],[.98,27,-50,5],[1.24,26,-28,1]], hips:[[.32,-.04,-.13,-.02],[.56,0,-.19,.06],[.76,.03,-.18,.06],[1.24,0,-.12,0]], head:[[.32,-12,6,.2],[.56,-16,0,.7],[.86,-14,-6,.2]],
   left:[[.04,.24,-.20,.14],[1.20,1.42,-.14,.19]], right:[[.28,.52,.22,.10,.10],[.98,1.18,.17,-.17]] } };
 // He springs up with the spear over his head and drives it down into the ground.
-const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, total:2.00, aim:.56, damage:18, posture:18, hits:[{ at:.78, end:.88, by:'spear', front:2.1, tall:2.0 }], go:[[.40,0],[.78,1.50]], tracks:{
+const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, total:2.00, aim:.56, ...HURT.plunge, hits:[{ at:.78, end:.88, by:'spear', front:2.1, tall:2.0 }], go:[[.40,0],[.78,1.50]], tracks:{
   hand:[[.16,.30,.14,.02],[.34,.30,.52,-.02],[.50,.26,.76,-.06],[.62,.25,.80,-.08],[.70,.22,.74,.10],[.78,.18,.52,.40],[.86,.14,.32,.52],[1.02,.14,.29,.50],[1.24,.16,.31,.44],[1.40,.22,.16,.30],[1.70,.27,.04,.12]],
   spear:[[.16,14,30,20],[.36,2,22,50],[.52,-4,2,80],[.62,-5,-10,90],[.70,-6,-22,90],[.78,-6,-36,90],[.86,-5,-46,90],[1.02,-5,-47,90],[1.24,-6,-45,90],[1.40,-10,-18,70],[1.70,-14,10,10]], hold:[[.30,0,.38,1],[.60,0,.34,1],[.86,0,.36,1],[1.24,0,.36,1],[1.60,0,.46,1]],
   body:[[.18,34,-26,0],[.36,22,-24,2],[.52,2,-22,2],[.64,-4,-18,1],[.74,18,-4,0],[.86,48,10,-1],[1.02,46,10,-1],[1.24,47,9,-1],[1.42,30,-6,0],[1.70,27,-18,0]], hips:[[.22,0,-.24,-.04],[.36,0,-.22,0],[.50,0,.03,.02],[.62,0,.09,.02],[.72,0,-.01,.03],[.84,0,-.27,.05],[1.02,0,-.24,.04],[1.24,0,-.25,.04],[1.50,0,-.14,0]], head:[[.40,-18,0,.3],[.62,-20,0,1],[.84,-30,0,.9],[1.10,-28,0,.2],[1.30,-24,5,.1]],
@@ -88,7 +90,7 @@ const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, to
 // He draws the spear back over his shoulder, aims with his free hand and throws; then he reaches behind him for the next one. There always is a next one.
 // out: when it leaves his hand. next: when he has the new one in his hand.
 export const THROWN={ out:.80, next:1.26 };
-const javelin = { name:'Thrown spear', side:'parryL', total:1.95, aim:0, damage:12, posture:12, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.46,0],[.80,.40]], tracks:{
+const javelin = { name:'Thrown spear', side:'parryL', total:1.95, aim:0, ...HURT.javelin, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.46,0],[.80,.40]], tracks:{
   hand:[[.18,.36,.24,.02],[.34,.40,.50,-.14],[.52,.38,.58,-.28],[.64,.37,.60,-.30],[.72,.33,.66,-.02],[.80,.22,.62,.46],[.90,.04,.30,.60],[1.00,.02,.10,.42],[1.14,.32,.52,.10],[1.26,.20,.60,-.17],[1.38,.30,.76,-.02],[1.52,.36,.50,.16],[1.72,.29,.08,.12]],
   spear:[[.18,-4,22,10],[.36,-2,14,60],[.52,-1,9,90],[.66,-1,7,90],[.80,-1,3,90],[1.00,-2,-4,90],[1.10,10,108,90],[1.26,10,112,90],[1.38,8,96,80],[1.54,-2,50,50],[1.74,-14,16,10]], hold:[[.16,.12,.40,1],[.30,.26,.36,0],[.60,.30,.36,0],[.90,.30,.36,0],[1.05,.50,.40,0],[1.26,.50,.40,0],[1.40,.44,.40,0],[1.62,.08,.46,.7],[1.72,0,.46,1]],
   off:[[.16,-.10,.18,.42],[.36,-.16,.44,.60],[.54,-.10,.50,.64],[.66,-.12,.48,.62],[.78,-.36,.20,.24],[.92,-.42,.12,-.08],[1.20,-.38,.14,.18],[1.50,-.20,.20,.44]],
@@ -96,7 +98,7 @@ const javelin = { name:'Thrown spear', side:'parryL', total:1.95, aim:0, damage:
   left:[[.48,.72,-.16,.36,.14],[1.30,1.52,-.14,.19]], right:[[.10,.32,.22,-.30],[.84,1.08,.19,-.10],[1.56,1.76,.17,-.17]] } };
 
 // He springs back out of reach, to throw from there. It hurts nobody.
-const skip = { name:'Spring back', side:'parryL', calls:true, total:.85, aim:.44, chain:.46, damage:0, posture:0, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.42,-2.2]], tracks:{
+const skip = { name:'Spring back', side:'parryL', calls:true, total:.85, aim:.44, chain:.46, ...HURT.skip, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.42,-2.2]], tracks:{
   hand:[[.12,.28,.04,.06],[.28,.34,.22,.02],[.46,.36,.26,.02]], spear:[[.12,-12,16,0],[.46,-5,20,10]], body:[[.12,34,-22,0],[.26,16,-26,0],[.44,32,-32,2],[.60,26,-24,0]], hips:[[.10,0,-.24,.05],[.26,0,.02,-.02],[.44,0,-.24,-.04],[.60,0,-.13,-.02]], head:[[.12,-22,0,.2],[.30,-8,0,.6],[.46,-20,0,.2]],
   left:[[.08,.38,-.15,.22,.22]], right:[[.12,.43,.18,-.22,.20]] } };
 

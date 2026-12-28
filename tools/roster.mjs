@@ -7,21 +7,22 @@ const { loadWeapons, ARMS, RULES, WEAPON_IDS, ATTACKS }=await import(here('js/si
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js'));
 const n=v => v==null?'':typeof v==='number'?String(Math.round(v*100)/100):String(v);
 const moves=M => Object.entries(M).filter(([,m]) => (m.damage??0)>0||m.hits?.some(h => h.damage>0)).map(([k,m]) => `${k} ${n(m.damage||Math.max(...m.hits.map(h => h.damage||0)))}`).join(', ');
+const KEYS={ boss:'toast', paladin:'bright', orc:'chop' }, where=(id, m) => `${KEYS[id]||id} in js/numbers.js; rules in ${fileOf(m)||'js/boss.js'}`; // a boss's name in numbers.js, where it differs from his kit's
 const classOf=S => S.name==='Armed'?Object.getPrototypeOf(S).name:S.name; // a boss's class is wrapped by boss-gun.js
-const fileOf=m => { const hit=fs.readdirSync(here('js/')).find(f => read('js/'+f).includes(`class ${classOf(m.Sim)} `)); return hit?'js/'+hit:''; };
+const fileOf=m => { const hit=fs.readdirSync(here('js/')).find(f => read('js/'+f).includes(`export class ${classOf(m.Sim)} `)); return hit?'js/'+hit:''; };
 export function roster() {
   const out=['# Roster: every number that decides a fight','',
-    'Made by `node tools/roster.mjs` from the game\'s code. Do not edit by hand: change the number in the file named in the last column, then run the tool again.','',
+    'Made by `node tools/roster.mjs` from the game\'s code. Do not edit by hand: change the number where the last column says, then run the tool again.','',
     `A player has ${RULES.health} health and ${RULES.posture} posture. A blocked hit costs ${RULES.blockCost}x the posture below, a clean hit ${RULES.hitCost}x. Parry window ${RULES.parryWindow} s.`,'',
     '## Weapons','','| Weapon | Damage of slash 1, 2, 3, thrust | Posture cost | Time to hit (s) | Where |','| --- | --- | --- | --- | --- |'];
   for (const id of WEAPON_IDS) { const a=ARMS[id], row=k => ATTACKS.map(m => n(a.M[m]?.[k])).join(' / '); out.push(`| ${id} | ${row('damage')} | ${row('posture')} | ${row('hit')} | data/weapon-stats.json |`); }
   out.push('','## Mobs','','| Mob | Health | Posture | Attacks and damage | Where |','| --- | --- | --- | --- | --- |');
   for (const m of MOBS.slice(1)) { const sim=new m.Sim({ practice:true, mob:m.id }), f=sim.s.f[1], spec=sim.spec||{};
     const hits=m.kit?moves(m.kit.M):(spec.damage||[]).map((d,i) => `blow ${i+1} ${n(d)}`).join(', ');
-    out.push(`| ${m.name} | ${n(f.most??f.health)} | ${n(f.brim??spec.posture)} | ${hits} | ${fileOf(m)} |`); }
+    out.push(`| ${m.name} | ${n(f.most??f.health)} | ${n(f.brim??spec.posture)} | ${hits} | ${where(m.id,m)} |`); }
   out.push('','## Bosses','','Health and posture against 1 / 2 / 3 / 4 players.','','| Boss | Health | Posture | Second phase from | Attacks and damage | Where |','| --- | --- | --- | --- | --- | --- |');
   for (const b of BOSSES) { const per=[1,2,3,4].map(p => new b.Sim({ players:p }).s.f[1]);
-    out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${n(b.kit.spec.hot*100)}% health | ${moves(b.kit.M)} | ${fileOf(b)||'js/boss.js'} |`); }
+    out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${n(b.kit.spec.hot*100)}% health | ${moves(b.kit.M)} | ${where(b.kit.id,b)} |`); }
   return out.join('\n')+'\n';
 }
 if (process.argv[1]&&import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) { fs.mkdirSync(here('docs/'),{ recursive:true }); fs.writeFileSync(here('docs/ROSTER.md'),roster()); console.log('docs/ROSTER.md written'); }

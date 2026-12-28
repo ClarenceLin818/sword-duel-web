@@ -2,6 +2,8 @@
 // From half her health on an old one, bent double, who runs on hands and feet and slashes with her long nails. Her size, moves, skeleton and the shape of her kimono.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+import { blows } from './numbers.js';
+const HURT=blows('witch'); // damage and posture of every attack
 export const SCALE = 1.5;
 export const BODY = { hip:.86, spine:.97, shoulder:[.160,1.27,0], neck:1.32, upper:.33, fore:.35, thigh:.42, shin:.40, hipX:.085, ankle:.07, hand:.13, nails:.27, knife:.25, mallow:.10, thick:.08 };
 // upper, fore: arm lengths, the second up to the palm. hand: from there to the fingertips; nails, knife: how much further the old one's nails and the young one's knife reach.
@@ -88,40 +90,40 @@ export function carried(t, from, H=FEED) { const k=ease((t-H.up[0])/(H.up[1]-H.u
 // A fan of three small knives out of her sleeve, while she glides backwards.
 export const THROWS={ knives:{ out:.50, hand:'r' }, knives2:{ out:.36, hand:'l' }, potion:{ out:.86, hand:'r' } };
 const thrown=k => [{ at:THROWS[k].out, end:THROWS[k].out+.02, by:'none' }];
-const knives = { name:'Sleeve knives', side:'parryL', calls:true, slides:true, total:1.12, aim:.46, chain:.72, damage:8, posture:12, hits:thrown('knives'), go:[[.34,0],[.86,-2.0]], tracks:{
+const knives = { name:'Sleeve knives', side:'parryL', calls:true, slides:true, total:1.12, aim:.46, chain:.72, ...HURT.knives, hits:thrown('knives'), go:[[.34,0],[.86,-2.0]], tracks:{
   r:[[.16,-30,-40,.34,40,.4],[.32,-52,4,.46,30,.8],[.42,-46,8,.50,10,.8],[.50,6,6,.66,-14,.6],[.58,44,2,.67,-22,.5],[.76,56,-14,.60,-6,.3],[.94,10,-40,.48,10,.2]],
   l:[[.18,-30,-40,.40,30,.2],[.40,20,-44,.50,10,.2],[.56,54,-40,.62,-12,.2],[.80,34,-46,.56,0,.2]],
   body:[[.18,3,-20,2],[.38,2,-34,4],[.52,6,14,-2],[.62,-3,26,-4],[.84,-5,10,-2]], hips:[[.36,0,-.05,.02],[.60,0,-.06,-.03],[.86,0,-.04,-.02]], head:[[.30,2,-4,0],[.54,2,5,0],[.80,5,2,0]],
   left:[[.34,.60,-.07,-.16,.02]], right:[[.40,.72,.07,.12,.02],[.90,1.06,.065,.03,.02]] } };
-const knives2 = { name:'Other sleeve', side:'parryR', calls:true, slides:true, total:1.16, aim:.30, damage:8, posture:12, hits:thrown('knives2'), go:[[.24,0],[.76,-2.0]], tracks:{
+const knives2 = { name:'Other sleeve', side:'parryR', calls:true, slides:true, total:1.16, aim:.30, ...HURT.knives2, hits:thrown('knives2'), go:[[.24,0],[.76,-2.0]], tracks:{
   l:[[.12,-46,-8,.44,30,.7],[.26,-52,8,.48,10,.8],[.36,6,6,.66,-14,.6],[.44,44,2,.67,-22,.5],[.64,56,-14,.60,-6,.3],[.92,10,-40,.48,10,.2]],
   r:[[.18,60,-34,.60,-6,.2],[.44,60,-42,.62,-12,.2],[.70,34,-46,.56,0,.2]],
   body:[[.22,3,34,-4],[.38,6,-14,2],[.48,-3,-26,4],[.72,-5,-10,2]], hips:[[.24,0,-.05,.02],[.48,0,-.06,-.03],[.76,0,-.04,-.02]], head:[[.18,2,4,0],[.40,2,-5,0],[.70,5,-2,0]],
   right:[[.24,.50,.07,.12,.02],[.86,1.04,.065,.03,.02]], left:[[.30,.62,-.07,-.10,.02],[.90,1.10,-.065,-.03,.02]] } };
 // She lifts the flask high above her head and lobs it.
-const potion = { name:'Mountain brew', side:'parryL', calls:true, slides:true, total:1.75, aim:.82, damage:6, posture:10, hits:thrown('potion'), go:[[.70,0],[1.10,-1.3]], tracks:{
+const potion = { name:'Mountain brew', side:'parryL', calls:true, slides:true, total:1.75, aim:.82, ...HURT.potion, hits:thrown('potion'), go:[[.70,0],[1.10,-1.3]], tracks:{
   r:[[.18,-34,-38,.34,40,.3],[.40,20,52,.60,10,.7],[.58,14,98,.64,-8,.8],[.72,12,118,.62,-20,.8],[.80,10,86,.66,-14,.7],[.87,8,34,.67,6,.5],[.98,2,-16,.66,20,.3],[1.24,-6,-38,.56,14,.2]],
   l:[[.20,-20,-40,.40,20,.2],[.46,24,10,.62,-6,.3],[.74,20,14,.65,-10,.3],[.90,44,-40,.60,-8,.2],[1.20,10,-46,.50,8,.2]],
   body:[[.20,4,-10,0],[.50,-6,-20,3],[.74,-11,-26,4],[.88,14,12,-2],[1.00,17,18,-3],[1.30,6,6,0]], hips:[[.50,0,.0,-.03],[.74,0,.01,-.05],[.92,0,-.08,.04],[1.20,0,-.05,.0]], head:[[.30,-4,0,0],[.60,-8,6,0],[.94,-2,-4,.1],[1.24,5,8,0]],
   left:[[.62,.82,-.08,.20,.04],[1.20,1.44,-.065,-.03]], right:[[1.36,1.58,.065,.03]] } };
 // Someone is too close: one flat cut with a knife, and away.
-const cut = { name:'Farewell cut', side:'parryL', slides:true, total:1.20, aim:.36, damage:9, posture:14, hits:[{ at:.42, end:.56, by:'r' }], go:[[.24,0],[.44,.55],[.62,.55],[1.02,-2.0]], tracks:{
+const cut = { name:'Farewell cut', side:'parryL', slides:true, total:1.20, aim:.36, ...HURT.cut, hits:[{ at:.42, end:.56, by:'r' }], go:[[.24,0],[.44,.55],[.62,.55],[1.02,-2.0]], tracks:{
   r:[[.14,30,-20,.46,10,.4],[.26,88,8,.58,-10,.6],[.36,86,8,.60,-14,.6],[.44,44,0,.67,-6,.4],[.50,4,-4,.67,0,.3],[.58,-44,-6,.60,16,.4],[.74,-50,-14,.50,22,.4],[.96,-22,-40,.46,18,.2]],
   l:[[.20,-24,-30,.40,20,.3],[.46,50,-34,.58,-8,.3],[.70,58,-34,.60,-10,.2],[.98,10,-44,.48,8,.2]],
   body:[[.24,2,38,-3],[.36,4,36,-3],[.48,12,0,2],[.60,11,-30,5],[.78,-4,-20,2],[1.00,-3,-4,0]], hips:[[.28,0,-.06,-.02],[.48,0,-.10,.04],[.72,0,-.06,-.03],[1.00,0,-.03,0]], head:[[.30,0,5,0],[.52,-4,-4,0],[.84,5,-3,0]],
   left:[[.22,.42,-.08,.20,.03],[.62,.86,-.07,-.10,.02],[1.02,1.16,-.065,-.03,.02]], right:[[.60,.80,.08,.14,.02],[1.00,1.14,.065,.03,.02]] } };
 // Can't be blocked or parried: her arms open as if to embrace someone, then she is there.
-const bite = { name:'Cold embrace', side:'parryL', heavy:true, slides:true, total:2.15, aim:.78, leap:[.2,4.7], damage:0, posture:0, hits:[{ at:.86, end:1.02, by:'both' }], go:[[.66,0],[.94,1]], tracks:{
+const bite = { name:'Cold embrace', side:'parryL', heavy:true, slides:true, total:2.15, aim:.78, leap:[.2,4.7], ...HURT.bite, hits:[{ at:.86, end:1.02, by:'both' }], go:[[.66,0],[.94,1]], tracks:{
   both:[[.20,20,-34,.50,10,.2],[.44,72,-2,.60,-16,.4],[.62,84,8,.62,-24,.4],[.76,72,8,.64,-22,.5],[.88,38,6,.67,-6,.5],[.98,4,0,.60,24,.5],[1.08,-14,-2,.46,50,.5],[1.30,-16,-6,.42,54,.4],[1.60,30,-34,.54,10,.2],[1.86,20,-48,.52,8,.2]],
   body:[[.30,-3,0,0],[.64,-8,0,3],[.78,2,0,0],[.90,17,0,0],[1.04,24,0,0],[1.34,20,4,0],[1.70,8,0,0]], hips:[[.40,0,.0,-.02],[.66,0,.01,-.06],[.86,0,-.07,.06],[1.06,0,-.12,.05],[1.40,0,-.10,.02],[1.80,0,-.04,0]], head:[[.40,2,10,0],[.66,6,14,.15],[.88,-8,0,.75],[1.02,-4,0,.9],[1.12,2,0,.1],[1.50,12,-6,.05],[1.80,6,0,0]],
   left:[[.66,.90,-.09,.24,.04],[1.62,1.86,-.065,-.03]], right:[[.90,1.14,.09,.02,.03],[1.84,2.04,.065,.03]] } };
 // A dash without a sound: she leans, and her hair and her sleeves come after her. The way it goes is decided by the rules, see veer in witch.js.
-const flit = { name:'Glide', side:'parryL', calls:true, slides:true, total:.56, aim:9, chain:.44, damage:0, posture:0, hits:[{ at:.54, end:.55, by:'none' }], go:[[0,0],[1,0]], tracks:{
+const flit = { name:'Glide', side:'parryL', calls:true, slides:true, total:.56, aim:9, chain:.44, ...HURT.flit, hits:[{ at:.54, end:.55, by:'none' }], go:[[0,0],[1,0]], tracks:{
   both:[[.12,52,-46,.58,-14,.1],[.34,58,-44,.60,-16,.1]], body:[[.12,3,0,0],[.34,2,0,0]], hips:[[.10,0,-.08,0],[.34,0,-.07,0]], head:[[.20,3,0,0]] } };
 export const FLIT={ from:.06, until:.40, far:3.6 };
 // She has someone: she pulls them up against her, bends their head aside with one hand and bites.
 const grip=(q, t, H, hands, k) => { const [ahead,lift]=carried(t,H.ahead,H); for (const s of ['r','l']) { const to=hands[s].map((v,j) => v+(j===1?lift:j===2?ahead:0)).map(v => v/SCALE); q[s]=mix(q[s],to,k); q[s+'c']=mix(q[s+'c'],30,k); q[s+'e']=mix(q[s+'e'],.35,k); } };
-const feed = { name:'Bite', side:'parryL', heavy:true, calls:true, total:2.60, aim:0, damage:10, posture:0, hits:FEED.at.map(at => ({ at, end:at+.05, by:'both' })), go:[[0,0],[1,0]], shakes:[[.56,.74,5],[.96,1.08,3],[1.36,1.48,3]], grips:(q,t) => grip(q,t,FEED,{ r:[.05,1.36,.20], l:[-.26,.86,.24] },ease(t/.18)*(1-ease((t-FEED.until)/.10))),
+const feed = { name:'Bite', side:'parryL', heavy:true, calls:true, total:2.60, aim:0, ...HURT.feed, hits:FEED.at.map(at => ({ at, end:at+.05, by:'both' })), go:[[0,0],[1,0]], shakes:[[.56,.74,5],[.96,1.08,3],[1.36,1.48,3]], grips:(q,t) => grip(q,t,FEED,{ r:[.05,1.36,.20], l:[-.26,.86,.24] },ease(t/.18)*(1-ease((t-FEED.until)/.10))),
   from:{ r:[-14,-2,.46,50,.5], l:[-14,-2,.46,50,.5], body:[24,0,0], hips:[0,-.12,.05], head:[-4,0,.9], right:[.09,0,.02], left:[-.09,0,.24] }, tracks:{
   both:[[FEED.until,-4,0,.46,20,.5],[FEED.release,16,-2,.66,-18,.5],[1.98,34,-10,.64,-16,.3],[2.24,16,-40,.52,6,.2]],
   body:[[.20,12,-4,3],[.42,4,-8,5],[.54,24,-6,9],[.96,27,-6,10],[1.36,25,-7,10],[1.62,20,-4,6],[1.70,4,0,0],[1.84,18,0,0],[2.10,3,0,0]], hips:[[.24,0,-.07,.02],[.44,0,-.02,-.02],[.56,0,-.08,.02],[1.40,0,-.07,.02],[1.70,0,-.03,-.03],[1.86,0,-.08,.04],[2.20,0,-.03,0]],
@@ -130,40 +132,40 @@ const feed = { name:'Bite', side:'parryL', heavy:true, calls:true, total:2.60, a
 
 // ---------- attacks: old ----------
 // Wide slashes with all her nails, from far behind one shoulder to far behind the other. They follow each other without a rest.
-const claw1 = { name:'Nail rake', old:true, side:'parryL', total:1.20, aim:.36, chain:.66, damage:12, posture:14, hits:[{ at:.44, end:.60, by:'r' }], go:[[.22,0],[.52,1.5]], tracks:{
+const claw1 = { name:'Nail rake', old:true, side:'parryL', total:1.20, aim:.36, chain:.66, ...HURT.claw1, hits:[{ at:.44, end:.60, by:'r' }], go:[[.22,0],[.52,1.5]], tracks:{
   r:[[.14,70,0,.56,0,.5],[.28,124,30,.62,-20,.7],[.36,128,34,.63,-24,.7],[.44,92,20,.66,-16,.5],[.52,30,8,.67,0,.4],[.60,-34,-2,.64,18,.4],[.72,-66,-12,.52,28,.4],[.92,-30,-26,.50,22,.3]],
   l:[[.20,10,-30,.52,20,.4],[.46,56,-16,.60,-6,.5],[.70,96,-4,.62,-14,.6],[.96,50,-22,.58,4,.4]],
   body:[[.16,40,-26,5],[.34,30,-48,9],[.44,38,-22,3],[.52,48,12,-4],[.62,52,40,-9],[.80,52,42,-9],[1.00,52,14,-3]], hips:[[.28,.05,-.16,-.12],[.50,0,-.26,-.02],[.68,-.05,-.27,.0],[1.00,0,-.23,-.10]], head:[[.30,-46,12,.6],[.50,-52,-4,1],[.74,-54,-8,.5],[1.0,-54,0,.2]],
   left:[[.18,.44,-.22,.26,.10]], right:[[.50,.72,.18,.06,.06]] } };
-const claw2 = { name:'Back rake', old:true, side:'parryR', total:1.16, aim:.24, chain:.62, damage:12, posture:14, hits:[{ at:.38, end:.54, by:'l' }], go:[[.16,0],[.46,1.5]], tracks:{
+const claw2 = { name:'Back rake', old:true, side:'parryR', total:1.16, aim:.24, chain:.62, ...HURT.claw2, hits:[{ at:.38, end:.54, by:'l' }], go:[[.16,0],[.46,1.5]], tracks:{
   l:[[.12,116,20,.62,-12,.7],[.24,128,34,.63,-24,.7],[.30,126,34,.63,-24,.7],[.38,92,20,.66,-16,.5],[.46,30,8,.67,0,.4],[.54,-34,-2,.64,18,.4],[.66,-66,-12,.52,28,.4],[.88,-30,-26,.50,22,.3]],
   r:[[.16,-20,-24,.52,20,.4],[.40,56,-16,.60,-6,.5],[.64,96,-4,.62,-14,.6],[.92,50,-22,.58,4,.4]],
   body:[[.12,44,50,-9],[.28,32,50,-9],[.38,38,22,-3],[.46,48,-12,4],[.56,52,-40,9],[.74,52,-42,9],[.96,52,-14,3]], hips:[[.24,-.05,-.16,-.10],[.44,0,-.26,-.02],[.62,.05,-.27,.0],[.96,0,-.23,-.10]], head:[[.24,-46,-12,.6],[.44,-52,4,1],[.68,-54,8,.5],[.96,-54,0,.2]],
   right:[[.12,.38,.22,.26,.10],[.98,1.12,.17,.10]], left:[[.44,.64,-.18,-.02,.06],[.92,1.08,-.17,-.14]] } };
 // Both hands at once, thrown wide open and crossed in front of her. Afterwards she is spent for a moment.
-const claw3 = { name:'Open ribs', old:true, side:'parryL', heavy:true, total:1.75, aim:.40, damage:16, posture:18, hits:[{ at:.54, end:.68, by:'both' }], go:[[.30,0],[.60,1.9]], tracks:{
+const claw3 = { name:'Open ribs', old:true, side:'parryL', heavy:true, total:1.75, aim:.40, ...HURT.claw3, hits:[{ at:.54, end:.68, by:'both' }], go:[[.30,0],[.60,1.9]], tracks:{
   both:[[.18,80,20,.60,-10,.7],[.36,116,46,.62,-26,.8],[.46,118,48,.63,-28,.8],[.54,88,26,.66,-18,.6],[.62,30,6,.67,0,.4],[.68,-10,-6,.64,16,.4],[.80,-40,-20,.52,28,.4],[1.10,-24,-22,.50,24,.3],[1.42,6,-26,.54,18,.3]],
   body:[[.18,34,0,0],[.42,8,0,0],[.50,12,0,0],[.62,50,0,0],[.74,64,0,0],[1.10,62,4,2],[1.44,56,0,0]], hips:[[.20,0,-.22,-.12],[.44,0,-.08,-.12],[.62,0,-.28,.04],[.80,0,-.32,.02],[1.20,0,-.30,-.02],[1.50,0,-.24,-.10]], head:[[.40,-34,0,.9],[.60,-56,0,1],[.84,-56,0,.5],[1.10,-46,8,.5],[1.36,-52,-6,.4]],
   right:[[.26,.56,.22,.24,.16],[1.42,1.62,.17,.10]], left:[[.34,.62,-.22,.06,.14],[1.50,1.70,-.17,-.14]] } };
 // Sideways or back on hands and feet, like a spider.
-const skitter = { name:'Skitter', old:true, side:'parryL', calls:true, slides:true, total:.52, aim:9, chain:.42, damage:0, posture:0, hits:[{ at:.50, end:.51, by:'none' }], go:[[0,0],[1,0]], tracks:{
+const skitter = { name:'Skitter', old:true, side:'parryL', calls:true, slides:true, total:.52, aim:9, chain:.42, ...HURT.skitter, hits:[{ at:.50, end:.51, by:'none' }], go:[[0,0],[1,0]], tracks:{
   r:[[.10,26,22,.60,20,.5],[.18,40,0,.60,20,.5],[.26,10,20,.62,20,.5],[.34,40,2,.60,20,.5],[.44,20,0,.58,18,.4]], l:[[.10,40,0,.60,20,.5],[.18,10,20,.62,20,.5],[.26,40,2,.60,20,.5],[.34,14,20,.62,20,.5],[.44,22,-4,.58,18,.4]],
   body:[[.10,74,8,3],[.18,74,-8,-3],[.26,74,8,3],[.34,72,-6,-2]], hips:[[.10,0,-.38,-.16],[.36,0,-.36,-.16]], head:[[.10,-68,8,.4],[.22,-68,-8,.4],[.36,-66,4,.3]], low:[[.10,1],[.38,1]],
   right:[[.02,.12,.28,.06],[.20,.30,.20,-.06],[.40,.50,.17,.10]], left:[[.10,.22,-.28,-.10],[.28,.38,-.20,.0],[.42,.52,-.17,-.14]] } };
 export const SCUTTLE={ from:.02, until:.40, far:3.4 };
 // She drops on hands and feet and runs. The rules decide when she jumps.
 export const RUN={ speed:10.5, near:7.6, most:2.6, least:.32, turn:2.6 };
-const sprint = { name:'On all fours', old:true, gait:'crawl', side:'parryL', calls:true, total:RUN.most, aim:0, damage:0, posture:0, hits:[{ at:RUN.most-.02, end:RUN.most-.01, by:'none' }], go:[[0,0],[1,0]] };
+const sprint = { name:'On all fours', old:true, gait:'crawl', side:'parryL', calls:true, total:RUN.most, aim:0, ...HURT.sprint, hits:[{ at:RUN.most-.02, end:RUN.most-.01, by:'none' }], go:[[0,0],[1,0]] };
 // Can't be blocked or parried. She lands on whoever she hits.
 const CROUCH={ r:[16,8,.52,26,.6], l:[16,2,.50,26,.6], body:[78,0,0], hips:[0,-.46,-.24], head:[-70,0,.3], low:[1], right:[.24,0,-.10], left:[-.24,0,-.22] };
-const pounce = { name:'Savage leap', old:true, side:'parryL', heavy:true, slides:true, total:2.65, aim:.50, leap:[1.0,8.6], damage:0, posture:0, hits:[{ at:1.03, end:1.18, by:'both' }], go:[[.50,0],[1.16,1]], from:CROUCH, air:[[.50,0],[.64,.52],[.81,.88],[.97,.74],[1.16,0]], tracks:{
+const pounce = { name:'Savage leap', old:true, side:'parryL', heavy:true, slides:true, total:2.65, aim:.50, leap:[1.0,8.6], ...HURT.pounce, hits:[{ at:1.03, end:1.18, by:'both' }], go:[[.50,0],[1.16,1]], from:CROUCH, air:[[.50,0],[.64,.52],[.81,.88],[.97,.74],[1.16,0]], tracks:{
   both:[[.20,18,4,.46,30,.7],[.44,20,0,.42,34,.8],[.57,56,50,.60,-10,.7],[.74,84,56,.64,-20,.7],[.95,88,50,.65,-20,.7],[1.07,44,34,.67,-6,.6],[1.16,2,12,.66,26,.4],[1.28,16,6,.60,28,.5],[1.54,24,8,.62,24,.5],[1.92,18,4,.54,24,.5],[2.30,20,-14,.54,18,.4]],
   body:[[.24,82,0,0],[.46,84,0,0],[.64,40,0,0],[.87,44,0,0],[1.16,74,0,0],[1.28,82,0,0],[1.60,78,6,4],[1.96,72,-4,-3],[2.30,58,0,0]], hips:[[.24,0,-.50,-.26],[.46,0,-.54,-.30],[.64,0,-.10,.10],[.87,0,.22,.06],[1.05,0,.06,.0],[1.22,0,-.46,-.14],[1.40,0,-.52,-.20],[1.90,0,-.44,-.18],[2.30,0,-.28,-.12]], head:[[.30,-72,0,.5],[.46,-74,6,.8],[.69,-40,0,1],[1.12,-58,0,1],[1.30,-52,0,.4],[1.56,-44,16,.5],[1.80,-48,-14,.5],[2.20,-54,0,.2]], low:[[.50,1],[.69,.5],[.97,.5],[1.22,1],[2.00,1]],
   right:[[.54,.72,.16,-.46,0,.24],[.72,1.22,.26,-.02,.10],[2.10,2.36,.17,.10]], left:[[.54,.72,-.16,-.56,0,.20],[.72,1.24,-.26,-.14,.10],[2.26,2.50,-.17,-.14]] } };
 // On top of them: teeth and nails by turns, and she kicks herself off.
 // Right, left, right, left, all four alike, and one bite at the end with both hands flat on the floor. swipe: one of these for the arm that rakes at time t: from far outside, low over whoever is under her at t, and right across; the chest winds up and turns with it.
 const swipe=t => [[t-.12,70,34,.56,-10,.8],[t-.075,104,50,.62,-16,.8],[t-.04,74,40,.65,-10,.7],[t,8,32,.56,6,.7],[t+.035,-44,26,.62,20,.5],[t+.06,-56,20,.58,24,.5],[t+.12,10,14,.56,24,.6]], winds=(t,k) => [[t-.075,58,-36*k,9*k],[t+.05,72,32*k,-8*k]], RAKES=MAUL.at.slice(0,4), BITE=MAUL.at[4];
-const maul = { name:'Mauling', old:true, side:'parryL', heavy:true, calls:true, total:2.74, aim:0, damage:7, posture:0, hits:MAUL.at.map((at,i) => ({ at, end:at+.07, by:at===BITE?'teeth':'rl'[i%2] })), go:[[MAUL.until,0],[2.31,-2.6]], slides:true, shakes:[[BITE+.06,BITE+.42,9]],
+const maul = { name:'Mauling', old:true, side:'parryL', heavy:true, calls:true, total:2.74, aim:0, ...HURT.maul, hits:MAUL.at.map((at,i) => ({ at, end:at+.07, by:at===BITE?'teeth':'rl'[i%2] })), go:[[MAUL.until,0],[2.31,-2.6]], slides:true, shakes:[[BITE+.06,BITE+.42,9]],
   from:{ r:[10,14,.62,26,.4], l:[10,14,.62,26,.4], body:[74,0,0], hips:[0,-.40,-.10], head:[-58,0,1], low:[1], right:[.27,0,.06], left:[-.27,0,-.04] }, tracks:{
   r:[...swipe(RAKES[0]),...swipe(RAKES[2]),[BITE-.20,46,26,.60,10,.7],[BITE-.02,34,-18,.60,26,.6],[MAUL.until,34,-18,.60,26,.6],[2.01,20,16,.66,0,.5],[2.21,30,2,.60,10,.5],[2.43,24,-14,.56,16,.4]],
   l:[[.16,14,14,.54,20,.6],...swipe(RAKES[1]),...swipe(RAKES[3]),[BITE-.20,46,26,.60,10,.7],[BITE-.02,34,-18,.60,26,.6],[MAUL.until,34,-18,.60,26,.6],[2.01,20,16,.66,0,.5],[2.21,30,2,.60,10,.5],[2.43,24,-14,.56,16,.4]],

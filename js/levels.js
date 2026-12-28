@@ -1,12 +1,10 @@
 // Levelling on Scout Island and in Orc Canyon, asked for by Clarence after Dark Souls and Sekiro: beaten mobs give Souls, and Souls buy levels in the menu. Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
 // Everything a player has is plain numbers on their own fighter, so it is copied, sent and wound back with the rest of the state. Duels, practice and the boss fights know nothing of it.
+import { NUMBERS as ENEMIES } from './numbers.js';
 import { RULES } from './sim.js';
 
 export const LEVELS={
-  earns:{ scout:100, depraved:250, sergeant:500, scoutmaster:800, toast:2000,
-    orcclub:100, orcaxe:100, troll:250, bullhorn:500, chop:2500,
-    knight:100, wizard:150, mounted:750, grandwizard:800, bright:2500,
-    peasant:50, samurai:100, archer:150, hatamoto:300, sumo:400, witch:1000, shogun:2500 }, // for everyone who beats him with the others, once
+  earns:Object.fromEntries(Object.entries(ENEMIES).map(([id,n]) => [id,n.souls])), // for everyone who beats him with the others, once
   // What each new level costs, in turn. There are no more than these: at most two in each level of the game, whatever somebody collects (Clarence).
   // Beating about two thirds of what the enemies before the boss are worth pays for both. Those are worth 2700 on Scout Island, 4400 on Kingsbell Road, 3850 on the Road to the Shogun, 1000 of them for the witch, whom one can leave alone, and 3100 in Orc Canyon, where a hidden chest holds 500 more.
   costs:{ isle:[600,1200], canyon:[800,1700], kingdom:[1000,1900], castle:[900,1700] },

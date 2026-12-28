@@ -1,25 +1,9 @@
-// Scout Island: what stands where, and the shape of the land. The rules (island.js) and the drawing (island-world.js) both go by this.
+// Scout Island: the shape of the land. What stands where is in island-places.js. The rules (island.js) and the drawing (island-world.js) both go by this.
 // It was made from a drawn picture, so places are given in that. Picture positions are in pixels of the 2000 x 430 version of the picture. x goes right and z goes down in it; y is up. One pixel is 0.15 m.
 export const K=.15, at=(px,py) => [px*K,py*K];
+import { MOBS, FIRES, SPAWN, CANNON, BOSS, CHEST } from './island-places.js';
+export * from './island-places.js';
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
-
-// ---------- what stands where ----------
-export const SPAWN={ at:[40,213], size:[66,107] };
-export const FIRES=[{ at:[464,291], name:'First campfire' },{ at:[945,248], name:'Second campfire' }];
-export const TREES=[{ at:[251,82], kind:'palm' },{ at:[471,333], kind:'palm' },{ at:[1200,106], kind:'round' },{ at:[1220,317], kind:'round' }];
-export const CANNON={ at:[1245,199], r:48 }, BOSS={ at:[1739,209], r:127, up:.95, beach:27 }; // beach: metres from the middle to the water, as on Ember Isle
-// The chest with the spin attack, behind the Scoutmaster, and the place it faces. Asked for by Clarence.
-export const CHEST={ holds:'spin', at:[882,20], face:[856,24], r:.55, size:[1.25,.78,.86] }; // size: wide, deep, high, in metres
-// face: a place in the picture that he looks at.
-export const MOBS=[
-  { kind:'scout', at:[157,159], patrol:[[157,159],[157,247]] },
-  { kind:'scout', at:[269,106], face:[265,128] }, { kind:'scout', at:[265,128], face:[269,106] },
-  ...[[443,288],[477,272],[479,306]].map(a => ({ kind:'scout', at:a, face:FIRES[0].at })),
-  ...[[955,213],[914,243],[936,284]].map(a => ({ kind:'scout', at:a, face:FIRES[1].at })),
-  { kind:'sergeant', at:[977,261], face:FIRES[1].at },
-  { kind:'depraved', at:[639,74], face:[590,150] }, { kind:'depraved', at:[669,77], face:[580,150] },
-  { kind:'scoutmaster', at:[856,24], face:[694,57] },
-  { kind:'toast', at:[1739,209], face:[1600,209] } ];
 
 // ---------- the coast ----------
 // The picture is cut off at the top and the bottom. Beyond its edges the land ends in a strip of hills and a coast of its own.

@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { BODY, THROWN, ROBE, robe, bossBones } from './wizard-moves.js';
 import { FIRE } from './wizard.js';
-import { HOW, pointAt } from './troll.js';
+import { HOW, pointAt } from './blocks.js';
 import { PAINT } from './wizard-model.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); };
 

@@ -1,27 +1,30 @@
 // The Scout, an opponent for practice: a fighter's size, little health and posture, and a stick. He has a combo of three blows, a block and a parry, and nothing
 // else, while the player keeps every move. Asked for by Clarence: he dies from three basic hits, and one parry breaks his posture.
-import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, DASH, fighter } from './sim.js';
+import { NUMBERS } from './numbers.js';
+import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, CHARGES, DASH, UNPARRYABLE, fighter } from './sim.js';
 import { EXTRA } from './moves.js';
 import { ASIDE } from './scout-moves.js';
 import { BLADES } from './blades.js';
 
 export const SCOUT={
+  ...NUMBERS.scout, // his health, posture and damage, see there
   id:'scout', arm:'stick', look:8, // id: as in mobs.js. look: his place in LOOKS (view.js)
-  // Every basic hit takes the same from him, whatever the weapon, so that it is always the third one that beats him. Any other attack takes at least as much.
-  health:23, basic:8,
-  // A parry fills his posture bar, whatever it held. Two blocked hits do too, but clean hits don't before the third.
-  posture:40, dent:19, // dent: the most a basic hit takes from it
   // riposte: from how far his first blow after a parry reaches without help. lunge: how much further it may step then, more than the fighters', because the stick is short: a parry guarantees a hit.
   // His three blows. reach: the furthest distance between the two at contact, without the step of the attack. clears: as JUMP_CLEARS in sim.js.
-  damage:[8,8,12], cost:[10,10,12], reach:[1.60,1.74,1.84], clears:[[.26,.48],[.24,.48],[.31,.44]],
-  parried:40, riposte:2.03, lunge:1.10, weight:{ hit:.08, block:.03, push:[.20,.30] },
+  reach:[1.60,1.74,1.84], clears:[[.26,.48],[.24,.48],[.31,.44]],
+  riposte:2.03, lunge:1.10, weight:{ hit:.08, block:.03, push:[.20,.30] },
   sounds:{ hit:'woodhit', block:'woodblock', parry:'woodparry' } }; // instead of the metal ones: hit when it strikes someone, the others whenever it meets a weapon
 // Makes a weapon that has only a combo out of a spec like the one above: slash1, slash2 and so on, as many as the spec has damages for. Its clips are called after it, as in stick_slash1.
 // blow: the kind of weapon whose reactions it causes. as: for a clip that isn't one of the usual three blows, the one of them it hurts like.
+// charge: { damage, cost, reach, clears } if holding attack charges it, with a clip for each of CHARGES. grab: see Tosses in blocks.js, with the clips grab and hold; lunge: how far he steps for it.
 export const armWith=spec => { const id=spec.arm; RIPOSTE.reach[id]=spec.riposte; for (const k in spec.weight) IMPACT.weight[k][id]=spec.weight[k];
-  return ARMS[id]={ id, type:id, blow:'sword', speed:1, parried:spec.parried, sounds:spec.sounds, M:Object.fromEntries(spec.damage.map((_,i) => { const mv='slash'+(i+1), c=EXTRA[id+'_'+mv], blade=BLADES[id]?.[mv]||null, edge=Math.asin(RULES.radius/spec.reach[i]), at=blade?blade.map(r => Math.atan2(r[2],r[3])):[0];
+  const A=ARMS[id]={ id, type:id, blow:'sword', speed:1, parried:spec.parried, sounds:spec.sounds, M:Object.fromEntries(spec.damage.map((_,i) => { const mv='slash'+(i+1), c=EXTRA[id+'_'+mv], blade=BLADES[id]?.[mv]||null, edge=Math.asin(RULES.radius/spec.reach[i]), at=blade?blade.map(r => Math.atan2(r[2],r[3])):[0];
   return [mv,{ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:c.chain, guard:c.guard, total:c.total, next:i<spec.damage.length-1?'slash'+(i+2):null, as:c.as, damage:spec.damage[i], posture:spec.cost[i], reach:spec.reach[i], near:0, travel:spec.reach[i]+c.ch.root.at(-1)[1],
-    parry:c.side, heavy:!!c.heavy, clears:spec.clears[i], root:c.ch.root, blade, arc:[Math.min(...at)-edge,Math.max(...at)+edge] }]; })) }; };
+    parry:c.side, heavy:!!c.heavy, clears:spec.clears[i], root:c.ch.root, blade, arc:[Math.min(...at)-edge,Math.max(...at)+edge] }]; })) };
+  const special=(mv, more) => { const c=EXTRA[id+'_'+mv]; return A.M[mv]={ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:null, guard:c.guard, total:c.total, glint:c.glint, next:null, near:0, parry:c.side, heavy:true, clears:null, root:c.ch.root, blade:null, arc:[-.35,.35], ...more }; }, { charge, grab }=spec;
+  if (charge) for (const mv of CHARGES) { const { damage, cost, reach, clears }=charge, m=special(mv,{ damage, posture:cost, reach, clears }), edge=Math.asin(RULES.radius/reach); m.blade=BLADES[id]?.[mv]||null; if (m.blade) { const a=m.blade.map(r => Math.atan2(r[2],r[3])); m.arc=[Math.min(...a)-edge,Math.max(...a)+edge]; } m.travel=reach+m.root.at(-1)[1]; }
+  if (grab) { special('grab',{ damage:0, posture:0, reach:grab.reach, still:true, travel:grab.reach+grab.lunge }); special('hold',{ damage:grab.damage, posture:0, reach:0, travel:0, sure:true, still:true }); if (!UNPARRYABLE.includes('grab')) UNPARRYABLE.push('grab'); }
+  return A; };
 armWith(SCOUT);
 
 const BASIC=ATTACKS.slice(0,3);
@@ -38,8 +41,8 @@ export class ScoutSim extends Sim {
   owner(i) { return i?-1:0; } // he never changes his weapon
   blow(f, move) { const m=super.blow(f,move); if (f.mob) return m; if (move==='jumpAttack') return leapt(m,this.spec.basic); return BASIC.includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   riposte(f, foe) { return f.mob?Math.min(this.spec.lunge??RIPOSTE.step,Math.max(0,this.dist()+foe.slide-RIPOSTE.reach[f.w]+RIPOSTE.spare)):super.riposte(f,foe); }
-  // The buttons for everything he can't do are dead, and holding attack never charges it.
-  buttons(f, i, idle) { super.buttons(f,f.mob?{ ...i, dash:i.dash&&this.sidesteps(f), roll:false, jump:false, sprint:false }:i,idle); if (f.mob) f.opening=false; }
+  // The buttons for everything he can't do are dead, and holding attack only charges it for somebody with a charge in his numbers.
+  buttons(f, i, idle) { const opening=f.opening; super.buttons(f,f.mob?{ ...i, dash:i.dash&&this.sidesteps(f), roll:false, jump:false, sprint:false }:i,idle); if (f.mob) f.opening=!!this.spec.charge&&!idle&&opening&&f.held; }
   // The only dash a mob has: a short step aside, and only while somebody comes down on him with a jump attack. Nothing but the distance saves him, he can be hit all the way.
   sidesteps(f) { const foe=this.s.f[0]; return !!f.mob&&this.spec.aside!==false&&foe.state==='attack'&&foe.move==='jumpAttack'&&!foe.landed; }
   spans(f) { return f.mob?ASIDE/DASH.distance:super.spans(f); }

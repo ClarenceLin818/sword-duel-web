@@ -4,29 +4,32 @@ Copy from the boss nearest in kind and open only that one: `boss.js` (Big Toast,
 
 ## Card to fill in first
 
-Name, arena, size, weapon, look. Health and posture against one player (the others scale: see `pair.size` in the spec). Attack list with damage, which flash red, what changes in phase two. Music brief. What the fight teaches.
+Name, arena, size, weapon, look. Health and posture against one player (the others scale: see `pair.size` in the spec). Attack list with damage and posture, which flash red, what changes in phase two. Music brief. What the fight teaches.
 
 ## Files
 
-- `js/<id>.js`: a class that extends `BossSim`, its spec (spread `BOSS`) and its kit made with `enlist`.
-- `js/<id>-moves.js`, `js/<id>-model.js`; a look in `js/boss-view.js`.
-- One line at the END of `BOSSES` in `js/bosses.js` (online and in logs a boss goes by his place), wrapped in `armed(...)`.
+- `js/numbers.js`: an entry with `size`, `parried`, `blows`, `pause`, `first`, `waits`, `firsts` and `souls`.
+- `js/<id>.js`: a class that extends `BossSim`, its spec (`{ ...built('<id>'), name, map, ... }`) and its kit made with `enlist`. Every field of a kit is explained above `enlist` in `js/boss.js`.
+- `js/<id>-moves.js` (damage comes from `blows('<id>')`), `js/<id>-model.js`; a look in `js/boss-view.js`.
+- One line at the END of `BOSSES` in `js/bosses.js` (online and in logs a boss goes by his place), made with `boss(Sim, kit, { ... })`.
+- One line in `js/cast.js`, if he stands in a level.
 - His arena: `data/<map>.json`, `MAP_IDS` and `FLOORS` in `js/sim.js`, `MAPS` in `js/ui.js`, the load list in `js/main.js`, the radius in `test/camera.test.mjs`.
 - `index.html` import map.
 
-## Every boss must have (Clarence's standing rules) — tick each before handing over
+## What he gets without any work
 
-- [ ] Phase two at half health, with a shockwave that knocks back and hurts (`shocks` in `boss.js`, drawn by `shock.js`). Mini-bosses too.
-- [ ] Red flash on every attack that can't be blocked or parried; listed in the kit's `unparryable`.
-- [ ] Posture bar: a full bar drops him to one knee and opens a critical strike, with his own reaction clip.
-- [ ] Works for 1 to 4 players (`pair.size`, target choice).
-- [ ] The attack picker in the menu lists his attacks (`drills`), so one attack can be repeated for practice.
-- [ ] God mode: one hit beats him; a grab may still hold the player but costs nothing (`test/god.test.mjs`).
-- [ ] The Gods' offer after five deaths to him (`gift.js`), and the shotgun works on him (`boss-gun.js`).
-- [ ] The camera locks on to him by itself (bosses only), and never clips in his arena (`lens.js`, `test/camera.test.mjs`).
-- [ ] Name and health bar at the bottom, stagger bar at the top.
-- [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, after Clarence has heard and approved it. Until then he is the silent one in `test/music.test.mjs`.
-- [ ] Tips for the menu in his `BOSSES` line, one per special attack.
-- [ ] Souls in `js/levels.js` `earns` if a level ends with him.
+From `BossSim`, `enlist` and `boss(...)`: the shockwave at the change of phase, the attack picker (from his moves), God mode, the Gods' offer and the shotgun, the lock-on, one to four players and whom he goes for, the posture bar with the knee and the critical strike, the pauses between attacks, name and bars, the tips about parrying and the shockwave, and his Souls. Grabs too, if his kit has `grabs`, and a random draw between kinds of a move with `variants`.
+
+`node --test test/kits.test.mjs` checks all of that for every boss in the list and says what is missing.
+
+## Still yours, tick each before handing over (Clarence's standing rules)
+
+- [ ] Clips for walking, reeling, the critical strike (`struck`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
+- [ ] Every attack that can't be blocked or parried is in the kit's `unparryable`: that makes it flash red.
+- [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
+- [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
+- [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).
+- [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, named in the kit's `music`, after Clarence has heard and approved it. Until then he is a silent one in `test/music.test.mjs`.
+- [ ] One tip per special attack in his line in `BOSSES`.
 
 Then: `npm run roster`, `npm run test:quick`, `node tools/balance.mjs 30 "<name>"`, a preview for Clarence, and a branch for the releaser.

@@ -1,5 +1,7 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
+import { blows } from './numbers.js';
+const HURT=blows('bullhorn'); // damage and posture of every attack
 export const SCALE = 2;
 export const BODY = { hip:.64, spine:.80, shoulder:[.39,1.23,0], neck:1.22, headZ:.15, upper:.43, fore:.45, thigh:.33, shin:.29, hipX:.17, ankle:.06, log:1.12, butt:.42, thick:.155, mallow:1.0 };
 // log, butt: how far the log stands out above and below the right fist. thick: half its thickness, beyond the peeled part he holds.
@@ -101,26 +103,26 @@ function flow(m, w) {
   return { keys, lines }; }
 
 // hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far. go: metres travelled by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
-const reap = { name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, damage:16, posture:16, hits:[{ at:.66, end:.84, by:'log', front:3.1 }], go:[[.36,0],[.63,.9]], swing:{
+const reap = { name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log', front:3.1 }], go:[[.36,0],[.63,.9]], swing:{
   log:[[.24,132,38],[.42,146,26],[.51,136,17],[.59,104,5],[.66,62,-5],[.75,0,-10],[.84,-58,-6],[.92,-94,3],[1.03,-120,14],[1.20,-114,20],[1.48,-40,58],[1.62,40,70]],
   body:[[.26,4,-32,4],[.42,2,-46,6],[.50,3,-40,5],[.60,9,-14,1],[.72,16,12,-3],[.83,17,34,-5],[.94,16,46,-5],[1.06,13,49,-5],[1.24,12,43,-4],[1.52,11,10,0]],
   hips:[[.28,.03,-.07,-.05],[.43,.05,-.10,-.06],[.58,.01,-.12,.02],[.70,-.03,-.14,.06],[.92,-.02,-.10,.05],[1.30,0,-.06,.01]], slide:[[.28,.16],[.45,.18],[.66,0],[1.05,0],[1.40,.08]],
   left:[[.38,.61,-.21,.34],[1.28,1.50,-.21,.12]], right:[[.66,.90,.21,-.14],[1.50,1.72,.21,-.08]] } };
 // The log swings on past his left shoulder and comes back the other way.
-const reap2 = { name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, damage:16, posture:16, hits:[{ at:.56, end:.74, by:'log', front:3.1 }], go:[[.26,0],[.53,.9]], swing:{
+const reap2 = { name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, ...HURT.reap2, hits:[{ at:.56, end:.74, by:'log', front:3.1 }], go:[[.26,0],[.53,.9]], swing:{
   log:[[.12,-124,12],[.24,-146,24],[.33,-148,25],[.41,-134,17],[.49,-104,5],[.56,-62,-5],[.65,0,-10],[.74,58,-6],[.83,96,3],[.96,122,14],[1.12,118,20],[1.45,128,40]],
   body:[[.12,9,52,-6],[.27,0,56,-7],[.36,1,52,-6],[.46,7,28,-3],[.56,14,4,1],[.68,18,-18,4],[.80,18,-36,5],[.94,15,-42,5],[1.14,12,-38,4],[1.45,9,-14,1]],
   hips:[[.14,-.04,-.08,.02],[.31,-.05,-.08,-.03],[.46,-.01,-.11,.04],[.62,.02,-.15,.07],[.86,.03,-.12,.06],[1.12,.02,-.09,.04],[1.45,0,-.06,.01]], slide:[[.28,.14],[.56,0],[1.00,0],[1.35,.08]],
   left:[[.62,.84,-.21,.02],[1.44,1.66,-.21,.12]], right:[[.22,.50,.21,.34]] } };
 // Under his arm like a battering ram: he pulls it back, then drives the whole log forwards end first.
-const ram = { name:'Battering ram', side:'parryL', heavy:true, total:2.05, aim:.54, damage:24, posture:24, hits:[{ at:.68, end:.82, by:'log', front:4.0 }], go:[[.42,0],[.72,1.5]], swing:{
+const ram = { name:'Battering ram', side:'parryL', heavy:true, total:2.05, aim:.54, ...HURT.ram, hits:[{ at:.68, end:.82, by:'log', front:4.0 }], go:[[.42,0],[.72,1.5]], swing:{
   log:[[.14,96,8],[.28,52,1],[.42,18,-3],[.56,9,-3],[.70,3,-2],[.84,-1,-1],[1.02,-3,-3],[1.24,4,-7],[1.50,42,16],[1.72,110,52]], push:[[.16,-.08],[.36,-.36],[.49,-.44],[.56,-.41],[.63,-.26],[.70,.04],[.76,.16],[.86,.17],[1.10,.10],[1.40,0]],
   body:[[.18,11,-44,4],[.38,12,-50,3],[.50,13,-47,2],[.59,18,-30,0],[.70,25,2,-2],[.80,27,18,-3],[.96,25,20,-3],[1.20,20,14,-2],[1.55,11,-4,0]],
   hips:[[.20,.03,-.12,-.05],[.42,.04,-.16,-.10],[.54,.02,-.16,-.05],[.70,-.02,-.17,.10],[.84,-.02,-.17,.13],[1.10,0,-.13,.08],[1.50,0,-.06,.0]], look:[[.40,-12],[.70,-16],[1.10,-8]],
   left:[[.02,.22,-.21,.12],[.42,.66,-.21,.42],[1.36,1.60,-.21,.12]], right:[[.72,.98,.21,-.22],[1.62,1.88,.21,-.08]] } };
 // THE SLAM. Can't be blocked or parried. He heaves the log up over his head, rears back as far as he can, and brings it down with all his weight. It breaks the ground, and stays there while he gets his breath back: his biggest opening.
 // splash: whoever stands within r metres of where the end of the log lands is hit too, unless their feet are off the ground.
-const timber = { name:'Timber!', side:'parryL', heavy:true, slam:true, total:3.05, aim:.86, damage:36, posture:30, hits:[{ at:1.26, end:1.32, by:'log', front:3.5, splash:{ ahead:3.2, r:1.5 } }], go:[[.88,0],[1.20,1.1]], swing:{
+const timber = { name:'Timber!', side:'parryL', heavy:true, slam:true, total:3.05, aim:.86, ...HURT.timber, hits:[{ at:1.26, end:1.32, by:'log', front:3.5, splash:{ ahead:3.2, r:1.5 } }], go:[[.88,0],[1.20,1.1]], swing:{
   log:[[.22,122,26],[.44,72,66],[.62,28,104],[.80,8,132],[.95,4,142],[1.04,3,136],[1.12,2,113],[1.20,1,70],[1.27,0,22],[1.32,0,-4],[1.36,0,-6],[1.80,0,-5.5],[2.10,0,-6],[2.36,16,14],[2.68,86,50]],
   body:[[.18,18,-16,2],[.44,0,-10,1],[.70,-12,-5,0],[.94,-19,-3,0],[1.05,-15,-2,0],[1.16,6,0,0],[1.27,30,1,0],[1.35,40,1,0],[1.50,37,1,0],[1.78,39,1,0],[2.06,36,1,0],[2.36,18,-2,0],[2.70,11,-6,0]],
   hips:[[.18,0,-.12,-.02],[.46,0,-.03,-.03],[.74,0,.02,-.05],[.96,0,.05,-.08],[1.08,0,.01,-.02],[1.20,0,-.12,.05],[1.34,0,-.22,.07],[1.50,0,-.19,.07],[2.06,0,-.20,.07],[2.38,0,-.12,.0],[2.72,0,-.06,0]], slide:[[.30,.18],[.95,.18],[1.24,0],[2.10,0],[2.40,.10]], look:[[.70,4],[1.00,8],[1.24,-8],[1.50,-14],[2.10,-14]],

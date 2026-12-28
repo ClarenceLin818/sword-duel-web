@@ -1,10 +1,11 @@
 // Two orcs, opponents for practice: Big Chop's people at the player's size, one with a wooden club and one with a small axe. Each has a combo
 // of three blows, a block and a parry, and nothing else. Asked for by Clarence, also that their health and damage are the Scout's, so those come from him.
+import { NUMBERS } from './numbers.js';
 import { SCOUT, armWith, ScoutSim } from './scout.js';
 import { ARMS } from './sim.js';
 import './orcmob-moves.js';
 
-const orc=(id, look, blow, more) => { const spec={ ...SCOUT, id, arm:id, look, ...more }; armWith(spec); ARMS[id].blow=blow; return spec; }; // blow: whose reactions he causes, a sword's or an axe's
+const orc=(id, look, blow, more) => { const spec={ ...SCOUT, ...NUMBERS[id], id, arm:id, look, ...more }; armWith(spec); ARMS[id].blow=blow; return spec; }; // blow: whose reactions he causes, a sword's or an axe's
 // reach, clears, riposte and lunge: as in scout.js, for the length of each weapon
 export const ORCS={
   orcclub:orc('orcclub',11,'axe',{ reach:[1.80,1.80,1.88], clears:[[.23,.51],[.23,.48],[.28,.46]], riposte:2.34, lunge:.85, weight:{ hit:.12, block:.05, push:[.30,.40] } }),

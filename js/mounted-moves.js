@@ -1,5 +1,7 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
+import { blows } from './numbers.js';
+const HURT=blows('mounted'); // damage and posture of every attack
 export const SCALE = 1;
 export const BODY = { height:1.04, hip:[0,-.06,-.52], chest:[0,-.10,.46], legX:.19, upper:[.43,.47], lower:[.44,.49], hoof:.10, neck:[0,.20,.50], neckLong:.50, tail:[0,.17,-.72], seat:[0,.36,-.08],
   spine:.13, shoulder:[.27,.36,0], head:.45, arm:.33, fore:.33, thigh:[.13,-.03,.04], knee:[.37,.13,.27], foot:[.40,-.25,.17], blade:1.45, thick:.09,
@@ -136,11 +138,10 @@ const ridedown = { name:'Ride down', side:'parryL', heavy:true, total:6, aim:.92
   ffr:[[.10,.19,0,.46],[.26,.19,.24,.56],[.50,.17,.98,.72],[.64,.17,1.10,.80],[.78,.17,.92,.92],[.92,.18,.10,.86],[1.02,.19,0,.6]], ffl:[[.16,-.19,0,.46],[.32,-.19,.22,.54],[.54,-.17,.84,.64],[.66,-.17,.98,.70],[.80,-.17,.78,.80],[.94,-.18,.08,.74],[1.02,-.19,0,.5]], hold:[[.08,0,0],[.14,1,0],[.92,1,0],[1.02,0,0]],
   n:[[.16,44,56,0],[.46,72,30,-6],[.66,74,22,-8],[.92,44,30,0],[1.1,34,24,0]], tl:[[.45,44,0],[1.0,62,0]], c:[[.18,0,-6,0],[.48,12,-10,2],[.66,14,-10,2],[.90,28,8,4],[1.05,34,14,4]], look:[[.5,4],[1.0,-6]],
   sword:[[.16,24,70],[.40,16,92],[.62,12,97],[.74,10,90],[.86,7,38],[.96,5,-6],[1.06,5,-11]], r:[[.18,.44,.40,.22],[.42,.36,.82,.10],[.62,.35,.88,.08],[.76,.38,.78,.16],[.90,.45,.24,.42],[1.02,.47,.05,.44]], l:[[.4,-.12,.12,.38],[1.0,-.12,.14,.46]], er:[[.5,20],[1.0,22]] } };
-export const HITS={ hew:[12,12], cross:[12,12], trample:[18,18], ridedown:[27,24] }; // damage and posture, set by mounted.js from the Knight's
 
 export const MOUNTED_MOVES={}; { const ready={};
   for (const [k,{ swing, ...m }] of Object.entries({ hew, cross:cross2, trample, ridedown })) { const from={ cross:'hew', trample:'cross' }[k]; if (from) { const w=ready[from]; swing.after={ lines:w.lines, chain:w.chain, ed:bossPose(w,w.chain).ed }; }
-    if (k==='ridedown') swing.total=1.1; const f=flow({ ...m, total:swing.total||m.total },swing); ready[k]={ ...f, chain:m.chain }; const [damage,posture]=HITS[k]; MOUNTED_MOVES[k]={ ...m, id:k, damage, posture, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage, posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }; } }
+    if (k==='ridedown') swing.total=1.1; const f=flow({ ...m, total:swing.total||m.total },swing); ready[k]={ ...f, chain:m.chain }; const { damage, posture }=HURT[k]; MOUNTED_MOVES[k]={ ...m, id:k, damage, posture, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage, posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }; } }
 export const MOUNTED_UNPARRYABLE=['ridedown'];
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; }, all=[1,1];

@@ -1,17 +1,12 @@
-// Kingsbell Road, the way to Sir Brightmane: what stands where, and the shape of the land. No drawing here.
+// Kingsbell Road, the way to Sir Brightmane: the shape of the land. What stands where is in kingdom-places.js. No drawing here.
 // Metres: x from the west edge, z across (minus is north), y up. The names are those of island-map.js and canyon-map.js, so that the rules can use any of them.
 // Nobody is ever stopped by something that can't be seen: the edge of where one can walk is a line in the land itself (see cleave), and along that line stands a bank, a wall or a parapet (see edges).
 import { SOLID, WILD } from './kingdom-objects.js';
 import { soar } from './sim.js';
+import { FIRES, BOSS, PLATFORM, GATES, CAVE, STAIRS, LAST, ROOF, BRIDGE, LEVER2 } from './kingdom-places.js';
+export * from './kingdom-places.js';
 export const K=1, at=(x,z) => [x,z];
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
-
-// ---------- what stands where ----------
-export const SPAWN={ at:[6,0] };
-export const FIRES=[{ at:[76,-4], name:'Guard camp' },{ at:[205,0], name:'Barracks' }];
-export const CANNON={ at:[253.6,0], r:5 }, BOSS={ at:[321,0], r:13.2, up:17 };
-export const PLATFORM={ x:[212.5,216.5], z:[2,6], up:2.5, ramp:11.5 }; // the ramp goes up from z 11.5 to 6
-
 
 // ---------- where one can walk ----------
 // Level places: x, z, radius, height. The last four are the green at the foot of the Wizards' tower, where one lands who jumps off its roof. And ways between them: [x, z, height] at each bend, half their width, and what they are.
@@ -28,12 +23,6 @@ export const WAYS=[
   { kind:'run', w:2, p:[[90,-2,6],[91,-9.5,6],[93.4,-16,6],[99.5,-20.8,6.9],[112,-22.8,8.6],[140,-23.2,12.2],[170,-23,15.2],[185,-20,16.6],[193.6,-12.8,17],[198.4,-8,17]] },
   { kind:'lane', w:1.7, p:[[192,9.4,16.5],[196.4,14.4,17],[203,15.4,17],[209.6,15.4,17],[214.5,13.6,17]] }, { kind:'side', w:1.5, p:[[214.8,14.6,17],[219,21.5,17]] }, { kind:'side', w:1.8, p:[[214.5,13,17],[214.5,6,17]] } ];
 const seg=(x,z,a,b) => { const dx=b[0]-a[0], dz=b[1]-a[1], t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz),0,1); return [Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t),lerp(a[2],b[2],t)]; };
-// The Wizards' tower: three round rooms above each other, and a balcony on the roof. The door faces the ledge.
-// Storeys: 0 to 2 are the rooms, 3 the roof. From each a flight of stairs goes up along the wall. STAIRS: at how many degrees from the door each begins, seen from above; how far round it goes. A flight ends far from where the next begins, so one has to cross the room.
-export const CAVE={ mid:[126,31], floor:12, wall:1.5, high:5.05, storey:5.5, top:28.5, r:14, door:{ a:Math.atan2(-10.2,-7.6), half:9.5*D, high:4.4 } };
-export const STAIRS={ from:[150,345,180], arc:85, r:[9.95,12.5] }, LAST=3;
-export const round=(deg, r) => { const a=CAVE.door.a+deg*D; return [CAVE.mid[0]+Math.cos(a)*r,CAVE.mid[1]+Math.sin(a)*r]; }; // a place in the tower: degrees from the door, metres from the middle
-export const ROOF={ floor:28.5, r:12.9, home:round(85,5.5), chest:round(85,11), spots:[...[85,130,175,220,265,310,355,40].map(k => round(k,7.5))] };
 // How far up flight k one is at x, z, from 0 to 1, if one is on it at all. Otherwise -1.
 const flightAt=(k, x, z) => { const dx=x-CAVE.mid[0], dz=z-CAVE.mid[1], r=Math.hypot(dx,dz); if (r<STAIRS.r[0]||r>STAIRS.r[1]) return -1; const u=((((Math.atan2(dz,dx)-CAVE.door.a)/D-STAIRS.from[k])%360+360)%360)/STAIRS.arc; return u<=1?u:-1; };
 // The storey somebody is on who was on storey s and now stands at x, z: halfway up a flight it changes. For every place outside the tower it is 0.
@@ -47,22 +36,6 @@ export const RIM={ in:12.9, out:14.4, high:.7 }; // the wall round the roof: low
 // The blocks on that wall: [degrees from the door], how wide each is in degrees, from where to the wall's outer side, and how high. One can jump on to them too, and there is room to walk between them.
 export const MERLON={ at:Array.from({ length:36 },(_,i) => i*10).filter(a => ![40,130,220,310].some(t => Math.abs(t-a)<9)), wide:4.2, in:13.8, high:.5 };
 export function merlon(x, z) { const dx=x-CAVE.mid[0], dz=z-CAVE.mid[1], r=Math.hypot(dx,dz); if (r<MERLON.in||r>RIM.out) return false; const a=(Math.atan2(dz,dx)-CAVE.door.a)/D; return MERLON.at.some(t => Math.abs(((a-t)%360+540)%360-180)<MERLON.wide/2); }
-// holds: what is in it: the spin attack in the large chest on the roof, a healing pot in the small one in the hidden garden.
-export const CHEST={ holds:'spin', at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
-// up: the storey of the tower.
-const TOWER=[{ kind:'wizard', at:round(180,5.5), face:round(0,12), up:0 }, { kind:'knight', at:round(300,6.5), face:round(236,11), up:1 }, { kind:'wizard', at:round(20,5), face:round(236,11), up:1 }, { kind:'wizard', at:round(125,6), face:round(70,11), up:2 }, { kind:'wizard', at:round(205,6.5), face:round(180,11), up:2 }, { kind:'grandwizard', at:ROOF.home, face:round(265,11), up:LAST }];
-export const MOBS=[
-  { kind:'knight', at:[28,-7], patrol:[[28,-7],[28,7]] },
-  { kind:'knight', at:[43.5,16], face:[46.5,16] }, { kind:'knight', at:[46.5,16], face:[43.5,16] },
-  { kind:'knight', at:[73,-5.6], face:[76,-4] }, { kind:'knight', at:[73,-2.4], face:[76,-4] }, { kind:'knight', at:[84.2,-4], face:[76,-4] },
-  { kind:'wizard', at:[106.6,6], face:[97,0] },
-  ...TOWER,
-  { kind:'mounted', at:[153,-3], patrol:[[139,-3],[167,-3]] },
-  { kind:'knight', at:[202,0], face:[205,0] }, { kind:'knight', at:[206.5,2.6], face:[205,0] }, { kind:'knight', at:[206.5,-2.6], face:[205,0] },
-  { kind:'wizard', at:[213.4,3.6], face:[205,0] },
-  { kind:'mounted', at:[241,-2.7], patrol:[[235.5,-6.5],[245,0]] },
-  { kind:'knight', at:[241.5,9], face:[244.5,9] }, { kind:'knight', at:[244.5,9], face:[241.5,9] },
-  { kind:'bright', at:[321,0], face:[305,0] } ];
 export const caveEdge=() => CAVE.r;
 export const caveAt=(x, z) => { const dx=x-CAVE.mid[0], dz=z-CAVE.mid[1]; return { a:Math.atan2(dz,dx), r:Math.hypot(dx,dz), edge:CAVE.r }; };
 const turn=(a, b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -149,12 +122,8 @@ export function land(x, z) { survey(); const i0=Math.floor((x-X0)/S), j0=Math.fl
 export function ground(x, z, up=0) { if (Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1])<(up===LAST?RIM.out:CAVE.r-(up?0:CAVE.wall-.02))) return deck(x,z,up); if (Math.hypot(x-BOSS.at[0],z-BOSS.at[1])<BOSS.r) return BOSS.up; if (x>252) { const q=beyond(x,z); if (q.d<=.4) return q.h; } const P=PLATFORM, y=land(x,z);
   return x>P.x[0]&&x<P.x[1]&&z>P.z[0]&&z<P.z[1]?17+P.up:x>P.x[0]+.6&&x<P.x[1]-.6&&z>=P.z[1]&&z<P.ramp?17+P.up*(P.ramp-z)/(P.ramp-P.z[1]):y; }
 
-// ---------- the shortcut ----------
-// Barred until someone pulls the lever at the top. size: of each gate, along the way, across it and up. dir: which way the lane goes through the gate.
-export const GATES=[{ at:[92.1,-12.5], dir:[.346,-.938] },{ at:[190.4,-15.5], dir:[.767,.642] }], GATE=[.55,4.4,3.6], LEVER={ at:[199.6,-10.6] };
 // ---------- once Sir Brightmane is beaten ----------
 // The two wickets of the square open. To the west a road leads to a gatehouse, where a lever lowers the drawbridge to the terrace. To the east lies the castle, whose doors one pushes open. State, as `after`: { bridge, doors } in seconds since each began, or -1; nothing at all while he still stands.
-export const BRIDGE={ z:7, w:2.2, from:263, hinge:[275,19.4], top:22, time:5.2, mouth:256.3 }, LEVER2={ at:[282.2,8.8] };
 export const ROAD=[[254,7,22],[263,7,22],[275,7,19.4],[285,7,17],[291,4.4,17],[297,.4,17],[312,0,17]];
 export const BOXES=[[331,338,2.1],[336.5,375,4.2],[373.6,409,10]], HALL={ x:[372.6,409.4], half:10, high:12.4 }, DOOR={ x:371.9, half:4.25, long:4.2, high:8.6, thick:.7, strain:2.2, push:7, swing:5, slip:.65, wide:1.54 };
 export const PILLARS=[379.4,384.4,389.4,394.4,399.4].flatMap(x => [[x,-6.2,.65],[x,6.2,.65]]), THRONES=[[407.2,0,.9,1.1],[407.4,-3.6,.68,.85],[407.4,3.6,.68,.85]], TABLES=[[386.9,-8.5,2.3,.5],[386.9,8.5,2.3,.5],[396.9,-8.5,2.3,.5],[396.9,8.5,2.3,.5]];

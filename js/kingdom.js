@@ -3,41 +3,29 @@
 import { LEVELS } from './levels.js';
 import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
 import { flight } from './moves.js';
-import { ISLAND, trail, sidesOf } from './island.js';
-import { PALADIN, SPEARS, PaladinSim } from './paladin.js';
-import { KnightSim } from './knight.js';
-import { WizardSim } from './wizard.js';
-import { GrandWizardSim } from './grandwizard.js';
-import { MountedSim, wakes } from './mounted.js';
-import { scoutBot } from './scout.js';
+import { ISLAND, trail } from './island.js';
+import { PALADIN } from './paladin.js';
 import { OBJECTS } from './kingdom-objects.js';
 import * as LAND from './kingdom-map.js';
 import { THRONE, WATCH, KNEEL, RING, place, front, playerStands, castStands } from './throne.js';
 import { ThroneFight, ThronePair } from './throne-fight.js';
-const { MOBS, BOSS, CHEST, CHEST2, LEVER, LEVER2, GATES, GATE, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
+const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
 
 export const KINGDOM={
-  lever:{ near:2.2, opens:.8 },  // how close the player has to stand to pull it, and how many seconds later one can go through the gates
+  lever:ISLAND.lever,
   bridge:{ near:3.2 },           // the same for the lever of the drawbridge, which works both ways and answers again once the bridge stands still
   doors:{ from:367.4, wide:3.6, comes:.9, lets:.55, reach:.60 }, // from here on, and this far from the middle, one can push the castle's doors. comes: seconds until the hands are on them. lets: the player lets go this long after the last shove. reach: how far in front of the player the hands are
   throne:{ near:2.6, most:3, arc:.35, strikes:.55, line:1 }, // near: how close to the king one gets the prompt. most: whoever attacks him from further off begins the end from this far in front of him. arc, strikes: a blow counts as one at him if he is this nearly ahead (a cosine) and at most this much further off than it reaches. A blow counts from 0.6 of the way to its hit, because without a lock a lunge can go past him. line: the same for a thrown weapon, how far it may pass from his middle, in metres
   // With friends, once the king is dead. asks: how many seconds the others have to choose, and then they bend the knee. take, kneel: the numbers for the map that mean the two answers. walk: how fast one goes to kneel. ready: seconds before the fight begins, fallen: and after it is decided.
   vow:{ asks:10, take:9, kneel:8, walk:1.9, ready:3, fallen:2.4 },
   hop:{ takes:.75, over:.9 },    // back over a wall on to a way: how many seconds it takes. Anything lower than over is an ordinary jump
-  throws:1.1,                    // a Wizard whom nobody can reach, because he stands higher or lower, casts again after this many seconds at the latest. See decide
 };
 // What a player has here besides Scout Island's, all numbers. up: the storey of the tower. su: the one of the place they are put back to. hop, heave: seconds since they began to climb over a wall, or to push the doors, or -1. hx, hy, hz: from where. jx, jy, jz: to where. top_: how high the wall is.
 const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['lever','small','since','bridge','lift','doors','crown'];
 // vow: 0 they haven't chosen, 1 they want the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
 // What happens once the king is dead, in this order: 0 nothing yet, 1 the others choose, 2 those who want the throne fight for it, 3 the last one standing takes it, 4 the last shot.
 const ACT={ choose:1, fight:2, takes:3, last:4 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1 };
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN, chests:[CHEST,CHEST2],
-  keeps:{ more:false, take2:-1 }, // more: they have the fourth healing pot. take2: seconds since they picked it up, or -1
-  kinds:{ knight:{ name:'Knight', Sim:KnightSim, bot:scoutBot }, wizard:{ name:'Wizard', Sim:WizardSim, throws:true, taste:{ far:true }, wide:.40, tall:1, wakes:(m,now) => { m.leapAt=now+.6; } },
-    grandwizard:{ name:'Grand Wizard', Sim:GrandWizardSim, throws:true, taste:{ far:true }, wide:.44, tall:1.15, wakes:(m,now) => { m.leapAt=now+.6; m.stormAt=now+4; m.streamAt=now+7; m.blinkAt=now+1; } }, mounted:{ name:'Mounted Knight', Sim:MountedSim, wide:.75, tall:1.45, turns:2.6, wakes },
-    bright:{ name:PALADIN.name, Sim:PaladinSim, wide:PALADIN.radius, wakes:(m,now) => { m.spearsAt=now+SPEARS.first; } } } });
-// The two gates of the shortcut as something nobody can look through, while they are shut.
-let bars; const barred=() => bars??=sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE]));
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN });
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), away=(x, z) => Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1]), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
 const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, loose:true }); // nobody does anything while somebody takes the throne
 const NOW={}; // the same object each time, because it is asked for very often
@@ -49,13 +37,10 @@ export class KingdomSim extends ROAD.Sim {
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],OWN,{ out:false }); }
   settle(k) { super.settle(k); const m=this.s.f[k+1]; m.up=MOBS[k].up||0; m.tied=MOBS[k].kind==='grandwizard'; } // tied: he never leaves the roof, not even by the stairs
   get costs() { return LEVELS.costs.kingdom; }
-  get through() { return this.s.lever>=KINGDOM.lever.opens; }
-  get shut() { return this.through?[]:barred(); }
   // The square holds everyone as long as he stands. What is open afterwards, see `after` in kingdom-map.js.
   get arena() { return !(this.s.since>=0); }
   get freed() { const s=this.s; if (!(s.since>=0)) return null; NOW.bridge=s.bridge; NOW.lift=s.lift; NOW.doors=s.doors; return NOW; }
   get dry() { return true; }
-  fills(p) { return ISLAND.pot.count+(p.more?1:0); }
 
   // ---------- the land ----------
   open(x, z, f) {
@@ -187,11 +172,8 @@ export class KingdomSim extends ROAD.Sim {
 
   // ---------- the enemies ----------
   bind(J, k) {
-    super.bind(J,k); const road=this, { kind }=MOBS[k]; if (kind!=='wizard'&&kind!=='grandwizard') return; const up=Object.getPrototypeOf(J).decide, me=() => road.s.f[k+1];
-    // The floor of his own storey, also round the tower.
-    J.floor=(x,z) => { const n=me().up; return ground(x,z,n&&away(x,z)<(n===LAST?RIM.out:CAVE.r)?n:0); }; J.stops=(a,b) => !ROAD.clear([a.x,a.y,a.z],[b.x,b.y,b.z],road.shut); if (kind==='grandwizard') J.spots=ROOF.spots.map(([x,z]) => ({ x, z }));
-    // Somebody whom his staff can't reach, because one of the two stands on a ledge, gets fire from any distance.
-    J.decide=(f, foe) => { if (road.level(f,foe)) return up.call(J,f,foe); f.leapAt=Math.min(f.leapAt,road.s.now+KINGDOM.throws); if (road.s.now>=f.leapAt-1e-6&&Math.cos(J.toward(f,foe)-f.face)>.88) J.string(f,foe,'throw'); }; }
+    super.bind(J,k); const me=() => this.s.f[k+1]; if (MOBS[k].kind==='grandwizard') J.spots=ROOF.spots.map(([x,z]) => ({ x, z }));
+    if (J.floor) J.floor=(x,z) => { const n=me().up; return ground(x,z,n&&away(x,z)<(n===LAST?RIM.out:CAVE.r)?n:0); }; } // the floor of his own storey, also round the tower
   // Once everybody is beaten, Sir Brightmane stays the one the player's blows are reckoned against. It has to be somebody.
   closest(list) { const i=super.closest(list); return i<0?TOP:i; }
   // Whom the camera and the effects of a giant are about.
@@ -202,36 +184,25 @@ export class KingdomSim extends ROAD.Sim {
   get atTop() { const s=this.s, p=this.p; return p.top||s.since>=0&&s.since<6&&p.x>FAR&&p.shot<0; }
   // Is somebody on the drawbridge, or over it?
   get crossed() { return this.crew.some(i => { const { x, z, state }=this.s.f[i]; return state!=='dead'&&x>BRIDGE.from-.6&&x<BRIDGE.hinge[0]+1&&Math.abs(z-BRIDGE.z)<BRIDGE.w+.8; }); }
-  // What the button would do where the player stands: '' for nothing.
-  get spot() {
-    const s=this.s, p=this.p, near=ISLAND.box.near, up=p.up||0; if (p.state==='dead'||this.rides(p)||p.aloft||s.act||s.phase!=='fight') return ''; const after=this.freed;
-    if (!p[this.prize]&&p.take<0&&up===LAST&&far(p,CHEST)<=near) return 'chest'; if (up) return ''; if (!p.more&&p.take2<0&&far(p,CHEST2)<=near) return 'small'; if (s.lever<0&&far(p,LEVER)<=KINGDOM.lever.near) return 'lever'; if (!after) return '';
+  get usable() { return super.usable&&!this.p.aloft&&!this.s.act; }
+  // Besides the chests and the lever of the shortcut: the lever of the drawbridge, the doors of the castle, and the throne.
+  get other() {
+    const s=this.s, p=this.p, after=this.freed; if (p.up||!after) return '';
     if (LAND.bridgeStill(after)&&far(p,LEVER2)<=KINGDOM.bridge.near) return s.bridge>=0&&this.crossed?'busy':'bridge'; const N=KINGDOM.doors; if (s.doors<0&&!this.crew.some(i => s.f[i].heave>=0)&&p.x>N.from&&p.x<DOOR.x&&Math.abs(p.z)<N.wide) return 'doors';
     const [f,z]=front(p.x,p.z); return s.doors>=0&&s.crown<0&&f>.6&&Math.hypot(f-1.4,z)<=KINGDOM.throne.near?'throne':''; }
-  get boxes() { const s=this.s; return [{ ...CHEST, holds:this.prize, open:s.chest, has:p => p[this.prize], take:p => p[this.prize]?-1:p.take }, { ...CHEST2, holds:'pot', open:s.small, has:p => p.more, take:p => p.more?-1:p.take2 }]; }
-  get offers() { return !!this.spot; }
-  get offer() { const s=this.s; return { chest:this.prized, small:s.small<0?'Open the chest':'Pick up the healing pot', lever:'Pull the lever', bridge:s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Take the throne' }[this.spot]||''; }
-  get found() { const { take, more, take2 }=this.p, s=this.s, { gives }=ISLAND.box, on=t => t>=gives&&t<gives+3.2; return this.p[this.prize]&&on(take)?this.prize:more&&on(take2)?'pot':s.lever>=0&&s.lever<3.2?'gates':s.since>=.7&&s.since<5.5?'freed':''; }
-  reach(i) {
-    const s=this.s, p=this.p, what=this.spot; if (!this.presses(i)) return;
-    if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='chest') { if (s.chest<0) { s.chest=0; this.say('open'); } else p.take=0; } else if (what==='small') { if (s.small<0) { s.small=0; this.say('open'); } else p.take2=0; }
-    else if (what==='bridge') { const raise=s.bridge>=0; s[raise?'lift':'bridge']=0; this.say('lever',{ bridge:raise?'up':'down' }); } else if (what==='doors') { Object.assign(p,{ heave:0, hx:p.x, hz:p.z, hy:p.face, low:false, sip:-1, trig:-1 }); this.set(p,'push',{ block:false, sprint:false, queued:-9, want:'' }); }
-    else if (what==='throne') this.crowns(); }
-  // There is something in both chests for everybody.
-  lid() {
-    const s=this.s, p=this.p, { gives, shows }=ISLAND.box; if (p.take>=0&&p.take<9&&s.chest>=shows) p.take+=STEP; if (p.take2>=0&&p.take2<9&&s.small>=shows) p.take2+=STEP;
-    if (!p[this.prize]&&p.take>=gives) this.gains(); if (!p.more&&p.take2>=gives) { p.more=true; p.pots++; this.say('found',{ what:'pot' }); } }
-  // The Wizards' fire and lightning. Each bolt strikes the first player in its way, whomever it was meant for.
-  missiles() {
+  get prompts() { return { bridge:this.s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Take the throne' }; }
+  get news() { const t=this.s.since; return t>=.7&&t<5.5?'freed':''; }
+  uses(what) {
+    const s=this.s, p=this.p; if (what==='bridge') { const raise=s.bridge>=0; s[raise?'lift':'bridge']=0; this.say('lever',{ bridge:raise?'up':'down' }); }
+    else if (what==='doors') { Object.assign(p,{ heave:0, hx:p.x, hz:p.z, hy:p.face, low:false, sip:-1, trig:-1 }); this.set(p,'push',{ block:false, sprint:false, queued:-9, want:'' }); } else if (what==='throne') this.crowns(); }
+  clocks() {
     const s=this.s; for (const k of WORLD) if (s[k]>=0&&s[k]<99) { const was=s[k]; s[k]+=STEP; if (k==='bridge'&&was<4.8&&s[k]>=4.8) this.events.push({ kind:'thump', by:0, vs:0, tick:s.tick }); } if (s.lift>=BRIDGE.time) s.bridge=s.lift=-1;
-    if (!this.stands(TOP)&&s.since<0) this.frees();
-    this.J.forEach((J,k) => { const f=s.f[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (s.f[i].x-f.spX)*Math.sin(f.spA)+(s.f[i].z-f.spZ)*Math.cos(f.spA);
-      if (!this.crew.filter(i => this.fair(i)&&this.shares(s.f[i],f)).sort((a,b) => at(a)-at(b)).some(i => this.as(i,() => J.pierces(q)))) J.comes(q); }); }
+    if (!this.stands(TOP)&&s.since<0) this.frees(); }
   // ---------- once Sir Brightmane is beaten ----------
   // That isn't the end: the way back and the castle open. It ends on the throne, or when the player falls who is on their own.
   get won() { return false; }
   frees() { const s=this.s; s.since=0; for (const i of this.seats) { s.f[i].top=s.f[i].fresh=false; } this.events.push({ kind:'freed', by:0, vs:TOP, tick:s.tick }); }
   // What a state that comes over the network has to hold besides Scout Island's.
-  sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir].every(Number.isInteger)&&s.act>=0&&s.act<=ACT.last&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&Number.isFinite(p.take2)&&typeof p.more==='boolean'&&typeof p.out==='boolean'); }
+  sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return super.sound(s,us)&&WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir].every(Number.isInteger)&&s.act>=0&&s.act<=ACT.last&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&typeof p.out==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;

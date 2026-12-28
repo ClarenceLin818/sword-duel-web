@@ -23,12 +23,13 @@ One rule shapes everything: **a fight is a pure function of the players' inputs.
 
 | Area | Files |
 | --- | --- |
+| Balance numbers | **`numbers.js`: health, posture, damage and rests of every mob and boss, side by side.** Look: `docs/ROSTER.md` |
 | Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js` |
 | Players' numbers | `data/weapon-stats.json` (damage, posture, timings per weapon), `RULES` in `sim.js`, `levels.js` (Souls, stats) |
 | AI duelist | `bot.js` (also the brain of Scout-like mobs, through `scoutBot` and friends) |
-| Mobs | `mobs.js` is the list. Each mob: `<id>.js` (numbers and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones are built like a boss with `enlist` from `boss.js` |
+| Mobs | `mobs.js` is the list. Each mob: `<id>.js` (spec and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones extend `MobSim`. `blocks.js` has the ready-made parts: `MobSim`, `Grabs`, `Charges`, `Throws`, `Blinks`, `Tosses`. `cast.js`: everybody who can stand in a level |
 | Bosses | `bosses.js` is the list. `boss.js` (BossSim, Big Toast), `paladin.js`, `orc.js`, `shogun.js`, `witch.js` (mini-boss, with `poison.js`), each with `-moves` and `-model`; `boss-view.js` draws them; `boss-gun.js`, `gift.js` (Gods' offer), `shock.js` (phase two shockwave), `music.js` |
-| Levels | `island.js` is the level engine (mobs who see, hear, chase; pots; chests; cannon). Per level: `<name>.js` rules and placements, `<name>-map.js` land, `<name>-objects.js` (made by `tools/<name>-objects.mjs`), `<name>-world.js` drawing. Shared: `lands.js`, `barriers.js` (made by `tools/barriers.mjs`), `barrier-view.js`, `level-map.js`, `jump-spots.js`, `levels.js`. Levels are `island`, `canyon`, `kingdom`, `castle` (the samurai level; its map, objects and world files start with `samurai-`, and `samurai.js` is the Samurai mob) |
+| Levels | `island.js` is the level engine (mobs who see, hear, chase; pots; chests; cannon). Per level: `<name>-places.js` **where everybody and everything stands**, `<name>.js` only the rules that no other level has, `<name>-map.js` land, `<name>-objects.js` (made by `tools/<name>-objects.mjs`), `<name>-world.js` drawing. Shared: `lands.js`, `barriers.js` (made by `tools/barriers.mjs`), `barrier-view.js`, `level-map.js`, `jump-spots.js`, `levels.js`. Levels are `island`, `canyon`, `kingdom`, `castle` (the samurai level; its map, objects and world files start with `samurai-`, and `samurai.js` is the Samurai mob) |
 | Arenas | `arena.js` draws from `data/<map>.json`; `MAP_IDS` and `FLOORS` in `sim.js`; `MAPS` in `ui.js`; `crowd.js` |
 | Screen | `view.js` (fighters, LOOKS, camera), `lens.js` (camera never clips), `pose.js`, `ui.js` (menus, HUD), `level-menu.js`, `inspect.js`, `audio.js` |
 | Modes and online | `main.js` (the loop and every mode), `net.js` (VERSION, PeerJS, rollback), `session.js` (up to 4), `brawl.js` (PvP for 4), `tutorial.js`, `drills.js`, `log.js` (fight logs), `input.js` |
@@ -37,8 +38,10 @@ To find where one thing is wired in, grep for an example's id instead of reading
 
 ## Common jobs
 
-- **Change a number** (health, damage, posture, speed): find it in `docs/ROSTER.md`, edit the file its last column names, then `npm run roster`. Collect several tweaks into one change.
-- **New mob**: `docs/NEW_MOB.md`. A Scout-like mob is a 1 KB rules file plus a look and clips.
+- **Change a number** (health, damage, posture, speed): edit `js/numbers.js` (an enemy) or `data/weapon-stats.json` (a player's weapon), then `npm run roster`. Collect several tweaks into one change.
+- **Move, add or remove a mob, chest or fire in a level**: `js/<name>-places.js`, nothing else.
+- **Change shared code without changing how anything plays**: `git worktree add ../before origin/main`, then `node tools/same.mjs ../before` plays 252 fights in both and names every one that differs (40 seconds).
+- **New mob**: `docs/NEW_MOB.md`. A Scout-like mob is a 1 KB rules file plus a look and clips; a big one picks its rules from `js/blocks.js`.
 - **New boss**: `docs/NEW_BOSS.md`, with the list of what every boss must have.
 - **New level**: `docs/NEW_LEVEL.md`, with the rules Clarence set for all levels.
 - **Is it too easy or too hard?** `npm run balance` plays scripted fights against every enemy in seconds, with no AI tokens. It also runs every night on GitHub; the report is `BALANCE.md` on the branch `balance`.
@@ -74,4 +77,4 @@ All players in a fight need the same version.
 - Original designs only: inspired by other games, never their names, characters or assets. This repo is public.
 - New mobs, bosses and maps get a preview that Clarence approves before they go live.
 - Comments say what and why in plain words, as the existing ones do. Match the style of the file you are in.
-- Keep the game engine-neutral where it is cheap: numbers in data or in one spec object, behaviour in code. The game will be ported to an engine once it is complete.
+- Keep the game engine-neutral where it is cheap: numbers in `numbers.js` or in one spec object, behaviour in code. The game will be ported to an engine once it is complete.
