@@ -1,7 +1,7 @@
 // Reads keyboard, mouse, controller and touch as one set of game buttons. Buttons are known by the names the menu shows.
-export const PAD=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press'], MOUSE=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
+export const PAD=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press','D-pad up','D-pad down','D-pad left','D-pad right'], MOUSE=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
 export const nice=e => e.code.startsWith('Key')?e.code.slice(3):e.code.startsWith('Digit')?e.code.slice(5):{ Space:'Space', ShiftLeft:'Left Shift', ShiftRight:'Right Shift', ControlLeft:'Left Ctrl', AltLeft:'Left Alt', AltRight:'Right Alt', Tab:'Tab', ArrowUp:'Up arrow', ArrowDown:'Down arrow', ArrowLeft:'Left arrow', ArrowRight:'Right arrow' }[e.code]||e.key;
-export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['V','B'], Roll:['Left Shift','X'], Jump:['Space','A'], Lock:['Middle mouse','Right stick press'], Switch:['Tab',''], Heal:['F','Y'], Shotgun:['R','RT'], Interact:['E','LT'], Crouch:['C','LT'], Map:['M','View'] }; // the right stick switches targets by a flick
+export const DEFAULT_KEYS={ Attack:['Left mouse','RB'], Block:['Right mouse','LB'], Forward:['W','Left stick'], Back:['S','Left stick'], Left:['A','Left stick'], Right:['D','Left stick'], Dash:['V','B'], Roll:['Left Shift','X'], Jump:['Space','A'], Lock:['Middle mouse','Right stick press'], Switch:['Tab',''], Heal:['F','Y'], Shotgun:['R','RT'], Spin:['X','D-pad up'], Interact:['E','LT'], Crouch:['C','LT'], Map:['M','View'] }; // the right stick switches targets by a flick
 const ALSO={ J:'Attack', K:'Block', E:'Dash', Q:'Roll', 'Up arrow':'Forward', 'Down arrow':'Back', 'Left arrow':'Left', 'Right arrow':'Right' }; // spare keys, unless rebound to something else. E dashes only where there is nothing to open, see read() in main.js
 const STEER=['Forward','Back','Left','Right'], TWICE=250; // a second press or flick within this many milliseconds of the first starts a sprint
 // A stick starts a sprint when it is flicked to its edge twice the same way, and keeps it until it comes back to the middle.
@@ -36,7 +36,7 @@ export class Input {
   clear() { this.rest(); this.hops=this.off=0; this.down.clear(); this.tapped.clear(); this.touch.clear(); this.stick.x=this.stick.y=0; this.pad()?.buttons.forEach((b,i) => { if (b.pressed) this.hush.add(i); }); } // a button still held from the menu counts only once it is let go
   pad() { try { return [...navigator.getGamepads()].find(g => g&&g.connected); } catch { return null; } }
   // Turns the free camera, in radians: right and up are positive.
-  look(right, up) { if (this.locked) return; this.yaw=(this.yaw-right)%(2*Math.PI); this.pitch=Math.max(-1.1,Math.min(.5,this.pitch+up)); }
+  look(right, up) { if (this.locked) return; this.yaw=(this.yaw-right)%(2*Math.PI); this.pitch=Math.max(-1.1,Math.min(.9,this.pitch+up)); }
   // Switching to another target while locked on, one to the right or, below 0, to the left. The wheel and a flick of the right stick come through here, a swipe on a touch screen too.
   hop(d) { if (this.locked) this.hops+=Math.sign(d); }
   // The mouse. Locked on it aims at other enemies, see AIM, and otherwise it turns the camera.
@@ -51,7 +51,7 @@ export class Input {
   read() {
     const pads=this.pad(); for (const i of this.hush) if (!pads?.buttons[i]?.pressed) this.hush.delete(i);
     const K=this.keys(), g=pads, on=a => { const names=[...this.names(a),'touch '+a]; if (names.some(n => this.down.has(n)||this.tapped.has(n))) return true; const i=PAD.indexOf(K[a][1]); return !!(g&&g.buttons[i]?.pressed&&!this.hush.has(i)); };
-    const ax=g?g.axes.map(v => Math.abs(v)<.18?0:v):[0,0], o={ attack:on('Attack'), block:on('Block'), dash:on('Dash'), roll:on('Roll'), jump:on('Jump'), heal:on('Heal'), shotgun:on('Shotgun'), interact:on('Interact'), crouch:on('Crouch'), forward:on('Forward')-on('Back')+this.stick.y-(ax[1]||0), side:on('Right')-on('Left')+this.stick.x+(ax[0]||0) };
+    const ax=g?g.axes.map(v => Math.abs(v)<.18?0:v):[0,0], o={ attack:on('Attack'), block:on('Block'), dash:on('Dash'), roll:on('Roll'), jump:on('Jump'), heal:on('Heal'), shotgun:on('Shotgun'), spin:on('Spin'), interact:on('Interact'), crouch:on('Crouch'), forward:on('Forward')-on('Back')+this.stick.y-(ax[1]||0), side:on('Right')-on('Left')+this.stick.x+(ax[0]||0) };
     const push=!!g?.buttons[10]?.pressed, x=g?.axes[0]||0, y=g?.axes[1]||0; if (g&&this.pads.move(x,y,performance.now())) this.anew=true;
     if (push&&!this.pushed&&Math.hypot(x,y)>=.3) { this.pads.on=true; this.anew=true; } this.pushed=push;
     // A new double tap has to be seen as a new press, so if the last one never seemed to end there is one tick without it.

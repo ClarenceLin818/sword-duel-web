@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, SIGHT, loft } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
 import { drill } from './drills.js';
@@ -173,7 +173,7 @@ async function start() {
     if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); if (own&&!G.sim.god) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(e.by,f,!!G.sim.god); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
     if (e.kind==='souls'&&own) { gained(e.amount); sound.play('menuselect',{ pitch:1.35, exact:true }); }
     if (e.kind==='level'&&own) { sound.play('heal',{ pitch:1.45, exact:true }); ui.grew(e.stat); }
-    if (e.kind==='click'&&own) { sound.play('dry',{ exact:true }); ui.empty(); }
+    if (e.kind==='click'&&own) { sound.play('dry',{ exact:true }); ui.empty(e.what); }
     if (e.kind==='dry'&&own) ui.toast(e.full?'You’re at full health.':'No healing pots left.');
     if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
     if (e.kind==='load') { sound.play('step',{ loud:1.6 }); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
@@ -203,10 +203,15 @@ async function start() {
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o:{ ...o, loud:(o?.loud??1)*sound.volume.near } }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
-    if (e.kind==='swing'&&!thrown&&!(big&&e.by===gi&&rules.kit.M[e.move]?.calls)) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='swing'&&!thrown&&!m(e.by,e.move)?.turns&&!(big&&e.by===gi&&rules.kit.M[e.move]?.calls)) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    // Once for each time round, the last one the loudest.
+    if (e.kind==='whirl') { sound.play('swing',{ pitch:pitch(e.by,e.move)*(.92+.1*e.turn), loud:1.15+.15*e.turn }); if (mine) view.bump(.35); }
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
     if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    // The shockwave of his rage, louder and harder the nearer he is.
+    if (e.kind==='ignite') cues.push({ at:s.now+Math.max(0,kit.clips.ignite.burst-.4), by:e.by, move:'', name:'charged', o:{ pitch:.8, loud:sound.volume.near } });
+    if (e.kind==='shock') { const close=Math.max(.3,1-apart/16); sound.play('slam',{ pitch:.5, loud:1.4*close }); sound.play('smash',{ pitch:.55, loud:1.1*close }); view.rumble(2.6*close,1.6); }
     if (e.kind==='tremor') { view.rumble(e.burst?2.6:3.2,1.4); }
     if (e.kind==='lance') view.bump(.7); if (e.kind==='wave') view.bump(.25);
     if (e.kind==='mark') { const F=s.f[gi], loud=Math.min(1,Math.sqrt(F.every/.5)); sound.play(kit.cries?.mark||'skymark',{ exact:true, loud:.8*loud }); later(kit.cries?.falls||'skystrike',kit.M[e.move].falls-.20,{ pitch:.94+.03*(e.spear%3), loud }); } if (e.kind==='strike') { const F=s.f[gi], me=s.f[G.me]; let d=99; for (let k=0;k<F.marks.length;k+=3) if (F.marks[k]===e.spear) d=Math.min(d,Math.hypot(me.x-F.marks[k+1],me.z-F.marks[k+2])); view.bump(1.3*Math.max(.15,1-d/8),.6); }
@@ -248,12 +253,14 @@ async function start() {
   let cues=[], beat=0, burning=false;
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const grabs=i => { G.grab=!!(!ui.open&&i.interact&&(G.grab||G.island&&G.sim.offers||nearGift(G.sim.s.f[G.me]))); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
-  const read=() => { const held=input.locked, i=grabs(ui.open?input.still():input.read()); if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
+  // A throw goes to the height the middle of the screen points at, and never lower than level. See LOFT in sim.js.
+  const aloft=i => { const me=G.sim.s.f[G.me]; if (me&&G.sim.lofts(me,i)) Object.assign(i,loft(Math.atan2(1.65+SIGHT.far*Math.tan(input.pitch)-THROW.height,SIGHT.far-THROW.ahead))); };
+  const read=() => { const held=input.locked, i=grabs(ui.open?input.still():input.read()); if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); aloft(i); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); else if (G.brawl) G.holds(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
-    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:tools?order||(G.grab?ISLAND.box.button:+!!i.shotgun):G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, opens the chest, crouches, buys levels and respawns
+    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?1:i.spin&&G.island&&!G.sim.asked?ISLAND.spin.button:0):G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; if (G.island) G.sim.tick([read()]); else G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;

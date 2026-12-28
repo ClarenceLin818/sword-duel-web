@@ -356,7 +356,7 @@ export class View {
     if (g) { const k=Math.sin((t-m.glint)/WARN.glint.time*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
     tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-lead&&t<m.end+.05; if (!tr.visible) { v.halt=-1; return; }
-    const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), from=Math.max(m.hit-lead,t1-(deep?.11:.075)); let t0=from, n=0, last=null;
+    const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), from=Math.max(m.hit-lead,t1-(deep?.11:m.turns?.10:.075)); let t0=from, n=0, last=null;
     // The blade stops in a critical strike's long pause: the streak runs out behind it, and afterwards shows only the rest of the way.
     if (deep&&sim.still(i)) { if (!(v.halt>=0)) { v.halt=t; v.halted=0; } v.halted+=dt; t0=lerp(from,t1,Math.min(1,v.halted/CRITICAL.streak.fade)); } else if (deep&&v.halt>=0) t0=Math.max(from,v.halt);
     if (deep&&t1-t0<.002) { tr.visible=false; return; }
@@ -377,7 +377,7 @@ export class View {
   toss(s, i, extra) {
     const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
     for (const id in v.out) v.out[id].visible=id===f.w;
-    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t), e=Math.min(1,t/.08), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
+    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP), e=Math.min(1,t/.08), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
     let tilt=(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e), roll=-Math.PI/2;
     if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.up,e),f.flyZ+cs*far-sn*side); }
     else { // it bounces off what it hit, or slides on, and ends up flat on the floor

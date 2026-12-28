@@ -34,13 +34,14 @@ export function mapPage(ui) {
   const G=ui.G; return { h:G.land.name, sub:G.sim.freed?G.land.after(G.sim.s):G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); handle(e,PICTURES[G.land.id],() => whereIs(G.sim.land,G.sim.p),() => ui.look,to => { ui.look=to; }); return e; } }] }; }
 
 // Everything the player carries. It is a list to read: pointing at something explains it.
-export function bagPage(ui, gun) {
+export function bagPage(ui, gun, whirl) {
   const G=ui.G, p=G.sim.p, N=ISLAND.pot, heals=Math.round(p.most*N.heals), W=p.w, say=t => { document.querySelector('#info').innerHTML=''; document.querySelector('#info').append(el('p','',t)); }, name=W[0].toUpperCase()+W.slice(1);
   const item=(pic, title, sub, key, text, off) => ({ make:() => { const e=el('button','row bag'+(off?' off':'')), t=el('span','',title); e.type='button'; t.append(el('small','',sub)); e.append(pic,t); if (key) e.append(el('kbd','',key)); e.onclick=e.onfocus=e.onmouseenter=() => say(text); return e; } });
   const most=G.land.pots(p), pot=`Gives back half of your health. Being hit or dodging stops you, and then the pot stays full. All ${most} are refilled when you start again ${G.land.at}.`;
   const img=el('span','pic wide'), i=el('img'); i.src=`img/l-${W}.png`; i.alt=''; img.append(i);
   return { h:'Inventory', info:() => say(pot), rows:[{ head:'Healing' },item(drawn('pic',POT),'Healing pot',`${p.pots} of ${most} left. Heals ${heals}`,ui.key('Heal'),pot,!p.pots),
-    ...(p.gun||G.land.empty?[{ head:'Secondary weapon' },p.gun?item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.gun.load} seconds.`} Levels don’t change it.`):item(drawn('pic',gun),'Empty','Not found yet','',G.land.empty,true)]:[]),
+    ...(p.spin||G.land.empty?[{ head:'Special attack' },p.spin?item(drawn('pic',whirl),'Spin attack','Three times round, three hits',ui.key('Spin'),`Spins you round three times with your weapon and hits everyone near you each time, on every side. A block doesn’t stop it, a parry does. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.spin.load} seconds.`}`):item(drawn('pic',whirl),'Empty','Not learned yet','',G.land.empty,true)]:[]),
+    ...(p.gun?[{ head:'Secondary weapon' },item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.gun.load} seconds.`} Levels don’t change it.`)]:[]),
     { head:'Weapon' },item(img,name,p.armed?'In your hand':'On the floor',ui.key('Attack'),p.armed?`Your main weapon. The Level tab makes it stronger and faster, and the Menu tab changes it.`:'Walk over it to pick it up.')] }; }
 
 // The Souls at the top right of the fight screen. New amounts count up.

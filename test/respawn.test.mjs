@@ -4,10 +4,10 @@ import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const recovers=.5; // posture goes down by less than this in one tick anyway
-const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','falls','upHealth','upDamage','most','force','w'];
+const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','spin','falls','upHealth','upDamage','most','force','w'];
 const game=(Sim, god=true, opts={}) => { const g=new Sim({ seed:4, god, ...opts }); g.begin([1]); return g; }, start=g => g.land.at(...g.land.SPAWN.at), away=g => { const [x,z]=start(g); return Math.hypot(g.p.x-x,g.p.z-z); };
 // In the middle of the way, hurt, with one mob beaten, the next one after the player, and things they have found.
-const onTheWay=Sim => { const g=game(Sim), m=g.s.f[3]; Object.assign(g.s.f[2],{ state:'dead', health:0, t:9 }); Object.assign(g.p,{ x:m.x+1.5, z:m.z, lx:m.x+1.5, lz:m.z, health:40, posture:30, pots:1, souls:777, gun:Sim===IslandSim, upHealth:1, most:125 }); m.health-=5; g.wake(2); g.tick([still]); return g; };
+const onTheWay=Sim => { const g=game(Sim), m=g.s.f[3]; Object.assign(g.s.f[2],{ state:'dead', health:0, t:9 }); Object.assign(g.p,{ x:m.x+1.5, z:m.z, lx:m.x+1.5, lz:m.z, health:40, posture:30, pots:1, souls:777, gun:Sim===IslandSim, spin:Sim===IslandSim, upHealth:1, most:125 }); m.health-=5; g.wake(2); g.tick([still]); return g; };
 
 for (const Sim of [IslandSim,CanyonSim,KingdomSim]) {
   test(`respawn, ${Sim.name}: back at the start with everything, and everyone beaten stays beaten`, () => {

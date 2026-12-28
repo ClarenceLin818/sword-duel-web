@@ -8,8 +8,8 @@ export const SPAWN={ at:[40,213], size:[66,107] };
 export const FIRES=[{ at:[464,291], name:'First campfire' },{ at:[945,248], name:'Second campfire' }];
 export const TREES=[{ at:[251,82], kind:'palm' },{ at:[471,333], kind:'palm' },{ at:[1200,106], kind:'round' },{ at:[1220,317], kind:'round' }];
 export const CANNON={ at:[1245,199], r:48 }, BOSS={ at:[1739,209], r:127, up:.95, beach:27 }; // beach: metres from the middle to the water, as on Ember Isle
-// The chest with the shotgun, behind the Scoutmaster, and the place it faces. Asked for by Clarence.
-export const CHEST={ at:[882,20], face:[856,24], r:.55, size:[1.25,.78,.86] }; // size: wide, deep, high, in metres
+// The chest with the spin attack, behind the Scoutmaster, and the place it faces. Asked for by Clarence.
+export const CHEST={ holds:'spin', at:[882,20], face:[856,24], r:.55, size:[1.25,.78,.86] }; // size: wide, deep, high, in metres
 // face: a place in the picture that he looks at.
 export const MOBS=[
   { kind:'scout', at:[157,159], patrol:[[157,159],[157,247]] },

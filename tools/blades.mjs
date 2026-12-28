@@ -4,7 +4,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
 // js/pose.js names three.js the way browsers find it, so Node gets a copy with full paths
 const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replace("'./moves.js'",`'${here('js/moves.js')}'`));
-const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
+const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
 loadWeapons(JSON.parse(read('data/weapon-stats.json'))); const shapes=JSON.parse(read('data/weapons.json')).weapons;
 const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it
@@ -18,7 +18,7 @@ const { SWORD }=await import(here('js/knight-model.js')), { KNIGHT }=await impor
 const { SWORD:TACHI }=await import(here('js/hatamoto-model.js')), { HATAMOTO }=await import(here('js/hatamoto.js')); shapes[HATAMOTO.arm]=TACHI;
 const { KATANA }=await import(here('js/samurai-model.js')), { SAMURAI }=await import(here('js/samurai.js')); shapes[SAMURAI.arm]=KATANA;
 const { HOE }=await import(here('js/peasant-model.js')), { PEASANT }=await import(here('js/peasant.js')); shapes[PEASANT.arm]=HOE;
-const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS),KNIGHT.arm,HATAMOTO.arm,SAMURAI.arm,PEASANT.arm].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
+const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS),KNIGHT.arm,HATAMOTO.arm,SAMURAI.arm,PEASANT.arm].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS,SPIN.move]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
 fs.writeFileSync(here('js/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge, and in a blow with both sticks along the left one.

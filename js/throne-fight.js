@@ -27,7 +27,7 @@ export class ThroneFight extends BrawlSim {
   // One step for these players. idle: they stand ready, and it hasn't begun.
   run(all, on, idle) {
     const input=[...all], r=this.road, s=r.s, F=r.seats.map(i => s.f[i]), other=k => on.find(j => j!==k&&F[j].state!=='dead')??on.find(j => j!==k)??k; this.on=on;
-    if (!idle) for (const k of on) { const f=F[k]; f.held_=f.pause>0; if (f.state!=='dead') input[k]=r.as(r.seat(k),() => r.trigger(input[k])); }
+    if (!idle) for (const k of on) { const f=F[k]; f.held_=f.pause>0; if (f.state!=='dead') input[k]=r.as(r.seat(k),() => { const i=r.trigger(input[k]); r.spin(i); return i; }); }
     for (const k of on) for (const w of WHO) { const j=r.playerAt(F[k][w]); F[k][w]=j>=0&&on.includes(j)&&j!==k?j:w==='foe'||w==='mark'?other(k):-1; }
     this.s={ ...s, f:F, freeze:0, phase:idle?'count':'fight' }; this.events=[]; this.step(input.map(i => i.loose?i:{ ...i, foe:r.playerAt(i.foe) })); s.now=this.s.now;
     for (const k of on) for (const w of WHO) if (F[k][w]>=0) F[k][w]=r.seat(F[k][w]);

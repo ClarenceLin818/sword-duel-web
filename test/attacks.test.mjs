@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning } from '../js/sim.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime } from '../js/moves.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
@@ -79,7 +79,7 @@ test('block held for 0.15 s and then attack throws; sooner, or just after a bloc
 test('a hit before 0.60 s cancels the throw and the weapon stays in the hand', () => {
   const d=ready(1.9); run(d,75,toss(20),i=>pack({attack:i>=22&&i<25})); assert.deepEqual(swings(d),['throw']); assert.ok(find(d,'hit',0)); assert.ok(d.s.f[0].armed&&!d.s.f[0].thrown&&!find(d,'release')); run(d,20); assert.deepEqual(swings(run(d,10,press('attack',0))),['throw','slash1']); });
 test('the thrown weapon arrives when the notes say, for its own damage', () => {
-  for (const [w,ts] of [['quillblade',[.69,.79,.94]],['broadwing',[.72,.83,1.03]],['longbill',[.67,.75,.86]]]) for (const [n,gap] of [3,5,8].entries()) { const d=ready(gap,w); run(d,90,toss(20)); const h=find(d,'hit',1); assert.ok(h,w+gap); near((h.tick-find(d,'swing').tick)*TICK,ts[n],.05,w+gap); assert.equal(h.damage,ARMS[w].M.throw.damage); assert.ok(!h.heavy); assert.equal(d.s.f[1].from||'hitL','hitL'); } });
+  for (const [w,ts] of [['quillblade',[.69,.79,.89]],['broadwing',[.72,.83,.98]],['longbill',[.67,.75,.84]]]) for (const [n,gap] of [3,5,8].entries()) { const d=ready(gap,w); run(d,90,toss(20)); const h=find(d,'hit',1); assert.ok(h,w+gap); near((h.tick-find(d,'swing').tick)*TICK,ts[n],.05,w+gap); assert.equal(h.damage,ARMS[w].M.throw.damage); assert.ok(!h.heavy); assert.equal(d.s.f[1].from||'hitL','hitL'); } });
 test('it can be blocked, for double posture, and parried without recoil or lock', () => {
   const d=land(fly(5,'quillblade',pack({block:1})),pack({block:1})), b=find(d,'block',1); assert.equal(b.posture,40); assert.equal(d.s.f[1].health,100); near(d.s.f[0].restX,2.5-1.1,.2);
   const p=land(fly(5),e=>pack({block:e.s.f[0].flyFor>.08})), f=p.s.f[0]; assert.ok(find(p,'parry',1)); assert.equal(f.posture,ARMS.quillblade.parried); assert.notEqual(f.state,'recoil'); assert.ok(!p.locked(f)&&p.s.f[1].riposteTill<0); near(f.restX,2.5+2.5,.2);
@@ -87,9 +87,17 @@ test('it can be blocked, for double posture, and parried without recoil or lock'
 test('a parry that fills the meter still breaks the thrower', () => { const d=fly(5); d.s.f[0].posture=95; land(d,e=>pack({block:e.s.f[0].flyFor>.08})); assert.equal(d.s.f[0].state,'stagger'); });
 test('dash, roll and a far jump let it pass, a near jump does not', () => {
   for (const k of ['dash','roll']) { const d=fly(5); land(d,e=>pack({side:1,[k]:e.s.f[0].flyFor>.08})); assert.ok(!find(d,'hit'),k); assert.equal(find(d,'miss',0)?.move,'throw'); }
-  const over=gap=>{ for (let at=0;at<50;at++) { const d=ready(gap); run(d,95,toss(20),i=>pack({jump:i>=20+at&&i<23+at})); if (!find(d,'hit',1)) return true; } return false; }; assert.ok(over(8)); assert.ok(!over(3)); });
+  const over=gap=>{ for (let at=0;at<50;at++) { const d=ready(gap); run(d,95,toss(20),i=>pack({jump:i>=20+at&&i<23+at})); if (!find(d,'hit',1)) return true; } return false; }; assert.ok(over(12)); assert.ok(!over(3)); });
 test('it goes where the thrower looks, and a miss flies its whole range', () => {
-  const d=land(fly(6,'quillblade',NEUTRAL,0,{loose:1,yaw:camera(ready(6),...ready(6).s.f,0)})), f=d.s.f[0]; near(f.fallX,-3,.07); near(f.fallZ,.36+.6+10,.2); assert.ok(f.restZ>f.fallZ-.6&&d.open(f.restX,f.restZ)>=THROW.inside-1e-6); assert.ok(find(d,'miss',0)); assert.equal(find(d,'miss',0).through,''); near(f.restAt-d.s.now,.4,.02); });
+  const d=land(fly(6,'quillblade',NEUTRAL,0,{loose:1,yaw:camera(ready(6),...ready(6).s.f,0)})), f=d.s.f[0]; near(f.fallX,-3,.07); assert.ok(f.fallZ>11.4&&d.open(f.fallX,f.fallZ)<=.3,'as far as the arena goes'); near(flight('quillblade',flightTime('quillblade')).along,.6+15,.01); near(flight('broadwing',9).along,.6+12,.01); near(flight('longbill',9).along,.6+20,.01); assert.ok(flight('longbill',9).done); assert.ok(f.restZ>f.fallZ-1.7&&d.open(f.restX,f.restZ)>=THROW.inside-1e-6); assert.ok(find(d,'miss',0)); assert.equal(find(d,'miss',0).through,''); near(f.restAt-d.s.now,.4,.02); });
+test('with the free camera it can be thrown upwards: over a head, higher and further, and it comes down where its owner can get it', () => {
+  assert.deepEqual(loft(0),{ forward:0, side:0 }); assert.deepEqual(loft(9),loft(LOFT.most)); assert.deepEqual(loft(-1),loft(0));
+  const up=(gap, a, o={}) => { const d=ready(gap), yaw=camera(d,...d.s.f,Math.PI/2), aim=i => i>21&&!o.locked?loft(a):{}; let i=0; while (d.s.f[0].armed&&i<80) { d.tick(pack({ loose:!o.locked, yaw, ...aim(i), ...o.keys?.(i), block:i<23, attack:i>=20&&i<23 }),NEUTRAL); i++; } assert.ok(!d.s.f[0].armed,'thrown'); return d; };
+  const level=land(up(5,0)); assert.equal(level.s.f[0].flyP,0); assert.ok(find(level,'hit',1));
+  const high=up(5,.6), f=high.s.f[0]; near(f.flyP,.6,.002); let top=0, t=0; while (f.restAt<0&&t++<400) { high.tick(pack({ loose:1 }),NEUTRAL); top=Math.max(top,flight(f.w,f.flyFor,f.flyP).up); } assert.ok(!find(high,'hit',1),'over the head'); assert.ok(find(high,'miss',0)); assert.ok(top>6,'top '+top); assert.ok(high.open(f.restX,f.restZ)>=THROW.inside-1e-6);
+  const low=land(up(5,.12)); assert.ok(find(low,'hit',1),'a little upwards still hits the chest or head');
+  assert.equal(land(up(5,.6,{ locked:true })).s.f[0].flyP,0,'locked on it goes level'); assert.ok(up(5,.6,{ keys:i => i>40?{ forward:1, roll:1 }:{} }).s.f[0].flyP>.5,'a roll pressed while it is drawn back keeps the aim');
+  for (const w of WEAPON_IDS) { let was=0; for (const a of [0,.15,.3]) { let t=0; while (!flight(w,t,a).done) t+=1/240; assert.ok(flight(w,t,a).along>was,w+' further at '+a); was=flight(w,t,a).along; assert.ok(t<3); } let t=0; while (!flight(w,t,LOFT.most).done) t+=1/240; assert.ok(t<3&&flight(w,t,LOFT.most).along>5,w+' comes down'); } });
 test('it always comes to rest where its owner can get it', () => {
   for (const map of [0,2,3]) for (const w of WEAPON_IDS) for (let a=0;a<12;a++) for (const [x,z] of [[0,0],[4,3],[-5,0]]) { const d=ready(1,w,map), f=d.s.f[0]; d.s.f[1].x=9; d.s.f[1].z=-9; d.keep(d.s.f[1],0); f.x=x; f.z=z; f.face=a*Math.PI/6; d.release(f); for (let i=0;i<90&&f.restAt<0;i++) d.tick(pack({map}),pack({map}));
     assert.ok(f.restAt>0); if (!find(d,'hit')) assert.ok(d.open(f.restX,f.restZ)>=THROW.inside-1e-6,`${map} ${w} ${a}`); assert.ok(d.open(f.fallX,f.fallZ)>-.65); } });

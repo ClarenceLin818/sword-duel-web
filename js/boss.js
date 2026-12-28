@@ -23,6 +23,9 @@ export const BOSS = {
   pause:[[.70,1.30],[.25,.55]], nag:.20, spinWait:9, leapWait:9, first:1.2,
   front:.95,                  // half the width of the strip his fists cover in front of him
   body:[.30,1.45,.32],        // the player as an upright capsule: from, to, radius
+  // The shockwave of his rage, asked for by Clarence: it throws everybody back and hurts them. It leaves him at the burst of his ignite clip, runs outwards at speed metres a second as far as reach, and is deep metres thick.
+  // push: how fast it throws someone back, in metres a second, which RULES.accel brakes: 13 is about 3.5 m. stun: how long they reel, and until when they can't block. color: of the wave, for the view.
+  shock:{ reach:9, speed:16, deep:.9, damage:20, posture:20, push:13, stun:[.70,.55], color:'#ff8a2a' },
 };
 // Everything the rules need to know about each boss, by the name of his weapon. See the end of the list of strings for what is in a kit.
 export const KITS={}, kitOf = f => KITS[f.w];
@@ -30,6 +33,12 @@ export const KITS={}, kitOf = f => KITS[f.w];
 export const pace=f => f.giant&&f.hot&&f.state==='attack'&&!kitOf(f).steady?.includes(f.move)?kitOf(f).spec.haste:f.giant?1:tempo(f);
 // Which fighter player k is: the boss stands between the host and the others.
 export const seat=k => k?k+1:0;
+// The shockwave can't be blocked or parried, like every attack that flashes red, and his weapon does flash before it. It has a name of its own because it is no move: he does it while he is in the state ignite.
+export const SHOCKWAVE='shockwave'; UNPARRYABLE.push(SHOCKWAVE);
+// How far it has come t seconds into his rage, in metres, or -1 when it isn't there.
+export const shocks=(f, t=f.t) => { const K=kitOf(f), S=K.spec.shock, since=t-K.clips.ignite.burst, way=K.spec.radius+since*S.speed; return f.state==='ignite'&&since>=-1e-6&&way<=S.reach+S.deep?way:-1; };
+// His weapon's red flash before it, 0 to 1, as long before as with a player's red attack.
+export const flares=(f, t=f.t) => { const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.state==='ignite'?t-kitOf(f).clips.ignite.burst+before:-1; return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); };
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
@@ -72,7 +81,7 @@ export class BossSim extends Sim {
     Object.assign(f,{ w:this.kit.arms, x:this.spec.start[1], face:-Math.PI/2, health, most:health, brim:posture, target:0, run:0, giant:true, hot:false, seed:((this.opts.seed|0)+Math.imul(extra,7919))|0, hitN:-1, moves:'', wait:this.spec.first, goWas:0, far:1, spinAt:0, leapAt:3, last:'', stride:0, ang:0 }); if (n>1) this.pick(f); }
   get goal() { return 1; } // one win ends it
   full(f) { return f.giant?f.brim:RULES.posture; }
-  blow(f, move) { return f.giant?{ ...ARMS[this.kit.arms].M[move], ...this.kit.M[move].hits[Math.max(0,f.hitN)], near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side, ...(this.god?{ damage:0, posture:0 }:{}) }:super.blow(f,move); }
+  blow(f, move) { if (f.giant&&move===SHOCKWAVE) { const { damage, posture }=this.spec.shock; return { damage:this.god?0:damage, posture:this.god?0:posture, reach:this.spec.shock.reach, near:0, parry:'parryL', heavy:true }; } return f.giant?{ ...ARMS[this.kit.arms].M[move], ...this.kit.M[move].hits[Math.max(0,f.hitN)], near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side, ...(this.god?{ damage:0, posture:0 }:{}) }:super.blow(f,move); }
   wide(foe) { return foe.giant?this.spec.radius:super.wide(foe); }
   kneelTill() { return this.spec.critical; }
   // The step brings the player to him from wherever his stick was parried.
@@ -89,7 +98,7 @@ export class BossSim extends Sim {
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc)||front>0&&Math.abs(Math.sin(a))*this.span()<=RULES.aimLine+this.edge; }
   touches(f, foe, m) {
     if (this.dist()>m.reach||f.t>m.end+1e-6) return false; const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), left=x*c-z*s, ahead=x*s+z*c;
-    if (ahead>0&&Math.abs(left)<=this.spec.radius) return f.t>=(m.ahead??m.hit)-1e-6;
+    if (!m.turns&&ahead>0&&Math.abs(left)<=this.spec.radius) return f.t>=(m.ahead??m.hit)-1e-6;
     const row=f.t>=m.hit-1e-6&&m.blade?.[Math.min(m.blade.length-1,Math.round((f.t-m.hit)/STEP))]; if (!row) return false;
     for (let k=0;k<row.length;k+=4) { const ax=row[k]/100, az=row[k+1]/100, dx=row[k+2]/100-ax, dz=row[k+3]/100-az, u=Math.max(0,Math.min(1,((left-ax)*dx+(ahead-az)*dz)/(dx*dx+dz*dz||1))); if (Math.hypot(left-ax-dx*u,ahead-az-dz*u)<=this.spec.radius) return true; }
     return false; }
@@ -104,7 +113,7 @@ export class BossSim extends Sim {
       const over=need-this.span(); if (over>.01&&need-d<.25) { b.x-=ux*over; b.z-=uz*over; } }
     this.keep(a,0); this.keep(b,this.edge); }
   resolve(i, move) {
-    if (i===1) { const p=this.s.f[0], { slide, flash }=p, { freeze }=this.s, how=super.resolve(1,move); if (!this.god) return how;
+    if (i===1) { const p=this.s.f[0], { slide, flash }=p, { freeze }=this.s, firm=this.steady(p), how=super.resolve(1,move); if (move===SHOCKWAVE&&how==='hit'&&!firm) this.repels(p); if (!this.god) return how;
       p.slide=slide; if (how==='hit') { p.flash=flash; this.s.freeze=freeze; this.events.at(-1).god=true; } return how; } // God mode: it is seen and heard, and nothing else
     const s=this.s, f=s.f[0], foe=s.f[1], m=this.blow(f,move), far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
     const damage=this.god?foe.health:m.damage, cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
@@ -119,8 +128,10 @@ export class BossSim extends Sim {
     else if (spoilt) { this.emit('spoilt',1,{ move:foe.move }); this.breaks(1); }
     else if (broke) this.breaks(1);
     return 'hit'; }
+  // The shockwave throws a player back, away from him. Their speed does the rest, so walls and ledges stop them as always.
+  repels(p) { const S=this.spec.shock, a=this.toward(this.s.f[1],p); p.slide=0; p.vx=Math.sin(a)*S.push; p.vz=Math.cos(a)*S.push; if (p.state==='hit') [p.hitFor,p.hitGuard]=S.stun; }
   spoilt() { return false; } // whether this hit breaks what he is doing
-  unbroken() { return false; } // whether his posture can't break now: the bar stops just short of full
+  unbroken(f) { return f.state==='ignite'; } // whether his posture can't break now: the bar stops just short of full. Nothing stops his rage, or the shockwave would never come
   paces(f, d) { return d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0; } // how fast he walks up to someone d metres away, or back
   during() {} // more to do at every step of an attack
   special() { return false; } // whether he starts something of his own instead of a string
@@ -160,7 +171,7 @@ export class BossSim extends Sim {
     if (F[f.target].state==='dead'&&this.team.some(p => p.state!=='dead')) { f.moves=''; if (f.state==='free') this.pick(f); }
     this.as(f.target,() => this.giant(f,F[f.target],idle));
     this.separate();
-    if (s.phase==='fight') { const due=[]; each(p => { const mine=this.lands(p)&&p.move, his=this.lands(f)&&f.move; due.push([mine,his]); }); each(() => { const [mine,his]=due.shift(); if (mine) this.resolve(0,mine); if (his) this.resolve(1,his); }); each(p => this.missed(p,0)); }
+    if (s.phase==='fight') { const due=[]; each(p => { const mine=this.lands(p)&&p.move, his=this.lands(f)&&this.deals(f); due.push([mine,his]); }); each(() => { const [mine,his]=due.shift(); if (mine) this.resolve(0,mine); if (his) this.resolve(1,his); }); each(p => this.missed(p,0)); }
     each(() => this.fly(0)); if (s.phase==='fight') this.finish(); }
   // Friends ease apart when they stand in the same place. Any dash, roll or jump goes past.
   separate() {
@@ -173,11 +184,17 @@ export class BossSim extends Sim {
   // ---------- his side ----------
   advance(f, foe, i, idle) { if (f.giant) this.giant(f,foe,idle); else super.advance(f,foe,i,idle); }
   lands(f) {
-    if (!f.giant) return super.lands(f); if (f.state!=='attack') return false;
+    if (!f.giant) return super.lands(f); if (f.state==='ignite') return this.sweeps(f); if (f.state!=='attack') return false;
     const foe=this.s.f[0], m=this.kit.M[f.move], n=m.hits.findIndex((h,k) => k>f.hitN&&f.t>=h.at-1e-6&&f.t<=h.end+1e-6); if (n<0||foe.state==='dead') return false;
     const safe=MOBILE[foe.state]?.safe; if (safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) return false;
     if (this.immune(foe)) return false;
     if (!this.strikes(f,foe,m,n)) return false; f.hitN=n; return true; }
+  deals(f) { return f.giant&&f.state==='ignite'?SHOCKWAVE:super.deals(f); }
+  // Does the shockwave reach the player at this moment? It is as high as they can jump. Each player is hit once, and a dash or roll goes through it.
+  sweeps(f) {
+    const p=this.s.f[0], way=shocks(f), S=this.spec.shock; if (way<0||f.hitN>=0||p.state==='dead'||this.immune(p)) return false; const safe=MOBILE[p.state]?.safe, d=this.span();
+    if (safe&&p.t>=safe[0]-1e-6&&p.t<=safe[1]+1e-6||d>Math.min(way,S.reach)||d<way-S.deep) return false; f.hitN=0; return true; }
+  anew(f) { f.hitN=-1; if (this.opts.pair) for (const p of this.team) p.took=-1; } // nobody has been hit yet by what he does now
   // Do the sticks touch the player at this moment? h.tall: a stick this high still counts, because he bends to reach someone small beside him.
   strikes(f, foe, m, n) {
     const h=m.hits[n], x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe);
@@ -186,7 +203,7 @@ export class BossSim extends Sim {
     if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
     const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall),this.kit.thick)[0]<=this.spec.body[2]); }
-  begins(f, foe, k) { const m=this.kit.M[k]; for (const p of this.team) if (this.opts.pair) p.took=-1; Object.assign(f,{ hitN:-1, landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
+  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;
@@ -219,10 +236,10 @@ export class BossSim extends Sim {
     else if (f.state==='stagger') { if (f.t>=this.spec.kneel&&!this.team.some(p => this.executes(p))) { f.posture=0; this.rests(f,-.4); } }
     else if (f.state==='hit') { const go=f.backed&&this.kit.clips.pierced?.go; if (go) this.push(f,f.face,along(go,f.t)-along(go,f.t-STEP)); // struck from behind he is thrown forwards
       if (f.t>=this.spec.struck) this.rests(f,-.4); }
-    else if (f.state==='ignite') { if (f.t>=this.spec.ignite) this.rests(f,-.6); }
+    else if (f.state==='ignite') { const at=this.kit.clips.ignite.burst; if (f.t>=at-1e-6&&f.t-STEP<at-1e-6) this.emit('shock',1); if (f.t>=this.spec.ignite) this.rests(f,-.6); }
     if (f.state==='free') { const d=this.span(), only=this.only, back=only?.back&&d<=only.far; f.wait-=STEP; this.turn(f,back?to+Math.PI:to,this.spec.turn*STEP);
       if (only?.cold) f.hot=false; // an attack of the first phase takes him back to it, one of the second starts that at once
-      if (!f.hot&&(only?.hot||!only?.cold&&f.health<=f.most*this.spec.hot)) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }
+      if (!f.hot&&(only?.hot||!only?.cold&&f.health<=f.most*this.spec.hot)) { f.hot=true; f.vx=f.vz=0; this.anew(f); this.set(f,'ignite'); this.emit('ignite',1); }
       else if (f.wait<=0&&foe.state!=='dead') { if (only) this.repeats(f,foe,only); else if (!this.special(f,foe)) this.decide(f,foe); }
       if (f.state==='free') speed=this.paces(f,d);
       if (f.state==='free'&&only) speed=back?0:d>only.far-.3?Math.max(speed,this.spec.walk):speed; } // near enough for that attack

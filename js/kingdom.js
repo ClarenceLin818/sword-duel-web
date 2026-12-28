@@ -33,8 +33,8 @@ const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, hi
 const ACT={ choose:1, fight:2, takes:3, last:4 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1 };
 const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN, chests:[CHEST,CHEST2],
   keeps:{ more:false, take2:-1 }, // more: they have the fourth healing pot. take2: seconds since they picked it up, or -1
-  kinds:{ knight:{ name:'Knight', Sim:KnightSim, bot:scoutBot }, wizard:{ name:'Wizard', Sim:WizardSim, throws:true, wide:.40, tall:1, wakes:(m,now) => { m.leapAt=now+.6; } },
-    grandwizard:{ name:'Grand Wizard', Sim:GrandWizardSim, throws:true, wide:.44, tall:1.15, wakes:(m,now) => { m.leapAt=now+.6; m.stormAt=now+4; m.streamAt=now+7; m.blinkAt=now+1; } }, mounted:{ name:'Mounted Knight', Sim:MountedSim, wide:.75, tall:1.45, turns:2.6, wakes },
+  kinds:{ knight:{ name:'Knight', Sim:KnightSim, bot:scoutBot }, wizard:{ name:'Wizard', Sim:WizardSim, throws:true, taste:{ far:true }, wide:.40, tall:1, wakes:(m,now) => { m.leapAt=now+.6; } },
+    grandwizard:{ name:'Grand Wizard', Sim:GrandWizardSim, throws:true, taste:{ far:true }, wide:.44, tall:1.15, wakes:(m,now) => { m.leapAt=now+.6; m.stormAt=now+4; m.streamAt=now+7; m.blinkAt=now+1; } }, mounted:{ name:'Mounted Knight', Sim:MountedSim, wide:.75, tall:1.45, turns:2.6, wakes },
     bright:{ name:PALADIN.name, Sim:PaladinSim, wide:PALADIN.radius, wakes:(m,now) => { m.spearsAt=now+SPEARS.first; } } } });
 // The two gates of the shortcut as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE]));
@@ -136,7 +136,7 @@ export class KingdomSim extends ROAD.Sim {
   // Puts a player somewhere in the hall, on their feet and as good as new, wherever they were and whatever they did.
   stage(i, f, z, face) {
     const p=this.s.f[i], [x,y]=place(f,z); Object.assign(p,{ x, z:y, lx:x, lz:y, sx:x, sz:y, face, up:0, su:0, out:false, top:false, fresh:false, shot:-1, hop:-1, heave:-1, aloft:false, off:false, hard:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, vx:0, vz:0, slide:0, pause:0, low:false, sip:-1, trig:-1, held_:false, backed:false,
-      health:this.most(p), posture:0, armed:true, flyFor:-1, restAt:-1, struck:0, lockUntil:-9, guardLock:-9, guardUntil:-9, riposteTill:-9, itch:-9, pulls:false, fired:false, ready:this.s.now, prey:-1, hitBy:-1, foe:TOP, mark:TOP }); this.set(p,'free',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); }
+      health:this.most(p), posture:0, armed:true, flyFor:-1, restAt:-1, struck:0, lockUntil:-9, guardLock:-9, guardUntil:-9, riposteTill:-9, itch:-9, pulls:false, fired:false, ready:this.s.now, spinItch:-9, spins:false, spun:true, spinReady:this.s.now, prey:-1, hitBy:-1, foe:TOP, mark:TOP }); this.set(p,'free',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); }
   // ---------- who else wants the throne ----------
   // From here on nothing else in the level goes on.
   courtly(input) {
@@ -205,13 +205,13 @@ export class KingdomSim extends ROAD.Sim {
   // What the button would do where the player stands: '' for nothing.
   get spot() {
     const s=this.s, p=this.p, near=ISLAND.box.near, up=p.up||0; if (p.state==='dead'||this.rides(p)||p.aloft||s.act||s.phase!=='fight') return ''; const after=this.freed;
-    if (!p.gun&&p.take<0&&up===LAST&&far(p,CHEST)<=near) return 'chest'; if (up) return ''; if (!p.more&&p.take2<0&&far(p,CHEST2)<=near) return 'small'; if (s.lever<0&&far(p,LEVER)<=KINGDOM.lever.near) return 'lever'; if (!after) return '';
+    if (!p[this.prize]&&p.take<0&&up===LAST&&far(p,CHEST)<=near) return 'chest'; if (up) return ''; if (!p.more&&p.take2<0&&far(p,CHEST2)<=near) return 'small'; if (s.lever<0&&far(p,LEVER)<=KINGDOM.lever.near) return 'lever'; if (!after) return '';
     if (LAND.bridgeStill(after)&&far(p,LEVER2)<=KINGDOM.bridge.near) return s.bridge>=0&&this.crossed?'busy':'bridge'; const N=KINGDOM.doors; if (s.doors<0&&!this.crew.some(i => s.f[i].heave>=0)&&p.x>N.from&&p.x<DOOR.x&&Math.abs(p.z)<N.wide) return 'doors';
     const [f,z]=front(p.x,p.z); return s.doors>=0&&s.crown<0&&f>.6&&Math.hypot(f-1.4,z)<=KINGDOM.throne.near?'throne':''; }
-  get boxes() { const s=this.s; return [{ ...CHEST, holds:'gun', open:s.chest, has:p => p.gun, take:p => p.gun?-1:p.take }, { ...CHEST2, holds:'pot', open:s.small, has:p => p.more, take:p => p.more?-1:p.take2 }]; }
+  get boxes() { const s=this.s; return [{ ...CHEST, holds:this.prize, open:s.chest, has:p => p[this.prize], take:p => p[this.prize]?-1:p.take }, { ...CHEST2, holds:'pot', open:s.small, has:p => p.more, take:p => p.more?-1:p.take2 }]; }
   get offers() { return !!this.spot; }
-  get offer() { const s=this.s; return { chest:s.chest<0?'Open the chest':'Pick up the shotgun', small:s.small<0?'Open the chest':'Pick up the healing pot', lever:'Pull the lever', bridge:s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Take the throne' }[this.spot]||''; }
-  get found() { const { gun, take, more, take2 }=this.p, s=this.s, { gives }=ISLAND.box, on=t => t>=gives&&t<gives+3.2; return gun&&on(take)?'gun':more&&on(take2)?'pot':s.lever>=0&&s.lever<3.2?'gates':s.since>=.7&&s.since<5.5?'freed':''; }
+  get offer() { const s=this.s; return { chest:this.prized, small:s.small<0?'Open the chest':'Pick up the healing pot', lever:'Pull the lever', bridge:s.bridge<0?'Lower the drawbridge':'Raise the drawbridge', busy:'Somebody is on the drawbridge', doors:'Push the doors open', throne:'Take the throne' }[this.spot]||''; }
+  get found() { const { take, more, take2 }=this.p, s=this.s, { gives }=ISLAND.box, on=t => t>=gives&&t<gives+3.2; return this.p[this.prize]&&on(take)?this.prize:more&&on(take2)?'pot':s.lever>=0&&s.lever<3.2?'gates':s.since>=.7&&s.since<5.5?'freed':''; }
   reach(i) {
     const s=this.s, p=this.p, what=this.spot; if (!this.presses(i)) return;
     if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='chest') { if (s.chest<0) { s.chest=0; this.say('open'); } else p.take=0; } else if (what==='small') { if (s.small<0) { s.small=0; this.say('open'); } else p.take2=0; }
@@ -220,7 +220,7 @@ export class KingdomSim extends ROAD.Sim {
   // There is something in both chests for everybody.
   lid() {
     const s=this.s, p=this.p, { gives, shows }=ISLAND.box; if (p.take>=0&&p.take<9&&s.chest>=shows) p.take+=STEP; if (p.take2>=0&&p.take2<9&&s.small>=shows) p.take2+=STEP;
-    if (!p.gun&&p.take>=gives) { p.gun=true; p.ready=s.now; this.say('found',{ what:'gun' }); } if (!p.more&&p.take2>=gives) { p.more=true; p.pots++; this.say('found',{ what:'pot' }); } }
+    if (!p[this.prize]&&p.take>=gives) this.gains(); if (!p.more&&p.take2>=gives) { p.more=true; p.pots++; this.say('found',{ what:'pot' }); } }
   // The Wizards' fire and lightning. Each bolt strikes the first player in its way, whomever it was meant for.
   missiles() {
     const s=this.s; for (const k of WORLD) if (s[k]>=0&&s[k]<99) { const was=s[k]; s[k]+=STEP; if (k==='bridge'&&was<4.8&&s[k]>=4.8) this.events.push({ kind:'thump', by:0, vs:0, tick:s.tick }); } if (s.lift>=BRIDGE.time) s.bridge=s.lift=-1;

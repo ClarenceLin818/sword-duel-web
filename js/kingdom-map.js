@@ -47,8 +47,8 @@ export const RIM={ in:12.9, out:14.4, high:.7 }; // the wall round the roof: low
 // The blocks on that wall: [degrees from the door], how wide each is in degrees, from where to the wall's outer side, and how high. One can jump on to them too, and there is room to walk between them.
 export const MERLON={ at:Array.from({ length:36 },(_,i) => i*10).filter(a => ![40,130,220,310].some(t => Math.abs(t-a)<9)), wide:4.2, in:13.8, high:.5 };
 export function merlon(x, z) { const dx=x-CAVE.mid[0], dz=z-CAVE.mid[1], r=Math.hypot(dx,dz); if (r<MERLON.in||r>RIM.out) return false; const a=(Math.atan2(dz,dx)-CAVE.door.a)/D; return MERLON.at.some(t => Math.abs(((a-t)%360+540)%360-180)<MERLON.wide/2); }
-// holds: what is in it: the shotgun in the large chest on the roof, a healing pot in the small one in the hidden garden.
-export const CHEST={ holds:'gun', at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
+// holds: what is in it: the spin attack in the large chest on the roof, a healing pot in the small one in the hidden garden.
+export const CHEST={ holds:'spin', at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
 // up: the storey of the tower.
 const TOWER=[{ kind:'wizard', at:round(180,5.5), face:round(0,12), up:0 }, { kind:'knight', at:round(300,6.5), face:round(236,11), up:1 }, { kind:'wizard', at:round(20,5), face:round(236,11), up:1 }, { kind:'wizard', at:round(125,6), face:round(70,11), up:2 }, { kind:'wizard', at:round(205,6.5), face:round(180,11), up:2 }, { kind:'grandwizard', at:ROOF.home, face:round(265,11), up:LAST }];
 export const MOBS=[

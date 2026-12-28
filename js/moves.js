@@ -798,18 +798,21 @@ const THROW = {
   size:.20,        // radius of the flying weapon for the hit test
   pick:1.20,       // the owner picks it up from this far away
   inside:1.0,      // it always comes to rest at least this far inside the edge a fighter can reach
+  pull:20,         // how fast a weapon thrown upwards comes down once it is past its range, m/s2
   skid:.60, fall:.40, // a miss slides on this far; after a hit, block or parry it takes this long to reach the floor
   rest:{ hit:-.90, block:-1.10, parry:2.50, lie:.06 }, // where it lies then, metres beyond the defender as seen from the thrower
   // It leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor.
   // spin: turns per second at the start, slowing down with it (0 flies point first)
-  quillblade:{ speed:22, fast:4, slow:6, range:10, spin:3.9, damage:20, posture:20 },
-  broadwing:{ speed:18, fast:3, slow:5, range:8, spin:3, damage:30, posture:33 }, longbill:{ speed:28, fast:5, slow:9, range:13, spin:0, damage:28, posture:24 } };
+  quillblade:{ speed:22, fast:6, slow:6, range:15, spin:3.9, damage:20, posture:20 },
+  broadwing:{ speed:18, fast:4.5, slow:5, range:12, spin:3, damage:30, posture:33 }, longbill:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:28, posture:24 } };
 // How long the flight takes to cover some metres, counted from the release, and the whole flight without them.
 const flightTime = (weapon, metres) => { const w=THROW[weapon], d=Math.min(metres ?? w.range, w.range), brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast));
   return d<=w.fast ? Math.max(0,d)/w.speed : w.fast/w.speed+(w.speed-Math.sqrt(Math.max(0,w.speed**2-2*brake*(d-w.fast))))/brake; };
-// Where the thrown weapon is, s seconds after release: distance, height, turns, tilt and speed. It flies level at first and reaches the floor at range.
-const flight = (weapon, s) => { const w=THROW[weapon], T=flightTime(weapon), t=Math.min(Math.max(0,s),T), u=t/T, brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast)), late=Math.max(0,t-w.fast/w.speed), far=w.speed*t-brake*late*late/2, speed=w.speed-brake*late;
-  return { along:THROW.ahead+far, up:.06+(THROW.height-.06)*(1-u*u), turn:w.spin/w.speed*360*far, fall:Math.atan2(2*(THROW.height-.06)*u/T, speed)*180/Math.PI, speed, done:s>=T }; };
+// Where the thrown weapon is, s seconds after release: distance along the floor, height, turns, tilt and speed. lift: how far up it was aimed, in radians.
+// It goes straight where it was aimed and sinks more and more: thrown level it reaches the floor at range. Thrown upwards it is still in the air then, goes on at its last speed and comes down with THROW.pull.
+const flight = (weapon, s, lift=0) => { const w=THROW[weapon], T=flightTime(weapon), t=lift>0?Math.max(0,s):Math.min(Math.max(0,s),T), on=Math.min(t,T), over=t-on, h=THROW.height-.06, brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast)), late=Math.max(0,on-w.fast/w.speed), far=w.speed*on-brake*late*late/2+w.slow*over, speed=w.speed-brake*late;
+  const sunk=h*(on/T)**2+2*h/T*over+THROW.pull*over*over/2, sinks=2*h*on/(T*T)+THROW.pull*over, up=THROW.height+far*Math.sin(lift)-sunk;
+  return { along:THROW.ahead+far*Math.cos(lift), up:Math.max(.06,up), turn:w.spin/w.speed*360*far, fall:Math.atan2(sinks-speed*Math.sin(lift), speed*Math.cos(lift))*180/Math.PI, speed, done:up<=.06+1e-9 }; };
 const PUNCH = { damage:3, posture:4 };
 const BARE = { p:[0,-.08,0], c:[6,8,0], g:[.14,1.12,.40], d:[1,-.04,-.12], e:[0,-1,0], hs:.27 };
 
@@ -1251,6 +1254,27 @@ chargeIn('sword', MOVES);
 prepare(MOVES.charge2); prepare(MOVES.charge3);
 Object.assign(own, toss.throwMoves('sword', { G, guard:G, hold:HOLD }), hurt.hurtMoves(G, 1.08));
 for (const id in own) { prepare(own[id]); EXTRA[id] = own[id]; }
+// The spin attack from the chests in the levels, asked for by Clarence: three quick turns on the spot with the weapon held out level, and a hit in each of them.
+// The whole body goes round, by the channel turn, to the left, so the edge leads. turn: seconds for each time round. wind: how far the body turns back first, in degrees.
+// from: when the first turn begins, and with it the first hit; the last one ends at end. arm: how the weapon is held out to the right.
+const SPIN = {
+  sword:{ from:.30, turn:.28, home:.36, wind:50, lean:9, sink:.13, arm:{ g:[.60,1.04,.16], d:[.985,-.05,.16], e:[-.16,0,.985], lw:0, l:[-.52,1.10,-.10] } },
+  axe:{ from:.42, turn:.36, home:.50, wind:65, lean:12, sink:.17, arm:{ g:[.48,.98,.30], d:[.97,-.04,.24], e:[-.24,0,.97], lw:1, l:[-.1,1.1,.42], hs:.34 } },
+  spear:{ from:.34, turn:.32, home:.42, wind:50, lean:9, sink:.13, arm:{ g:[.46,1.02,.26], d:[.975,-.03,.22], e:[-.22,0,.975], lw:1, l:[-.1,1.1,.42], hs:.42 } } };
+const spinClip = (type, G) => {
+  const S=SPIN[type], A=S.arm, start=S.from, end=start+3*S.turn, total=end+S.home, still={ root:0, go:[0,0,0], flip:0, rise:0 }, stance={ fr:[.13,0,.20], fl:[-.15,0,-.20] }, wide={ fr:[.20,0,.14], fl:[-.21,0,-.16] };
+  const out=y => ({ p:[0,-S.sink,0], c:[S.lean,-22,-4], ...A, g:[A.g[0],A.g[1]+y,A.g[2]] }), keys=[ { t:0, ...still, turn:0, ...G, ...stance },
+    // wound up: the weapon goes back behind the right shoulder and the knees bend
+    { t:start*.55, ...still, turn:S.wind*.8, p:[.03,-S.sink-.02,-.05], c:[4,-44,3], ...A, g:[A.g[0]*.72,A.g[1]+.10,-.06], d:[.62,.14,-.77], e:[.77,0,.62], ...wide },
+    { t:start*.72, ...still, turn:S.wind, p:[.03,-S.sink-.03,-.05], c:[5,-48,3], ...A, g:[A.g[0]*.74,A.g[1]+.08,-.08], d:[.60,.10,-.79], e:[.79,0,.60], ...wide } ];
+  // Three times round at an even speed, a little higher each time. One foot pushes while the body pivots on the other.
+  for (let k=0;k<=12;k++) { const y=.05*(k/4-1), step=k%4; keys.push({ t:start+S.turn*k/4, ...still, turn:-90*k, ...out(y), fr:[.20,step===1||step===2?.09:0,step===1?.24:.14], fl:[-.21,step===3?.07:0,step===3?-.26:-.16] }); }
+  // The weapon runs on across the front, and the body comes to rest facing the way it began.
+  keys.push({ t:end+S.home*.28, ...still, turn:-1080, p:[-.02,-S.sink-.04,.03], c:[13,30,-5], g:[-.12,.96,.44], d:[-.50,-.10,.86], e:[-.86,0,-.50], lw:1, l:G.l||A.l, ...(G.hs&&{ hs:G.hs }), ...wide },
+    { t:end+S.home*.50, ...still, turn:-1080, p:[-.02,-S.sink-.02,.03], c:[12,32,-4], g:[-.14,.95,.42], d:[-.56,-.06,.83], e:[-.83,0,-.56], ...wide },
+    { t:total, ...still, turn:-1080, ...G, ...stance });
+  return { name:'Spin attack', cut:'Level, three times all the way round', as:'slash1', hit:start, end, turns:3, turn:S.turn, guard:end+S.home*.55, total, side:'parryL', keys }; };
+for (const [pre,type,stands] of [['','sword',G],['axe_','axe',WEAPONS.axe.guard],['spear_','spear',WEAPONS.spear.guard]]) prepare(EXTRA[pre+'spinAttack']=spinClip(type,{ lw:1, l:[-.1,1.1,.42], ...stands }));
 // Without a weapon: the sword's reactions, dash, roll and jump with the fists up, and two punches. No block or parry.
 const fists = toss.BARE, tuckedFists = { g:[.15,.30,.34], d:[1,0,0], e:[0,-1,0], hs:.30 };
 WEAPONS.bare = { name:'Unarmed', fits:[], guard:fists, hold:fists, tuck:tuckedFists, attacks:toss.bareMoves(),
