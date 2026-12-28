@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { PICTURES, MINI, places, whereIs, turned, laid } from '../js/level-map.js';
+import { PICTURES, MINI, places, whereIs, turned, laid, moved, ZOOM } from '../js/level-map.js';
 import { LANDS } from '../js/lands.js';
 import { DEFAULT_KEYS } from '../js/input.js';
 import { loadWeapons } from '../js/sim.js'; loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -13,5 +13,9 @@ test('what the player looks at is at the top of the minimap, and what is at thei
   const far=turned({ x:5, z:207 },me,0); near(far.down,-MINI.sees); assert.ok(far.rim); });
 test('the big map shows the whole level on a wide screen, and the player on a narrow one', () => { for (const P of Object.values(PICTURES)) {
   const a=laid(P,1200,480,{ x:0, z:0 }); assert.ok(a.left>=0&&a.top>=0&&P.w*a.k<=1200.001&&P.h*a.k<=480.001); for (const x of [P.x,P.x+P.w/2,P.x+P.w]) { const b=laid(P,350,600,{ x, z:P.z+9 }), X=b.left+(x-P.x)*b.k; assert.ok(b.k>350/P.w&&X>=-.001&&X<=350.001); } } });
+test('zooming keeps the place under the mouse where it is, dragging moves it along, and neither leaves the picture', () => { for (const P of Object.values(PICTURES)) {
+  const W=1200, H=480, me={ x:P.x+9, z:P.z+9 }, under=(look,x,y) => { const a=laid(P,W,H,me,look); return [P.x+(x-a.left)/a.k,P.z+(y-a.top)/a.k]; }; let look=moved(P,W,H,me,{ zoom:1 },600,240,0,0,3); const was=under(look,500,200);
+  const near2=(a,b) => a.forEach((v,i) => near(v,b[i])); look=moved(P,W,H,me,look,500,200,0,0,1.2); near2(under(look,500,200),was); look=moved(P,W,H,me,look,500,200,40,-30); near2(under(look,540,170),was);
+  look=moved(P,W,H,me,look,0,0,1e5,1e5); const a=laid(P,W,H,me,look); near(a.left,0); near(a.top,0); for (let n=0;n<20;n++) look=moved(P,W,H,me,look,9,9,0,0,2); assert.equal(look.zoom,ZOOM.most); for (let n=0;n<20;n++) look=moved(P,W,H,me,look,9,9,0,0,.5); assert.deepEqual(laid(P,W,H,me,look),laid(P,W,H,me)); } });
 test('during the shot the map follows the flight to the boss', () => { for (const [,sim] of sims) { const land=sim.land, S=land.SHOT, f=t => whereIs(land,{ x:1, z:2, face:3, shot:t }); assert.deepEqual(f(-1),{ x:1, z:2, face:3 }); assert.equal(f(S.load/2).x,1); near(f(S.load+S.fly).x,S.to[0]); near(f(S.load+S.fly).z,S.to[2]); } });
 test('M and the controller’s View button are free for the map', () => { assert.deepEqual(DEFAULT_KEYS.Map,['M','View']); for (const k in DEFAULT_KEYS) if (k!=='Map') assert.ok(!DEFAULT_KEYS[k].includes('M')&&!DEFAULT_KEYS[k].includes('View')); });

@@ -11,11 +11,12 @@ class Flick {
     const f=this.first, twice=f&&now-f.at<=TWICE&&(x*f.x+y*f.y)/(r*Math.hypot(f.x,f.y))>=Math.SQRT1_2; this.first=twice?null:{ x, y, at:now }; if (twice) this.on=true; return !!twice; }
 }
 export const LEVEL=-14*Math.PI/180; // the camera's usual tilt
-// Aiming at another enemy with the mouse while locked on. off: how far the mouse has turned away from the current one, to the right if positive, in radians, measured as the free camera turns.
+// Aiming at another enemy with the mouse while locked on. off: how far the mouse has turned away from the current one, to the right if positive, in radians. It takes twice the mouse movement
+// that turns the free camera as far, see effort, so that what the hand does in a fight keeps the target.
 // It has to come past share of the angle to another enemy, but at least past least; past most is enough for anyone further round on that side.
 // After rest seconds without mouse movement the turn is forgotten at back radians a second, so that small movements never add up.
 const DEG=Math.PI/180;
-export const AIM={ share:.6, least:12*DEG, most:45*DEG, rest:.15, back:90*DEG };
+export const AIM={ effort:2, share:.6, least:12*DEG, most:45*DEG, rest:.15, back:90*DEG };
 // others: the angles from the current enemy to each other one, right positive. Returns { to, off }: the place in others of the one to switch to, or -1, and how far the aim is off from whoever is locked on to then.
 export const aimed=(off, others) => {
   let to=-1, gap=Infinity; others.forEach((a,k) => { if (a*off<=0||Math.abs(off)<Math.min(AIM.most,Math.max(AIM.least,AIM.share*Math.abs(a)))) return; const g=Math.abs(a-off); if (g<gap) { gap=g; to=k; } });
@@ -39,7 +40,7 @@ export class Input {
   // Switching to another target while locked on, one to the right or, below 0, to the left. The wheel and a flick of the right stick come through here, a swipe on a touch screen too.
   hop(d) { if (this.locked) this.hops+=Math.sign(d); }
   // The mouse. Locked on it aims at other enemies, see AIM, and otherwise it turns the camera.
-  mouse(right, up) { if (this.locked) { this.off=Math.max(-AIM.most,Math.min(AIM.most,this.off+right)); this.idle=0; } else this.look(right,up); }
+  mouse(right, up) { if (this.locked) { this.off=Math.max(-AIM.most,Math.min(AIM.most,this.off+right/AIM.effort)); this.idle=0; } else this.look(right,up); }
   // Lets go of an aim that has come to rest, dt seconds later.
   settle(dt) { if (!this.locked) this.off=0; this.idle+=dt; if (this.idle>AIM.rest) this.off=Math.sign(this.off)*Math.max(0,Math.abs(this.off)-AIM.back*dt); }
   // The right stick, dt seconds of it. Gentle near the middle.
