@@ -36,10 +36,10 @@ export const ISLAND={
   // near: how far from the body he stops, besides the width of his own. looks: how long he looks at it. places, from, to: how many places he then searches, and how far from the body they are. scans, turn: how long he looks round at each, and how far to either side.
   // stuck: after so many seconds without getting any nearer he looks for a way round, with one bend, and if there is none he makes do with where he is.
   alarm:{ every:6, fallen:.8, lies:[[0,.35],[-.4,.3],[.4,.3]], starts:.4, walk:2.6, seek:1.9, near:1, looks:2.2, places:3, from:3, to:8, scans:2, turn:1.1, stuck:1.5 },
-  // An ally who is after a player, asked for by Clarence: a mob who sees him, again with the same eyes, is startled and follows him to find out why. The player he still has to see himself, and only whoever is after a player startles others.
-  // run: how fast he follows. behind: how far from the ally he stops, besides the width of both. When the ally is no longer after anybody, he searches where he last was, as at a body.
+  // An ally who is after a player, asked for by Clarence: a mob who sees him, again with the same eyes, is startled and looks at him, and walks after him slowly only once he is far away, to find out why. The player he still has to see himself, and only whoever is after a player startles others.
+  // from: how far away the ally has to be before he sets off, asked for by Clarence. until: how near he comes then. pace: how fast he walks. When the ally is no longer after anybody, he searches where he last was, as at a body.
   // takes: seconds until it dawns on somebody who suspected nothing, from and to, drawn anew each time so that a group doesn't jump all at once. Asked for by Clarence.
-  follow:{ run:4, behind:1.6, takes:[.6,1] },
+  follow:{ from:8, until:7, pace:1.45, takes:[.6,1] },
   leash:25,                   // how far the player gets from a mob's place before he gives up
   // Giving up, asked for by Clarence: he keeps his eyes on the player and backs away slowly towards his place, until something comes between them or they are far metres apart. pace: how fast, in metres a second.
   parts:{ far:30, pace:1.1 },
@@ -333,11 +333,11 @@ class Trail extends Sim {
     let lead=m.eyed; if (!lead) for (const i of this.mobs) if (i!==k+1&&i!==TOP+1&&this.after(i)&&!(m.heed&1<<i-1)&&(!lead||far(F[i],m)<far(F[lead],m))&&this.within(m,F[i])&&this.views(m,F[i])) lead=i; if (!lead) return false;
     if (!m.eyed&&m.mood!=='alert') { m.eyed=lead; m.dawns=now+a+(b-a)*this.chance(k); return false; } m.eyed=0;
     m.heed|=1<<lead-1; Object.assign(m,{ mood:'alert', lead, bx:F[lead].x, bz:F[lead].z, left:ISLAND.alarm.places }); this.turnsTo(m,1); this.events.push({ kind:'alarm', by:k+1, vs:lead, tick:this.s.tick }); return true; }
-  // Behind the ally: near him he looks the way that one looks. b is where he was last. If he fell, that is where to look, see discover.
+  // He looks at the ally from where he stands, and walks after him when he gets too far away. b is where he was last. If he fell, that is where to look, see discover.
   trails(m) {
-    const f=this.s.f[m.lead], wide=i => kindOf(i-1).wide||RULES.radius; if (!this.after(m.lead)||!this.within(m,f)) { m.lead=0; if (f.state==='dead') this.turnsTo(m,2); else this.seeks(m); return [null,0,m.face]; } m.bx=f.x; m.bz=f.z;
-    if (far(f,m)<=ISLAND.follow.behind+wide(m.lead)+wide(this.s.f.indexOf(m))) { this.sets(m); return [null,0,f.face]; }
-    const to=this.goes(m,f.x,f.z); return to?[to,ISLAND.follow.run,m.face]:[null,0,Math.atan2(f.x-m.x,f.z-m.z)]; }
+    const f=this.s.f[m.lead], N=ISLAND.follow, look=Math.atan2(f.x-m.x,f.z-m.z); if (!this.after(m.lead)||!this.within(m,f)) { m.lead=0; if (f.state==='dead') this.turnsTo(m,2); else this.seeks(m); return [null,0,m.face]; } m.bx=f.x; m.bz=f.z;
+    if (far(f,m)<(Math.hypot(m.vx,m.vz)>.3?N.until:N.from)) { this.sets(m); return [null,0,look]; }
+    const to=this.goes(m,f.x,f.z); return to?[to,N.pace,look]:[null,0,look]; }
   // Does mob k see a body he doesn't know yet? The nearest one alarms him.
   discover(k) {
     const N=ISLAND.alarm, F=this.s.f, m=F[k+1]; if (m.state!=='free') return; let best=-1;
