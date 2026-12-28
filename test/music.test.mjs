@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { PIECES, scene, follower } from '../js/music.js';
+import { BOSSES } from '../js/bosses.js';
+import { NEUTRAL, loadWeapons } from '../js/sim.js';
+import { IslandSim } from '../js/island.js';
+loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+
+const heard=() => { const log=[]; return { log, start(p,again) { log.push(`start ${p}${again?' again':''}`); }, rage(t) { if (log.at(-1)!=='rage') log.push('rage'); this.since??=t; }, end(won) { log.push(won?'won':'lost'); }, stop() { log.push('stop'); } }; };
+
+test('every piece has its files',() => { for (const p in PIECES) for (const k of ['intro','p1','rise','p2','win','lose']) assert.ok(existsSync(new URL(`../sounds/music/${p}-${k}.mp3`,import.meta.url)),p+k); });
+
+test('the music follows a whole fight against Big Toast',() => {
+  const sim=new BOSSES[0].Sim({}), p=heard(), go=follower(p), run=(n,x=NEUTRAL) => { for (let i=0;i<n;i++) { sim.tick(x,NEUTRAL); go(scene(sim)); } };
+  sim.begin([0,0],4); run(10); assert.deepEqual(p.log,['start toast']); while (sim.s.phase!=='fight') run(1);
+  const f=sim.s.f[1]; sim.s.f[0].x=9; f.health=f.most*.49; run(200); assert.deepEqual(p.log,['start toast','rage']); assert.ok(p.since<.1,'the build-up starts with his rage');
+  sim.s.f[0].health=0; sim.s.f[0].state='dead'; sim.s.phase='end'; sim.s.t=0; sim.s.winner=1; run(5); assert.equal(p.log.at(-1),'lost'); });
+
+test('win, another try, a fight wound back online, and leaving',() => {
+  const p=heard(), go=follower(p), w=x => ({ piece:'toast', hot:false, since:99, over:'', waits:false, count:false, ...x });
+  go(w({ waits:true })); assert.deepEqual(p.log,[]); go(w()); go(w({ hot:true, since:0 })); go(w()); go(w({ hot:true, since:.1 })); assert.deepEqual(p.log,['start toast','rage']);
+  go(w({ hot:true, over:'won' })); go(w({ hot:true, over:'won' })); go(w({ count:true })); assert.deepEqual(p.log,['start toast','rage','won','start toast again']);
+  go(w({ hot:true })); go(w({ count:true })); assert.equal(p.log.at(-1),'start toast again'); go(null); go(null); assert.equal(p.log.at(-1),'stop'); });
+
+test('other bosses are silent as long as they have no piece',() => { for (const b of BOSSES.slice(1)) { const sim=new b.Sim({}); sim.begin([0,0],4); const w=scene(sim); assert.ok(w===null||PIECES[w.piece]); } });
+
+test('on Scout Island it plays once Big Toast has noticed someone on his island, and stops with him',() => {
+  const g=new IslandSim({ seed:4 }), p=heard(), go=follower(p); g.begin([0]); go(scene(g,true)); assert.deepEqual(p.log,[]);
+  g.p.top=true; const f=g.s.f[g.giant]; f.mood='home'; go(scene(g,true)); assert.deepEqual(p.log,[]); f.mood='after'; go(scene(g,true)); f.hot=true; go(scene(g,true)); f.state='dead'; go(scene(g,true)); assert.deepEqual(p.log,['start toast','rage','won']); });

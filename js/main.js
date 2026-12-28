@@ -16,6 +16,7 @@ import { Recorder, logOnline, write } from './log.js';
 import { mobOf, mobCalled } from './mobs.js';
 import { Session } from './session.js';
 import * as sound from './audio.js';
+import { scene } from './music.js';
 import { gained } from './level-menu.js';
 
 const $=s => document.querySelector(s), stage=$('#stage');
@@ -69,7 +70,7 @@ async function start() {
     startParty() { G.net?.start(); },
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
     apply() { // settings that act at once
-      G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
+      G.save(); view.inspect=S.inspect==='On'; if (S.inspect!=='On') { G.speed=1; G.held=false; } Object.assign(sound.volume,{ master:S.master/100, fx:S.fx/100, music:S.music/100 }); sound.level(); view.shakeSize=S.shake/100; view.flashSize=S.flash==='Soft'?.4:1; if (view.level!==S.qual) view.quality(view.level=S.qual);
       if (bot) { const b=tuned(); if (bot.set.mode!==b.mode) bot.string=bot.seen=null; Object.assign(bot.set,b); bot.next=null; } if (G.sim) G.sim.opts.endless=!!G.tutor||G.mode==='ai'&&!G.boss&&!G.island&&S.endless==='On'; if (G.sim) G.sim.opts.god=G.god; if (G.mode==='title') G.stand(); },
     stand() { G.me=0; G.pair=G.brawl=G.island=false; G.sim=new Sim(); G.sim.begin([wid(),2],S.map); G.sim.s.f[0].x=-1.5; G.sim.s.f[1].x=1.5; prev=null; }, // two fighters behind the title
     fresh(opts,weapons,map) { G.sim=new (G.island?IslandSim:G.boss?BOSSES[G.who].Sim:G.brawl?BrawlSim:opts.mob?mobOf(opts.mob).Sim:Sim)(opts); input.foe=G.gripped=-1; G.orders=[]; G.gap=false; G.sim.begin(weapons,map); prev=null; acc=0; G.left=G.again=false; view.snap=true; input.clear(); input.locked=G.relock=S.aim==='Locked on'; G.front(); },
@@ -180,7 +181,7 @@ async function start() {
     if (e.kind==='slam'&&his) { sound.play('slam',{ pitch:.7 }); const round=!!his.hits.at(-1).ring; view.quake(round); view.bump((round?2.2:1.2)*Math.max(.25,1-apart/14),round?1.5:.7); }
     else if (e.kind==='slam') { const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w); if (leap&&(mine||(G.pair||G.brawl||isle?Math.hypot(s.f[e.by].x-s.f[G.me].x,s.f[e.by].z-s.f[G.me].z):G.sim.dist())<=IMPACT.slamRange)) jar('slam',!mine); }
     if (e.kind==='pull'&&near) jar('pull',!mine);
-    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+((G.boss||isle?e.by===0:G.brawl?e.side===G.sim.side(G.me):mine)?'won':'lost'); const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd); setTimeout(() => sound.play(what,{ exact:true, loud:crowded?1.4:1 }),crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
+    if (e.kind==='ko') { sound.play('fall'); if (e.by>=0) { const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+((G.boss||isle?e.by===0:G.brawl?e.side===G.sim.side(G.me):mine)?'won':'lost'); const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd); setTimeout(() => { if (!sound.endingPlays()) sound.play(what,{ exact:true, loud:crowded?1.4:1 }); },crowded?1800:700); } } if (e.kind==='go') sound.play('go',{ exact:true });
     view.mood.cheer({ go:CHEER.start, hit:e.move==='critical'?CHEER.break:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
     const loudly={ go:[2,{ loud:.6, after:0 }], hit:e.move==='critical'?[3,{ loud:.8 }]:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind]; if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { ui.close(); ui.toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
@@ -205,7 +206,7 @@ async function start() {
       for (const e of G.sim.events.splice(0)) happened(e); if (!G.boss&&!G.tutor&&bot) bot.logAt=0; }
     else if (G.mode==='ai'&&G.island&&(G.orders.length||G.gap)) { prev=copyState(G.sim.s); const a=read(); G.sim.tick(G.sim.seats.map(i => i===G.me?a:null)); for (const e of G.sim.events.splice(0)) happened(e); } // a level bought while the game is paused
     const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.island?G.sim.giant:1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); } burning=!!fire; sound.burning(burning&&s.phase==='fight',ui.open);
-    sound.crowd(G.mode==='title'?'':G.island?'scoutisland':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
+    sound.music(G.mode==='title'||G.left||!(G.boss||G.island)?null:scene(G.sim,G.island),ui.open); sound.crowd(G.mode==='title'?'':G.island?'scoutisland':MAP_IDS[s.map],view.mood.level,ui.open); if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+2||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); return dt; };
   let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.frame(view); };

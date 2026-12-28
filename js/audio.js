@@ -1,13 +1,15 @@
 // The sounds made for the Unreal version, played with the same pitches and volumes.
-let ctx, out={}, bank={}; export const volume={ master:.8, fx:.9, near:1 }; // near: less than 1 while something far away is played
+import { bossMusic, follower } from './music.js';
+let ctx, out={}, bank={}; export const volume={ master:.8, fx:.9, music:.8, near:1 }; // near: less than 1 while something far away is played
 const TAKES={ block:3, bounce:1, break:1, caught:1, charged:1, chest:1, critical:1, count:1, crack:1, drink:1, dry:1, erupt:1, fall:1, gather:1, go:1, heal:1, hit:3, light:1, matchlost:1, matchwon:1, menuback:1, menumove:1, menuselect:1, parry:2, reload:1, roar:1, roundlost:1, roundwon:1, scream:1, shotgun:2, slam:2, skymark:1, skystrike:1, smash:2, step:4, swing:3, whirr:1, woodblock:3, woodhit:3, woodparry:3 }; // how many versions of each sound there are
 const load=async file => { const r=await fetch(new URL('../sounds/'+file,import.meta.url)); if (!r.ok) throw Error(file); return ctx.decodeAudioData(await r.arrayBuffer()); };
 export function wake() { // browsers only allow sound after a click or key press
-  if (!ctx) { const A=window.AudioContext||window.webkitAudioContext; if (!A) return; ctx=new A(); const c=ctx.createDynamicsCompressor(); c.connect(ctx.destination); out.fx=ctx.createGain(); out.fx.connect(c); level();
+  if (!ctx) { const A=window.AudioContext||window.webkitAudioContext; if (!A) return; ctx=new A(); const c=ctx.createDynamicsCompressor(); c.connect(ctx.destination); out.fx=ctx.createGain(); out.fx.connect(c); out.music=ctx.createGain(); out.music.connect(ctx.destination); level(); // the music goes round the compressor, or it would pump with every blow
+
     for (const k in TAKES) { bank[k]=[]; for (let i=1;i<=TAKES[k];i++) load(k+i+'.flac').then(b => bank[k].push(b)).catch(() => {}); }
     document.addEventListener('visibilitychange',() => document.hidden?ctx.suspend():ctx.resume()); }
   if (ctx.state==='suspended'&&!document.hidden) ctx.resume(); }
-export function level() { if (!ctx) return; out.fx.gain.value=volume.master*volume.fx; }
+export function level() { if (!ctx) return; out.fx.gain.value=volume.master*volume.fx; out.music.gain.value=volume.master*volume.music*.7; }
 // pitch 1 is as recorded. Every play is up to 5% higher or lower, unless exact is set.
 export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
@@ -46,3 +48,8 @@ export function cheer(size, { loud=1, after=.18, rank=size }={}) {
   const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; g.gain.value=loud; s.connect(g).connect(stands); s.start(t+after); shout={ s, g, rank, from:t+after };
 }
 export function hush() { if (!stands) return; const g=stands.gain, t=ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.5,t,.02); g.setTargetAtTime(1,t+.4,.12); } // so that blades are heard over the cheering
+// ---------- the music of the boss fights ----------
+// w: what scene() in music.js says. With the music turned off nothing is played or fetched.
+let score, follow;
+export function music(w, quiet=false) { if (!ctx) return; if (!score) { if (!w) return; score=bossMusic(ctx,out.music,new URL('../sounds/music/',import.meta.url)); follow=follower(score); } follow(volume.master*volume.music?w:null); score.quiet(quiet); }
+export const endingPlays=() => !!score?.ending; // the music has its own last chord for a win or a defeat

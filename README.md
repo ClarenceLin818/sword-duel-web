@@ -39,9 +39,10 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/island-map.js`, `js/island.js`, `js/island-world.js` | Scout Island: heights, places and who stands where; the rules, for one to four players; the drawing. Each mob fights with the rules of his own practice duel |
 | `js/shotgun.js` | How the shotgun and its chest look, and the arm that fires it. The numbers are in `ISLAND.gun` in `island.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
+| `js/music.js` | The boss fights' music: which piece, when it changes, how it ends (files in `sounds/music/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
 
 Tests: `node --test "test/*.test.mjs"`
 
 ## Other people's work in here
-three.js and PeerJS (MIT) and the Rubik font (OFL). Licences are in `vendor/`.
+The music is our own, played on recordings of single notes from VSCO 2 Community Edition and VCSL by Versilian Studios (CC0, no conditions). three.js and PeerJS (MIT) and the Rubik font (OFL). Licences are in `vendor/`.
