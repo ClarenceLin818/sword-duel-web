@@ -1,6 +1,6 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, BACKSTAB, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
+import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, THROW, CRITICAL, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 
 export const BOSS = {
@@ -205,9 +205,10 @@ export class BossSim extends Sim {
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
     else if (f.state==='recoil') { if (!this.locked(f)) this.rests(f,-.35); }
-    else if (f.state==='stagger'&&f.backed) { if (this.team.some(p => this.executes(p))) this.turn(f,to,BACKSTAB.whirl*STEP); else this.rests(f,-.4); }
+    else if (f.state==='stagger'&&f.backed) { if (!this.team.some(p => this.executes(p))) this.rests(f,-.4); } // he keeps his back turned
     else if (f.state==='stagger') { if (f.t>=this.spec.kneel&&!this.team.some(p => this.executes(p))) { f.posture=0; this.rests(f,-.4); } }
-    else if (f.state==='hit') { if (f.t>=this.spec.struck) this.rests(f,-.4); }
+    else if (f.state==='hit') { const go=f.backed&&this.kit.clips.pierced?.go; if (go) this.push(f,f.face,along(go,f.t)-along(go,f.t-STEP)); // struck from behind he is thrown forwards
+      if (f.t>=this.spec.struck) this.rests(f,-.4); }
     else if (f.state==='ignite') { if (f.t>=this.spec.ignite) this.rests(f,-.6); }
     if (f.state==='free') { f.wait-=STEP; this.turn(f,to,this.spec.turn*STEP); const d=this.span();
       if (!f.hot&&f.health<=f.most*this.spec.hot) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }

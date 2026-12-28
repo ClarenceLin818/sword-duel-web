@@ -167,6 +167,10 @@ export class View {
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
     if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',EXTRA[w.clip]?.as||w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
     return id||''; }
+  // The clip for fighter i, who is dead: a critical strike that kills has its own, by the weapon and from which side it came. '' for any other death. Only mobs have one for a strike from in front.
+  fatal(sim, i, pre) {
+    const s=sim.s, f=s.f[i], v=this.F[i]; if (v.end&&v.end.since<=f.t+.02) { v.end.since=f.t; return v.end.id; }
+    const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3), by=blowOf(g?g.w:'quillblade'), id=f.backed?[`felled_${by}`,'felled'].find(id => EXTRA[pre+id]):g&&EXTRA[pre+'slain_'+by]?'slain_'+by:''; v.end={ since:f.t, id }; return id; }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
@@ -176,7 +180,7 @@ export class View {
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=(((mob?!sim.ready(i):sim.dist(i)>5)&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
-    const t=stands(f)?f.t:f.t+extra*tempo(f); let q, id=f.state, turns={};
+    if (f.state!=='dead') v.end=null; const t=stands(f)?f.t:f.t+extra*tempo(f); let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') { const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'&&prey.giant?m.clip+'Big':m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move; v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, blow:blowOf(f.w), span:-1 }; }
@@ -188,8 +192,8 @@ export class View {
       else if (f.state==='stagger') q=clip('stagger',t);
       else if (f.state==='held') q=this.dangle(clip('stagger',.48),this.holder(s,f));
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
-      else if (f.state==='dead'&&f.backed&&!f.prone) { q=clip('felled',Math.min(1.1,t)); id='felled'; }
-      else if (f.state==='dead') { q=clip(f.prone?'slump':'defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
+      else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
+      else if (f.state==='dead') { id='dead'; q=clip(f.prone?'slump':'defeat',Math.min(1.1,t)); const b=FINISH.defeat.bones[v.team.toLowerCase()]; for (const x in b) turns[x.slice(0,-3)]=linear(b[x],t); }
       else if (MOBILE[f.state]&&!(guard&&f.t>=MOBILE[f.state].block)) { q=clip(f.state==='jump'?'jump':f.state+WAYS[f.way],t); q.go=[0,0,0]; } // the fighter itself is moved by the rules, not the clip
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (f.clip.startsWith('jolt')&&f.clipT<RULES.jolt&&guard) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
@@ -203,7 +207,7 @@ export class View {
     if (f.sip>=0) q=sipping(q,f.sip+extra); // only on Scout Island
     if (f.trig>=0&&f.state==='free') q=levelling(q,f.trig+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
     const end=q; if (thrown&&v.from&&v.blend<v.fade) { const k=ease(v.blend/v.fade), on=c => q[c].map((x,j) => lerp(v.from[c][j],x,k)), p=on('p'), by=c => q[c]&&q[c].map((x,j) => x+p[j]-q.p[j]); q={ ...q, g:by('g'), l:by('l'), p, fr:on('fr'), fl:on('fl') }; }
     else if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(carryOn(v.from,v.speed,v.blend),q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); }

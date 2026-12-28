@@ -312,7 +312,7 @@ export class Sim {
     // fighter, so it keeps its facing until it can block again and then turns.
     const past=f.state==='dash'||f.state==='roll', free=this.walks(f);
     if (f.sprint&&(idle||this.guarding(f)||!free&&f.state!=='jump')) f.sprint=false; // a jump carries the sprint through, anything else ends it
-    if (f.backed) { if (f.state==='hit'&&f.t>=BACKSTAB.back) this.turn(f,aim,BACKSTAB.turn*STEP); }
+    if (f.backed) { if (f.state==='hit'&&f.t>=BACKSTAB[WEAPON_IDS.includes(f.w)?'back':'mob']) this.turn(f,aim,BACKSTAB.turn*STEP); }
     else if (f.state==='stagger'&&this.executes(foe)) this.turn(f,this.toward(f,foe),RULES.turn*STEP);
     else if (past) { if (f.t>=MOBILE[f.state].block) this.turn(f,aim,24*STEP); }
     else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,aim):aim,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }

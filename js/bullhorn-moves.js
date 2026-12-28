@@ -138,6 +138,9 @@ const stepped = m => { const n=Math.round(m.total*FPS), keys=Array.from({ length
 
 const KNEEL = { p:[0,-.36,.02], fr:[.21,0,.24], fl:[-.19,.03,-.32] };
 const LEAN = { c:[24,0,0], r:[.38,1.13,.50], rd:[0,-1,.10], ed:[0,.1,1], two:0, l:[-.36,.48,.44] }; // the log stands on its thick end and he leans on it
+// How someone behind him has him, from the moment the critical strike can't be stopped until it lands: he rears up under his log and doesn't turn round. in: while the weapon is in his back.
+const CAUGHT = { c:[-8,-10,2], p:[0,-.13,.06], two:0, l:[-.74,.92,.22], look:-18 };
+const IN = [{ t:0, ...G, ...CAUGHT }, { t:.10, c:[-19,-12,4], p:[0,-.15,.13], l:[-.80,1.06,.06], look:-26 }, { t:.35, c:[-15,-10,5], p:[0,-.17,.13], l:[-.76,1.00,.10], look:-20 }];
 export const BULLHORN_CLIPS = Object.fromEntries(Object.entries({
   guard:{ total:1, keys:[{ t:0, ...G }] },
   // a parry throws the log back up and pulls him after it
@@ -147,6 +150,14 @@ export const BULLHORN_CLIPS = Object.fromEntries(Object.entries({
   // a critical strike: hauled forwards over his log, then flung back when the weapon tears free (boss-view.js adds the pull of each weapon)
   struck:{ total:1.5, keys:[{ t:0, ...KNEEL, ...LEAN, look:20 }, { t:.07, c:[20,-3,0], look:12 }, { t:.20, c:[29,2,1], p:[0,-.36,.06], look:-6, l:[-.38,.44,.52] }, { t:.35, c:[38,5,2], p:[0,-.33,.13], look:-14, l:[-.40,.42,.56] },
     { t:.50, c:[4,-10,6], p:[0,-.26,.02], look:-24, r:[.60,1.02,.30], rd:[.70,-.70,.10], l:[-.68,.86,.30] }, { t:.70, c:[-16,-20,7], p:[0,-.18,-.12], look:-20, r:[.76,1.08,.06], rd:[.96,-.10,-.20], ed:[.2,0,.97], l:[-.80,1.14,.04], fr:[.21,0,.10], fl:[-.21,0,-.34] }, { t:.92, c:[-10,-14,4], p:[0,-.16,-.11], look:-10, l:[-.72,.96,.10] }, { t:1.5, ...G }] },
+  seized:{ total:.85, keys:[{ t:0, ...G }, { t:.12, ...CAUGHT }, { t:.85, ...CAUGHT }] },
+  // struck from behind: too heavy to be thrown off his feet, he crashes down on one knee, rams the log into the ground in front of him and bellows
+  pierced:{ total:1.5, keys:[...IN, { t:.48, c:[12,-4,2], p:[0,-.20,.12], l:[-.60,.84,.40], r:[.44,1.12,.56], rd:[.20,-.30,.90], ed:[0,.90,.40], look:-10 }, { t:.62, ...KNEEL, ...LEAN, c:[42,4,-3], p:[0,-.38,.06], look:8 }, { t:.76, c:[36,2,-2], p:[0,-.35,.04], look:12 }, { t:.98, ...KNEEL, c:[12,-6,0], l:[-.66,.70,.30], look:-20 }, { t:1.14, c:[14,-8,2], look:-20 }, { t:1.5, ...G }] },
+  // struck dead from behind: he lets go of the log, goes down on both knees and falls flat, so that he bounces
+  felled:{ total:2.2, keys:[...IN, { t:.52, c:[-4,0,2], p:[0,-.18,.08], r:[.72,.96,.30], rd:[.80,-.30,.50], ed:[.4,0,.9], l:[-.70,.80,.30], look:-16 }, { t:.80, p:[0,-.42,.04], c:[12,6,4], r:[.70,.44,.34], rd:[.86,-.14,.48], ed:[-.5,0,.85], l:[-.60,.42,.24], fr:[.20,.02,-.26], fl:[-.20,.02,-.26], look:4 }, { t:1.10, p:[0,-.41,.05], c:[20,2,-4], look:18 }, { t:1.42, p:[0,-.44,.18], c:[85,0,0], r:[.80,.16,.80], rd:[.75,0,.66], ed:[-.66,0,.75], l:[-.80,.16,.54], fr:[.20,.05,-.42], fl:[-.20,.05,-.42], look:-22 }, { t:1.52, p:[0,-.40,.18], c:[80,0,0], look:-14 }, { t:1.64, p:[0,-.44,.18], c:[85,0,0], look:-24 }, { t:2.2, c:[85,0,0] }] },
+  // struck dead on his knee: the log tips out of his arms, he tries to get up, and goes over on to his back like a tree
+  slain:{ total:2.3, keys:[{ t:0, ...KNEEL, ...LEAN, look:20 }, { t:.07, c:[20,-3,0], look:12 }, { t:.20, c:[29,2,1], p:[0,-.36,.06], look:-6, l:[-.38,.44,.52] }, { t:.35, c:[38,5,2], p:[0,-.33,.13], look:-14, l:[-.40,.42,.56] },
+    { t:.50, c:[2,-8,5], p:[0,-.34,-.02], look:-24, r:[.70,.84,.34], rd:[.80,-.55,.20], ed:[.3,0,.95], l:[-.66,.76,.30] }, { t:.78, c:[14,-4,-4], p:[0,-.36,-.04], look:8, r:[.72,.36,.40], rd:[.92,-.10,.36], ed:[-.3,0,.95], l:[-.18,.56,.42] }, { t:1.05, c:[-6,0,2], p:[0,-.28,-.06], look:-20, r:[.72,.34,.36], l:[-.34,.66,.40] }, { t:1.22, c:[-26,0,0], p:[0,-.30,-.20], look:-10, l:[-.70,.80,.10] }, { t:1.55, c:[-84,0,0], p:[0,-.42,-.34], r:[.84,.16,-.20], rd:[.86,0,.50], ed:[-.5,0,.86], l:[-.84,.16,-.50], fr:[.24,.05,.26], fl:[-.24,.05,.32], look:-44 }, { t:1.66, c:[-78,0,0], look:-52, p:[0,-.38,-.34], fr:[.24,.16,.28], fl:[-.24,.20,.34] }, { t:1.80, c:[-84,0,0], p:[0,-.42,-.34], fr:[.24,.05,.26], fl:[-.24,.05,.32] }, { t:2.3, c:[-84,0,0] }] },
   ignite:{ total:.2, burst:.1, keys:[{ t:0, ...G }] }, // he has no second phase
   // beaten: he sinks to his knees and falls on his face, the log beside him
   defeat:{ total:2.4, keys:[{ t:0, ...G }, { t:.25, c:[-14,-8,4], p:[0,-.04,-.06], two:0, r:[.70,1.12,.04], rd:[.80,.50,-.3], ed:[0,0,1], l:[-.74,1.06,.04], look:-12 }, { t:.90, p:[0,-.42,.02], c:[14,4,2], r:[.62,.52,.26], rd:[.80,-.18,.57], ed:[-.6,0,.75], l:[-.58,.46,.30], fr:[.20,.02,-.24], fl:[-.20,.02,-.28], look:14 }, { t:1.35, p:[0,-.41,.03], c:[20,0,-2], look:18 }, { t:1.75, p:[0,-.44,.16], c:[84,0,0], r:[.80,.16,.80], rd:[.75,0,.66], ed:[-.66,0,.75], l:[-.74,.16,.90], fr:[.20,.05,-.42], fl:[-.20,.05,-.42], look:-26 }, { t:2.4, c:[85,0,0] }] },

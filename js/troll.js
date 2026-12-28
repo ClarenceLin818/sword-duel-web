@@ -43,7 +43,7 @@ export class TrollSim extends BossSim {
   blow(f, move) {
     if (f.giant) return super.blow(f,move==='throw'?'javelin':move);
     const m=super.blow(f,move); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
-  // Unlike the bosses he can be struck from behind. He whirls round and goes down on one knee.
+  // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?['free','attack','recoil'].includes(foe.state):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }
   decide(f, foe) {
