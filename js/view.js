@@ -36,6 +36,9 @@ const lerp=(a,b,k) => a+(b-a)*k, ease=x => x*x*(3-2*x), clamp=(x,a,b) => Math.mi
 const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:c==='hy'?0:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => lerp(x[i],v,k)):lerp(x,b[c],k); } return o; };
 const linear=(ks,t) => { if (t<=ks[0][0]) return ks[0][1]; for (let i=1;i<ks.length;i++) if (t<=ks[i][0]) return lerp(ks[i-1][1],ks[i][1],(t-ks[i-1][0])/(ks[i][0]-ks[i-1][0])); return ks.at(-1)[1]; };
 
+// The pose q on bent knees, leaning forwards, hands and weapon low. k: how far down, from 0 to 1.
+const crouching=(q, k) => { const sink=v => v&&[v[0],v[1]-.27*k,v[2]+.13*k], wide=(v,s) => [v[0]+s*.05*k,v[1]*(1-.35*k),v[2]+s*.07*k]; return { ...q, p:[q.p[0],q.p[1]-.27*k,q.p[2]-.07*k], c:[q.c[0]+24*k,q.c[1],q.c[2]], look:(q.look||0)-13*k, g:sink(q.g), ...(q.l&&{ l:sink(q.l) }), fr:wide(q.fr,1), fl:wide(q.fl,-1) }; };
+
 export class View {
   constructor(canvas, data, faces) {
     this.data=data={ ...data, weapons:{ ...data.weapons, weapons:Object.assign({},data.weapons.weapons,...LOOKS.map(l => l.body?.held)) } }; this.arenas={}; this.map=-1; this.shakeSize=1; this.flashSize=1; this.shake=0; this.sparks=[]; this.time=0; this.snap=true; this.mood=new Mood(); this.calm=matchMedia('(prefers-reduced-motion: reduce)');
@@ -160,10 +163,10 @@ export class View {
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
-    const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
-    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1)), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
+    v.low=clamp((v.low||0)+(f.low?dt:-dt)/.16,0,1); const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
+    const sp=Math.hypot(v.vr,v.vf), run=ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
     const foot=Math.floor(v.phase*2);
-    v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
+    v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=((sim.dist(i)>5&&f.state==='free'&&!f.block&&s.phase!=='count'?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
     const t=stands(f)?f.t:f.t+extra*tempo(f); let q, id=f.state, turns={};
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
@@ -188,6 +191,7 @@ export class View {
         if (dart>0) { const r=Math.min(1,SPRINT.speed/sp); q=mix(q,W.sprintPose(v.phase,v.vr*r,v.vf*r),dart); }
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
+    if (v.low>0&&f.state==='free') q=crouching(q,ease(v.low)); // so is this
     if (f.sip>=0) q=sipping(q,f.sip+extra); // only on Scout Island
     if (f.trig>=0&&f.state==='free') q=levelling(q,f.trig+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
@@ -319,7 +323,7 @@ export class View {
     const A=this.aim, a=at[me], isle=!!sim.opts.island, b=at[!isle&&s.f[1].giant?1:sim.facing(me)], want=A.locked?Math.atan2(b.x-a.x,b.z-a.z):A.yaw, d=Math.hypot(b.x-a.x,b.z-a.z); let turn=want-this.dir; turn=Math.atan2(Math.sin(turn),Math.cos(turn)); this.dir+=this.snap||!A.locked?turn:turn*(1-Math.exp(-dt*10)); if (A.locked) A.yaw=this.dir;
     this.hold=this.snap?+A.locked:(this.hold??1)+((A.locked?1:0)-(this.hold??1))*(1-Math.exp(-dt*9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y, long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
+    const big=isle?s.f[sim.facing(me)].giant&&A.locked:s.f[1].giant, frame=big&&(this.giant?.is.frame||{ long:2.1, from:1, near:.4, tilt:-2 }), near=(1-clamp((d-(big?frame.from:1.8))/3,0,1))*this.hold*(big?frame.near:1), set=(big?frame.tilt:-14-3*near)*Math.PI/180+(isle?.7*Math.atan2(b.y-a.y,Math.max(2,d)):0); if (A.locked) A.pitch+=(set-A.pitch)*(this.snap?1:1-Math.exp(-dt*10)); const pitch=A.pitch, high=1.65+.15*near+a.y-(isle?.3*ease(this.F[me].low||0):0), long=(tall?5.4:4)*(big?frame.long:1), arm=pitch>0?Math.min(long,(high-a.y-.3)/Math.sin(pitch)):long, side=lerp(tall?.75:1.2,tall?2.7:2.35,near), inward=(tall?.4:.2)*near, fx=Math.sin(this.dir), fz=Math.cos(this.dir), h=Math.cos(pitch);
     const k=this.snap?1:1-Math.exp(-dt*(s.f[me].shot>=0?40:14)); this.look.lerp(new T.Vector3(a.x,high,a.z),k); this.snap=false;
     cam.position.set(this.look.x-fx*h*arm-fz*side,this.look.y-Math.sin(pitch)*arm,this.look.z-fz*h*arm+fx*side); let yaw=this.dir+inward, tip=pitch;
     // While he holds you, the camera comes round to the side, so that both faces are seen.

@@ -4,7 +4,7 @@
 // The player, or the host, is fighter 0, mob k of MOBS (island-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
-import { Sim, RULES, STEP, WEAPON_IDS, ARMS, MOBILE, NEUTRAL, fighter } from './sim.js';
+import { Sim, RULES, STEP, WEAPON_IDS, ARMS, MOBILE, JUMP, NEUTRAL, fighter } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BossSim, BOSS } from './boss.js';
 import { ScoutSim, scoutBot } from './scout.js';
@@ -21,6 +21,11 @@ export const ISLAND={
   sees:10, high:5, cone:55*Math.PI/180, // how far he sees, how much higher or lower the player may be, and how far to each side of where he faces
   // His eyes over the ground, for somebody of the player's size, and what he has to see of the player: one of these places, [to the side, up]. The land, the cave and every object can be in the way, also asked for by Clarence.
   eyes:1.6, seen:[[0,1.6],[-.25,1.1],[.25,1.1],[0,.45]],
+  // Crouching and footsteps, both asked for by Clarence: whoever crouches is slower and makes no sound, and a mob hears any other footsteps close by, also behind him. But he takes a moment before he turns round.
+  // button: the number for the map that means the button. pace: how fast a crouching player walks, as a share of running. wait: how long a press is remembered. seen: as above, but of somebody who crouches.
+  low:{ button:7, pace:.4, wait:.4, seen:[[0,1.15],[-.25,.8],[.25,.8],[0,.4]] },
+  // near: from how far a mob hears footsteps, in metres. from: anything slower than this makes none, in metres a second. wait: seconds until he turns. turn: how fast he does, in radians a second. looks: how long he then looks that way before he forgets about it.
+  ears:{ near:2, from:.6, wait:.8, turn:3.5, looks:1.5 },
   leash:25,                   // how far the player gets from a mob's place before he gives up
   lock:18, near:14,           // how far away someone can be locked on to, and an attack without the lock looks for someone to turn to
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
@@ -68,7 +73,7 @@ export function clear(a, b) {
   for (let t=.4;t<l-.2;t+=.4) { const u=t/l, x=a[0]+d[0]*u, y=a[1]+d[1]*u, z=a[2]+d[2]*u; if (ground(x,z)>y||rock(x,y,z)) return false; }
   return true; }
 // Is anything of b's body open to a, from this height over the ground?
-const reaches=(a, up, b) => { const d=far(a,b), y=ground(b.x,b.z), from=[a.x,ground(a.x,a.z)+up,a.z], ux=d>.01?(b.z-a.z)/d:1, uz=d>.01?-(b.x-a.x)/d:0; return ISLAND.seen.some(([side,h]) => clear(from,[b.x+ux*side,y+h,b.z+uz*side])); };
+const reaches=(a, up, b) => { const d=far(a,b), y=ground(b.x,b.z), from=[a.x,ground(a.x,a.z)+up,a.z], ux=d>.01?(b.z-a.z)/d:1, uz=d>.01?-(b.x-a.x)/d:0; return (b.low?ISLAND.low.seen:ISLAND.seen).some(([side,h]) => clear(from,[b.x+ux*side,y+h,b.z+uz*side])); };
 
 export class IslandSim extends Sim {
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
@@ -106,17 +111,19 @@ export class IslandSim extends Sim {
   // Player i on the beach, with all the pots full.
   // top: on Big Toast's island. shot: seconds since climbing into the cannon, or -1, and bx, bz: from where. pots: how many are full. sip: seconds since one was put to the mouth, or -1.
   // gun: the shotgun is theirs. take: seconds since they reached into the chest for it, or -1. trig: seconds since the trigger was pulled, or -1. ready: when it is loaded again. falls: how often this player fell. dealt: damage to Big Toast since he last chose whom to go for.
+  // low: they crouch. stoops, darts: the buttons for crouching and sprinting are down. duck: how long a press to crouch is still remembered.
   arrive(i, w) {
     const s=this.s, k=playerAt(i), old=s.f[i]||{}, [x,z]=at(...SPAWN.at), p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map), kept={ gun:false, take:-1, falls:0 }; for (const n of KEPT) if (old[n]!==undefined) kept[n]=old[n];
     Object.assign(p,{ x, z:z+ISLAND.rows[k], face:Math.PI/2, pause:0, foe:old.foe||1, mark:old.mark||1, prey:-1, hitBy:-1, struck:0, gone:false, dealt:0, top:false, shot:-1, bx:0, bz:0,
-      pots:ISLAND.pot.count, sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, turned:0, point:0, ...kept }); outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
+      pots:ISLAND.pot.count, sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, turned:0, point:0, low:false, stoops:false, darts:false, duck:0, ...kept }); outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
   // Mob k fresh in his place, with a judge of his own.
   // hunts: which player he is after. hitBy and prey: who hit him last, and whom he parried last. struck: whom this swing has hit, a bit for each player. luck: what his chances are drawn from.
+  // ear: seconds since he heard footsteps, or -1. hx, hz: where from. gaze: how long he has been looking there.
   settle(k) {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
     J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at), to=at(...(M.face||M.patrol[1]));
-    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
+    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
     if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (k===TOP&&this.many) this.resize(); }
   chance(k) { const m=this.s.f[k+1], n=m.luck=m.luck+0x6D2B79F5|0; let t=Math.imul(n^n>>>15,1|n); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
   // Big Toast has as much health and posture as in the boss fight against as many as are in the game, and keeps the share he has left.
@@ -219,7 +226,7 @@ export class IslandSim extends Sim {
   // Can a mob be after this player at all now?
   fair(i) { const p=this.s.f[i]; return p.state!=='dead'&&p.shot<0&&!p.gone; }
   wake(k, i=this.me) {
-    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
+    const s=this.s, m=s.f[k+1], B=this.B[k]; if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.ear=-1; m.hunts=i; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
     if (B) { B.reset(); B.next=null; B.readyAt=s.now+.2+.6*B.rnd(); } else { m.wait=this.J[k].spec.first; m.leapAt=s.now+(m.w==='longarms'?this.J[k].spec.firstHug:3); m.spinAt=s.now; } }
   // He goes for another player from now on, and forgets what the last one was doing.
   turnTo(k, i) { const m=this.s.f[k+1], B=this.B[k], J=this.J[k]; if (m.hunts===i) return; m.hunts=i; if (m.giant) m.run=0; if (B) { B.seen=B.plan=B.landing=B.last=null; B.staggerAt=null; } J.events=J.events.filter(e => e.by); }
@@ -234,7 +241,13 @@ export class IslandSim extends Sim {
     MOBS.forEach((_,k) => { const m=s.f[k+1]; if (m.state==='dead') return; if (k===TOP) return this.guard(m,up);
       if (m.mood==='after') { if (up.includes(m.hunts)&&this.within(m,s.f[m.hunts])) return; if (m.move==='hold') return;
         const to=this.many?this.sights(m,up):-1; if (to<0) m.mood='back'; else if (m.state==='free') this.turnTo(k,to); return; }
-      const to=this.sights(m,up); if (to>=0) this.wake(k,to); }); }
+      const to=this.sights(m,up); if (to>=0) this.wake(k,to); else this.listen(k,up); }); }
+  // Does this player make a sound? Every step does, unless they crouch, and so do a dash, a roll and coming down from a jump.
+  loud(p) { return !p.low&&p.air<0&&p.shot<0&&!p.gone&&(p.state==='dash'||p.state==='roll'||p.state==='jump'&&p.t>=JUMP.land||p.state==='free'&&Math.hypot(p.vx,p.vz)>ISLAND.ears.from); }
+  // Footsteps near a mob who isn't after anybody. Nothing blocks the sound. It only makes him turn round, see stroll: he still has to see the player himself.
+  listen(k, up) {
+    const F=this.s.f, m=F[k+1]; let best=ISLAND.ears.near, who=-1; for (const i of up) { const d=far(F[i],m); if (d<=best&&this.loud(F[i])&&this.level(F[i],m)) { best=d; who=i; } } if (who<0) return;
+    if (m.ear<0) { m.ear=0; this.events.push({ kind:'heard', by:k+1, vs:who, tick:this.s.tick }); } m.hx=F[who].x; m.hz=F[who].z; m.gaze=0; }
   // The nearest player whom he sees, or -1.
   sights(m, up) { const F=this.s.f; return up.filter(i => far(F[i],m)<=ISLAND.sees&&this.within(m,F[i])).sort((a,b) => far(F[a],m)-far(F[b],m)).find(i => this.spots(m,F[i]))??-1; }
   // Big Toast waits until everyone is on his island, or somebody comes near. When nobody is left there he is as good as new.
@@ -258,7 +271,7 @@ export class IslandSim extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (p.shot>=0) return this.shoot(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(i)); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -291,10 +304,11 @@ export class IslandSim extends Sim {
     for (const k of this.close) { const q=this.s.f[k+1]; if (q===m||q.hunts!==m.hunts||q.mood!=='after'||q.state==='dead'||far(p,q)>4) continue; const g=wrap(mine-Math.atan2(q.x-p.x,q.z-p.z)); if (Math.abs(g)<1.25) push+=(g<0?-1:1)*(1.25-Math.abs(g)); }
     if (Math.abs(push)>.12) o.side=Math.sign(push)*Math.min(.6,.25+Math.abs(push)*.4); }
   stroll(m, M) {
-    m.t+=STEP; m.clipT+=STEP; m.block=false; let to=null, v=0;
-    if (m.mood==='back') { to=m.home; v=ISLAND.home; if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } }
+    m.t+=STEP; m.clipT+=STEP; m.block=false; let to=null, v=0; const E=ISLAND.ears, hears=m.ear>=0; if (hears) m.ear+=STEP;
+    if (hears) {} // he stands still and listens
+    else if (m.mood==='back') { to=m.home; v=ISLAND.home; if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } }
     else if (M.patrol) { to=at(...M.patrol[m.leg>0?1:0]); v=ISLAND.walk; if (m.rest>0) { m.rest-=STEP; to=null; } else if (Math.hypot(to[0]-m.x,to[1]-m.z)<.15) { m.leg=-m.leg; m.rest=.7; to=null; } }
-    const want=to?Math.atan2(to[0]-m.x,to[1]-m.z):M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=5*STEP; m.face+=Math.max(-step,Math.min(step,off)); if (!to||Math.abs(off)>.6) v=0;
+    const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to?Math.atan2(to[0]-m.x,to[1]-m.z):M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=(hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||Math.abs(off)>.6) v=0;
     const dx=Math.sin(m.face)*v-m.vx, dz=Math.cos(m.face)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
   // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump goes past a friend.
   crowd() {
@@ -322,6 +336,14 @@ export class IslandSim extends Sim {
     if (!p.healed&&p.sip>=N.at-1e-6) { p.healed=true; p.pots--; const was=p.health; p.health=Math.min(this.most(p),p.health+this.most(p)*N.heals); this.say('healed',{ amount:p.health-was }); }
     if (p.sip>=N.total) { p.sip=-1; return i; }
     return { ...i, attack:false, block:false, sprint:false, forward:i.forward*N.pace, side:i.side*N.pace }; }
+  // ---------- crouching ----------
+  // One press crouches, the next one stands up. Attacking, blocking, dodging, jumping, sprinting, firing the shotgun and being hit end it too.
+  stoop(i) {
+    const p=this.p, N=ISLAND.low, press=i.map===N.button, fresh=press&&!p.stoops, sprints=!!i.sprint&&!p.darts; p.stoops=press; p.darts=!!i.sprint;
+    if (p.low&&(fresh||p.state!=='free'||i.block||sprints||p.trig>=0)) { p.low=false; p.duck=0; return i; }
+    if (fresh) p.duck=N.wait; else if (!p.held_) p.duck=Math.max(0,p.duck-STEP);
+    if (!p.low&&p.duck>0&&p.state==='free'&&p.air<0&&p.trig<0&&!i.block) { p.low=true; p.duck=0; } if (!p.low) return i;
+    const n=Math.max(1,Math.hypot(i.forward,i.side)); return { ...i, sprint:false, forward:i.forward/n*N.pace, side:i.side/n*N.pace }; }
   // ---------- the shotgun ----------
   // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise where the camera looks.
   points(i) { const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; return !i.loose?can?this.toward(p,foe):p.face:can&&this.aims(p,foe,i.yaw)?this.toward(p,foe):i.yaw; }
