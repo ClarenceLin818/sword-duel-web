@@ -465,12 +465,13 @@ class Trail extends Sim {
     const s=this.s, m=s.f[k+1], p=this.p, N=ISLAND.cut; if (m.mood!=='after'||m.state!=='free'||k===TOP||kindOf(k).throws&&this.shares(m,p)||s.phase!=='fight') { m.cut=false; return false; }
     if (!p.aloft&&(s.tick+k)%N.every===0) { const was=m.cut; m.cut=Math.abs(feet(p)-feet(m))>N.over&&!this.path(m,p.x,p.z,feet(p)); if (m.cut&&!was) this.sets(m); } if (!m.cut) return false;
     const to=this.goes(m,p.x,p.z); if (!to) { m.cut=false; m.bar=this.me; m.mood='back'; this.sets(m); m.eyesOn=this.follows(m,this.me)?this.me:-1; return true; }
-    m.t+=STEP; m.clipT+=STEP; m.block=false; const a=Math.atan2(to[0]-m.x,to[1]-m.z), most=5*STEP; m.face+=Math.max(-most,Math.min(most,wrap(a-m.face))); const dx=Math.sin(a)*N.run-m.vx, dz=Math.cos(a)*N.run-m.vz, n=Math.hypot(dx,dz), u=n?Math.min(1,12*STEP/n):0; m.vx+=dx*u; m.vz+=dz*u; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); return true; }
+    m.t+=STEP; m.clipT+=STEP; m.block=false; const a=Math.atan2(to[0]-m.x,to[1]-m.z), most=5*STEP; m.face+=Math.max(-most,Math.min(most,wrap(a-m.face))); const run=this.legs(m,N.run), dx=Math.sin(a)*run-m.vx, dz=Math.cos(a)*run-m.vz, n=Math.hypot(dx,dz), u=n?Math.min(1,12*STEP/n):0; m.vx+=dx*u; m.vz+=dz*u; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); return true; }
   // Shoulder to shoulder with another one, he goes round the player to an open side, so that they end up all round him.
   spread(m, o) {
     const p=this.p, d=far(p,m); if (o.attack||o.block||o.dash||o.sprint||m.state!=='free'||d>4) return; const mine=Math.atan2(m.x-p.x,m.z-p.z); let push=0;
     for (const k of this.close) { const q=this.s.f[k+1]; if (q===m||q.hunts!==m.hunts||q.mood!=='after'||q.state==='dead'||far(p,q)>4) continue; const g=wrap(mine-Math.atan2(q.x-p.x,q.z-p.z)); if (Math.abs(g)<1.25) push+=(g<0?-1:1)*(1.25-Math.abs(g)); }
     if (Math.abs(push)>.12) o.side=Math.sign(push)*Math.min(.6,.25+Math.abs(push)*.4); }
+  legs(m, v) { return Math.min(v,this.J[this.s.f.indexOf(m)-1]?.strides?.(m)??v); } // a mob who never runs doesn't run here either
   stroll(m, M) {
     m.t+=STEP; m.clipT+=STEP; m.block=false; let to=null, v=0, faces=null; const E=ISLAND.ears, shocked=m.shock>=0, hears=!shocked&&m.ear>=0, away=m.mood==='back'&&m.eyesOn>=0; if (hears) m.ear+=STEP;
     if (shocked) faces=this.toward(m,this.s.f[m.spied]); // he stands and stares at the player
@@ -479,7 +480,7 @@ class Trail extends Sim {
     else if (m.mood==='back') { to=m.home; v=away?ISLAND.parts.pace:ISLAND.home; if (away) faces=this.toward(m,this.s.f[m.eyesOn]); if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { if (!away) m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } else if (!(to=this.goes(m,...m.home))) { m.bends=0; to=m.home; } }
     else if (M.patrol) { to=at(...M.patrol[m.leg>0?1:0]); v=ISLAND.walk; if (m.rest>0) { m.rest-=STEP; to=null; } else if (Math.hypot(to[0]-m.x,to[1]-m.z)<.15) { m.leg=-m.leg; m.rest=.7; to=null; } }
     const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to&&!away?Math.atan2(to[0]-m.x,to[1]-m.z):faces!==null?faces:M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=Math.min(kindOf(this.s.f.indexOf(m)-1).turns||9,hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||!away&&Math.abs(off)>.6) v=0;
-    const goes=away&&to?Math.atan2(to[0]-m.x,to[1]-m.z):m.face, dx=Math.sin(goes)*v-m.vx, dz=Math.cos(goes)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
+    v=this.legs(m,v); const goes=away&&to?Math.atan2(to[0]-m.x,to[1]-m.z):m.face, dx=Math.sin(goes)*v-m.vx, dz=Math.cos(goes)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
   // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump goes past a friend.
   crowd() {
     const s=this.s, up=this.close.filter(k => s.f[k+1].state!=='dead'), us=this.crew.filter(i => !this.rides(s.f[i]));

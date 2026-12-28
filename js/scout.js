@@ -38,6 +38,7 @@ export class ScoutSim extends Sim {
   riposte(f, foe) { return f.mob?Math.min(this.spec.lunge??RIPOSTE.step,Math.max(0,this.dist()+foe.slide-RIPOSTE.reach[f.w]+RIPOSTE.spare)):super.riposte(f,foe); }
   // The buttons for everything he can't do are dead, and holding attack never charges it.
   buttons(f, i, idle) { super.buttons(f,f.mob?{ ...i, dash:false, roll:false, jump:false, sprint:false }:i,idle); if (f.mob) f.opening=false; }
+  strides(f) { return f.mob&&this.spec.stride||super.strides(f); } // stride: for a mob who never runs
   throws(f) { return !f.mob&&super.throws(f); }
   kneels(f, foe, ang) { return !f.mob&&super.kneels(f,foe,ang); }
   rushing(f, ang) { return !f.mob&&super.rushing(f,ang); }

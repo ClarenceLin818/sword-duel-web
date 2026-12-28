@@ -26,6 +26,13 @@ import { GrandStorm } from './grandwizard-storm.js';
 import * as lord from './shogun-moves.js';
 import * as LORD from './shogun-model.js';
 import { Blood, Trampled, glowing } from './shogun-blood.js';
+import * as bow from './archer-moves.js';
+import * as BOWMAN from './archer-model.js';
+import { ArcherBow } from './archer-bow.js';
+import * as rikishi from './sumo-moves.js';
+import * as RIKISHI from './sumo-model.js';
+import { reddens as flushed } from './sumo.js';
+import { Stamps } from './sumo-view.js';
 import { Cracks } from './crack.js';
 import { FlyingAxe } from './orc-axe.js';
 import { kitOf, pace } from './boss.js';
@@ -41,7 +48,7 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 // blaze: his weapon itself shines during one move, in this colour, from and until these seconds, and flares up at every spear he calls.
 // frame: how the locked camera frames him, if he is much smaller than the others: how many times a duel's distance, and how it swings aside up close (see camera in view.js).
 // gait: a class for a body whose legs aren't in its poses, see mounted-view.js. lands: the bones that raise the dust of a blow, if it isn't his weapon. reddens: how red his weapon is besides the flash, from 0 to 1.
-// jaw: his mouth opens as wide as his pose says. calmBrows: brows only while he attacks.
+// jaw: his mouth opens as wide as his pose says. juts: how far it comes forward then. calmBrows: brows only while he attacks.
 // grabs: the move he does with empty hands. Before it his gloves, the group of that name, flash red together with his weapon.
 // clasp: how much further away the camera stands while he has a player in his hands.
 // flows: when one move follows another, the first goes on while it fades, instead of standing still. extras: classes for what else he brings,
@@ -55,7 +62,9 @@ const LOOK={
   treelog:{ moves:bull, parts:BULL.PARTS, paint:BULL.PAINT, fury:BULL.FURY, trail:['#fff1d6','#fff1d6'], eyes:.215, pupils:.210, mouth:-.010, hands:['log'], chest:2.0, flows:true, calmBrows:true, frame:{ long:1.5, from:1.6, near:.75, tilt:-5 }, extras:() => [Split] },
   wizardstaff:{ moves:mage, parts:MAGE.PARTS, paint:MAGE.PAINT, fury:MAGE.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.208, mouth:.088, hands:['staff'], chest:1.15, flows:true, calmBrows:true, frame:{ long:1, from:1.8, near:1, tilt:-14 }, extras:() => [Robe,WizardFire] },
   cavalry:{ moves:horse, parts:HORSE.PARTS, paint:HORSE.PAINT, fury:HORSE.FURY, trail:['#fff1d6','#fff1d6'], eyes:HORSE.EYES, pupils:HORSE.EYES, mouth:.143, hands:['sword'], chest:1.45, flows:true, brows:true, frame:{ long:1.42, from:1.7, near:.8, tilt:-7 }, gait:Gait, lands:['hoof_fr','hoof_fl'], reddens, extras:() => [Dust] },
+  palms:{ moves:rikishi, parts:RIKISHI.PARTS, paint:RIKISHI.PAINT, fury:RIKISHI.FURY, trail:['#fff1d6','#fff1d6'], eyes:.205, pupils:.202, mouth:.070, hands:['r','l'], chest:1.5, flows:true, jaw:true, juts:.12, calmBrows:true, frame:{ long:1.3, from:1.7, near:.85, tilt:-7 }, reddens:flushed, extras:() => [Stamps] },
   grandstaff:{ moves:grand, parts:GRAND.PARTS, paint:GRAND.PAINT, fury:GRAND.FURY, trail:['#e6f6ff','#e6f6ff'], eyes:.212, pupils:.208, mouth:.088, hands:['staff'], chest:1.32, flows:true, calmBrows:true, frame:{ long:1.12, from:1.8, near:.95, tilt:-11 }, extras:() => [Robe,GrandStorm] },
+  yumi:{ moves:bow, parts:BOWMAN.PARTS, paint:BOWMAN.PAINT, fury:BOWMAN.FURY, trail:['#fff1d6','#fff1d6'], ...BOWMAN.FACE, hands:['bow'], chest:1.05, flows:true, calmBrows:true, frame:{ long:1, from:1.8, near:1, tilt:-14 }, extras:() => [ArcherBow] },
   daisho:{ moves:lord, parts:LORD.PARTS, paint:LORD.PAINT, fury:LORD.FURY, trail:['#fff1d6','#ff5a4a'], eyes:.200, pupils:.200, mouth:.060, hands:['r','l'], chest:1.6, flows:true, brows:true, frame:{ long:1.45, from:1.7, near:.8, tilt:-7 }, grabs:'seize', clasp:2.2, reddens:glowing, extras:() => [Blood,Trampled] } };
 
 // The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.
@@ -142,7 +151,7 @@ export class Giant {
       this.blaze.value=on*(.62+.3*beat); for (const h of this.flare) { h.m.opacity=h.a*on*(.62+.38*beat); for (const m of h.all) m.visible=on>.001; } }
     // face
     const st=f.state, caught=st==='stagger'&&f.backed, dizzy=st==='stagger'&&!caught, dead=st==='dead', ouch=f.flash<.25||st==='hit'||caught, mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,L.eyes,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,L.pupils,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
-    show('brows',(mad||L.brows||L.calmBrows&&angry)&&!blink); const jaw=L.jaw&&!ouch&&!dizzy&&!dead&&q.jaw>.25; show('grit',angry&&!ouch&&!jaw); show('mouth',!angry||ouch||jaw); for (const m of G.mouth) { this.squash(m,L.mouth,jaw?.6+3*q.jaw:roar?3.2:ouch||dizzy?1.7:dead?.4:.8); if (L.jaw) { const out=1+(jaw?.75*q.jaw:0); m.scale.z=out; m.position.z=.10*(1-out); } }
+    show('brows',(mad||L.brows||L.calmBrows&&angry)&&!blink); const jaw=L.jaw&&!ouch&&!dizzy&&!dead&&q.jaw>.25; show('grit',angry&&!ouch&&!jaw); show('mouth',!angry||ouch||jaw); for (const m of G.mouth) { this.squash(m,L.mouth,jaw?.6+3*q.jaw:roar?3.2:ouch||dizzy?1.7:dead?.4:.8); if (L.jaw) { const out=1+(jaw?(L.juts??.75)*q.jaw:0); m.scale.z=out; m.position.z=.10*(1-out); } }
     this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; const early=kitOf(f).M[f.move]?.alarm; this.warn.value=warning(f,early!=null?f.t+extra+hit-early:quick===1?f.t+extra:hit-(hit-f.t-extra)/quick); if (L.reddens) this.warn.value=Math.max(this.warn.value,L.reddens(f,f.t+extra)); this.glove.value=Math.max(this.hit.value,f.state==='attack'&&f.move===L.grabs?reddish(kitOf(f).M[f.move].reds,f.t+extra):0); if (G.arms) this.warn.value=Math.max(this.warn.value,this.hit.value); /* bare arms turn red with the rest of him when he is hit */ // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); this.base.position.y=at.y||0; for (const x of this.extras) x.draw(f,R.position,f.t+extra,dt); }
   hide() { this.root.visible=false; for (const x of this.extras) x.hide(); }

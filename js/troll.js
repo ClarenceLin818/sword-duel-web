@@ -30,6 +30,7 @@ export const HOW={ flies:0, ground:1, struck:2, parried:3, edge:4 };
 // Where the point of the spear is t seconds after it left his hand, and how far that is along its way. fall: how steeply it points down.
 export const pointAt=(f, t, F=FLIGHT) => { const far=F.speed*t; const past=Math.max(0,far-f.spFar); return { along:far, x:f.spX+Math.sin(f.spA)*far, y:f.spY-f.spFall*far-F.bend*past*past, z:f.spZ+Math.cos(f.spA)*far, fall:Math.atan(f.spFall+2*F.bend*past) }; };
 // What he throws, for whoever fights like him with something else (wizard.js). move: the attack it leaves his hand in, at out seconds. back: the move that gets him out of reach first. from: where his fist is then.
+// still: this long before it leaves he stops turning.
 // reach: how far in front of that its point starts. near: how far behind its start it can already strike somebody.
 const SHOT={ move:'javelin', back:'skip', out:THROWN.out, flight:FLIGHT, from:FROM, reach:REACH, near:REACH };
 // Does he hold a spear now?
@@ -58,9 +59,9 @@ export class TrollSim extends BossSim {
   begins(f, foe, k) { super.begins(f,foe,k); const F=this.shot.flight; if (k===this.shot.move) f.spLead=this.random(f)<F.odds?F.lead:0; }
   // Until the spear leaves his hand he turns to where he means to throw it.
   during(f, m, quick) {
-    const { move, back, out, flight:F, from, reach }=this.shot; if (f.move===back&&f.t>=m.chain) return this.begins(f,this.s.f[0],move);
+    const { move, back, out, flight:F, from, reach, still=0 }=this.shot; if (f.move===back&&f.t>=m.chain) return this.begins(f,this.s.f[0],move);
     if (f.move!==move||f.t>out+STEP) return; const foe=this.s.f[0], late=f.spLead*(Math.max(0,out-f.t)+this.span()/F.speed), x=foe.x+foe.vx*late, z=foe.z+foe.vz*late, sn=Math.sin(f.face), cs=Math.cos(f.face), d=Math.hypot(x-f.x,z-f.z);
-    this.turn(f,Math.atan2(x-f.x,z-f.z)+Math.asin(Math.min(.5,from[0]/Math.max(1,d))),this.spec.aim*quick*STEP); // from[0]: his fist is to the right of his middle
+    if (f.t<=out-still+1e-6) this.turn(f,Math.atan2(x-f.x,z-f.z)+Math.asin(Math.min(.5,from[0]/Math.max(1,d))),this.spec.aim*quick*STEP); // from[0]: his fist is to the right of his middle
     if (f.t<out-1e-6||f.t-STEP*quick>=out-1e-6) return;
     const px=f.x+from[2]*sn-from[0]*cs, pz=f.z+from[2]*cs+from[0]*sn, far=Math.max(2.5,(foe.x-px)*sn+(foe.z-pz)*cs)-reach, up=this.floor(f.x,f.z), y=up+from[1], under=this.floor(foe.x,foe.z)-up; // the point is already an arm's and a spear's length in front of him
     Object.assign(f,{ spT:0, spX:px+sn*reach, spY:y, spZ:pz+cs*reach, spA:f.face, spFall:Math.max(F.drop,(from[1]-F.high)/Math.max(1.5,far))-under/Math.max(1.5,far), spFar:Math.max(1.5,far), spEnd:-1, spHow:HOW.flies, flyX:px, flyZ:pz }); this.emit('spear',1); }

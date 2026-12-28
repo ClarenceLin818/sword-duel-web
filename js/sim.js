@@ -218,6 +218,7 @@ export class Sim {
   // A guard is no help against a red attack, so from its flash on whoever was parried can move again, in time to dodge it.
   spares(f) { const m=this.move(f); if (!warns(f)||f.landed||f.move!=='jumpAttack'&&f.t<m.hit-SPECIAL.unparryable.flash.before*tempo(f)-1e-6) return;
     const q=this.prey(f); if (q&&!q.giant&&q.state==='recoil'&&this.locked(q)) q.lockUntil=q.guardLock=this.s.now; }
+  strides(f) { return RULES.run; } // how fast f goes without sprinting, in metres a second
   // Sprinting forwards, or at most diagonally, and up to speed. ang is which way is forwards.
   rushing(f, ang) { const v=Math.hypot(f.vx,f.vz); return f.sprint && v>=SPECIAL.sprintSpeed && f.vx*Math.sin(ang)+f.vz*Math.cos(ang)>=v*Math.cos(Math.PI*.28); }
   // Which way the player holds, as a direction on the ground, or [0, 0]. ang is which way is forwards.
@@ -334,7 +335,7 @@ export class Sim {
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>this.steers(f))) f.face=ang;
     let wx=0, wz=0;
     if (free&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
-      const side=Math.max(0,Math.min(1,n?fw/Math.hypot(fw,sd)*Math.SQRT2:1)), top=this.guarding(f)?RULES.walk:f.sprint?SPRINT.other+(SPRINT.forward-SPRINT.other)*side:RULES.run; wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
+      const side=Math.max(0,Math.min(1,n?fw/Math.hypot(fw,sd)*Math.SQRT2:1)), top=this.guarding(f)?RULES.walk:f.sprint?SPRINT.other+(SPRINT.forward-SPRINT.other)*side:this.strides(f); wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
     let pull=RULES.accel; const [ux,uz]=idle||f.state!=='jump'?[0,0]:this.held(i,ang);
     if (this.leaping(f)) { wx=f.vx; wz=f.vz; if ((ux||uz)&&f.air>=0&&f.skid<=0) { const top=Math.max(f.leap,AIR.hop); wx+=ux*AIR.steer*STEP; wz+=uz*AIR.steer*STEP; const v=Math.hypot(wx,wz); if (v>top) { wx*=top/v; wz*=top/v; } } } // the speed at take-off, with a little steering
     else if (!f.hard&&f.vx*ux+f.vz*uz>.5*Math.hypot(f.vx,f.vz)) pull=AIR.keeps; // a run goes on through the landing

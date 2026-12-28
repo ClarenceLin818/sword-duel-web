@@ -154,3 +154,5 @@ export function robe(B, lag=[0,0]) {
     const on=k => { const b=B[(low?'shin_':'thigh_')+k]; return add(b.at,b.y,u*(low?BODY.shin:BODY.thigh)); }, r=on('r'), l=on('l'), c=add(add(r,l).map(v => v/2),[lag[0],0,lag[1]],((i-1)/(ROBE.rows.length-2))**2*(i>1)), leg=low?'shin_':'thigh_';
     let y=unit(add(B[leg+'r'].y,B[leg+'l'].y)); if (dot(y,B.pelvis.y)>-.05) y=unit(add(y,B.pelvis.y,-.6)); const up=ease((-y[1]-.45)/.4); y=unit(add(y.map(v => v*(1-up)),[0,-1,0],up)); const x=unit(add(X,y,-dot(X,y))), z=cross(y,x), half=sub(r,l).map(v => v/2);
     return Array.from({ length:N },(_,k) => { const a=ROBE.ways[k], d=add(x.map(v => v*Math.cos(a)),z,Math.sin(a)), far=Math.abs(dot(half,d))+1/Math.hypot(Math.cos(a)/wide,Math.sin(a)/deep)+(i>1&&k>4?ROBE.fold*(k%2?1:-1):0), p=add(c,d,far); return [p[0],Math.max(.012,p[1]),p[2]]; }); }); }
+// What poses are made with, for others who are drawn like him but hold something else (archer-moves.js).
+export const tools={ add, sub, dot, len, unit, cross, frame, put, pointing, bend, ease, track, aimed, flat };

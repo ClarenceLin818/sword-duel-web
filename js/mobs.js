@@ -9,11 +9,16 @@ import { ScoutmasterSim, LONGARMS } from './scoutmaster.js';
 import { SergeantSim, sergeantBot } from './sergeant.js';
 import { ClubOrcSim, AxeOrcSim } from './orcmob.js';
 import { KnightSim } from './knight.js';
+import { HatamotoSim, hatamotoBot } from './hatamoto.js';
+import { SamuraiSim } from './samurai.js';
+import { PeasantSim } from './peasant.js';
 import { TrollSim, SPEARS } from './troll.js';
 import { BullhornSim, LOG } from './bullhorn.js';
 import { WizardSim, STAFF } from './wizard.js';
 import { MountedSim, SABRE } from './mounted.js';
 import { GrandWizardSim, GRANDSTAFF } from './grandwizard.js';
+import { ArcherSim, YUMI } from './archer.js';
+import { SumoSim, PALMS } from './sumo.js';
 const THREE={ full:'Attacks, blocks and parries.', lacks:{ rows:['botw','combo','thrust','dodge','dash'], beh:['Dodge only'], atk:['Charged attack'] } }; // for whoever has three blows, a block, a parry and nothing else
 export const MOBS=[
   { id:'duelist', name:'Duelist', the:'the AI', who:'A fighter like you, with any of the three weapons and every move.', Sim, bot:set => set },
@@ -35,5 +40,12 @@ export const MOBS=[
   { id:'wizard', name:'Wizard', the:'the Wizard', weapon:'staff', who:'A hooded mage of Sir Brightmane’s kingdom, your size. He shoots fire bolts from his staff, and swings it at you when you come close. You can block and parry both, but fire you only block still burns. He never does either. Hit him while he gathers his fire and it goes out. Two hits beat him.', Sim:WizardSim, bot:false, kit:STAFF },
   { id:'mounted', name:'Mounted Knight', the:'the Mounted Knight', weapon:'cavalry sword', who:'An armoured knight on an armoured horse. Two cuts and the horse’s hooves, which you can block and parry. When his sword flashes red he charges and rides straight through you, and no guard stops that: roll, dash or run aside. Nine hits beat him, and three parries break his posture.', Sim:MountedSim, bot:false, kit:SABRE },
   { id:'grandwizard', name:'Grand Wizard', the:'the Grand Wizard', weapon:'staff', who:'The master of the wizards, in red robes and a crown. He shoots lightning, which you can block or parry. When his staff flashes red he calls it out of the sky: get off the marked spots, or keep running ahead of the long stream that follows you. Come too close and he teleports away, but not again for a while, and that’s your chance. Eight hits beat him, and two parries break his posture.', Sim:GrandWizardSim, bot:false, kit:GRANDSTAFF },
+
+  { id:'archer', name:'Archer', the:'the Archer', weapon:'bow', who:'One of the Shogun’s archers, your size, in samurai armor. He never runs out of arrows, and up close he swings his bow at you. You can block and parry both. When the bow flashes red he shoots a charged arrow with twice the damage, and no guard stops that: roll, dash or step aside. Hit him while he draws and the shot is gone. Three hits beat him, and one parry breaks his posture.', Sim:ArcherSim, bot:false, kit:YUMI },
+  { id:'hatamoto', name:'Hatamoto', the:'the Hatamoto', weapon:'katana', who:'One of the Shogun’s own guards, your size, with his standard on his back. A stronger Samurai: he cuts up to three times, blocks and parries. When he flashes red, no guard helps: either he sweeps his sword through you, or he grabs you and throws you over his shoulder. Roll, dash or step back.', Sim:HatamotoSim, bot:hatamotoBot,
+    full:'Attacks, charges, grabs, blocks and parries.', lacks:{ rows:['botw','atk','combo','dodge','dash'], beh:['Dodge only'] } },
+  { id:'samurai', name:'Samurai', the:'the Samurai', weapon:'katana', who:'One of the Shogun’s soldiers, your size, in laced armour, with a katana. He cuts down, up and straight down again, blocks and parries. Four hits beat him, and two parries break his posture.', Sim:SamuraiSim, bot:scoutBot, ...THREE },
+  { id:'peasant', name:'Peasant', the:'the Peasant', weapon:'hoe', who:'A worn out farmer, your size, in torn clothes, with a hoe. He sweeps twice and then breaks the ground in front of you, where the hoe sticks for a moment. He blocks and parries. Three hits beat him, and one parry breaks his posture.', Sim:PeasantSim, bot:scoutBot, ...THREE },
+  { id:'sumo', name:'Sumo', the:'the Sumo', weapon:'bare hands', who:'A wrestler half as tall again as you, with no weapon. You can block and parry his palm strikes. When his arms flash red he is about to catch you in a bear hug: roll, dash or step away. After a hug he steps back, puts one hand on the ground and charges, and no guard stops that either. Dodge to the side and hit him while he gets his breath back. Twelve hits beat him, and three parries break his posture.', Sim:SumoSim, bot:false, kit:PALMS },
 ];
 export const mobOf=id => MOBS.find(m => m.id===id)||MOBS[0], mobCalled=name => MOBS.find(m => m.name===name)||MOBS[0];

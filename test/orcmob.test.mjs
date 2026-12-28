@@ -1,9 +1,9 @@
-// The two orcs and the Knight: the Scout's health, posture and damage, three blows, a block and a parry, each with a weapon of his own.
+// The two orcs, the Knight and the Peasant: the Scout's health, posture and damage, three blows, a block and a parry, each with a weapon of his own.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES, Sim } from '../js/sim.js';
-import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/orcmob.js'; import { KNIGHT } from '../js/knight.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
+import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/orcmob.js'; import { KNIGHT } from '../js/knight.js'; import { PEASANT } from '../js/peasant.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
-const THEY={ ...ORCS, knight:KNIGHT };
+const THEY={ ...ORCS, knight:KNIGHT, peasant:PEASANT };
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 test('their health, posture and damage are the Scout’s', () => { for (const s of Object.values(THEY)) for (const k of ['health','posture','damage','cost','basic','parried']) assert.deepEqual(s[k],SCOUT[k],k); });
 for (const [id,spec] of Object.entries(THEY)) {
@@ -45,3 +45,9 @@ test(`${id}: after he parries, his first blow always lands, from as far as the p
   assert.deepEqual(missed,[]);
 });
 }
+
+test('the Peasant only ever walks, however far away the player is, and the Knight runs', () => {
+  const top=id => { const sim=new (mobOf(id).Sim)({ practice:true, mob:id }); sim.begin([0,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-6; b.x=6; const bot=new Bot(scoutBot({ ...PRESETS.hard, mode:'full', attackChoice:'any', hold:false }),seeded(5)); let v=0, near=99;
+    for (let i=0;i<60*10;i++) { sim.tick(NEUTRAL,NEUTRAL,() => thought(pack({ ...bot.step(sim,b), sprint:true }))); if (b.state==='free') v=Math.max(v,Math.hypot(b.vx,b.vz)); near=Math.min(near,sim.dist()); } return [v,near]; };
+  const [v,near]=top('peasant'); assert.ok(v>1.5&&v<=PEASANT.stride+1e-6,'he goes at '+v); assert.ok(near<2,'and gets to the player: '+near); assert.ok(top('knight')[0]>4.5);
+});

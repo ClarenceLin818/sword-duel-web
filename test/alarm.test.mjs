@@ -79,3 +79,6 @@ test('giving up: not with a player who fell or is too far away, and in his place
   { const { g, m }=scene(-30,0,{ players:2 }); g.B[4].step=() => ({}); put(g.p,57,41); g.wake(4,0); run(g,3); kill(g,0); run(g,2); assert.ok(!g.after(5)); assert.equal(m.eyesOn,-1); }
   const { g, m }=leaves(); put(g.p,57,37+ISLAND.parts.far+3); run(g,8); assert.equal(m.eyesOn,-1);
   const h=leaves(); h.m.health=5; h.m.home=[57,36]; h.g.within=() => false; run(h.g,120); assert.equal(h.m.health,h.m.most); assert.equal(h.m.eyesOn,0); assert.equal(h.m.mood,'back'); h.g.follows=() => false; run(h.g,20); assert.equal(h.m.mood,'home'); });
+test('a mob who never runs only walks in a level too: to a body, home, and after a player', () => {
+  const { g, m }=scene(6); g.judge(5).strides=() => 1.6; let v=0, w=0; const see=() => { if (m.state==='free') v=Math.max(v,Math.hypot(m.vx,m.vz)); }; run(g,60*20,see); assert.ok(v>1.5&&v<=1.6+1e-6,`${v}`);
+  put(g.p,m.x+Math.sin(m.face)*8,m.z+Math.cos(m.face)*8); v=0; run(g,60*4,() => { see(); w+=g.after(5)?1:0; }); assert.ok(w>60); assert.ok(v>1&&v<=1.6+1e-6,`${v}`); });

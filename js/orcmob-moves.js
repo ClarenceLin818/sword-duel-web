@@ -4,15 +4,15 @@ import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './
 import { swing, enlist } from './scout-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.14,0,.20], FL=[-.16,0,-.20];
-const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
-const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...two, ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
+export const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
+export const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...two, ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), unit=v => { const l=Math.hypot(...v); return v.map(x => x/l); };
 
 // ---------- block and parry, made the same way out of the pose in which each of them blocks ----------
 // k: from 1, all the way to his left, to -1, to his right. The weapon goes along with the chest and tips over to that side.
 const swept=(hold, k) => { const a=30*k*Math.PI/180, c=Math.cos(a), s=Math.sin(a), tip=v => [v[0]*c-v[1]*s,v[1]*c+v[0]*s,v[2]], go=v => [v[0]-.20*k,v[1]+.02,v[2]+.05-.03*Math.abs(k)]; return { ...hold, p:[-.02*k,hold.p[1]-.04,.05], c:[8,hold.c[1]+38*k,-3*k], g:go(hold.g), d:tip(hold.d), e:tip(hold.e), ...(hold.l?{ l:go(hold.l) }:{}) }; };
 const eased=(hold, dp, dc, dg) => ({ ...hold, p:hold.p.map((v,i) => v+dp[i]), c:hold.c.map((v,i) => v+dc[i]), g:hold.g.map((v,i) => v+dg[i]), ...(hold.l?{ l:hold.l.map((v,i) => v+dg[i]) }:{}) });
-const defence=(guard, hold) => { const parry=(k, name) => ({ name, total:.34, act:.06, keys:[ at(swept(hold,-.12*k),0,0), at(swept(hold,-.18*k),.06,0), at(swept(hold,k),.12,.06,{ fr:[FR[0],0,.30], fl:FL }), at(swept(hold,1.08*k),.20,.07,{ fr:[FR[0],0,.30], fl:FL }), at(hold,.34,.05) ] });
+export const defence=(guard, hold) => { const parry=(k, name) => ({ name, total:.34, act:.06, keys:[ at(swept(hold,-.12*k),0,0), at(swept(hold,-.18*k),.06,0), at(swept(hold,k),.12,.06,{ fr:[FR[0],0,.30], fl:FL }), at(swept(hold,1.08*k),.20,.07,{ fr:[FR[0],0,.30], fl:FL }), at(hold,.34,.05) ] });
   return { block:{ name:'Block, raise', total:.08, keys:[ at(guard,0,0), at(hold,.08,0) ] }, lower:{ name:'Block, lower', total:.15, keys:[ at(hold,0,0), at(guard,.15,0) ] },
     jolt:{ name:'Block, take a hit', total:.30, keys:[ at(hold,0,0), at(eased(hold,[0,-.05,-.06],[-8,-2,0],[0,0,-.09]),.03,-.05,{ fr:FR, fl:FL }), at(eased(hold,[0,-.07,-.04],[-4,-1,0],[0,-.02,-.05]),.13,-.14,{ fr:FR, fl:FL }), at(hold,.30,-.15) ] },
     joltH:{ name:'Block, take a jump attack', total:.30, keys:[ at(eased(hold,[0,-.14,-.07],[6,0,0],[0,-.05,-.06]),0,-.04,{ fr:FR, fl:[FL[0],0,-.24] }), at(eased(hold,[0,-.21,-.05],[12,0,0],[0,-.14,-.04]),.10,-.12,{ fr:[FR[0],0,.14], fl:[FL[0],.02,-.34] }), at(eased(hold,[0,-.17,-.04],[8,0,0],[0,-.10,-.03]),.18,-.15,{ fr:[FR[0],0,.07], fl:[FL[0],0,-.35] }), at(hold,.30,-.15) ] },
@@ -26,7 +26,7 @@ const gait=(type, name, guard, hold, attacks, carry, dash) => {
     q.g=mix(guard.g,carry.g.map((v,i) => v+sway[i]),relax); q.d=mix(guard.d,carry.d,relax); q.e=mix(guard.e,carry.e,relax); q.hs=guard.hs; if (guard.lw===0) { q.lw=0; q.l=mix(guard.l,[-.33,.80,.06-.12*s],relax); } return q; };
   const run=(phase, vr, vf) => { const q=runPose(phase,vr,vf), s=Math.cos(2*Math.PI*phase)*Math.max(-1,Math.min(1,vf/5)); return Object.assign(q,{ g:dash.g.map((v,i) => v+(i===2?dash.swing*s:0)), d:dash.d, e:dash.e, hs:guard.hs },guard.lw===0?{ lw:0, l:[-.31,.96,.12-.24*s] }:{}); };
   MOVE_SETS[type]={ name, fits:[type], guard, hold, attacks, walkPose:walk, runPose:run, sprintPose:run }; };
-const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; attacks.slash2.next=type+'_slash3'; return attacks; };
+export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; attacks.slash2.next=type+'_slash3'; return attacks; };
 
 // ---------- the wooden club: slow and heavy, thrown round with the whole body ----------
 { const guard={ p:[0,-.09,0], c:[6,-16,0], g:[.20,1.02,.31], d:[.20,.92,-.34], e:[0,.35,.94], hs:.19 }, hold={ p:[0,-.12,-.04], c:[4,-8,0], g:[.13,.92,.42], d:[-.22,.96,.16], e:[-.2,-.2,.96], hs:.20 };
