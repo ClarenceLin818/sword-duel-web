@@ -10,7 +10,8 @@ const game=(w=0) => { const g=new IslandSim({ seed:4 }); g.begin([w]); g.p.gun=t
 const OPEN=ISLAND.box.button, go=(yaw, o={}) => pack({ loose:true, yaw, ...o }), pull=(yaw, o) => go(yaw,{ map:1, ...o }), run=(g, n, press=() => go(0)) => { for (let i=0;i<n;i++) g.tick([press(i)]); return g; };
 // The player alone on the flat ground by the first campfire, looking along z, with the mobs in list put at [angle, distance] and standing still.
 const range=(list, w) => { const g=game(w), p=g.p; beat(g,...all.filter(i => !list.some(l => l[0]===i))); put(p,57,34); p.face=0; for (const [i,a,d] of list) { const m=g.s.f[i]; put(m,57+Math.sin(a)*d,34+Math.cos(a)*d); m.home=[m.x,m.z]; m.face=m.eyes=a; } return g; }; // they look away from the player
-const shoot=(g, o) => { run(g,1,() => pull(0,o)); run(g,Math.ceil(N.at*60)+1,() => go(0,o)); return g; };
+// The camera's direction for which the reticle is straight along way, and a shot that goes there.
+const along=(g, way=0) => camera(g.judge(g.p.foe),g.p,g.s.f[g.p.foe],way), shoot=(g, o) => { run(g,1,() => pull(along(g),o)); run(g,Math.ceil(N.at*60)+1,() => go(along(g),o)); return g; };
 
 test('shotgun: the chest stands behind the Scoutmaster in his cave, where the player can walk up to it', () => {
   const [x,z]=at(...CHEST.at), m=MOBS[MASTER-1], [mx,mz]=at(...m.at), [fx,fz]=at(...m.face); assert.equal(m.kind,'scoutmaster'); assert.ok((x-mx)*(fx-mx)+(z-mz)*(fz-mz)<0); assert.ok(Math.hypot(x-mx,z-mz)<6); assert.equal(ground(x,z),CAVE.floor); assert.ok(!open(x,z)); assert.ok(!rock(x,CAVE.floor+1.5,z));
@@ -24,8 +25,8 @@ test('shotgun: without it the button does nothing, and nobody else can open the 
 test('shotgun: one shot kills the Scout Sergeant, also when he blocks, with every weapon in the other hand', () => {
   assert.ok(N.damage>=SERGEANT.health); for (const w of [0,1,2]) for (const d of [1,3,6.5]) { const g=range([[SERG,0,d]],w), m=g.s.f[SERG]; m.eyes=m.face=Math.PI; g.wake(SERG-1); const B=g.B[SERG-1]; B.step=() => ({ block:true }); run(g,20); assert.ok(g.judge(SERG).guarding(m)); shoot(g); assert.equal(m.state,'dead',`${d} m`); } });
 test('shotgun: it hits everyone in the cone and nobody outside it', () => {
-  for (const [a,d,hit] of [[0,.95,true],[0,N.far,true],[0,N.far+.8,false],[.30,5,true],[-.30,5,true],[.45,5,true],[.70,5,false],[-.70,5,false],[Math.PI,1.2,false],[1.2,1.2,false]]) assert.deepEqual(hits(shoot(range([[1,a,d]]))),hit?[1]:[],`${a} rad, ${d} m`);
-  const g=shoot(range([[1,-.25,4],[2,.02,3],[3,.25,5],[4,2,2]])); assert.deepEqual(hits(g),[1,2,3]); assert.equal(kinds(g,'blast')[0].hits,3); });
+  for (const [a,d,hit] of [[0,.95,true],[0,N.far,true],[0,N.far+.8,false],[.15,5,true],[-.15,5,true],[.23,5,true],[.30,5,false],[-.30,5,false],[.45,5,false],[Math.PI,1.2,false],[1.2,1.2,false]]) assert.deepEqual(hits(shoot(range([[1,a,d]]))),hit?[1]:[],`${a} rad, ${d} m`);
+  const g=shoot(range([[1,-.2,4],[2,.02,3],[3,.2,5],[4,2,2]])); assert.deepEqual(hits(g),[1,2,3]); assert.equal(kinds(g,'blast')[0].hits,3); });
 test('shotgun: hills and the wall of the cave stop it', () => { const g=game(), [cx,cz]=CAVE.mid, m=g.s.f[1]; beat(g,...all.slice(1)); let through=0, n=0;
   for (let a=0;a<6.28;a+=.2) { for (let r=9;r<24;r+=.5) { const x=cx+Math.cos(a)*r, z=cz+Math.sin(a)*r, X=x+Math.cos(a)*6.4, Z=z+Math.sin(a)*6.4; if (!open(x,z)||!open(X,Z)||ground(x,z)!==CAVE.floor||Math.abs(ground(X,Z)-CAVE.floor)>3) continue; let wall=false; for (let k=.2;k<6.2;k+=.2) if (rock(x+Math.cos(a)*k,CAVE.floor+1.2,z+Math.sin(a)*k)) wall=true; if (!wall) continue; n++; put(g.p,x,z); put(m,X,Z); g.p.face=Math.PI/2-a; if (g.inCone(0)) through++; } } assert.ok(n>5,`${n} places`); assert.equal(through,0); });
 test('shotgun: ten seconds from one shot to the next, without end, and an early press only clicks', () => {
@@ -47,6 +48,10 @@ test('shotgun: it stays the player’s after falling, loaded again, and works on
   g.match([{ weapon:0 }]); assert.ok(!g.p.gun); assert.equal(g.s.chest,-1); });
 test('shotgun: the reticle knows whether a shot would hit, whichever way the player faces, and stays quiet while it loads', () => {
   const says=(a, d, yaw=0, locked=false) => { const g=range([[SERG,a,d]]); g.p.face=2; g.p.foe=SERG; return g.covers(camera(g.judge(SERG),g.p,g.s.f[SERG],yaw),locked); };
-  assert.ok(says(0,3)); assert.ok(says(.4,6)); assert.ok(!says(0,8)); assert.ok(!says(.9,4)); assert.ok(!says(0,3,Math.PI)); assert.ok(says(.9,4,0,true)); assert.ok(!says(0,8,0,true));
+  assert.ok(says(0,3)); assert.ok(says(.2,6)); assert.ok(!says(.3,6)); assert.ok(!says(0,8)); assert.ok(!says(.9,4)); assert.ok(!says(0,3,Math.PI)); assert.ok(says(.9,4,0,true)); assert.ok(!says(0,8,0,true));
   const g=range([[SERG,0,3]]); assert.ok(g.covers(0)); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.p.ready=0; g.p.gun=false; assert.ok(!g.covers(0)); g.p.gun=true; beat(g,SERG); assert.ok(!g.covers(0));
-  for (let a=-.9;a<.95;a+=.15) for (const d of [2,5,6.5,7.3,8]) { const g=run(range([[SERG,a,d]]),1), want=g.covers(0); shoot(g); assert.equal(hits(g).length>0,want,`${a} ${d}`); } });
+  for (let a=-.9;a<.95;a+=.15) for (const d of [2,5,6.5,7.3,8]) { const g=run(range([[SERG,a,d]]),1), want=g.covers(along(g)); shoot(g); assert.equal(hits(g).length>0,want,`${a} ${d}`); } });
+test('shotgun: the cone is a third as wide as it first was, and in God mode it is always ready', () => {
+  assert.ok(Math.abs(N.arc*180/Math.PI*2-56/3)<1e-9); const fires=(god, n=300) => { const g=range([]); g.opts.god=god; run(g,n,i => go(0,{ map:i%6<3?1:0 })); return kinds(g,'blast').length; };
+  assert.equal(fires(false),1); const n=fires(true); assert.ok(n>=12&&n<=20,`${n} shots in 5 s`);
+  const g=range([[SERG,0,3]]); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.opts.god=true; assert.ok(g.covers(0)); assert.equal(g.loads(g.p),0); g.opts.god=false; assert.ok(g.loads(g.p)>8); });

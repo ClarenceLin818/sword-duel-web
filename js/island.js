@@ -31,10 +31,10 @@ export const ISLAND={
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
   // Healing pots, asked for by Clarence: three of them, each for half the player's health. at and total: when it works and when it is empty, in seconds. pace: how fast the player walks meanwhile. wait: how long a press is remembered.
   pot:{ count:3, heals:.5, at:.8, total:1.1, pace:.45, wait:.3 },
-  // The shotgun, asked for by Clarence, after the prosthetic tools in Sekiro: it goes off from the left hand, also in the middle of a combo, and never runs out, but takes load seconds to be ready again.
+  // The shotgun, asked for by Clarence, after the prosthetic tools in Sekiro: it goes off from the left hand, also in the middle of a combo, and never runs out, but takes load seconds to be ready again. In God mode it is always ready.
   // It hits everyone in a cone in front of the player, far metres long and arc to each side, whether they block or not. damage is enough for the Scout Sergeant in one shot.
   // at: seconds from the button to the shot. free: when the player can do something else. total: when the arm is down again. pace: how fast the player walks until free. wait: how long a press is remembered. kick: metres a second backwards. throws: how far a mob is thrown.
-  gun:{ damage:50, posture:40, far:7, arc:28*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
+  gun:{ damage:50, posture:40, far:7, arc:28/3*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
   box:{ near:1.75, gives:.9, button:6 }, // how close the player has to stand to open the chest, how many seconds later the shotgun is theirs, and the number for the map that means the button for it
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
@@ -359,11 +359,13 @@ class Trail extends Sim {
   points(i) { const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; if (!i.loose) return can?this.toward(p,foe):p.face; const to=this.judge(p.foe).heads(p,foe,i); return can&&this.aims(p,foe,to)?this.toward(p,foe):to; }
   // Can the trigger be pulled now? Like a tool in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
   handy() { const p=this.p, J=this.judge(p.mark), m=p.state==='attack'&&J.move(p); if (p.air>=0||J.locked(p)||p.state==='pickup'||J.executes(p)) return false; return m&&m.next&&p.t>=m.chain||J.free(p)&&!(MOBILE[p.state]&&p.t<MOBILE[p.state].act); }
-  // The button, and what the player can do meanwhile. Whatever stops the player before the shot leaves it loaded. On the island the number for the map is the shotgun's button, because the map never changes there. It is pressed while that number is 1.
+  // Seconds until the shotgun is ready again.
+  loads(p) { return this.god?0:Math.max(0,p.ready-this.s.now); }
+  // The button, and what the player can do meanwhile. In God mode the next shot can follow while the arm is still up. Whatever stops the player before the shot leaves it loaded. On the island the number for the map is the shotgun's button, because the map never changes there. It is pressed while that number is 1.
   trigger(i) {
-    const s=this.s, p=this.p, N=ISLAND.gun, press=i.map===1; if (press&&!p.pulls&&p.gun) { p.itch=s.now; if (s.now<p.ready-N.wait) { p.itch=-9; this.say('click'); } } p.pulls=press;
-    if (p.trig<0) {
-      if (s.now-p.itch>N.wait||s.now<p.ready-1e-6||p.sip>=0||!this.handy()) return i; p.itch=-9; p.trig=0; p.fired=false; p.turned=p.face; this.set(p,'free',{ queued:-9, want:'', clip:'', sprint:false, block:false, guardUntil:-9 }); this.say('raise'); }
+    const s=this.s, p=this.p, N=ISLAND.gun, press=i.map===1, left=this.loads(p); if (press&&!p.pulls&&p.gun) { p.itch=s.now; if (left>N.wait) { p.itch=-9; this.say('click'); } } p.pulls=press;
+    if (p.trig<0||this.god&&p.trig>=N.free&&s.now-p.itch<=N.wait&&p.state==='free') {
+      if (s.now-p.itch>N.wait||left>1e-6||p.sip>=0||!this.handy()) return i; const up=p.trig>=0; p.itch=-9; p.trig=up?N.at*.85:0; p.fired=false; p.turned=p.face; this.set(p,'free',{ queued:-9, want:'', clip:'', sprint:false, block:false, guardUntil:-9 }); if (!up) this.say('raise'); }
     if (p.state!=='free') { p.trig=-1; return i; }
     if (!p.held_) p.trig+=STEP;
     if (p.trig<N.free-1e-6) return { ...i, attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:i.forward*N.pace, side:i.side*N.pace };
@@ -379,7 +381,7 @@ class Trail extends Sim {
     const p=this.p, m=this.s.f[k+1], N=ISLAND.gun, d=far(p,m), w=kindOf(k).wide||RULES.radius; if (m.state==='dead'||d-w>N.far) return false;
     return Math.abs(wrap(this.toward(p,m)-face))<=N.arc+Math.asin(Math.min(1,w/Math.max(d,.01)))&&Math.abs(ground(m.x,m.z)-ground(p.x,p.z))<=1+.5*d&&reaches(p,1.2,m,this.shut); }
   // Is the shotgun ready, and would a shot hit anyone now, with the camera looking this way, or locked on? Then the reticle's dot is red, asked for by Clarence.
-  covers(yaw, locked) { const p=this.p; if (!p.gun||this.s.now<p.ready-1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false; const face=this.points({ loose:!locked, yaw }); return MOBS.some((_,k) => this.inCone(k,face)); }
+  covers(yaw, locked) { const p=this.p; if (!p.gun||this.loads(p)>1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false; const face=this.points({ loose:!locked, yaw }); return MOBS.some((_,k) => this.inCone(k,face)); }
   poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); } // no attack comes out before the arm is free again
   // The chest opens at the press of a button, asked for by Clarence, and a moment later the shotgun is theirs for good. There is one in it for everybody.
   get atChest() { const [x,z]=at(...land.CHEST.at); return Math.hypot(this.p.x-x,this.p.z-z); }

@@ -137,7 +137,7 @@ async function start() {
     if (e.kind==='found') view.spark('heal',f,f);
     if (e.kind==='lever') { sound.play('woodblock',{ pitch:.6, loud:1.2 }); sound.play('crack',{ pitch:.7, loud:.8 }); view.bump(own?.8:0); }
     if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
-    if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); if (own) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(e.by,f); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
+    if (e.kind==='blast') { sound.play('shotgun'); sound.hush(); if (own&&!G.sim.god) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } }); view.blast(e.by,f,!!G.sim.god); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
     if (e.kind==='souls'&&own) { gained(e.amount); sound.play('menuselect',{ pitch:1.35, exact:true }); }
     if (e.kind==='level'&&own) { sound.play('heal',{ pitch:1.45, exact:true }); ui.grew(e.stat); }
     if (e.kind==='click'&&own) { sound.play('dry',{ exact:true }); ui.empty(); }

@@ -127,7 +127,7 @@ export class View {
     for (const k in this.arenas) { const g=this.arenas[k]; if (k===String(key)) this.S.add(g); else this.S.remove(g); } this.snap=true; }
   // A whole level: { group, haze, floor, frame, chests }.
   inland(i, sim) { const W=(i===4?buildIsland:buildCanyon)(this.data.maps[i],this.ramp); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
-  blast(i, f) { this.F[i]?.gun?.fire(f.face); }
+  blast(i, f, cone) { this.F[i]?.gun?.fire(f.face,cone); }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, a, b, big=0) { const s=this.sparks.reduce((x,y) => y.t>x.t?y:x), wide=big||kind==='parry'||kind==='break'||kind==='heal'; s.t=0; s.far=big===2?.9:big?.75:wide?.7:.3; s.size=big===2?1.1:wide?1:.55; s.life=big===2?.4:.3; s.g.position.set((a.x+b.x)/2,1.15+this.floor((a.x+b.x)/2,(a.z+b.z)/2),(a.z+b.z)/2); s.m.color.set({ parry:'#ffd02e', break:'#ff7a1a', hit:'#ff1026', block:'#fff', heal:'#63e07a' }[kind]); }
   // dip: how many degrees the view nods down and back. Players who asked their system for less movement get neither.

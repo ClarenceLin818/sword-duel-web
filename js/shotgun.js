@@ -8,7 +8,7 @@ const PAINT={ steel:'#5A566B', dark:'#3E3B4C', bore:'#17141E', brass:'#E9B44C', 
 
 // ---------- the model ----------
 // Centimetres, as the weapons have it: y runs from the hand to the muzzle, x is up, and z to the side. Two short fat barrels, sawn off at both ends.
-const MUZZLE=47, HIGH=7;
+const MUZZLE=47, HIGH=7, START=.85; // START: metres from the middle of the player to the muzzle
 const [GUN]=drawn(() => {
   part('gun'); const slab=(rows, col) => loft(rows.map(([y,x0,x1,w]) => [[x0,-w],[x1,-w*.8],[x1,w*.8],[x0,w]].map(([x,z]) => [x,y,z])),col);
   slab([[4,-5,4,3.4],[-5,-9,0,3.8],[-17,-15,-6,3.6]],'wood2'); slab([[-16.5,-15.5,-5.5,4.1],[-19.5,-17,-7.5,3.6]],'brass'); // the grip, bent down
@@ -45,13 +45,19 @@ export class Shotgun {
     const S=this.view.S, flat=o => new T.MeshBasicMaterial({ transparent:true, depthWrite:false, ...o }); this.fx=new T.Group(); this.fx.visible=false; S.add(this.fx);
     // the flash: a star of long spikes, pale inside
     this.flash=new T.Group(); for (const [m,k] of [['#ff8a1f',1],['#ffe27a',.72],['#ffffff',.42]]) { const mat=flat({ color:m }); for (let i=0;i<9;i++) { const a=i*2.4, w=i?.32+.12*(i%3):0, c=new T.Mesh(piece([round(.02*k,0,4),round(.13*k,.12*k,4),round(.004,(i?.75+.25*(i%2):1.35)*k,4)]),mat); c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(Math.sin(a)*w*1.8,Math.cos(a)*w*1.8,1).normalize()); c.renderOrder=3-k; this.flash.add(c); } } this.fx.add(this.flash);
-    this.shotMat=flat({ color:'#ffd76a' }); this.pellets=[...Array(16)].map((_,i) => { const r=Math.sqrt((i+.5)/16), a=i*2.39996, m=new T.Mesh(new T.OctahedronGeometry(1,0),this.shotMat); m.userData={ side:Math.sin(a)*r*N.arc, up:Math.cos(a)*r*.13, far:N.far*(.86+.14*((i*.618)%1)) }; this.fx.add(m); return m; });
+    this.shotMat=flat({ color:'#ffd76a' }); this.pellets=[...Array(16)].map((_,i) => { const r=Math.sqrt((i+.5)/16), a=i*2.39996, m=new T.Mesh(new T.OctahedronGeometry(1,0),this.shotMat); m.userData={ side:Math.sin(a)*r*N.arc, up:Math.cos(a)*r*N.arc*.62, far:N.far*(.86+.14*((i*.618)%1)) }; this.fx.add(m); return m; });
+    // what the shot covers: a cone of light as long and as wide as the rules count. Only in God mode, asked for by Clarence
+    this.sprayMat=flat({ color:'#ffb52e', side:T.DoubleSide }); this.rimMat=flat({ color:'#fff1b0', side:T.DoubleSide }); const w=Math.tan(N.arc), F=N.far-START, tall=.62, oval=(d,k=1) => Array.from({ length:12 },(_,i) => { const a=i*Math.PI/6, r=(d+START)*w*k; return [Math.cos(a)*r,Math.sin(a)*r*tall,d]; });
+    const skin=(rows) => { const v=[]; for (let j=0;j+1<rows.length;j++) for (let i=0;i<12;i++) { const k=(i+1)%12, [a,b,c,d]=[rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i]]; v.push(...a,...b,...c,...a,...c,...d); } const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(v,3)); return g; };
+    this.spray=new T.Group(); this.spray.add(new T.Mesh(skin([oval(0,.4),oval(F)]),this.sprayMat),new T.Mesh(skin([oval(F-.10),oval(F)]),this.rimMat)); for (let i=0;i<8;i++) { const a=(i+.5)*Math.PI/4, r=N.far*w, m=new T.Mesh(new T.OctahedronGeometry(1,0),this.rimMat); m.position.set(Math.cos(a)*r*.55,Math.sin(a)*r*.55*tall,F*.55); m.lookAt(Math.cos(a)*r,Math.sin(a)*r*tall,F); m.scale.set(.018,.018,F*.42); this.spray.add(m); } for (const m of this.spray.children) m.renderOrder=1; this.fx.add(this.spray);
     this.smoke=[...Array(12)].map((_,i) => { const m=new T.Mesh(new T.OctahedronGeometry(1,0),this.view.toon({ color:i%3?'#efe9e0':'#cfc6c0' })); m.userData={ side:((i*.618)%1-.5)*.75, up:((i*.382)%1-.3)*.4, far:.5+1.5*((i*.754)%1), size:.13+.13*((i*.29)%1) }; this.fx.add(m); return m; }); this.t=9; }
-  fire(face) { this.t=0; this.face=face; this.fresh=true; }
+  fire(face, cone) { this.t=0; this.cone=cone; this.face=face; this.fresh=true; }
   frame(dt) {
     if (this.fresh) { this.fresh=false; if (this.hand.visible) this.tip.set(HIGH,MUZZLE,0).applyMatrix4(this.gun.matrixWorld); else this.tip.copy(this.worn.root.position).add(new T.Vector3(Math.sin(this.face)*.8,1.2,Math.cos(this.face)*.8)); this.fx.position.copy(this.tip); this.fx.rotation.y=this.face; } else this.t+=dt;
     const t=this.t; this.fx.visible=t<.8; if (t>=.8) return; const f=t/.085; this.flash.visible=f<1; this.flash.scale.setScalar(Math.max(.01,.7+.6*Math.sin(Math.min(1,f)*Math.PI*.6))*(f>.6?1-(f-.6)*1.6:1));
-    // The pellets fly out along the cone that hits.
+    // The cone shoots out to its full length, stays for a moment and fades.
+    const c=Math.min(1,t/.07), on=1-ease((t-.16)/.34); this.spray.visible=!!this.cone&&on>0; this.spray.scale.set(c,c,c); this.sprayMat.opacity=.34*on; this.rimMat.opacity=.85*on;
+    // The pellets fly out along it.
     const p=Math.min(1,t/.13); this.shotMat.opacity=1-Math.max(0,(p-.6)/.4); for (const m of this.pellets) { const u=m.userData, d=.35+(u.far-.35)*p; m.visible=p<1; m.position.set(Math.sin(u.side)*d,Math.sin(u.up)*d,Math.cos(u.side)*d); m.rotation.set(-u.up,u.side,0,'YXZ'); m.scale.set(.045,.045,.55); }
     const q=t/.8, o=1-(1-q)**3; for (const m of this.smoke) { const u=m.userData; m.position.set(Math.sin(u.side)*u.far*o*1.3,u.up*o+.55*q*q,Math.cos(u.side)*u.far*o); m.scale.setScalar(Math.max(.001,u.size*(.5+1.2*o)*(1-q)**.7)); m.rotation.set(q*3+u.side*9,u.far*5,0); } }
 }
