@@ -7,6 +7,7 @@ import { BOSS_MOVES as M, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, HURL, SCALE, bos
 export const ORC={ ...BOSS, name:'Big Chop', map:6,
   struck:BOSS_CLIPS.struck.total, ignite:BOSS_CLIPS.ignite.total, walk:STRIDE.speed, leapWait:7,
   health:4.5*RULES.health, pair:{ ...BOSS.pair, size:[[450,200],[900,300],[1500,400],[2100,500]] }, // more health than Big Toast, asked for by Clarence
+  shock:{ ...BOSS.shock, color:'#d9803a' },
   pause:[[.55,1.05],[.20,.45]], nag:.15, // shorter rests than Big Toast's: Clarence asked for him to be harder
   shaft:.12, blade:.22 }; // how close to a player the haft and the edge of the axe have to come, besides the player's own radius
 

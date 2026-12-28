@@ -189,6 +189,9 @@ async function start() {
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
     if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    // The shockwave of his rage, louder and harder the nearer he is.
+    if (e.kind==='ignite') cues.push({ at:s.now+Math.max(0,kit.clips.ignite.burst-.4), by:e.by, move:'', name:'charged', o:{ pitch:.8, loud:sound.volume.near } });
+    if (e.kind==='shock') { const close=Math.max(.3,1-apart/16); sound.play('slam',{ pitch:.5, loud:1.4*close }); sound.play('smash',{ pitch:.55, loud:1.1*close }); view.rumble(2.6*close,1.6); }
     if (e.kind==='tremor') { view.rumble(e.burst?2.6:3.2,1.4); }
     if (e.kind==='lance') view.bump(.7); if (e.kind==='wave') view.bump(.25);
     if (e.kind==='mark') { const F=s.f[gi], loud=Math.min(1,Math.sqrt(F.every/.5)); sound.play(kit.cries?.mark||'skymark',{ exact:true, loud:.8*loud }); later(kit.cries?.falls||'skystrike',kit.M[e.move].falls-.20,{ pitch:.94+.03*(e.spear%3), loud }); } if (e.kind==='strike') { const F=s.f[gi], me=s.f[G.me]; let d=99; for (let k=0;k<F.marks.length;k+=3) if (F.marks[k]===e.spear) d=Math.min(d,Math.hypot(me.x-F.marks[k+1],me.z-F.marks[k+2])); view.bump(1.3*Math.max(.15,1-d/8),.6); }

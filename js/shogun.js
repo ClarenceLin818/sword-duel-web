@@ -11,6 +11,7 @@ export const SHOGUN={ ...BOSS, name:'The Shogun', map:7, start:[-5,5],
   keep:[3.1,1.5], far:5, follow:5.2, step:2.6, front:.70,
   pause:[[.80,1.40],[.35,.70]], nag:.04, first:.9,
   spinWait:13, leapWait:8, grabWait:6, lanceWait:6, tidesWait:11, // seconds between two of the same: the gale, the red draw, the grab and the two attacks with blood
+  shock:{ ...BOSS.shock, color:'#c4161c' },
   reach:1.75, wide:.62 }; // the grab: how far in front of him it catches someone, between the two middles, and how far to either side
 
 // What he can do. See STRINGS in boss.js. A move with several lengths of the same windup is drawn by lot, see VARIANTS.

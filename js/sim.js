@@ -188,7 +188,7 @@ export class Sim {
     f.forEach((q,i) => this.advance(q,f[1-i],input[i],idle));
     this.separate();
     // Both blades are checked before either result is applied, so two hits in the same step trade.
-    if (s.phase==='fight') { const lands=f.map(q => this.lands(q)&&q.move); lands.forEach((mv,i) => { if (mv) this.resolve(i,mv); }); f.forEach((q,i) => this.missed(q,i)); }
+    if (s.phase==='fight') { const lands=f.map(q => this.lands(q)&&this.deals(q)); lands.forEach((mv,i) => { if (mv) this.resolve(i,mv); }); f.forEach((q,i) => this.missed(q,i)); }
     f.forEach((q,i) => this.fly(i)); if (s.phase==='fight') this.finish();
   }
   buttons(f, i, idle) {
@@ -381,6 +381,7 @@ export class Sim {
     if (walls) { for (let n=0;n<2;n++) for (const [x,z] of NORMALS[walls]) { const over=p.x*x+p.z*z-far; if (over>0) { p.x-=over*x; p.z-=over*z; } } return; } // twice, so that a corner settles
     const r=Math.hypot(p.x,p.z); if (r>far) { p.x*=far/r; p.z*=far/r; } }
   lands(f) { if (f.state!=='attack'||f.landed||f.move==='throw') return false; const m=this.move(f); if (m.sure) return f.t>=m.hit-1e-6; return this.touches(f,this.s.f[1-this.s.f.indexOf(f)],m) && !this.dodged(f,m); }
+  deals(f) { return f.move; } // the name of the blow that lands
   // A wide sweep gives ahead, when it reaches someone straight in front. Fighters face each other, so that is when it can hit.
   // Notes why a swing hit nobody, for the inspect mode and the fight log. It changes nothing in the fight.
   missed(f, i) { if (f.state!=='attack'||f.landed||f.gap<0||f.move==='throw'||f.move==='critical') return; const m=this.move(f), d=this.dist(), foe=this.s.f[1-i];

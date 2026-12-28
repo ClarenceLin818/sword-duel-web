@@ -205,7 +205,7 @@ class Trail extends Sim {
       meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&isle.shares(isle.p,isle.s.f[n+1])&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
       drops:(f,along) => { while (along>.3&&!isle.passes(f.flyX+Math.sin(f.flyA)*along,f.flyZ+Math.cos(f.flyA)*along,f)) along-=.2; up('drops',f,along); } });
     if (!KINDS[MOBS[k].kind].bot) Object.assign(J,{
-      begins:(f,foe,move) => { for (let n=0;n<4;n++) f['took'+n]=-1; up('begins',f,foe,move); },
+      anew:f => { for (let n=0;n<4;n++) f['took'+n]=-1; up('anew',f); },
       rests:(f,extra) => { up('rests',f,extra); isle.pick(k); } });
     Object.defineProperty(J,'team',{ get:() => isle.crew.map(i => isle.s.f[i]).filter(p => p.top===(k===TOP)) }); }
   // Mob k has fallen. Everyone gets the same Souls for him, wherever they are.
@@ -437,7 +437,7 @@ class Trail extends Sim {
     this.crowd(); each(p => this.fetchBack(p));
     if (over) return;
     // Every blade is checked before any result is applied, so two hits in the same step trade.
-    const due=[]; each((p,n) => { if (p.state==='dead'||this.rides(p)) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,m.move,this.me]); } });
+    const due=[]; each((p,n) => { if (p.state==='dead'||this.rides(p)) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,J.deals(m),this.me]); } });
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (!this.rides(p)) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
     each((p,k) => { if (this.rides(p)) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;

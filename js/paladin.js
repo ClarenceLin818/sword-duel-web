@@ -16,6 +16,7 @@ export const SPEARS={ calls:M.spears.calls, count:[[5,3],[10,5]], falls:M.spears
 
 export const PALADIN={ ...BOSS, name:'Sir Brightmane', map:5,
   struck:1.5, ignite:PALADIN_CLIPS.ignite.total, walk:STRIDE.speed,
+  shock:{ ...BOSS.shock, color:'#ffd23c' },
   pause:[[.40,.80],[.15,.35]], // shorter rests than Big Toast's, because his blows take longer
   backs:2.4, stretch:.8 }; // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the head of the hammer meets them
 

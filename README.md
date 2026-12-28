@@ -50,6 +50,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/push.js` | How a player pushes the castle doors open |
 | `js/level-map.js`, `img/level-*.jpg` | The map (M) and the minimap in the levels. The pictures are made by `tools/level-maps.html`: run it after changing how a level looks |
 | `js/lands.js` | What the menus and the fight screen say about the levels |
+| `js/shock.js` | How the shockwave looks that every boss sends out when his second phase begins. The numbers are in `BOSS.shock` in `boss.js` |
 | `js/shotgun.js` | How the shotgun and its chest look, and the arm that fires it. The numbers are in `ISLAND.gun` in `island.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
 | `js/music.js` | The boss fights' music: which piece, when it changes, how it ends (files in `sounds/music/`) |
