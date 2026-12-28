@@ -3,7 +3,7 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { RULES, STEP, FLOORS, ATTACKS, ARMS, IMPACT, Sim } from './sim.js';
 import { BossSim, BOSS, enlist } from './boss.js';
-import { SCOUT } from './scout.js';
+import { SCOUT, leapt } from './scout.js';
 import { SUMO_MOVES as M, SUMO_CLIPS, SUMO_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried, squashed } from './sumo-moves.js';
 
 // All ours: four times the Scout's health, so twelve basic hits beat him, and three times his posture, so three parries break it.
@@ -46,7 +46,7 @@ export class SumoSim extends BossSim {
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; Object.assign(f,{ x:at, leapAt:this.spec.firstHug, rushAt:CHARGE.first, gait:0, ran:0, past:-1, toss:0, from:1 }); }
   // Every basic hit takes the same from him, whatever the weapon, as from the Scout.
-  blow(f, move) { const m=super.blow(f,move); return !f.giant&&ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
+  blow(f, move) { const m=super.blow(f,move); return !f.giant&&move==='jumpAttack'?leapt(m,this.spec.basic):!f.giant&&ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind, but not with someone in his arms, nor while he runs.
   exposed(foe) { return foe.giant?['free','attack'].includes(foe.state)&&foe.move!=='hold'&&!charging(foe):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) { foe.moves=''; foe.gait=0; } }

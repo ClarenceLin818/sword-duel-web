@@ -308,6 +308,7 @@ export class Sim {
     f.carry=0; if (move==='dashAttack'||move==='rollAttack') { const k=f.state, v=(curve(PATH[k],f.t)-curve(PATH[k],f.t-STEP))/STEP; this.brake(f,v,f.heading,SPECIAL.carry[k]*(Math.cos(f.heading-f.face)<-1e-6?SPECIAL.carry.away:1)); }
     Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t, ...(back&&{ back }) }); }
   brake(f, v, a, time) { f.carry=f.carryFor=time; f.carryV=v; f.carryA=a; }
+  spans(f) { return 1; } // how far a dash or roll goes, as a share of the fighters'. A mob's step aside is shorter
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
   set(f, state, extra) { if (!['stagger','hit','dead'].includes(state)) f.backed=false; f.state=state; f.t=0; f.move=''; if (extra) Object.assign(f,extra); }
   advance(f, foe, i, idle) {
@@ -329,7 +330,7 @@ export class Sim {
       if (f.t>=f.hitFor || r&&(f.t>=r.block&&f.block || f.t>=r.act&&(i.forward||i.side))) this.set(f,'free'); }
     else if (f.state==='stagger' && f.backed) { if (!this.executes(foe)) this.set(f,'free'); } // whoever struck them has left the fight
     else if (f.state==='stagger' && f.t>=RULES.stagger && !this.executes(foe)) { f.posture=0; this.set(f,'free'); }
-    else if (f.state==='dash'||f.state==='roll') { const k=f.state, r=curve(PATH[k],f.t); this.push(f,f.heading,r-f.rootWas); f.rootWas=r; f.vx=f.vz=0; if (f.t>=MOBILE[k].total) this.set(f,'free'); }
+    else if (f.state==='dash'||f.state==='roll') { const k=f.state, r=curve(PATH[k],f.t); this.push(f,f.heading,(r-f.rootWas)*this.spans(f)); f.rootWas=r; f.vx=f.vz=0; if (f.t>=MOBILE[k].total) this.set(f,'free'); }
     else if (f.state==='jump') { if (f.air<0&&f.t>=JUMP.leave&&f.t<JUMP.land-1e-6) this.lifts(f,i,idle); if (f.t>=JUMP.total||f.t>=JUMP.act&&!f.hard&&!idle&&(i.forward||i.side)) this.set(f,'free'); } // whoever keeps the direction held runs on a little sooner
     else if (f.state==='pickup') { if (!f.armed&&f.t>=PICKUP.grab) this.rearm(f); if (f.t>=PICKUP.total) this.set(f,'free'); }
     if (f.air>=0) { f.air+=STEP; if (this.downs(f)) { f.air=f.dive=-1; if (f.state==='jump') f.t=Math.max(f.t,JUMP.land); this.emit('land',me,f.hard?{ hard:true }:{}); if (f.move==='jumpAttack'&&!f.landed) { this.brake(f,Math.hypot(f.vx,f.vz),Math.atan2(f.vx,f.vz),SPECIAL.carry.dash); f.vx=f.vz=0; } } } // someone hit in the air still has to come down

@@ -1,6 +1,6 @@
 // The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his stance put in.
 // Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are none here.
-import { G, HOLD, DEFENCE, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum } from './moves.js';
+import { G, HOLD, DEFENCE, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum, mobility, TUCK } from './moves.js';
 import { behind } from './backstab.js';
 
 export const free={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20];
@@ -83,11 +83,14 @@ const same=(a, b) => a&&b&&a.every((v,i) => v===b[i]);
 export const refit=(clip, id, guard, hold, patch) => ({ ...clip, keys:clip.keys.map(k => { const n={ ...k }, own=same(k.g,G.g)&&same(k.d,G.d)?guard:same(k.g,HOLD.g)&&same(k.d,HOLD.d)?hold:null;
   if (own) for (const c in own) if (c!=='c'||same(k.c,own===guard?G.c:HOLD.c)) n[c]=own[c]; if ('g' in n&&!own||'lw' in n&&!own) n.hs=guard.hs; return Object.assign(n,patch[id]?.[k.t]); }) });
 const poseOf=c => t => { const o={}; for (const k in c.ch) o[k]=Array.isArray(c.ch[k][0][0])?c.ch[k].map(a => curve(a,t)):curve(c.ch[k],t); return o; };
+export const ASIDE=1.6; // metres a mob goes when he steps aside
+// The fighters' dash in all directions, over that distance and with the mob's own stance. own: where a hand with a shield or a second weapon is, which goes along with the body.
+const steps=guard => { const own=['l','ld','le','lw'].filter(c => c in guard), out={}; for (const [id,c] of Object.entries(mobility(guard,TUCK,ASIDE))) if (id.startsWith('dash')) out[id]={ ...c, name:'Step aside', keys:c.keys.map(k => { const n={ ...k }; for (const o of own) n[o]=o==='l'?guard.l.map((v,i) => v+k.g[i]-guard.g[i]):guard[o]; return n; }) }; return out; };
 // Turns a set of clips into those of a weapon called type: the fighters' reactions and endings with its stance, unless it has its own, and all the ways of being hit.
 export const enlist=(type, clips, { guard, hold, patch={} }) => {
   for (const set of [REACT,FINISH]) for (const id in set) if (!(id in clips)) clips[id]=refit(set[id],id,guard,hold,patch);
   for (const id of ['parryL','parryR']) if (clips[id]) { prepare(clips[id]); clips[id]=hurt.giveWay(clips[id],poseOf(clips[id])); }
-  Object.assign(clips,hurt.hurtMoves(guard,.89));
+  Object.assign(clips,steps(guard),hurt.hurtMoves(guard,.89));
   for (const id in clips) { prepare(clips[id]); EXTRA[type+'_'+id]=clips[id]; }
   for (const by of ['sword','axe','spear']) { const strike=EXTRA[(by==='sword'?'':by+'_')+'critical'], plain=clips[hurt.JOINED[by].clip], c=hurt.joinedClip(by,strike,poseOf(strike),plain,poseOf(plain)); prepare(c); EXTRA[type+'_struck_'+by]=c; }
   MOVE_SETS[type]??={ guard }; behind(type); };

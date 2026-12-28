@@ -1,8 +1,8 @@
 // The Scout, an opponent for practice: a fighter's size, little health and posture, and a stick. He has a combo of three blows, a block and a parry, and nothing
 // else, while the player keeps every move. Asked for by Clarence: he dies from three basic hits, and one parry breaks his posture.
-import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, fighter } from './sim.js';
+import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, DASH, fighter } from './sim.js';
 import { EXTRA } from './moves.js';
-import './scout-moves.js';
+import { ASIDE } from './scout-moves.js';
 import { BLADES } from './blades.js';
 
 export const SCOUT={
@@ -25,6 +25,8 @@ export const armWith=spec => { const id=spec.arm; RIPOSTE.reach[id]=spec.riposte
 armWith(SCOUT);
 
 const BASIC=ATTACKS.slice(0,3);
+// A jump attack takes as much from a mob as this many basic hits, so that one alone doesn't beat him. Chosen by Clarence, after playtesters found it too strong against mobs.
+export const LEAP=2, leapt=(m, basic) => ({ ...m, damage:Math.min(m.damage,LEAP*basic), near:0 });
 // He is always fighter 1. mob, most and brim are part of the state: which opponent it is, and his full health and posture.
 export class ScoutSim extends Sim {
   get spec() { return SCOUT; } // a variant of him brings its own
@@ -34,10 +36,15 @@ export class ScoutSim extends Sim {
   weak(f) { return f.mob?f.health<f.most*RULES.hurtBelow/RULES.health:super.weak(f); }
   look(i) { return i?this.spec.look:0; }
   owner(i) { return i?-1:0; } // he never changes his weapon
-  blow(f, move) { const m=super.blow(f,move); if (f.mob) return m; return BASIC.includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
+  blow(f, move) { const m=super.blow(f,move); if (f.mob) return m; if (move==='jumpAttack') return leapt(m,this.spec.basic); return BASIC.includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   riposte(f, foe) { return f.mob?Math.min(this.spec.lunge??RIPOSTE.step,Math.max(0,this.dist()+foe.slide-RIPOSTE.reach[f.w]+RIPOSTE.spare)):super.riposte(f,foe); }
   // The buttons for everything he can't do are dead, and holding attack never charges it.
-  buttons(f, i, idle) { super.buttons(f,f.mob?{ ...i, dash:false, roll:false, jump:false, sprint:false }:i,idle); if (f.mob) f.opening=false; }
+  buttons(f, i, idle) { super.buttons(f,f.mob?{ ...i, dash:i.dash&&this.sidesteps(f), roll:false, jump:false, sprint:false }:i,idle); if (f.mob) f.opening=false; }
+  // The only dash a mob has: a short step aside, and only while somebody comes down on him with a jump attack. Nothing but the distance saves him, he can be hit all the way.
+  sidesteps(f) { const foe=this.s.f[0]; return !!f.mob&&this.spec.aside!==false&&foe.state==='attack'&&foe.move==='jumpAttack'&&!foe.landed; }
+  spans(f) { return f.mob?ASIDE/DASH.distance:super.spans(f); }
+  strike(f, aim, ang) { const what=super.strike(f,aim,ang); return f.mob&&what==='dashAttack'?f.t>=DASH.act-1e-6?'slash1':'':what; } // he has no attack of its own out of it
+  dodged(f, m) { return this.s.f[1-this.s.f.indexOf(f)].state==='dash'&&!f.mob?false:super.dodged(f,m); }
   strides(f) { return f.mob&&this.spec.stride||super.strides(f); } // stride: for a mob who never runs
   throws(f) { return !f.mob&&super.throws(f); }
   kneels(f, foe, ang) { return !f.mob&&super.kneels(f,foe,ang); }

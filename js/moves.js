@@ -295,7 +295,8 @@ const TUCK = { g:[.13,.12,.32], d:[1,.02,.0], e:[0,.3,-1], hs:.18 };
 // How far the tucked body is lifted so that it touches the floor without sinking in, by time.
 const RISE = { forward:[[0,0],[.067,0],[.10,.17],[.133,.37],[.167,.42],[.20,.32],[.217,.19],[.233,.02],[.25,-.17],[.27,-.215],[.30,-.155],[.333,-.10],[.367,-.035],[.39,.015],[.42,0]],
   back:[[0,0],[.05,0],[.083,.03],[.10,.03],[0.133,-0.03],[0.167,-0.1],[0.2,-0.15],[0.233,-0.18],[0.267,0.14],[0.3,0.36],[0.333,0.43],[0.367,0.39],[0.4,0.31],[0.433,0.17],[0.467,0]] };
-const mobility = (G, tuck) => {
+// far: how many metres a dash goes, for a mob who only steps aside.
+const mobility = (G, tuck, far=DASH.distance) => {
   const out = {}, step = (x,a,b) => { x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); };
   const mix = (a,b,k) => a.map((v,i)=>v+(b[i]-v)*k), FR = [.13,0,.20], FL = [-.15,0,-.20], hs = G.hs ?? .18, l = [-.1,1.1,.42];
   const bake = (total, pose) => { const n = Math.round(total*60), keys = []; for (let i=0;i<=n;i++) { const t=Math.min(total,i/60); keys.push({ t, root:0, ...pose(t) }); } return keys; };
@@ -303,8 +304,8 @@ const mobility = (G, tuck) => {
     const dir = spinY([0,0,1], a), right = dir[0], fwd = dir[2];
     // The foot on the side it is going leaves first, and the other pushes off and catches up. The guard stays up throughout.
     const rightLeads = fwd > .1 || (Math.abs(fwd) <= .1 && right > 0);
-    out['dash'+name] = { name:'Dash', ...DASH, go:dir.map(x=>x*DASH.distance), keys:bake(DASH.total, t => {
-      const along = x => DASH.distance*step(x, DASH.from, DASH.to), s = along(t), low = step(t,0,.08)*(1-step(t,.24,.36)), drive = step(t,.01,.09)*(1-step(t,.17,.30)), stop = step(t,.18,.27)*(1-step(t,.28,.36));
+    out['dash'+name] = { name:'Dash', ...DASH, distance:far, go:dir.map(x=>x*far), keys:bake(DASH.total, t => {
+      const along = x => far*step(x, DASH.from, DASH.to), s = along(t), low = step(t,0,.08)*(1-step(t,.24,.36)), drive = step(t,.01,.09)*(1-step(t,.17,.30)), stop = step(t,.18,.27)*(1-step(t,.28,.36));
       const foot = (home, leads) => { const lag = leads ? -.008 : .014, q = along(t-lag)-s, u = Math.min(1,Math.max(0,(t-lag-DASH.from)/(DASH.to-DASH.from))); return [home[0]+right*q, (leads?.07:.10)*Math.sin(Math.PI*u), home[2]+fwd*q]; };
       return { go:[right*s,0,fwd*s], turn:0, flip:0, rise:0, p:[G.p[0]+right*(.07*drive-.06*stop), G.p[1]-.10*low, G.p[2]+fwd*(.07*drive-.06*stop)],
         c:[G.c[0]+fwd*((fwd>0?13:5)*drive-(fwd>0?7:3)*stop)+4*low, G.c[1]-right*(right>0?8:2)*drive, 0], g:[G.g[0]+right*(.06*drive-.05*stop), G.g[1]-.08*low, G.g[2]+fwd*((fwd>0?.13:.08)*drive-(fwd>0?.09:.05)*stop)], d:G.d, e:G.e, l, lw:1, hs, look:-fwd*4*drive,
@@ -1301,4 +1302,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum };
+export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum, mobility, TUCK };

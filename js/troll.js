@@ -2,7 +2,7 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. A thrown spear is gone: nobody can pick it up, and he always has another.
 import { RULES, STEP, FLOORS, Sim, ATTACKS, MOBILE, height } from './sim.js';
 import { BossSim, BOSS, enlist, pace } from './boss.js';
-import { SCOUT } from './scout.js';
+import { SCOUT, leapt } from './scout.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './troll-moves.js';
 
 // One and a half times the Scout's health, posture and damage (the damage is in troll-moves.js). Like the Scout he loses the same to every basic hit, whatever the weapon: the fifth one beats him, and the second parry breaks his posture.
@@ -47,7 +47,7 @@ export class TrollSim extends BossSim {
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; Object.assign(f,{ x:at, leapAt:1, spT:-1, spX:0, spY:0, spZ:0, spA:0, spFall:0, spFar:0, spEnd:-1, spHow:0, spLead:0 }); }
   blow(f, move) {
     if (f.giant) return super.blow(f,move==='throw'?this.shot.move:move);
-    const m=super.blow(f,move); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
+    const m=super.blow(f,move); if (move==='jumpAttack') return leapt(m,this.spec.basic); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?['free','attack','recoil'].includes(foe.state):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }

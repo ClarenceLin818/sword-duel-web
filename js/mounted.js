@@ -1,5 +1,6 @@
 // The Mounted Knight, an opponent for practice and for a level: an armoured rider on an armoured horse, asked for by Clarence. Three times a Knight's health and one and a half times his damage, a combo of three blows, and a charge that can neither be blocked nor parried and goes on through whoever it hits.
 // Horse and rider are one body with one health bar. They fight by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and he looks where he is going.
+import { leapt } from './scout.js';
 import { RULES, STEP, FLOORS, ATTACKS, Sim } from './sim.js';
 import { BossSim, BOSS, enlist } from './boss.js';
 import { KNIGHT } from './knight.js';
@@ -42,7 +43,7 @@ export class MountedSim extends BossSim {
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; Object.assign(f,{ x:at, leapAt:CHARGE.first, gait:0, offT:0, offA:0, round:0, stopAt:-1, past:-1 }); }
   // Every basic hit takes the same from him, whatever the weapon, as from the Knight.
-  blow(f, move) { const m=super.blow(f,move); return !f.giant&&ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
+  blow(f, move) { const m=super.blow(f,move); return !f.giant&&move==='jumpAttack'?leapt(m,this.spec.basic):!f.giant&&ATTACKS.slice(0,3).includes(move)?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind, but not at a gallop.
   exposed(foe) { return foe.giant?['free','attack','recoil'].includes(foe.state)&&!rides(foe):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) { foe.moves=''; this.calms(foe); } }

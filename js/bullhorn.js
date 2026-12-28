@@ -2,7 +2,7 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { RULES, STEP, FLOORS, ATTACKS, ARMS, Sim, height } from './sim.js';
 import { BossSim, BOSS, enlist } from './boss.js';
-import { SCOUT } from './scout.js';
+import { SCOUT, leapt } from './scout.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, BULLHORN_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
 
 // Twice an orc's health and damage, and an orc has the Scout's: six basic hits beat him. The posture is ours, twice as much too: two parries break it.
@@ -29,7 +29,7 @@ export class BullhornSim extends BossSim {
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; f.x=at; f.leapAt=this.spec.firstSlam; }
   // Every basic hit takes the same from him, whatever the weapon, as from the Scout.
-  blow(f, move) { const m=super.blow(f,move); return !f.giant&&ATTACKS.indexOf(move)>=0&&ATTACKS.indexOf(move)<3?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
+  blow(f, move) { const m=super.blow(f,move); return !f.giant&&move==='jumpAttack'?leapt(m,this.spec.basic):!f.giant&&ATTACKS.indexOf(move)>=0&&ATTACKS.indexOf(move)<3?{ ...m, damage:this.spec.basic, posture:Math.min(m.posture,this.spec.dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind.
   exposed(foe) { return foe.giant?['free','attack'].includes(foe.state):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }
