@@ -28,8 +28,8 @@ test('canyon: the lever opens both gates, once and for everybody', () => {
   run(g,Math.ceil(CANYON.lever.opens*120)+2); assert.ok(g.through); assert.equal(g.shut.length,0); for (const G of GATES) assert.ok(g.open(...G.at)>0); assert.equal(g.found,'gates'); });
 test('canyon: the big chest holds a fourth healing pot and the small one Souls, for each player, and both stay after a fall', () => {
   const g=game({ players:2 }); beat(g,...all); const near=C => { const [x,z]=C.at, [X,Z]=C.face, d=Math.hypot(X-x,Z-z); return [x+(X-x)/d*1.4,z+(Z-z)/d*1.4]; };
-  for (const i of g.seats) { put(g,...near(CHEST),i); g.be(i); assert.equal(g.offer,i?'Take a healing pot':'Open the chest'); run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); assert.equal(g.s.f[i].pots,4); assert.ok(g.s.f[i].more); }
-  for (const i of g.seats) { put(g,...near(CHEST2),i); g.be(i); const had=g.p.souls; run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); assert.equal(g.s.f[i].souls-had,CANYON.purse); g.be(i); assert.equal(g.spot,''); }
+  for (const i of g.seats) { put(g,...near(CHEST),i); g.be(i); const press=() => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); }; if (!i) { assert.equal(g.offer,'Open the chest'); press(); assert.ok(!g.p.more); } assert.equal(g.offer,'Pick up the healing pot'); press(); assert.equal(g.s.f[i].pots,4); assert.ok(g.s.f[i].more); }
+  for (const i of g.seats) { put(g,...near(CHEST2),i); g.be(i); const had=g.p.souls; for (let n=i?1:0;n<2;n++) { assert.equal(g.s.f[i].souls,had); g.be(i); assert.equal(g.offer,n?'Pick up the Souls':'Open the chest'); run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); } assert.equal(g.s.f[i].souls-had,CANYON.purse); g.be(i); assert.equal(g.spot,''); }
   g.be(0); assert.equal(kinds(g,'open').length,2); g.arrive(0,0); assert.equal(g.s.f[0].pots,4); assert.ok(g.s.f[0].rich); assert.equal(g.s.f[0].gun,false); });
 test('canyon: a player starts with nothing, and every mob pays', () => {
   const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.gun],[0,3,false]); assert.deepEqual(MOBS.map(m => LEVELS.earns[m.kind]).filter(n => !(n>0)),[]); });

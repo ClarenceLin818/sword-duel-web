@@ -18,7 +18,7 @@ export const CANYON={
   throws:1.1,                    // a Troll whom nobody can reach, because he stands higher or lower, throws again after this many seconds at the latest. See decide
 };
 const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, far:FAR, boss:ORC, chests:[CHEST,CHEST2],
-  keeps:{ more:false, take2:-1, rich:false }, // more: they have the fourth healing pot. take2: seconds since they reached into the small chest, or -1. rich: they have its Souls
+  keeps:{ more:false, take2:-1, rich:false }, // more: they have the fourth healing pot. take2: seconds since they picked up what is in the small chest, or -1. rich: they have its Souls
   kinds:{ orcclub:{ name:'Orc', Sim:ClubOrcSim, bot:scoutBot }, orcaxe:{ name:'Orc', Sim:AxeOrcSim, bot:scoutBot },
     troll:{ name:'Troll', Sim:TrollSim, wide:.52, tall:1.25, wakes:(m,now) => { m.leapAt=now+.6; } }, bullhorn:{ name:'Bullhorn', Sim:BullhornSim, wide:.80, tall:2, wakes:(m,now,spec) => { m.leapAt=now+spec.firstSlam; } },
     chop:{ name:ORC.name, Sim:OrcSim, wide:ORC.radius, wakes:(m,now) => { m.axeAt=now+THROWN.first; } } } });
@@ -51,16 +51,16 @@ export class CanyonSim extends ROAD.Sim {
   get spot() {
     const s=this.s, p=this.p, near=ISLAND.box.near; if (p.state==='dead'||p.shot>=0||s.phase!=='fight') return '';
     return !p.more&&p.take<0&&far(p,CHEST)<=near?'chest':!p.rich&&p.take2<0&&far(p,CHEST2)<=near?'small':s.lever<0&&far(p,LEVER)<=CANYON.lever.near?'lever':''; }
-  get boxes() { const s=this.s; return [{ ...CHEST, holds:'pot', open:s.chest, take:p => p.more?-1:p.take }, { ...CHEST2, holds:'souls', open:s.small, take:p => p.rich?-1:p.take2 }]; }
+  get boxes() { const s=this.s; return [{ ...CHEST, holds:'pot', open:s.chest, has:p => p.more, take:p => p.more?-1:p.take }, { ...CHEST2, holds:'souls', open:s.small, has:p => p.rich, take:p => p.rich?-1:p.take2 }]; }
   get offers() { return !!this.spot; }
-  get offer() { return { chest:this.s.chest<0?'Open the chest':'Take a healing pot', small:this.s.small<0?'Open the chest':'Take the Souls', lever:'Pull the lever' }[this.spot]||''; }
+  get offer() { return { chest:this.s.chest<0?'Open the chest':'Pick up the healing pot', small:this.s.small<0?'Open the chest':'Pick up the Souls', lever:'Pull the lever' }[this.spot]||''; }
   get found() { const { more, take, rich, take2 }=this.p, { gives }=ISLAND.box, on=t => t>=gives&&t<gives+3.2; return more&&on(take)?'pot':rich&&on(take2)?'souls':this.s.lever>=0&&this.s.lever<3.2?'gates':''; }
   reach(i) {
-    const s=this.s, p=this.p, what=i.map===ISLAND.box.button&&p.state==='free'?this.spot:''; if (!what) return;
-    if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='chest') { p.take=0; if (s.chest<0) { s.chest=0; this.say('open'); } } else { p.take2=0; if (s.small<0) { s.small=0; this.say('open'); } } }
+    const s=this.s, p=this.p, what=this.spot; if (!this.presses(i)) return;
+    if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='chest') { if (s.chest<0) { s.chest=0; this.say('open'); } else p.take=0; } else if (s.small<0) { s.small=0; this.say('open'); } else p.take2=0; }
   // There is something in both chests for everybody.
   lid() {
-    const p=this.p, { gives }=ISLAND.box; if (p.take>=0&&p.take<9) p.take+=STEP; if (p.take2>=0&&p.take2<9) p.take2+=STEP;
+    const s=this.s, p=this.p, { gives, shows }=ISLAND.box; if (p.take>=0&&p.take<9&&s.chest>=shows) p.take+=STEP; if (p.take2>=0&&p.take2<9&&s.small>=shows) p.take2+=STEP;
     if (!p.more&&p.take>=gives) { p.more=true; p.pots++; this.say('found',{ what:'pot' }); }
     if (!p.rich&&p.take2>=gives) { p.rich=true; p.souls+=CANYON.purse; this.say('found',{ what:'souls' }); this.say('souls',{ amount:CANYON.purse }); } }
   // The Trolls' spears. Each strikes the first player in its way, whomever it was meant for.

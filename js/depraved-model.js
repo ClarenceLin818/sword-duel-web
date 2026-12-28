@@ -5,7 +5,7 @@ import { PAINT, WOOD, HEAD, kit } from './scout-model.js';
 const { part, parts, loft, ring, blob, box, limb, disc }=kit, first=parts.length;
 // The Scout's own colours, a little darker, but for his skin, which has gone grey.
 const darker=(c, k=.84) => '#'+[1,3,5].map(i => Math.round(parseInt(c.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
-export const GRIME={ ...Object.fromEntries(Object.entries(PAINT).map(([k,c]) => [k,darker(c)])), ink:PAINT.ink, skin:'#7F95A3', cheek:'#A2B5C0', white:'#F6EFDC', bag:'#4B4862', brow:'#41525F', sore:'#C4574F', tooth:'#EFE3BE', cloth:'#CFC5AC' };
+export const GRIME={ ...Object.fromEntries(Object.entries(PAINT).map(([k,c]) => [k,darker(c)])), ink:PAINT.ink, skin:'#7F95A3', cheek:'#A2B5C0', white:'#F6EFDC', bag:'#4B4862', brow:'#41525F', lid:'#6C808E', sore:'#C4574F', tooth:'#EFE3BE', cloth:'#CFC5AC' };
 export const ROT={ ...Object.fromEntries(Object.entries(WOOD).map(([k,c]) => [k,darker(c)])), pit:'#4A4654' };
 
 // Torn cloth: a band round the body whose lower edge hangs in points. rows as for blob, from the top down; hang: how far each point of the edge drops.
@@ -53,9 +53,12 @@ part('head','pupils'); disc(6.4,22.6,HEAD.pupils-.6,1.9,2.5,1.4,'ink',10); disc(
 part('head','mouth'); loft([[1,0],[1,.35],[.88,1]].map(([k,o]) => [[-8.4,-3.4],[-5,1.4],[0,2.8],[5.2,2.2],[8.6,-1.8],[5.6,-5],[0,-6],[-5.4,-5.4]].map(([x,z]) => [x*k,-(15.4+5*o-Math.abs(x)*.12),HEAD.mouth+z*k])),'ink'); disc(.6,17.6,HEAD.mouth-3.6,3.9,1.5,3.2,'tongue',8);
 const fang=(x, z, w, h) => loft([[1,0],[.35,h]].map(([k,d]) => ring(w*k,.7,HEAD.mouth+z-d,x,20.5,6,.8)),'tooth'); fang(-4.2,1.1,1.5,2.2); fang(-1.1,2.1,1.3,1.5); fang(3.9,1.9,1.5,2.6); fang(-2.6,-4.9,1.2,-1.7); fang(4,-4.6,1.2,-1.5);
 part('head','grit'); loft([[1,0],[1,.35],[.9,1]].map(([k,o]) => [[-8.4,-3.2],[-4.6,1],[0,2.2],[4.8,1.8],[8.6,-1.6],[4.8,-3],[0,-3],[-4.6,-3.8]].map(([x,z]) => [x*k,-(15.6+4.6*o-Math.abs(x)*.12),HEAD.mouth+z*k])),'ink'); for (const [x,z,h] of [[-4.6,-1.4,1.7],[-1.6,-.5,2],[1.6,-.4,1.8],[4.8,-.6,1.6]]) box(x,20.2,HEAD.mouth+z-.3,1.35,.7,h*.8,'tooth',.2);
+// For when nobody is about: heavy lids that hang from above the eyes, lower on the outside, and a mouth that has given up. mid: what the lids are pulled down from.
+part('head','lids'); for (const k of [-1,1]) loft([[1,16.6],[1,23.4],[.93,24.6]].map(([o,f]) => [[-7,-1.2],[-6.9,2.6],[-4.8,6.6],[0,8.9],[4.8,6.6],[6.9,3.4],[7,1],[0,.2]].map(([x,z]) => [k*8-k*x*o,-f,HEAD.eyes+(z-3)*o+3])),'lid'); parts.at(-1).mid=[0,-20,HEAD.eyes+8.9];
+part('head','slack'); loft([[1,0],[1,.35],[.88,1]].map(([k,o]) => [[-5.4,-3],[-2.8,-.5],[.2,.3],[3.2,-.4],[5.6,-2.6],[2.8,-2.5],[0,-2],[-2.8,-2.6]].map(([x,z]) => [x*k,-(16.6+4*o-Math.abs(x)*.12),HEAD.mouth+z*k])),'ink'); fang(-1.4,-.2,1.2,1.3);
 export const RAGS=parts.slice(first);
-// How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express). He is never calm.
-export const MOODS={ focus:[1,1,.75,0], shout:[1.08,1.03,1.15,0], grit:[1,1,0,1], strain:[.7,1,0,1], dizzy:[.4,1,1.1,0], happy:[1.06,1.03,1.15,0], sad:[.8,1,.9,0], ouch:[.3,1.05,1.1,0], out:[.1,1.05,.9,0] };
+// How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express). He is never calm, only tired: that one is for when nobody is about, and then the lids and the slack mouth show too.
+export const MOODS={ focus:[1,1,.75,0], shout:[1.08,1.03,1.15,0], grit:[1,1,0,1], strain:[.7,1,0,1], dizzy:[.4,1,1.1,0], happy:[1.06,1.03,1.15,0], sad:[.8,1,.9,0], ouch:[.3,1.05,1.1,0], out:[.1,1.05,.9,0], tired:[1,1,0,0] };
 
 // ---------- the stick ----------
 // The Scout's stick, broken off short of its end and splintered. Same axes as STICK.

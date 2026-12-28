@@ -97,6 +97,7 @@ export class View {
   express(v) {
     const g=v.parts, [open,wide,mouth,teeth]={ focus:[.92,1,.35,0], shout:[1,1,1.7,0], grit:[.6,1,0,1], strain:[.5,1,0,1], smirk:[.8,1,.7,0], dizzy:[.45,1,1,0], happy:[1,1,1.5,0], sad:[.6,1,.4,0], ouch:[.16,1.1,0,1], out:[.08,1.1,.5,0], ...v.moods }[v.face]||[1,1,.6,0], blink=(this.time%3.4)<.11?.08:1, e=Math.min(open,blink);
     g.eyes.scale.set(wide,1,e); g.pupils.scale.set(1,1,Math.min(1,e*1.15)); g.pupils.visible=e>.2; g.mouth.visible=mouth>0; g.mouth.scale.set(1,1,mouth||1); g.grit.visible=!!teeth;
+    if (g.lids) { const on=v.face==='tired', u=(this.time+v.nod)%4.6, shut=ease(clamp(u/.22,0,1))*(1-ease(clamp((u-.45)/.4,0,1))); g.lids.visible=g.slack.visible=on; if (on) { g.lids.scale.set(1,1,1+.95*shut); g.eyes.scale.z=g.pupils.scale.z=1; g.pupils.visible=true; } } // slow, heavy blinks of its own
   }
   effects() {
     const S=this.S, star=new T.OctahedronGeometry(.05,0), UP=new T.Vector3(0,1,0);
@@ -193,7 +194,7 @@ export class View {
       else if (f.armed&&f.clip.startsWith('parry')&&f.clipT<RULES.parryMove) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (f.clip.startsWith('jolt')&&f.clipT<RULES.jolt&&guard) { q=clip(f.clip,f.clipT+extra); id=f.clip; }
       else if (guard&&sp<.05) { q=clip('block',.08); id='guard'; }
-      else { const cap=Math.min(1,1.6/(sp||1)); q=W.walkPose(v.phase,v.vr*cap,v.vf*cap,v.relax);
+      else { const cap=Math.min(1,1.6/(sp||1)); q=W.walkPose(v.phase,v.vr*cap,v.vf*cap,v.relax,this.time+i*2.3);
         if (run>0) { const r=RUN.speed/sp, fast=W.runPose(v.phase,v.vr*Math.min(1,r),v.vf*Math.min(1,r)); q=mix({ ...fast, ...q },{ ...q, ...fast },run); }
         if (dart>0) { const r=Math.min(1,SPRINT.speed/sp); q=mix(q,W.sprintPose(v.phase,v.vr*r,v.vf*r),dart); }
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
@@ -209,7 +210,7 @@ export class View {
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
     if (v.from&&f.armed&&type==='axe'&&v.blend<.14&&v.from.g&&!q.go&&v.from.d[2]<-.3&&end.d[2]>v.from.d[2]+.6) { const k=ease(v.blend/.14), side=v.from.g[0]<0?-1:1; q={ ...q, d:roundTo(v.from.d,end.d,side,k), e:end.e.map((x,j) => lerp(v.from.e[j],x,k)), g:end.g.map((x,j) => lerp(v.from.g[j],x,k)) }; } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:this.holder(s,f)?.t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':'focus');
+    v.face=id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:this.holder(s,f)?.t>HOLD.scream[0]?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'); v.nod=i*1.3;
     return { q, turns };
   }
   holder(s, f) { return s.f[this.land?f.hitBy:this.gi]; } // whose hands fighter f is in
@@ -237,7 +238,7 @@ export class View {
       const c=FACE[v.face]; if (v.parts) this.express(v); else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
-    if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, taker=sim.crew.find(i => b.take(s.f[i])>=0); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,taker===undefined?-1:b.take(s.f[taker])+late(taker),at[taker]); }); this.scene(sim,at[you],dt,late(you)); }
+    if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, mine=!b.has(s.f[you]), taker=mine?you:sim.crew.find(i => b.take(s.f[i])>=0), take=taker===undefined?-1:b.take(s.f[taker]); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt); }); this.scene(sim,at[you],dt,late(you)); }
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you]);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);

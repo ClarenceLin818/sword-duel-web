@@ -160,7 +160,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .touch #souls{top:86px}.touch.isle:not(.slim) #insp{top:150px}.touch.isle.slim #insp{top:calc(var(--top) + 52px)}
 #list:has(.bag) .head{margin:6px 0 0;font-size:21px}
 /* what can be opened or picked up here, and with which button. On a touch screen it is the button */
-#use{position:absolute;left:50%;top:54%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);font-weight:700;padding:11px 22px 11px 14px;pointer-events:none;white-space:nowrap;clip-path:polygon(0 0,100% 5%,99% 100%,1% 95%)}#use[hidden],.title #use,.menu-open #use,#ui:not(.isle) #use{display:none}
+#use{position:absolute;left:50%;top:67%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);font-weight:700;padding:11px 22px 11px 14px;pointer-events:none;white-space:nowrap;clip-path:polygon(0 0,100% 5%,99% 100%,1% 95%)}#use[hidden],.title #use,.menu-open #use,#ui:not(.isle) #use{display:none}
 #use kbd{font:700 20px/1.2 Rubik,sans-serif;background:var(--gold);color:var(--ink);padding:4px 12px}#use kbd[hidden]{display:none}.touch #use{pointer-events:auto;touch-action:none;padding:18px 28px;background:var(--gold);color:var(--ink)}.touch #use.on{background:var(--cream)}
 /* the map in the levels: a page of the menu as wide as the screen, and the minimap at the top left */
 #menu.wide{width:100%}#menu.wide::before,#menu.wide::after{clip-path:none}#menu.wide #in{padding:22px 34px 16px}#menu.wide #tabs{max-width:900px}#menu.wide #list{overflow:hidden;padding:0;margin:12px 0 8px}.chart{display:block;flex:1;min-height:0;width:100%;background:#211d2b;cursor:grab;touch-action:none}.chart.held{cursor:grabbing}

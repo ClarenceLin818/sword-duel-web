@@ -93,9 +93,14 @@ const patch={ stagger:{ .38:{ g:[.46,.90,.34], d:[.40,-.62,.67] }, .48:{ g:[.32,
 for (const id in attacks) prepare(attacks[id]);
 enlist('splinter',{ ...clips, ...attacks },{ guard, hold:guard, patch });
 
-// He shuffles bent over, jerks as he goes, and runs with the stick dragging behind and one arm stretched out at you.
+// Until he notices somebody he is only tired: he hangs forward, arms dangling, the stick's end just off the floor, breathes slowly, and drags his feet when he
+// walks. Then he shuffles bent over, jerking as he goes, and runs with the stick dragging behind and one arm stretched out at you. relax goes from 0 (on guard)
+// to 1 (tired). time is only for what moves while he stands. Whatever belongs to a step fades out with it, or he would freeze halfway through a twitch.
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), TAU=Math.PI*2;
-const walk=(phase, vr, vf, relax=1) => { const q=walkPose(phase,vr,vf,relax), s=Math.sin(TAU*phase), jerk=Math.max(0,Math.sin(TAU*phase*2+.6))**4, g=guard;
-  return Object.assign(q,{ p:[q.p[0],q.p[1]*.5+g.p[1]-.02*jerk,g.p[2]], c:[g.c[0]+3*s+5*jerk,g.c[1]+7*s,g.c[2]+6*s], g:mix(g.g,[.40,.72+.03*s,.10],relax), d:mix(g.d,[.36,-.62,.60],relax), e:g.e, lw:0, l:mix(g.l,[-.32,.92+.05*s,.34],relax), hs:g.hs, look:g.look-8*jerk }); };
+const walk=(phase, vr, vf, relax=1, time=0) => { const q=walkPose(phase,vr,vf,relax), go=Math.min(1,Math.hypot(vr,vf)/.8), s=Math.sin(TAU*phase)*go, swing=Math.cos(TAU*(phase-.12))*Math.max(-1,Math.min(1,vf/1.1)), jerk=Math.max(0,Math.sin(TAU*phase*2+.6))**4*go, g=guard;
+  const air=Math.sin(time*1.7), lean=Math.sin(time*.55)*(1-go), drag=v => [v[0]*(1+.35*relax*(1-go)),v[1]*(1-.45*relax),v[2]]; // one breath takes 3.7 s; now and then he shifts his weight
+  const wild={ p:[q.p[0],q.p[1]*.5+g.p[1]-.02*jerk,g.p[2]], c:[g.c[0]+3*s+5*jerk,g.c[1]+7*s,g.c[2]+6*s], g:g.g, d:g.d, e:g.e, l:g.l, look:g.look-8*jerk };
+  const tired={ p:[.014*s+.022*lean,q.p[1]-.035+.004*air,.035], c:[29-1.8*air+2*go,-5*swing+3*lean,3.5*s+2.5*lean], g:[.25+.02*lean,.455+.008*air,.24-.05*swing], d:[.20,-.40,.89], e:[0,-.91,-.41], l:[-.23+.02*lean,.415+.008*air,.23+.09*swing], look:4+1.5*air+2*Math.abs(s) };
+  for (const k of ['p','c','g','d','e','l']) q[k]=mix(wild[k],tired[k],relax); return Object.assign(q,{ look:wild.look+(tired.look-wild.look)*relax, lw:0, hs:g.hs, fr:drag(q.fr), fl:drag(q.fl) }); };
 const rush=f => (phase, vr, vf) => { const q=f(phase,vr,vf), s=Math.sin(TAU*phase); return Object.assign(q,{ c:[Math.max(30,q.c[0]+8),q.c[1]+10*s,9*s], g:[.50,.92+.05*s,-.16], d:[.52,-.24,-.82], e:[0,-.9,.3], lw:0, l:[-.24+.08*s,1.18+.08*s,.54], hs:guard.hs, look:-30 }); };
 MOVE_SETS.splinter={ name:'Broken stick', fits:['splinter'], guard, hold:guard, attacks, walkPose:walk, runPose:rush(runPose), sprintPose:rush(sprintPose) };

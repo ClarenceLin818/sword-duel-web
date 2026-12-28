@@ -38,3 +38,26 @@ test('alarm: three friends on a slow line see the same mobs looking into the sam
   for (let i=0;i<60*14;i++) { now+=1000/60; for (let k=mail.length-1;k>=0;k--) if (mail[k][0]<=now) { const [,from,to,d]=mail.splice(k,1)[0]; ss[to].receive(JSON.parse(d),from); } for (const s of ss) s.update(1/60,() => idle);
     const F=ss.map(s => s.sim.s.f[5]); if (F.every(m => m.mood==='alert')) alert++; if (i>200&&F.every(m => m.task===F[0].task&&Math.hypot(m.x-F[0].x,m.z-F[0].z)<.6)) same++; }
   assert.ok(ss.every(s => s.stats.repairs===0),'nothing had to be put right'); assert.ok(alert>300,`${alert}`); assert.ok(same>500,`${same}`); });
+// Mob 6 is after a player whom mob 5 can't see, because nobody but the leader sees anyone here.
+const chase=(ahead=6, opts={}) => { const o=scene(-30,0,opts), { g }=o, a=g.s.f[6]; Object.assign(a,{ state:'free', health:a.most }); put(a,57,37+ahead); a.home=[57,37+ahead]; a.face=a.eyes=0; g.B[5].step=() => ({}); g.spots=m => m===a&&g.p.z>30; put(g.p,57,37+ahead+4); return { ...o, a }; };
+test('follow: whoever sees an ally after a player jumps, follows him, and only fights once he sees the player himself', () => {
+  const { g, m, a }=chase(); g.wake(5); while (m.mood!=='alert') run(g,1); assert.equal(m.task,1); assert.equal(m.lead,6); assert.ok(g.startled(5)>=0); run(g,150); assert.equal(m.task,7); assert.ok(far(m,a)<ISLAND.follow.behind+2*RULES.radius+.3,`${far(m,a)}`); assert.ok(!g.after(5)); assert.ok(g.ready(5));
+  put(g.p,57,56); put(a,57,46); run(g,120); assert.ok(far(m,a)<3,'he keeps up'); put(g.p,57,49); delete g.spots; run(g,2); assert.ok(g.after(5)); assert.equal(m.lead,0); });
+test('follow: when the ally loses the player he searches there and goes home, and is not startled twice by the same chase', () => {
+  const { g, m }=chase(); g.wake(5); run(g,150); assert.equal(m.task,7); g.fair=() => false; run(g,3); assert.equal(m.lead,0); assert.ok([4,5].includes(m.task)); run(g,60*40); assert.equal(m.mood,'home'); assert.equal(kinds(g,'alarm').length,1); assert.equal(m.heed,0); });
+test('follow: when the ally falls he finds the body', () => { const { g, m }=chase(); g.wake(5); run(g,150); kill(g,6); run(g,90); assert.ok(m.known&1<<5); assert.equal(m.mood,'alert'); });
+test('follow: not from behind or far away, and those who only follow or search startle nobody', () => {
+  for (const [ahead,face] of [[6,Math.PI],[10.5,0]]) { const { g, m }=chase(ahead); m.face=m.eyes=face; g.wake(5); run(g,60); assert.equal(m.mood,'home'); }
+  const { g }=chase(), o=g.s.f[7]; Object.assign(o,{ state:'free', health:o.most }); put(o,57,29); o.home=[57,29]; o.face=o.eyes=0; g.wake(5); run(g,20); g.s.f[6].x=57; run(g,100); assert.equal(g.s.f[5].mood,'alert'); assert.equal(o.mood,'home'); });
+test('follow: three friends on a slow line see the same mob follow the same ally', () => {
+  const N3=3; let r=9, now=0; const rnd=() => (r=r*16807%2147483647)/2147483647, mail=[], sim=k => { const { g }=chase(6,{ players:N3, eye:seat(k) }); g.seats.forEach((i,n) => put(g.s.f[i],57+n,47)); g.wake(5,0); return g; };
+  const ss=[0,1,2].map(me => new Session(sim(me),me,2,idle,(m,to) => { if (rnd()>.05) mail.push([now+40+rnd()*80,me,to??(me?0:1),JSON.stringify(m)]); },() => now,N3,1)); let alert=0, same=0;
+  for (let i=0;i<60*8;i++) { now+=1000/60; for (let k=mail.length-1;k>=0;k--) if (mail[k][0]<=now) { const [,from,to,d]=mail.splice(k,1)[0]; ss[to].receive(JSON.parse(d),from); } for (const s of ss) s.update(1/60,() => idle);
+    const F=ss.map(s => s.sim.s.f[5]); if (F.every(m => m.mood==='alert')) alert++; if (i>120&&F.every(m => m.task===F[0].task&&Math.hypot(m.x-F[0].x,m.z-F[0].z)<.6)) same++; }
+  assert.ok(ss.every(s => s.stats.repairs===0),'nothing had to be put right'); assert.ok(alert>300,`${alert}`); assert.ok(same>250,`${same}`); });
+test('startled: a mob who sees a player jumps and stares for a moment before he goes after them', () => {
+  const { g, m }=scene(-30); put(g.p,57,42); run(g,1); assert.ok(m.shock>=0); assert.ok(!g.after(5)&&!g.ready(5)&&!g.chased); let n=1; while (!g.after(5)&&n<99) { assert.ok(g.startled(5)>=0); assert.ok(Math.hypot(m.x-57,m.z-37)<.01); run(g,1); n++; } assert.ok(Math.abs(n/60-ISLAND.startle)<.05,`${n/60}`); assert.equal(m.shock,-1); assert.equal(kinds(g,'spot').length,1); assert.equal(m.hunts,0); });
+test('startled: not a second time when he is alert or has heard them, not when he is hit, and he goes on though they hide', () => {
+  let { g, m }=scene(-30); put(g.p,57,42); m.ear=.45; run(g,1); assert.ok(g.after(5)); ({ g, m }=scene(6)); run(g,150); put(g.p,m.x+Math.sin(m.face)*4,m.z+Math.cos(m.face)*4); run(g,1); assert.ok(g.after(5));
+  ({ g, m }=scene(-30)); put(g.p,57,42); run(g,3); assert.ok(m.shock>0); g.wake(4); assert.ok(g.after(5)); assert.equal(m.shock,-1);
+  ({ g, m }=scene(-30)); put(g.p,57,42); run(g,3); put(g.p,57,33); run(g,30); assert.ok(g.after(5)); });

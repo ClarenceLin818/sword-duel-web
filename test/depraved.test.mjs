@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES } from '../js/sim.js';
 import { SCOUT } from '../js/scout.js'; import { DepravedSim, DEPRAVED, depravedBot, LAST } from '../js/depraved.js'; import { FALL } from '../js/depraved-moves.js'; import { mobOf } from '../js/mobs.js';
-import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
+import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA, MOVE_SETS } from '../js/moves.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 const fight=(w=0, gap=1.4) => { const sim=new DepravedSim({ practice:true, mob:'depraved' }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
@@ -40,4 +40,10 @@ test('a practice fight with him is won and lost, and its log plays back exactly'
 test('every clip of his is whole, and each blow starts where the one before it goes on', () => {
   for (const id in EXTRA) if (id.startsWith('splinter_')) for (let t=0;t<=EXTRA[id].total;t+=.02) for (const v of Object.values(samplePose(id,t)).flat()) assert.ok(Number.isFinite(v),id);
   for (let i=1;i<5;i++) { const p=samplePose('splinter_slash'+i,M['slash'+i].chain), q=samplePose('splinter_slash'+(i+1),0); for (const c of ['g','d','c','p']) p[c].forEach((v,k) => assert.ok(Math.abs(v-q[c][k])<(c==='c'?1:.02),`${i} ${c}`)); }
+});
+test('until he notices somebody he stands and shuffles calmly: no twitch is left over when he stops, nothing jumps, and the stick stays off the floor', () => {
+  const W=MOVE_SETS.splinter.walkPose, now=(p,v,r,t) => { const { root, ...q }=W(p,0,v,r,t); return Object.values(q).flat(); };
+  for (const r of [0,1]) for (let p=0;p<1;p+=.05) assert.deepEqual(now(p,0,r,2),now(0,0,r,2)); // the same wherever in a step he stopped
+  for (let t=0,was=null;t<12;t+=1/60) { const v=t<6?1.45:0, q=W(t/.68%1,0,v,1,t), tip=q.g[1]+q.d[1]/Math.hypot(...q.d)*.87; assert.ok(tip>.02&&tip<.30,`${t} ${tip}`);
+    const c=[...q.c,q.look]; if (was&&Math.abs(t-6)>.02) c.forEach((x,j) => assert.ok(Math.abs(x-was[j])<1.2,`${t} ${j}`)); was=c; }
 });

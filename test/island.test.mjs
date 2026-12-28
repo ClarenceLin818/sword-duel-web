@@ -16,8 +16,8 @@ test('island: everyone from the drawing is there, on ground where they can stand
 test('island: every step of the way can be walked, both ways', () => { const g=game(); beat(g,...all); for (const P of [PATHS[0],[...PATHS[0]].reverse(),PATHS[1],[...PATHS[1]].reverse()]) { put(g,...at(...P[0])); for (const q of P.slice(1)) { const [x,z]=at(...q); let n=0; while (Math.hypot(g.p.x-x,g.p.z-z)>1&&n++<900) g.tick([pack({ loose:true, yaw:Math.atan2(x-g.p.x,z-g.p.z), forward:1 })]); assert.ok(n<900,`stuck on the way to ${q}`); if (g.p.shot>=0) break; } } });
 test('island: a mob sees the player only in a cone in front of him, up to ten metres away, and tells nobody', () => {
   for (const [i,turn,d,seen] of [[1,0,9.8,true],[1,0,10.3,false],[8,.9,3,true],[8,-.9,3,true],[8,1.02,3,false],[8,-1.02,3,false],[8,Math.PI,1,false],[10,0,3,true],[13,0,9,true]]) {
-    const g=game(), m=g.s.f[i]; const a=m.face+turn; put(g,m.x+Math.sin(a)*d,m.z+Math.cos(a)*d); assert.equal(g.spots(m),seen,`mob ${i}, ${turn} rad, ${d} m`); g.watch(); assert.equal(g.after(i),seen);
-    for (let n=1;n<14;n++) if (n!==i) assert.equal(g.after(n),g.spots(g.s.f[n]),'each by himself'); } });
+    const g=game(), m=g.s.f[i]; const a=m.face+turn; put(g,m.x+Math.sin(a)*d,m.z+Math.cos(a)*d); assert.equal(g.spots(m),seen,`mob ${i}, ${turn} rad, ${d} m`); g.watch(); assert.equal(m.shock>=0,seen);
+    for (let n=1;n<14;n++) if (n!==i) assert.equal(g.s.f[n].shock>=0,g.spots(g.s.f[n]),'each by himself'); } });
 test('island: hills and the wall of the cave hide the player', () => {
   const g=game(), m=g.s.f[13], [x,z]=[m.x,m.z]; let hidden=0; for (let a=0;a<6.28;a+=.1) { const d=9.5; m.x=x+Math.sin(a)*4; m.z=z+Math.cos(a)*4; m.face=a; put(g,m.x+Math.sin(a)*d,m.z+Math.cos(a)*d); if (!g.spots(m)) hidden++; } assert.ok(hidden>40,`only ${hidden} of 63`);
   // on every slope: whoever is seen has nothing but air in between, and some are hidden though they stand near and in front
