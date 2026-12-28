@@ -111,7 +111,7 @@ class Trail extends Sim {
   get shut() { return []; } // what only sometimes stands in the way, for clear
   fills() { return ISLAND.pot.count; } // how many healing pots a player has when they are all full
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
-  // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop or push them, and they do double damage. They can still be grabbed, asked for by Clarence, but it costs them nothing. It can change at any time. helped: it was on at some moment since the beach.
+  // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop or push them, and whatever they hit is beaten at once, asked for by Clarence, even if it blocks. They can still be grabbed, but it costs them nothing, and the way over to the boss is never closed. It can change at any time. helped: it was on at some moment since the beach.
   constructor(opts={}) { super({ seed:1, level:'normal', players:1, eye:0, ...opts, practice:true, island:true }); }
   // The judges and the mobs' heads (B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the host's.
   get s() { return this.state; }
@@ -183,9 +183,9 @@ class Trail extends Sim {
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
       prey:f => isle.s.f[f.prey],
-      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:m; const b=harder(f,m,move); return god?{ ...b, damage:b.damage*2 }:b; }, // what the player's levels change, and God mode on top
+      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:m; const b=harder(f,m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
       steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
-      guarding:f => !isle.blasting&&up('guarding',f), // nobody blocks a shotgun
+      guarding:f => !isle.blasting&&!isle.felling&&up('guarding',f), // nobody blocks a shotgun, or any blow in God mode
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
       // A critical strike goes to whoever kneels in front of the player, and the sure hit after a parry to the one who was parried.
       strike:(f,aim,ang) => { const what=up('strike',f,aim,ang), s=isle.s; if (me(f)) isle.bound=what==='critical'?isle.kneeler(aim):what==='slash1'&&s.now<f.riposteTill&&isle.stands(f.prey)?f.prey:-1; return what; },
@@ -198,7 +198,7 @@ class Trail extends Sim {
       resolve:(i,move) => {
         const p=isle.p, m=J.s.f[1], n=i&&m.giant&&isle.many?took():'', was=m.hitN; if (i&&move==='grab'&&m.move!=='grab') return ''; // he has only two hands
         const god=!!i&&isle.god, { slide, flash, health, posture }=p;
-        if (n) m.hitN=m[n]; J.s.freeze=0; const how=up('resolve',i,move), z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; p.health=health; p.posture=posture; Object.assign(isle.events.findLast(e => e.kind==='hit'),{ damage:0, god:true }); } } // seen and heard, and nothing else; a grab still holds them
+        if (n) m.hitN=m[n]; J.s.freeze=0; isle.felling=!i&&isle.god; let how; try { how=up('resolve',i,move); } finally { isle.felling=false; } const z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; p.health=health; p.posture=posture; Object.assign(isle.events.findLast(e => e.kind==='hit'),{ damage:0, god:true }); } } // seen and heard, and nothing else; a grab still holds them
         if (n&&how!=='grab') m.hitN=was; if (z>0) { p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
         if (i) { p.hitBy=k+1; m.struck|=1<<playerAt(isle.me); if (how==='parry') { p.prey=k+1; m.hitBy=isle.me; } if (how==='grab') m.hunts=isle.me; }
         else { p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP) p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0; if (isle.after(k+1)) { if (!m.giant&&m.state!=='attack') isle.turnTo(k,isle.me); } else isle.wake(k); if (m.state==='dead') isle.beaten(k); } return how; },
@@ -582,9 +582,12 @@ class Trail extends Sim {
 
   // ---------- the cannon ----------
   get atCannon() { const [x,z]=at(...CANNON.at); return Math.hypot(this.p.x-x,this.p.z-z); }
-  // One at a time climbs in.
+  // Does somebody who is after the player keep them from climbing in?
+  get barred() { return !this.god&&this.chased; }
+  // One at a time climbs in. In God mode it works whatever the player is doing, also out of a jump or an attack.
   board() {
-    const s=this.s, p=this.p; if (this.chased||p.state!=='free'||p.air>=0||p.sip>=0||p.trig>=0||!p.armed||this.atCannon>ISLAND.board||this.crew.some(i => { const q=s.f[i]; return q.shot>=0&&q.shot<SHOT.load+.25; })) return;
+    const s=this.s, p=this.p, busy=this.god?['dead','held'].includes(p.state):p.state!=='free'||p.air>=0||p.sip>=0||p.trig>=0||!p.armed; if (this.barred||busy||this.atCannon>ISLAND.board||this.crew.some(i => { const q=s.f[i]; return q.shot>=0&&q.shot<SHOT.load+.25; })) return;
+    if (this.god) Object.assign(p,{ air:-1, dive:-1, aloft:false, sunk:-1, sink:0, skid:0, slide:0, pause:0, low:false, sip:-1, trig:-1, armed:true, flyFor:-1, restAt:-1, posture:0 });
     p.shot=0; p.bx=p.x; p.bz=p.z; this.set(p,'shot',{ block:false, sprint:false }); p.vx=p.vz=0; this.events.push({ kind:'load', by:this.me, vs:this.me, tick:s.tick }); }
   shoot() {
     const s=this.s, p=this.p, was=p.shot, side=ISLAND.rows[playerAt(this.me)]; p.shot+=STEP; p.t+=STEP; p.face=Math.PI/2; const u=p.shot-SHOT.load;
