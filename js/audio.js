@@ -15,18 +15,18 @@ export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
   const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud*volume.near; s.connect(g).connect(out.fx); s.start(); return g; }
 // ---------- the crowd in the two small arenas and the orc pit, the sea and fires round the island, Scout Island's quieter sea without the crackle, the wind in the canyon, and the bells of the kingdom ----------
-// Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. VOICE: whose cheers an arena uses, if not the birds'. mood runs from 0 to 1 and makes the murmur louder; the menu halves it.
-const CROWDS={ birdcage:20, roost:18, orcpit:18 }, VOICE={ orcpit:'orc' }, AMBIENT={ emberisle:24, scoutisland:24, orccanyon:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, asked={};
+// Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. VOICE: whose cheers an arena uses, if not the birds'. mood runs from 0 to 1 and makes the murmur louder; the menu halves it. share: how loud the crowd and its cheers are in this fight.
+const CROWDS={ birdcage:20, roost:18, orcpit:18 }, VOICE={ orcpit:'orc' }, AMBIENT={ emberisle:24, scoutisland:24, orccanyon:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, share=1, asked={};
 const fetchOnce=(file,then) => { if (asked[file]) return; asked[file]=true; load(file).then(then).catch(() => { delete asked[file]; }); };
-export function crowd(place, mood=0, quiet=false) {
-  if (!ctx) return; const t=ctx.currentTime, people=!!CROWDS[place], name=people||AMBIENT[place]?place:'';
+export function crowd(place, mood=0, quiet=false, part=1) {
+  share=part; if (!ctx) return; const t=ctx.currentTime, people=!!CROWDS[place], name=people||AMBIENT[place]?place:'';
   if (!stands) { if (!name) return; stands=ctx.createGain(); stands.connect(out.fx); }
   if (murmur&&murmur.name!==name) { murmur.g.gain.setTargetAtTime(0,t,.2); murmur.s.stop(t+1.2); murmur=null; if (!name) stop(shout,.15); }
   if (!name) return;
   if (people) for (const k in CHEERS) for (let i=1;i<=CHEERS[k];i++) { const c=(VOICE[place]||'')+k; fetchOnce(c+i+'.flac',b => (bank[c]??=[]).push(b)); }
   fetchOnce(`crowd-${name}.mp3`,b => { bank['crowd-'+name]=b; }); const b=bank['crowd-'+name]; if (!b) return;
   if (!murmur) { const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b; s.loop=true; s.loopStart=.5; s.loopEnd=.5+(CROWDS[name]||AMBIENT[name]); g.gain.value=0; s.connect(g).connect(stands); s.start(t,.5); murmur={ name, people, s, g }; } // half a second of the loop's other end is kept on each side, so MP3 padding can't leave a gap
-  murmur.g.gain.setTargetAtTime(burn||t<calmTill?0:(1+.6*mood)*(quiet?.5:1),t,.35);
+  murmur.g.gain.setTargetAtTime(burn||t<calmTill?0:(1+.6*mood)*(quiet?.5:1)*share,t,.35);
 }
 // The campfires round the boss erupt, and from the end of that they burn on until the fight is over. The island's own sound is silent meanwhile.
 let calmTill=0, burn;
@@ -45,7 +45,7 @@ const stop=(c,fade) => { if (!c) return; const t=ctx.currentTime; if (c.from>t) 
 export function cheer(size, { loud=1, after=.18, rank=size }={}) {
   const b=bank[(VOICE[murmur?.name]||'')+['cheersmall','cheermiddle','cheerbig'][size-1]]; if (!murmur?.people||!b?.length||ctx.state!=='running'||document.hidden) return; const t=ctx.currentTime;
   if (shout&&rank<=shout.rank&&t-shout.from<1) return; stop(shout,.15);
-  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; g.gain.value=loud; s.connect(g).connect(stands); s.start(t+after); shout={ s, g, rank, from:t+after };
+  const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; g.gain.value=loud*share; s.connect(g).connect(stands); s.start(t+after); shout={ s, g, rank, from:t+after };
 }
 export function hush() { if (!stands) return; const g=stands.gain, t=ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.5,t,.02); g.setTargetAtTime(1,t+.4,.12); } // so that blades are heard over the cheering
 // ---------- the music of the boss fights ----------

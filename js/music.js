@@ -1,10 +1,10 @@
 // Boss fight music: phase 1 loops until the boss loses half his health; then a build-up that fits after any moment of it, and phase 2 loops until the end.
 // Everything is timed on the audio clock, so a busy picture can't make it stumble. Only for the ears: it never touches the fight.
 // The music is our own. How it was made is in the project's files (music/source); it is played on CC0 recordings of single notes by Versilian Studios (VSCO 2 CE, VCSL).
-export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how long the boss's rage takes. lead: when phase 1 begins after the intro. again: where phase 1 may begin on another try, in seconds
+export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how long the boss's rage takes. lead: when phase 1 begins after the intro. again: where phase 1 may begin on another try, in seconds. loud: how loud it is played, if not 1. crowd: how loud the arena's crowd is in his fight, if not 1
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },
   brightmane:{ loops:[20*240/96,24*240/108], lead:8*60/96, rage:2.4, again:[0,4*240/96] },
-  chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104] },
+  chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104], loud:1.6, crowd:.45 },
 };
 const OF={ sticks:'toast', hammer:'brightmane', greataxe:'chop' }; // whose music, by his weapon. A boss who is not in here has none
 const PARTS=['intro','p1','rise','p2','win','lose'], PAD=.5; // each loop file has half a second of its other end on both sides
@@ -26,7 +26,7 @@ export function bossMusic(ctx, out, folder) {
     end(won) { if (!now||now.phase>2) return; if (!now.phase) { this.stop(); return; } const t=ctx.currentTime+.02; if (won) clear(t,.25); else { filter.frequency.setTargetAtTime(300,t,.4); clear(t,.7); }
       const last=ctx.createGain(), s=ctx.createBufferSource(); s.buffer=now.b[won?'win':'lose']; s.connect(last).connect(calm); s.start(t+(won?0:.5)); now={ phase:3, playing:[{ s, g:last, at:t }], b:now.b }; },
     stop(slow=.2) { if (now) clear(ctx.currentTime,slow); now=null; },
-    quiet(on) { calm.gain.setTargetAtTime(on?.5:1,ctx.currentTime,.1); },
+    quiet(on) { calm.gain.setTargetAtTime((on?.5:1)*(PIECES[boss]?.loud??1),ctx.currentTime,.1); },
     get ending() { return now?.phase===3; },
   };
 }
