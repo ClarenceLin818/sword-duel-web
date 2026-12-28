@@ -12,6 +12,7 @@ import { DepravedSim, depravedBot } from './depraved.js';
 import { SergeantSim, sergeantBot } from './sergeant.js';
 import { ScoutmasterSim } from './scoutmaster.js';
 import * as LAND from './island-map.js';
+import { over, rimmed } from './edges.js';
 import { LANDING, slid } from './landing.js';
 import { OBJECTS } from './island-objects.js';
 import { worldPolys } from './geom.js';
@@ -52,9 +53,10 @@ export const ISLAND={
   // at: seconds from the button to the shot. free: when the player can do something else. total: when the arm is down again. pace: how fast the player walks until free. wait: how long a press is remembered. kick: metres a second backwards. throws: how far a mob is thrown.
   gun:{ damage:50, posture:40, far:7, arc:28/3*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
   box:{ near:1.75, shows:.57, gives:.3, button:6 }, // how close the player has to stand to a chest, how many seconds after it opens its treasure has come up, how long that takes to reach whoever picks it up, and the number for the map that means the button for both
-  // Jumping off a ledge, asked for by Clarence: walking stops at an edge, but a jump goes over it, and then the player falls until there is ground under them.
+  // Jumping off a ledge, asked for by Clarence: whoever walks, dashes, rolls or jumps over an edge falls until there is ground under them. An attack, a blow or a push stops at the edge.
+  // late: whoever presses jump this many seconds after walking off an edge still jumps. most: the fastest a dash or roll goes over one, metres a second. aside: how far whoever lands at the foot of a wall is moved to where they can stand, metres.
   // step: ground this much higher than the feet can still be jumped on to. slope: ground that climbs more than this in 0.45 metres holds nobody, as in steep: they slide down it, slides metres a second, over ground dips at drop. stuck: after so many seconds of that without finding a hold, or in the sea, they are put back where they jumped, waits seconds later.
-  fall:{ step:.35, slope:.75, slides:5, drop:6, stuck:1.6, flat:.4, waits:.55 },
+  fall:{ late:.12, most:9, aside:4.5, step:.35, slope:.75, slides:5, drop:6, stuck:1.6, flat:.4, waits:.55 },
   // An enemy who can't get to a player on another level: he looks for a way round, and gives up if there is none. every: he checks once in so many steps. run: how fast he goes round. over: from how many metres of difference in height on.
   cut:{ every:12, run:4, over:.9 },
   board:2.75,                 // how near the cannon you climb in
@@ -170,7 +172,7 @@ class Trail extends Sim {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
     Object.assign(J,{
       path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
-      lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) Object.assign(f,{ aloft:true, base:ground(f.x,f.z), sx:f.x, sz:f.z }); },
+      lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) { [f.sx,f.sz]=isle.footing(f,f.x,f.z); Object.assign(f,{ aloft:true, off:false, base:ground(f.x,f.z) }); } },
       downs:f => me(f)&&f.aloft?isle.downs(f):up('downs',f), hangs:f => me(f)&&f.aloft&&isle.hangs(f),
       keep:(f,inside) => isle.keep(f,inside), open:(x,z) => isle.open(x,z),
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
@@ -215,27 +217,42 @@ class Trail extends Sim {
   // ---------- the land ----------
   open(x, z) { return land.open(x,z)?1:-1; }
   level(a, b) { return Math.abs(feet(a)-feet(b))<ISLAND.step; }
+  // Can somebody be there? Also on the level strip in front of a ledge, see edges.js.
+  bears(x, z) { return this.open(x,z)>0||x<FAR&&rimmed(land,(X,Z) => this.open(X,Z)>0,this.solid,x,z,+!!this.through); }
+  get solid() { return (x,z,y) => this.bars(x,z,y); }
   // Nobody walks up or down something steeper than this.
   steep(x, z, a) { const u=Math.sin(a)*.45, v=Math.cos(a)*.45; return Math.abs(ground(x+u,z+v)-ground(x,z))>.75; }
   // ---------- jumping and falling ----------
   // Only players fall. While one is in the air (aloft), base is how high the ground was where they jumped, and soar in sim.js how far over or under that they are, so nothing adds up from step to step.
   // Can someone who comes down here stay?
-  holds(x, z, top) { if (top) return true; if (x>FAR) return false; if (this.open(x,z)<=0) return false; for (let k=0;k<8;k++) if (Math.abs(ground(x+Math.sin(k*Math.PI/4)*.45,z+Math.cos(k*Math.PI/4)*.45)-ground(x,z))>ISLAND.fall.slope) return false; return true; }
+  holds(x, z, top) { if (top) return true; if (x>FAR) return false; if (!this.bears(x,z)) return false; for (let k=0;k<8;k++) if (Math.abs(ground(x+Math.sin(k*Math.PI/4)*.45,z+Math.cos(k*Math.PI/4)*.45)-ground(x,z))>ISLAND.fall.slope) return false; return true; }
   // Does the clip of a jump or a jump attack wait, because it would be over before the feet are down?
   hangs(f) { if (f.sunk>=0||f.skid>0) return f.state==='jump'; const t=f.state==='jump'?f.t>=SPECIAL.dive.from&&f.t<JUMP.land?JUMP.land:0:f.move==='jumpAttack'&&f.dive>=0?f.due:0; return t>f.t&&soar(f,f.air+t-f.t)+f.base-ground(f.x,f.z)>.06; }
+  // Where somebody who falls from x, z into the sea is put back: the last place where they stood well, which minds looks for a few times a second as they walk.
+  footing(f, x, z) { return Math.hypot(f.sx-x,f.sz-z)<6&&Math.abs(ground(f.sx,f.sz)-ground(x,z))<2.5?[f.sx,f.sz]:[x,z]; }
+  minds(p) { if (this.s.tick%10===0&&p.state==='free'&&p.air<0&&this.open(p.x,p.z)>0&&this.holds(p.x,p.z)) { p.sx=p.x; p.sz=p.z; } }
+  // Does this player go over an edge now? Only by a way they chose themselves. onward: they hold a direction.
+  dares(f, a) { if (playerAt(this.s.f.indexOf(f))<0) return false; if (f.state==='dash'||f.state==='roll') return true; return (f.state==='free'||f.state==='jump'&&f.air<0)&&f.onward&&f.vx*Math.sin(a)+f.vz*Math.cos(a)>.5; }
+  // Over the edge: the second half of a jump, from its highest point on, with the speed they had. y: how high the ground was that they left.
+  tumbles(f, a, y, d) {
+    const moved=f.state==='dash'||f.state==='roll', v=moved?Math.min(ISLAND.fall.most,d/STEP):0, [vx,vz]=moved?[Math.sin(a)*v,Math.cos(a)*v]:[f.vx,f.vz], spot=this.footing(f,f.lx,f.lz); this.set(f,'jump',{ queued:-9 });
+    Object.assign(f,{ t:SPECIAL.dive.from, air:JUMP.launch/JUMP.gravity, dive:-1, aloft:true, off:true, hard:false, sink:0, skid:0, vx, vz, leap:Math.hypot(vx,vz), sx:spot[0], sz:spot[1] }); f.base=y-soar(f); }
   // Are they down? On ground that holds nobody they slide on.
   downs(f) {
-    const N=ISLAND.fall, y=ground(f.x,f.z), up=f.base+soar(f), dead=f.state==='dead', fell=f.base-y; f.sink=fell; if (f.sunk<0&&f.skid>0) f.skid+=STEP; if (f.sunk>=0||soar(f)>soar(f,f.air-STEP)) return false;
+    const N=ISLAND.fall, y=ground(f.x,f.z), up=f.base+soar(f), dead=f.state==='dead', fell=f.base-y;
+    if (f.off&&f.state==='jump'&&f.want==='jump'&&this.s.now-f.wantAt<RULES.buffer&&f.air-JUMP.launch/JUMP.gravity<=N.late) { Object.assign(f,{ off:false, want:'', air:0, t:JUMP.leave, base:up }); this.say('jump'); return false; } f.sink=fell; if (f.sunk<0&&f.skid>0) f.skid+=STEP; if (f.sunk>=0||soar(f)>soar(f,f.air-STEP)) return false;
     if (!dead&&up<DEEP&&y<DEEP) { f.sunk=0; this.say('sink',{ sea:true }); return false; } if (up>y) return false;
-    if (dead||this.holds(f.x,f.z,f.top)) { f.hard=fell>AIR.hard&&f.state==='jump'; f.aloft=false; f.sink=0; f.skid=0; return true; }
-    const e=.3, gx=(ground(f.x+e,f.z)-ground(f.x-e,f.z))/2/e, gz=(ground(f.x,f.z+e)-ground(f.x,f.z-e))/2/e, g=Math.hypot(gx,gz), level=g<.35; f.skid+=STEP*(level?N.stuck/N.flat:!f.skid);
+    if (dead||this.holds(f.x,f.z,f.top)) { f.hard=fell>AIR.hard&&f.state==='jump'; f.aloft=f.off=false; f.sink=0; f.skid=0; return true; }
+    const e=.3, gx=(ground(f.x+e,f.z)-ground(f.x-e,f.z))/2/e, gz=(ground(f.x,f.z+e)-ground(f.x,f.z-e))/2/e, g=Math.hypot(gx,gz), level=g<.35, way=level&&this.aside(f.x,f.z,y); f.skid+=STEP*(level&&!way?N.stuck/N.flat:!f.skid);
     if (f.skid>N.stuck) { f.sunk=0; f.vx=f.vz=0; this.say('sink'); return false; }
-    if (!level) { f.vx=-gx/g*N.slides; f.vz=-gz/g*N.slides; if (f.state!=='jump') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; } }
+    if (way) { f.vx=way[0]*N.slides; f.vz=way[1]*N.slides; } else if (!level) { f.vx=-gx/g*N.slides; f.vz=-gz/g*N.slides; } if (way||!level) { if (f.state!=='jump') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; } }
     if (f.state==='attack') this.set(f,'jump',{ queued:-9 }); if (f.state==='jump') f.t=SPECIAL.dive.from; f.dive=-1; f.air=JUMP.launch/JUMP.gravity+N.drop/JUMP.fall; f.base+=y-f.base-soar(f); return false; }
+  // The way from the foot of a wall, where nobody can stand, to the nearest place where one can.
+  aside(x, z, y) { for (let r=.3;r<=ISLAND.fall.aside;r+=.3) for (let k=0;k<8;k++) { const u=Math.sin(k*Math.PI/4), w=Math.cos(k*Math.PI/4), X=x+u*r, Z=z+w*r; if (this.open(X,Z)>0&&!this.bars(x+u*r/2,z+w*r/2,y)&&Math.abs(ground(X,Z)-y)<.4&&this.holds(X,Z)) return [u,w]; } }
   // Whoever fell into the sea, or slid to where nobody can stand, is put back where they jumped, unhurt.
   fetchBack(p) {
     if (p.aloft&&(p.air<0||p.state==='held'||p.state==='shot')) { p.aloft=false; p.air=p.dive=-1; p.sink=0; } if (!(p.sunk>=0)) return; if (!p.aloft||p.state==='dead') { p.sunk=-1; return; }
-    p.vx=p.vz=0; p.sunk+=STEP; if (p.sunk<ISLAND.fall.waits) return; Object.assign(p,{ x:p.sx, z:p.sz, lx:p.sx, lz:p.sz, aloft:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, hard:false, sprint:false, slide:0, carry:0 }); this.set(p,'free',{ queued:-9, want:'', clip:'' }); this.say('back'); }
+    p.vx=p.vz=0; p.sunk+=STEP; if (p.sunk<ISLAND.fall.waits) return; Object.assign(p,{ x:p.sx, z:p.sz, lx:p.sx, lz:p.sz, aloft:false, off:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, hard:false, sprint:false, slide:0, carry:0 }); this.set(p,'free',{ queued:-9, want:'', clip:'' }); this.say('back'); }
   // In the air only what is higher than the feet stops a player: rock, trees, fences, shut gates. They slide along it.
   glides(f) {
     const dx=f.x-f.lx, dz=f.z-f.lz, d=Math.hypot(dx,dz), y=f.base+soar(f); if (d<1e-9) return; const a=Math.atan2(dx,dz), can=(x,z) => ground(x,z)<=y+ISLAND.fall.step&&!this.bars(x,z,y);
@@ -246,8 +263,9 @@ class Trail extends Sim {
     if (f.lx===undefined) return; const dx=f.x-f.lx, dz=f.z-f.lz, d=Math.hypot(dx,dz);
     if (f.lx>FAR&&!(f.aloft&&!f.top)) { const [cx,cz]=at(...ARENA.at), x=f.x-cx, z=f.z-cz, r=Math.hypot(x,z), most=12-Math.max(0,inside); if (r>most) { f.x=cx+x*most/r; f.z=cz+z*most/r; } }
     else if (f.aloft) this.glides(f);
-    else if (d>1e-9) { const a=Math.atan2(dx,dz), y=ground(f.lx,f.lz), can=(x,z,b) => this.open(x,z)>0&&!this.steep(x,z,b)&&Math.abs(ground(x,z)-y)<.4; // and nobody steps off a ledge
-      if (!can(f.x,f.z,a)) { let to; for (const e of [.5,-.5,1,-1,1.5,-1.5]) { const x=f.lx+Math.sin(a+e)*d*.9, z=f.lz+Math.cos(a+e)*d*.9; if (can(x,z,a+e)) { to=[x,z]; break; } } [f.x,f.z]=to||[f.lx,f.lz]; } }
+    else if (d>1e-9) { const a=Math.atan2(dx,dz), y=ground(f.lx,f.lz), can=(x,z,b) => Math.abs(ground(x,z)-y)<.4&&!this.steep(x,z,b)&&this.bears(x,z);
+      if (!can(f.x,f.z,a)&&this.dares(f,a)&&over(land,this.solid,f.x,f.z,a,y)) { if (f.state==='jump'&&f.t<JUMP.leave) { f.x=f.lx; f.z=f.lz; f.t=JUMP.leave-1e-6; } else this.tumbles(f,a,y,d); } // whoever has just pressed jump takes off right at the edge
+      else if (!can(f.x,f.z,a)) { let to; for (const e of [.5,-.5,1,-1,1.5,-1.5]) { const x=f.lx+Math.sin(a+e)*d*.9, z=f.lz+Math.cos(a+e)*d*.9; if (can(x,z,a+e)) { to=[x,z]; break; } } [f.x,f.z]=to||[f.lx,f.lz]; } }
     f.lx=f.x; f.lz=f.z; }
 
   // ---------- what the view and the screen ask ----------
@@ -400,7 +418,7 @@ class Trail extends Sim {
       if (p.shot>=0) return this.shoot(); const idle=over||p.state==='dead'; let i=input[k];
       if (!idle) { this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i); this.rise(input[k]);
-      if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.judge(p.mark).advance(p,m,i,idle); } });
+      if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.minds(p); p.onward=!idle&&!!(i.forward||i.side); this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
     this.crowd(); each(p => this.fetchBack(p));
     if (over) return;
