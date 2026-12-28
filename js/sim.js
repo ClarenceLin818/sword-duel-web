@@ -359,7 +359,7 @@ export class Sim {
   fly(i) {
     const f=this.s.f[i]; if (f.flyFor<0||f.restAt>=0) return;
     const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor).along; f.flyFor+=STEP; const now=flight(f.w,f.flyFor); if (this.meets(i,was,now)) return;
-    if (now.done||this.open(f.flyX+sn*now.along,f.flyZ+cs*now.along)<=0) { this.emit('miss',i,{ move:'throw', through:f.passed }); this.drops(f,now.along+(now.done?THROW.skid:0)); }
+    if (now.done||this.open(f.flyX+sn*now.along,f.flyZ+cs*now.along,f)<=0) { this.emit('miss',i,{ move:'throw', through:f.passed }); this.drops(f,now.along+(now.done?THROW.skid:0)); }
   }
   // Does fighter i's flying weapon strike the enemy on this stretch of its way? was: how far it had come; now: where it is.
   meets(i, was, now) {

@@ -176,7 +176,7 @@ class Trail extends Sim {
       path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
       lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) { [f.sx,f.sz]=isle.footing(f,f.x,f.z); Object.assign(f,{ aloft:true, off:false, base:stand(f) }); } },
       downs:f => me(f)&&f.aloft?isle.downs(f):up('downs',f), hangs:f => me(f)&&f.aloft&&isle.hangs(f),
-      keep:(f,inside) => isle.keep(f,inside), open:(x,z) => isle.open(x,z,isle.s.f[k+1]),
+      keep:(f,inside) => isle.keep(f,inside), open:(x,z,f) => f?isle.passes(x,z,f)?1:-1:isle.open(x,z,isle.s.f[k+1]), // f: whose weapon flies there. It goes by where its owner is, not by the mob they are up against, who may be on another floor
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
       aims:(f,foe,yaw) => (!me(f)||far(f,foe)<ISLAND.near)&&up('aims',f,foe,yaw),
@@ -203,7 +203,7 @@ class Trail extends Sim {
         if (i) { p.hitBy=k+1; m.struck|=1<<playerAt(isle.me); if (how==='parry') { p.prey=k+1; m.hitBy=isle.me; } if (how==='grab') m.hunts=isle.me; }
         else { p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP) p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0; if (isle.after(k+1)) { if (!m.giant&&m.state!=='attack') isle.turnTo(k,isle.me); } else isle.wake(k); if (m.state==='dead') isle.beaten(k); } return how; },
       meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&isle.shares(isle.p,isle.s.f[n+1])&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
-      drops:(f,along) => { while (along>.3&&isle.open(f.flyX+Math.sin(f.flyA)*along,f.flyZ+Math.cos(f.flyA)*along,f)<=0) along-=.2; up('drops',f,along); } });
+      drops:(f,along) => { while (along>.3&&!isle.passes(f.flyX+Math.sin(f.flyA)*along,f.flyZ+Math.cos(f.flyA)*along,f)) along-=.2; up('drops',f,along); } });
     if (!KINDS[MOBS[k].kind].bot) Object.assign(J,{
       begins:(f,foe,move) => { for (let n=0;n<4;n++) f['took'+n]=-1; up('begins',f,foe,move); },
       rests:(f,extra) => { up('rests',f,extra); isle.pick(k); } });
@@ -219,6 +219,8 @@ class Trail extends Sim {
   // ---------- the land ----------
   // f: for whom, in a level where that makes a difference.
   open(x, z, f) { return land.open(x,z)?1:-1; }
+  // Can a weapon that f has thrown fly over this place and lie there?
+  passes(x, z, f) { return this.open(x,z,f)>0; }
   get dry() { return false; } // there is no water round this level
   get arena() { return true; } // the boss's arena still holds whoever is in it
   shares(a, b) { return true; } // could these two get at each other? Not on different floors

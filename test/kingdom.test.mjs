@@ -104,3 +104,8 @@ test('kingdom: the shotgun counts in the fight for the throne, for whoever has i
 test('kingdom: what the camera sees while the throne is taken has nothing in front of it', () => {
   for (const again of [false,true]) for (let t=0;t<=THRONE.total;t+=.1) { const S=shotAt(t,again), [x,z]=place(S.at[0],S.at[1]), [u,w]=place(S.look[0]+.35,S.look[1]), y=17.5; assert.ok(open(x,z,true,false,{ bridge:-1, doors:20 }),`camera in something at ${t}`); assert.ok(clear([x,y+S.at[2],z],[u,y+S.look[2],w],[]),`hidden at ${t}`); }
   for (let t=0;t<=THRONE.finale;t+=.1) { const S=finaleAt(t), [x,z]=place(S.at[0],S.at[1]); assert.ok(clear([x,17.5+S.at[2],z],[place(.3)[0],17.5+1.6,0],[]),`the king's face hidden at ${t}`); } });
+test('kingdom: a thrown weapon flies by where its owner is, also when the nearest enemy left is on another floor or the owner is beside the ways', () => {
+  const HORSE=MOBS.findIndex(m => m.kind==='mounted')+1, toss=(g, yaw) => { run(g,40,() => pack({ loose:true, yaw, block:true })); run(g,200,i => pack({ loose:true, yaw, block:true, attack:i<4 })); const p=g.p; assert.ok(p.thrown&&p.restAt>=0); return Math.hypot(p.restX-p.flyX,p.restZ-p.flyZ); };
+  for (const yaw of [Math.PI/2,-Math.PI/2]) { const g=game(); beat(g,...all.filter(i => i<=HORSE&&!MOBS[i-1].up)); put(g,153,0); assert.ok(toss(g,yaw)>8,'after the Mounted Knight'); assert.ok(g.s.f[g.p.mark].up>0,'the nearest one left is in the tower'); }
+  const g=game(); beat(g,...all.filter(i => i!==HORSE)); put(g,CX-8,CZ,0,LAST); assert.ok(toss(g,Math.PI/2)>8,'on the roof');
+  const h=game(); beat(h,...all.slice(1)); put(h,30,-14); h.p.out=true; assert.ok(h.open(30,-14,h.p)<=0); assert.ok(toss(h,Math.PI/2)>3,'beside the way'); });

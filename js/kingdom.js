@@ -65,6 +65,7 @@ export class KingdomSim extends ROAD.Sim {
   // Whoever is on one floor of the tower can't get at somebody on another.
   shares(a, b) { return (a.up||0)===(b.up||0)||this.level(a,b); }
   // Beside the ways one can be anywhere but in something, and where the hill ends one falls.
+  passes(x, z, f) { return super.passes(x,z,f)||!!f.out&&!LAND.lost(x,z)&&this.bears(x,z,f); } // also over the land beside the ways, for somebody who is out there
   bears(x, z, f) { if (this.open(x,z,f)>0) return true; if (!f?.out) return false; const h=stand(f,x,z); return h<90&&!this.bars(x,z,h,f); }
   holds(x, z, top, f) {
     if (top) return true; if (x>FAR&&this.arena) return false; if (f?.up||away(x,z)<CAVE.r) return this.open(x,z,f)>0; if (!f?.out) return super.holds(x,z,top,f); if (LAND.lost(x,z)) return true; // there is no staying, see lands
