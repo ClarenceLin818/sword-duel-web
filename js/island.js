@@ -74,7 +74,7 @@ export const sidesOf=list => list.map(([n,top,x,y,z,pitch,yaw,roll,a,b,c]) => ({
 // Makes the rules for a level like Scout Island: { Sim, seat, playerAt, clear }. The orc level uses it too, see canyon.js.
 // land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: who the mobs are, the boss last. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first. chests: how the chests stand, as { at, face, size }, because they hide a player too.
-// A kind is { name, Sim, bot, wide, tall, wakes }. bot: how he fights, if he does it with buttons. wide: his body's radius, if it isn't a player's. tall: how many times a player's size he is. wakes: what else begins when he notices somebody.
+// A kind is { name, Sim, bot, wide, tall, wakes }. bot: how he fights, if he does it with buttons. wide: his body's radius, if it isn't a player's. tall: how many times a player's size he is. wakes: what else begins when he notices somebody. turns: how fast he can turn at most while he isn't fighting, in radians a second.
 export const trail=({ land, objects, kinds:KINDS, map, far:FAR, boss, chests, keeps={} }) => {
 const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight }=land, TOP=MOBS.length-1; // TOP: the boss
 // Which fighter player k is, and which player fighter i is, or -1 for a mob.
@@ -163,6 +163,7 @@ class Trail extends Sim {
   bind(J, k) {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
     Object.assign(J,{
+      path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
       keep:(f,inside) => isle.keep(f,inside), open:(x,z) => isle.open(x,z),
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
@@ -405,7 +406,7 @@ class Trail extends Sim {
     else if (m.mood==='alert') [to,v,faces]=this.inquire(m);
     else if (m.mood==='back') { to=m.home; v=away?ISLAND.parts.pace:ISLAND.home; if (away) faces=this.toward(m,this.s.f[m.eyesOn]); if (Math.hypot(to[0]-m.x,to[1]-m.z)<.2) { if (!away) m.mood='home'; m.health=m.most; m.posture=0; m.leg=1; m.rest=.4; to=null; } else if (!(to=this.goes(m,...m.home))) { m.bends=0; to=m.home; } }
     else if (M.patrol) { to=at(...M.patrol[m.leg>0?1:0]); v=ISLAND.walk; if (m.rest>0) { m.rest-=STEP; to=null; } else if (Math.hypot(to[0]-m.x,to[1]-m.z)<.15) { m.leg=-m.leg; m.rest=.7; to=null; } }
-    const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to&&!away?Math.atan2(to[0]-m.x,to[1]-m.z):faces!==null?faces:M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=(hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||!away&&Math.abs(off)>.6) v=0;
+    const want=hears?m.ear<E.wait?m.face:Math.atan2(m.hx-m.x,m.hz-m.z):to&&!away?Math.atan2(to[0]-m.x,to[1]-m.z):faces!==null?faces:M.patrol?m.face:m.eyes, off=wrap(want-m.face), step=Math.min(kindOf(this.s.f.indexOf(m)-1).turns||9,hears?E.turn:5)*STEP; if (hears&&m.ear>=E.wait&&Math.abs(off)<.1&&(m.gaze+=STEP)>=E.looks) { m.ear=-1; m.gaze=0; } m.face+=Math.max(-step,Math.min(step,off)); if (!to||!away&&Math.abs(off)>.6) v=0;
     const goes=away&&to?Math.atan2(to[0]-m.x,to[1]-m.z):m.face, dx=Math.sin(goes)*v-m.vx, dz=Math.cos(goes)*v-m.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,12*STEP/n):0; m.vx+=dx*k; m.vz+=dz*k; m.x+=m.vx*STEP; m.z+=m.vz*STEP; this.keep(m); }
   // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump goes past a friend.
   crowd() {

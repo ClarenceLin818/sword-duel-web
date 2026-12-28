@@ -4,7 +4,7 @@ import { RULES } from './sim.js';
 
 export const LEVELS={
   earns:{ scout:100, depraved:250, sergeant:500, scoutmaster:800, toast:2000,
-    orcclub:100, orcaxe:100, troll:250, bullhorn:500, chop:2500 }, // for everyone who beats him with the others, once
+    orcclub:100, orcaxe:100, troll:250, bullhorn:500, mounted:750, chop:2500 }, // for everyone who beats him with the others, once
   // What each new level costs, in turn. There are no more than these: at most two in each level of the game, whatever somebody collects (Clarence).
   // Beating about two thirds of what the enemies before the boss are worth pays for both. Those are worth 2700 on Scout Island and 3100 in Orc Canyon, where a hidden chest holds 500 more.
   costs:{ isle:[600,1200], canyon:[800,1700] },

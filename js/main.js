@@ -250,7 +250,7 @@ async function start() {
   const st=$('#stick'), knob=st.firstElementChild, drag=e => { const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n; input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
   st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); }; st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };
 
-  view.onGiantStep=i => { const s=G.sim.s, f=s.f[i], d=Math.hypot(f.x-s.f[G.me].x,f.z-s.f[G.me].z); if (G.island&&d>25) return; if (kitOf(f)?.spec.quiet) { if (d<16) sound.play('step',{ loud:.7*(1-d/16) }); return; } sound.play('step',{ pitch:.5, loud:2 }); view.bump(.25*Math.max(0,1-d/10)); };
+  view.onGiantStep=(i,loud=1) => { const s=G.sim.s, f=s.f[i], d=Math.hypot(f.x-s.f[G.me].x,f.z-s.f[G.me].z); if (G.island&&d>25) return; if (kitOf(f)?.spec.hooves) { if (d<22) sound.play('hoof',{ loud:.9*loud*(1-d/22) }); return; } if (kitOf(f)?.spec.quiet) { if (d<16) sound.play('step',{ loud:.7*(1-d/16) }); return; } sound.play('step',{ pitch:.5, loud:2 }); view.bump(.25*Math.max(0,1-d/10)); };
   view.onStep=i => { const s=G.sim.s; if (s.f[i].low) return; const d=G.island&&i!==G.me?Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z):0; if (d<16) sound.play('step',{ loud:i===G.me?1:.7*(1-d/16) }); }; view.aim=input; G.stand(); ui=new UI(G); G.apply(); if (room) ui.root('join'); $('#load').hidden=true; requestAnimationFrame(frame);
   if (['localhost','127.0.0.1'].includes(location.hostname)) window.duel={ G, ui, view, input }; // for tests
 }
