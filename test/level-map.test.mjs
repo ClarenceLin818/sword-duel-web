@@ -6,7 +6,7 @@ import { DEFAULT_KEYS } from '../js/input.js';
 import { loadWeapons } from '../js/sim.js'; loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const near=(a, b) => assert.ok(Math.abs(a-b)<1e-9,`${a} is not ${b}`), sims=LANDS.map(L => { const sim=new L.Sim({ seed:1, players:2 }); sim.begin([0,0]); return [L,sim]; });
 test('every place and everybody at the start is on the picture of the level', () => { for (const [L,sim] of sims) {
-  const P=PICTURES[L.id]; assert.ok(fs.existsSync(new URL(`../img/level-${L.id}.jpg`,import.meta.url))); assert.equal(places(L,sim.land).length,3+sim.land.FIRES.length);
+  const P=PICTURES[L.id]; assert.ok(fs.existsSync(new URL(`../img/level-${L.id}.jpg`,import.meta.url))); assert.equal(places(L,sim.land).length,3);
   for (const p of [...places(L,sim.land),...sim.s.f]) assert.ok(p.x>P.x&&p.x<P.x+P.w&&p.z>P.z&&p.z<P.z+P.h,L.id); } });
 test('what the player looks at is at the top of the minimap, and what is at their right hand is at the right', () => {
   const me={ x:5, z:7 }; for (const dir of [0,1,2.5,-2]) { const ahead=turned({ x:5+Math.sin(dir)*10, z:7+Math.cos(dir)*10 },me,dir); near(ahead.right,0); near(ahead.down,-10); assert.ok(!ahead.rim); }

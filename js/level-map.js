@@ -9,10 +9,10 @@ export const MINI={ sees:64, dots:3 }; // how many metres the minimap shows in e
 const INK='#2b2636', CREAM='#f4e8cf', FONT='Rubik,sans-serif';
 
 const upper=t => t[0].toUpperCase()+t.slice(1);
-// The places with a name: where one starts, the campfires, what takes one to the boss, and his arena.
+// The places with a name: where one starts, what takes one to the boss, and his arena. Clarence didn't want the campfires on either map.
 export function places(L, land) {
   const { at }=land, spot=(kind, name, p) => ({ kind, name, x:at(...p)[0], z:at(...p)[1] });
-  return [spot('start',upper(L.start),land.SPAWN.at),...land.FIRES.map(f => spot('fire',f.name,f.at)),spot('ride',upper(L.ride),land.CANNON.at),spot('boss',L.boss,land.BOSS.at)]; }
+  return [spot('start',upper(L.start),land.SPAWN.at),spot('ride',upper(L.ride),land.CANNON.at),spot('boss',L.boss,land.BOSS.at)]; }
 // Where someone is and which way he faces. In the air between the two islands that is not in his place in the rules.
 export function whereIs(land, f) { const t=f.shot-land.SHOT.load; if (!(f.shot>=0&&t>0)) return { x:f.x, z:f.z, face:f.face }; const [x,,z]=land.flight(t); return { x, z, face:Math.PI/2 }; }
 // Where a place is on the minimap, in metres to the right of its middle and down from it, when up is the direction the player looks in. rim: it is further away than the minimap shows, and is moved to the edge.
@@ -46,7 +46,6 @@ const arrow=(c, x, y, a, size, colour) => { c.save(); c.translate(x,y); c.rotate
 const dot=(c, x, y, r, colour, down) => { c.globalAlpha=down?.55:1; shape(c,'#fff',() => c.arc(x,y,r+2,0,7),4); c.beginPath(); c.arc(x,y,r,0,7); c.fillStyle=colour; c.fill(); if (down) { c.beginPath(); c.moveTo(x-r*.55,y-r*.55); c.lineTo(x+r*.55,y+r*.55); c.moveTo(x+r*.55,y-r*.55); c.lineTo(x-r*.55,y+r*.55); c.strokeStyle='#fff'; c.lineWidth=3; c.stroke(); } c.globalAlpha=1; };
 const SIGNS={
   start:(c, x, y, r) => shape(c,CREAM,() => poly(c,[[x-r*.7,y-r],[x+r,y-r*.45],[x-r*.3,y+r*.1],[x-r*.3,y+r],[x-r*.7,y+r]])),
-  fire:(c, x, y, r) => { shape(c,'#ff8a2b',() => { c.moveTo(x,y-r*1.15); c.quadraticCurveTo(x+r*1.25,y+r*.1,x+r*.65,y+r*.8); c.quadraticCurveTo(x,y+r*1.25,x-r*.65,y+r*.8); c.quadraticCurveTo(x-r*1.25,y+r*.1,x,y-r*1.15); }); c.beginPath(); c.arc(x,y+r*.45,r*.35,0,7); c.fillStyle='#ffe27a'; c.fill(); },
   ride:(c, x, y, r) => shape(c,'#ffc93c',() => poly(c,[...Array(10)].map((_,i) => { const a=i*Math.PI/5, q=i%2?r*.55:r*1.2; return [x+Math.sin(a)*q,y-Math.cos(a)*q]; }))),
   boss:(c, x, y, r) => { shape(c,'#d8412f',() => c.arc(x,y,r,0,7)); c.fillStyle='#fff'; for (const e of [-1,1]) { c.beginPath(); poly(c,[[x+e*r*.65,y-r*.35],[x+e*r*.12,y-r*.02],[x+e*r*.6,y+r*.12]]); c.fill(); } c.fillRect(x-r*.4,y+r*.4,r*.8,r*.18); } };
 // The gates of the shortcut in Orc Canyon, as long as they are shut.
