@@ -15,7 +15,7 @@ import { drills, drill } from './drills.js';
 import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
-export const MAPS=[['The Saltworks','map-saltworks.jpg',24],['The Meadow','map-meadow.jpg',24],['The Birdcage','map-birdcage.jpg',12],['The Roost','map-roost.jpg',12],['Ember Isle','map-emberisle.jpg',24],['Kingsbell Square','map-kingdom.jpg',24],['The Bonepit','map-orcpit.jpg',24]];
+export const MAPS=[['The Saltworks','map-saltworks.jpg',24],['The Meadow','map-meadow.jpg',24],['The Birdcage','map-birdcage.jpg',12],['The Roost','map-roost.jpg',12],['Ember Isle','map-emberisle.jpg',24],['Kingsbell Square','map-kingdom.jpg',24],['The Bonepit','map-orcpit.jpg',24],['The Shogun’s Camp','map-shogun.jpg',27]];
 const SIDES=['Red team','Teal team'];
 const LINES={ quillblade:'Fast and even. The best one to start with.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
 export const wname=id => id[0].toUpperCase()+id.slice(1);

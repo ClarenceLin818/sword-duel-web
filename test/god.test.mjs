@@ -7,11 +7,13 @@ loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',impor
 const ready=(B, god, d=2.6, opts) => { const g=new B.Sim({ seed:5, god, ...opts }); g.begin([0,0]); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [a,b]=g.s.f; b.x=b.z=b.face=0; b.wait=1e9; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const does=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&b.state==='attack';i++) g.tick(pack(press(b.t,g)),NEUTRAL); return g.events.filter(e => e.by===0); };
 
+// The Shogun's grab does take hold of the player (Clarence), see the next test. His throw only ever hits whom he already holds.
 test('God mode: no move of any boss costs health or posture, or moves or stops the player, blocked or not', () => {
-  for (const B of BOSSES) for (const k in B.kit.M) for (const block of [false,true]) { let hits=0;
+  for (const B of BOSSES) for (const k in B.kit.M) for (const block of [false,true]) { if (k==='seize') continue; let hits=0;
     for (const d of [2,2.6,3.6]) { const g=ready(B,true,d), a=g.s.f[0], blows=does(g,k,t => ({ block:block&&t>.05 })).filter(e => ['hit','block'].includes(e.kind)); hits+=blows.length;
       assert.equal(a.health,100,`${B.name} ${k}`); assert.equal(a.posture,0); assert.equal(a.state,'free'); assert.equal(a.slide,0); assert.ok(blows.every(e => e.kind==='block'||e.god)); }
-    if (!block&&!k.startsWith('behind')) assert.ok(hits,`${B.name} never reached the player with ${k}`); } });
+    if (!block&&!k.startsWith('behind')&&k!=='cast') assert.ok(hits,`${B.name} never reached the player with ${k}`); } });
+test('God mode: the Shogun can still grab and throw, but it costs nothing', () => { const B=BOSSES.find(b => b.kit.M.cast), g=ready(B,true), [a]=g.s.f; does(g,'seize'); assert.equal(g.events.filter(e => e.kind==='grab').length,1); const hits=g.events.filter(e => e.kind==='hit'&&e.move==='cast'); assert.equal(hits.length,3); assert.ok(hits.every(e => e.god&&e.damage===0)); assert.equal(a.health,100); assert.equal(a.posture,0); assert.equal(a.state,'free'); });
 test('God mode: a blow in the middle of an attack does not stop it', () => {
   for (const god of [false,true]) { const B=BOSSES[0], g=ready(B,god,2.2), [a,b]=g.s.f, at=B.kit.M.swat.hits[0].at; does(g,'swat',t => ({ attack:t>at-.15 })); const struck=g.events.findIndex(e => e.kind==='hit'&&e.by===0), landed=g.events.findIndex(e => e.kind==='hit'&&e.by===1); assert.ok(struck>=0); assert.equal(landed>=0&&b.health<b.most,god); } });
 test('God mode: attacks, critical strikes and throws do double damage, and cost his posture what they always do', () => {

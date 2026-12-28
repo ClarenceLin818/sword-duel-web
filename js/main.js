@@ -28,10 +28,10 @@ const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<sm
 const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 async function start() {
-  const [salt,meadow,cage,ring,isle,kingdom,pit,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
+  const [salt,meadow,cage,ring,isle,kingdom,pit,camp,fighters,weapons,stats,faces]=await Promise.all([...['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit','shogun','fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
   loadWeapons(stats);
   let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=MAPS[S.map]?+S.map:0; } catch {}
-  let view; try { view=new View($('#c'),{ maps:[salt,meadow,cage,ring,isle,kingdom,pit], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
+  let view; try { view=new View($('#c'),{ maps:[salt,meadow,cage,ring,isle,kingdom,pit,camp], fighters, weapons },faces); } catch (e) { console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   const tuned=() => G.mob.bot?G.mob.bot(botSettings(S)):{}; // the AI's settings, for the opponent of the practice fight
   let bot, prev=null, acc=0, ui, room=codeIn(location.hash);
@@ -189,6 +189,8 @@ async function start() {
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
     if (e.kind==='swing'&&his) { for (const h of his.calls?[]:his.hits.slice(1)) later('swing',h.at/pace(at)-.1,{ pitch:.62 }); if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 }); for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    if (e.kind==='tremor') { view.rumble(e.burst?2.6:3.2,1.4); }
+    if (e.kind==='lance') view.bump(.7); if (e.kind==='wave') view.bump(.25);
     if (e.kind==='mark') { const F=s.f[gi], loud=Math.min(1,Math.sqrt(F.every/.5)); sound.play(kit.cries?.mark||'skymark',{ exact:true, loud:.8*loud }); later(kit.cries?.falls||'skystrike',kit.M[e.move].falls-.20,{ pitch:.94+.03*(e.spear%3), loud }); } if (e.kind==='strike') { const F=s.f[gi], me=s.f[G.me]; let d=99; for (let k=0;k<F.marks.length;k+=3) if (F.marks[k]===e.spear) d=Math.min(d,Math.hypot(me.x-F.marks[k+1],me.z-F.marks[k+2])); view.bump(1.3*Math.max(.15,1-d/8),.6); }
     if (e.kind==='heal') view.bump(1.4*Math.max(.25,1-apart/14),1);
     // The orc's thrown axe is louder the nearer it is.

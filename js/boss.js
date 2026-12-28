@@ -40,8 +40,8 @@ export const STRINGS=[
 
 // spec: his numbers. M, clips, pose, sticks: his moves and where his weapon is. thick: the radius of its head. arms: its name.
 // strings: what he can do. spin, leap: the strings that wait on spinAt and leapAt, and spin is his answer to someone behind him.
-// Optional. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player. patient: a hit's near and front only count at its end.
-// steady: moves that never run faster. numbers: what else his state holds, checked online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage.
+// Optional. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player. patient: a hit's near and front only count at its end.
+// steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: what else his state holds, checked online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; for (const m of k.unparryable) if (!UNPARRYABLE.includes(m)) UNPARRYABLE.push(m);
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,{ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]] }]; })) }; return k; };
 export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', leap:'leap', unparryable:BOSS_UNPARRYABLE });
@@ -109,7 +109,7 @@ export class BossSim extends Sim {
     const s=this.s, f=s.f[0], foe=s.f[1], m=this.blow(f,move), far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
     const damage=m.damage*(this.god?2:1), cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
     foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
-    if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(foe.brim,before+cost*RULES.hitCost); }
+    if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(this.unbroken(foe)?Math.max(before,foe.brim-1):foe.brim,before+cost*RULES.hitCost); }
     if (this.opts.pair) f.dealt+=damage; const broke=foe.posture>=foe.brim&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, shaft:false, was, steady:false, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
     if (foe.state==='free') foe.wait-=this.spec.nag;
@@ -120,6 +120,8 @@ export class BossSim extends Sim {
     else if (broke) this.breaks(1);
     return 'hit'; }
   spoilt() { return false; } // whether this hit breaks what he is doing
+  unbroken() { return false; } // whether his posture can't break now: the bar stops just short of full
+  paces(f, d) { return d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0; } // how fast he walks up to someone d metres away, or back
   during() {} // more to do at every step of an attack
   special() { return false; } // whether he starts something of his own instead of a string
   breaks(i) { super.breaks(i); if (i) { const f=this.s.f[1]; f.slide=0; f.vx=f.vz=0; f.moves=''; } }
@@ -222,7 +224,7 @@ export class BossSim extends Sim {
       if (only?.cold) f.hot=false; // an attack of the first phase takes him back to it, one of the second starts that at once
       if (!f.hot&&(only?.hot||!only?.cold&&f.health<=f.most*this.spec.hot)) { f.hot=true; f.vx=f.vz=0; this.set(f,'ignite'); this.emit('ignite',1); }
       else if (f.wait<=0&&foe.state!=='dead') { if (only) this.repeats(f,foe,only); else if (!this.special(f,foe)) this.decide(f,foe); }
-      if (f.state==='free') speed=d>this.spec.keep[0]?this.spec.walk*(f.hot?1.25:1):d<this.spec.keep[1]&&f.wait>.3?-1:0;
+      if (f.state==='free') speed=this.paces(f,d);
       if (f.state==='free'&&only) speed=back?0:d>only.far-.3?Math.max(speed,this.spec.walk):speed; } // near enough for that attack
     const vx=Math.sin(f.face)*speed, vz=Math.cos(f.face)*speed, dx=vx-f.vx, dz=vz-f.vz, n=Math.hypot(dx,dz), k=n?Math.min(1,this.spec.accel*STEP/n):0; f.vx+=dx*k; f.vz+=dz*k; if (f.state==='free') { f.x+=f.vx*STEP; f.z+=f.vz*STEP; }
     if (f.state!=='stagger'&&f.posture>0&&s.now-f.calmAt>RULES.recoverDelay) f.posture=Math.max(0,f.posture-(f.health<f.most*RULES.hurtBelow/100?RULES.recoverHurt:RULES.recover)*STEP);

@@ -19,10 +19,10 @@ export const RULES = {
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
-export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit'];
+export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit','shogun'];
 // The room a fighter has on each map, and how far from the middle they start. crowd: people watch, though the arena is big. walls: that many straight walls round the
 // middle, at distance arena. Without it the edge is a circle. Everything is already less the fighter's own radius.
-export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:12, spawn:5, crowd:true }];
+export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:12, spawn:5, crowd:true },{ arena:13.5, spawn:5 }];
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
@@ -389,15 +389,15 @@ export class Sim {
     if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit))/tempo(f); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
   resolve(i, move) {
-    const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near, pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window, guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=UNPARRYABLE.includes(move); if (!far) f.landed=true;
+    const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near, pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window, guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=UNPARRYABLE.includes(move), apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried; if (!far) f.landed=true; // apart: whoever did it is out of reach of the one who parries
     const damage=shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
-    if (guards && !red) {
-      foe.calmAt=foe.quietAt=s.now; if (!far) { f.stopped=true; f.vx=f.vz=0; }
+    if (guards && !red && (parry||!m.unblockable)) { // unblockable: only a parry helps
+      foe.calmAt=foe.quietAt=s.now; if (!apart) { f.stopped=true; f.vx=f.vz=0; }
       if (parry) {
-        foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=ARMS[f.w].parried; s.freeze=Math.max(s.freeze,RULES.parryPause);
+        foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=toll; s.freeze=Math.max(s.freeze,RULES.parryPause);
         foe.clip=m.parry; foe.clipT=0; foe.lockUntil=foe.guardLock=-9; const broke=f.posture>=this.full(f);
-        this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:ARMS[f.w].parried }); if (!far) f.slide=broke?.2:.25; // a thrower is too far away to be thrown back or caught
-        if (broke) this.breaks(i); else if (!far) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
+        this.emit('parry',1-i,{ move, broke, dist, pressed, window, posture:toll }); if (!apart) f.slide=broke?.2:.25; // a thrower is too far away to be thrown back or caught
+        if (broke) this.breaks(i); else if (!apart) { const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
       else { foe.posture+=posture; foe.clip='jolt'; s.freeze=Math.max(s.freeze,this.weight(f,m,true)); foe.clipT=0; foe.slide=.15; const broke=foe.posture>=this.full(foe);
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }

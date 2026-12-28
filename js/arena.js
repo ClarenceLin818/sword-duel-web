@@ -51,10 +51,10 @@ export function buildArena(J, ramp, over={}) {
           if (mat.texture?.world) Math.abs(w[2])>.9?uv.push((q[0]+50)/tile,(q[1]+50)/tile):uv.push((Math.abs(w[0])>.5?q[1]+50:q[0]+50)/tile,q[2]/tile); else uv.push(f.uv[k][0]/tile,f.uv[k][1]/tile); } } }
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     if (moves) g.setAttribute(MOVES[moves][0],new T.Float32BufferAttribute(mv,MOVES[moves][1]));
-    const m=new T.Mesh(g,toon(mat.hex,mat.texture?pattern(mat.texture):null,mat.unlit,moves)); m.castShadow=ps[0].castShadow; m.receiveShadow=true; m.matrixAutoUpdate=false; const w=ps[0].motion?.kind; Object.assign(m.userData,{ thin:Uint8Array.from(thin), air:!!w&&w!=='sway', hops:ps[0].crowd?LENS.crowd:0 }); group.add(m); }
+    const m=new T.Mesh(g,toon(mat.hex,mat.texture?pattern(mat.texture):null,mat.unlit,moves)); m.castShadow=ps[0].castShadow; m.receiveShadow=true; m.matrixAutoUpdate=false; const w=ps[0].motion?.kind; Object.assign(m.userData,{ thin:Uint8Array.from(thin), air:!!w&&w!=='sway'&&w!=='cloth', hops:ps[0].crowd?LENS.crowd:0 }); group.add(m); }
   const K=J.sky, sky=new T.Mesh(new T.SphereGeometry(K.radius*S,32,24),new T.ShaderMaterial({ side:T.BackSide, depthWrite:false,
     uniforms:{ a:{value:new T.Color(K.horizonColor)}, b:{value:new T.Color(K.zenithColor)}, m:{value:new T.Color(K.midColor)}, e:{value:new T.Vector4(K.horizonElevation,K.midElevation,K.zenithElevation,K.steps)} },
     vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec3 p;uniform vec3 a,b,m;uniform vec4 e;void main(){float d=degrees(asin(normalize(p).y));float t=d<e.y?.5*clamp((d-e.x)/(e.y-e.x),0.,1.):.5+.5*clamp((d-e.y)/(e.z-e.y),0.,1.);t=floor(t*(e.w-1.)+.5)/(e.w-1.);gl_FragColor=vec4(t<.5?mix(a,m,t*2.):mix(m,b,t*2.-1.),1.);\n#include <colorspace_fragment>\n}' }));
-  sky.renderOrder=-1; group.add(sky); return group;
+  sky.renderOrder=-1; group.add(sky); group.userData.mood={ sky:sky.material.uniforms, fog:fog.fCol }; return group;
 }

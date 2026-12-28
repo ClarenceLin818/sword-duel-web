@@ -24,7 +24,9 @@ test('win, another try, a fight wound back online, and leaving',() => {
   go(w({ hot:true, over:'won' })); go(w({ hot:true, over:'won' })); go(w({ count:true })); assert.deepEqual(p.log,['start toast','rage','won','start toast again']);
   go(w({ hot:true })); go(w({ count:true })); assert.equal(p.log.at(-1),'start toast again'); go(null); go(null); assert.equal(p.log.at(-1),'stop'); });
 
-test('every boss has a piece of his own, whose change takes as long as his rage',() => { const all=BOSSES.map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,BOSSES.length); });
+const SILENT='The Shogun'; // he has no music yet
+test('every boss but the Shogun has a piece of his own, whose change takes as long as his rage',() => { const b=new (BOSSES.find(b => b.name===SILENT).Sim)({}); b.begin([0,0],4); assert.equal(scene(b),null);
+  const all=BOSSES.filter(b => b.name!==SILENT).map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,BOSSES.length-1); });
 
 test('on Scout Island it plays once Big Toast has noticed someone on his island, and stops with him',() => {
   const g=new IslandSim({ seed:4 }), p=heard(), go=follower(p); g.begin([0]); go(scene(g,true)); assert.deepEqual(p.log,[]);
@@ -32,5 +34,5 @@ test('on Scout Island it plays once Big Toast has noticed someone on his island,
 
 test('only Big Chop\'s music is louder and only his crowd quieter, in his boss fight and at the end of Orc Canyon',() => {
   for (const p in PIECES) { const { loud=1, crowd=1 }=PIECES[p]; if (p==='chop') assert.ok(loud>1&&crowd<1); else assert.deepEqual([loud,crowd],[1,1]); }
-  const b=new (BOSSES.at(-1).Sim)({}); b.begin([0,0],4); assert.equal(scene(b).piece,'chop');
+  const b=new (BOSSES.find(b => b.name==='Big Chop').Sim)({}); b.begin([0,0],4); assert.equal(scene(b).piece,'chop');
   const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(scene(g,true),null); g.p.top=true; assert.equal(scene(g,true).piece,'chop'); const k=new KingdomSim({ seed:4 }); k.begin([0]); k.p.top=true; assert.equal(scene(k,true).piece,'brightmane'); });
