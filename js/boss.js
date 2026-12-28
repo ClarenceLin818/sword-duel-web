@@ -9,7 +9,7 @@ export const BOSS = {
   // Against more than one: size is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
   // near and hurt make the closer one and the one who hurt him most since the last pick likelier, again what is left after two strings at the same one. Never a fourth.
   pair:{ size:[[400,200],[800,300],[1350,400],[1850,500]], apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
-  parried:28,                 // posture he loses when an attack of his is parried
+  parried:42,                 // posture he loses when an attack of his is parried: five parries break him when alone, asked for by Clarence (28 before)
   radius:1.10,                // his body on the floor
   kneel:3.0, critical:2.4,    // how long a posture break lasts, and until when a critical strike can start
   struck:1.5, ignite:BOSS_CLIPS.ignite.total, // how long a critical strike and his rage at half health take
