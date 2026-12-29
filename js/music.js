@@ -7,6 +7,7 @@ export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how lo
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },
   brightmane:{ loops:[20*240/96,24*240/108], lead:8*60/96, rage:2.4, again:[0,4*240/96] },
   chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104], loud:1.6, crowd:.45 },
+  shogun:{ loops:[20*240/96,32*240/144], lead:8*60/96, rage:3.9, again:[0,10] },
   witch:{ loops:[32*180/112,270*60/304], lead:9*60/112, rage:2.4, again:[0,24*60/112] },
 };
 const PARTS=['intro','p1','rise','p2','win','lose'], PAD=.5; // each loop file has half a second of its other end on both sides

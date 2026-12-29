@@ -23,12 +23,12 @@ const STRINGS=[
   { id:'gale', moves:['gale'], near:1.5, far:9.5, w:3, hot:3, wait:'spinAt' }, { id:'iai', moves:['iai1'], near:0, far:6.2, w:3.5, hot:2.5, wait:'leapAt' }, { id:'seize', moves:['seize'], near:0, far:9.5, w:6, hot:10, wait:'grabAt' } ];
 const VARIANTS={ still:['still','still2','still3'], scissor:['scissor','scissor2'] };
 const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him during these
-// The red draw, asked for by Clarence 29 Dec 2026: only the click when the blade is fully in the scabbard, and the shing of the cut that begins as he lets go. No warning tone and no common swing.
-const DRAWN=[['iaiclick',.59],['iaicut',M.iai1.hits[0].at-.07]];
+// The red draw, asked for by Clarence 29 Dec 2026: the blade slides into the scabbard and clicks home at .59 s, always, and the cut is heard as he lets go. No warning tone and no common swing.
+const DRAWN=[['iaisheathe',.05],['iaicut',M.iai1.hits[0].at-.08]];
 
-export const DAISHO=enlist({ id:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
+export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
   own:{ from:1, waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite), states:['held'],
-  mute:['iai1'], solo:{ cast:[THROW.stomp-.15,THROW.stomp+.1] }, sounds:{ iai1:DRAWN, seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['slam',THROW.stomp-.02],['bones',THROW.stomp]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
+  mute:['iai1'], solo:{ cast:[THROW.stomp-.15,THROW.stomp+.1] }, sounds:{ iai1:DRAWN, seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['bones',THROW.stomp-.01]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
 
 // How red the sky is, from 0 to 1: from the moment the sword goes in until he is beaten.
 export const bloody=(f, t=f.t) => { const up=x => { x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); }; return !f.hot?0:f.state==='ignite'?up((t-OATH.stab)/1.4):f.state==='dead'?1-up((t-.4)/2.6):1; };

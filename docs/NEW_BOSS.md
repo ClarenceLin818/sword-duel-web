@@ -29,7 +29,7 @@ From `BossSim`, `enlist` and `boss(...)`: the shockwave at the change of phase, 
 - [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
 - [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).
-- [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, named in the kit's `music`, after Clarence has heard and approved it. Until then he is a silent one in `test/music.test.mjs`.
+- [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, named in the kit's `music`, after Clarence has heard and approved it.
 - [ ] One tip per special attack in his line in `BOSSES`.
 
 Then: `npm run roster`, `npm run test:quick`, `node tools/balance.mjs 30 "<name>"`, a preview for Clarence, and a branch for the releaser.
