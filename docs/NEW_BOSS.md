@@ -26,6 +26,7 @@ From `BossSim`, `enlist` and `boss(...)`: the shockwave at the change of phase, 
 
 - [ ] Clips for walking, reeling, the critical strike (`struck`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
 - [ ] Every attack that can't be blocked or parried is in the kit's `unparryable`: that makes it flash red.
+- [ ] A grab stays red for as long as it can still catch somebody (Clarence, 29 Dec 2026). Automatic for the move in `kit.grabs.by` and for any move with `catches:true`; the Shogun's red hands go by `reds` instead.
 - [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
 - [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).

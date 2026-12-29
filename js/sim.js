@@ -49,13 +49,14 @@ const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parry
 // A jump attack that hit nobody stays down longer: its clip stands still in the landing pose, f.still counts for how long.
 export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.landed && f.t>=IMPACT.jumpAttack.missed.at-1e-6 && f.still<RULES.missHold-1e-6;
 // The weapon's red flash before an attack that can't be blocked or parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
+// A grab (catches, in its entry in ARMS) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
 export const warns = f => f.state==='attack' && UNPARRYABLE.includes(f.move);
 // How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
-export function warning(f, t) {
+export function warning(f, t, quick=1) {
   if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.move==='jumpAttack'?t-f.begun:(t-ARMS[f.w].M[f.move].hit)/tempo(f)+before;
-  return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); }
+  const m=ARMS[f.w].M[f.move], fade=time-hold, over=m?.catches?before+(m.end-m.hit)/quick+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
 // Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
 // keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.
 export const AIR={ hop:3.5, steer:4, keeps:8, most:22, hard:3, heavy:2 };
