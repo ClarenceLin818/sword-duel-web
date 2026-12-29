@@ -27,7 +27,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] Map on M and the minimap.
 - [ ] Works alone and for up to four online; mobs weigh whom to go for.
 - [ ] God mode and Respawn in the menu when alone.
-- [ ] Two level-ups' worth of costs in `js/levels.js` (the Souls per enemy are in `js/numbers.js`).
+- [ ] The price of a level-up in `js/levels.js` (the Souls per enemy are in `js/numbers.js`).
 - [ ] The boss starts when players land in his arena.
 
 Then: `npm run test:quick`, a play-through, a preview for Clarence, and a branch for the releaser.
