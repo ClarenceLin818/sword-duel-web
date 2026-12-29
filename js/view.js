@@ -6,7 +6,7 @@ import { thrown, THROW as CAST } from './shogun-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
 import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, soar, stands, warns, warning } from './sim.js';
 import { kitOf } from './boss.js';
-import { solve, FINGER } from './pose.js';
+import { solve, stowed, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
 import { buildCanyon } from './canyon-world.js';
@@ -232,8 +232,8 @@ export class View {
       else if (f.state==='roar') q=roarPose(t); // before the fight for it
       else if (f.state==='descend') q=downPose(t,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix); // the first player comes to it
       else if (f.state==='loot') q=lootPose(t,u => W.walkPose(u,0,1.3,1),mix); // and after it
-      else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix);
-      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i));
+      else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix,sim.felled.length);
+      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i),sim.felled.indexOf(i));
       else if (f.state==='kneel') q=kneelPose(t);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
@@ -294,7 +294,7 @@ export class View {
     for (let i=0;i<MOST;i++) if (s.f[i]?.giant) this.F[i].root.visible=false; else if (!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone&&seen(i)))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone||!seen(i)) return; const extra=late(i); if (f.giant) return this.big(sim,f,i,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const flung=f.state==='held'&&this.holder(s,f).w==='daisho'?(g => thrown(g.t+extra,g.from))(this.holder(s,f)):null; if (flung) v.lift=0; else if (f.state==='held') { const g=this.holder(s,f); v.lift=g.w==='hatamoto'?tossed(g.t+extra,g.caught).lift:(kitOf(g)?.grip?.carried?kitOf(g).grip.carried(g.t+extra,g.from):liftOf(g,g.t+extra))[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(isle&&v.floats!=null?v.floats:f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (flung||v.flung) this.tips(v,flung,at[i].y); if (isle&&!flung&&sim.playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point; if (f.sip!==undefined&&!f.giant&&(!isle||sim.playerAt(i)>=0)) this.pot(v,B,f.sip+extra); else if (v.flask) v.flask.visible=false; if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(f.state==='haul'&&sim.felled.length>1?stowed(B,f.w):B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point; if (f.sip!==undefined&&!f.giant&&(!isle||sim.playerAt(i)>=0)) this.pot(v,B,f.sip+extra); else if (v.flask) v.flask.visible=false; if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */ if (v.hit.ill) v.hit.ill.value+=((f.ill>0&&f.state!=='dead'?.50+.10*Math.sin(this.time*5):0)-v.hit.ill.value)*(1-Math.exp(-dt/.15)); v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.parts.flag0) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -337,9 +337,9 @@ export class View {
     if (what==='loot') king.crowned(u+late,near,2,has(s.reign),sim.dais,this.F[s.heir]); else if (what==='sits'&&s.prize===1) king.crowned(t,near,1,'seat',sim.dais,this.F[s.heir]); else if (s.act) king.crowned(-1,near,0,has(what&&s.prize>1?s.heir:s.reign),sim.dais); else king.crowned(t,near,0,null,sim.dais,who('crown')); }
   // The camera while somebody takes his throne, for everyone.
   scenes(sim, dt) {
-    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look) },y,dt), [what,u,k]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
-    if (i>=0&&t>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); } if (i>=0) return film(downAt(t+ROAR.down),sim.dais);
-    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1,sim.upturned(s.reign)),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u,k),this.F[sim.felled[k]].stand);
+    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look) },y,dt), [what,u]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
+    if (i>=0&&i===s.reign) return film(downAt(t+ROAR.down),sim.dais); if (i>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); }
+    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1,sim.upturned(s.reign)),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u),this.F[sim.felled[0]].stand);
     film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
   // at, look: [x, z, up], up over y.
   films({ at:[x,z,up], look:[u,w,to] }, y, dt) {

@@ -7,7 +7,7 @@ import { ISLAND, trail } from './island.js';
 import { PALADIN } from './paladin.js';
 import { OBJECTS } from './kingdom-objects.js';
 import * as LAND from './kingdom-map.js';
-import { THRONE, ROAR, REAP, LIMP, SLOTS, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
+import { THRONE, ROAR, REAP, LIMP, LANES, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
 import { ThroneFight, ThronePair } from './throne-fight.js';
 const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
 
@@ -144,13 +144,13 @@ export class KingdomSim extends ROAD.Sim {
       if (crew.some(i => i!==s.reign&&!F[i].vow)) return; if (takers.length) this.roars(); else if (crew.every(i => F[i].state!=='free')) this.acts(on.last); return; }
     if (s.act===on.roar) {
       const [i,t]=this.roaring; if (i<0) return this.closes(); if (takers.length===1&&F[i].state==='reign') return this.acts(on.last); // all the challengers have left
-      if (t<0) this.descends(t+ROAR.down); else if (F[i].state!=='roar') { this.circle(takers,[i]); this.set(F[i],'roar'); } for (const j of takers) if (F[j].state==='roar') F[j].t=j===i?Math.max(0,t):0; if (Math.abs(t-ROAR.bursts)<STEP/2) this.as(i,() => this.say('roar'));
+      if (t<0) this.descends(t+ROAR.down); else if (F[i].state!=='roar') this.set(F[i],'roar'); /* the first player roars where the steps end, because the camera doesn't stop in between */ for (const j of takers) if (F[j].state==='roar') F[j].t=j===i?Math.max(0,t):0; if (Math.abs(t-ROAR.bursts)<STEP/2) this.as(i,() => this.say('roar'));
       if (t>=ROAR.each) this.duels(takers); return; }
     if (s.act===on.fight) {
       (this.fight??=new ThroneFight(this)).run(input,takers.map(playerAt),s.span<T.ready); const up=takers.filter(i => F[i].state!=='dead'); if (s.span<T.ready||up.length>1) return; s.fell=Math.max(0,s.fell)+STEP; if (s.fell<T.fallen) return;
       if (up.length) this.usurps(up[0]); else if (takers.length) this.duels(takers); else this.closes(); return; } // if the last ones fall together they fight again
     if (s.act===on.takes) {
-      const p=F[s.heir], [what,t,k]=this.reaping; if (p.gone) return this.closes(); if (what!=='sits') return this.reaps(p,what,t,k);
+      const p=F[s.heir], [what,t]=this.reaping; if (p.gone) return this.closes(); if (what!=='sits') return this.reaps(p,what,t);
       if (p.state!=='crown') this.homes(); s.crown+=STEP; this.as(s.heir,() => this.crowned());
       if (s.crown>=THRONE.total) { s.crown=THRONE.total; s.reign=s.heir; this.set(p,'reign'); this.acts(on.last); } return; }
     for (const i of kneeling) if (F[i].state==='free') { [F[i].x,F[i].z]=place(...KNEEL[F[i].row]); this.kneelsDown(F[i]); } if (s.span>=THRONE.finale) this.closes(); }
@@ -176,11 +176,11 @@ export class KingdomSim extends ROAD.Sim {
     const far=z>0?1:-1; let n=0; for (const j of fallen) { const q=s.f[j], [a,b]=front(q.x,q.z); if (q===old||a>f+2.4||a<f-6||(b-z)*far>1.6) continue; [q.x,q.z]=place(f+2.9+1.3*n++,z+far*.6); q.lx=q.x; q.lz=q.z; } }
   // One of the beaten on the floor, with the head towards the throne. t: seconds since they are dragged, or -1.
   lays(p, f, z, t) { if (p.state!=='dragged') this.set(p,'dragged'); p.t=t; [p.x,p.z]=place(f,z); p.lx=p.x; p.lz=p.z; p.vx=p.vz=0; p.face=this.upturned(this.s.f.indexOf(p))?-Math.PI/2:Math.PI/2; }
-  // One step of what the winner does before they sit down. k: which of the beaten they drag.
-  reaps(p, what, t, k) {
+  // One step of what the winner does before they sit down.
+  reaps(p, what, t) {
     const s=this.s, at=(f, z, face) => { [p.x,p.z]=place(f,z); p.lx=p.x; p.lz=p.z; p.face=face; }; if (p.state!==what||t<STEP/2) { this.set(p,what); this.as(s.heir,() => this.say(what)); } p.t=t;
     if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return at(looter(t,f,this.upturned(s.reign)),z,-Math.PI/2); }
-    const L=this.felled, f=hauled(t); if (k&&t<STEP/2) s.f[L[k-1]].t=REAP.haul; this.lays(s.f[L[k]],f,SLOTS[k],t); at(f-REAP.pull-LIMP[+this.upturned(L[k])].neck,SLOTS[k]+REAP.aside,Math.PI/2); }
+    const L=this.felled, x=hauled(t)-REAP.pull-LIMP[0].neck; L.forEach((i,k) => this.lays(s.f[i],x+REAP.pull+LIMP[+this.upturned(i)].neck,REAP.side+LANES[L.length-1][k],t)); at(x,REAP.side,Math.PI/2); } // everybody's neck is in the winner's hands
   // And then to the throne.
   homes() { const s=this.s, i=s.heir, how=this.how, T=THRONE; this.stage(i,how>1?T.walk:T.from,0,Math.PI/2); const p=s.f[i]; Object.assign(p,{ hx:p.x, hz:p.z, hy:p.face }); this.set(p,'crown'); s.crown=how>1?T.back:0; this.as(i,() => this.say('crown',{ w:p.w, again:how })); }
   // ---------- what the screen and the camera ask during the fight ----------

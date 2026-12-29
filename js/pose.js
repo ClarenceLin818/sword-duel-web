@@ -17,6 +17,9 @@ const basis = (x,y) => { x=x.clone().normalize(); y=flatTo(y,x); return new M().
 const rot = (a0,b0,a1,b1) => basis(a1,b1).multiply(basis(a0,b0).transpose());
 // A second weapon in the left hand lies in it as the first lies in the right.
 const LEFT = basis(dirTo(J.hand_l,J.end_l),FW).setPosition(J.hand_l.clone().add(new V(S,0,-C).multiplyScalar(8)));
+// A weapon on somebody's back, while both hands are busy: a sword with the hilt over the right shoulder, anything longer with its head up.
+const BACK = (across,up,at) => basis(across,up).setPosition(at), STOWED = { sword:BACK(P(.87,0,.5),P(.5,0,-.87),P(-16,-20,124)), long:BACK(P(.94,0,.34),P(-.34,0,.94),P(9,-20,84)) };
+export const stowed = (B,w) => B.spine_05.clone().multiply(w==='sword'?STOWED.sword:STOWED.long);
 const rigid = (R,src,dst) => R.clone().setPosition(dst.clone().sub(src.clone().applyMatrix4(R)));
 const Rz = a => new M().makeRotationZ(a*D2), Rx = a => new M().makeRotationX(a*D2), zx = (z,x) => Rz(z).multiply(Rx(x));
 const at = (m,v) => v.clone().applyMatrix4(m);
