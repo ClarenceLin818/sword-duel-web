@@ -167,8 +167,10 @@ async function start() {
     if (e.kind==='thump') { sound.play('slam',{ pitch:.6, loud:1.2 }); sound.play('woodblock',{ pitch:.4 }); view.bump(1.2); }
     if (e.kind==='shuts') { soon(.1,'crack',{ pitch:.45, loud:.7 }); soon(1.45,'slam',{ pitch:.5, loud:1.1 }); soon(1.5,'woodblock',{ pitch:.35, loud:1 }); }
     if (e.kind==='doors') { for (const [t,name,pitch,loud] of G.land.walks?GATE:DOORS) soon(t,name,{ pitch, loud }); view.rumble(.5,G.land.walks?6:9); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
-    if (e.kind==='crown') { input.locked=false; input.yaw=Math.PI/2; for (const [t,name,pitch,loud] of e.again?CROWN2:CROWN) soon(t,name,{ pitch, loud }); }
+    if (e.kind==='crown') { input.locked=false; input.yaw=Math.PI/2; for (const [t,name,pitch,loud] of [CROWN,CROWN2,CROWN3][e.again||0]) soon(t,name,{ pitch, loud }); }
     if (e.kind==='act') { view.snap=true; input.clear(); if (e.act===1) { input.yaw=G.me===e.by?-Math.PI/2:Math.PI/2; input.pitch=-.1; } if (e.act===2) { for (const t of [0,1,2]) soon(t,'count',{ exact:true, loud:1 }); soon(3,'go',{ exact:true, loud:1 }); } }
+    if (e.kind==='roar') { sound.play('roar',{ exact:true, pitch:[1.05,.9,1.18,.98][G.sim.playerAt?.(e.by)]||1 }); view.bump(1.3); }
+    if (['descend','loot','haul','drops'].includes(e.kind)) for (const [t,name,pitch,loud] of REAPS[e.kind]) soon(t,name,{ pitch, loud });
     if (e.kind==='vow') sound.play(e.vow===1?'raise':'step',{ loud:.8 });
     if (e.kind==='freed') { view.bump(1.2); setTimeout(() => { if (!sound.endingPlays()) sound.play('matchwon',{ exact:true }); },700); }
     if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
@@ -253,9 +255,11 @@ async function start() {
   const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]],
     GATE=[[.1,'woodblock',.5,.9],[.6,'crack',.48,.7],[1.1,'crack',.52,.8],...[...Array(4)].flatMap((_,i) => [[1.6+i*1.1,'crack',.45+.03*(i%2),.8],[1.8+i*1.1,'slam',.48,.35]]),[6.1,'woodblock',.38,1.1],[8.9,'slam',.52,1]]; // the same for the great gate of the Shogun
   // And while they take the throne, by throne.js: steps, the stab, the throw, the crown on the floor, and the seat.
-  const CROWN=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.88,'swing',.9,1.2],[2.05,'critical',1,1.1],[3.0,'swing',1.3,.6],[3.6,'step',.8,1],[4.0,'swing',.6,1.4],[4.72,'smash',.8,1],[4.76,'fall',1,.9],[4.95,'woodblock',1.9,.6],[5.4,'step',1,1],[5.75,'step',1,1],[6.05,'step',1,1],[7.05,'slam',.55,.8],[8.1,'woodblock',2.2,.5]],
-    // The first time the crown is caught and put on, the second time it is taken off somebody's head.
-    CROWN2=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.93,'woodblock',1.9,.5],[2.6,'woodblock',2.2,.4],...CROWN.filter(([t]) => t>3.5&&t<4.9),...CROWN.filter(([t]) => t>5.1&&t<7.8)];
+  const CROWN=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.88,'swing',.9,1.2],[2.05,'critical',1,1.1],[3.0,'swing',1.3,.6],[3.52,'woodblock',1.9,.6],[3.8,'step',.8,1],[4.2,'swing',.6,1.4],[4.92,'smash',.8,1],[4.96,'fall',1,.9],[5.55,'woodblock',2.2,.5],[5.9,'step',1,1],[6.25,'step',1,1],[6.55,'step',1,1],[7.55,'slam',.55,.8]],
+    // The winner walks up and takes the crown off the empty throne, or wears it already. The first player steps down, the winner takes the crown off the floor and drags somebody.
+    CROWN2=[...[.2,.55,.9,1.25,1.6,1.95,2.3,2.65,2.95].map(t => [t,'step',1,1]),[3.62,'woodblock',1.9,.6],...CROWN.filter(([t]) => t>5.1)],
+    CROWN3=[...[.2,.55,.9,1.25,1.6,1.95,2.3].map(t => [t,'step',1,1]),...CROWN.filter(([t]) => t>5.7).map(([t,...c]) => [t-3.1,...c])],
+    REAPS={ descend:[[.5,'woodblock',.7,.4],...[1.2,1.55,1.9,2.25,2.6,2.95,3.3,3.65,4].map(t => [t,'step',.95,1.1])], loot:[...[.2,.5,.8,1.1].map(t => [t,'step',1,1]),[1.87,'woodblock',1.9,.6],[3.42,'woodblock',2.2,.5]], haul:[...[.1,.55,1,1.45,1.9,2.35,2.8,3.25,3.7].flatMap((t,i) => [[t,'step',.85,1],[t+.05,'swing',.38+.03*(i%2),.5]])], drops:[[.12,'fall',.8,.7]] };
   const soon=(after, name, o) => cues.push({ at:G.sim.s.now+after, gun:true, name, o:{ ...o, loud:o.loud*sound.volume.near } });
   const air={}; // the whoosh of each fighter's thrown weapon while it flies
   let cues=[], beat=0, burning=false;

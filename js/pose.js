@@ -17,6 +17,9 @@ const basis = (x,y) => { x=x.clone().normalize(); y=flatTo(y,x); return new M().
 const rot = (a0,b0,a1,b1) => basis(a1,b1).multiply(basis(a0,b0).transpose());
 // A second weapon in the left hand lies in it as the first lies in the right.
 const LEFT = basis(dirTo(J.hand_l,J.end_l),FW).setPosition(J.hand_l.clone().add(new V(S,0,-C).multiplyScalar(8)));
+// A weapon on somebody's back, while both hands are busy: a sword with the hilt over the right shoulder, anything longer with its head up.
+const BACK = (across,up,at) => basis(across,up).setPosition(at), STOWED = { sword:BACK(P(.87,0,.5),P(.5,0,-.87),P(-16,-20,124)), long:BACK(P(.94,0,.34),P(-.34,0,.94),P(9,-20,84)) };
+export const stowed = (B,w) => B.spine_05.clone().multiply(w==='sword'?STOWED.sword:STOWED.long);
 const rigid = (R,src,dst) => R.clone().setPosition(dst.clone().sub(src.clone().applyMatrix4(R)));
 const Rz = a => new M().makeRotationZ(a*D2), Rx = a => new M().makeRotationX(a*D2), zx = (z,x) => Rz(z).multiply(Rx(x));
 const at = (m,v) => v.clone().applyMatrix4(m);
@@ -25,14 +28,14 @@ const ik = (a,t,l1,l2,pole) => { const d=sub(t,a), L=Math.min(Math.max(d.length(
 const REST = basis(dirTo(J.hand_r,J.end_r),FW).setPosition(J.weapon_r);
 const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in metres
 
-// q must have its forward travel taken out (root 0). With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
+// q must have its forward travel taken out (root 0). gaze: how far the head alone is turned, in degrees. With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
 export function solve(q, turns={}) {
   const B={}, c=q.c, yaw=c[1]*.45+(q.hy||0), twist=c[1]-yaw, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
   const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
   B.root=new M(); B.pelvis=rigid(zx(yaw,lean*ps),J.pelvis,pel);
   let par='pelvis';
   ['spine_01','spine_02','spine_03','spine_04','spine_05'].forEach((b,i) => { const t=(i+1)/5; B[b]=rigid(zx(yaw+twist*t,lean*(ps+(1-ps)*t)),J[b],at(B[par],J[b])); par=b; });
-  const look=c[1]*.15, nod=lean*(.25+.75*lying)+(q.look||0), Rh=zx(look,nod);
+  const look=c[1]*.15+(q.gaze||0), nod=lean*(.25+.75*lying)+(q.look||0), Rh=zx(look,nod);
   B.neck_01=rigid(zx((yaw+twist)*.5+look*.5,lean*(.6+.4*lying)),J.neck_01,at(B.spine_05,J.neck_01));
   B.neck_02=rigid(Rh,J.neck_02,at(B.neck_01,J.neck_02)); B.head=rigid(Rh,J.head,at(B.neck_02,J.head));
   const tj=add(J.pelvis,P(0,-12,4));

@@ -6,14 +6,14 @@ import { thrown, THROW as CAST } from './shogun-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
 import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, dives, soar, stands, warns, warning } from './sim.js';
 import { kitOf } from './boss.js';
-import { solve, FINGER } from './pose.js';
+import { solve, stowed, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
 import { buildIsland } from './island-world.js';
 import { buildCanyon } from './canyon-world.js';
 import { buildKingdom } from './kingdom-world.js';
 import { buildSamurai } from './samurai-world.js';
 import { pushPose } from './push.js';
-import { THRONE, place, playerPose, playerFace, playerStands, castPose, castFace, castStands, kneelPose, front, shotAt, finaleAt } from './throne.js';
+import { THRONE, ROAR, DROPS, place, playerPose, playerFace, playerStands, kneelPose, roarPose, roarFace, roarAt, stepsDown, downPose, downAt, lootPose, haulPose, draggedPose, lootShot, haulShot, front, shotAt, finaleAt } from './throne.js';
 import { King } from './king-view.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
@@ -35,6 +35,7 @@ import { PARTS as KNIGHT, PAINT as LIVERY, SWORD, STEEL, MOODS as DUTIFUL, HEAD 
 import { PARTS as SAMURAI, PAINT as LACQUER, KATANA, STEEL as HONED, MOODS as GRIM, HEAD as VISOR } from './samurai-model.js';
 import { PARTS as PEASANT, PAINT as TATTERS, HOE, FARM, MOODS as WEARY, HEAD as BRIM } from './peasant-model.js';
 import { BODIES, PAINTS, WEAPONS as GEAR, TIMBER, MOODS as FIERCE, HEAD as BROW } from './orcmob-model.js';
+const CINE=.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css
 
 // What fighters can wear: one of the two figures, in its own colours or others. 0 to 3 are the players in the order they joined; 4 and 5 are more warm ones, 6 and 7 more cool ones, for the two sides of a team fight. sim.look(i) says which one fighter i wears.
 export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:'Heron', colour:'#1c9c98', glow:'#35d6cf' },
@@ -49,7 +50,7 @@ LOOKS[16]={ team:'Knight', colour:'#d5dce8', glow:'#ffe08a', body:{ parts:KNIGHT
 LOOKS[17]={ team:'Peasant', colour:'#b39d74', glow:'#ffe6a8', body:{ parts:PEASANT, paint:TATTERS, head:BRIM, held:{ peasant:HOE }, wood:FARM, moods:WEARY, top:.74 } }; // the Peasant
 LOOKS[22]={ team:'Hatamoto', colour:'#f6e3ae', glow:'#7fc0ff', body:{ parts:HATAMOTO, paint:BANNER, head:KABUTO, held:{ hatamoto:TACHI }, wood:FOLDED, moods:PROUD, top:1.58, reds:'hand_l' } }; // the Hatamoto. reds: a part of the body that flashes red along with the weapon, here the hand he grabs with
 LOOKS[20]={ team:'Samurai', colour:'#8592c4', glow:'#ffd9a0', body:{ parts:SAMURAI, paint:LACQUER, head:VISOR, held:{ samurai:KATANA }, wood:HONED, moods:GRIM, top:.78, draws:1.2 } }; // the Samurai. draws: so many seconds before a round starts he draws his sword
-const MOST=26, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9 };
+const MOST=26, FACE={ focus:0, shout:1, grit:2, strain:3, smirk:4, dizzy:5, happy:6, sad:7, ouch:8, out:9, roar:10 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN=SPECIAL.unparryable;
 export const INK={ wind:'#ffc93c', hit:'#ff4a4a', safe:'#4db8ff', guard:'#58d68d', parry:'#ffffff', busy:'#a89bb8' };
@@ -119,7 +120,7 @@ export class View {
   }
   // His face: how open the eyes and the mouth are, and teeth instead of the mouth when he strains.
   express(v) {
-    const g=v.parts, [open,wide,mouth,teeth]={ focus:[.92,1,.35,0], shout:[1,1,1.7,0], grit:[.6,1,0,1], strain:[.5,1,0,1], smirk:[.8,1,.7,0], dizzy:[.45,1,1,0], happy:[1,1,1.5,0], sad:[.6,1,.4,0], ouch:[.16,1.1,0,1], out:[.08,1.1,.5,0], ...v.moods }[v.face]||[1,1,.6,0], blink=(this.time%3.4)<.11?.08:1, e=Math.min(open,blink);
+    const g=v.parts, [open,wide,mouth,teeth]={ focus:[.92,1,.35,0], shout:[1,1,1.7,0], roar:[.75,1,2.3,0], grit:[.6,1,0,1], strain:[.5,1,0,1], smirk:[.8,1,.7,0], dizzy:[.45,1,1,0], happy:[1,1,1.5,0], sad:[.6,1,.4,0], ouch:[.16,1.1,0,1], out:[.08,1.1,.5,0], ...v.moods }[v.face]||[1,1,.6,0], blink=(this.time%3.4)<.11?.08:1, e=Math.min(open,blink);
     g.eyes.scale.set(wide,1,e); g.pupils.scale.set(1,1,Math.min(1,e*1.15)); g.pupils.visible=e>.2; g.mouth.visible=mouth>0; g.mouth.scale.set(1,1,mouth||1); g.grit.visible=!!teeth;
     if (g.lids) { const on=v.face==='tired', u=(this.time+v.nod)%4.6, shut=ease(clamp(u/.22,0,1))*(1-ease(clamp((u-.45)/.4,0,1))); g.lids.visible=g.slack.visible=on; if (on) { g.lids.scale.set(1,1,1+.95*shut); g.eyes.scale.z=g.pupils.scale.z=1; g.pupils.visible=true; } } // slow, heavy blinks of its own
   }
@@ -228,9 +229,13 @@ export class View {
       else if (f.state==='held') { const g=this.holder(s,f), G=kitOf(g)?.grip; q=g.w==='daisho'?this.flung(clip,g.t+extra,g.from):G?G.looks(clip('stagger',.48),g.t+extra,this.time):this.dangle(clip('stagger',.48),g); }
       else if (f.state==='rise') { q=clip('landing',t); const k=ease(clamp((t-LANDING.total)/LANDING.easy+1,0,1)); if (k>0) q=mix(q,W.walkPose(v.phase,0,0,1,this.time+i*2.3),k); v.relax=1; } // after the landing
       else if (f.state==='push') q=pushPose(f.heave+extra,v.phase,W.walkPose(v.phase,0,Math.min(sp,1.6),1),this.land); // against the castle's doors
-      else if (f.state==='crown') q=playerPose(s.crown+extra,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix,s.heir>=0); // takes the throne
-      else if (f.state==='reign') { q=playerPose(THRONE.total,ARMS[f.w].type,null,mix,s.heir>=0); q={ ...q, p:[q.p[0],q.p[1]+.004*Math.sin(this.time*1.8),q.p[2]] }; } // and sits there
-      else if (f.state==='cast') q=castPose(s.crown+extra,ARMS[f.w].type,mix); // has it taken from them
+      else if (f.state==='crown') q=playerPose(s.crown+extra,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix,sim.how); // takes the throne
+      else if (f.state==='reign') { q=playerPose(THRONE.total,ARMS[f.w].type,null,mix,0); q={ ...q, p:[q.p[0],q.p[1]+.004*Math.sin(this.time*1.8),q.p[2]] }; } // and sits there
+      else if (f.state==='roar') q=roarPose(t); // before the fight for it
+      else if (f.state==='descend') q=downPose(t,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix); // the first player comes to it
+      else if (f.state==='loot') q=lootPose(t,u => W.walkPose(u,0,1.3,1),mix); // and after it
+      else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix,sim.felled.length);
+      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i),sim.felled.indexOf(i),DROPS[sim.felled.length-1]?.[sim.felled.indexOf(i)]);
       else if (f.state==='kneel') q=kneelPose(t);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
@@ -258,7 +263,7 @@ export class View {
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
     if (v.from&&f.armed&&type==='axe'&&v.blend<.14&&v.from.g&&!q.go&&v.from.d[2]<-.3&&end.d[2]>v.from.d[2]+.6) { const k=ease(v.blend/.14), side=v.from.g[0]<0?-1:1; q={ ...q, d:roundTo(v.from.d,end.d,side,k), e:end.e.map((x,j) => lerp(v.from.e[j],x,k)), g:end.g.map((x,j) => lerp(v.from.g[j],x,k)) }; } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=f.state==='crown'?playerFace(s.crown,s.heir>=0):f.state==='reign'?'smirk':f.state==='cast'?castFace(s.crown):f.state==='kneel'?'strain':id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:f.state!=='held'?'':this.holder(s,f)?.w==='daisho'?(f.flash<.5?'ouch':this.holder(s,f).t>CAST.slam?'dizzy':'strain'):this.holder(s,f)?.t>(gripOf(this.holder(s,f))?.at?.[0]??(kitOf(this.holder(s,f))?.grip?.hurts-.1||HOLD.scream[0]))?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':f.ill>0?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'); v.nod=i*1.3;
+    v.face=f.state==='crown'?playerFace(s.crown,sim.how):f.state==='reign'?'smirk':f.state==='descend'?(f.t<1.3?'smirk':'focus'):f.state==='loot'?(f.t<2.4?'focus':'smirk'):f.state==='haul'?(f.t<2?'grit':'smirk'):f.state==='dragged'?'out':f.state==='roar'?roarFace(f.t):f.state==='kneel'?'strain':id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:f.state!=='held'?'':this.holder(s,f)?.w==='daisho'?(f.flash<.5?'ouch':this.holder(s,f).t>CAST.slam?'dizzy':'strain'):this.holder(s,f)?.t>(gripOf(this.holder(s,f))?.at?.[0]??(kitOf(this.holder(s,f))?.grip?.hurts-.1||HOLD.scream[0]))?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':f.ill>0?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'); v.nod=i*1.3;
     return { q, turns };
   }
   // Turns a whole figure about its middle, for someone who is thrown.
@@ -291,7 +296,7 @@ export class View {
     for (let i=0;i<MOST;i++) if (s.f[i]?.giant) this.F[i].root.visible=false; else if (!(this.F[i]&&(this.F[i].root.visible=!s.f[i].gone&&seen(i)))) this.unseen(i); if (this.rings) for (const r of this.rings.slice(s.f.length).flat()) r.visible=false;
     s.f.forEach((f,i) => { if (f.gone||!seen(i)) return; const extra=late(i); if (f.giant) return this.big(sim,f,i,at[i],held(i)?0:dt,extra); const v=this.F[i], { q, turns }=this.pose(sim,i,held(i)?0:dt,extra,dt), B=solve(q,turns);
       const deep=f.state==='hit'&&STRUCK.includes(f.from), jolt=sim.still(i)&&f.flash<(deep?.25:.12)?Math.sin(this.time*190)*(deep?.02*(1-f.flash/.25):.014):0; const flung=f.state==='held'&&this.holder(s,f).w==='daisho'?(g => thrown(g.t+extra,g.from))(this.holder(s,f)):null; if (flung) v.lift=0; else if (f.state==='held') { const g=this.holder(s,f); v.lift=g.w==='hatamoto'?tossed(g.t+extra,g.caught).lift:(kitOf(g)?.grip?.carried?kitOf(g).grip.carried(g.t+extra,g.from):liftOf(g,g.t+extra))[1]; } else v.lift=Math.max(0,(v.lift||0)-(this.snap?9:3.2*dt)); const up=v.lift+(isle&&v.floats!=null?v.floats:f.air>=0?height(f,Math.max(0,f.air+extra)):0); v.root.position.set(at[i].x+jolt,up+at[i].y,at[i].z); v.yaw=this.snap||v.yaw==null?f.face:v.yaw+Math.atan2(Math.sin(f.face-v.yaw),Math.cos(f.face-v.yaw))*(1-Math.exp(-dt*32)); v.root.rotation.y=v.yaw; if (flung||v.flung) this.tips(v,flung,at[i].y); if (isle&&!flung&&sim.playerAt(i)>=0) { const w=this.soar[i]; v.root.rotation.order='YXZ'; v.root.rotation.x=w?w[0]:0; v.root.rotation.z=w?w[1]:0; if (w?.[2]) v.root.visible=false; }
-      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point; if (f.sip!==undefined&&!f.giant&&(!isle||sim.playerAt(i)>=0)) this.pot(v,B,f.sip+extra); else if (v.flask) v.flask.visible=false; if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
+      for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(f.state==='haul'&&sim.felled.length>1?stowed(B,f.w):B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2); for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point; if (f.sip!==undefined&&!f.giant&&(!isle||sim.playerAt(i)>=0)) this.pot(v,B,f.sip+extra); else if (v.flask) v.flask.visible=false; if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */ if (v.hit.ill) v.hit.ill.value+=((f.ill>0&&f.state!=='dead'?.50+.10*Math.sin(this.time*5):0)-v.hit.ill.value)*(1-Math.exp(-dt/.15)); v.struck=warns(f)&&(v.struck||f.flash<.35); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.parts.flag0) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
@@ -319,7 +324,7 @@ export class View {
     const s=sim.s, { ground, stand, flight, ride, SHOT }=this.land; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=stand?stand(s.f[i],a.x,a.z):ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand;
       // In a jump the feet follow the rules exactly, and the camera only goes along where they fall below the ground they left. floats: how far the feet are over a.y.
       const f=s.f[i]; v.floats=null; if (f.aloft&&f.air>=0) { const up=soar(f,Math.max(0,f.air+(sim.still(i)?0:(alpha-1)/60))), y=f.base+up; a.y=f.hop>=0?y:Math.max(this.land.DEEP,Math.min(f.base,y)); v.floats=y-a.y; v.stand=y; } });
-    if (s.crown>=0) for (const i of sim.crew) { const f=s.f[i]; if (f.state==='crown') at[i].y+=playerStands(s.crown,[...front(f.hx,f.hz),f.hy],ARMS[f.w].type,s.heir>=0).up; else if (f.state==='reign') at[i].y+=THRONE.plate; else if (f.state==='cast') at[i].y+=castStands(s.crown).up; }
+    if (s.crown>=0) for (const i of sim.crew) { const f=s.f[i]; if (f.state==='crown') at[i].y+=playerStands(s.crown,[...front(f.hx,f.hz),f.hy],ARMS[f.w].type,sim.how).up; else if (f.state==='reign') at[i].y+=THRONE.plate; else if (f.state==='descend') at[i].y+=stepsDown(f.t).up; }
     for (const i of sim.crew) { const f=s.f[i], w=prev?.f[i]?.shot; if (f.shot<0) continue; const t=lerp(w>=0?w:f.shot,f.shot,alpha), u=t-SHOT.load, a=at[i]; if (u<0&&ride) { [a.x,a.y,a.z]=ride(t,[f.bx,ground(f.bx,f.bz),f.bz]); this.soar[i]=[0,0,false]; }
     else if (u<0) { const k=ease(clamp(t/.55,0,1)); a.y=lerp(ground(f.bx,f.bz),SHOT.mouth[1]-.6,k)+Math.sin(k*Math.PI)*2.2; this.soar[i]=[0,0,t>.6]; }
     else { const [x,y,z,vx,vy]=flight(u); a.x=x; a.z=z+ISLAND.rows[sim.playerAt(i)]*Math.min(1,u/SHOT.fly); a.y=y-.9; const k=ease(clamp((u-SHOT.fly)/.4+1,0,1)); a.x-=.7*k; a.y+=1.12*k; this.soar[i]=[lerp(Math.PI/2-Math.atan2(vy,vx)-.1,Math.PI/2,k),Math.sin(u*2)*.3*(1-k),false]; } this.F[i].stand=a.y; } }
@@ -330,10 +335,17 @@ export class View {
     this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung, after:sim.freed, now:sim.shows }); }
   // The king on his throne in the castle on Kingsbell Road.
   court(sim, a, late) { const s=sim.s; if (!(s.crown>=-1)) return this.king?.hide(); const t=s.crown<0?-1:Math.min(THRONE.total,s.crown+(s.act===0||s.act===3?late:0)), near=Math.hypot(a.x-place(0)[0],a.z-place(0)[1])<60, who=x => { const i=sim.crew.find(i => s.f[i].state===x); return i===undefined?null:this.F[i]; }, king=this.king??=new King(this);
-    king.frame(s.heir<0?t:-2,sim.dais,near,this.time); king.crowned(t,near,s.heir>=0,s.heir<0?null:who('cast'),who('crown')||who('reign')); }
+    king.frame(s.act?THRONE.total:t,sim.dais,near,this.time); const [what,u]=sim.reaping, has=i => i<0||s.f[i].gone?'seat':this.F[i]; // who has the crown now
+    if (what==='loot') king.crowned(u+late,near,2,has(s.reign),sim.dais,this.F[s.heir]); else if (what==='sits'&&s.prize===1) king.crowned(t,near,1,'seat',sim.dais,this.F[s.heir]); else if (s.act) king.crowned(-1,near,0,has(what&&s.prize>1?s.heir:s.reign),sim.dais); else king.crowned(t,near,0,null,sim.dais,who('crown')); }
   // The camera while somebody takes his throne, for everyone.
   scenes(sim, dt) {
-    const cam=this.cam, tall=cam.aspect<1, S=sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,sim.s.crown),sim.s.heir>=0), y=sim.dais, [x,z]=place(S.at[0],S.at[1]), [u,w]=place(S.look[0],S.look[1]); this.shake*=Math.exp(-dt*11); cam.position.set(x,y+S.at[2],z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; cam.lookAt(u,y+S.look[2],w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
+    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look), knees:S.knees, high:S.high },y,dt), [what,u]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
+    if (i>=0&&i===s.reign) return film(downAt(t+ROAR.down),sim.dais); if (i>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); }
+    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1,sim.upturned(s.reign)),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u),this.F[sim.felled[0]].stand);
+    film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
+  // at, look: [x, z, up], up over y.
+  films({ at:[x,z,up], look:[u,w,to], knees, high }, y, dt) { // knees, high: see haulShot in throne.js
+    const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; if (high) { const far=Math.hypot(x-u,z-w), half=high/2/(1-2*CINE)*(tall?1.1/cam.aspect:1); up=to=knees+half*(1-2*CINE); cam.position.y=y+up; cam.fov=2*Math.atan(half/far)*180/Math.PI; } cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
