@@ -1,8 +1,8 @@
 """The Shogun's red draw: the blade clicks home in its scabbard, and rings out of it in one cut. All of it computed.
 Clarence's reference clips were only measured (how long, how loud when, how bright); no part of them is in here.
-Third version, after his words of 29 Dec 2026: no sheathing sound; the click had been too light, it needed what lies below 1500 Hz, and it is one solid knock, not the three snaps of the clip; the slash is a "shing", metal without a note of its own and with only a short tail.
+Several versions, after his words of 29 Dec 2026: no sheathing sound; the click had been too light, it needed what lies below 1500 Hz, and it follows the clip band by band; the slash is a "shing", metal without a note of its own and with only a short tail.
 
-python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; the game has them as sounds/iai*.flac
+python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; the game has one of the two clicks as sounds/iaiclick1.flac, and iaicut1.flac
 """
 import sys
 
@@ -35,49 +35,78 @@ def soft(u):
     return .5 - .5 * np.cos(np.pi * np.clip(u, 0, 1))
 
 
-def struck(rng, n, modes):
-    """A few heavily damped knocks of a solid body. modes: (Hz, strength, life in seconds). So short that none is heard as a note."""
+# How loud each band of the click in Clarence's clip is, in whole dB, from these milliseconds on. Only this table of loudness was taken down; the sound itself is made here, of noise.
+WHEN = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 70, 80, 95, 115, 140, 170, 205]
+CLICK = {(100, 250): [-33, -37, -39, -45, -44, -48, -40, -39, -47, -51, -51, -51, -56, -59, -50, -49, -50, -55, -46, -44, -47, -54, -55, -53, -57, -57, -58, -63, -65],
+         (250, 500): [-33, -38, -42, -38, -34, -34, -37, -30, -31, -40, -42, -48, -47, -49, -46, -44, -43, -38, -38, -52, -43, -43, -49, -49, -50, -53, -52, -56, -61],
+         (500, 900): [-28, -28, -33, -34, -31, -34, -32, -39, -35, -47, -46, -41, -51, -39, -39, -45, -37, -33, -35, -45, -47, -47, -45, -45, -48, -50, -52, -55, -57],
+         (900, 1500): [-23, -26, -29, -22, -35, -33, -29, -32, -28, -34, -34, -33, -39, -40, -33, -33, -30, -33, -36, -33, -38, -38, -42, -41, -45, -46, -50, -51, -53],
+         (1500, 2300): [-23, -29, -30, -22, -32, -31, -22, -17, -27, -30, -35, -31, -29, -35, -31, -35, -25, -19, -27, -32, -34, -32, -38, -38, -40, -42, -44, -48, -52],
+         (2300, 3400): [-22, -24, -29, -20, -23, -25, -22, -25, -28, -29, -31, -29, -32, -33, -28, -33, -25, -19, -28, -31, -33, -35, -36, -37, -42, -43, -46, -49, -53],
+         (3400, 5000): [-25, -26, -22, -18, -29, -29, -26, -28, -29, -30, -33, -34, -33, -37, -35, -33, -25, -22, -35, -34, -37, -37, -40, -41, -43, -46, -49, -51, -55],
+         (5000, 7200): [-19, -24, -20, -13, -15, -22, -19, -22, -27, -28, -33, -33, -34, -35, -34, -37, -17, -26, -31, -34, -39, -37, -39, -40, -43, -46, -49, -52, -54],
+         (7200, 10000): [-19, -20, -24, -16, -20, -25, -22, -22, -30, -33, -36, -38, -40, -37, -34, -32, -29, -30, -34, -36, -38, -42, -42, -43, -47, -51, -53, -57, -59],
+         (10000, 16000): [-17, -20, -23, -25, -30, -33, -24, -28, -33, -36, -39, -42, -41, -39, -36, -37, -32, -37, -41, -42, -44, -46, -47, -49, -52, -56, -59, -62, -64]}
+
+
+def click(rng, tick=True):
+    """The blade is home, as near to the clip as noise can be shaped to: the sharp blows overlap and a long, soft settling binds them together.
+    tick: the small last contact 50 ms after the first. Without it only the settling is left there."""
+    n = int(.26 * R)
+    edges = np.array(WHEN + [235]) * R // 1000
+    f = np.fft.rfftfreq(n, 1 / R)
     t = np.arange(n) / R
-    return sum(a * np.exp(-t / life) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) for f, a, life in modes)
-
-
-def click(rng):
-    """The blade is home: one solid knock. Bright edge, body and weight all begin in the same instant and die away together, with nothing struck after it."""
-    t = time(.22)
-    edge = [(120, -30), (300, -16), (700, -9), (1500, -4), (3000, -2), (6500, 0), (9500, -1), (13000, -6), (17000, -18), (21000, -40)]
-    wood = [(120, -20), (250, -8), (600, -5), (1300, -2), (2200, 0), (3500, -2), (6000, -6), (10000, -16), (18000, -45)]
-    body = [(172, 1., .020), (263, .8, .017), (391, .7, .014), (612, .6, .011), (977, .5, .009), (1490, .45, .007), (2230, .4, .006)]
-    x = 1.15 * even(noise(rng, len(t), edge), 2) * np.exp(-t / .0065)
-    x += .55 * even(noise(rng, len(t), wood), 4) * np.exp(-t / .017)
-    x += .75 * struck(rng, len(t), body)
-    return x * np.clip(t / .0004, 0, 1) * np.clip((.22 - t) / .08, 0, 1)
-
-
-def steel(rng, n, low=2050, high=14500, many=74):
-    """How a long blade answers: many partials with no common note, crowded enough to be heard as metal and not as a pitch. The high ones die first."""
-    t = np.arange(n) / R
+    # blows with a hard edge: each begins at once and dies within two or three milliseconds; between them fine noise
+    pulse = .35 * rng.normal(0, 1, n)
+    for at in (0, .0011, .0092, .0101, .0192) + ((.0488, .0503) if tick else ()):
+        i = int(at * R)
+        pulse[i:] += rng.normal(0, 1, n - i) * 2.2 * np.exp(-t[:n - i] / .0011)
     out = np.zeros(n)
-    for f in low * (high / low) ** ((np.arange(many) + rng.uniform(-.42, .42, many)) / many):
-        life = .15 * (3500 / f) ** .55 * rng.uniform(.6, 1.35)
-        a = 10 ** (np.interp(np.log2(f), np.log2([2000, 3500, 6000, 9500, 14500]), [-9, -2, 0, -1, -9]) / 20) * rng.uniform(.5, 1.2)
-        out += a * np.exp(-t / life) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6))
-    return out
+    for (lo, hi), want in CLICK.items():
+        want = np.array(want, float)
+        if not tick:
+            i, j = WHEN.index(45), WHEN.index(57)
+            want[i:j + 1] = np.linspace(want[i - 1], want[j + 1], j - i + 1)
+        shape = 1 / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 8) / np.sqrt(1 + (f / hi) ** 8)
+        z = np.fft.irfft(np.fft.rfft(pulse) * shape, n)
+        gain = np.zeros(len(want))
+        for _ in range(8):  # turned up and down until every moment is as loud as in the table
+            y = z * np.repeat(10 ** (np.append(gain, gain[-1]) / 20), np.diff(np.append(np.append(edges, n), n))[:len(gain) + 1])[:n]
+            y = np.fft.irfft(np.fft.rfft(y) * shape, n)
+            have = np.array([20 * np.log10(y[p:q].std() + 1e-6) for p, q in zip(edges, edges[1:])])
+            gain += np.clip(want - have, -12, 12) * .8
+        out += y
+    return out * np.clip(t / .0002, 0, 1) * np.clip((.26 - t) / .05, 0, 1)
+
+
+def edge_only(rng, n, layers):
+    """The hard edge of a cut: bright noise that is there at once and gone in a few hundredths of a second. layers: (Hz from, Hz to, dB, how fast it goes)."""
+    t = np.arange(n) / R
+    return sum(10 ** (db / 20) * even(noise(rng, n, [(lo / 1.8, -50), (lo, -3), ((lo * hi) ** .5, 0), (hi, -3), (hi * 1.6, -50)]), 4) * np.exp(-t / go) * soft(t / .004) for lo, hi, db, go in layers)
+
+
+def blade(rng, n, at, many, life, low=1900, high=11500, rise=.02):
+    """The steel itself, set ringing at `at`: a few partials with no common note, each a close pair that shimmers."""
+    t = np.arange(n) / R - at
+    out = np.zeros(n)
+    for f in low * (high / low) ** ((np.arange(many) + rng.uniform(-.38, .38, many)) / many):
+        d = life * (3600 / f) ** .6 * rng.uniform(.65, 1.3)
+        a = 10 ** (np.interp(np.log2(f), np.log2([1900, 3500, 6000, 9000, 11500]), [-8, -1, 0, -3, -9]) / 20) * rng.uniform(.5, 1.)
+        for g, k in ((f, 1.), (f + rng.uniform(4, 11), .55)):
+            out += k * a * np.sin(2 * np.pi * g * t + rng.uniform(0, 6)) * np.exp(-np.maximum(t, 0) / d)
+    return out / np.sqrt(many) * soft(t / rise)
+
+
+def drive(x, much):
+    """Pushed a little into the red, as in the cartoons: denser and nearer."""
+    return np.tanh(much * x / np.abs(x).max()) / np.tanh(much)
 
 
 def cut(rng):
-    """Shing: the edge comes out along steel, bright and full for a quarter of a second, and leaves a short shimmer behind."""
-    t = time(.78)
-    n = len(t)
-    push = soft(t / .075) ** 1.6 * (1 - soft((t - .17) / .15))
-    rub = noise(rng, n, [(500, -40), (1800, -8), (4000, 0), (9000, 0), (14000, -8), (20000, -30)]) * push
-    metal = np.fft.irfft(np.fft.rfft(rub, 2 * n) * np.fft.rfft(steel(rng, n), 2 * n))[:n]
-    metal /= np.sqrt((metal[:int(.3 * R)] ** 2).mean())
-    low = noise(rng, n, [(200, -50), (700, -12), (1500, -2), (3000, 0), (5000, -3), (9000, -14), (16000, -40)])
-    high = noise(rng, n, [(500, -50), (2500, -10), (5000, -1), (8000, 0), (12000, -2), (16000, -14), (20000, -35)])
-    k = soft(t / .16)  # it opens upward, dull to bright
-    air = even(low * np.sqrt(1 - .85 * k) + high * np.sqrt(.85 * k), 7) * push
-    x = .85 * metal + .62 * air
-    return x * (1 - soft((t - .38) / .40)) ** 1.1
+    """Shing, and nothing else: the edge is there at once, bright and hard, and the steel sings after it. No whoosh: nothing below 1900 Hz and nothing before the edge."""
+    n = len(time(.95))
+    x = edge_only(rng, n, [(2300, 4500, -5, .030), (4500, 9000, 0, .036), (9000, 14500, -4, .026)])
+    return drive(1.0 * x + 1.45 * blade(rng, n, 0, 15, .17, rise=.006), 2.0) * (1 - soft((time(.95) - .50) / .45))
 
 
 def loudest(x, ms=100):
@@ -85,14 +114,14 @@ def loudest(x, ms=100):
     return max(10 * np.log10((x[i:i + n] ** 2).mean() + 1e-12) for i in range(0, len(x) - n + 1, 240))
 
 
+MADE = (("iaiclicka1", click, -11.5, 10, 12), ("iaiclickb1", lambda r: click(r, False), -11.5, 10, 12), ("iaicut1", cut, -14, 100, 13))
 if __name__ == "__main__":
-    for name, make, level, ms, seed in (("iaiclick1", click, -12.5, 10, 12), ("iaicut1", cut, -15.5, 100, 13)):
-        rng = np.random.default_rng(seed)
-        x = make(rng)
+    for name, make, level, ms, seed in MADE:
+        x = make(np.random.default_rng(seed))
         s = np.stack([x, x], 1)
-        if name == "iaicut1":  # a little wide
+        if "cut" in name:  # a little wide
             y = make(np.random.default_rng(seed + 90))
-            s = np.stack([.92 * x + .39 * y, .92 * x - .39 * y], 1)
+            s = np.stack([.94 * x + .30 * y, .94 * x - .30 * y], 1)
         s = s * 10 ** ((level - loudest(s.mean(1), ms)) / 20)
         p = np.abs(s).max()
         s = np.where(np.abs(s) > .6, np.sign(s) * (.6 + .35 * np.tanh((np.abs(s) - .6) / .35)), s)

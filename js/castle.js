@@ -73,6 +73,9 @@ export class CastleSim extends ROAD.Sim {
   // Whose name and health stand on the screen like a boss's: his, and the witch's while she is after somebody near.
   get lord() { return this.p.top?TOP:this.after(HAG)&&far(this.s.f[HAG],{ at:[this.p.x,this.p.z] })<ISLAND.leash+10?HAG:0; }
 
+  // Whose music plays: the Shogun's in his arena, the witch's while she is up against somebody near. Her last chord has time to ring out, and so has the one for a player whom she beat.
+  get tune() { const s=this.s, p=this.p, h=s.f[HAG]; if (p.top) return TOP; if (h.state==='dead') return s.hag<8?HAG:0; return this.lord===HAG||p.state==='dead'&&p.hitBy===HAG?HAG:0; }
+
   // ---------- two chests and the great gate ----------
   get usable() { return super.usable&&!this.p.aloft; }
   // Besides the chests: the great gate.
