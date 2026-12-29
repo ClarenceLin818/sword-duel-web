@@ -301,7 +301,7 @@ export class View {
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
-    this.course(sim,me); this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
+    this.course(sim,me); this.star_(dt); this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
     this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => !f.giant&&this.remember(this.F[i],f.state==='dash'));
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
@@ -378,6 +378,21 @@ export class View {
     tr.geometry.attributes.position.needsUpdate=true;
   }
   // ---------- a weapon out of the hand ----------
+  // A gold star over whoever a thrown weapon struck on the head. It is drawn over everything and stays as big on the screen however far away they are. y: how high the head is.
+  headshot(x, y, z) {
+    const m=this.star??=(() => { const g=new T.Group(); for (const [color,w,n] of [['#4a2a00',.16,50],['#ffd02e',.08,51]]) { const paint=new T.MeshBasicMaterial({ color, transparent:true, depthTest:false, depthWrite:false, fog:false }); for (let k=0;k<4;k++) { const a=Math.PI/4+k*Math.PI/2, ray=new T.Mesh(new T.BoxGeometry(.38+w-.08,w,.001),paint); ray.position.set(Math.cos(a)*.42,Math.sin(a)*.42,0); ray.rotation.z=a; ray.renderOrder=n; ray.frustumCulled=false; g.add(ray); } } g.userData.air=true; this.S.add(g); return g; })(); m.position.set(x,y,z); m.userData.t=0; m.visible=true; }
+  star_(dt) { const m=this.star; if (!m?.visible) return; const t=m.userData.t+=dt, size=.05*(1+.9*Math.max(0,1-t/.12)); if (t>.7) { m.visible=false; return; } for (const ray of m.children) ray.material.opacity=clamp((.7-t)/.25,0,1); m.quaternion.copy(this.cam.quaternion); m.scale.setScalar(size*Math.max(1.5,m.position.distanceTo(this.cam.position))); }
+  // Where a weapon is, t seconds after it left the hand of f, and how it is tilted.
+  flies(f, t) {
+    const g=this.grip(f.w), F=spun(f.w,t,f.flyP,f.flyK), e=ease(Math.min(1,t/THROW.join)), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e), x=f.flyX+sn*far+cs*side, z=f.flyZ+cs*far-sn*side;
+    return { x, z, y:Math.max(this.floor(f.flyX,f.flyZ)+lerp(g.p.y,F.y,e),this.floor(x,z)+THROW.rest.lie), tilt:(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e) }; } // its height is counted from where it was thrown, not from the ground under it: off a bridge or a ledge it flies on level
+  // The streak behind a flying weapon: a thin one along its way, wider the further it was drawn back, and for one that spins also the arc of its blade. until: how long after the release it ends, since: how long ago that was.
+  wake(f, i, until, since=0) {
+    const tr=this.trails[i], long=.15*(1+.5*f.flyK), t0=Math.max(.02,until-long+since), N=8; if (until-t0<.005) return; tr.visible=true; const p=tr.geometry.attributes.position.array, sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), r=this.data.weapons.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type]; let n=0, last=null;
+    const strip=q => { if (last) for (const k of [last[0],last[1],q[1],last[0],q[1],q[0]]) { p[n++]=k.x; p[n++]=k.y; p[n++]=k.z; } last=q; };
+    for (let j=0;j<=N;j++) { const t=t0+(until-t0)*j/N, a=this.flies(f,t), b=this.flies(f,t+.01), c=new T.Vector3(a.x,a.y,a.z), w=new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z).cross(this.cam.position.clone().sub(c)).setLength((.03+.03*f.flyK)*j/N+.001); strip([c.clone().add(w),c.sub(w)]); }
+    last=null; if (THROW[f.w].spin) for (let j=0;j<=N;j++) { const t=Math.max(t0,until-.06)+(until-Math.max(t0,until-.06))*j/N, a=this.flies(f,t), at=k => new T.Vector3(a.x+sn*Math.cos(a.tilt)*k,a.y-Math.sin(a.tilt)*k,a.z+cs*Math.cos(a.tilt)*k); strip([at(r*lerp(.95,.45,j/N)),at(r)]); }
+    tr.geometry.setDrawRange(0,n/3); tr.geometry.attributes.position.needsUpdate=true; }
   // Where it is at the moment of the throw, seen from the thrower: so that it leaves the hand without a jump. tilt 0 points it forwards, 90 straight down.
   grip(w) {
     if ((this.grips??={})[w]) return this.grips[w]; const a=ARMS[w], q=samplePose(a.M.throw.clip,THROW.release), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0;
@@ -395,15 +410,14 @@ export class View {
   toss(s, i, extra) {
     const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
     for (const id in v.out) v.out[id].visible=id===f.w;
-    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP,f.flyK), e=ease(Math.min(1,t/THROW.join)), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
-    let tilt=(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e), roll=-Math.PI/2;
-    const base=this.floor(f.flyX,f.flyZ), over=(x,z,y) => Math.max(y,this.floor(x,z)+THROW.rest.lie); // its height is counted from where it was thrown, not from the ground under it: off a bridge or a ledge it flies on level
-    if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.y,e),f.flyZ+cs*far-sn*side); o.position.y=over(o.position.x,o.position.z,base+o.position.y); }
-    else { // it bounces off what it hit, or slides on, and ends up flat on the floor
-      const u=clamp((now-f.restAt+THROW.fall)/THROW.fall,0,1), struck=f.fallY>.2, end=(Math.round(tilt/Math.PI+(struck?.8:0)))*Math.PI, hop=struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0;
-      o.position.set(lerp(f.fallX,f.restX,u),0,lerp(f.fallZ,f.restZ,u)); o.position.y=over(o.position.x,o.position.z,lerp(over(f.fallX,f.fallZ,base+f.fallY),this.floor(f.restX,f.restZ)+THROW.rest.lie,struck?u*u:u)+hop); tilt=lerp(tilt,end,struck?u:ease(u)); roll*=1-ease(u);
-      if (u>=1) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+this.floor(f.restX,f.restZ),f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
-    o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=roll; // the edge leads while it spins, and it comes to lie flat
+    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), type=ARMS[f.w].type, sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), at=this.flies(f,t); let { tilt }=at;
+    if (!down) { o.position.set(at.x,at.y,at.z); this.wake(f,i,t); }
+    else { // it bounces off what it hit and tumbles down, or comes straight out of its flight, and sticks in the floor. Its tip is where the owner has to go, its handle points back to where it came from
+      const S=THROW.stick, since=now-f.restAt+THROW.fall, floor=this.floor(f.restX,f.restZ), struck=f.fallY+this.floor(f.flyX,f.flyZ)-this.floor(f.fallX,f.fallZ)>.2, time=struck?THROW.fall:S.in, u=clamp(since/time,0,1), steep=S.tilt[type]*Math.PI/180, r=this.data.weapons.weapons[f.w].tip/100-PIVOT[type], back=r*Math.cos(steep), full=2*Math.PI, k=(tilt-steep)/full, end=steep+full*(struck?Math.ceil(k+.3):Math.round(k));
+      const y=floor+r*Math.sin(steep)-S.deep; o.position.set(lerp(f.fallX,f.restX-sn*back,u),lerp(at.y,y,struck?u*u:u)+(struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0),lerp(f.fallZ,f.restZ-cs*back,u)); tilt=lerp(tilt,end,u);
+      if (u<1) this.wake(f,i,t,since); else tilt+=S.shakes*Math.exp(-7*(since-time))*Math.sin(42*(since-time));
+      if (now>=f.restAt) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+floor,f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
+    o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=-Math.PI/2; // the edge leads while it spins
   }
   // How far the free camera stands to the right of the fighter.
   get shoulder() { const c=this.R.domElement; return c.clientWidth<c.clientHeight?.75:SIGHT.side; }
