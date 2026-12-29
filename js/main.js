@@ -204,7 +204,7 @@ async function start() {
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
     const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o:{ ...o, loud:(o?.loud??1)*sound.volume.near } }); };
     const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
-    if (e.kind==='swing'&&!thrown&&!m(e.by,e.move)?.turns&&!(big&&e.by===gi&&rules.kit.M[e.move]?.calls)) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='swing'&&!thrown&&!m(e.by,e.move)?.turns&&!(big&&e.by===gi&&(rules.kit.M[e.move]?.calls||rules.kit.mute?.includes(e.move)))) { const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
     // Once for each time round, the last one the loudest.
     if (e.kind==='whirl') { sound.play('swing',{ pitch:pitch(e.by,e.move)*(.92+.1*e.turn), loud:1.15+.15*e.turn }); if (mine) view.bump(.35); }
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
