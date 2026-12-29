@@ -23,7 +23,7 @@ const STRINGS=[
   { id:'gale', moves:['gale'], near:1.5, far:9.5, w:3, hot:3, wait:'spinAt' }, { id:'iai', moves:['iai1'], near:0, far:6.2, w:3.5, hot:2.5, wait:'leapAt' }, { id:'seize', moves:['seize'], near:0, far:9.5, w:6, hot:10, wait:'grabAt' } ];
 const VARIANTS={ still:['still','still2','still3'], iai1:['iai1','iai2','iai3'], scissor:['scissor','scissor2'] };
 const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him during these
-// The red draw, asked for by Clarence 29 Dec 2026: only the blade sliding into the scabbard, the click when it is fully in, and the cut that begins as he lets go. No warning tone and no common swing.
+// The red draw, asked for by Clarence 29 Dec 2026: only the click when the blade is fully in the scabbard, and the shing of the cut that begins as he lets go. No warning tone and no common swing.
 const drawn=i => [['iaiclick',.59],['iaicut',M[i].hits[0].at-.10]];
 
 export const DAISHO=enlist({ id:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize',...STORM], streaks:STORM,

@@ -1,6 +1,6 @@
 """The Shogun's red draw: the blade clicks home in its scabbard, and rings out of it in one cut. All of it computed.
 Clarence's reference clips were only measured (how long, how loud when, how bright); no part of them is in here.
-Third version, after his words of 29 Dec 2026: no sheathing sound; the click had been too light, it needed what lies below 1500 Hz; the slash is a "shing", metal without a note of its own and with only a short tail.
+Third version, after his words of 29 Dec 2026: no sheathing sound; the click had been too light, it needed what lies below 1500 Hz, and it is one solid knock, not the three snaps of the clip; the slash is a "shing", metal without a note of its own and with only a short tail.
 
 python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; the game has them as sounds/iai*.flac
 """
@@ -42,22 +42,15 @@ def struck(rng, n, modes):
 
 
 def click(rng):
-    """The collar of the blade seats: a hard snap at 0 ms, its heaviest part at 9, a third at 20 and a last at 50; under them the weight of the scabbard and the hand, and the small parts settling for a fifth of a second."""
-    t = time(.30)
-    x = np.zeros(len(t))
-    bright = [(120, -34), (300, -18), (600, -10), (1500, -5), (3000, -4), (6000, 0), (10000, 0), (13000, -3), (17000, -14), (21000, -40)]
-    full = [(120, -22), (250, -10), (600, -7), (1300, -4), (2200, 0), (3500, -2), (6500, 0), (9000, -5), (13000, -13), (17000, -26), (21000, -45)]
-    for at, a, life, colour in ((0, .85, .0050, bright), (.009, 1.15, .0062, full), (.020, .85, .0058, full), (.050, .80, .0045, full)):
-        i = int(at * R)
-        u = t[:len(t) - i]
-        x[i:] += a * even(noise(rng, len(u), colour), 3) * np.exp(-u / life) * np.clip(u / .0003, 0, 1)
-    body = [(172, 1., .016), (263, .8, .013), (391, .7, .010), (612, .6, .008), (977, .5, .006), (1490, .45, .005), (2230, .4, .005)]
-    for at, a in ((.0, .5), (.009, 1.), (.050, .45)):
-        i = int(at * R)
-        x[i:] += .62 * a * struck(rng, len(t) - i, body) * np.clip(t[:len(t) - i] / .0005, 0, 1)
-    small = [(200, -30), (700, -14), (1300, -6), (2300, 0), (3500, -2), (6500, -3), (9500, -8), (13000, -18), (18000, -40)]
-    x += .15 * even(noise(rng, len(t), small), 8) * np.exp(-t / .085) * np.clip(t / .004, 0, 1)
-    return x * np.clip((.3 - t) / .08, 0, 1)
+    """The blade is home: one solid knock. Bright edge, body and weight all begin in the same instant and die away together, with nothing struck after it."""
+    t = time(.22)
+    edge = [(120, -30), (300, -16), (700, -9), (1500, -4), (3000, -2), (6500, 0), (9500, -1), (13000, -6), (17000, -18), (21000, -40)]
+    wood = [(120, -20), (250, -8), (600, -5), (1300, -2), (2200, 0), (3500, -2), (6000, -6), (10000, -16), (18000, -45)]
+    body = [(172, 1., .020), (263, .8, .017), (391, .7, .014), (612, .6, .011), (977, .5, .009), (1490, .45, .007), (2230, .4, .006)]
+    x = 1.15 * even(noise(rng, len(t), edge), 2) * np.exp(-t / .0065)
+    x += .55 * even(noise(rng, len(t), wood), 4) * np.exp(-t / .017)
+    x += .75 * struck(rng, len(t), body)
+    return x * np.clip(t / .0004, 0, 1) * np.clip((.22 - t) / .08, 0, 1)
 
 
 def steel(rng, n, low=2050, high=14500, many=74):
