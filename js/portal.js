@@ -36,7 +36,8 @@ export class Beams {
   frame(t, who, ground, clock) {
     for (const o of this.all) if (o) o.g.visible=false; if (t<0) return;
     who.forEach((v,n) => { const { light, wide, body }=beamed(t,n); if (body<.35) v.root.visible=v.loose.visible=false; if (light<=0) return; const o=this.one(n), g=o.g; g.visible=true;
-      if (!o.box||t<.1) { let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,top=0; A.setFromMatrixPosition(v.bones.head.matrixWorld); const hx=A.x, hz=A.z; let far=0, tx=hx, tz=hz; for (const b of Object.values(v.bones)) { B.setFromMatrixPosition(b.matrixWorld); x0=Math.min(x0,B.x); x1=Math.max(x1,B.x); z0=Math.min(z0,B.z); z1=Math.max(z1,B.z); top=Math.max(top,B.y); const d=Math.hypot(B.x-hx,B.z-hz); if (d>far) { far=d; tx=B.x; tz=B.z; } } o.box={ x:far>.9?(hx+tx)/2:(x0+x1)/2, z:far>.9?(hz+tz)/2:(z0+z1)/2, long:Math.max(.62,far>.9?far/2+.35:.62), turn:far>.9?Math.atan2(hx-tx,hz-tz):0 }; }
+      // Round the middle of the body, wherever the arms and the weapon are; whoever lies there gets a longer one, along the body.
+      if (!o.box||t<.1) { A.copy(v.head); B.set(0,0,92).applyMatrix4(v.bones.pelvis.matrixWorld); const x=A.x-B.x, z=A.z-B.z, lies=Math.hypot(x,z)>.4; o.box=lies?{ x:B.x, z:B.z, long:1.2, turn:Math.atan2(x,z) }:{ x:(A.x+B.x)/2, z:(A.z+B.z)/2, long:.62, turn:0 }; }
       const { x, z, long, turn }=o.box; g.position.set(x,ground[n],z); g.rotation.y=turn; const w=Math.max(.02,wide); for (const [m,k] of [[o.core,.9],[o.mid,.45],[o.out,.18]]) { m.scale.set(.62*w,HIGH*Math.min(1,light*1.6),long*w); m.material.opacity=k*light; } o.core.material.opacity=Math.min(1,light*(1.05-.5*body)); o.disc.scale.set(.75*(.4+.6*wide),1,(long+.15)*(.4+.6*wide)); o.disc.material.opacity=.5*light;
       for (const [i,m] of o.bits.entries()) { const u=(clock*.9+i/8)%1, a=i*2.4+u*3; m.position.set(Math.cos(a)*.75,u*4.2,Math.sin(a)*(long+.15)); m.rotation.set(clock*3+i,clock*2,0); m.scale.setScalar(light*Math.sin(Math.PI*u)); } }); }
 }
