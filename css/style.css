@@ -100,7 +100,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 /* the free camera and the lock */
 #crit{position:absolute;pointer-events:none;width:64px;height:64px;margin:-32px;overflow:visible;transform:scale(var(--far,1));fill:none;stroke:#ff1f2e;stroke-width:6}#crit .edge{stroke:var(--ink);stroke-width:12}#crit .heart{fill:#ff1f2e;stroke:var(--ink);stroke-width:3}#crit:not([hidden]){animation:crit .5s ease-in-out infinite alternate}@keyframes crit{to{opacity:.72}}@media (prefers-reduced-motion:reduce){#crit:not([hidden]){animation:none}}
 #dot{position:absolute;pointer-events:none;width:52px;height:52px;margin:-26px;overflow:visible}#dot *{fill:none;stroke:var(--ink);stroke-width:7}#dot .in *{stroke:var(--cream);stroke-width:3}#dot .pip{fill:var(--ink);stroke:none}#dot .in .pip{fill:var(--cream)}#dot :is(.near,.far){display:none}#dot.reach .near,#dot.toss .far{display:inline}#dot.gold .in *{stroke:var(--gold)}#dot.gold .in .pip{fill:var(--gold);stroke:none}#dot.shot .in .pip{fill:#ff1f2e!important}#dot.shot:not(.lock) .pip:not(.big){r:4px}#dot.shot:not(.lock) g:not(.in) .pip:not(.big){r:6px}#dot.lock .ring{display:none}#dot:not(.lock) .big{display:none}#dot .in .pip{stroke:none}.menu-open #dot,#dot[hidden]{display:none}
-#grab{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);font-weight:700;padding:10px 20px;white-space:nowrap;pointer-events:none}
 
 #say .tip{margin-top:8px;background:var(--ink);color:var(--cream);font-size:21px}
 
@@ -130,7 +129,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #boss .po{position:absolute;left:50%;top:20px;width:min(390px,calc(100% - 68px));height:20px;margin:0;transform:translateX(-50%)}
 #rnd[hidden],.bossy #you .pips{display:none}
 .bossy.slim:not(.touch) #tag{bottom:auto;top:58px;right:50%;transform:translateX(50%)}
-#stage .bossy #grab{bottom:270px}
 .menu-open #boss :is(.life,.po){left:calc((100% - max(46%,560px))/2);width:min(860px,calc(100% - max(46%,560px) - 68px))}.menu-open #boss .po{width:min(390px,calc(100% - max(46%,560px) - 68px))}.slim.menu-open #boss{display:none}
 .touch #boss .life{bottom:26px;width:min(860px,calc(100% - 700px))}.touch.slim #boss .life{bottom:350px;width:calc(100% - 68px)}
 /* the spin attack from the chests and the shotgun, beside your bars */
