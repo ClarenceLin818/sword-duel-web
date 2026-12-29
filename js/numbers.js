@@ -46,7 +46,7 @@ export const NUMBERS={
   sumo:{ ...mob, souls:400, health:LIFE*4, posture:POSTURE*3, dent:13,
     blows:{ palm:[10,13], palm2:[10,13], palm3:[16,18], grab:[0,0], hold:[8,0], tackle:[24,22], skid:[0,0] }, squeezes:[8,9,13], // of his hug, one after the other
     pause:[[.20,.60],[.20,.60]], first:.5, waits:{ leapAt:2.8, rushAt:9 }, firsts:{ spinAt:0, leapAt:1.2, rushAt:3 } },
-  scoutmaster:{ parried:scout.parried, souls:800, health:104, posture:POSTURE*3,
+  scoutmaster:{ parried:scout.parried, souls:800, size:[[104,POSTURE*3],[208,180],[351,240],[481,300]], // a mini-boss. More than one only counts in Fight the Boss, and grows as Big Toast's does; on Scout Island he always has the first
     blows:{ swipe:[12,15], swipe2:[12,15], slam:[18,18], grab:[0,0], hold:[50,0] },
     pause:[[.10,.45],[.10,.45]], first:.4, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },
 
@@ -62,7 +62,7 @@ export const NUMBERS={
     blows:{ chop:[16,16], chop2:[16,16], cleave:[28,26], hook:[14,18], charge:[18,22], short:[9,12], behind:[18,16], behindL:[18,16], rush:[22,22], stomp:[30,28], whirl:[20,16], shoulder:[26,26], halt:[26,26], hurl:[14,14] },
     pause:[[.55,1.05],[.20,.45]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[7,7] }, firsts:{ spinAt:0, leapAt:3 } },
   shogun:{ souls:2500, size:[[480,220],[960,320],[1600,430],[2250,540]], parried:42, // the most of all bosses
-    blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,20], level:[13,14], lunge:[13,13], dashcut:[16,16], check:[8,22], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
+    blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,20], level:[13,14], lunge:[13,13], dashcut:[16,16], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
       press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10] },
     pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[6,6*.8], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
   witch:{ souls:1000, size:[[250,120],[720,220],[1280,320],[1800,420]], parried:42, thrown:10, // thrown: the posture she loses when it is only a knife that is parried

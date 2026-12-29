@@ -11,7 +11,7 @@ const S=BOSS.shock, idle=n => Array(n).fill(NEUTRAL);
 const angry=(B, far, opts={}) => { const n=far.length, g=new B.Sim({ seed:5, players:n, ...opts }); while (g.s.phase==='count') g.tick(idle(n)); const b=g.s.f[1]; b.x=b.z=0; b.wait=1e9; b.health=b.most/2; g.team.forEach((p,k) => { const a=k*2*Math.PI/n; p.x=Math.sin(a)*far[k]; p.z=Math.cos(a)*far[k]; p.vx=p.vz=0; }); g.events.length=0; return g; };
 const rage=(g, press=() => NEUTRAL) => { const b=g.s.f[1], n=g.opts.players; let i=0; do { b.wait=1e9; g.tick(Array.from({ length:n },(_,k) => press(k,b,g))); } while ((b.state==='ignite'||i<3)&&i++<600); return g; };
 const waves=g => g.events.filter(e => e.kind==='hit'&&e.move===SHOCKWAVE), away=p => Math.hypot(p.x,p.z);
-for (const B of BOSSES) {
+for (const B of BOSSES.filter(B => B.kit.spec.hot)) { // the mini-boss has one phase (hot:0), so no rage and no shockwave
   test(`${B.name}: his rage throws the player back and hurts them, once, when it bursts`, () => {
     const g=angry(B,[3]), [p,b]=g.s.f; let at=-1; rage(g,() => { if (at<0&&p.health<RULES.health) at=b.t; return NEUTRAL; }); assert.equal(waves(g).length,1); assert.equal(p.health,RULES.health-S.damage); assert.ok(p.posture>0);
     assert.ok(away(p)>5.5&&away(p)<8,'thrown to '+away(p)); const burst=B.kit.clips.ignite.burst; assert.ok(at>=burst&&at<burst+.25,at+' after '+burst); assert.equal(g.events.filter(e => e.kind==='shock').length,1); });
