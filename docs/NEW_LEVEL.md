@@ -20,7 +20,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] Players can walk, dash and roll off every ledge and the open sides of stairs; falling brings them back to the start, and beaten enemies stay beaten.
 - [ ] Invisible barriers only where needed; God mode shows them as purple walls, steep slopes as low orange ones, and the map shows the same lines.
 - [ ] The camera never clips or sees through anything.
-- [ ] Mobs notice a player only when they see them (cone, 10 m, anything in the way blocks sight) or hear footsteps within 2 m; crouching is silent. Each mob notices for himself.
+- [ ] Mobs notice a player only when they see them (cone, 10 m, anything in the way blocks sight) or hear footsteps within 5 m; crouching is silent. Each mob notices for himself.
 - [ ] Lock-on works on enemies who haven't noticed the player, within 18 m, and doesn't alert them. No automatic lock-on except for bosses.
 - [ ] Three healing pots (F), each half of full health.
 - [ ] Chests open with E. The large chest holds the spin attack; the shotgun is not in chests (it comes from the Gods' offer). `holds` in the places file.

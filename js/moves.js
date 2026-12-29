@@ -800,6 +800,10 @@ const THROW = {
   quiet:.60,       // and no hit blocked or parried for this long; otherwise the press is the normal first attack
   height:1.60, ahead:.60, // where the flight begins, metres above the floor and in front of the thrower: the hand lets go at the top of its swing, see LETGO
   join:.15,        // seconds in which the weapon comes from the hand onto that line
+  // Holding the attack button keeps the weapon drawn back from at seconds on the clip: full after full seconds, let go by itself after most. Fully drawn it leaves speed faster and flies range further (shares of the weapon's own).
+  draw:{ at:.45, full:.8, most:3, speed:.35, range:.5 },
+  head:1.5, headFrom:.70, chest:.56, // a hit on the head does this many times the damage; the head begins this far up a body, and a throw that isn't aimed higher goes for the chest, this far up
+  back:5,          // seconds on the floor after which the weapon is back in its owner's hand
   size:.20,        // radius of the flying weapon for the hit test
   pick:1.20,       // the owner picks it up from this far away
   inside:1.0,      // it always comes to rest at least this far inside the edge a fighter can reach
@@ -811,13 +815,16 @@ const THROW = {
   quillblade:{ speed:22, fast:6, slow:6, range:15, spin:3.9, damage:20, posture:20 },
   broadwing:{ speed:18, fast:4.5, slow:5, range:12, spin:3, damage:30, posture:33 }, longbill:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:28, posture:24 } };
 // How long the flight takes to cover some metres, counted from the release, and the whole flight without them.
-const flightTime = (weapon, metres) => { const w=THROW[weapon], d=Math.min(metres ?? w.range, w.range), brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast));
+// power: how far it was drawn back, 0 to 1.
+const thrown = (weapon, power=0) => { const w=THROW[weapon], D=THROW.draw, k=1+D.range*power; return power>0 ? { ...w, speed:w.speed*(1+D.speed*power), fast:w.fast*k, range:w.range*k } : w; };
+const flightTime = (weapon, metres, power=0) => { const w=thrown(weapon,power), d=Math.min(metres ?? w.range, w.range), brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast));
   return d<=w.fast ? Math.max(0,d)/w.speed : w.fast/w.speed+(w.speed-Math.sqrt(Math.max(0,w.speed**2-2*brake*(d-w.fast))))/brake; };
 // Where the thrown weapon is, s seconds after release: distance along the floor, height, turns, tilt and speed. lift: how far up it was aimed, in radians.
+// y: the height without the floor in its way, for ground that is lower than where it was thrown; up and done are for level ground.
 // It goes straight where it was aimed and sinks more and more: thrown level it reaches the floor at range. Thrown upwards it is still in the air then, goes on at its last speed and comes down with THROW.pull.
-const flight = (weapon, s, lift=0) => { const w=THROW[weapon], T=flightTime(weapon), t=lift>0?Math.max(0,s):Math.min(Math.max(0,s),T), on=Math.min(t,T), over=t-on, h=THROW.height-.06, brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast)), late=Math.max(0,on-w.fast/w.speed), far=w.speed*on-brake*late*late/2+w.slow*over, speed=w.speed-brake*late;
+const flight = (weapon, s, lift=0, power=0) => { const w=thrown(weapon,power), T=flightTime(weapon,undefined,power), t=Math.max(0,s), on=Math.min(t,T), over=t-on, h=THROW.height-.06, brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast)), late=Math.max(0,on-w.fast/w.speed), far=w.speed*on-brake*late*late/2+w.slow*over, speed=w.speed-brake*late;
   const sunk=h*(on/T)**2+2*h/T*over+THROW.pull*over*over/2, sinks=2*h*on/(T*T)+THROW.pull*over, up=THROW.height+far*Math.sin(lift)-sunk;
-  return { along:THROW.ahead+far*Math.cos(lift), up:Math.max(.06,up), turn:w.spin/w.speed*360*far, fall:Math.atan2(sinks-speed*Math.sin(lift), speed*Math.cos(lift))*180/Math.PI, speed, done:up<=.06+1e-9 }; };
+  return { along:THROW.ahead+far*Math.cos(lift), up:Math.max(.06,up), y:up, turn:w.spin/w.speed*360*far, fall:Math.atan2(sinks-speed*Math.sin(lift), speed*Math.cos(lift))*180/Math.PI, speed, done:up<=.06+1e-9 }; };
 const PUNCH = { damage:3, posture:4 };
 const BARE = { p:[0,-.08,0], c:[6,8,0], g:[.14,1.12,.40], d:[1,-.04,-.12], e:[0,-1,0], hs:.27 };
 

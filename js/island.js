@@ -27,7 +27,7 @@ export const ISLAND={
   // Respawn in the menu, only in God mode, asked for by Clarence: the number for the map that means it. See respawn.
   spawn:{ button:8 },
   // near: from how far a mob hears footsteps, in metres. from: anything slower than this makes none, in metres a second. wait: seconds until he turns. turn: how fast he does, in radians a second. looks: how long he then looks that way before he forgets about it.
-  ears:{ near:2, from:.6, wait:.4, turn:5, looks:1.5 },
+  ears:{ near:5, from:.6, wait:.4, turn:5, looks:1.5 },
   startle:.4, // seconds between seeing a player and going after them, asked for by Clarence. Whoever is on his guard already, or is hit, goes at once
   hop:{ high:.22, lasts:.3 }, // the little jump of a mob who sees or hears a player, or sees an ally who fell or is after one, in metres and seconds. Only to be seen: the rules don't know of it
   // A dead ally, asked for by Clarence: a mob who sees one, with the same eyes as he sees a player, goes to the body, looks at it and then searches the ground round it. He tells nobody, and each body alarms him once.
@@ -199,7 +199,7 @@ class Trail extends Sim {
       path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
       lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) { [f.sx,f.sz]=isle.footing(f,f.x,f.z); Object.assign(f,{ aloft:true, off:false, base:stand(f) }); } },
       downs:f => me(f)&&f.aloft?isle.downs(f):up('downs',f), hangs:f => me(f)&&f.aloft&&isle.hangs(f),
-      keep:(f,inside) => isle.keep(f,inside), open:(x,z,f) => f?isle.passes(x,z,f)?1:-1:isle.open(x,z,isle.s.f[k+1]), // f: whose weapon flies there. It goes by where its owner is, not by the mob they are up against, who may be on another floor
+      keep:(f,inside) => isle.keep(f,inside), under:(f,x,z) => stand(f,x,z)-stand(f,f.flyX,f.flyZ), open:(x,z,f) => f?isle.passes(x,z,f)?1:-1:isle.open(x,z,isle.s.f[k+1]), // f: whose weapon flies there. It goes by where its owner is, not by the mob they are up against, who may be on another floor
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
       aims:(f,foe,yaw) => (!me(f)||far(f,foe)<ISLAND.near)&&up('aims',f,foe,yaw),

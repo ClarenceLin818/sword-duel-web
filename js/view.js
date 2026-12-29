@@ -249,6 +249,8 @@ export class View {
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
     v.down=f.state==='rise'?clamp(-q.p[1]/.5,0,1):0; if (id==='rise'&&v.id==='shot') v.from=v.now=null; // nobody stands up on the way from the flight to the floor
     const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    // Held, the throw is drawn back further, and trembles once it is as far as it goes.
+    if (q&&f.state==='attack'&&f.move==='throw'&&f.armed&&f.draw>0) { const k=ease(f.draw)*clamp((THROW.release-f.t)/(THROW.release-THROW.draw.at),0,1), shake=f.draw>=1?Math.sin(this.time*46)*.006:0; q={ ...q, g:[q.g[0]+.04*k+shake,q.g[1]-.06*k,q.g[2]-.20*k], c:[q.c[0]-7*k,q.c[1]*(1+.18*k),q.c[2]], p:[q.p[0],q.p[1]-.05*k,q.p[2]-.05*k] }; }
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
     const end=q; if (thrown&&v.from&&v.blend<v.fade) { const k=ease(v.blend/v.fade), on=c => q[c].map((x,j) => lerp(v.from[c][j],x,k)), p=on('p'), by=c => q[c]&&q[c].map((x,j) => x+p[j]-q.p[j]); q={ ...q, g:by('g'), l:by('l'), p, fr:on('fr'), fl:on('fl') }; }
     else if (v.from&&v.blend<v.fade&&!(tumbled&&Math.abs(v.from.flip-q.flip)>60)) { const k=ease(v.blend/v.fade), hips=v.from.hy; q=mix(carryOn(v.from,v.speed,v.blend),q,k); if (hips&&q.hy===undefined) q.hy=lerp(hips,0,k); }
@@ -299,7 +301,7 @@ export class View {
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
-    this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
+    this.course(sim,me); this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
     this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => !f.giant&&this.remember(this.F[i],f.state==='dash'));
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
@@ -382,17 +384,26 @@ export class View {
     const B=solve(q).w, at=y => { const p=new T.Vector3(0,y,0).applyMatrix4(B).multiplyScalar(.01); return new T.Vector3(p.x,p.z,-p.y); }, p=at(PIVOT[a.type]*100), d=at(100).sub(at(0));
     return this.grips[w]={ p, tilt:Math.atan2(-d.y,d.z) };
   }
+  // A dotted line along the way the player's own throw would fly now, from the moment the weapon is drawn back. Nobody else sees it.
+  course(sim, me) {
+    const N=48, o=this.dots??=(() => { const g=new T.Group(), shape=new T.OctahedronGeometry(.05,1), paint=new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.9, depthWrite:false }); for (let n=0;n<N;n++) g.add(new T.Mesh(shape,paint)); g.visible=false; g.userData.air=true; this.S.add(g); return g; })();
+    const s=sim.s, f=s.f[me], on=!!f&&f.state==='attack'&&f.move==='throw'&&f.armed&&s.phase==='fight'; o.visible=on; if (!on) return;
+    const foe=s.f[sim.facing(me)], lift=f.loose||!foe?f.lift:sim.chest(f,foe), sn=Math.sin(f.face), cs=Math.cos(f.face), gap=.5; let n=0, t=0;
+    for (let d=THROW.ahead+.4+(this.time*1.6%1)*gap;n<N&&t<6;) { let F=spun(f.w,t,lift,f.draw); while (F.along<d&&!F.done&&t<6) { t+=.004; F=spun(f.w,t,lift,f.draw); } const x=f.x+sn*F.along, z=f.z+cs*F.along; const y=F.y+this.floor(f.x,f.z); if (F.along<d||y<this.floor(x,z)+.05||sim.open(x,z,f)<=0) break; const m=o.children[n++]; m.visible=true; m.position.set(x,y,z); d=F.along+gap*Math.max(.35,Math.cos(lift)); }
+    o.dotted=n; for (;n<N;n++) o.children[n].visible=false;
+  }
   toss(s, i, extra) {
     const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
     for (const id in v.out) v.out[id].visible=id===f.w;
-    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP), e=ease(Math.min(1,t/THROW.join)), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
+    const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), g=this.grip(f.w), F=spun(f.w,t,f.flyP,f.flyK), e=ease(Math.min(1,t/THROW.join)), sn=Math.sin(f.flyA), cs=Math.cos(f.flyA);
     let tilt=(F.turn+F.fall)*Math.PI/180+g.tilt*(1-e), roll=-Math.PI/2;
-    if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.up,e),f.flyZ+cs*far-sn*side); }
+    const base=this.floor(f.flyX,f.flyZ), over=(x,z,y) => Math.max(y,this.floor(x,z)+THROW.rest.lie); // its height is counted from where it was thrown, not from the ground under it: off a bridge or a ledge it flies on level
+    if (!down) { const far=lerp(g.p.z,F.along,e), side=g.p.x*(1-e); o.position.set(f.flyX+sn*far+cs*side,lerp(g.p.y,F.y,e),f.flyZ+cs*far-sn*side); o.position.y=over(o.position.x,o.position.z,base+o.position.y); }
     else { // it bounces off what it hit, or slides on, and ends up flat on the floor
       const u=clamp((now-f.restAt+THROW.fall)/THROW.fall,0,1), struck=f.fallY>.2, end=(Math.round(tilt/Math.PI+(struck?.8:0)))*Math.PI, hop=struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0;
-      o.position.set(lerp(f.fallX,f.restX,u),lerp(f.fallY,THROW.rest.lie,struck?u*u:u)+hop,lerp(f.fallZ,f.restZ,u)); tilt=lerp(tilt,end,struck?u:ease(u)); roll*=1-ease(u);
+      o.position.set(lerp(f.fallX,f.restX,u),0,lerp(f.fallZ,f.restZ,u)); o.position.y=over(o.position.x,o.position.z,lerp(over(f.fallX,f.fallZ,base+f.fallY),this.floor(f.restX,f.restZ)+THROW.rest.lie,struck?u*u:u)+hop); tilt=lerp(tilt,end,struck?u:ease(u)); roll*=1-ease(u);
       if (u>=1) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+this.floor(f.restX,f.restZ),f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
-    o.position.y+=this.floor(o.position.x,o.position.z); o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=roll; // the edge leads while it spins, and it comes to lie flat
+    o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=roll; // the edge leads while it spins, and it comes to lie flat
   }
   // How far the free camera stands to the right of the fighter.
   get shoulder() { const c=this.R.domElement; return c.clientWidth<c.clientHeight?.75:SIGHT.side; }
@@ -424,7 +435,8 @@ export class View {
     { const p=cam.position, y=p.y-a.y; if (Math.hypot(p.x-a.x,p.z-a.z)<LENS.body&&y>-.2&&y<2.05) this.F[me].root.visible=false; }
     this.side=A.locked||G>0?this.shoulder:(cam.position.z-a.z)*fx-(cam.position.x-a.x)*fz; // how far to the right of the fighter the middle of the screen is
     this.shake*=Math.exp(-dt*11); if (this.rumbling) { const r=this.rumbling; r.t+=dt; this.shake=Math.max(this.shake,r.size*Math.exp(-r.t/.55)); if (r.t>1.8) this.rumbling=null; } let dip=0; for (const d of this.dips||[]) { d.t+=dt; dip+=d.by*(d.t/.05)*Math.exp(1-d.t/.05); }
-    cam.fov=tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI; cam.rotation.set(tip-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,yaw+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
+    { const f=s.f[me], pull=f.state==='attack'&&f.move==='throw'&&f.armed?f.draw:0; this.zoom=fresh?0:(this.zoom||0)+(pull-(this.zoom||0))*(1-Math.exp(-dt*(pull?7:10))); } // drawing a throw back brings the camera in a little
+    cam.fov=(tall?62:2*Math.atan(Math.tan(40*Math.PI/180)*9/16)*180/Math.PI)*(1-.14*ease(this.zoom)); cam.rotation.set(tip-dip*Math.PI/180+Math.sin(this.time*71)*this.shake*.012,yaw+Math.PI+Math.sin(this.time*83)*this.shake*.012,0,'YXZ'); cam.updateProjectionMatrix();
   }
   // Everybody else who can be seen, as upright cylinders the camera stays out of. The big ones also stop it when they stand behind the player.
   bodies(s, at, me) { const out=[]; s.f.forEach((f,i) => { if (i===me||f.gone||f.state==='dead'||f.state==='held') return; const g=this.giantOf[i]; if (g?g.root.visible:this.F[i]?.root.visible) { const tall=g?Math.max(1.9,(g.head.y-at[i].y)*1.15):1.9; out.push({ x:at[i].x, y:at[i].y, z:at[i].z, r:g?clamp(tall*.25,.42,1.7):.42, tall, big:tall>3 }); } }); if (this.king?.root.visible) { const p=this.king.root.position; out.push({ x:p.x, y:p.y, z:p.z, r:.45, tall:1.6, big:false }); } return out; }

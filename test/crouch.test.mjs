@@ -18,13 +18,13 @@ test('crouch: attacking, blocking, dodging, jumping, a new sprint, a hit and the
   const { g, p }=behind(12); run(g,20,() => go(Math.PI,{ forward:1, sprint:true })); run(g,1,() => go(0,{ forward:1, sprint:true, ...C })); run(g,20,() => go(0,{ forward:1, sprint:true })); assert.ok(p.low&&!p.sprint);
   g.set(p,'hit',{ from:'hitL', hitFor:.3 }); run(g,2,() => go(0)); assert.ok(!p.low); });
 test('crouch: a press during a roll counts once the roll is over', () => { const { g, p }=behind(12); run(g,2,() => go(0,{ roll:true })); run(g,30,() => go(0)); assert.equal(p.state,'roll'); run(g,1,() => go(0,C)); run(g,25,() => go(0)); assert.ok(p.low); });
-test('footsteps: a mob hears them within two metres behind him, waits, then turns and sees the player', () => {
-  const { g, m, p }=behind(3.2); let heard=-1, turned=-1, saw=-1; for (let i=0;i<240&&saw<0;i++) { g.tick([go(0,{ forward:heard<0?1:0 })]); if (heard<0&&m.ear>=0) { heard=i; assert.ok(Math.abs(Math.hypot(p.x-m.x,p.z-m.z)-E.near)<.12); } if (turned<0&&Math.abs(m.face)>.01) turned=i; if (g.after(5)) saw=i; }
+test('footsteps: a mob hears them within five metres behind him, waits, then turns and sees the player', () => {
+  const { g, m, p }=behind(6.2); let heard=-1, turned=-1, saw=-1; for (let i=0;i<240&&saw<0;i++) { g.tick([go(0,{ forward:heard<0?1:0 })]); if (heard<0&&m.ear>=0) { heard=i; assert.ok(Math.abs(Math.hypot(p.x-m.x,p.z-m.z)-E.near)<.12); } if (turned<0&&Math.abs(m.face)>.01) turned=i; if (g.after(5)) saw=i; }
   assert.ok(heard>=0); assert.ok(Math.abs((turned-heard)/60-E.wait)<.05,`turned after ${(turned-heard)/60}`); assert.ok(saw-turned>20&&saw-turned<60,`saw after ${(saw-heard)/60}`); assert.equal(kinds(g,'heard').length,1); assert.equal(m.ear,-1); });
 test('footsteps: nobody hears someone who crouches, stands still, or is further away', () => {
   let { g, m, p }=behind(3.2); run(g,1,() => go(0,C)); run(g,90,() => go(0,{ forward:1 })); assert.ok(Math.hypot(p.x-m.x,p.z-m.z)<1); assert.ok(m.ear<0&&!g.after(5));
   ({ g, m }=behind(1.2)); run(g,120,() => go(0)); assert.ok(m.ear<0&&!g.after(5));
-  ({ g, m }=behind(2.6)); run(g,120,i => go(0,{ side:i%40<20?1:-1 })); assert.ok(m.ear<0&&!g.after(5)); });
+  ({ g, m }=behind(5.6)); run(g,120,i => go(0,{ side:i%40<20?1:-1 })); assert.ok(m.ear<0&&!g.after(5)); });
 test('footsteps: dashes, rolls and landings are heard too', () => { for (const o of [{ dash:true },{ roll:true },{ jump:true }]) { const { g, m }=behind(1.7); let heard=false; run(g,70,i => { heard||=m.ear>=0; return go(0,i<2?o:{}); }); assert.ok(heard,JSON.stringify(o)); } });
 test('footsteps: whoever runs up from behind still has time for a backstab, and whoever hides is forgotten', () => {
   let { g, m, p }=behind(4); run(g,60,() => go(0,{ forward:Math.hypot(p.x-m.x,p.z-m.z)>1.4?1:0, attack:Math.hypot(p.x-m.x,p.z-m.z)<1.7 })); assert.ok(kinds(g,'swing').some(e => e.move==='critical'));
