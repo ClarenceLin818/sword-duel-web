@@ -1,7 +1,7 @@
 """The Shogun's red draw: the blade slides into its scabbard and clicks home, and leaves it again with one shing. All of it computed from noise and sines.
 Clarence's reference clips were only measured (how loud each band is, and when); no part of them is in here.
 
-python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; in the game are iaisheathe1, one slash as iaicut1 and one stomp as bones1, all .flac
+python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; in the game are iaisheathe1, one slash as iaicut1 and stomp1 as bones1, all .flac
 """
 import sys
 
@@ -227,35 +227,24 @@ def dark(x, hz):
     return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / R) / hz) ** 6), len(x))
 
 
-def stomp_a(rng):
-    """Snap and crunch: one big break in the moment of contact, and a dozen smaller ones that pour out of it, ever lower and further apart."""
+AFTER = .085    # seconds from the break to the crack
+
+
+def stomp(rng):
+    """One thick bone, dry: a single deep break, and right behind it one sharp crack."""
     n = len(time(.42))
     t = time(.42)
-    thud = np.sin(2 * np.pi * np.cumsum(50 + 60 * np.exp(-t / .025)) / R) * np.exp(-t / .050) * np.clip(t / .003, 0, 1)
-    x = .9 * crack(rng, n, 0, [(620, 1., .013), (980, .9, .011), (1450, .8, .009), (1900, .6, .007), (2600, .5, .006), (3400, .35, .005)], .0015)
-    at = .005
-    for k in range(13):
-        low = 1 - .3 * at / .12
-        loud = 10 ** (-(5 if k in (1, 4) else 8 + 1.1 * k) / 20)
-        x += loud * crack(rng, n, at, [(rng.uniform(500, 2500) * low, rng.uniform(.6, 1), rng.uniform(.003, .008)) for _ in range(3)], rng.uniform(.001, .003))
-        at += .004 * 1.17 ** k * rng.uniform(.7, 1.3)
-    x = dark(drive(x, 2.6), 7000)
-    wet = sweep(rng.normal(0, 1, n), 400 + 500 * np.exp(-t / .06), 3)
-    wet = wet / wet.std() * grain(rng, n, .7, 35) * soft((t - .012) / .02) * np.exp(-t / .06)
-    edge = noise(rng, n, [(1500, -40), (3000, 0), (8000, 0), (14000, -30)]) * np.exp(-t / .002) / 3
-    return (.75 * thud + 1. * x + .16 * wet + .35 * edge) * np.clip((.42 - t) / .1, 0, 1)
-
-
-def stomp_b(rng):
-    """One thick bone, dry: a single deep break with three splinters behind it."""
-    n = len(time(.36))
-    t = time(.36)
     thud = np.sin(2 * np.pi * np.cumsum(64 + 40 * np.exp(-t / .02)) / R) * np.exp(-t / .045) * np.clip(t / .003, 0, 1)
     x = crack(rng, n, 0, [(420, 1., .018), (690, .9, .016), (1100, .8, .013), (1500, .6, .011), (1800, .5, .010)], .002)
-    for at, db in ((.018, -7), (.041, -11), (.075, -16)):
+    for at, db in ((.018, -7), (.041, -11)):
         x += 10 ** (db / 20) * crack(rng, n, at, [(rng.uniform(900, 3000), 1., .004) for _ in range(2)], .0015)
     edge = noise(rng, n, [(1500, -40), (3000, 0), (8000, 0), (14000, -30)]) * np.exp(-t / .002) / 3
-    return (.8 * thud + drive(x, 1.9) + .4 * edge) * np.clip((.36 - t) / .1, 0, 1)
+    snap = crack(rng, n, AFTER, [(1150, .8, .009), (1750, 1., .008), (2500, .9, .006), (3300, .7, .005), (4600, .5, .003)], .0008)
+    snap += .3 * crack(rng, n, AFTER + .013, [(2100, 1., .004), (3100, .7, .003)], .0008)
+    k = int(AFTER * R)
+    late = np.zeros(n)
+    late[k:] = edge[:n - k]
+    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .5 * late) * np.clip((.42 - t) / .1, 0, 1)
 
 
 def loudest(x, ms=100):
@@ -263,7 +252,7 @@ def loudest(x, ms=100):
     return max(10 * np.log10((x[i:i + n] ** 2).mean() + 1e-12) for i in range(0, len(x) - n + 1, 240))
 
 
-MADE = (("iaisheathe1", sheathe, -17.5, 10, 12), ("slasha1", slash_a, -13.5, 100, 13), ("slashb1", slash_b, -13.5, 100, 14), ("stompa1", stomp_a, -9.5, 60, 21), ("stompb1", stomp_b, -9.5, 60, 22))
+MADE = (("iaisheathe1", sheathe, -17.5, 10, 12), ("slasha1", slash_a, -13.5, 100, 13), ("slashb1", slash_b, -13.5, 100, 14), ("stomp1", stomp, -9.5, 60, 22))
 if __name__ == "__main__":
     for name, make, level, ms, seed in MADE:
         x = make(np.random.default_rng(seed))
