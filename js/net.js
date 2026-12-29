@@ -3,7 +3,7 @@
 import { FLOORS } from './sim.js';
 import { bossNo } from './bosses.js';
 import { runCard } from './run.js';
-export const VERSION = 127;
+export const VERSION = 128;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
 // An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle-, one to Orc Canyon with canyon-, one to Kingsbell Road with kingdom-, one to the Road to the Shogun with castle- and one to a Run through several of them with run-, so that whoever opens it knows what they are joining.
