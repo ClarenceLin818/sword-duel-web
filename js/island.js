@@ -4,7 +4,7 @@
 // The player, or the host, is fighter 0, mob k of MOBS (island-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
-import { Sim, RULES, STEP, WEAPON_IDS, ARMS, SPIN, whirling, MOBILE, JUMP, AIR, NEUTRAL, fighter, soar, SPECIAL } from './sim.js';
+import { Sim, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BOSS, wakes } from './boss.js';
 import { CAST } from './cast.js';
@@ -80,8 +80,7 @@ const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','co
 const STILL={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, loose:false, yaw:0 };
 // The shot as an attack, so that a hit follows the same rules as a blow.
 export const SHOTGUN={ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far, near:0, travel:ISLAND.gun.far, parry:'parryL', heavy:true, root:[[0,0]] };
-const HOLDS={ grab:'hold', seize:'cast', bite:'feed', pounce:'maul' }; // every grab, and what follows once it has caught somebody
-const GRIPS=Object.values(HOLDS); // what somebody does with a player who is in their hands
+const GRIPS=['hold','cast','feed','maul']; // what somebody does with a player who is in their hands
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const copy=x => Array.isArray(x)?x.map(copy):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v]) => [k,copy(v)])):x;
 // Everything a mob's head keeps from one step to the next, always in the same order. The rest of it is set anew every time.
@@ -221,7 +220,6 @@ class Trail extends Sim {
         if (f.stopped||f.struck&bit||f.move==='critical'&&f.mark!==k+1) return false; const was=f.landed; f.landed=false; try { return up('lands',f)&&isle.level(p,m); } finally { f.landed=was; } },
       resolve:(i,move) => {
         const p=isle.p, m=J.s.f[1], n=i&&m.giant&&isle.many?took():'', was=m.hitN; if (i&&move==='grab'&&m.move!=='grab') return ''; // he has only two hands
-        if (i&&HOLDS[move]&&whirling(p)) return isle.grazes(J,k,HOLDS[move]);
         const god=!!i&&isle.god, { slide, flash, health, posture }=p;
         const had=m.health, stood=m.state; if (n) m.hitN=m[n]; J.s.freeze=0; isle.felling=!i&&isle.god; let how; try { how=up('resolve',i,move); } finally { isle.felling=false; } const z=god&&how==='hit'?0:J.s.freeze; J.s.freeze=0; if (god) { p.slide=slide; if (how==='hit') { p.flash=flash; p.health=health; p.posture=posture; Object.assign(isle.events.findLast(e => e.kind==='hit'),{ damage:0, god:true }); } } // seen and heard, and nothing else; a grab still holds them
         if (n&&how!=='grab') m.hitN=was; if (z>0) { p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
@@ -608,11 +606,6 @@ class Trail extends Sim {
     if (m&&!p.spun&&p.t>=m.hit) { p.spun=true; p.spinReady=s.now+N.load; }
     if (p.held_||s.now-p.spinItch>N.wait||left>1e-6||!p.armed||p.sip>=0||p.trig>=0||m&&p.t<m.guard||!this.handy()) return;
     this.bound=-1; const J=this.judge(p.mark); J.start(p,SPIN.move); Object.assign(p,{ struck:0, spinItch:-9, spun:false, low:false, sprint:false }); if (this.rival(p.mark)) this.say('swing',{ move:SPIN.move, since:0 }); }
-  // Nobody can get hold of a player who is spinning. The grab costs them as much health as being held would, and the attack goes on.
-  grazes(J, k, hold) {
-    const p=this.p, m=this.s.f[k+1], A=ARMS[m.w].M[hold], hits=J.kit?.M?.[hold]?.hits, much=this.god?0:hits?hits.reduce((n,h) => n+(h.damage??A.damage),0):A.damage, damage=Math.min(p.health,much);
-    m.landed=true; m.struck|=1<<playerAt(this.me); p.hitBy=k+1; if (!this.god) { p.health-=damage; p.flash=0; p.calmAt=this.s.now; p.pause=Math.max(p.pause,SPIN.pause); }
-    J.emit('hit',0,{ move:hold, damage, heavy:true, dist:J.dist(), shaft:false, was:'attack', steady:p.health>0, posture:0, broke:false, ...(this.god&&{ god:true }) }); if (p.health<=0) { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); } return 'hit'; }
   rival(i) { return false; } // is fighter i a friend one is fighting against, see kingdom.js
   // Would it hit anyone now?
   spinCovers() { const p=this.p; return p.spin&&p.armed&&this.spinLoads(p)<=1e-6&&p.state!=='dead'&&p.shot<0&&this.s.phase==='fight'&&this.targets().some(i => this.dist(i)<=ARMS[p.w].M[SPIN.move].reach&&this.level(p,this.s.f[i])); }

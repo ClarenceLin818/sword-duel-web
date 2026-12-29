@@ -26,12 +26,13 @@ test('spin: blows cost the player health but nothing interrupts it, except death
   for (const w of [0,1,2]) for (const t of [.05,.5,move(w).end-.05]) { const g=blow(range([[1,0,1.5]],w),t); assert.ok(g.p.health<100); assert.equal(kinds(g,'whirl').length,3,`${w} at ${t}`); assert.ok(kinds(g,'hit').some(e => e.steady)); }
   const late=range([[1,0,1.5]]); spin(late,3); while (late.p.t<move(0).end+.02) run(late,1); late.be(0); late.judge(1).resolve(1,'slash1'); assert.equal(late.p.state,'hit','once it no longer turns, a blow stops the player as always');
   const full=range([[1,0,1.5]]); full.p.posture=99; blow(full,.5); assert.equal(kinds(full,'break').length,0); const last=range([[1,0,1.5]]); last.p.health=1; blow(last,.5); assert.ok(kinds(last,'whirl').length<3); assert.ok(last.p.health<=0||last.p.state!=='attack'); });
-test('spin: no grab holds the player meanwhile, it only costs what being held would', () => {
-  const HOLDS={ grab:'hold', seize:'cast', bite:'feed', pounce:'maul' }; let seen=new Set();
+test('spin, shotgun: every grab catches a player who is using one, and ends it', () => {
+  const HOLDS={ grab:'hold', seize:'cast', bite:'feed', pounce:'maul' }, seen=new Set();
   for (const Kind of [IslandSim,CanyonSim,KingdomSim,CastleSim]) { const n=game(0,Kind).mobs.length+1; for (let i=1;i<=n;i++) { const probe=game(0,Kind), arms=probe.s.f[i]&&ARMS[probe.s.f[i].w]; if (!arms||seen.has(arms)) continue; seen.add(arms);
-    for (const grab in HOLDS) { if (!arms.M[grab]||!arms.M[HOLDS[grab]]) continue; seen.add(grab); for (const god of [false,true]) { const g=game(0,Kind,{ god }), p=g.p; beat(g,g.mobs.filter(k => k!==i)); g.be(0); g.judge(i).start(p,SPIN.move); p.t=.2; const m=g.s.f[i]; m.state='attack'; m.move=grab;
-      g.judge(i).resolve(1,grab); assert.equal(p.state,'attack',`${Kind.name} ${i} ${grab}`); assert.equal(p.move,SPIN.move); assert.equal(m.move,grab,'and nobody holds anybody'); assert.ok(god?p.health===100:p.health<100&&p.health>=40,`${grab} ${p.health}`);
-      if (!god) { p.t=move(0).end+.01; g.judge(i).resolve(1,grab); assert.equal(p.state,'held','after it a grab works as always'); } } } } }
+    for (const grab in HOLDS) { if (!arms.M[grab]||!arms.M[HOLDS[grab]]) continue; seen.add(grab); for (const gun of [false,true]) { const g=game(0,Kind), p=g.p; beat(g,g.mobs.filter(k => k!==i&&k!==g.mobs.length)); g.be(0); const m=g.s.f[i]; p.gun=gun;
+      if (gun) { run(g,3,k => go(0,{ map:k?0:1 })); assert.ok(p.trig>=0,'the shotgun is up'); g.be(0); } else { g.judge(i).start(p,SPIN.move); p.t=.5; }
+      m.state='attack'; m.move=grab; assert.equal(g.judge(i).resolve(1,grab),'grab',`${Kind.name} ${i} ${grab} ${gun}`); assert.equal(p.state,'held'); assert.equal(m.move,HOLDS[grab]); g.events.length=0;
+      run(g,2); assert.equal(p.state,'held'); assert.ok(p.trig<0); assert.equal(kinds(g,'whirl').length+kinds(g,'blast').length,0); } } } }
   for (const k in HOLDS) assert.ok(seen.has(k),k); });
 test('spin: ten seconds from one to the next, counted from the first time round, and an early press only clicks', () => {
   const g=range([]); run(g,60*31,i => go(0,{ map:i%2?0:N.button })); const t=kinds(g,'whirl').filter(e => e.turn===0).map(e => e.tick/60); assert.equal(t.length,3+(t.length>3)); for (let i=1;i<t.length;i++) assert.ok(t[i]-t[i-1]>=N.load&&t[i]-t[i-1]<N.load+.8,`${t[i]-t[i-1]}`); assert.ok(kinds(g,'click').some(e => e.what==='spin'));
