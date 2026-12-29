@@ -198,6 +198,27 @@ def drive(x, much):
     return np.tanh(much * x / np.abs(x).max()) / np.tanh(much)
 
 
+def sweep(x, centre, q):
+    """A band that moves: x through one resonance whose middle follows `centre`, a curve in Hz."""
+    g = np.tan(np.pi * np.minimum(centre, .45 * R) / R)
+    k = 1 / q
+    a1 = 1 / (1 + g * (g + k))
+    s1 = s2 = 0.
+    out = np.empty(len(x))
+    for n, (v, G, A) in enumerate(zip(x.tolist(), g.tolist(), a1.tolist())):
+        v3 = v - s2
+        v1 = A * s1 + G * A * v3
+        v2 = s2 + G * v1
+        s1, s2 = 2 * v1 - s1, 2 * v2 - s2
+        out[n] = v1 * k
+    return out
+
+
+def grain(rng, n, much=.35, rate=150):
+    w = np.fft.irfft(np.fft.rfft(rng.normal(0, 1, n)) * (np.fft.rfftfreq(n, 1 / R) < rate), n)
+    return np.clip(1 + much * w / w.std(), .1, 2.2)
+
+
 def crack(rng, n, at, modes, burst):
     """One break: a tiny burst of noise that sets a few modes of the piece ringing for some thousandths of a second. modes: (Hz, strength, life)."""
     i = int(at * R)
@@ -214,14 +235,14 @@ def dark(x, hz):
     return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / R) / hz) ** 6), len(x))
 
 
-AFTER = .085    # seconds from the break to the first crack
-LAST = .180     # and to the second, which ends it
+AFTER = .085    # seconds from the break to the crack
+LAST = .150     # and to the crunch that ends it
 
 
 def stomp(rng):
-    """One thick bone, dry: a single deep break, and right behind it two sharp cracks, the last a little lower."""
-    n = len(time(.50))
-    t = time(.50)
+    """One thick bone, dry: a single deep break, right behind it one sharp crack, and then a crunch: many small breaks, ever lower and further apart."""
+    n = len(time(.48))
+    t = time(.48)
     thud = np.sin(2 * np.pi * np.cumsum(64 + 40 * np.exp(-t / .02)) / R) * np.exp(-t / .045) * np.clip(t / .003, 0, 1)
     x = crack(rng, n, 0, [(420, 1., .018), (690, .9, .016), (1100, .8, .013), (1500, .6, .011), (1800, .5, .010)], .002)
     for at, db in ((.018, -7), (.041, -11)):
@@ -229,13 +250,20 @@ def stomp(rng):
     edge = noise(rng, n, [(1500, -40), (3000, 0), (8000, 0), (14000, -30)]) * np.exp(-t / .002) / 3
     snap = crack(rng, n, AFTER, [(1150, .8, .009), (1750, 1., .008), (2500, .9, .006), (3300, .7, .005), (4600, .5, .003)], .0008)
     snap += .3 * crack(rng, n, AFTER + .013, [(2100, 1., .004), (3100, .7, .003)], .0008)
-    last = crack(rng, n, LAST, [(950, .8, .010), (1450, 1., .009), (2150, .9, .007), (2900, .7, .005), (4100, .5, .003)], .0008)
-    last += .35 * crack(rng, n, LAST + .010, [(1800, 1., .004), (2700, .7, .003)], .0008)
+    crunch = np.zeros(n)
+    at = LAST
+    for k in range(16):
+        low = 1 - .35 * (at - LAST) / .2
+        loud = 10 ** (-(.45 * k + rng.uniform(0, 4) * (k % 3 > 0)) / 20)
+        crunch += loud * crack(rng, n, at, [(rng.uniform(600, 2800) * low, rng.uniform(.6, 1), rng.uniform(.003, .007)) for _ in range(3)], rng.uniform(.001, .002))
+        at += .007 * 1.07 ** k * rng.uniform(.7, 1.3)
+    wet = sweep(rng.normal(0, 1, n), 450 + 500 * np.exp(-np.maximum(t - LAST, 0) / .08), 3)
+    wet = wet / wet.std() * grain(rng, n, .7, 35) * soft((t - LAST) / .02) * np.exp(-np.maximum(t - LAST, 0) / .08)
+    crunch = dark(drive(crunch, 2.6), 7500) + .13 * wet
     late = np.zeros(n)
-    for at, a in ((AFTER, 1.), (LAST, .9)):
-        k = int(at * R)
-        late[k:] += a * edge[:n - k]
-    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + 1.05 * drive(last, 2.2) + .5 * late) * np.clip((.50 - t) / .1, 0, 1)
+    k = int(AFTER * R)
+    late[k:] = edge[:n - k]
+    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .65 * crunch + .5 * late) * np.clip((.48 - t) / .1, 0, 1)
 
 
 def loudest(x, ms=100):
