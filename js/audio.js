@@ -16,9 +16,9 @@ export function play(name, { pitch=1, loud=1, exact }={}) {
   const b=bank[name]; if (!b?.length||ctx.state!=='running'||document.hidden) return;
   const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b[Math.floor(Math.random()*b.length)]; s.playbackRate.value=pitch*(exact?1:.95+Math.random()*.1); g.gain.value=loud*volume.near; s.connect(g).connect(out.fx); s.start(); return g; }
 export const fade=g => { if (g) g.gain.setTargetAtTime(0,ctx.currentTime,.03); }; // ends a sound that play() gave back
-// ---------- the crowd in the two small arenas and the orc pit, the sea and fires round the island, Scout Island's quieter sea without the crackle, the wind in the canyon and the bells of the kingdom ----------
+// ---------- the crowd in the two small arenas and the orc pit, the sea and fires round the island, Scout Island's quieter sea without the crackle, the bells of the kingdom ----------
 // Files are only fetched once such an arena is on. CROWDS and AMBIENT: how long each loop is, in seconds. VOICE: whose cheers an arena uses, if not the birds'. mood runs from 0 to 1 and makes the murmur louder; the menu halves it. share: how loud the crowd and its cheers are in this fight.
-const CROWDS={ birdcage:20, roost:18, orcpit:18 }, VOICE={ orcpit:'orc' }, AMBIENT={ emberisle:24, scoutisland:24, orccanyon:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, share=1, asked={};
+const CROWDS={ birdcage:20, roost:18, orcpit:18 }, VOICE={ orcpit:'orc' }, AMBIENT={ emberisle:24, scoutisland:24, kingdom:24 }, CHEERS={ cheersmall:3, cheermiddle:2, cheerbig:2 }; let stands, murmur, shout, share=1, asked={};
 const fetchOnce=(file,then) => { if (asked[file]) return; asked[file]=true; load(file).then(then).catch(() => { setTimeout(() => { delete asked[file]; },2e4); }); }; // what couldn't be loaded is asked for again a while later, not in every frame
 export function crowd(place, mood=0, quiet=false, part=1) {
   share=part; if (!ctx) return; const t=ctx.currentTime, people=!!CROWDS[place], name=people||AMBIENT[place]?place:'';
@@ -56,5 +56,5 @@ let score, follow;
 export function music(w, quiet=false) { if (!ctx) return; if (!score) { if (!w) return; score=bossMusic(ctx,out.music,new URL('../sounds/music/',import.meta.url)); follow=follower(score); } follow(volume.master*volume.music?w:null); score.quiet(quiet); }
 // ---------- what a level sounds like where the player stands, and its short phrases of music ----------
 // id: the level. Only those with a plan in level-sound.js have this, the others still have one loop each (crowd). See frame() there for the rest. With its slider at 0 nothing is played or fetched.
-let around; export function place(id, me, how) { if (!ctx) return; const on=PLANS[id]&&volume.master*volume.place; if (!around) { if (!on) return; around=levelSound(ctx,out.place,out.phrase,new URL('../sounds/road/',import.meta.url)); } around.frame(on?id:'',me,how); }
+let around; export function place(id, me, how) { if (!ctx) return; const on=PLANS[id]&&volume.master*volume.place; if (!around) { if (!on) return; around=levelSound(ctx,out.place,out.phrase,new URL('../sounds/level/',import.meta.url)); } around.frame(on?id:'',me,how); }
 export const endingPlays=() => !!score?.ending; // the music has its own last chord for a win or a defeat

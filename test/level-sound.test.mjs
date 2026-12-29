@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readdirSync } from 'node:fs';
 import { PLANS, partAt, levelSound } from '../js/level-sound.js'; import { LANDS } from '../js/lands.js';
-const at=f => new URL('../sounds/road/'+f,import.meta.url), files=P => [...Object.keys(P.loops).map(k => 'bed-'+k),...P.singles.flatMap(o => o.files),...Object.values(P.phrases).map(k => 'phrase-'+k)];
+const at=f => new URL('../sounds/level/'+f,import.meta.url), files=P => [...Object.keys(P.loops).map(k => 'bed-'+k),...P.singles.flatMap(o => o.files),...Object.values(P.phrases).map(k => 'phrase-'+k)];
 
 test('every plan belongs to a level, has all its files, and no file is left over',() => { const used=new Set();
   for (const id in PLANS) { assert.ok(LANDS.some(l => l.id===id),id); for (const f of files(PLANS[id])) { assert.ok(existsSync(at(f+'.mp3')),f); used.add(f+'.mp3'); } const names=PLANS[id].parts.map(p => p[0]); for (const o of PLANS[id].singles) for (const k of o.parts||[]) assert.ok(names.includes(k),k); }
