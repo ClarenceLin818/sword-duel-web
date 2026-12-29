@@ -240,6 +240,7 @@ LAST = .150     # and to the crunch that ends it
 SLOW = 16 / 1.5  # how much slower the crunch runs than it was first made, as Clarence asked; its pitch stays
 BREAKS = 5
 LOWER = .5       # and an octave down
+STEP = .78       # each break against the one before: about four semitones lower
 
 
 def stomp(rng):
@@ -256,17 +257,21 @@ def stomp(rng):
     crunch = np.zeros(n)
     at = LAST
     for k in range(BREAKS):
-        low = 1 - .35 * (at - LAST) / (.2 * SLOW)
-        loud = 10 ** (-(.45 * k + rng.uniform(0, 4) * (k % 3 > 0)) / 20)
-        crunch += loud * crack(rng, n, at, [(rng.uniform(600, 2800) * low * LOWER, rng.uniform(.6, 1), 2.4 * rng.uniform(.003, .007)) for _ in range(3)], rng.uniform(.001, .002))
-        at += SLOW * .007 * 1.07 ** k * rng.uniform(.7, 1.3)
+        tone = STEP ** k
+        for later, much in ((0, 1.), (.006, .5), (.014, .35)):  # each break splinters twice more at once
+            i = int((at + later / tone ** .5) * R)
+            u = np.arange(n - i) / R
+            piece = sum(a * np.exp(-u * tone ** .5 / life) * np.sin(2 * np.pi * f * tone * rng.uniform(.97, 1.03) * u) for f, a, life in ((560, .8, .011), (900, 1., .010), (1370, .9, .008), (1950, .7, .006), (2700, .5, .004)))
+            piece += .5 * rng.normal(0, 1, n - i) * np.exp(-u / .0012)
+            crunch[i:] += 10 ** (-.6 * k / 20) * much * piece
+        at += SLOW * .007 * 1.07 ** k * rng.uniform(.85, 1.15)
     wet = sweep(rng.normal(0, 1, n), LOWER * (450 + 500 * np.exp(-np.maximum(t - LAST, 0) / .12)), 3)
     wet = wet / wet.std() * grain(rng, n, .7, 9) * soft((t - LAST) / .02) * np.exp(-np.maximum(t - LAST, 0) / .12)
     crunch = (dark(drive(crunch, 2.6), 7500 * LOWER) + .13 * wet) * soft((LAST + .54 - t) / .08)
     late = np.zeros(n)
     k = int(AFTER * R)
     late[k:] = edge[:n - k]
-    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .75 * crunch + .5 * late) * np.clip((.72 - t) / .1, 0, 1)
+    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + 1.05 * crunch + .5 * late) * np.clip((.72 - t) / .1, 0, 1)
 
 
 def loudest(x, ms=100):
