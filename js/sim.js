@@ -431,7 +431,7 @@ export class Sim {
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,this.full(foe)-1):Infinity); }
     const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(guards&&{ guard:true }), ...(sure&&foe.backed&&{ back:true }) });
-    if (steady&&foe.health>0) return 'hit'; // it costs health, and the attack goes on
+    if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
     foe.guardLock=-9; foe.vx=foe.vz=0;
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return 'hit'; }
     if (sure) { const from=IMPACT.critical.hurt[f.w], r=REACT[from]; if (!foe.backed) foe.posture=0; foe.slide=0; foe.heading=f.face+Math.PI; // it ends the stagger. heading is where the other faces, so that the clip's way back is away from the blow
