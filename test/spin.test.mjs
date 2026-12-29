@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
-import { loadWeapons, pack, ARMS, SPIN, WEAPON_IDS, CHARGES } from '../js/sim.js';
+import { loadWeapons, pack, ARMS, SPIN, UNPARRYABLE, warning, WEAPON_IDS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim, KINGDOM } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { place } from '../js/throne.js';
 import { MOBS, CHEST, SPAWN, at } from '../js/island-map.js'; import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
@@ -17,9 +17,22 @@ test('spin: three times round with every weapon, quickly, and each time it hits 
 test('spin: it does the damage of three hits, those of the whole combo', () => {
   for (const w of [0,1,2]) { const g=range([[1,2,1.5],[2,-1,1.5],[3,.4,1.5]],w); spin(g); for (const i of [1,2,3]) { assert.equal(hits(g,i).length,3); assert.ok(Math.abs(500-g.s.f[i].health-sum(w,'damage'))<1e-6,`${500-g.s.f[i].health}`); } } });
 test('spin: nobody further away than the weapon reaches is hit', () => { for (const w of [0,1,2]) for (const a of [0,2,4]) { const g=range([[1,a,move(w).reach+.25]],w); spin(g); assert.equal(hits(g).length,0); const h=range([[1,a,move(w).reach-.15]],w); spin(h); assert.ok(hits(h).length>=1); } });
-test('spin: a block does not stop it, a parry does', () => {
-  const g=range([[1,0,1.5]]); g.wake(0); g.s.f[1].brim=900; g.B[0].step=() => ({ block:true }); run(g,30); spin(g); assert.equal(hits(g).length,0); assert.equal(kinds(g,'block').length,3); assert.equal(g.s.f[1].health,500);
-  const h=range([[1,0,1.5]]); h.wake(0); let n=0; h.B[0].step=() => ({ block:h.p.state==='attack'&&h.p.t>move(0).hit-.12 }); run(h,10); spin(h,60); assert.equal(kinds(h,'parry').length,1); assert.equal(h.p.state,'recoil'); assert.equal(kinds(h,'whirl').length,1); });
+test('spin: it flashes red, and neither a block nor a parry helps against it', () => {
+  assert.ok(UNPARRYABLE.includes(SPIN.move)); const lit=range([]); let red=0; spin(lit,3); for (let i=0;i<40;i++) { run(lit,1); red=Math.max(red,warning(lit.p,lit.p.t)); } assert.equal(red,1);
+  const g=range([[1,0,1.5]]); g.wake(0); g.s.f[1].brim=900; g.B[0].step=() => ({ block:true }); run(g,30); spin(g); assert.equal(hits(g).length,3); assert.equal(kinds(g,'block').length,0); assert.ok(Math.abs(500-g.s.f[1].health-sum(0,'damage'))<1e-6);
+  const h=range([[1,0,1.5]]); h.wake(0); h.B[0].step=() => ({ block:h.p.state==='attack'&&h.p.t>move(0).hit-.12 }); run(h,10); spin(h,130); assert.equal(kinds(h,'parry').length,0); assert.equal(hits(h).length,3); assert.equal(kinds(h,'whirl').length,3); });
+test('spin: blows cost the player health but nothing interrupts it, except death', () => {
+  const blow=(g, t, name='slash1') => { let done=0; spin(g,3); for (let i=0;i<140;i++) { if (!done&&g.p.t>=t&&g.p.state==='attack') { done=1; g.be(0); const m=g.s.f[1]; m.state='attack'; m.move=name; g.judge(1).resolve(1,name); m.state='free'; m.move=''; } run(g,1); } assert.ok(done); return g; };
+  for (const w of [0,1,2]) for (const t of [.05,.5,move(w).end-.05]) { const g=blow(range([[1,0,1.5]],w),t); assert.ok(g.p.health<100); assert.equal(kinds(g,'whirl').length,3,`${w} at ${t}`); assert.ok(kinds(g,'hit').some(e => e.steady)); }
+  const late=range([[1,0,1.5]]); spin(late,3); while (late.p.t<move(0).end+.02) run(late,1); late.be(0); late.judge(1).resolve(1,'slash1'); assert.equal(late.p.state,'hit','once it no longer turns, a blow stops the player as always');
+  const full=range([[1,0,1.5]]); full.p.posture=99; blow(full,.5); assert.equal(kinds(full,'break').length,0); const last=range([[1,0,1.5]]); last.p.health=1; blow(last,.5); assert.ok(kinds(last,'whirl').length<3); assert.ok(last.p.health<=0||last.p.state!=='attack'); });
+test('spin: no grab holds the player meanwhile, it only costs what being held would', () => {
+  const HOLDS={ grab:'hold', seize:'cast', bite:'feed', pounce:'maul' }; let seen=new Set();
+  for (const Kind of [IslandSim,CanyonSim,KingdomSim,CastleSim]) { const n=game(0,Kind).mobs.length+1; for (let i=1;i<=n;i++) { const probe=game(0,Kind), arms=probe.s.f[i]&&ARMS[probe.s.f[i].w]; if (!arms||seen.has(arms)) continue; seen.add(arms);
+    for (const grab in HOLDS) { if (!arms.M[grab]||!arms.M[HOLDS[grab]]) continue; seen.add(grab); for (const god of [false,true]) { const g=game(0,Kind,{ god }), p=g.p; beat(g,g.mobs.filter(k => k!==i)); g.be(0); g.judge(i).start(p,SPIN.move); p.t=.2; const m=g.s.f[i]; m.state='attack'; m.move=grab;
+      g.judge(i).resolve(1,grab); assert.equal(p.state,'attack',`${Kind.name} ${i} ${grab}`); assert.equal(p.move,SPIN.move); assert.equal(m.move,grab,'and nobody holds anybody'); assert.ok(god?p.health===100:p.health<100&&p.health>=40,`${grab} ${p.health}`);
+      if (!god) { p.t=move(0).end+.01; g.judge(i).resolve(1,grab); assert.equal(p.state,'held','after it a grab works as always'); } } } } }
+  for (const k in HOLDS) assert.ok(seen.has(k),k); });
 test('spin: ten seconds from one to the next, counted from the first time round, and an early press only clicks', () => {
   const g=range([]); run(g,60*31,i => go(0,{ map:i%2?0:N.button })); const t=kinds(g,'whirl').filter(e => e.turn===0).map(e => e.tick/60); assert.equal(t.length,3+(t.length>3)); for (let i=1;i<t.length;i++) assert.ok(t[i]-t[i-1]>=N.load&&t[i]-t[i-1]<N.load+.8,`${t[i]-t[i-1]}`); assert.ok(kinds(g,'click').some(e => e.what==='spin'));
   const h=range([]); run(h,60*31,() => go(0,{ map:N.button })); assert.equal(kinds(h,'whirl').length,3,'held down it goes once'); });
