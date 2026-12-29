@@ -17,7 +17,7 @@ export const SHOGUN={ ...built('shogun'), name:'The Shogun', map:7, start:[-5,5]
 // What he can do. See STRINGS in boss.js. A move with several lengths of the same windup is drawn by lot, see variants.
 const STRINGS=[
   { id:'three', moves:['kesa','rise','fall'], near:0, far:4.8, w:4, hot:0 }, { id:'held', moves:['kesa','rise','still'], near:0, far:4.8, w:3, hot:0 }, { id:'level', moves:['level','kesa2','lunge'], near:0, far:4.8, w:3, hot:0 },
-  { id:'five', moves:['check','level','kesa2','rise','fall'], near:0, far:3.6, w:2.5, hot:0 }, { id:'lunge', moves:['lunge'], near:2.6, far:5.4, w:2, hot:0 }, { id:'dashcut', moves:['dashcut'], near:4.2, far:11, w:5, hot:0 },
+  { id:'four', moves:['level','kesa2','rise','fall'], near:0, far:3.6, w:2.5, hot:0 }, { id:'lunge', moves:['lunge'], near:2.6, far:5.4, w:2, hot:0 }, { id:'dashcut', moves:['dashcut'], near:4.2, far:11, w:5, hot:0 },
   { id:'press', moves:['press','sidecut'], near:0, far:4.8, w:0, hot:3 }, { id:'needle', moves:['press','sidecut','needle'], near:0, far:4.8, w:0, hot:3 }, { id:'flow', moves:['flow','scissor'], near:0, far:4.8, w:0, hot:4 }, { id:'pins', moves:['press','sidecut','flow','scissor'], near:0, far:4.2, w:0, hot:2 },
   { id:'wings', moves:['twinrush','sidecut'], near:4.2, far:11, w:0, hot:4 }, { id:'lance', moves:['lance'], near:0, far:14, w:0, hot:3, wait:'lanceAt' }, { id:'tides', moves:['tides'], near:0, far:13, w:0, hot:3, wait:'tidesAt' },
   { id:'gale', moves:['gale'], near:1.5, far:9.5, w:3, hot:3, wait:'spinAt' }, { id:'iai', moves:['iai1'], near:0, far:6.2, w:3.5, hot:2.5, wait:'leapAt' }, { id:'seize', moves:['seize'], near:0, far:9.5, w:6, hot:10, wait:'grabAt' } ];

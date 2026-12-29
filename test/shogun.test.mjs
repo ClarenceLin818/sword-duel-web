@@ -45,3 +45,4 @@ test('shogun: every cut of the gale can be parried; it goes on until the last pa
 
 test('shogun: the red draw always takes the same time to its blow, furious or not', () => { assert.deepEqual(Object.keys(M).filter(k => /^iai/.test(k)),['iai1']); assert.equal(+M.iai1.hits[0].at.toFixed(2),1.34);
   for (const hot of [false,true]) assert.equal(pace({ giant:true, w:DAISHO.arms, state:'attack', move:'iai1', hot }),1); });
+test('shogun: the shoulder attack is gone, asked for by Clarence, because the player’s own back hid it', () => { assert.ok(!M.check&&Object.values(M).every(m => m.name!=='Shoulder')); assert.ok(DAISHO.strings.every(o => o.moves.every(k => M[k]))); });
