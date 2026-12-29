@@ -13,7 +13,7 @@ import { buildCanyon } from './canyon-world.js';
 import { buildKingdom } from './kingdom-world.js';
 import { buildSamurai } from './samurai-world.js';
 import { pushPose } from './push.js';
-import { THRONE, place, playerPose, playerFace, playerStands, kneelPose, roarPose, roarFace, roarAt, crownAt, front, shotAt, finaleAt } from './throne.js';
+import { THRONE, ROAR, place, playerPose, playerFace, playerStands, kneelPose, roarPose, roarFace, roarAt, stepsDown, downPose, downAt, lootPose, haulPose, draggedPose, lootShot, haulShot, front, shotAt, finaleAt } from './throne.js';
 import { King } from './king-view.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
@@ -227,9 +227,13 @@ export class View {
       else if (f.state==='held') { const g=this.holder(s,f), G=kitOf(g)?.grip; q=g.w==='daisho'?this.flung(clip,g.t+extra,g.from):G?G.looks(clip('stagger',.48),g.t+extra,this.time):this.dangle(clip('stagger',.48),g); }
       else if (f.state==='rise') { q=clip('landing',t); const k=ease(clamp((t-LANDING.total)/LANDING.easy+1,0,1)); if (k>0) q=mix(q,W.walkPose(v.phase,0,0,1,this.time+i*2.3),k); v.relax=1; } // after the landing
       else if (f.state==='push') q=pushPose(f.heave+extra,v.phase,W.walkPose(v.phase,0,Math.min(sp,1.6),1),this.land); // against the castle's doors
-      else if (f.state==='crown') q=playerPose(s.crown+extra,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix,s.heir>=0); // takes the throne
-      else if (f.state==='reign') { q=playerPose(THRONE.total,ARMS[f.w].type,null,mix,s.heir>=0); q={ ...q, p:[q.p[0],q.p[1]+.004*Math.sin(this.time*1.8),q.p[2]] }; } // and sits there
+      else if (f.state==='crown') q=playerPose(s.crown+extra,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix,sim.how); // takes the throne
+      else if (f.state==='reign') { q=playerPose(THRONE.total,ARMS[f.w].type,null,mix,0); q={ ...q, p:[q.p[0],q.p[1]+.004*Math.sin(this.time*1.8),q.p[2]] }; } // and sits there
       else if (f.state==='roar') q=roarPose(t); // before the fight for it
+      else if (f.state==='descend') q=downPose(t,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix); // the first player comes to it
+      else if (f.state==='loot') q=lootPose(t,u => W.walkPose(u,0,1.3,1),mix); // and after it
+      else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix);
+      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t);
       else if (f.state==='kneel') q=kneelPose(t);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
@@ -257,7 +261,7 @@ export class View {
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
     if (v.from&&f.armed&&type==='axe'&&v.blend<.14&&v.from.g&&!q.go&&v.from.d[2]<-.3&&end.d[2]>v.from.d[2]+.6) { const k=ease(v.blend/.14), side=v.from.g[0]<0?-1:1; q={ ...q, d:roundTo(v.from.d,end.d,side,k), e:end.e.map((x,j) => lerp(v.from.e[j],x,k)), g:end.g.map((x,j) => lerp(v.from.g[j],x,k)) }; } if (dt>0) { v.before=v.now; v.took=dt; } v.now=q;
     const over=s.phase==='end'||s.phase==='over';
-    v.face=f.state==='crown'?playerFace(s.crown,s.heir>=0):f.state==='reign'?'smirk':f.state==='roar'?roarFace(f.t):f.state==='kneel'?'strain':id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:f.state!=='held'?'':this.holder(s,f)?.w==='daisho'?(f.flash<.5?'ouch':this.holder(s,f).t>CAST.slam?'dizzy':'strain'):this.holder(s,f)?.t>(gripOf(this.holder(s,f))?.at?.[0]??(kitOf(this.holder(s,f))?.grip?.hurts-.1||HOLD.scream[0]))?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':f.ill>0?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'); v.nod=i*1.3;
+    v.face=f.state==='crown'?playerFace(s.crown,sim.how):f.state==='reign'?'smirk':f.state==='descend'?(f.t<1.3?'smirk':'focus'):f.state==='loot'?(f.t<2.4?'focus':'smirk'):f.state==='haul'?(f.t<2?'grit':'smirk'):f.state==='dragged'?'out':f.state==='roar'?roarFace(f.t):f.state==='kneel'?'strain':id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout', hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy', held:f.state!=='held'?'':this.holder(s,f)?.w==='daisho'?(f.flash<.5?'ouch':this.holder(s,f).t>CAST.slam?'dizzy':'strain'):this.holder(s,f)?.t>(gripOf(this.holder(s,f))?.at?.[0]??(kitOf(this.holder(s,f))?.grip?.hurts-.1||HOLD.scream[0]))?'ouch':'strain', dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':f.ill>0?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'); v.nod=i*1.3;
     return { q, turns };
   }
   // Turns a whole figure about its middle, for someone who is thrown.
@@ -318,7 +322,7 @@ export class View {
     const s=sim.s, { ground, stand, flight, ride, SHOT }=this.land; this.soar={}; at.forEach((a,i) => { const v=this.F[i], y=stand?stand(s.f[i],a.x,a.z):ground(a.x,a.z); v.stand=this.snap||v.stand==null||Math.abs(v.stand-y)>2?y:v.stand+(y-v.stand)*(1-Math.exp(-dt*20)); a.y=v.stand;
       // In a jump the feet follow the rules exactly, and the camera only goes along where they fall below the ground they left. floats: how far the feet are over a.y.
       const f=s.f[i]; v.floats=null; if (f.aloft&&f.air>=0) { const up=soar(f,Math.max(0,f.air+(sim.still(i)?0:(alpha-1)/60))), y=f.base+up; a.y=f.hop>=0?y:Math.max(this.land.DEEP,Math.min(f.base,y)); v.floats=y-a.y; v.stand=y; } });
-    if (s.crown>=0) for (const i of sim.crew) { const f=s.f[i]; if (f.state==='crown') at[i].y+=playerStands(s.crown,[...front(f.hx,f.hz),f.hy],ARMS[f.w].type,s.heir>=0).up; else if (f.state==='reign') at[i].y+=THRONE.plate; }
+    if (s.crown>=0) for (const i of sim.crew) { const f=s.f[i]; if (f.state==='crown') at[i].y+=playerStands(s.crown,[...front(f.hx,f.hz),f.hy],ARMS[f.w].type,sim.how).up; else if (f.state==='reign') at[i].y+=THRONE.plate; else if (f.state==='descend') at[i].y+=stepsDown(f.t).up; }
     for (const i of sim.crew) { const f=s.f[i], w=prev?.f[i]?.shot; if (f.shot<0) continue; const t=lerp(w>=0?w:f.shot,f.shot,alpha), u=t-SHOT.load, a=at[i]; if (u<0&&ride) { [a.x,a.y,a.z]=ride(t,[f.bx,ground(f.bx,f.bz),f.bz]); this.soar[i]=[0,0,false]; }
     else if (u<0) { const k=ease(clamp(t/.55,0,1)); a.y=lerp(ground(f.bx,f.bz),SHOT.mouth[1]-.6,k)+Math.sin(k*Math.PI)*2.2; this.soar[i]=[0,0,t>.6]; }
     else { const [x,y,z,vx,vy]=flight(u); a.x=x; a.z=z+ISLAND.rows[sim.playerAt(i)]*Math.min(1,u/SHOT.fly); a.y=y-.9; const k=ease(clamp((u-SHOT.fly)/.4+1,0,1)); a.x-=.7*k; a.y+=1.12*k; this.soar[i]=[lerp(Math.PI/2-Math.atan2(vy,vx)-.1,Math.PI/2,k),Math.sin(u*2)*.3*(1-k),false]; } this.F[i].stand=a.y; } }
@@ -329,12 +333,14 @@ export class View {
     this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung, after:sim.freed, now:sim.shows }); }
   // The king on his throne in the castle on Kingsbell Road.
   court(sim, a, late) { const s=sim.s; if (!(s.crown>=-1)) return this.king?.hide(); const t=s.crown<0?-1:Math.min(THRONE.total,s.crown+(s.act===0||s.act===3?late:0)), near=Math.hypot(a.x-place(0)[0],a.z-place(0)[1])<60, who=x => { const i=sim.crew.find(i => s.f[i].state===x); return i===undefined?null:this.F[i]; }, king=this.king??=new King(this);
-    const away=s.act===5||s.act===2; // the crown lies on the seat while they roar and fight
-    king.frame(s.heir<0?t:THRONE.total,sim.dais,near,this.time); king.crowned(away?-1:t,near,away||s.heir>=0,sim.dais,away?null:who('crown')||who('reign')); }
+    king.frame(s.act?THRONE.total:t,sim.dais,near,this.time); const [what,u]=sim.reaping, has=i => i<0||s.f[i].gone?'seat':this.F[i]; // who has the crown now
+    if (what==='loot') king.crowned(u+late,near,2,has(s.reign),sim.dais,this.F[s.heir]); else if (what==='sits'&&s.prize===1) king.crowned(t,near,1,'seat',sim.dais,this.F[s.heir]); else if (s.act) king.crowned(-1,near,0,has(what&&s.prize>1?s.heir:s.reign),sim.dais); else king.crowned(t,near,0,null,sim.dais,who('crown')); }
   // The camera while somebody takes his throne, for everyone.
   scenes(sim, dt) {
-    if (sim.s.act===5) { const [i,t,n]=sim.roaring, f=sim.s.f[i]; if (t>=0) return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); }
-    const S=sim.s.act===5?crownAt(sim.s.span):sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,sim.s.crown),sim.s.heir>=0), across=([f,z,up]) => [...place(f,z),up]; this.films({ at:across(S.at), look:across(S.look) },sim.dais,dt); }
+    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look) },y,dt), [what,u,k]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
+    if (i>=0&&t>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); } if (i>=0) return film(downAt(t+ROAR.down),sim.dais);
+    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u,k),this.F[sim.felled[k]].stand);
+    film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
   // at, look: [x, z, up], up over y.
   films({ at:[x,z,up], look:[u,w,to] }, y, dt) {
     const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }

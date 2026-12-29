@@ -1,5 +1,5 @@
 // The end of Kingsbell Road: the player stabs the king on his throne, takes his crown, throws him aside, puts the crown on, turns round and sits down in his place with a smirk. Asked for as a cutscene that begins with the button in front of the king, or with any attack on him.
-// With friends who want the crown too there are two more: everyone who fights for it roars into the camera, and the last one standing takes the crown from the empty throne and sits down. The first and the last have the same second half, from the moment the crown is held up. The very last shot goes from the new king's face slowly back through the hall.
+// With friends who want the crown too there is more, all asked for by Clarence: the challengers roar into the camera one after the other, then the first player steps down from the throne with the crown on and roars last. After the fight whoever is left takes the crown off the first player's body, unless they are that player, drags everyone they have beaten to the foot of the platform, and sits down with a smirk. The very last shot goes from the new king's face slowly back through the hall.
 // Here is what happens when: where the player and the king are, how they hold themselves and where the camera is. The rules around it are in kingdom.js, the king's body in king-model.js, his drawing in king-view.js.
 // Everything is measured from the middle of the throne on its dais: f metres in front of it, z metres to its side as on the map, up metres above the dais. t: seconds since it began.
 import { EXTRA, prepare, samplePose } from './moves.js';
@@ -8,16 +8,17 @@ import { THRONES } from './kingdom-map.js';
 const [X,Z]=THRONES[0], clamp=(x, a=0, b=1) => Math.min(b,Math.max(a,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, lerp=(a, b, k) => a+(b-a)*k, over=(t, a, b) => ease((t-a)/(b-a));
 // comes: the player stands before the king. stab: the weapon hits. takes: the crown comes off his head. grab: a fist on his collar. flings: he is let go of. falls: he hits the floor. crowns: the crown sits on the player's head. sits: the player is on the seat. total: then the result shows.
 export const THRONE={ comes:1.2, stab:2.05, frees:3.1, takes:3.5, grab:3.8, flings:4.35, falls:4.92, crowns:5.55, turns:[5.7,6.7], sits:7.6, total:10.2, near:3, sword:1.42, axe:1.42, spear:1.9, plate:.18, finale:10, // sword, axe, spear: how far in front of the king the player stands to stab him. finale: how long the last shot is
-  from:6, walks:3, lifts:3.6, second:.92 }; // the second time: how far off the winner starts, when they are there, when they lift the crown off the seat, and how far in front of it they stand
+  from:6, walks:3, lifts:3.6, second:.92, // if the first player has left the game, their crown lies on the seat: how far off the winner starts, when they are there, when they lift it, and how far in front of it they stand
+  back:3.1, walk:5.6 }; // if the winner wears it already: when this begins, because they only have to turn round and sit, and how far off they start
+// how: 0 the king is killed, 1 the winner takes the crown off the empty seat, 2 the winner wears it already and only sits down.
 export const place=(f, z=0) => [X-f,Z+z];
 export const front=(x, z) => [X-x,z-Z]; // the other way round
 
 // ---------- the player ----------
 // from: [f, z, yaw] where they stood, type: of their weapon. Gives { f, z, yaw, up }. Yaw as in the rules: towards the throne is a quarter turn.
 const IN=Math.PI/2;
-// again: it is the second cutscene.
-export function playerStands(t, from, type, again) {
-  const T=THRONE, long=again?T.second:T[type], there=again?T.walks:T.comes, [a,b]=T.turns, u=clamp(t/there), k=again?lerp(u,ease(u),.5):ease(u), turn=Math.atan2(Math.sin(IN-from[2]),Math.cos(IN-from[2])), close=again?0:over(t,T.frees,T.takes-.05);
+export function playerStands(t, from, type, how) {
+  const T=THRONE, long=how?how>1?.70:T.second:T[type], starts=how>1?T.back:0, there=how?how>1?T.turns[0]:T.walks:T.comes, [a,b]=T.turns, u=clamp((t-starts)/(there-starts)), k=how?lerp(u,ease(u),.5):ease(u), turn=Math.atan2(Math.sin(IN-from[2]),Math.cos(IN-from[2])), close=how?0:over(t,T.frees,T.takes-.05);
   const f=t<there?lerp(from[0],long,k):lerp(lerp(lerp(long,1.08,close),.70,over(t,a,b)),0,over(t,b+.15,T.sits));
   return { f, z:t<there?lerp(from[1],0,k):0, yaw:from[2]+turn*over(t,0,.7)-Math.PI*over(t,a,b), up:T.plate*over(t,a+.1,a+.45) }; }
 
@@ -49,10 +50,11 @@ const rest=grip([.42,.72,-.06],[.55,-.42,-.72]), feet={ fr:[.17,0,-.12], fl:[-.1
   { t:4.70, p:[0,-.02,0], c:[0,-4,0], ...rest, l:[-.13,1.40,.50], look:4, ...feet },
   { t:5.05, p:[0,-.01,0], c:[-4,0,0], ...rest, l:[-.24,1.82,.36], look:2, ...feet } ];
 // And then, both times: the crown goes on, and they turn round and sit.
-const clip=(first, planted) => [...(first?[...stab,...throws]:lifts).map(k => ({ lw:0, ...k })),
+const crowns=[
   { t:5.30, p:[0,-.02,0], c:[-2,4,0], ...grip([.42,.72,-.04],[.52,-.46,-.72]), l:[-.22,1.92,.18], look:4, fr:[.15,0,.05], fl:[-.15,0,-.03] },
   { t:5.56, p:[0,-.02,0], c:[-3,0,0], ...grip([.41,.71,-.04],[.48,-.49,-.73]), l:[-.22,1.80,.18], look:4, fr:[.14,0,.05], fl:[-.15,0,-.03] },
-  { t:5.72, p:[0,-.02,0], c:[-2,2,0], ...grip([.41,.71,-.04],[.48,-.49,-.73]), l:[-.24,1.72,.24], look:2, fr:[.14,0,.05], fl:[-.15,0,-.03] },
+  { t:5.72, p:[0,-.02,0], c:[-2,2,0], ...grip([.41,.71,-.04],[.48,-.49,-.73]), l:[-.24,1.72,.24], look:2, fr:[.14,0,.05], fl:[-.15,0,-.03] } ], ready={ t:5.7, ...crowns[1], c:[2,0,0], l:[-.33,.68,.08], look:0 };
+const clip=(how, planted) => [...[[...stab,...throws,...crowns],[...lifts,...crowns],[{ ...ready, t:0 },{ ...ready, t:5.7 }]][how].map(k => ({ lw:0, ...k })),
   { t:5.88, p:[.02,-.02,.02], c:[4,6,2], ...grip([.42,.71,.0],[.66,-.60,-.42]), l:[-.33,1.10,.28], look:0, fr:[.14,.14,.10], fl:[-.15,0,-.03] },
   { t:6.10, p:[-.02,-.02,0], c:[3,2,-2], ...grip([.42,.72,.06],[.62,-.62,.42]), l:[-.33,.67,.02], look:0, fr:[.15,0,.04], fl:[-.15,.12,.04] },
   { t:6.32, p:[.02,-.01,0], c:[2,-2,2], ...grip([.38,.73,.12],[.30,-.58,.75]), l:[-.33,.67,.06], look:0, fr:[.14,.10,.03], fl:[-.16,0,.02] },
@@ -64,11 +66,11 @@ const clip=(first, planted) => [...(first?[...stab,...throws]:lifts).map(k => ({
   { t:8.60, p:[0,-.205,0], c:[-5,3,0], ...planted, l:[-.74,.79,.22], look:0, ...seat },
   { t:THRONE.total, p:[0,-.20,0], c:[-6,0,0], ...planted, l:[-.74,.79,.22], look:-3, ...seat } ].map(k => ({ root:0, lw:0, ...k }));
 const tip=grip([.47,.98,.40],[.20,-.85,.50],[0,.5,.85]), butt=grip([.52,.84,.42],[.05,1,0],[0,0,1]);
-const add=(name, keys) => { const c={ name:'The throne', total:THRONE.total, keys }; prepare(c); EXTRA[name]=c; };
-for (const [type,planted] of [['sword',tip],['axe',tip],['spear',butt]]) { add('throne_'+type,clip(true,planted)); add('throne2_'+type,clip(false,planted)); }
+const CLIPS=['throne_','throne2_','throne3_'], add=(name, keys) => { const c={ name:'The throne', total:THRONE.total, keys }; prepare(c); EXTRA[name]=c; };
+for (const [type,planted] of [['sword',tip],['axe',tip],['spear',butt]]) { for (const how of [0,1,2]) add(CLIPS[how]+type,clip(how,planted)); }
 // walk(phase): the walking pose. mix: blends two poses.
-export const playerPose=(t, type, walk, mix, again) => { const q=samplePose((again?'throne2_':'throne_')+type,t), there=again?THRONE.walks:THRONE.comes, k=over(t,there-.35,there); return k<1?mix(walk(t*(again?1.45:1.25)%1),q,k):q; };
-export const playerFace=(t, again) => { const T=THRONE; return again?t<T.lifts+.3?'focus':'smirk':t<T.stab-.35?'focus':t<T.frees?'shout':t<T.falls?'grit':t<T.crowns?'focus':'smirk'; };
+export const playerPose=(t, type, walk, mix, how) => { const q=samplePose(CLIPS[how||0]+type,t), there=how?how>1?THRONE.turns[0]:THRONE.walks:THRONE.comes, k=over(t,there-.35,there); return k<1?mix(walk(t*(how?1.45:1.25)%1),q,k):q; };
+export const playerFace=(t, how) => { const T=THRONE; return how?how<2&&t<T.lifts+.3?'focus':'smirk':t<T.stab-.35?'focus':t<T.frees?'shout':t<T.falls?'grit':t<T.crowns?'focus':'smirk'; };
 
 // ---------- the king ----------
 const sceptre=grip([.60,.84,.26],[.10,1,.12],[0,0,1]), hangs=grip([.44,.62,.10],[.3,-.6,.7],[0,.6,.6]), flat=grip([.44,.20,.52],[.7,.02,.7],[.7,0,-.7]);
@@ -96,15 +98,15 @@ export function kingStands(t) {
   const T=THRONE, pull=ease((t-T.grab-.12)/(T.flings-T.grab-.12)), fly=clamp((t-T.flings)/(T.falls-T.flings)), slide=1-(1-clamp((t-T.falls)/.45))**2, yaw=-IN-.62*over(t,T.grab,T.falls);
   return { f:-.03+.62*pull+1.10*fly+.24*slide, z:-.62*pull-1.62*fly-.30*slide, yaw, up:T.plate*(1-pull)+.30*pull*(1-fly)**2+1.1*fly*(1-fly) }; }
 // ---------- the crown ----------
-// Where it is: [on whose head or in whose hand it was, where it goes, how far it has got, how high it flies on the way]. old: on the king's head, or the second time on the seat of the empty throne. hand, head: of the one who takes it.
-export function crownGoes(t, again) {
-  const T=THRONE, off=again?T.lifts:T.takes, steps=[[off,off+.12,'old','hand',0],[T.crowns-.12,T.crowns+.04,'hand','head',.02]];
+// Where it is: [on whose head or in whose hand it was, where it goes, how far it has got, how high it flies on the way]. old: where it is taken from, the king's head, the seat of the empty throne, or with loot the head of the first player. hand, head: of the one who takes it.
+export function crownGoes(t, loot) {
+  const T=THRONE, off=loot===2?REAP.lifts:loot?T.lifts:T.takes, on=loot===2?REAP.crowns:T.crowns, steps=[[off,off+.12,'old','hand',0],[on-.12,on+.04,'hand','head',.02]];
   let at='old'; for (const [a,b,from,to,high] of steps) { if (t<a) return [at,at,0,0]; if (t<b) return [from,to,clamp((t-a)/(b-a)),high]; at=to; } return [at,at,0,0]; }
-export const LIES=[-.02,0,.70]; // where it lies on the seat while they fight for it, as [f, z, up]
+export const LIES=[-.02,0,.70]; // where it lies on the seat if whoever wore it has left the game, as [f, z, up]
 
 // ---------- everyone who fights for it roars ----------
-// first: seconds the crown on the empty throne is shown. each: how long everybody has, one after the other. bursts: they draw breath until then.
-export const ROAR={ first:1.7, each:2, bursts:.5 }; // whole ticks, all three
+// each: how long everybody has, one after the other. bursts: they draw breath until then. down: how long the first player takes to step down from the throne before their own turn, which is the last one. rises: how much of that they need to get up. pace: how fast they walk. All whole ticks.
+export const ROAR={ each:2, bursts:.5, down:4.2, rises:1.1, pace:2 };
 { const legs={ fr:[.24,0,-.10], fl:[-.24,0,.14] }, loud=(t, by) => ({ t, p:[0,-.09,.03], c:[-11+by,by*2,by], ...grip([.60,1.22,.06+by*.01],[.42,.88,-.20]), l:[-.60,1.06+by*.008,.20], look:-7+by, ...legs });
   add('throne_roar',[ { t:0, p:[0,-.08,0], c:[10,0,0], ...grip([.42,.84,.20],[.30,-.35,.88]), l:[-.38,.84,.22], look:2, ...legs }, { t:.34, p:[0,-.14,-.03], c:[24,0,0], ...grip([.40,.80,.16],[.36,-.30,.88]), l:[-.34,.82,.24], look:4, ...legs },
     loud(.58,0), loud(.70,2), loud(.84,-1), loud(.98,2), loud(1.12,-1), loud(1.28,1.5), loud(1.46,-1), loud(1.66,1), loud(THRONE.total,0) ].map(k => ({ root:0, lw:0, ...k }))); }
@@ -113,8 +115,39 @@ export const roarFace=t => t<ROAR.bursts-.04?'grit':'roar';
 // Close to one of them, from a little below, and closer still while they roar. x, z, face: where they stand. n: which of them it is, because the camera changes sides. Gives where it is and where it looks, as [x, z, over the ground].
 export function roarAt(t, x, z, face, n) {
   const k=clamp(t/ROAR.each), far=lerp(1.95,1.5,1-(1-k)**2), a=face+(n%2?-1:1)*lerp(.42,.30,k); return { at:[x+Math.sin(a)*far,z+Math.cos(a)*far,1.28], look:[x,z,1.5] }; }
-// And before that the crown, on the seat of the throne they are after.
-export const crownAt=t => { const k=ease(t/ROAR.first); return { at:[lerp(2.9,1.7,k),lerp(.9,.45,k),lerp(1.5,1.15,k)], look:[0,0,lerp(.95,.78,k)] }; };
+// The first player gets up, which is sitting down played backwards, and walks down the steps to the others. t: seconds since they began.
+const upright=t => lerp(7.98,6.85,clamp(t/ROAR.rises));
+export function stepsDown(t) { const R=ROAR, w=Math.max(0,t-R.rises), f=t<R.rises?playerStands(upright(t),[0,0,IN],'sword',2).f:.70+R.pace*(w<.4?w*w/.8:w-.2); return { f, z:0, yaw:-IN, up:THRONE.plate*(1-over(f,.8,1.1)) }; }
+export const downPose=(t, type, walk, mix) => { const q=samplePose('throne_'+type,upright(t)), k=over(t,ROAR.rises-.1,ROAR.rises+.25); return k>0?mix(q,walk(t*1.45%1),k):q; };
+export function downAt(t) {
+  if (t<1.5) { const k=ease(t/1.5); return { at:[lerp(3.1,3.6,k),lerp(1.0,1.2,k),lerp(1.15,1.05,k)], look:[.3,0,lerp(1.15,1.45,k)] }; } // low in front of the throne
+  const { f }=stepsDown(t), low=.5*over(f,2.7,3.8); return { at:[f+2.5,-1.15,1.15-.5*over(f+2.5,2.7,3.8)], look:[f,0,1.4-low] }; } // and backwards in front of them down the steps
+
+// ---------- after the fight ----------
+// Whoever is left takes the crown off the first player's body, and drags everyone they have beaten to the foot of the platform. loot, haul: seconds for the one, and for each of the bodies. comes: they stand over the body. lifts: the crown comes off. crowns: it is on their head. drops: they let go of whom they drag.
+// apart: from the middle of the body to where they stand when they reach for the crown, and pull: when they drag it. from, to: how far in front of the throne a body is dragged, and SLOTS: how far to the side each one is laid down.
+export const REAP={ loot:4.4, comes:1.2, lifts:1.85, crowns:3.4, apart:1.62, far:4.3, haul:2.6, drops:2, pull:1.42, from:8.2, to:5.3 };
+export const SLOTS=[-1.5,1.5,-3.1];
+// What the winner does t seconds after the fight was decided. loots: they take the crown off a body. n: how many they drag. Gives ['loot' or 'haul' or 'sits', seconds since that began, which body].
+export function reapAt(t, loots, n) { const R=REAP; t+=1e-6; if (loots) { if (t<R.loot) return ['loot',t,0]; t-=R.loot; } const k=Math.floor(t/R.haul); return k<n?['haul',t-k*R.haul,k]:['sits',t-n*R.haul,n]; }
+export const looter=(t, f) => f-lerp(REAP.far,REAP.apart,over(t,-.3,REAP.comes)); // f: where the body is. They come from the side of the throne and stand at its head
+export const hauled=t => lerp(REAP.from,REAP.to,clamp(t/REAP.drops)); // where the body is, and the winner is REAP.pull ahead of it
+{ const wide={ fr:[.20,0,-.20], fl:[-.18,0,.18] };
+  add('throne_loot',[ { t:0, p:[0,-.02,0], c:[4,0,0], ...rest, l:[-.33,.70,.10], look:4, ...feet }, { t:1.2, p:[0,-.02,0], c:[6,0,0], ...rest, l:[-.33,.70,.12], look:6, ...feet },
+    { t:1.68, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide }, { t:1.90, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide },
+    { t:2.45, p:[0,-.02,0], c:[2,-6,0], ...rest, l:[-.12,1.36,.52], look:6, ...feet }, { t:2.90, p:[0,-.02,0], c:[0,-4,0], ...rest, l:[-.13,1.40,.50], look:4, ...feet }, { t:3.20, p:[0,-.01,0], c:[-3,2,0], ...rest, l:[-.22,1.92,.20], look:4, ...feet }, { t:3.42, p:[0,-.01,0], c:[-3,0,0], ...rest, l:[-.22,1.80,.18], look:4, ...feet },
+    { t:3.56, p:[0,-.01,0], c:[-3,0,0], ...rest, l:[-.24,1.72,.24], look:2, ...feet }, { t:3.95, p:[0,-.02,0], c:[-3,0,0], ...rest, l:[-.33,.72,.10], look:0, ...feet }, { t:THRONE.total, p:[0,-.02,0], c:[-3,0,0], ...rest, l:[-.33,.70,.08], look:0, ...feet } ].map(k => ({ root:0, lw:0, ...k })));
+  // Face down with one arm stretched out towards whoever pulls them, and then flat.
+  const lies={ p:[0,-.42,0], c:[85,-4,0], ...flat, look:2, fr:[.18,.08,-.48], fl:[-.18,.08,-.44] };
+  add('throne_dragged',[ { t:0, ...lies, l:[-.12,.52,1.02] }, { t:REAP.drops, ...lies, l:[-.12,.52,1.02] }, { t:REAP.drops+.16, ...lies, l:[-.20,.12,1.0] }, { t:THRONE.total, ...lies, l:[-.20,.12,1.0] } ].map(k => ({ root:0, lw:0, ...k }))); }
+export const lootPose=(t, walk, mix) => { const q=samplePose('throne_loot',t), k=over(t,REAP.comes-.35,REAP.comes); return k<1?mix(walk(t*1.6%1),q,k):q; };
+export const haulPose=(t, walk, mix) => { const k=over(t,REAP.drops,REAP.drops+.35), pulls=q => ({ ...q, ...rest, lw:0, c:[q.c[0]+13,-14,0], l:[-.14,.60,-.42] }), stands=samplePose('throne_loot',THRONE.total); return k<=0?pulls(walk(t*1.35%1)):mix(pulls(walk(REAP.drops*1.35%1)),stands,k); };
+export const draggedPose=t => samplePose('throne_dragged',t<0?THRONE.total:t);
+// The camera meanwhile, as [f, z, up] over the floor. f, z: where the body lies. side: 1 or -1, towards the middle of the hall.
+export function lootShot(t, f, z, side) {
+  if (t<2.2) { const k=ease(t/2.2); return { at:[f-1.0,z+side*lerp(2.9,2.4,k),lerp(1.15,.95,k)], look:[f-1.2,z,lerp(.85,.65,k)] }; }
+  const w=f-REAP.apart, k=ease((t-2.2)/2.2); return { at:[w+lerp(1.75,1.5,k),z+side*.75,1.35], look:[w,z,lerp(1.45,1.6,k)] }; }
+export function haulShot(t, k) { const z=SLOTS[k], out=z>0?1:-1, u=clamp(t/REAP.haul), f=hauled(t); return { at:[f-lerp(2.4,2.1,u),z+out*2.75,lerp(1.1,1.25,u)], look:[f-.62,z,.86] }; } // from the outer side, so that nobody who lies there already is in the way
 
 // ---------- those who bend the knee ----------
 { const down={ root:0, p:[0,-.37,0], ...grip([.35,.92,.40],[.10,-.92,.36],[0,.4,.9]), lw:0, fr:[.16,0,.22], fl:[-.14,.07,-.30] };
@@ -135,9 +168,11 @@ export const SHOTS=[
   [3.2,3.98,[1.25,-2.4,1.75],[1.2,-2.15,1.75],[.5,0,1.35],[.55,0,1.45]],             // the crown comes off his head
   [3.98,5.05,[3.9,1.9,1.7],[4.2,1.7,1.75],[.8,-.5,1.0],[1.2,-1.0,.9]],              // he is thrown
   ...SITS ];
-// The last one standing: from behind them on the way there, from beside the throne as they come, and close to the crown.
+// The last one standing, if the crown lies on the seat: from behind them on the way there, from beside the throne as they come, and close to the crown.
 const AGAIN=[[0,1.7,[8.2,1.0,1.7],[6.0,.9,1.6],[.6,0,1.0],[.4,0,.95]],[1.7,2.4,[1.4,-1.0,1.35],[1.3,-1.05,1.4],[3.2,0,1.4],[2.3,0,1.4]],[2.4,3.95,[1.5,1.8,1.3],[1.45,1.7,1.35],[.3,0,.85],[.4,0,1.0]],[3.95,5.05,[-.15,1.9,1.6],[-.1,1.7,1.65],[.8,0,1.45],[.8,0,1.5]],...SITS];
-export function shotAt(t, again) { const L=again?AGAIN:SHOTS, S=L.find(s => t<s[1])||L.at(-1), k=clamp((t-S[0])/(S[1]-S[0])), u=S===L.at(-1)?ease(k):k; return { n:L.indexOf(S), at:S[2].map((v,i) => lerp(v,S[3][i],u)), look:S[4].map((v,i) => lerp(v,S[5][i],u)) }; }
+// And if they wear it already: past those they have beaten, and then from the front.
+const HOME=[[THRONE.back,5.35,[9.2,1.3,1.7],[7.2,.9,1.6],[2.5,0,.7],[1.4,0,.95]],[5.35,...SITS[1].slice(1)]];
+export function shotAt(t, how) { const L=[SHOTS,AGAIN,HOME][how||0], S=L.find(s => t<s[1])||L.at(-1), k=clamp((t-S[0])/(S[1]-S[0])), u=S===L.at(-1)?ease(k):k; return { n:L.indexOf(S), at:S[2].map((v,i) => lerp(v,S[3][i],u)), look:S[4].map((v,i) => lerp(v,S[5][i],u)) }; }
 // The last shot, asked for: from close to the new king's face slowly backwards down the hall, past whoever kneels beside the throne and whoever lies in the middle.
 export function finaleAt(t) { const T=THRONE.finale, k=clamp((t-.7)/(T-.9)), u=k*k*(3-2*k), far=1.0*28**u; return { n:9, at:[far,.10*(1-u),lerp(1.62,3.3,u)], look:[0,0,lerp(1.60,1.15,u)] }; }
 // Where friends stand and watch, by their number.

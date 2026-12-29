@@ -20,9 +20,9 @@ export class King {
   held(v, o) { this.worn(v,o); const yaw=v.root.rotation.y; V.setFromMatrixPosition(FINGER.m).applyMatrix4(v.bones.hand_l.matrixWorld); o.at.set(V.x+Math.sin(yaw)*.13-Math.cos(yaw)*.13,V.y+.05,V.z+Math.cos(yaw)*.13+Math.sin(yaw)*.13); return o; }
   // On the seat of the empty throne, upright.
   lying(y, o) { this.worn(this.v,o); const [x,z]=place(LIES[0],LIES[1]), long=o.axes.map(a => a.length()); o.axes[0].set(0,0,long[0]); o.axes[1].set(long[1],0,0); o.axes[2].set(0,long[2],0); o.at.set(x,y+LIES[2],z); return o; }
-  // again: it lies on the seat of the empty throne, and is taken from there and not from the king. y: how high the dais is. v: the player who takes it.
-  crowned(t, near, again, y, v) {
-    this.crown.visible=near; if (!near) return; let [from,to,k,high]=t<0?['old','old',0,0]:crownGoes(t,again); if (!v) from=to='old';
-    const at=(w, o) => w==='hand'?this.held(v,o):w==='old'&&again?this.lying(y,o):this.worn(w==='head'?v:this.v,o); at(from,A); if (to!==from) { at(to,B_); const e=high>.2?k:k*k*(3-2*k); A.at.lerp(B_.at,e); A.at.y+=high*4*k*(1-k); A.axes.forEach((x,n) => { const long=x.length(); x.lerp(B_.axes[n],e).setLength(long); }); }
+  // loot: which way it is taken, see crownGoes, and t: seconds since then, or -1 if it stays where it is. old: who wears it before, a player or, without one, the king, or 'seat': it lies on the empty throne. y: how high the dais is. v: the player who takes it.
+  crowned(t, near, loot, old, y, v) {
+    this.crown.visible=near; if (!near) return; let [from,to,k,high]=t<0||!v?['old','old',0,0]:crownGoes(t,loot);
+    const at=(w, o) => w==='hand'?this.held(v,o):w==='old'&&old==='seat'?this.lying(y,o):this.worn(w==='head'?v:old||this.v,o); at(from,A); if (to!==from) { at(to,B_); const e=high>.2?k:k*k*(3-2*k); A.at.lerp(B_.at,e); A.at.y+=high*4*k*(1-k); A.axes.forEach((x,n) => { const long=x.length(); x.lerp(B_.axes[n],e).setLength(long); }); }
     M.makeBasis(...A.axes).setPosition(A.at); this.crown.matrix.copy(M).multiply(BACK); this.crown.matrixWorldNeedsUpdate=true; }
 }
