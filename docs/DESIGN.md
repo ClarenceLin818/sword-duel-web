@@ -21,7 +21,7 @@ An online sword game with a chunky low-poly look and demanding parry-based fight
 - Charged and jump attacks flash red: no block, no parry. Critical strike on a staggered enemy or from behind (backstab); the striker is invincible during it.
 - Weapon throw, weak punch while unarmed, spin attack (from level chests), shotgun (from the Gods' offer after five deaths to one boss).
 - Bosses: two phases, a shockwave at half health, automatic lock-on, music. Levels: sight and hearing, pots, chests, Souls and four stats.
-- No automatic lock-on except for bosses. No music except in boss fights.
+- No automatic lock-on except for bosses. Full music only in boss fights. A level has sounds tied to where one stands and a few short phrases of music, which stop when an enemy notices the player (`js/level-sound.js`).
 
 ## How a feature gets made
 

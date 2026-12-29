@@ -7,6 +7,7 @@ export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how lo
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },
   brightmane:{ loops:[20*240/96,24*240/108], lead:8*60/96, rage:2.4, again:[0,4*240/96] },
   chop:{ loops:[20*240/104,28*240/122], lead:8*60/104, rage:2.4, again:[0,8*240/104], loud:1.6, crowd:.45 },
+  witch:{ loops:[32*180/112,270*60/304], lead:9*60/112, rage:2.4, again:[0,24*60/112] },
 };
 const PARTS=['intro','p1','rise','p2','win','lose'], PAD=.5; // each loop file has half a second of its other end on both sides
 export function bossMusic(ctx, out, folder) {
@@ -34,9 +35,9 @@ export function bossMusic(ctx, out, folder) {
 // What should be heard now, from the state of the fight. null: nothing.
 // hot: he is in his second phase, since when in seconds (99: long ago). over: '', 'won' or 'lost'. waits: he hasn't started yet. count: the countdown runs.
 export function scene(sim, island) {
-  const s=sim.s, f=s.f[island?sim.giant:1], piece=f?.giant&&KITS[f.w].music; if (!piece||island&&!sim.atTop) return null;
+  const s=sim.s, at=island?sim.tune??(sim.atTop?sim.giant:0):1, f=s.f[at], piece=at&&f?.giant&&KITS[f.w].music; if (!piece) return null; // tune: a level with more than one boss says itself whose music it is
   const over=island?f.state==='dead'?'won':sim.p.state==='dead'?'lost':'':s.phase==='end'||s.phase==='over'?s.winner===0?'won':'lost':'';
-  return { piece, hot:!!f.hot, since:f.state==='ignite'?f.t:99, over, waits:!!island&&!sim.after(sim.giant), count:s.phase==='count' }; }
+  return { piece, hot:!!f.hot, since:f.state==='ignite'?f.t:99, over, waits:!!island&&!sim.after(at), count:s.phase==='count' }; }
 // Keeps a player (bossMusic) in step with scene(), called every frame. Online a fight can be wound back a little, so only a countdown takes phase 2 back to phase 1.
 export function follower(player) {
   let at='off', piece='', hot=false; const tried=new Set();

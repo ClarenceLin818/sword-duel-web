@@ -5,7 +5,7 @@ import { PIECES, scene, follower } from '../js/music.js';
 import { BOSSES } from '../js/bosses.js';
 import { NEUTRAL, loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js';
+import { CanyonSim } from '../js/canyon.js'; import { CastleSim } from '../js/castle.js'; import { MOBS } from '../js/samurai-map.js'; import { KingdomSim } from '../js/kingdom.js';
 loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 
 const heard=() => { const log=[]; return { log, start(p,again) { log.push(`start ${p}${again?' again':''}`); }, rage(t) { if (log.at(-1)!=='rage') log.push('rage'); this.since??=t; }, end(won) { log.push(won?'won':'lost'); }, stop() { log.push('stop'); } }; };
@@ -24,7 +24,7 @@ test('win, another try, a fight wound back online, and leaving',() => {
   go(w({ hot:true, over:'won' })); go(w({ hot:true, over:'won' })); go(w({ count:true })); assert.deepEqual(p.log,['start toast','rage','won','start toast again']);
   go(w({ hot:true })); go(w({ count:true })); assert.equal(p.log.at(-1),'start toast again'); go(null); go(null); assert.equal(p.log.at(-1),'stop'); });
 
-const SILENT=['The Shogun','Mountain Witch']; // they have no music yet
+const SILENT=['The Shogun']; // he has no music yet
 test('every boss with music has a piece of his own, whose change takes as long as his rage',() => { const b=new (BOSSES.find(b => b.name===SILENT[0]).Sim)({}); b.begin([0,0],4); assert.equal(scene(b),null);
   const all=BOSSES.filter(b => !SILENT.includes(b.name)).map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,all.length); });
 
@@ -36,3 +36,8 @@ test('only Big Chop\'s music is louder and only his crowd quieter, in his boss f
   for (const p in PIECES) { const { loud=1, crowd=1 }=PIECES[p]; if (p==='chop') assert.ok(loud>1&&crowd<1); else assert.deepEqual([loud,crowd],[1,1]); }
   const b=new (BOSSES.find(b => b.name==='Big Chop').Sim)({}); b.begin([0,0],4); assert.equal(scene(b).piece,'chop');
   const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(scene(g,true),null); g.p.top=true; assert.equal(scene(g,true).piece,'chop'); const k=new KingdomSim({ seed:4 }); k.begin([0]); k.p.top=true; assert.equal(scene(k,true).piece,'brightmane'); });
+
+test('on the Road to the Shogun the witch has her music while she is after somebody, and the Shogun does not borrow it',() => {
+  const g=new CastleSim({ seed:4 }), p=heard(), go=follower(p); g.begin([0]); go(scene(g,true)); assert.deepEqual(p.log,[]); const hag=MOBS.findIndex(m => m.kind==='witch')+1, h=g.s.f[hag];
+  g.p.x=h.x+3; g.p.z=h.z; go(scene(g,true)); assert.deepEqual(p.log,[]); h.mood='after'; go(scene(g,true)); assert.deepEqual(p.log,['start witch']); h.hot=true; go(scene(g,true)); h.state='dead'; g.s.hag=1; go(scene(g,true)); assert.deepEqual(p.log,['start witch','rage','won']);
+  g.s.hag=9; assert.equal(scene(g,true),null); g.p.top=true; assert.equal(scene(g,true),null); });
