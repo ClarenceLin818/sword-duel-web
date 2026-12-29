@@ -24,7 +24,7 @@ const STRINGS=[
 const VARIANTS={ still:['still','still2','still3'], iai1:['iai1','iai2','iai3'], scissor:['scissor','scissor2'] };
 const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him during these
 // The red draw, asked for by Clarence 29 Dec 2026: only the blade sliding into the scabbard, the click when it is fully in, and the cut that begins as he lets go. No warning tone and no common swing.
-const drawn=i => [['iaislide',.28],['iaiclick',.59],['iaicut',M[i].hits[0].at-.11]];
+const drawn=i => [['iaislide',.28],['iaiclick',.59],['iaicut',M[i].hits[0].at-.07]];
 
 export const DAISHO=enlist({ id:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize',...STORM], streaks:STORM,
   own:{ from:1, waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite), states:['held'],
