@@ -2,7 +2,7 @@
 // The order of the maps is data. Later there will be three maps per tier, drawn from a pool: then the list is made when a Run starts, and the rest can stay as it is.
 // What a fall costs is decided in island.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
 // What a Run is for the menus reads like one of the levels in lands.js. No rules of a fight here.
-import { STATS, bought, LEVELS } from './levels.js';
+import { STATS, bought, buy, refuses, LEVELS } from './levels.js';
 
 export const RUN={ id:'run', page:'run', friends:'runroom', maps:['canyon','kingdom','castle'],
   name:'A Run', place:'the Run', at:'in Orc Canyon', start:'Orc Canyon', boss:'the Shogun',
@@ -16,6 +16,12 @@ export const packed=p => Object.fromEntries([...NUMBERS,...THINGS].map(k => [k,p
 export const tidyPack=q => ({ ...Object.fromEntries(NUMBERS.map(k => [k,Math.min(k==='souls'?1e6:999,Math.max(0,Math.floor(+q?.[k])||0))])), ...Object.fromEntries(THINGS.map(k => [k,q?.[k]===true])) });
 // For a friend who joins in the middle of a Run: as many Souls as somebody else has had so far, not spent yet. Without them they would meet the enemies of tier 3 with nothing.
 export const latecomer=q => { const p=tidyPack(q), n=bought(p), { first, more }=LEVELS.costs; return tidyPack({ souls:p.souls+n*first+more*n*(n-1)/2 }); };
+
+// ---------- a single map, started from the menu ----------
+// Clarence (30 Dec 2026): single maps follow the rules of a Run, and on tier 2 and 3 everybody starts with the levels they would most likely have by then. Scout Island, tier 0, is the tutorial and stays as it was.
+// earned: by tier, the Souls that everybody on the maps before it is worth together, bosses included, hidden chests not: 510 in Orc Canyon and 920 on Kingsbell Road. test/run.test.mjs adds them up again. spends: what they are spent on, in this order and then from the beginning: about half on damage, then health. What is left over are Souls. The spin attack and the fourth pot are there to be found on the map.
+export const AHEAD={ earned:[0,0,510,1430], spends:['damage','health','damage','posture','damage','health','speed'] };
+export function geared(tier) { const p={ ...tidyPack(), souls:AHEAD.earned[tier]||0 }; for (let n=0;!refuses(p,LEVELS.costs);n++) buy(p,STATS.find(s => s.id===AHEAD.spends[n%AHEAD.spends.length]),LEVELS.costs); return tidyPack(p); }
 
 // Which map it is, counted from 0, and the packs of n players, as it goes over the network.
 export const runCard=(r, n) => ({ at:Number.isInteger(r?.at)&&RUN.maps[r.at]?r.at:0, packs:Array.from({ length:n },(_,i) => tidyPack(r?.packs?.[i])) });

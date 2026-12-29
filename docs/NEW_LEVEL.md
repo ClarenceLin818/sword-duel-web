@@ -4,7 +4,7 @@
 
 ## Card to fill in first
 
-Theme and look. Start, way and end on a sketch or a list. Mobs and where each stands, patrols or faces. Mini-boss and boss. Chests and what they hold. Shortcuts. What carries over from other levels (so far: nothing, stats start fresh). Clarence approves a map preview before the level is built.
+Theme and look. Start, way and end on a sketch or a list. Mobs and where each stands, patrols or faces. Mini-boss and boss. Chests and what they hold. Shortcuts. Clarence approves a map preview before the level is built.
 
 ## Files
 
@@ -37,3 +37,4 @@ Then: `npm run test:quick`, a play-through, a preview for Clarence, and a branch
 - `tier` in `js/lands.js` (1 to 3, or 0 for outside Runs) decides how strong everybody there is; there is one price list for level-ups, `LEVELS.costs`.
 - `RUN.maps` in `js/run.js` is the order of the maps. `PORTAL` in `<name>-places.js` is where the way to the next map opens once the boss is beaten, unless the level ends with a scene of its own, as Kingsbell Road does (`closes` in `js/kingdom.js` calls `departs`).
 - On tier 1 friends who fall are back at the start; on tier 2 and 3 only a friend's thrown weapon brings them back. `test/run.test.mjs` checks all of that for every map: add the new one to its lists.
+- Started from the menu a map follows the same rules, and everybody begins with the levels that the Souls of the maps before it buy: when enemies or prices change, correct `AHEAD.earned` in `js/run.js` (a test adds them up).

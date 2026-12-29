@@ -1,5 +1,5 @@
 // Kingsbell Road: one player, or up to four friends, on the way from the fields up to Sir Brightmane, past Knights, Wizards and two Mounted Knights.
-// The rules are Scout Island's (island.js), and on its own it starts with nothing from the other levels; in a Run (run.js) everything earned comes along. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
+// The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
 import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
 import { flight } from './moves.js';
 import { ISLAND, trail } from './island.js';

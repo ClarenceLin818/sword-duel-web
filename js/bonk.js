@@ -18,9 +18,9 @@ export class Bonk {
     const big=this.big=new T.Group(); for (const [p,color] of [[spiky(11,.16),ink],[spiky(11,.03),'#ff7a1a'],[spiky(11,-.12),'#ffd83a'],[word(.27,.05,-.07),ink],[word(.14),'#ffffff']]) big.add(mesh(p,flat(color),60+big.children.length)); g.add(big);
     const star=k => { const p=[]; for (let i=0;i<10;i++) { const at=n => { const a=Math.PI/2+n*Math.PI/5, r=(n%2?.44:1)*k; return [Math.cos(a)*r,Math.sin(a)*r,0]; }; p.push(0,0,0,...at(i),...at((i+1)%10)); } return p; };
     this.stars=[...Array(4)].map((_,i) => { const s=new T.Group(); s.add(mesh(star(.115),flat(ink),56),mesh(star(.075),flat(i%2?'#ffffff':'#ffd83a'),57)); g.add(s); return s; }); view.S.add(g); }
-  // head: where the head is now, cam: the camera. The burst stays as big on the screen as it is close by, up to a point.
+  // head: where the head is now, cam: the camera. The burst stays as big on the screen as it is close by, up to a point. On a computer that draws fewer than ten pictures a second it goes by the clock, or it would hang there for long.
   frame(head, cam, dt) {
-    const g=this.g; if (this.t<0) return g.visible=false; const t=this.t+=dt; if (t>BONK.circles) { this.t=-1; return g.visible=false; } g.visible=true;
+    const g=this.g, now=performance.now()/1000, real=now-(this.was??now); this.was=now; if (this.t<0) { this.was=undefined; return g.visible=false; } const t=this.t+=real>.1?real:dt; if (t>BONK.circles) { this.t=-1; return g.visible=false; } g.visible=true;
     const far=head.distanceTo(cam.position), size=clamp(far/6,.8,3.4), k=burst(t), b=this.big; b.visible=k>0; (this.at??=head.clone()).lerp(head,t<.02?1:.25); b.position.copy(this.at); b.position.y+=.30+.42*size; b.quaternion.copy(cam.quaternion); b.rotateZ(.14+.05*Math.sin(t*9)*Math.exp(-t*3)); b.scale.setScalar(Math.max(.001,.58*size*k));
     const out=clamp((t-.12)/.2,0,1)*clamp((BONK.circles-t)/.35,0,1); this.stars.forEach((s,i) => { const a=t*5.2+i*Math.PI/2; s.visible=out>0; s.position.set(head.x+Math.cos(a)*.42*out,head.y+.26+.05*Math.sin(t*8+i),head.z+Math.sin(a)*.42*out); s.quaternion.copy(cam.quaternion); s.rotateZ(t*4+i); s.scale.setScalar(Math.max(.001,out*Math.sqrt(size))); }); }
 }

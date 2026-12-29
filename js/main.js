@@ -8,7 +8,7 @@ import { BrawlSim } from './brawl.js';
 import { KINGDOM } from './kingdom.js';
 import { ISLAND } from './island.js';
 import { GIFT, died, nearGift } from './gift.js';
-import { LANDS, landOf, tripOf, stageOf, runOf } from './lands.js';
+import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from './lands.js';
 import { RUN, TELEPORT, handOver, runCard } from './run.js';
 import { SPOTS, place } from './jump-spots.js';
 import { Bot } from './bot.js';
@@ -119,7 +119,7 @@ async function start() {
     onward() { const net=G.net?.kind==='run'&&G.net; if (G.mode==='net'&&net.me) return; if (net&&net.me===0&&G.room.length>1) return net.start(); const { at }=G.run, mine=G.sim.packs[G.playerOf(G.me)]; G.stage(at+1,[mine]); },
     fightBoss() { G.run=G.tutor=null; G.brawl=G.island=false; G.boss=true; G.who=G.chosen; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // runs like practice, with the chosen boss's own rules in place of the AI
     justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
-    get running() { return G.run&&{ run:runOf(G.run.at), packs:G.run.packs }; }, // what the game of a map has to know about the Run
+    get running() { return G.run?{ run:runOf(G.run.at), packs:G.run.packs }:singleOf(G.land); }, // what the game of a map has to know about the Run, or about being the only map
     restart(text) {
       if (G.tutor) { if (G.tutor.done) G.tutor=new Tutorial(); G.teach(); ui.close(); return; }
       G.pair=false; G.me=0;
@@ -309,9 +309,10 @@ async function start() {
     if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+15||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
   let last=performance.now(), waits=0; const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); if (!G.passing) waits=0; else if (!waits) waits=now; else if (now-waits>250) { waits=0; G.onward(); } return dt; };
-  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.trial=!!G.trial; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.dip(G.island&&(G.sim.s.f[G.me].sunk>=0||G.mode!=='title'&&G.sim.beams>=TELEPORT.pale&&!ui.over)); ui.frame(view); };
+  // spent: seconds that the timer below has moved the game on since the last picture. The drawing has to know of them, or every effect would nearly stand still on a slow computer.
+  let drawn=0, spent=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now)+spent, still=ui.open&&G.mode==='ai'||G.left; spent=0; view.trial=!!G.trial; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.dip(G.island&&(G.sim.s.f[G.me].sunk>=0||G.mode!=='title'&&G.sim.beams>=TELEPORT.pale&&!ui.over)); ui.frame(view); };
   // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
-  try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
+  try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) spent+=step(now); }; } catch {}
 
   // ---------- the mouse turns the camera ----------
   // The browser keeps the pointer inside the page while a fight is on, and gives it back for the menu. Browsers allow that only

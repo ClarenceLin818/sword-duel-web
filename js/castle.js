@@ -1,5 +1,5 @@
 // Road to the Shogun: one player, or up to four friends, on the way from a village through a castle town and up to the Shogun, past Peasants, Samurai, Archers, two Hatamoto, two Sumo and the Mountain Witch.
-// The rules are Scout Island's (island.js), and on its own it starts with nothing from the other levels; in a Run (run.js) everything earned comes along. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
+// The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
 // the witch, who counts as a boss of her own and whose poison stays with the players, the gate behind her hut that opens once she is beaten, and two chests.
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';

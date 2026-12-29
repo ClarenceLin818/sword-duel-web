@@ -141,7 +141,7 @@ class Trail extends Sim {
   fills(p) { return ISLAND.pot.count+(p?.more?1:0); } // how many healing pots a player has when they are all full
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
   // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop or push them, and whatever they hit is beaten at once, asked for by Clarence, even if it blocks. They can still be grabbed, but it costs them nothing, and the way over to the boss is never closed. It can change at any time. helped: it was on at some moment since the beach.
-  // opts.run: this map is part of a Run (run.js), and next is the name of the map after it, or ''. packs: what each player brings along, by the player's number.
+  // opts.run: this map is part of a Run (run.js), and next is the name of the map after it, or ''. single: it is the only map, played for itself, by the same rules. packs: what each player brings along, by the player's number.
   constructor(opts={}) { super({ seed:1, level:'normal', players:1, eye:0, ...opts, practice:true, island:true }); }
   // The judges and the mobs' heads (B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the host's.
   get s() { return this.state; }
@@ -659,7 +659,7 @@ class Trail extends Sim {
   get prompts() { return {}; }
   uses(what) {}
   get offers() { return !!this.spot; } // then the prompt shows
-  get offer() { const what=this.spot, b=BOXES.find(o => o.id===what); return b?this.s[b.lid]<0?'Open the chest':twice(this.p,b)?TREASURES.souls.says:b.says:what==='portal'?this.opts.run.next?`Step through to ${this.opts.run.next}`:'Step through and finish the Run':what==='lever'?'Pull the lever':this.prompts[what]||''; } // what the prompt says
+  get offer() { const what=this.spot, b=BOXES.find(o => o.id===what); return b?this.s[b.lid]<0?'Open the chest':twice(this.p,b)?TREASURES.souls.says:b.says:what==='portal'?this.opts.run.next?`Step through to ${this.opts.run.next}`:`Step through and finish the ${this.opts.run.single?'map':'Run'}`:what==='lever'?'Pull the lever':this.prompts[what]||''; } // what the prompt says
   // Every chest, for the view: where it stands, what it holds, seconds since it was opened, does this player have what is in it, and seconds since he picked it up while it is on its way to him.
   get boxes() { return BOXES.map(b => ({ ...b.box, holds:b.holds, open:this.s[b.lid], has:p => owns(p,b), take:p => owns(p,b)?-1:p[b.take], twice:p => twice(p,b) })); }
   // What the player has just got, or what has just happened, for the big letters. news: more of that in a level.
@@ -689,7 +689,7 @@ class Trail extends Sim {
     const hit=all.map(j => { const q=this.s.f[j], x=q.x-p.flyX, z=q.z-p.flyZ, along=x*sn+z*cs; return { j, along, off:Math.hypot(along-Math.max(was.along,Math.min(now.along,along)),x*cs-z*sn), low:now.y-J.under(p,q.x,q.z)<=R.high+THROW.size }; }).filter(h => h.low&&h.off<=R.near+THROW.size).sort((a,b) => a.along-b.along)[0]; if (!hit) return false;
     p.flyFor+=STEP; J.drops(p,now.along+THROW.rest.hit); this.revives(hit.j); return true; }
   revives(j) {
-    const q=this.s.f[j]; Object.assign(q,{ health:Math.max(1,Math.round(this.most(q)*ISLAND.revive.health)), posture:0, pause:0, vx:0, vz:0, slide:0, carry:0, air:-1, dive:-1, aloft:false, sink:0, skid:0, sunk:-1, low:false, sip:-1, trig:-1, armed:true, flyFor:-1, restAt:-1, struck:0, prey:-1, hitBy:-1, riposteTill:-9, guardLock:-9, lockUntil:-9 });
+    const q=this.s.f[j]; this.s.falls++; q.falls++; Object.assign(q,{ health:Math.max(1,Math.round(this.most(q)*ISLAND.revive.health)), posture:0, pause:0, vx:0, vz:0, slide:0, carry:0, air:-1, dive:-1, aloft:false, sink:0, skid:0, sunk:-1, low:false, sip:-1, trig:-1, armed:true, flyFor:-1, restAt:-1, struck:0, prey:-1, hitBy:-1, riposteTill:-9, guardLock:-9, lockUntil:-9 });
     this.set(q,'rise',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); q.t=ISLAND.revive.from; this.events.push({ kind:'bonk', by:this.me, vs:j, tick:this.s.tick }); }
 
   // Alone it ends when the player falls or Big Toast does. With friends whoever falls is back soon, so only beating him ends it.
