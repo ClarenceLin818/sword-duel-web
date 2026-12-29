@@ -30,8 +30,9 @@ export const UNPARRYABLE = [...SPECIAL.unparryable.moves,...BOSS_UNPARRYABLE]; /
 export const CHARGED = { slash1:'thrust', slash2:'charge2', slash3:'charge3' }, CHARGES = Object.values(CHARGED); // what each attack of the combo turns into when the button is held. All three are the same blow, reached from different poses
 export const SPECIALS = ['sprintAttack','dashAttack','rollAttack','jumpAttack']; // the attack button out of a sprint, dash, roll or jump
 // The spin attack from the chests in the levels, asked for by Clarence: three times round with a hit in each, for everyone who is near, whichever side they stand on. Its three hits do as much as the three attacks of the combo.
-// Whoever is hit stays where they are for the next turn, and a block doesn't stop it, but a parry does. pace: how fast the player can walk meanwhile, in metres a second. pause and push: how long each hit holds both, and how far it pushes.
-export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 };
+// Whoever is hit stays where they are for the next turn. It flashes red: neither a block nor a parry helps. From its start until the last time round nothing interrupts whoever spins, but blows still cost them health. Both asked for by Clarence, 29 Dec. pace: how fast the player can walk meanwhile, in metres a second. pause and push: how long each hit holds both, and how far it pushes.
+export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 }; UNPARRYABLE.push(SPIN.move);
+export const whirling=f => f.state==='attack'&&f.move===SPIN.move&&f.t<ARMS[f.w].M[SPIN.move].end; // still going round?
 export const STRUCK = ['struck','struckDown']; // what a critical strike does to the other, by weapon
 export const THROW = { ...TOSS, release:EXTRA.throw.release, act:EXTRA.throw.act, body:.32 }; // body: how wide a fighter is to a flying weapon, less than what keeps two fighters apart
 export const PICKUP = { grab:EXTRA.pickup.grab, block:EXTRA.pickup.block, total:EXTRA.pickup.act };
@@ -260,15 +261,15 @@ export class Sim {
   // Is fighter f close behind this enemy? Not out of the first part of a dash or roll: those have attacks of their own.
   backs(f, foe) { return !(MOBILE[f.state]&&f.t<MOBILE[f.state].act) && this.exposed(foe) && this.dist()<=BACKSTAB.from[f.w] && this.off(foe,f)>=Math.PI-BACKSTAB.behind; }
   // Can someone be struck from behind now? Not while they dodge, are in the air or on the floor, or are still reeling from another blow.
-  exposed(foe) { return ['free','attack','pickup'].includes(foe.state) && foe.air<0 && foe.move!=='jumpAttack' && !this.immune(foe); }
+  exposed(foe) { return ['free','attack','pickup'].includes(foe.state) && foe.air<0 && foe.move!=='jumpAttack' && !whirling(foe) && !this.immune(foe); }
   // Whom fighter i would land a critical strike on by pressing attack now, or -1. ang: which way is forwards for them. The red circle shows it.
   marked(i, ang) { return this.as(i,() => { const f=this.s.f[this.opts.brawl||this.opts.pair?0:i]; return this.poised(f)?this.victim(f,ang):-1; }); }
   victim(f, ang) { const i=this.s.f.indexOf(f); return this.kneels(f,this.s.f[1-i],ang)?1-i:-1; }
   poised(f) { return this.s.phase==='fight' && !this.locked(f) && (f.state==='free' || f.state==='attack'&&!this.immune(f) || f.state==='dash' || f.state==='roll'); }
   // They can do nothing from here on until it has landed.
   seize(foe) { this.set(foe,'stagger',{ backed:true, block:false, guardUntil:-9, queued:-9, want:'', clip:'', slide:0, sprint:false, carry:0, vx:0, vz:0 }); }
-  // Only losing the last of their health stops someone in a jump attack, until the weapon can no longer hit.
-  steady(f) { return f.state==='attack'&&f.move==='jumpAttack'&&f.t<SPECIAL.steady.jumpAttack.until-1e-6; }
+  // Only losing the last of their health stops someone in a jump attack or a spin attack, until the weapon can no longer hit.
+  steady(f) { return f.state==='attack'&&f.move==='jumpAttack'&&f.t<SPECIAL.steady.jumpAttack.until-1e-6||whirling(f); }
   executes(f) { return f.state==='attack'&&f.move==='critical'; }
   // From the first moment of a critical strike to the end of its animation nothing can touch whoever does it: no attack, no thrown weapon, no grab. Asked for by Clarence. Not to be overridden: executes can be narrower.
   immune(f) { return f.state==='attack'&&f.move==='critical'; }
@@ -353,7 +354,7 @@ export class Sim {
     else if (f.loose) { const w=free&&!idle&&(i.forward||i.side); if (this.guarding(f)||f.state==='attack'&&f.t<=this.steers(f)) this.turn(f,f.state==='attack'?this.goes(f,foe,aim):aim,RULES.face*STEP); else if (w) this.turn(f,ang-Math.atan2(i.side,i.forward),RULES.turn*STEP); }
     else if (f.state!=='stagger'&&f.state!=='dead'&&!(f.state==='attack'&&f.t>this.steers(f))) f.face=ang;
     let wx=0, wz=0;
-    const whirls=f.state==='attack'&&f.move===SPIN.move&&f.t<M[f.move].end;
+    const whirls=whirling(f);
     if ((free||whirls)&&!idle) { let fw=i.forward, sd=i.side; const n=Math.hypot(fw,sd); if (n>1) { fw/=n; sd/=n; }
       const side=Math.max(0,Math.min(1,n?fw/Math.hypot(fw,sd)*Math.SQRT2:1)), top=whirls?SPIN.pace:this.guarding(f)?RULES.walk:f.sprint?SPRINT.other+(SPRINT.forward-SPRINT.other)*side:this.strides(f); wx=(Math.sin(ang)*fw-Math.cos(ang)*sd)*top; wz=(Math.cos(ang)*fw+Math.sin(ang)*sd)*top; }
     let pull=RULES.accel; const [ux,uz]=idle||f.state!=='jump'?[0,0]:this.held(i,ang);
@@ -424,13 +425,13 @@ export class Sim {
         this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
-    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:this.weight(f,m)); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.turns&&!m.heavy?[m.turn+SPIN.after,m.turn+SPIN.after]:m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
+    s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:whirling(foe)?SPIN.pause:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:this.weight(f,m)); foe.flash=0; const steady=this.steady(foe), [dur,guard]=m.turns&&!m.heavy?[m.turn+SPIN.after,m.turn+SPIN.after]:m.punch?[RULES.light[1],RULES.light[1]]:m.heavy?RULES.heavy:RULES.light;
     if (m.special) f.vx=f.vz=0;
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,this.full(foe)-1):Infinity); }
     const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
     this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(guards&&{ guard:true }), ...(sure&&foe.backed&&{ back:true }) });
-    if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
+    if (steady&&foe.health>0) return 'hit'; // it costs health, and the attack goes on
     foe.guardLock=-9; foe.vx=foe.vz=0;
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return 'hit'; }
     if (sure) { const from=IMPACT.critical.hurt[f.w], r=REACT[from]; if (!foe.backed) foe.posture=0; foe.slide=0; foe.heading=f.face+Math.PI; // it ends the stagger. heading is where the other faces, so that the clip's way back is away from the blow
