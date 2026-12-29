@@ -79,7 +79,7 @@ class Split extends Cracks {
   draw(f, at, t, dt) { const d=bull.BULLHORN_MOVES.timber.hits[0].splash.ahead; super.draw(f,{ x:at.x+Math.sin(f.face)*d, z:at.z+Math.cos(f.face)*d },t,dt); } }
 
 // Red hands before a grab, from and until these seconds, with a slow beat.
-const reddish=([from,to], t) => t<from||t>to?0:Math.min(1,(t-from)/.05,(to-t)/.14)*(.86+.14*Math.cos((t-from)*14));
+export const reddish=([from,to], t) => t<from||t>to?0:Math.min(1,(t-from)/.05,(to-t)/.14)*(.86+.14*Math.cos((t-from)*14));
 const FATAL=['felled','slain']; // the clips of a critical strike that kills
 // How long the weapon of a critical strike stays in him after the pause.
 const HAULED=.35;
