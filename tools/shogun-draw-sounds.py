@@ -214,13 +214,14 @@ def dark(x, hz):
     return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / R) / hz) ** 6), len(x))
 
 
-AFTER = .085    # seconds from the break to the crack
+AFTER = .085    # seconds from the break to the first crack
+LAST = .180     # and to the second, which ends it
 
 
 def stomp(rng):
-    """One thick bone, dry: a single deep break, and right behind it one sharp crack."""
-    n = len(time(.42))
-    t = time(.42)
+    """One thick bone, dry: a single deep break, and right behind it two sharp cracks, the last a little lower."""
+    n = len(time(.50))
+    t = time(.50)
     thud = np.sin(2 * np.pi * np.cumsum(64 + 40 * np.exp(-t / .02)) / R) * np.exp(-t / .045) * np.clip(t / .003, 0, 1)
     x = crack(rng, n, 0, [(420, 1., .018), (690, .9, .016), (1100, .8, .013), (1500, .6, .011), (1800, .5, .010)], .002)
     for at, db in ((.018, -7), (.041, -11)):
@@ -228,10 +229,13 @@ def stomp(rng):
     edge = noise(rng, n, [(1500, -40), (3000, 0), (8000, 0), (14000, -30)]) * np.exp(-t / .002) / 3
     snap = crack(rng, n, AFTER, [(1150, .8, .009), (1750, 1., .008), (2500, .9, .006), (3300, .7, .005), (4600, .5, .003)], .0008)
     snap += .3 * crack(rng, n, AFTER + .013, [(2100, 1., .004), (3100, .7, .003)], .0008)
-    k = int(AFTER * R)
+    last = crack(rng, n, LAST, [(950, .8, .010), (1450, 1., .009), (2150, .9, .007), (2900, .7, .005), (4100, .5, .003)], .0008)
+    last += .35 * crack(rng, n, LAST + .010, [(1800, 1., .004), (2700, .7, .003)], .0008)
     late = np.zeros(n)
-    late[k:] = edge[:n - k]
-    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .5 * late) * np.clip((.42 - t) / .1, 0, 1)
+    for at, a in ((AFTER, 1.), (LAST, .9)):
+        k = int(at * R)
+        late[k:] += a * edge[:n - k]
+    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + 1.05 * drive(last, 2.2) + .5 * late) * np.clip((.50 - t) / .1, 0, 1)
 
 
 def loudest(x, ms=100):
