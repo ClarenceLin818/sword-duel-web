@@ -1,6 +1,6 @@
 // A Run, asked for by Clarence (29 Dec 2026): the maps of tier 1, 2 and 3 one after the other, with everything a player has learnt and earned. Scout Island is the tutorial and not part of it.
 // The order of the maps is data. Later there will be three maps per tier, drawn from a pool: then the list is made when a Run starts, and the rest can stay as it is.
-// What a fall costs is decided in island.js (round and back): now, as in every level, nothing but the way back.
+// What a fall costs is decided in island.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
 // What a Run is for the menus reads like one of the levels in lands.js. No rules of a fight here.
 import { STATS, bought, LEVELS } from './levels.js';
 

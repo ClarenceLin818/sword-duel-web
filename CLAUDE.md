@@ -23,8 +23,9 @@ One rule shapes everything: **a fight is a pure function of the players' inputs.
 
 | Area | Files |
 | --- | --- |
-| Balance numbers | **`numbers.js`: health, posture, damage and rests of every mob and boss, side by side.** Look: `docs/ROSTER.md` |
+| Balance numbers | **`numbers.js`: health, posture, damage and rests of every mob and boss, side by side.** Health, posture and Souls follow from the enemy's type (`TYPES`), the map's tier (`TIERS`, `ranked`) and the number of players (`COMPANY`). Look: `docs/ROSTER.md` |
 | Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js`, `aim.js` (a free camera throw or jump attack goes to what is under the reticle) |
+| A Run (three maps, tier 1 to 3) | `run.js` (order of the maps, what goes along, times of the teleport), `portal.js` and `bonk.js` (drawing). The rules are in `island.js`: `opts.run`, `finish`, `departs`, falling and being brought back (`returns`, `fallen`, `bonks`, `ISLAND.revive`). Online the host sends map and packs (`runCard`). Texts: the Run pages in `ui.js` |
 | Players' numbers | `data/weapon-stats.json` (damage, posture, timings per weapon), `RULES` in `sim.js`, `levels.js` (Souls, stats) |
 | AI duelist | `bot.js` (also the brain of Scout-like mobs, through `scoutBot` and friends) |
 | Mobs | `mobs.js` is the list. Each mob: `<id>.js` (spec and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones extend `MobSim`. `blocks.js` has the ready-made parts: `MobSim`, `Grabs`, `Charges`, `Throws`, `Blinks`, `Tosses`. `cast.js`: everybody who can stand in a level |

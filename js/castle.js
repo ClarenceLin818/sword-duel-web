@@ -4,7 +4,6 @@
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
 import { SHOGUN } from './shogun.js';
-import { WITCH } from './witch.js';
 import { healthy, cure } from './poison.js';
 import { OBJECTS } from './samurai-objects.js';
 import * as LAND from './samurai-map.js';
@@ -60,11 +59,6 @@ export class CastleSim extends ROAD.Sim {
     J.most=p => road.most(p); J.named=data => J.flung&&data?.move==='throw'?{ ...data, move:J.flung }:data;
     J.doses=(p, much) => { if (!road.god) own.doses.call(J,p,much); };
     J.anyone=fn => road.crew.some(i => !road.rides(road.s.f[i])&&road.as(i,() => fn(road.p))); }
-  // The witch has as much health and posture as in the boss fight against as many as are in the game, like the Shogun.
-  resize() {
-    super.resize(); const m=this.s.f[HAG], [most,brim]=this.might(HAG-1,WITCH.pair.size); if (!m||m.most===most&&m.brim===brim) return;
-    if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
-  settle(k) { super.settle(k); if (k===HAG-1&&this.many&&this.s.f[TOP]) this.resize(); }
   // Whom the camera and the effects of a giant are about: the Shogun in his arena, otherwise the giant whom the player is up against.
   get giant() { const p=this.p; return p.top?TOP:this.s.f[p.foe]?.giant?p.foe:TOP; }
   // Whose music plays: the Shogun's in his arena, the witch's while she is up against somebody near. Her last chord has time to ring out, and so has the one for a player whom she beat.
@@ -98,7 +92,8 @@ export class CastleSim extends ROAD.Sim {
     if (s.shuts>=0) { s.shuts+=STEP; if (s.shuts>=N.shuts) s.doors=s.shuts=-1; }
     else if (this.after(TOP)&&inside&&s.doors>=OPEN&&!up.some(i => Math.abs(F[i].x-DOOR.x)<N.room&&Math.abs(F[i].z)<DOOR.half+1)) { s.shuts=0; this.events.push({ kind:'shuts', by:0, vs:0, tick:s.tick }); }
     if (s.known&&!inside&&s.doors<0&&!up.some(i => this.rides(F[i]))) s.doors=OPEN; }
-  round(i) { super.round(i); const s=this.s; if (s.known) { s.doors=OPEN; s.shuts=-1; } }
+  revives(j) { super.revives(j); cure(this.s.f[j]); }
+  round(i) { super.round(i); const s=this.s; if (s.known&&s.phase==='fight') { s.doors=OPEN; s.shuts=-1; } }
   // What the view draws: the gates, see samurai-world.js.
   get shows() { const { hag, doors, shuts }=this.s; return { witch:hag, doors, shuts:shuts<0?0:shuts/CASTLE.doors.shuts }; }
   // What a state that comes over the network has to hold besides Scout Island's.

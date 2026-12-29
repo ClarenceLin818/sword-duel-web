@@ -8,7 +8,7 @@ Name, arena, size, weapon, look. Health and posture against one player (the othe
 
 ## Files
 
-- `js/numbers.js`: an entry with `size`, `parried`, `blows`, `pause`, `first`, `waits`, `firsts` and `souls`.
+- `js/numbers.js`: an entry with `size`, `parried`, `blows`, `pause`, `first`, `waits`, `firsts`; health, posture and Souls come from `lord(type, home)`: `boss` or `mini`, and the tier his numbers are for outside a map.
 - `js/<id>.js`: a class that extends `BossSim`, its spec (`{ ...built('<id>'), name, map, ... }`) and its kit made with `enlist`. Every field of a kit is explained above `enlist` in `js/boss.js`.
 - `js/<id>-moves.js` (damage comes from `blows('<id>')`), `js/<id>-model.js`; a look in `js/boss-view.js`.
 - One line at the END of `BOSSES` in `js/bosses.js` (online and in logs a boss goes by his place), made with `boss(Sim, kit, { ... })`.

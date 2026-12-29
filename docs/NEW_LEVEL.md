@@ -12,7 +12,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - `js/<name>-map.js`: the land's height and ways; it passes the places on (`export * from`).
 - `js/<name>.js`: `trail({ land, objects, map, far, boss })` and only the rules no other level has. Chests, levers, gates, pots, prompts, throwers on ledges and Souls are in the engine.
 - `tools/<name>-objects.mjs` writes `js/<name>-objects.js` (trees, rocks, props). `js/<name>-world.js` draws it.
-- Wire in: `js/lands.js`, `tools/barriers.mjs` (then run it to rewrite `js/barriers.js`), `js/level-map.js`, `js/levels.js` (`costs`), `js/net.js`, `js/main.js`, `js/ui.js`, `js/audio.js`, `index.html`. Find each place with `grep -il kingdom js/*.js tools/* test/*.mjs`.
+- Wire in: `js/lands.js`, `tools/barriers.mjs` (then run it to rewrite `js/barriers.js`), `js/level-map.js`, `js/net.js`, `js/main.js`, `js/ui.js`, `js/audio.js`, `index.html`. Find each place with `grep -il kingdom js/*.js tools/* test/*.mjs`.
 - Tests to extend: `barriers`, `fall`, `respawn`, `sight`, `levels`, `level-map`, `camera`, plus `test/<name>.test.mjs`.
 
 ## Every level must have (Clarence's standing rules) — tick each before handing over
@@ -31,3 +31,9 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] The boss starts when players land in his arena.
 
 Then: `npm run test:quick`, a play-through, a preview for Clarence, and a branch for the releaser.
+
+## Its place in a Run
+
+- `tier` in `js/lands.js` (1 to 3, or 0 for outside Runs) decides how strong everybody there is; there is one price list for level-ups, `LEVELS.costs`.
+- `RUN.maps` in `js/run.js` is the order of the maps. `PORTAL` in `<name>-places.js` is where the way to the next map opens once the boss is beaten, unless the level ends with a scene of its own, as Kingsbell Road does (`closes` in `js/kingdom.js` calls `departs`).
+- On tier 1 friends who fall are back at the start; on tier 2 and 3 only a friend's thrown weapon brings them back. `test/run.test.mjs` checks all of that for every map: add the new one to its lists.

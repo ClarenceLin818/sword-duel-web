@@ -1,6 +1,6 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { NUMBERS } from './numbers.js';
+import { NUMBERS, harms } from './numbers.js';
 import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { drill } from './drills.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
@@ -108,7 +108,8 @@ export class BossSim extends Sim {
     return false; }
   // Puts whoever he holds this far in front of him.
   brings(p, f, ahead) { p.x=f.x+Math.sin(f.face)*ahead; p.z=f.z+Math.cos(f.face)*ahead; p.vx=p.vz=0; }
-  blow(f, move) { if (f.giant&&move===SHOCKWAVE) { const { damage, posture }=this.spec.shock; return { damage:this.god?0:damage, posture:this.god?0:posture, reach:this.spec.shock.reach, near:0, parry:'parryL', heavy:true }; } return f.giant?{ ...ARMS[this.kit.arms].M[move], ...this.kit.M[move].hits[Math.max(0,f.hitN)], near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side, ...(this.god?{ damage:0, posture:0 }:{}) }:super.blow(f,move); }
+  get harm() { return this.opts.pair?harms(Math.max(1,this.team.filter(p => !p.gone).length)):1; } // how much harder he strikes, by how many are in the fight
+  blow(f, move) { if (f.giant&&move===SHOCKWAVE) { const { damage, posture }=this.spec.shock; return { damage:this.god?0:Math.round(damage*this.harm), posture:this.god?0:posture, reach:this.spec.shock.reach, near:0, parry:'parryL', heavy:true }; } if (!f.giant) return super.blow(f,move); const h=this.kit.M[move].hits[Math.max(0,f.hitN)]; return { ...ARMS[this.kit.arms].M[move], ...h, damage:Math.round((h.damage??ARMS[this.kit.arms].M[move].damage)*this.harm), near:0, parry:this.kit.M[move].hits[Math.max(0,f.hitN)].side, ...(this.god?{ damage:0, posture:0 }:{}) }; }
   wide(foe) { return foe.giant?this.spec.radius:super.wide(foe); }
   kneelTill() { return this.spec.critical; }
   // The step brings the player to him from wherever his stick was parried.

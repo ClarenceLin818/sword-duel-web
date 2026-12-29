@@ -12,8 +12,9 @@ import * as LAND from './island-map.js';
 import { over, rimmed } from './edges.js';
 import { LANDING, slid } from './landing.js';
 import { OBJECTS } from './island-objects.js';
+import { THROW, flight as soars } from './moves.js';
 import { worldPolys } from './geom.js';
-import { ranked, TYPES } from './numbers.js';
+import { ranked, TYPES, NUMBERS } from './numbers.js';
 import { PORTAL, TELEPORT, packed } from './run.js';
 import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
 import { GIFT, PLAIN, lays, picks } from './gift.js';
@@ -75,6 +76,8 @@ export const ISLAND={
   board:2.75,                 // how near the cannon you climb in
   walk:1.45, home:3.2,        // metres a second on patrol, and on the way back
   // With friends. again: seconds until someone who fell is back on the beach. rows: where each player starts and lands, in metres to the side of the first. wary: how near someone comes to Big Toast before he stops waiting for the others.
+  // revive, only in a Run: near: how close to a fallen friend's place a thrown weapon has to pass or land to bring them back, and high: how far above the ground at most, both besides the weapon's own size. health: the share of their full health they get up with. from: where in the clip of the landing they start to get up.
+  revive:{ near:.85, high:.45, health:.3, from:1.30 },
   again:RULES.roundEnd, rows:[0,1.7,-1.7,3.4], wary:6, ease:3,
 };
 // A pause holds only the two it is about. So whatever is timed on the fight's clock moves along for whoever is held, as in brawl.js.
@@ -104,7 +107,7 @@ const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, D
 // Which fighter player k is, and which player fighter i is, or -1 for a mob.
 const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
-const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, SIZE=PAIR.size, kindOf=k => KINDS[MOBS[k].kind], RANKS=MOBS.map(m => ranked(m.kind,tier));
+const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, kindOf=k => KINDS[MOBS[k].kind], RANKS=[1,2,3,4].map(n => MOBS.map(m => ranked(m.kind,tier,n))); // RANKS: by how many players are in the game
 // The chests, the small one second. id: what the prompt calls it. holds: what is in it, has: the player's field for having that. take: the player's field for seconds since they picked it up, or -1. lid: the state's field for seconds since it was opened, or -1.
 const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small']].filter(b => b[1]).map(([id,box,take,lid],n) => { const holds=box.holds||'spin', T=TREASURES[holds]; return { id, n, box, take, lid, holds, has:T.has, says:T.says }; });
 // In a Run a player can come with what a chest holds. had, paid: a bit for each such chest, and for those that have been emptied. It holds Souls for them instead, as many as a Tank here is worth.
@@ -192,17 +195,20 @@ class Trail extends Sim {
   // eyed: the ally whom he has seen be after a player, before he has grasped it, or 0. dawns: when he will.
   // eyesOn: the player on whom he keeps his eyes while he backs away, or -1.
   // heat0 to heat3: how much of his health each player has taken off him lately, see ISLAND.threat. rap0 to rap3: when each last struck him. veers: the player he turns to as soon as his swing is over, or -1. bides: until when he stays with the one he is after. sworn: until when blows can't turn him again. onset: since when he has been after this one. peeks: when he weighs them next.
-  // His full health and posture on a map of this tier, as a boss who has size by how many players are in the game, or as a mob.
-  might(k, size) { const [health,posture]=size[Math.max(0,this.seats.filter(i => !this.s.f[i]?.gone).length-1)]; return [Math.round(health*RANKS[k].health),posture]; }
+  // How many players are in the game, standing or not, and what mob k is like against so many on a map of this tier.
+  get company() { return Math.max(1,this.seats.filter(i => !this.s.f[i]?.gone).length); }
+  rank(k) { return RANKS[this.company-1][k]; }
+  // His full health, and his full posture if that grows with the players too, as a boss's and a mini-boss's does.
+  might(k) { const N=NUMBERS[MOBS[k].kind]; return [Math.round((N.health??N.size[0][0])*this.rank(k).health),N.brims?.[this.company-1]]; }
   settle(k) {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
-    J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at); m.health=m.most=Math.round(m.most*RANKS[k].health); const to=at(...(M.face||M.patrol[1]));
+    J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at); m.health=m.most=this.might(k)[0]; const to=at(...(M.face||M.patrol[1]));
     Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, cut:false, bar:-1, eyed:0, dawns:0, eyesOn:-1, heat0:0, heat1:0, heat2:0, heat3:0, rap0:-9, rap1:-9, rap2:-9, rap3:-9, veers:-1, bides:0, peeks:0, sworn:0, onset:0 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
-    if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (k===TOP&&this.many) this.resize(); }
+    if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (this.many) this.resize(); }
   chance(k) { const m=this.s.f[k+1], n=m.luck=m.luck+0x6D2B79F5|0; let t=Math.imul(n^n>>>15,1|n); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
-  // Big Toast has as much health and posture as in the boss fight against as many as are in the game, and keeps the share he has left.
-  resize() { const m=this.s.f[TOP+1], [most,brim]=this.might(TOP,SIZE); if (m.most===most&&m.brim===brim) return; if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
+  // When somebody leaves, every enemy goes down to what he has against those who are left, and keeps the share of it.
+  resize() { MOBS.forEach((_,k) => { const m=this.s.f[k+1]; if (!m) return; const [most,brim=m.brim]=this.might(k); if (m.most===most&&m.brim===brim) return; if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); if (m.brim) m.posture*=brim/m.brim; m.most=most; m.brim=brim; }); }
   // Makes a mob's own Sim ask here about everything that is different on the island.
   bind(J, k) {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
@@ -217,7 +223,7 @@ class Trail extends Sim {
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
       prey:f => isle.s.f[f.prey],
-      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god, R=RANKS[k]; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:R.damage>1?{ ...m, damage:Math.round(m.damage*R.damage) }:m; const b=harder(f,R.dent&&BASICS.includes(move)?{ ...m, posture:Math.min(m.posture,R.dent) }:m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
+      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god, R=isle.rank(k); if (!me(f)) return god?{ ...m, damage:0, posture:0 }:R.damage>1?{ ...m, damage:Math.round(m.damage*R.damage) }:m; const b=harder(f,R.dent&&BASICS.includes(move)?{ ...m, posture:Math.min(m.posture,R.dent) }:m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
       steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
       guarding:f => !isle.blasting&&!isle.felling&&up('guarding',f), // nobody blocks a shotgun, or any blow in God mode
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
@@ -247,7 +253,7 @@ class Trail extends Sim {
       J.decide=(f, foe) => { const now=isle.s.now; if (isle.level(f,foe)) return up('decide',f,foe); f.leapAt=Math.min(f.leapAt,now+ISLAND.throws); if (now>=f.leapAt-1e-6&&Math.cos(J.toward(f,foe)-f.face)>.88) J.string(f,foe,L.find((id,n) => n===L.length-1||now>=f[waits(id)])); }; }
     Object.defineProperty(J,'team',{ get:() => J.asleep?[]:isle.crew.map(i => isle.s.f[i]).filter(p => p.top===(k===TOP)) }); }
   // Mob k has fallen. Everyone gets the same Souls for him, wherever they are.
-  beaten(k) { const amount=RANKS[k].souls; for (const i of this.crew) this.as(i,() => { this.p.souls+=amount; this.say('souls',{ amount }); }); }
+  beaten(k) { const amount=this.rank(k).souls; for (const i of this.crew) this.as(i,() => { this.p.souls+=amount; this.say('souls',{ amount }); }); }
   // ---------- Souls and levels, see levels.js ----------
   // Levels can only be bought while nobody is after the player. That goes through the buttons like everything else: from 2 on, the number for the map is the stat to buy a point in.
   get costs() { return LEVELS.costs; }
@@ -509,8 +515,8 @@ class Trail extends Sim {
     const due=[]; each((p,n) => { if (p.state==='dead'||this.rides(p)) return; for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,J.deals(m),this.me]); } });
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (!this.rides(p)) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
-    each((p,k) => { if (this.rides(p)) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
-    each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
+    each((p,k) => { if (this.rides(p)) return; this.shotgun(own[k]); if (!this.bonks()) this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
+    each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&this.returns&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
   carried() { this.shoot(); } // one step of whoever is carried, see rides
   // Whatever flies that isn't a player's weapon. Each spear, arrow or bolt strikes the first player in its way, whomever it was meant for.
   missiles() {
@@ -668,12 +674,30 @@ class Trail extends Sim {
   lid() {
     const s=this.s, p=this.p, N=ISLAND.box; for (const b of BOXES) { if (p[b.take]>=0&&p[b.take]<9&&s[b.lid]>=N.shows) p[b.take]+=STEP; if (!owns(p,b)&&p[b.take]>=N.gives) this.gains(b); } } // a press while it is still coming up counts once it has
   say(kind, data) { this.events.push({ kind, by:this.me, vs:this.me, ...data, tick:this.s.tick }); }
+  // ---------- falling in a Run, asked for by Clarence ----------
+  // Whoever falls is back at the start soon, but on the later maps of a Run nobody is: there only a friend can bring them back, or the next map. Who is beaten stays beaten.
+  get returns() { return !this.opts.run||!!this.opts.run.returns; }
+  // Everybody in the game has fallen: that ends a Run on every map. The battle for the throne, which friends fight against each other, doesn't count.
+  get fallen() { const up=this.crew; return !(this.s.act>0)&&up.length>0&&up.every(i => this.s.f[i].state==='dead'); }
+  // The friends whom player i can bring back by throwing a weapon at them.
+  downed(i=this.me) { const F=this.s.f; return this.opts.run&&this.many&&this.s.phase==='fight'&&!(this.s.act>0)&&F[i].state!=='dead'?this.crew.filter(j => j!==i&&F[j].state==='dead'&&this.shares(F[i],F[j])):[]; }
+  get lies() { const R=ISLAND.revive; return { wide:R.near, tall:R.high }; } // how big they are to it, see aim.js
+  // Does this player's flying weapon reach one of them in this step? Whoever is met first gets up again, and the weapon drops beside them.
+  bonks() {
+    const p=this.p, R=ISLAND.revive; if (p.flyFor<0||p.restAt>=0) return false; const all=this.downed(); if (!all.length) return false;
+    const J=this.judge(p.mark), sn=Math.sin(p.flyA), cs=Math.cos(p.flyA), was=soars(p.w,p.flyFor,p.flyP,p.flyK), now=soars(p.w,p.flyFor+STEP,p.flyP,p.flyK);
+    const hit=all.map(j => { const q=this.s.f[j], x=q.x-p.flyX, z=q.z-p.flyZ, along=x*sn+z*cs; return { j, along, off:Math.hypot(along-Math.max(was.along,Math.min(now.along,along)),x*cs-z*sn), low:now.y-J.under(p,q.x,q.z)<=R.high+THROW.size }; }).filter(h => h.low&&h.off<=R.near+THROW.size).sort((a,b) => a.along-b.along)[0]; if (!hit) return false;
+    p.flyFor+=STEP; J.drops(p,now.along+THROW.rest.hit); this.revives(hit.j); return true; }
+  revives(j) {
+    const q=this.s.f[j]; Object.assign(q,{ health:Math.max(1,Math.round(this.most(q)*ISLAND.revive.health)), posture:0, pause:0, vx:0, vz:0, slide:0, carry:0, air:-1, dive:-1, aloft:false, sink:0, skid:0, sunk:-1, low:false, sip:-1, trig:-1, armed:true, flyFor:-1, restAt:-1, struck:0, prey:-1, hitBy:-1, riposteTill:-9, guardLock:-9, lockUntil:-9 });
+    this.set(q,'rise',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); q.t=ISLAND.revive.from; this.events.push({ kind:'bonk', by:this.me, vs:j, tick:this.s.tick }); }
+
   // Alone it ends when the player falls or Big Toast does. With friends whoever falls is back soon, so only beating him ends it.
   get won() { return !this.stands(TOP+1); }
   // In a Run a portal opens then, and whoever steps through it takes everybody along to the next map. through: that player's number and one more, or 0.
   finish() {
-    const s=this.s; if (s.through) return this.departs(s.through-1); if (this.opts.run&&this.won) { if (s.portal<0) { s.portal=0; this.events.push({ kind:'portal', by:0, vs:TOP+1, tick:s.tick }); } if (this.many||s.f[0].state!=='dead') return; }
-    const won=!this.opts.run&&this.won, lost=!this.many&&this.s.f[0].state==='dead'; if (!won&&!lost) return;
+    const s=this.s, run=!!this.opts.run; if (s.through) return this.departs(s.through-1); if (run&&this.won&&s.portal<0) { s.portal=0; this.events.push({ kind:'portal', by:0, vs:TOP+1, tick:s.tick }); }
+    const won=!run&&this.won, lost=run?this.fallen:!this.many&&s.f[0].state==='dead'; if (!won&&!lost) return;
     s.winner=s.last=won?0:1; if (won) s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:won?0:1, vs:won?TOP+1:0, tick:s.tick }); }
   departs(by) { const s=this.s; s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'through', by, vs:by, tick:s.tick }); }
   // Seconds since everybody began to be taken away to the next map, or -1.
@@ -684,7 +708,8 @@ class Trail extends Sim {
     const p=this.p; this.s.falls++; p.falls++; this.arrive(this.me,WEAPON_IDS.includes(w)?WEAPON_IDS.indexOf(w):w); if (this.s.portal>=0) { const [x,z]=at(...land.PORTAL.at), q=this.p; q.x=q.lx=q.sx=x-3; q.z=q.lz=q.sz=z+ISLAND.rows[playerAt(this.me)]*.7; q.top=this.arena; } /* once the portal is open nobody has to walk the whole way again */ const left=this.mobs.filter(n => this.stands(n)); this.p.foe=this.p.mark=this.closest(left); this.events.push({ kind:'round', by:this.me, vs:this.me, tick:this.s.tick });
     if (this.many&&this.stands(TOP+1)&&!this.crew.some(i => this.s.f[i].top||this.s.f[i].shot>=0)) this.settle(TOP); }
   // Alone the others are back in their places too, as good as new. With friends they walk home when nobody is left whom they are after.
-  round([i]) { const s=this.s; s.phase='fight'; s.t=0; s.winner=-1; s.falls++; this.calls(); s.falls--; this.back(i.weapon); }
+  // A Run that is lost is over instead.
+  round([i]) { const s=this.s; if (this.opts.run) { s.phase='over'; s.t=0; s.again=this.none(); this.events.push({ kind:'over', by:1, vs:1, tick:s.tick }); return; } s.phase='fight'; s.t=0; s.winner=-1; s.falls++; this.calls(); s.falls--; this.back(i.weapon); }
   // Everyone who still stands goes back to his place, as good as new.
   calls() { for (let k=0;k<MOBS.length;k++) if (this.stands(k+1)) this.settle(k); }
   // From the menu in God mode, asked for by Clarence: back to where one begins, from anywhere, also out of the cannon or the boss's arena. It is no fall: the player only changes places, and keeps his health, his posture, his pots and everything else. The others do as after a fall.

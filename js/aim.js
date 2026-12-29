@@ -11,12 +11,15 @@ const { ahead, height:from, rest:{ lie } }=THROW, clamp=(x, a, b) => Math.max(a,
 export const strides=f => Math.max(0,curve(ARMS[f.w].M.throw.root,THROW.release-STEP)-f.rootWas);
 const foes=(sim, me) => sim.quarry(me).map(j => { const q=sim.s.f[j], f=sim.s.f[me]; return { who:j, x:q.x, z:q.z, feet:sim.liesAt(f,q.x,q.z)+height(q), ...sim.bulk(j) }; });
 
+// Fallen friends whom a thrown weapon brings back, in a Run: low and wide, and only for a throw. See bonks in island.js.
+const lying=(sim, me) => (sim.downed?.(me)||[]).map(j => { const q=sim.s.f[j]; return { who:j, x:q.x, z:q.z, feet:sim.liesAt(sim.s.f[me],q.x,q.z), ...sim.lies }; });
+
 // What the line through the middle of the screen meets first, not counting what is nearer to the camera than the thrower. eye: [x, y, z, which way, how far up] of the camera. on: 'ground', 'body' (who: whose), 'edge' (where a weapon can't go on) or 'air'. reach: from how many metres on nobody asks for an edge.
-export function under(sim, me, eye, reach=THROW[sim.s.f[me].w].range*(1+THROW.draw.range*sim.s.f[me].draw)) {
+export function under(sim, me, eye, thrown, reach=THROW[sim.s.f[me].w].range*(1+THROW.draw.range*sim.s.f[me].draw)) {
   const f=sim.s.f[me], [x0,y0,z0,yaw,tip]=eye, h=Math.cos(tip), dx=Math.sin(yaw)*h, dy=Math.sin(tip), dz=Math.cos(yaw)*h, at=t => ({ x:x0+dx*t, y:y0+dy*t, z:z0+dz*t });
   const start=h>1e-3?Math.max(0,((f.x-x0)*Math.sin(yaw)+(f.z-z0)*Math.cos(yaw))/h):0; let best={ t:AIM.far, on:'air' };
   // Somebody: the place on the line that is closest to the middle of them, because that is how high the weapon will be when it reaches them.
-  for (const q of foes(sim,me)) {
+  for (const q of thrown?[...foes(sim,me),...lying(sim,me)]:foes(sim,me)) {
     const X=q.x-x0, Z=q.z-z0, t=(X*dx+Z*dz)/(h*h||1), side=Math.abs(X*Math.cos(yaw)-Z*Math.sin(yaw)); if (h<1e-3||t<=start||side>q.wide) continue; const deep=Math.sqrt(q.wide*q.wide-side*side)/h, y=t => y0+dy*t; // the line is over their place from t-deep to t+deep
     if (Math.max(y(t-deep),y(t+deep))<q.feet||Math.min(y(t-deep),y(t+deep))>q.feet+q.tall||t-deep>=best.t) continue; best={ t:t-deep, on:'body', who:q.who, p:{ ...at(t), y:clamp(y(t),q.feet+AIM.over,q.feet+q.tall-.02) } }; }
   let inside=false; const meets=t => { const p=at(t); if (p.y<=sim.liesAt(f,p.x,p.z)) return 'ground'; if (t>start+reach+2) return ''; const free=sim.airy(f,p.x,p.z); inside||=free; return free||!inside?'':'edge'; }; // beside the thrower the line may still be outside the edge, and only comes in further on. Where the weapon can't get to anyway nobody asks for the edge: that is slow in a level
@@ -41,12 +44,12 @@ export function solve(weapon, metres, up, power=0) {
 
 // The whole of it: the direction and the lift to send for this camera.
 export function aimThrow(sim, me, eye) {
-  const f=sim.s.f[me], to=under(sim,me,eye), x=to.x-f.x, z=to.z-f.z, far=Math.hypot(x,z), yaw=far>.05?Math.atan2(x,z):eye[3], up=to.y-sim.liesAt(f,f.x,f.z)+(to.on==='ground'?lie:0);
+  const f=sim.s.f[me], to=under(sim,me,eye,true), x=to.x-f.x, z=to.z-f.z, far=Math.hypot(x,z), yaw=far>.05?Math.atan2(x,z):eye[3], up=to.y-sim.liesAt(f,f.x,f.z)+(to.on==='ground'?lie:0);
   return { yaw, ...solve(f.w,Math.max(AIM.near,far-strides(f)),up,f.draw), ...(to.on==='air'&&{ reaches:true }), to }; }
 
 // Where a throw that leaves now, with this lift, ends: the same questions as fly and meets in sim.js. along: metres from where it leaves, at x0, z0, over ground as high as y0.
 export function lands(sim, me, lift) {
-  const f=sim.s.f[me], sn=Math.sin(f.face), cs=Math.cos(f.face), go=strides(f), x0=f.x+sn*go, z0=f.z+cs*go, y0=sim.liesAt(f,x0,z0), all=foes(sim,me); let was=null;
+  const f=sim.s.f[me], sn=Math.sin(f.face), cs=Math.cos(f.face), go=strides(f), x0=f.x+sn*go, z0=f.z+cs*go, y0=sim.liesAt(f,x0,z0), all=[...foes(sim,me),...lying(sim,me)]; let was=null;
   const out=(on, p) => ({ ...p, on, x0, y0, z0 });
   for (let t=0;t<=8;t+=2*STEP) {
     const F=flight(f.w,t,lift,f.draw), p={ along:F.along, x:x0+sn*F.along, z:z0+cs*F.along, y:y0+F.y }, floor=sim.liesAt(f,p.x,p.z), over=p.y-floor-lie;
@@ -59,7 +62,7 @@ const stout=q => Math.max(0,q.wide-RULES.radius); // how much further out than a
 // Where a jump attack has to go for this camera: the direction from the fighter and how many metres the dive has to carry them, so that the weapon comes down on the place under the reticle. later: how many ticks from now the buttons count, online.
 // Whoever is aimed at is struck where they stand. Close to the reticle is enough, as for every attack, but only for somebody who is about as far away as the place: the reticle on the ground in front of an enemy means the ground.
 export function aimLeap(sim, me, eye, later=0) {
-  const f=sim.s.f[me], X=f.x+f.vx*later*TICK, Z=f.z+f.vz*later*TICK, tip=tipOf(f), all=foes(sim,me), to=under(sim,me,eye,PLUNGE.far[1]+3), sn=Math.sin(eye[3]), cs=Math.cos(eye[3]);
+  const f=sim.s.f[me], X=f.x+f.vx*later*TICK, Z=f.z+f.vz*later*TICK, tip=tipOf(f), all=foes(sim,me), to=under(sim,me,eye,false,PLUNGE.far[1]+3), sn=Math.sin(eye[3]), cs=Math.cos(eye[3]);
   let x=to.x-X, z=to.z-Z, wide=0, on=all.find(q => q.who===to.who);
   if (to.on==='air') { const side=(eye[0]-X)*cs-(eye[2]-Z)*sn, far=PLUNGE.far[1]+tip; x=sn*far+cs*side; z=cs*far-sn*side; } // nothing there: as far as it goes, on the line through the reticle
   else if (!on) { const far=Math.hypot(x,z)||1e-6, near=q => { const a=q.x-X, b=q.z-Z, d=Math.hypot(a,b), front=(a*x+b*z)/far, beside=Math.abs(a*z-b*x)/far, more=stout(q); return front>0&&Math.abs(d-more-far)<=1&&(front>=d*Math.cos(RULES.aimArc)||beside<=RULES.aimLine+more)?d:Infinity; }; on=all.filter(q => near(q)<Infinity).sort((a,b) => near(a)-near(b))[0]; }

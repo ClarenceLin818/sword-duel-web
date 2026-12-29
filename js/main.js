@@ -112,7 +112,7 @@ async function start() {
     explore(land, run=null) { G.run=run; G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // one of the levels in lands.js, from its start
     // A Run (run.js). G.run: which of its maps this is, counted from 0, and what everybody brought to it, or null.
     get trip() { return G.run?RUN:G.land; }, // what the menus call where the player is
-    get passing() { return !!G.run&&G.mode!=='title'&&!G.left&&G.sim.s.phase==='over'&&!!G.sim.opts.run?.next; }, // this map is done, and the next one is about to begin
+    get passing() { return !!G.run&&G.mode!=='title'&&!G.left&&G.sim.s.phase==='over'&&!G.sim.s.last&&!!G.sim.opts.run?.next; }, // this map is done, and the next one is about to begin
     startRun() { G.stage(0,[]); },
     stage(at, packs) { G.explore(stageOf(at),runCard({ at, packs },1)); },
     // On to the next map. The host does it for everybody, and whoever came into the waiting room meanwhile comes along.
@@ -172,6 +172,7 @@ async function start() {
     if (e.kind==='healed') { sound.play('heal',{ exact:true }); view.spark('heal',f,f); }
     if (e.kind==='portal') { for (const [t,name,pitch,loud] of OPENS) soon(t,name,{ pitch, loud }); view.rumble(.7,1.2); }
     if (e.kind==='through') { input.locked=false; for (const [t,name,pitch,loud] of AWAY) for (let n=0;n<G.sim.crew.length;n++) sounded(t+n*TELEPORT.each,name,{ pitch:pitch*(1+.06*n), loud, exact:true }); }
+    if (e.kind==='bonk') { sound.play('bonk',{ loud:1.25 }); soon(.35,'heal',{ pitch:1.25, loud:.8, exact:true }); view.bonk(e.vs); view.bump(e.vs===G.me?1.2:own?.7:.3); if (e.vs===G.me) ui.shout(`You’re back up|${G.nameOf(e.by)} brought you back`,2.2); }
     if (e.kind==='open') sound.play('chest',{ exact:true });
     if (e.kind==='found') { view.spark('heal',f,f); if (e.boon&&own) { sound.play('swing',{ pitch:1.4, loud:.6 }); if (G.boss) G.given[BOSSES[G.who].name]='taken'; ui.shout(`Shotgun|${ui.key('Shotgun')||'Its button'} fires it. ${G.sim.god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}`,G.boss?2.2:3.2); } }
     if (e.kind==='boon'&&own) sound.play('fall',{ pitch:1.5, loud:.6 });
@@ -247,6 +248,7 @@ async function start() {
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint/pace(at)-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
     if (e.kind==='release') { const spins=THROW[at.w]?.spin; sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); air[e.by]=sound.play(spins?'throwspin':'throwspear',{ pitch:(spins?spins/3.9:1)*(1+.2*at.flyK), loud:.8+.4*at.flyK }); }
+    if (e.kind==='bonk') { sound.fade(air[e.by]); air[e.by]=null; }
     if (thrown&&['hit','block','parry','miss'].includes(e.kind)) { const k=e.kind==='miss'?e.by:other; sound.fade(air[k]); air[k]=null; } // the whoosh of its flight ends where the flight does
     if (thrown&&['hit','block','parry','miss'].includes(e.kind)&&!(e.kind==='hit'&&s.f[other].stuck)) cues.push({ at:s.now+(e.kind==='miss'&&at.fallY<=.2?THROW.stick.in:THROW.fall), by:e.kind==='miss'?e.by:other, drop:true, name:'knifestick', o:{ pitch:.62, loud:.9*sound.volume.near } }); // it sticks in the floor, unless it stays in whom it killed
     if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });

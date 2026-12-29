@@ -22,6 +22,7 @@ import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
 import { Shotgun, Chest, Boon, levelling } from './shotgun.js';
 import { Portal, Beams } from './portal.js';
+import { Bonk, BONK, burst } from './bonk.js';
 import { Cones } from './sight-view.js';
 import { Barriers } from './barrier-view.js';
 import { Mood } from './crowd.js';
@@ -255,7 +256,7 @@ export class View {
     if (f.trig>=0&&f.state==='free') q=levelling(q,f.trig+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
     v.down=f.state==='rise'?clamp(-q.p[1]/.5,0,1):0; if (id==='rise'&&v.id==='shot') v.from=v.now=null; // nobody stands up on the way from the flight to the floor
-    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
+    const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup'; if (v.id!==id||swap) { const was=v.id; v.from=v.now; v.speed=v.now&&v.before&&!v.now.go?speedOf(v.now,v.before,v.took):{}; v.id=id; v.blend=0; v.fade=id==='rise'?.45:swap?.12:SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?.03:SPECIALS.includes(id)?SPECIAL.blend:SPECIALS.includes(was)&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='dead'?SPECIAL.leave:.07; } v.kit=kit; v.blend+=SUDDEN.includes(id)||/^(hurt|struck|back|felled|slain)_/.test(id)?real:dt; const tumbled=v.from?.go&&!q.go; if (tumbled) q={ ...q, go:[0,0,0], rise:0, turn:Math.round(v.from.turn/360)*360, flip:Math.round(v.from.flip/360)*360 }; // get up out of a dash or roll
     // Held, the throw is drawn back further, and trembles once it is as far as it goes.
     if (q&&f.state==='attack'&&f.move==='throw'&&f.armed&&f.draw>0) { const k=ease(f.draw)*clamp((THROW.release-f.t)/(THROW.release-THROW.draw.at),0,1), shake=f.draw>=1?Math.sin(this.time*46)*.006:0; q={ ...q, g:[q.g[0]+.04*k+shake,q.g[1]-.06*k,q.g[2]-.20*k], c:[q.c[0]-7*k,q.c[1]*(1+.18*k),q.c[2]], p:[q.p[0],q.p[1]-.05*k,q.p[2]-.05*k] }; }
     const thrown=id==='recoil'&&v.swing&&type===v.swing.type; // the weapon goes back at once from where it was stopped, and only the hips and feet fade
@@ -308,7 +309,7 @@ export class View {
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
-    this.course(sim,me); this.star_(dt); this.camera(sim,at,me,dt); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
+    this.course(sim,me); this.star_(dt); this.camera(sim,at,me,dt); (this.bonked||[]).forEach((b,i) => { if (!this.F[i]||s.f[i]?.state==='dead') b.t=BONK.circles; b.frame(this.F[i]?.head||this.cam.position,this.cam,dt); }); const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio; if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
     this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => !f.giant&&this.remember(this.F[i],f.state==='dash'));
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
@@ -399,6 +400,9 @@ export class View {
   // A gold star over whoever a thrown weapon struck on the head. It is drawn over everything and stays as big on the screen however far away they are. y: how high the head is.
   headshot(x, y, z) {
     const m=this.star??=(() => { const g=new T.Group(); for (const [color,w,n] of [['#4a2a00',.16,50],['#ffd02e',.08,51]]) { const paint=new T.MeshBasicMaterial({ color, transparent:true, depthTest:false, depthWrite:false, fog:false }); for (let k=0;k<4;k++) { const a=Math.PI/4+k*Math.PI/2, ray=new T.Mesh(new T.BoxGeometry(.38+w-.08,w,.001),paint); ray.position.set(Math.cos(a)*.42,Math.sin(a)*.42,0); ray.rotation.z=a; ray.renderOrder=n; ray.frustumCulled=false; g.add(ray); } } g.userData.air=true; this.S.add(g); return g; })(); m.position.set(x,y,z); m.userData.t=0; m.visible=true; }
+  bonking(i) { const on=b => !!b&&b.t>=0&&burst(b.t)>0; return i===undefined?!!this.bonked?.some(on):on(this.bonked?.[i]); } // nothing is drawn over the burst
+  // BONK! at the head of fighter i, whom a friend has brought back.
+  bonk(i) { const b=(this.bonked??=[])[i]??=new Bonk(this); b.t=0; b.at=null; }
   star_(dt) { const m=this.star; if (!m?.visible) return; const t=m.userData.t+=dt, size=.05*(1+.9*Math.max(0,1-t/.12)); if (t>.7) { m.visible=false; return; } for (const ray of m.children) ray.material.opacity=clamp((.7-t)/.25,0,1); m.quaternion.copy(this.cam.quaternion); m.scale.setScalar(size*Math.max(1.5,m.position.distanceTo(this.cam.position))); }
   // Where a weapon is, t seconds after it left the hand of f, and how it is tilted.
   flies(f, t) {

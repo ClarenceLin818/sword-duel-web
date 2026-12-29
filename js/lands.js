@@ -32,4 +32,4 @@ export const landOf=id => LANDS.find(l => l.id===id);
 // What an invite leads to: one of the levels, or a Run through several, which the menus treat like one.
 export const tripOf=id => id===RUN.id?RUN:landOf(id);
 // The map a Run is on, counted from 0, and what its game has to know about the Run: the name of the map after it, or ''.
-export const stageOf=at => landOf(RUN.maps[at]), runOf=at => ({ next:stageOf(at+1)?.name||'' });
+export const stageOf=at => landOf(RUN.maps[at]), runOf=at => ({ next:stageOf(at+1)?.name||'', returns:stageOf(at)?.tier===1 });

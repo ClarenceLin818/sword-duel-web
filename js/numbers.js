@@ -24,20 +24,26 @@ export const TYPES={
   boss:   { hits:[40,50,75,112], parries:6, souls:[200,300,450,675] } };
 // How much harder every blow of an enemy is on a map of each tier, asked for by Clarence: 1.3 times as hard per tier. Tiers 0 and 1 have the numbers below as they stand.
 export const TIERS={ damage:[1,1,1.3,1.69] };
+// How much stronger every enemy is against two, three and four players, asked for by Clarence (29 Dec 2026): so many times the health, and every blow 1.25 times as hard for each further player. It goes by how many are in the game, not by how many still stand. Poison takes the same share of a player's health as always.
+// parries: how many more it takes to break a boss or a mini-boss for each further player, asked for by Clarence. Mobs break from as many as ever.
+export const COMPANY={ health:[1,2,3,4], damage:1.25, parries:1 };
+export const harms=n => COMPANY.damage**(n-1);
 
 // The health for so many hits.
 const life=hits => hits*HIT, bulk=hits => Math.floor(hits*HEAVY)-2; // a mob's and a boss's. 2 less, or some of them would need one hit more, because the sword's hits aren't equal
 // The most posture one basic hit may take, so that hits alone never fill the bar of a mob before they beat him: his parries stay the way to break him. One he blocks takes twice that, and whoever takes more than one parry doesn't break from two of those either.
-const denting=(hits, posture) => Math.min(19,Math.floor((posture-1)/(hits-1)),posture>PARRY?Math.floor((posture-1)/4):19);
+const denting=(hits, posture) => Math.min(19,Math.max(1,Math.floor((posture-1)/(hits-1))),posture>PARRY?Math.floor((posture-1)/4):19);
+// The posture of a boss or a mini-boss against one, two, three and four players.
+const brims=(parries, slack=0) => COMPANY.health.map((_,i) => (parries+i*COMPANY.parries)*PARRY-slack);
 // A mob of this type. more: what is different about him.
-const mob=(type, home, more={}) => { const T=TYPES[type], parries=more.parries||T.parries, posture=parries*PARRY-(parries>1?SLACK:0); return { type, home, health:life(T.hits[home]), posture, parried:PARRY, basic:HIT, dent:denting(T.hits[home],posture) }; };
-// A boss, or a mini-boss who is one in Fight the Boss too. crowd: how many times his health against two, three and four players. more: how much posture each further player adds.
-const lord=(type, home, crowd, { parries=TYPES[type].parries, more=100, parried=42 }={}) => ({ type, home, parried, size:[1,...crowd].map((k,i) => [Math.round(bulk(TYPES[type].hits[home])*k),parries*PARRY+i*more]) });
+const mob=(type, home, more={}) => { const T=TYPES[type], parries=more.parries||T.parries, posture=parries*PARRY-(parries>1?SLACK:0); return { type, home, health:life(T.hits[home]), posture, parried:PARRY, basic:HIT, dent:denting(T.hits[home],posture), ...(type==='mini'&&{ brims:brims(parries,SLACK) }) }; };
+// A boss, or a mini-boss who is one in Fight the Boss too.
+const lord=(type, home, { parries=TYPES[type].parries, parried=42 }={}) => ({ type, home, parried, brims:brims(parries), size:COMPANY.health.map((k,i) => [bulk(TYPES[type].hits[home])*k,brims(parries)[i]]) });
 
-// What enemy id has on a map of this tier. health, dent: his numbers times that, or in its place. damage: how many times as hard he hits.
-export function ranked(id, tier) {
-  const N=NUMBERS[id], T=TYPES[N.type], hits=T.hits[tier]||T.hits[N.home];
-  return { health:N.basic?life(hits)/N.health:hits/T.hits[N.home], dent:N.basic?denting(hits,N.posture):undefined, damage:TIERS.damage[tier], souls:T.souls[tier]||T.souls[N.home] }; }
+// What enemy id has on a map of this tier against n players. health, dent: his numbers times that, or in its place. damage: how many times as hard he hits.
+export function ranked(id, tier, n=1) {
+  const N=NUMBERS[id], T=TYPES[N.type], hits=(T.hits[tier]||T.hits[N.home])*COMPANY.health[n-1];
+  return { health:N.basic?life(hits)/N.health:hits/T.hits[N.home], dent:N.basic?denting(hits,N.posture):undefined, damage:TIERS.damage[tier]*harms(n), souls:T.souls[tier]||T.souls[N.home] }; }
 
 const scout={ ...mob('basic',0), damage:[8,8,12], cost:[10,10,12] };
 
@@ -74,26 +80,26 @@ export const NUMBERS={
   sumo:{ ...mob('tank',1),
     blows:{ palm:[10,13], palm2:[10,13], palm3:[16,18], grab:[0,0], hold:[8,0], tackle:[24,22], skid:[0,0] }, squeezes:[8,9,13], // of his hug, one after the other
     pause:[[.20,.60],[.20,.60]], first:.5, waits:{ leapAt:2.8, rushAt:9 }, firsts:{ spinAt:0, leapAt:1.2, rushAt:3 } },
-  scoutmaster:{ ...lord('mini',0,[2,3.375,4.625],{ parries:3, more:60, parried:PARRY }), // a mini-boss. More than one only counts in Fight the Boss, and grows as Big Toast's does; on Scout Island he always has the first
+  scoutmaster:{ ...lord('mini',0,{ parries:3, parried:PARRY }), // a mini-boss
     blows:{ swipe:[12,15], swipe2:[12,15], slam:[18,18], grab:[0,0], hold:[50,0] },
     pause:[[.10,.45],[.10,.45]], first:.4, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },
 
   // ---------- bosses ----------
-  toast:{ ...lord('boss',0,[2,3.375,4.625],{ parries:5 }),
+  toast:{ ...lord('boss',0,{ parries:5 }),
     blows:{ swat:[12,12], swat2:[12,12], smash:[22,20], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
     shock:[20,20], // the shockwave at half health, the same for every boss
     pause:[[.70,1.30],[.25,.55]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } },
-  bright:{ ...lord('boss',1,[2,3.375,4.625]),
+  bright:{ ...lord('boss',1),
     blows:{ swing:[16,15], backswing:[16,15], overhead:[26,24], uppercut:[20,18], butt:[9,12], charge:[20,20], behind:[16,15], quake:[24,22], whirl:[18,14], light:[30,24], spears:[16,12] },
     pause:[[.40,.80],[.15,.35]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } }, // shorter rests than Big Toast's, because his blows take longer
-  chop:{ ...lord('boss',1,[2,10/3,14/3]), // more health and shorter rests than Big Toast's, asked for by Clarence
+  chop:{ ...lord('boss',1), // more health and shorter rests than Big Toast's, asked for by Clarence
     blows:{ chop:[16,16], chop2:[16,16], cleave:[28,26], hook:[14,18], charge:[18,22], short:[9,12], behind:[18,16], behindL:[18,16], rush:[22,22], stomp:[30,28], whirl:[20,16], shoulder:[26,26], halt:[26,26], hurl:[14,14] },
     pause:[[.55,1.05],[.20,.45]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[7,7] }, firsts:{ spinAt:0, leapAt:3 } },
-  shogun:{ ...lord('boss',1,[2,3.375,4.69]),
+  shogun:{ ...lord('boss',1),
     blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,20], level:[13,14], lunge:[13,13], dashcut:[16,16], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
       press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10] },
     pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[18,14], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
-  witch:{ ...lord('mini',1,[2.88,5.12,7.2]), thrown:10, // thrown: the posture she loses when it is only a knife that is parried
+  witch:{ ...lord('mini',1), thrown:10, // thrown: the posture she loses when it is only a knife that is parried
     blows:{ knives:[8,12], knives2:[8,12], potion:[6,10], cut:[9,14], bite:[0,0], flit:[0,0], feed:[10,0], claw1:[12,14], claw2:[12,14], claw3:[16,18], skitter:[0,0], sprint:[0,0], pounce:[0,0], maul:[7,0] }, // feed, maul: every bite and every slash
     pause:[[.95,1.55],[.45,.90]], first:1.0, waits:{ leapAt:[6.5,5.0], spinAt:[4.6,3.6], flitAt:[4.5,3.0] }, firsts:{ leapAt:5, spinAt:1.5, flitAt:1.5 } },
 };
