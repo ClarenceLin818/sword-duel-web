@@ -125,17 +125,17 @@ export function downAt(t) {
 
 // ---------- after the fight ----------
 // Whoever is left takes the crown off the first player's body, and drags everyone they have beaten to the foot of the platform, all in one trip, asked for by Clarence. loot, haul: seconds for the one and the other. comes: they stand over the body. lifts: the crown comes off. crowns: it is on their head. drops: they let go of whom they drag.
-// apart: from the crown to where they stand when they reach for it, and pull: from the neck to where they walk when they drag somebody. from, to: how far in front of the throne the bodies are dragged, and side: how far beside the middle, so that the way to the throne stays free. They walk there at a slant, from starts.
-// LANES: for one, two or three bodies, how far beside the winner each one is. Below zero is the left hand, and a hand takes up to two. DROPS: when each of them is let go, one after the other, so that they lie apart, asked for by Clarence. TWIST: how far each one turns as they fall.
-export const REAP={ loot:4.4, comes:1.2, lifts:1.85, crowns:3.4, apart:.66, far:4.3, haul:5, drops:4.2, pull:.40, from:9.6, to:5.3, starts:-2.8, side:2.3 };
-export const LANES=[[-.34],[-.42,.42],[-.40,.42,-.96]], DROPS=[[REAP.drops],[2.1,REAP.drops],[2.8,REAP.drops,1.4]], TWIST=[-.45,.55,.5];
+// apart: from the crown to where they stand when they reach for it, and pull: from the neck to where they walk when they drag somebody. from, to: how far in front of the throne they walk meanwhile, straight down the middle of the hall. drops: when the last one is let go.
+// LANES: for one, two or three bodies, how far beside the winner each one is. Below zero is the left hand, and a hand takes up to two. DROPS: when each of them is let go, one after the other. SPOTS: where they lie from the next picture on, [f, z, and how far they are turned], spread out before the throne. Nobody sees them get there, both asked for by Clarence.
+export const REAP={ loot:4.4, comes:1.2, lifts:1.85, crowns:3.4, apart:.66, far:4.3, haul:5, drops:4, pull:.40, from:12, to:4.7, falls:.3, under:-2.2 };
+export const LANES=[[-.34],[-.42,.42],[-.40,.42,-.96]], DROPS=[[REAP.drops],[2,REAP.drops],[2.7,REAP.drops,1.4]], SPOTS=[[5.8,2.3,.5],[6.3,-2.5,-.6],[8,.5,1.2]];
 // What the winner does t seconds after the fight was decided. loots: they take the crown off a body. n: how many they drag. Gives ['loot' or 'haul' or 'sits', seconds since that began].
 export function reapAt(t, loots, n) { const R=REAP; t+=1e-6; if (loots) { if (t<R.loot) return ['loot',t]; t-=R.loot; } const long=n?R.haul:0; return t<long?['haul',t]:['sits',t-long]; }
 export const looter=(t, f, up) => f-lerp(REAP.far,LIMP[+up].crown+REAP.apart,over(t,-.3,REAP.comes)); // f: where the body is. They come from the side of the throne and stand at its head
-// Where the winner's hands are, [f, z], and where a body is that is drop seconds in them: neck ahead of its middle, in the lane beside the winner, and it stays where it is let go. SLANT: which way they walk. The last steps are slower.
-export const SLANT=Math.atan2(REAP.from-REAP.to,REAP.side-REAP.starts);
-export function hauled(t) { const D=REAP.drops, left=Math.max(0,D-t), u=t<=D-.4?t:D-.2-left*left/.8, k=clamp(u/(D-.2)); return [lerp(REAP.from,REAP.to,k)-LIMP[0].neck,lerp(REAP.starts,REAP.side,k)]; }
-export function dragged(t, n, k, up) { const drop=DROPS[n-1][k], [f,z]=hauled(Math.min(t,drop)), lane=LANES[n-1][k], back=LIMP[+up].neck, s=Math.sin(SLANT), c=Math.cos(SLANT); return { f:f+back*s+lane*c, z:z-back*c+lane*s, yaw:SLANT+(up?Math.PI:0)+TWIST[k]*over(t,drop,drop+.3), fell:t-drop }; }
+// Where the winner walks, and where a body is: its neck in their hand, in the lane beside them, until it is let go. Then it falls and waits below the picture, falls: seconds after that, under: how far to the side the camera is on.
+export const hauled=t => lerp(REAP.from,REAP.to,clamp(t/REAP.haul));
+export function dragged(t, n, k, up) { const drop=DROPS[n-1][k], f=hauled(Math.min(t,drop))+REAP.pull+LIMP[+up].neck; return { f, z:t<drop+REAP.falls?LANES[n-1][k]:REAP.under, yaw:up?-IN:IN, fell:t-drop }; }
+export function rests(k, up) { const [f,z,turn]=SPOTS[k]; return { f, z, yaw:(up?-IN:IN)+turn }; }
 { const wide={ fr:[.20,0,-.20], fl:[-.18,0,.18] };
   add('throne_loot',[ { t:0, p:[0,-.02,0], c:[4,0,0], ...rest, l:[-.33,.70,.10], look:4, ...feet }, { t:1.2, p:[0,-.02,0], c:[6,0,0], ...rest, l:[-.33,.70,.12], look:6, ...feet },
     { t:1.68, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide }, { t:1.90, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide },
@@ -148,19 +148,19 @@ export const LIMP=[
   { neck:.55, crown:.98, hangs:{ flip:-66, rise:-.07, look:-22 }, flat:{ flip:-88, rise:-.12, look:0 }, ...grip([.40,.80,-.16],[.14,-1,-.02],[0,0,1]), l:[-.42,.84,-.14] } ];
 export function draggedPose(t, up, n=0, drop=REAP.drops) { // n: which of them, so that they don't all sway together. drop: when they are let go
   const { hangs:H, flat:F, g, d, e, l }=LIMP[+up], k=t<0?1:clamp((t-drop)/.24)**2, sways=(1-k)*Math.sin(t*8.5+n*2.1);
-  return { root:0, p:[0,-.02,0], c:[0,4*sways,3*sways], g, d, e, lw:0, l, look:lerp(H.look+5*sways,F.look,k), fr:[.13,0,.03], fl:[-.11,0,-.03], go:[0,0,0], turn:0, flip:lerp(H.flip,F.flip,k), rise:lerp(H.rise+.012*sways,F.rise,k) }; }
+  return { root:0, p:[0,-.02,0], c:[0,4*sways,3*sways], g, d, e, lw:0, l, look:lerp(H.look+5*sways,F.look,k), fr:[.13,0,.03], fl:[-.11,0,-.03], go:[0,0,0], turn:0, flip:lerp(H.flip,F.flip,k), rise:lerp(H.rise+.012*sways,F.rise,k)-(t<REAP.haul?.6*over(t,drop,drop+REAP.falls):0) }; } // let go, they drop right out of the picture, even through the floor, which nobody sees
 export const lootPose=(t, walk, mix) => { const q=samplePose('throne_loot',t), k=over(t,REAP.comes-.35,REAP.comes); return k<1?mix(walk(t*1.6%1),q,k):q; };
 // n: how many. With more than one the right hand pulls as well, and the weapon is on their back meanwhile, see stowed in pose.js.
 export function haulPose(t, walk, mix, n=1) {
-  const D=DROPS[n-1], ends=over(t,REAP.drops,REAP.drops+.35), q=walk(Math.min(t,REAP.drops)*1.35%1), frees=side => { const L=D.filter((_,k) => LANES[n-1][k]*side>0); return L.length?over(t,Math.max(...L),Math.max(...L)+.35):1; };
-  const right=n>1?1-frees(1):0, left=1-frees(-1), pair=n>2?1-over(t,D[2],D[2]+.3):0, both=(a, b, k) => a.map((v,i) => lerp(v,b[i],k)), hold=grip([.41,.55,-.34],[0,.62,-.78],[.1,-.78,-.62]), free=n>1?grip([.36,.58,.02],[0,.5,.86],[.1,-.86,.5]):rest;
-  const pulls={ ...q, ...(n>1?{ g:both(free.g,hold.g,right), d:both(free.d,hold.d,right), e:both(free.e,hold.e,right) }:rest), lw:0, c:[q.c[0]+lerp(4,n>1?20:15,Math.max(left,right)),(right-left)*(n>1?10:16)*(n>1&&left*right?0:1),0], l:both([-.34,.60,.06],[n>1?lerp(-.41,-.62,pair):-.33,.55,-.36],left) };
-  return ends<=0?pulls:mix(pulls,samplePose('throne_loot',THRONE.total),ends); }
+  const D=DROPS[n-1], frees=side => { const L=D.filter((_,k) => LANES[n-1][k]*side>0); return L.length?over(t,Math.max(...L),Math.max(...L)+.35):1; };
+  const right=n>1?1-frees(1):0, left=1-frees(-1), pair=n>2?1-over(t,D[2],D[2]+.3):0, both=(a, b, k) => a.map((v,i) => lerp(v,b[i],k)), hold=grip([.41,.55,-.34],[0,.62,-.78],[.1,-.78,-.62]), q=walk(t*1.35%1), swing=Math.sin(t*1.35*2*Math.PI)*.16, free=n>1?grip([.36,.58,.02+swing],[0,.5,.86],[.1,-.86,.5]):rest;
+  return { ...q, gaze:24, ...(n>1?{ g:both(free.g,hold.g,right), d:both(free.d,hold.d,right), e:both(free.e,hold.e,right) }:rest), lw:0, c:[q.c[0]+lerp(4,n>1?20:15,Math.max(left,right)),(right-left)*(n>1?10:16),0], l:both([-.34,.60,.06-swing],[n>1?lerp(-.41,-.62,pair):-.33,.55,-.36],left) }; }
 // The camera meanwhile, as [f, z, up] over the floor. f, z: where the body lies. side: 1 or -1, towards the middle of the hall.
 export function lootShot(t, f, z, side, up) {
   if (t<2.2) { const k=ease(t/2.2); return { at:[f-1.0,z+side*lerp(2.9,2.4,k),lerp(1.15,.95,k)], look:[f-1.2,z,lerp(.85,.65,k)] }; }
   const w=looter(9,f,up), k=ease((t-2.2)/2.2); return { at:[w+lerp(1.75,1.5,k),z+side*.75,1.35], look:[w,z,lerp(1.45,1.6,k)] }; }
-export function haulShot(t) { const u=ease(t/REAP.haul), [f,z]=hauled(t), w=f-REAP.pull; return { at:[w-lerp(3.4,2.35,u),z-lerp(.1,1.8,u),lerp(1.95,2.3,u)], look:[w+lerp(.4,.9,u),z-lerp(.6,.8,u),.7] }; } // from ahead of the winner and a little above, where everyone they drag can be seen, and slowly round to the side
+// Level, from the side, with the winner in the middle all the way and the picture ending at their knees, so that nobody sees the bodies touch the floor, asked for by Clarence. knees: how high the lower edge is, and high: how much of the winner's height above that is in the picture. The view raises the camera to fit.
+export function haulShot(t) { const f=hauled(t)-.12; return { at:[f,-4.5,1.4], look:[f,0,1.4], knees:.31, high:2.0 }; }
 
 // ---------- those who bend the knee ----------
 { const down={ root:0, p:[0,-.37,0], ...grip([.35,.92,.40],[.10,-.92,.36],[0,.4,.9]), lw:0, fr:[.16,0,.22], fl:[-.14,.07,-.30] };

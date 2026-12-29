@@ -28,14 +28,14 @@ const ik = (a,t,l1,l2,pole) => { const d=sub(t,a), L=Math.min(Math.max(d.length(
 const REST = basis(dirTo(J.hand_r,J.end_r),FW).setPosition(J.weapon_r);
 const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in metres
 
-// q must have its forward travel taken out (root 0). With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
+// q must have its forward travel taken out (root 0). gaze: how far the head alone is turned, in degrees. With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
 export function solve(q, turns={}) {
   const B={}, c=q.c, yaw=c[1]*.45+(q.hy||0), twist=c[1]-yaw, lean=c[0], lying=q.go?0:Math.min(1,Math.max(0,(Math.abs(lean)-40)/35)), lw=q.lw??1;
   const pel=add(P(0,0,70/SC),W(q.p)), ps=.4+.6*lying;
   B.root=new M(); B.pelvis=rigid(zx(yaw,lean*ps),J.pelvis,pel);
   let par='pelvis';
   ['spine_01','spine_02','spine_03','spine_04','spine_05'].forEach((b,i) => { const t=(i+1)/5; B[b]=rigid(zx(yaw+twist*t,lean*(ps+(1-ps)*t)),J[b],at(B[par],J[b])); par=b; });
-  const look=c[1]*.15, nod=lean*(.25+.75*lying)+(q.look||0), Rh=zx(look,nod);
+  const look=c[1]*.15+(q.gaze||0), nod=lean*(.25+.75*lying)+(q.look||0), Rh=zx(look,nod);
   B.neck_01=rigid(zx((yaw+twist)*.5+look*.5,lean*(.6+.4*lying)),J.neck_01,at(B.spine_05,J.neck_01));
   B.neck_02=rigid(Rh,J.neck_02,at(B.neck_01,J.neck_02)); B.head=rigid(Rh,J.head,at(B.neck_02,J.head));
   const tj=add(J.pelvis,P(0,-12,4));

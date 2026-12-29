@@ -7,7 +7,7 @@ import { ISLAND, trail } from './island.js';
 import { PALADIN } from './paladin.js';
 import { OBJECTS } from './kingdom-objects.js';
 import * as LAND from './kingdom-map.js';
-import { THRONE, ROAR, REAP, SLANT, dragged, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
+import { THRONE, ROAR, REAP, dragged, rests, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
 import { ThroneFight, ThronePair } from './throne-fight.js';
 const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
 
@@ -180,9 +180,9 @@ export class KingdomSim extends ROAD.Sim {
   reaps(p, what, t) {
     const s=this.s, at=(f, z, face) => { [p.x,p.z]=place(f,z); p.lx=p.x; p.lz=p.z; p.face=face; }; if (p.state!==what||t<STEP/2) { this.set(p,what); this.as(s.heir,() => this.say(what)); } p.t=t;
     if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return at(looter(t,f,this.upturned(s.reign)),z,-Math.PI/2); }
-    const L=this.felled, [f,z]=hauled(t); L.forEach((i,k) => { const d=dragged(t,L.length,k,this.upturned(i)); this.lays(s.f[i],d.f,d.z,t); s.f[i].face=d.yaw; if (Math.abs(d.fell)<STEP/2) this.as(s.heir,() => this.say('drops')); }); at(f-REAP.pull*Math.sin(SLANT),z+REAP.pull*Math.cos(SLANT),SLANT); }
-  // And then to the throne.
-  homes() { const s=this.s, i=s.heir, how=this.how, T=THRONE; this.stage(i,how>1?T.walk:T.from,0,Math.PI/2); const p=s.f[i]; Object.assign(p,{ hx:p.x, hz:p.z, hy:p.face }); this.set(p,'crown'); s.crown=how>1?T.back:0; this.as(i,() => this.say('crown',{ w:p.w, again:how })); }
+    const L=this.felled; L.forEach((i,k) => { const d=dragged(t,L.length,k,this.upturned(i)); this.lays(s.f[i],d.f,d.z,t); if (Math.abs(d.fell)<STEP/2) this.as(s.heir,() => this.say('drops')); }); at(hauled(t),0,Math.PI/2); }
+  // And then to the throne, and the beaten lie where they are to be found from now on.
+  homes() { const s=this.s, i=s.heir, how=this.how, T=THRONE; this.felled.forEach((j,k) => { const r=rests(k,this.upturned(j)); this.lays(s.f[j],r.f,r.z,REAP.haul); s.f[j].face=r.yaw; }); this.stage(i,how>1?T.walk:T.from,0,Math.PI/2); const p=s.f[i]; Object.assign(p,{ hx:p.x, hz:p.z, hy:p.face }); this.set(p,'crown'); s.crown=how>1?T.back:0; this.as(i,() => this.say('crown',{ w:p.w, again:how })); }
   // ---------- what the screen and the camera ask during the fight ----------
   rival(i) { return this.fights&&playerAt(i)>=0&&this.s.f[i]?.vow===1&&!this.s.f[i].gone; }
   stands(i) { return this.rival(i)?this.s.f[i].state!=='dead':super.stands(i); }

@@ -337,13 +337,13 @@ export class View {
     if (what==='loot') king.crowned(u+late,near,2,has(s.reign),sim.dais,this.F[s.heir]); else if (what==='sits'&&s.prize===1) king.crowned(t,near,1,'seat',sim.dais,this.F[s.heir]); else if (s.act) king.crowned(-1,near,0,has(what&&s.prize>1?s.heir:s.reign),sim.dais); else king.crowned(t,near,0,null,sim.dais,who('crown')); }
   // The camera while somebody takes his throne, for everyone.
   scenes(sim, dt) {
-    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look) },y,dt), [what,u]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
+    const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look), knees:S.knees, high:S.high },y,dt), [what,u]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
     if (i>=0&&i===s.reign) return film(downAt(t+ROAR.down),sim.dais); if (i>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); }
     if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1,sim.upturned(s.reign)),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u),this.F[sim.felled[0]].stand);
     film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
   // at, look: [x, z, up], up over y.
-  films({ at:[x,z,up], look:[u,w,to] }, y, dt) {
-    const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
+  films({ at:[x,z,up], look:[u,w,to], knees, high }, y, dt) { // knees, high: see haulShot in throne.js
+    const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; if (high) { const far=Math.hypot(x-u,z-w), half=high/2*(tall?1.1/cam.aspect:1); up=to=knees+half; cam.position.y=y+up; cam.fov=2*Math.atan(half/far)*180/Math.PI; } cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
