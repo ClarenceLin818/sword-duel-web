@@ -1,7 +1,7 @@
-"""The Shogun's red draw: the blade slides into its scabbard and clicks home, and leaves it again with one shing. All of it computed from noise and sines.
+"""The Shogun's red draw: the blade clicks home, and leaves again with one cut; and the stomp of his grab. All of it computed from noise and sines.
 Clarence's reference clips were only measured (how loud each band is, and when); no part of them is in here.
 
-python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; in the game are iaisheathe1, one slash as iaicut1 and stomp1 as bones1, all .flac
+python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; in the game are iaiclick1, iaicut1 and stomp1 as bones1, all .flac
 """
 import sys
 
@@ -74,141 +74,128 @@ def click(rng):
     return out * np.clip(t / .0002, 0, 1) * np.clip((.26 - t) / .05, 0, 1)
 
 
-# The same for the sheathing that leads up to it, one number every 30 ms. The first two steps are left out: nobody hears them.
-SLIDE = {(100, 250): [-69, -70, -69, -67, -65, -64, -60, -45, -49, -59, -54, -52, -57, -54, -56, -55, -58, -55, -58, -54],
-         (250, 500): [-72, -72, -68, -69, -64, -61, -47, -45, -44, -43, -47, -50, -44, -39, -50, -51, -51, -44, -49, -50],
-         (500, 900): [-71, -68, -63, -63, -57, -54, -40, -40, -37, -43, -40, -43, -42, -36, -43, -45, -48, -43, -48, -47],
-         (900, 1500): [-64, -61, -55, -56, -50, -49, -41, -39, -37, -40, -40, -39, -36, -34, -35, -39, -41, -43, -45, -45],
-         (1500, 2300): [-63, -57, -54, -53, -51, -48, -39, -37, -36, -39, -39, -34, -34, -37, -35, -39, -41, -44, -41, -43],
-         (2300, 3400): [-64, -56, -52, -43, -41, -41, -37, -32, -26, -30, -29, -33, -31, -32, -32, -33, -36, -35, -37, -39],
-         (3400, 5000): [-63, -55, -49, -45, -43, -40, -38, -33, -30, -31, -32, -33, -35, -35, -36, -34, -37, -36, -41, -41],
-         (5000, 7200): [-68, -60, -55, -47, -47, -46, -41, -36, -32, -36, -34, -35, -35, -35, -39, -27, -31, -36, -43, -43],
-         (7200, 10000): [-66, -54, -48, -39, -38, -36, -37, -39, -37, -36, -38, -38, -39, -40, -42, -33, -34, -24, -33, -38],
-         (10000, 16000): [-72, -65, -59, -54, -51, -50, -47, -43, -42, -46, -46, -43, -46, -42, -46, -39, -45, -42, -51, -52]}
+# The slash, taken down the same way from the third slash in the other clip: how loud each third of an octave is (whole dB) from these milliseconds on,
+# and where the steel itself speaks: Hz, and how loud at the milliseconds in SPEAKS.
+CUT_WHEN = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 225, 250, 275, 300, 325, 350, 375, 400, 425, 450, 475, 500, 525, 550, 575, 600, 625, 650, 675]
+CUT_EDGES = [100, 126, 159, 200, 252, 317, 400, 504, 635, 800, 1008, 1270, 1600, 2016, 2540, 3200, 4032, 5080, 6400, 8063, 10159, 12800, 16127]
+CUT = ["-70 -64 -58 -56 -56 -63 -57 -49 -43 -41 -37 -32 -27 -24 -23 -23 -25 -30 -37 -48 -50 -62 -69 -76 -78 -79 -79 -81 -77 -72 -73 -76 -79 -81 -85 -91 -90 -99 -93 -93",
+       "-66 -65 -63 -60 -57 -53 -50 -47 -45 -46 -33 -27 -24 -25 -30 -38 -48 -41 -39 -42 -52 -55 -60 -56 -63 -68 -76 -70 -71 -71 -83 -76 -84 -80 -84 -81 -86 -83 -83 -83",
+       "-62 -59 -61 -68 -57 -54 -58 -51 -49 -38 -29 -28 -32 -41 -38 -42 -45 -36 -35 -36 -40 -45 -60 -61 -68 -70 -69 -81 -68 -73 -76 -73 -75 -76 -79 -82 -79 -79 -83 -85",
+       "-67 -71 -63 -58 -60 -51 -46 -44 -47 -37 -28 -28 -37 -42 -44 -39 -38 -36 -37 -45 -44 -43 -55 -58 -72 -73 -74 -75 -78 -72 -82 -77 -74 -76 -87 -86 -82 -81 -85 -91",
+       "-69 -62 -57 -57 -52 -50 -56 -45 -40 -37 -33 -36 -44 -42 -45 -40 -44 -42 -42 -37 -40 -48 -51 -60 -69 -70 -76 -75 -75 -70 -75 -84 -77 -74 -82 -89 -89 -80 -82 -83",
+       "-72 -67 -70 -59 -58 -52 -43 -43 -42 -35 -38 -41 -44 -40 -47 -54 -46 -48 -41 -37 -41 -45 -53 -52 -61 -65 -63 -73 -71 -71 -82 -80 -81 -81 -79 -86 -81 -94 -91 -83",
+       "-67 -60 -60 -63 -61 -47 -44 -41 -40 -31 -31 -46 -47 -47 -44 -44 -41 -42 -40 -40 -46 -52 -47 -52 -62 -75 -69 -67 -77 -74 -73 -74 -77 -80 -77 -87 -81 -88 -83 -85",
+       "-63 -64 -55 -52 -53 -46 -39 -37 -41 -37 -32 -41 -33 -35 -38 -41 -34 -44 -38 -32 -37 -44 -46 -49 -61 -64 -67 -68 -71 -79 -72 -76 -76 -76 -77 -78 -81 -77 -77 -78",
+       "-57 -50 -50 -46 -50 -47 -40 -38 -36 -33 -41 -37 -36 -40 -41 -37 -38 -39 -36 -38 -34 -43 -41 -47 -58 -61 -69 -66 -70 -68 -72 -73 -73 -73 -73 -78 -77 -76 -78 -80",
+       "-52 -48 -44 -46 -48 -46 -34 -38 -40 -33 -37 -41 -41 -41 -42 -41 -41 -36 -37 -39 -41 -44 -37 -45 -60 -55 -57 -59 -64 -66 -66 -61 -65 -63 -60 -61 -61 -66 -71 -69",
+       "-51 -47 -42 -42 -40 -32 -32 -36 -37 -35 -33 -42 -43 -41 -35 -39 -37 -39 -40 -35 -37 -42 -48 -48 -57 -55 -59 -60 -64 -66 -64 -66 -66 -68 -67 -70 -67 -70 -70 -75",
+       "-44 -46 -51 -48 -47 -34 -30 -30 -34 -30 -32 -32 -35 -37 -33 -30 -33 -34 -34 -32 -33 -36 -40 -42 -54 -53 -55 -59 -59 -58 -60 -62 -64 -62 -63 -63 -63 -64 -66 -65",
+       "-47 -45 -46 -39 -36 -38 -32 -31 -30 -26 -27 -33 -36 -34 -35 -29 -29 -34 -31 -33 -32 -31 -40 -39 -46 -49 -50 -49 -52 -54 -51 -55 -52 -52 -55 -55 -56 -57 -57 -62",
+       "-45 -44 -46 -38 -33 -27 -24 -24 -27 -25 -27 -24 -25 -29 -24 -25 -26 -29 -30 -30 -30 -29 -32 -35 -36 -39 -41 -42 -42 -45 -46 -47 -49 -50 -50 -49 -51 -52 -56 -56",
+       "-35 -35 -38 -30 -30 -28 -26 -26 -26 -29 -27 -27 -29 -19 -18 -19 -22 -18 -19 -20 -26 -26 -29 -35 -38 -45 -46 -49 -49 -53 -49 -48 -52 -55 -55 -56 -54 -54 -57 -60",
+       "-40 -42 -39 -34 -31 -25 -25 -28 -23 -20 -22 -21 -25 -22 -23 -22 -23 -24 -22 -23 -26 -33 -35 -38 -35 -40 -45 -42 -41 -47 -47 -45 -48 -45 -43 -44 -46 -46 -48 -51",
+       "-43 -38 -39 -35 -30 -28 -24 -25 -22 -17 -21 -25 -21 -18 -21 -22 -22 -24 -21 -21 -21 -26 -26 -32 -32 -33 -40 -39 -42 -44 -41 -41 -43 -45 -45 -47 -50 -56 -61 -61",
+       "-46 -38 -34 -27 -24 -19 -13 -16 -17 -17 -17 -17 -18 -13 -14 -12 -11 -14 -16 -17 -15 -20 -26 -27 -33 -38 -39 -40 -41 -46 -45 -49 -47 -52 -55 -55 -56 -53 -56 -56",
+       "-45 -42 -41 -36 -30 -25 -23 -20 -21 -18 -18 -21 -20 -21 -22 -22 -22 -24 -24 -25 -24 -25 -28 -31 -36 -43 -48 -47 -56 -53 -53 -56 -58 -63 -61 -61 -63 -65 -66 -68",
+       "-50 -45 -40 -36 -33 -28 -28 -24 -26 -23 -25 -23 -28 -24 -24 -25 -27 -27 -30 -30 -28 -32 -31 -35 -41 -42 -45 -51 -51 -59 -60 -57 -58 -57 -62 -69 -67 -65 -67 -71",
+       "-51 -47 -45 -41 -34 -31 -25 -23 -23 -23 -24 -28 -28 -25 -27 -26 -27 -30 -32 -31 -33 -37 -35 -42 -48 -54 -54 -57 -56 -58 -60 -61 -64 -72 -70 -76 -71 -74 -77 -80",
+       "-61 -54 -51 -46 -41 -40 -38 -35 -33 -29 -24 -25 -27 -29 -29 -30 -33 -35 -38 -42 -45 -48 -50 -53 -60 -61 -68 -69 -69 -68 -72 -73 -78 -86 -86 -86 -87 -87 -86 -88"]
+SPEAKS = [20, 50, 80, 110, 140, 180, 230, 290, 360, 450, 560]
+STEEL = {2080: "-53 -43 -40 -35 -35 -31 -27 -34 -37 -41 -47",
+         2291: "-48 -38 -30 -25 -32 -41 -34 -37 -52 -62 -76",
+         2589: "-55 -38 -33 -38 -31 -27 -33 -40 -47 -57 -56",
+         2692: "-36 -33 -36 -32 -25 -31 -25 -33 -54 -68 -74",
+         2769: "-44 -38 -33 -42 -21 -22 -42 -53 -55 -70 -71",
+         3163: "-47 -36 -36 -29 -22 -17 -32 -45 -42 -50 -56",
+         3523: "-51 -39 -47 -43 -44 -34 -39 -48 -50 -63 -60",
+         3565: "-55 -38 -38 -36 -46 -34 -44 -39 -53 -65 -41",
+         4133: "-56 -37 -36 -27 -26 -22 -54 -54 -64 -56 -57",
+         4620: "-54 -44 -33 -61 -35 -42 -37 -36 -46 -53 -59",
+         4652: "-58 -52 -35 -35 -38 -35 -54 -32 -37 -40 -43",
+         4814: "-44 -39 -37 -36 -34 -38 -27 -34 -62 -81 -77",
+         5279: "-46 -37 -29 -52 -22 -22 -36 -37 -41 -60 -75",
+         5407: "-40 -32 -34 -38 -24 -16 -29 -56 -45 -46 -56",
+         5476: "-64 -29 -24 -35 -26 -25 -56 -66 -57 -59 -73",
+         5566: "-43 -28 -29 -22 -25 -40 -35 -32 -50 -64 -66",
+         5725: "-45 -34 -30 -39 -25 -21 -20 -34 -39 -47 -63",
+         5763: "-50 -32 -32 -41 -36 -23 -32 -46 -74 -71 -75",
+         6202: "-49 -41 -47 -38 -24 -42 -26 -52 -61 -71 -64",
+         6267: "-42 -22 -23 -23 -30 -23 -23 -36 -55 -57 -65",
+         6308: "-49 -23 -20 -29 -24 -32 -21 -25 -58 -71 -60",
+         7104: "-52 -48 -37 -46 -33 -36 -39 -38 -66 -72 -71",
+         7822: "-76 -43 -72 -33 -51 -66 -44 -55 -54 -66 -76",
+         7853: "-61 -38 -39 -33 -53 -32 -44 -34 -46 -54 -66",
+         7994: "-63 -39 -41 -34 -39 -38 -38 -31 -59 -73 -73",
+         8858: "-56 -63 -42 -55 -39 -49 -59 -40 -55 -69 -88",
+         8888: "-73 -46 -38 -52 -47 -43 -62 -35 -43 -64 -62",
+         8955: "-69 -46 -39 -44 -41 -50 -62 -57 -55 -77 -80",
+         9490: "-68 -54 -40 -34 -42 -56 -47 -59 -53 -78 -99",
+         10452: "-53 -43 -25 -41 -39 -48 -50 -65 -91 -84 -99",
+         11093: "-68 -48 -38 -41 -49 -51 -49 -51 -71 -97 -94",
+         11125: "-59 -48 -36 -41 -44 -61 -58 -44 -57 -69 -81",
+         11258: "-63 -50 -49 -58 -37 -51 -55 -52 -71 -79 -84",
+         11293: "-62 -54 -39 -40 -47 -50 -59 -52 -60 -67 -73",
+         11853: "-61 -41 -32 -31 -40 -53 -52 -77 -83 -87 -99",
+         11892: "-61 -36 -25 -37 -36 -60 -60 -68 -79 -91 -95",
+         12259: "-66 -50 -56 -43 -44 -50 -47 -53 -83 -89 -99",
+         12301: "-67 -64 -57 -42 -46 -49 -56 -61 -88 -89 -93",
+         12333: "-67 -52 -39 -45 -49 -69 -48 -52 -91 -86 -99",
+         13058: "-74 -57 -57 -73 -57 -61 -61 -63 -77 -86 -94",
+         13240: "-61 -62 -43 -23 -36 -56 -53 -65 -85 -99 -99",
+         13526: "-62 -54 -41 -43 -44 -49 -61 -58 -71 -99 -99",
+         13563: "-71 -59 -44 -52 -50 -49 -49 -59 -74 -99 -94",
+         13627: "-66 -45 -46 -38 -39 -51 -68 -70 -84 -99 -99",
+         13683: "-73 -57 -52 -55 -35 -52 -81 -78 -99 -86 -93",
+         13727: "-74 -55 -51 -67 -41 -46 -88 -83 -94 -98 -99",
+         14790: "-72 -47 -46 -40 -34 -39 -66 -76 -94 -99 -96",
+         14834: "-63 -48 -43 -32 -50 -46 -72 -85 -82 -90 -95",
+         14877: "-67 -47 -52 -61 -39 -47 -71 -91 -87 -96 -99",
+         14911: "-67 -58 -50 -42 -40 -51 -60 -95 -91 -99 -99",
+         14945: "-76 -59 -50 -45 -38 -51 -64 -91 -99 -92 -99",
+         15018: "-73 -55 -47 -50 -54 -49 -80 -99 -92 -95 -99",
+         15074: "-87 -59 -59 -52 -48 -64 -62 -75 -94 -95 -99",
+         15295: "-65 -67 -50 -40 -62 -70 -65 -77 -78 -96 -99",
+         15349: "-66 -62 -52 -40 -66 -75 -70 -79 -82 -87 -99",
+         15469: "-78 -65 -53 -61 -86 -96 -88 -87 -87 -99 -99"}
 
 
-def slide(rng):
-    """Steel gliding home along the wood, swelling and sinking as in the clip, but joined smoothly from step to step. Faint and narrow in it: the voice of the blade."""
-    step = int(.03 * R)
-    n = 18 * step
+def slash(rng):
+    """The cut, as near to the clip as noise and sines can be shaped to: steel tones as strong as measured, and noise that fills every band up to its loudness."""
+    n = int(.70 * R)
     t = np.arange(n) / R
-    mids = (np.arange(18) + .5) * step
-    out = np.zeros(n)
-    for (lo, hi), db in SLIDE.items():
-        x = even(noise(rng, n, [(lo / 1.7, -45), (lo, -3), ((lo * hi) ** .5, 0), (hi, -3), (hi * 1.5, -45)]), max(6, 9000 / lo))
-        out += .8 * x * 10 ** (np.interp(np.arange(n), mids, np.convolve(np.pad(np.array(db[2:], float), 1, "edge"), [.2, .6, .2], "valid")) / 20)
-    for f, peak, wide, a in ((3140, .30, .14, .011), (3690, .20, .10, .012), (8180, .47, .07, .022)):
-        out += a * even(noise(rng, n, [(f * .93, -60), (f * .994, 0), (f * 1.006, 0), (f * 1.07, -60)]), 30) * np.exp(-((t - peak) / wide) ** 2)
-    return out * soft(t / .05)
+    f = np.fft.rfftfreq(2 * n, 1 / R)
+    steel = np.zeros(n)
+    for hz, db in STEEL.items():
+        db = np.interp(t * 1000, SPEAKS, np.array(db.split(), float))
+        steel += 10 ** (db / 20) * np.sin(2 * np.pi * hz * t + rng.uniform(0, 6.28))
+    steel *= soft(t / .02)
+    source = rng.normal(0, 1, n)
+    edges = np.array(CUT_WHEN + [700]) * R // 1000
+    mids = (edges[1:] + edges[:-1]) / 2
+    band = [1 / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 12) / np.sqrt(1 + (f / hi) ** 12) for lo, hi in zip(CUT_EDGES, CUT_EDGES[1:])]
+    keep = lambda x, b: np.fft.irfft(np.fft.rfft(x, 2 * n) * b)[:n]
+    want = np.array([r.split() for r in CUT], float)
+    parts = [keep(source, b) for b in band]
+    gain = want - np.array([[20 * np.log10(p.std()) for _ in mids] for p in parts])
+    for _ in range(14):  # the noise is turned up and down until steel and noise together are as loud as in the table
+        x = steel + sum(p * 10 ** (np.interp(np.arange(n), mids, g) / 20) for p, g in zip(parts, gain))
+        have = np.array([[20 * np.log10(z[p:q].std() + 1e-6) for p, q in zip(edges, edges[1:])] for z in (keep(x, b) for b in band)])
+        gain = np.clip(gain + .6 * np.clip(want - have, -10, 10), -140, 20)
+    return x * np.clip(t / .001, 0, 1) * soft((.70 - t) / .15)
 
 
 SOFTER = 5.5  # dB: the click against the clip's, as Clarence asked
 
 
-def sheathe(rng):
-    """The blade goes home and seats: the sheathing runs right into the click, .54 s after it began."""
-    a, b = slide(rng), click(rng)
+def home(rng):
+    """The click alone, softer and a little darker than the clip's."""
+    b = click(rng)
     f = np.fft.rfftfreq(len(b), 1 / R)
-    b = np.fft.irfft(np.fft.rfft(b) / np.sqrt(1 + (f / 11000) ** 4), len(b)) * 10 ** (-SOFTER / 20)
-    x = np.zeros(len(a) + len(b))
-    x[:len(a)] = a * np.clip((len(a) - np.arange(len(a))) / (.002 * R), 0, 1)
-    x[len(a):] += b
-    return x
-
-
-def edge_only(rng, n, layers):
-    """The hard edge of a cut: bright noise that is there at once and gone in a few hundredths of a second. layers: (Hz from, Hz to, dB, how fast it goes)."""
-    t = np.arange(n) / R
-    return sum(10 ** (db / 20) * even(noise(rng, n, [(lo / 1.8, -50), (lo, -3), ((lo * hi) ** .5, 0), (hi, -3), (hi * 1.6, -50)]), 4) * np.exp(-t / go) * soft(t / .004) for lo, hi, db, go in layers)
-
-
-def blade(rng, n, at, many, life, low=1900, high=11500, rise=.02):
-    """The steel itself, set ringing at `at`: a few partials with no common note, each a close pair that shimmers."""
-    t = np.arange(n) / R - at
-    out = np.zeros(n)
-    for f in low * (high / low) ** ((np.arange(many) + rng.uniform(-.38, .38, many)) / many):
-        d = life * (3600 / f) ** .6 * rng.uniform(.65, 1.3)
-        a = 10 ** (np.interp(np.log2(f), np.log2([1900, 3500, 6000, 9000, 11500]), [-8, -1, 0, -3, -9]) / 20) * rng.uniform(.5, 1.)
-        for g, k in ((f, 1.), (f + rng.uniform(4, 11), .55)):
-            out += k * a * np.sin(2 * np.pi * g * t + rng.uniform(0, 6)) * np.exp(-np.maximum(t, 0) / d)
-    return out / np.sqrt(many) * soft(t / rise)
+    return np.fft.irfft(np.fft.rfft(b) / np.sqrt(1 + (f / 11000) ** 4), len(b)) * 10 ** (-SOFTER / 20)
 
 
 def drive(x, much):
-    """Pushed a little into the red, as in the cartoons: denser and nearer."""
     return np.tanh(much * x / np.abs(x).max()) / np.tanh(much)
-
-
-def cut(rng):
-    """Shing, and nothing else: the edge is there at once, bright and hard, and the steel sings after it. No whoosh: nothing below 1900 Hz and nothing before the edge."""
-    n = len(time(.95))
-    x = edge_only(rng, n, [(2300, 4500, -5, .030), (4500, 9000, 0, .036), (9000, 14500, -4, .026)])
-    return drive(1.0 * x + 1.45 * blade(rng, n, 0, 15, .17, rise=.006), 2.0) * (1 - soft((time(.95) - .50) / .45))
-
-
-def sweep(x, centre, q):
-    """A band that moves: x through one resonance whose middle follows `centre`, a curve in Hz."""
-    g = np.tan(np.pi * np.minimum(centre, .45 * R) / R)
-    k = 1 / q
-    a1 = 1 / (1 + g * (g + k))
-    s1 = s2 = 0.
-    out = np.empty(len(x))
-    for n, (v, G, A) in enumerate(zip(x.tolist(), g.tolist(), a1.tolist())):
-        v3 = v - s2
-        v1 = A * s1 + G * A * v3
-        v2 = s2 + G * v1
-        s1, s2 = 2 * v1 - s1, 2 * v2 - s2
-        out[n] = v1 * k
-    return out
-
-
-def grain(rng, n, much=.35, rate=150):
-    w = np.fft.irfft(np.fft.rfft(rng.normal(0, 1, n)) * (np.fft.rfftfreq(n, 1 / R) < rate), n)
-    return np.clip(1 + much * w / w.std(), .1, 2.2)
-
-
-def gesture(t, up, hold, fall):
-    return np.where(t < up, (t / up) ** 2, np.exp(-np.maximum(t - up - hold, 0) / fall))
-
-
-def scrape(rng, n, up=.08, hold=.04, fall=.045, rise=1.8, much=.35):
-    """Edge along steel: rough noise through four resonances that all climb together as the blade gets free, and a comb that climbs with them."""
-    t = np.arange(n) / R
-    src = noise(rng, n, [(600, -40), (1200, -6), (2500, 0), (9000, 0), (15000, -8), (21000, -30)])
-    way = rise ** np.clip(t / (up + .03), 0, 1) * (1 + .05 * np.clip((t - up) / .2, 0, 1))
-    x = sum(a * sweep(src, f * way, q) for f, q, a in ((2200, 10, .8), (3300, 12, 1.), (4700, 13, 1.), (6400, 14, .8)))
-    x = x / x.std() + .16 * src
-    late = np.interp(t, [0, up + .04], [.00045, .00012]) * R
-    x = x + .6 * np.interp(np.arange(n) - late, np.arange(n), x)
-    return x * grain(rng, n, much) * gesture(t, up, hold, fall)
-
-
-def shimmer(rng, n, start, life, many=11, q=220):
-    """What the blade keeps of it: narrow bands of noise, never a pure tone, that sag a little and waver."""
-    t = np.arange(n) / R
-    out = np.zeros(n)
-    for f in 3400 * 3. ** ((np.arange(many) + rng.uniform(-.4, .4, many)) / many):
-        waver = np.interp(t, np.arange(0, t[-1] + .2, .09), rng.uniform(-.003, .003, len(np.arange(0, t[-1] + .2, .09))))
-        x = sweep(rng.normal(0, 1, n), f * (1 - .015 * np.clip((t - start) / .5, 0, 1) + waver), q)
-        out += even(x, 25) * rng.uniform(.5, 1) * np.exp(-np.maximum(t - start, 0) / (life * (4500 / f) ** .5))
-    return out / np.sqrt(many) * soft((t - start) / .05)
-
-
-def slash_a(rng):
-    """One rough, climbing scrape of steel, and out."""
-    n = len(time(.42))
-    x = scrape(rng, n)
-    return drive(x / x.std(), 2.4) * (1 - soft((time(.42) - .30) / .12))
-
-
-def slash_b(rng):
-    """The same with a longer body and a short, quiet shimmer after it."""
-    n = len(time(.80))
-    x = scrape(rng, n, .095, .06, .055, 1.9, .28)
-    y = drive(x / x.std(), 2.0) + .22 * shimmer(rng, n, .07, .13)
-    k = int(.035 * R)
-    y[k:] += .2 * .22 * shimmer(rng, n, .07, .13)[:-k]
-    return y * (1 - soft((time(.80) - .45) / .35))
 
 
 def crack(rng, n, at, modes, burst):
@@ -252,14 +239,11 @@ def loudest(x, ms=100):
     return max(10 * np.log10((x[i:i + n] ** 2).mean() + 1e-12) for i in range(0, len(x) - n + 1, 240))
 
 
-MADE = (("iaisheathe1", sheathe, -17.5, 10, 12), ("slasha1", slash_a, -13.5, 100, 13), ("slashb1", slash_b, -13.5, 100, 14), ("stomp1", stomp, -9.5, 60, 22))
+MADE = (("iaiclick1", home, -17.5, 10, 12), ("iaicut1", slash, -13.5, 100, 13), ("stomp1", stomp, -9.5, 60, 22))
 if __name__ == "__main__":
-    for name, make, level, ms, seed in MADE:
+    for name, make, level, ms, seed in MADE:  # one channel twice: the clip is not wide either
         x = make(np.random.default_rng(seed))
         s = np.stack([x, x], 1)
-        if "slash" in name:  # a little wide
-            y = make(np.random.default_rng(seed + 90))
-            s = np.stack([.94 * x + .30 * y, .94 * x - .30 * y], 1)
         s = s * 10 ** ((level - loudest(s.mean(1), ms)) / 20)
         p = np.abs(s).max()
         s = np.where(np.abs(s) > .6, np.sign(s) * (.6 + .35 * np.tanh((np.abs(s) - .6) / .35)), s)

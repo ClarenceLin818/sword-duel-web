@@ -23,8 +23,8 @@ const STRINGS=[
   { id:'gale', moves:['gale'], near:1.5, far:9.5, w:3, hot:3, wait:'spinAt' }, { id:'iai', moves:['iai1'], near:0, far:6.2, w:3.5, hot:2.5, wait:'leapAt' }, { id:'seize', moves:['seize'], near:0, far:9.5, w:6, hot:10, wait:'grabAt' } ];
 const VARIANTS={ still:['still','still2','still3'], scissor:['scissor','scissor2'] };
 const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him during these
-// The red draw, asked for by Clarence 29 Dec 2026: the blade slides into the scabbard and clicks home at .59 s, always, and the cut is heard as he lets go. No warning tone and no common swing.
-const DRAWN=[['iaisheathe',.05],['iaicut',M.iai1.hits[0].at-.08]];
+// The red draw, asked for by Clarence 29 Dec 2026: the blade clicks home at .59 s, always, and the cut is heard as he lets go. No warning tone and no common swing.
+const DRAWN=[['iaiclick',.59],['iaicut',M.iai1.hits[0].at-.08]];
 
 export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
   own:{ from:1, waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite), states:['held'],
