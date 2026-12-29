@@ -9,7 +9,7 @@ const [X,Z]=THRONES[0], clamp=(x, a=0, b=1) => Math.min(b,Math.max(a,x)), ease=x
 // comes: the player stands before the king. stab: the weapon hits. takes: the crown comes off his head. grab: a fist on his collar. flings: he is let go of. falls: he hits the floor. crowns: the crown sits on the player's head. sits: the player is on the seat. total: then the result shows.
 export const THRONE={ comes:1.2, stab:2.05, frees:3.1, takes:3.5, grab:3.8, flings:4.35, falls:4.92, crowns:5.55, turns:[5.7,6.7], sits:7.6, total:10.2, near:3, sword:1.42, axe:1.42, spear:1.9, plate:.18, finale:10, // sword, axe, spear: how far in front of the king the player stands to stab him. finale: how long the last shot is
   from:6, walks:3, lifts:3.6, second:.92, // if the first player has left the game, their crown lies on the seat: how far off the winner starts, when they are there, when they lift it, and how far in front of it they stand
-  back:3.1, walk:5.6 }; // if the winner wears it already: when this begins, because they only have to turn round and sit, and how far off they start
+  back:3.1, walk:4.6 }; // if the winner wears it already: when this begins, because they only have to turn round and sit, and how far off they start
 // how: 0 the king is killed, 1 the winner takes the crown off the empty seat, 2 the winner wears it already and only sits down.
 export const place=(f, z=0) => [X-f,Z+z];
 export const front=(x, z) => [X-x,z-Z]; // the other way round
