@@ -33,7 +33,7 @@ export const attackName=k => NAMES[k];
 export function describe(e, who) {
   const D=who(e.by), A=who(e.vs??(e.who==null?1-e.by:e.by===1?e.who:1)), mv=NAMES[e.move], half=e.shaft?', shaft only, so half':'', press=!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
   switch (e.kind) {
-    case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the jump attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes red.':''}`;
+    case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes red.':''}`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'poisoned': return `${D} ${D==='You'?'are':'is'} poisoned.`; case 'ail': return `The poison takes ${e.damage} health from ${D==='You'?'you':D}.`;
     case 'burn': return `${e.move==='stream'?'The stream of lightning burns':e.move==='zap'?'The lightning still shocks':'The fire still burns'} ${D==='You'?'you':D}: ${e.damage} damage.`;

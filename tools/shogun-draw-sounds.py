@@ -1,6 +1,6 @@
-"""The Shogun's red draw: the blade slides into its scabbard, clicks home, and the one cut when it is let go. Computed from nothing but noise.
+"""The Shogun's red draw: the blade clicks home in its scabbard, and rings out of it in one cut. All of it computed.
 Clarence's reference clips were only measured (how long, how loud when, how bright); no part of them is in here.
-Second version, after his words of 29 Dec 2026: a smoother slide, a click like the one in his clip, one even slice without ringing. So no pure tones anywhere.
+Third version, after his words of 29 Dec 2026: no sheathing sound; the click had been too light, it needed what lies below 1500 Hz; the slash is a "shing", metal without a note of its own and with only a short tail.
 
 python tools/shogun-draw-sounds.py OUT_FOLDER   writes WAV files; the game has them as sounds/iai*.flac
 """
@@ -35,40 +35,56 @@ def soft(u):
     return .5 - .5 * np.cos(np.pi * np.clip(u, 0, 1))
 
 
-SILK = [(200, -60), (900, -26), (1800, -9), (3000, -1), (5500, 0), (8000, -3), (11000, -9), (15000, -22), (20000, -50)]
-
-
-def slide(rng, d=.31):
-    """Steel gliding along wood in one breath: comes up softly, stays even, and sinks away just before the click."""
-    t = time(d)
-    x = even(noise(rng, len(t), SILK), 14)
-    for f, a in ((3150, .20), (3700, .16), (5050, .16)):  # the faint colour of the blade: narrow bands of noise, not tones
-        x += a * even(noise(rng, len(t), [(f * .9, -60), (f * .985, 0), (f * 1.015, 0), (f * 1.1, -60)]), 60)
-    return x * soft(t / .11) * (1 - .62 * soft((t - d + .05) / .05)) * np.clip((d - t) / .012, 0, 1)
+def struck(rng, n, modes):
+    """A few heavily damped knocks of a solid body. modes: (Hz, strength, life in seconds). So short that none is heard as a note."""
+    t = np.arange(n) / R
+    return sum(a * np.exp(-t / life) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) for f, a, life in modes)
 
 
 def click(rng):
-    """The collar of the blade seats: three dry snaps, 0, 11 and 51 ms, over in a tenth of a second. Even from 1 to 13 kHz, strongest from 6 to 10."""
-    t = time(.2)
+    """The collar of the blade seats: a hard snap at 0 ms, its heaviest part at 9, a third at 20 and a last at 50; under them the weight of the scabbard and the hand, and the small parts settling for a fifth of a second."""
+    t = time(.30)
     x = np.zeros(len(t))
-    hard = [(300, -45), (700, -19), (1200, -9), (2500, -4), (5000, -4), (6500, 0), (9500, 0), (13000, -5), (17000, -16), (21000, -40)]
-    dull = [(300, -40), (700, -17), (1200, -8), (2300, -1), (4500, -4), (6500, 0), (9000, -3), (13000, -11), (17000, -24), (21000, -45)]
-    for at, a, life, colour in ((0, 1., .0042, hard), (.011, .95, .0036, dull), (.021, .62, .0040, dull), (.051, .72, .0030, dull)):
+    bright = [(120, -34), (300, -18), (600, -10), (1500, -5), (3000, -4), (6000, 0), (10000, 0), (13000, -3), (17000, -14), (21000, -40)]
+    full = [(120, -22), (250, -10), (600, -7), (1300, -4), (2200, 0), (3500, -2), (6500, 0), (9000, -5), (13000, -13), (17000, -26), (21000, -45)]
+    for at, a, life, colour in ((0, .85, .0050, bright), (.009, 1.15, .0062, full), (.020, .85, .0058, full), (.050, .80, .0045, full)):
         i = int(at * R)
         u = t[:len(t) - i]
         x[i:] += a * even(noise(rng, len(u), colour), 3) * np.exp(-u / life) * np.clip(u / .0003, 0, 1)
-    x += .28 * noise(rng, len(t), dull) * np.exp(-t / .042) * np.clip(t / .002, 0, 1)  # the small parts settle
-    return x * np.clip((.2 - t) / .05, 0, 1)
+    body = [(172, 1., .016), (263, .8, .013), (391, .7, .010), (612, .6, .008), (977, .5, .006), (1490, .45, .005), (2230, .4, .005)]
+    for at, a in ((.0, .5), (.009, 1.), (.050, .45)):
+        i = int(at * R)
+        x[i:] += .62 * a * struck(rng, len(t) - i, body) * np.clip(t[:len(t) - i] / .0005, 0, 1)
+    small = [(200, -30), (700, -14), (1300, -6), (2300, 0), (3500, -2), (6500, -3), (9500, -8), (13000, -18), (18000, -40)]
+    x += .15 * even(noise(rng, len(t), small), 8) * np.exp(-t / .085) * np.clip(t / .004, 0, 1)
+    return x * np.clip((.3 - t) / .08, 0, 1)
+
+
+def steel(rng, n, low=2050, high=14500, many=74):
+    """How a long blade answers: many partials with no common note, crowded enough to be heard as metal and not as a pitch. The high ones die first."""
+    t = np.arange(n) / R
+    out = np.zeros(n)
+    for f in low * (high / low) ** ((np.arange(many) + rng.uniform(-.42, .42, many)) / many):
+        life = .15 * (3500 / f) ** .55 * rng.uniform(.6, 1.35)
+        a = 10 ** (np.interp(np.log2(f), np.log2([2000, 3500, 6000, 9500, 14500]), [-9, -2, 0, -1, -9]) / 20) * rng.uniform(.5, 1.2)
+        out += a * np.exp(-t / life) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6))
+    return out
 
 
 def cut(rng):
-    """One clean slice: a single band of air that opens, stays even and closes. Nothing before it and nothing after it."""
-    t = time(.30)
-    low = noise(rng, len(t), [(150, -50), (500, -16), (1500, -4), (3000, 0), (5000, -3), (9000, -14), (16000, -40)])
-    high = noise(rng, len(t), [(500, -50), (1800, -12), (3500, -2), (5500, 0), (9000, -2), (13000, -9), (18000, -30)])
-    k = soft(t / .06) * (1 - .7 * soft((t - .15) / .13))  # it is brightest in the middle, and moves there and back without a step
-    x = even(low * np.sqrt(1 - .8 * k) + high * np.sqrt(.8 * k), 7)
-    return x * soft(t / .045) ** 1.3 * (1 - soft((t - .145) / .15)) ** 1.2
+    """Shing: the edge comes out along steel, bright and full for a quarter of a second, and leaves a short shimmer behind."""
+    t = time(.78)
+    n = len(t)
+    push = soft(t / .075) ** 1.6 * (1 - soft((t - .17) / .15))
+    rub = noise(rng, n, [(500, -40), (1800, -8), (4000, 0), (9000, 0), (14000, -8), (20000, -30)]) * push
+    metal = np.fft.irfft(np.fft.rfft(rub, 2 * n) * np.fft.rfft(steel(rng, n), 2 * n))[:n]
+    metal /= np.sqrt((metal[:int(.3 * R)] ** 2).mean())
+    low = noise(rng, n, [(200, -50), (700, -12), (1500, -2), (3000, 0), (5000, -3), (9000, -14), (16000, -40)])
+    high = noise(rng, n, [(500, -50), (2500, -10), (5000, -1), (8000, 0), (12000, -2), (16000, -14), (20000, -35)])
+    k = soft(t / .16)  # it opens upward, dull to bright
+    air = even(low * np.sqrt(1 - .85 * k) + high * np.sqrt(.85 * k), 7) * push
+    x = .85 * metal + .62 * air
+    return x * (1 - soft((t - .38) / .40)) ** 1.1
 
 
 def loudest(x, ms=100):
@@ -77,7 +93,7 @@ def loudest(x, ms=100):
 
 
 if __name__ == "__main__":
-    for name, make, level, ms, seed in (("iaislide1", slide, -29., 100, 11), ("iaiclick1", click, -16., 10, 12), ("iaicut1", cut, -15.5, 100, 13)):
+    for name, make, level, ms, seed in (("iaiclick1", click, -12.5, 10, 12), ("iaicut1", cut, -15.5, 100, 13)):
         rng = np.random.default_rng(seed)
         x = make(rng)
         s = np.stack([x, x], 1)

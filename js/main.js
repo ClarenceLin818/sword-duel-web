@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, SIGHT, loft } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, SIGHT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
 import { drill } from './drills.js';
@@ -227,13 +227,14 @@ async function start() {
     if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 }); if (e.kind==='stuck'&&!tells) { const o=rules.point, me=s.f[G.me], close=Math.max(.25,1-Math.hypot(o.x-me.x,o.z-me.z)/14); fire?sound.play(cries.ends,{ loud:.8*close }):shoots?sound.play('arrowstick',{ loud:close }):sound.play('woodblock',{ pitch:.75, loud:.7*close }); } if (burns) sound.play(cries.ends);
     if (e.kind==='burn'&&kit&&e.move!==kit.fire) { sound.play(cries.ends,{ pitch:1.35, loud:.35 }); if (other===G.me||mine) view.bump(.35); } // a stream that hurts again and again
     if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(kit?.grip?.55:1.1);
-    if (e.kind==='swing'&&e.move==='jumpAttack') sound.play('charged'); if (e.kind==='swing'&&!big&&e.move==='grab') later('charged',m(e.by,'grab').glint/pace(at)-e.since);
+    if (e.kind==='swing'&&(e.move==='jumpAttack'||e.move==='spinAttack')) sound.play('charged'); if (e.kind==='swing'&&!big&&e.move==='grab') later('charged',m(e.by,'grab').glint/pace(at)-e.since);
     if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint/pace(at)-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
-    if (e.kind==='release') { sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); }
-    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+THROW.fall, by:e.kind==='miss'?e.by:other, drop:true, name:'block', o:{ pitch:.7, loud:.4*sound.volume.near } });
+    if (e.kind==='release') { const spins=THROW[at.w]?.spin; sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); air[e.by]=sound.play(spins?'throwspin':'throwspear',{ pitch:(spins?spins/3.9:1)*(1+.2*at.flyK), loud:.8+.4*at.flyK }); }
+    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) { const k=e.kind==='miss'?e.by:other; sound.fade(air[k]); air[k]=null; } // the whoosh of its flight ends where the flight does
+    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+(e.kind==='miss'&&at.fallY<=.2?THROW.stick.in:THROW.fall), by:e.kind==='miss'?e.by:other, drop:true, name:'knifestick', o:{ pitch:.62, loud:.9*sound.volume.near } }); // it sticks in the floor
     if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
-    if (e.kind==='return') sound.play('swing',{ pitch:1.7, loud:.3 }); if (e.kind==='hit'&&e.head) { sound.play('critical',{ pitch:1.35, loud:.55 }); view.bump(.5); }
+    if (e.kind==='return') sound.play('swing',{ pitch:1.7, loud:.3 }); if (e.kind==='hit'&&e.head) { sound.play('critical',{ pitch:1.35, loud:.55 }); view.bump(.5); if (near) view.headshot(at.x,view.floor(at.x,at.z)+height(at)+.87*(at.giant?G.sim.tall(at):1.9),at.z); }
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
     // A thrown weapon sparks where it struck, not halfway to the thrower.
     if (['hit','block','parry','break'].includes(e.kind)) { const leap=e.move==='jumpAttack', sure=e.move==='critical', floored=!big&&e.move==='hold'; if (floored) view.thud(e.by,'quillblade'); sound.play(floored?'slam':e.kind==='hit'&&leap?'smash':e.kind==='hit'&&sure?'critical':burns?e.kind:meets(e.kind,s.f[other],at),!sure&&(e.kind==='hit'||e.kind==='block')?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(other,e.move) }:{ exact:true }); if (big) { const by=e.by===gi, w=Math.atan2(b.x-a.x,b.z-a.z), o=by?Math.max(.6,span-rules.spec.radius):.35, p={ x:a.x+Math.sin(w)*o, z:a.z+Math.cos(w)*o }; view.spark(e.kind,p,p,e.kind==='hit'&&(sure?2:leap||e.heavy?1:0)); } else if (thrown||span>3) { const by=s.f[other], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b,e.kind==='hit'&&(sure?2:leap?1:0)); if (e.kind==='hit'&&(leap||sure)) near&&jar(sure?'critical':'jumpHit',mine); else view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)*(near?1:.35)); }
@@ -255,6 +256,7 @@ async function start() {
     // The first time the crown is caught and put on, the second time it is taken off somebody's head.
     CROWN2=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.93,'woodblock',1.9,.5],[2.6,'woodblock',2.2,.4],...CROWN.filter(([t]) => t>3.5&&t<4.9),...CROWN.filter(([t]) => t>5.1&&t<7.8)];
   const soon=(after, name, o) => cues.push({ at:G.sim.s.now+after, gun:true, name, o:{ ...o, loud:o.loud*sound.volume.near } });
+  const air={}; // the whoosh of each fighter's thrown weapon while it flies
   let cues=[], beat=0, burning=false;
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const grabs=i => { G.grab=!!(!ui.open&&i.interact&&(G.grab||G.island&&G.sim.offers||nearGift(G.sim.s.f[G.me]))); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
@@ -266,7 +268,7 @@ async function start() {
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); else if (G.brawl) G.holds(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
-    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?1:i.spin&&G.island&&!G.sim.asked?ISLAND.spin.button:0):G.me===0?S.map:0, rematch:G.again||!!(G.island&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
+    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0; return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(), map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?1:i.spin&&G.island&&!G.sim.asked?ISLAND.spin.button:0):G.me===0?S.map:0, rematch:G.again||!!((G.island||G.boss)&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; if (G.island) G.sim.tick([read()]); else G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;

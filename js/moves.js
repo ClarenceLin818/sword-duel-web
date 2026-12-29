@@ -808,7 +808,9 @@ const THROW = {
   pick:1.20,       // the owner picks it up from this far away
   inside:1.0,      // it always comes to rest at least this far inside the edge a fighter can reach
   pull:20,         // how fast a weapon thrown upwards comes down once it is past its range, m/s2
-  skid:.60, fall:.40, // a miss slides on this far; after a hit, block or parry it takes this long to reach the floor
+  skid:0, fall:.40, // how far a miss slides on: not at all, it sticks where it comes down; after a hit, block or parry it takes this long to reach the floor
+  // How it sticks in the floor: tilt, how steeply it points down, in degrees; deep, how far its tip is in, in metres; in, seconds from touching the floor until it stands; and how it trembles then, in radians.
+  stick:{ tilt:{ sword:62, axe:50, spear:52 }, deep:.14, in:.10, shakes:.11 },
   rest:{ hit:-.90, block:-1.10, parry:2.50, lie:.06 }, // where it lies then, metres beyond the defender as seen from the thrower
   // It leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor.
   // spin: turns per second at the start, slowing down with it (0 flies point first)
