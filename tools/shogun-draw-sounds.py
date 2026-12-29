@@ -237,12 +237,13 @@ def dark(x, hz):
 
 AFTER = .085    # seconds from the break to the crack
 LAST = .150     # and to the crunch that ends it
+SLOW = 4        # the crunch runs at a quarter of its first speed, as Clarence asked; its pitch stays
 
 
 def stomp(rng):
     """One thick bone, dry: a single deep break, right behind it one sharp crack, and then a crunch: many small breaks, ever lower and further apart."""
-    n = len(time(.48))
-    t = time(.48)
+    n = len(time(1.15))
+    t = time(1.15)
     thud = np.sin(2 * np.pi * np.cumsum(64 + 40 * np.exp(-t / .02)) / R) * np.exp(-t / .045) * np.clip(t / .003, 0, 1)
     x = crack(rng, n, 0, [(420, 1., .018), (690, .9, .016), (1100, .8, .013), (1500, .6, .011), (1800, .5, .010)], .002)
     for at, db in ((.018, -7), (.041, -11)):
@@ -253,17 +254,17 @@ def stomp(rng):
     crunch = np.zeros(n)
     at = LAST
     for k in range(16):
-        low = 1 - .35 * (at - LAST) / .2
+        low = 1 - .35 * (at - LAST) / (.2 * SLOW)
         loud = 10 ** (-(.45 * k + rng.uniform(0, 4) * (k % 3 > 0)) / 20)
-        crunch += loud * crack(rng, n, at, [(rng.uniform(600, 2800) * low, rng.uniform(.6, 1), rng.uniform(.003, .007)) for _ in range(3)], rng.uniform(.001, .002))
-        at += .007 * 1.07 ** k * rng.uniform(.7, 1.3)
-    wet = sweep(rng.normal(0, 1, n), 450 + 500 * np.exp(-np.maximum(t - LAST, 0) / .08), 3)
-    wet = wet / wet.std() * grain(rng, n, .7, 35) * soft((t - LAST) / .02) * np.exp(-np.maximum(t - LAST, 0) / .08)
+        crunch += loud * crack(rng, n, at, [(rng.uniform(600, 2800) * low, rng.uniform(.6, 1), 1.6 * rng.uniform(.003, .007)) for _ in range(3)], rng.uniform(.001, .002))
+        at += SLOW * .007 * 1.07 ** k * rng.uniform(.7, 1.3)
+    wet = sweep(rng.normal(0, 1, n), 450 + 500 * np.exp(-np.maximum(t - LAST, 0) / (.08 * SLOW)), 3)
+    wet = wet / wet.std() * grain(rng, n, .7, 35 / SLOW) * soft((t - LAST) / .02) * np.exp(-np.maximum(t - LAST, 0) / (.08 * SLOW))
     crunch = dark(drive(crunch, 2.6), 7500) + .13 * wet
     late = np.zeros(n)
     k = int(AFTER * R)
     late[k:] = edge[:n - k]
-    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .65 * crunch + .5 * late) * np.clip((.48 - t) / .1, 0, 1)
+    return (.8 * thud + drive(x, 1.9) + .4 * edge + 1.15 * drive(snap, 2.2) + .65 * crunch + .5 * late) * np.clip((1.15 - t) / .1, 0, 1)
 
 
 def loudest(x, ms=100):
