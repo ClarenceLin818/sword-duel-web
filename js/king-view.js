@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { solve, FINGER } from './pose.js';
 import { PARTS, PAINT, CROWN, SCEPTRE, MOODS } from './king-model.js';
-import { THRONE, place, kingStands, kingPose, kingFace, crownGoes } from './throne.js';
+import { THRONE, LIES, place, kingStands, kingPose, kingFace, crownGoes } from './throne.js';
 
 const MID=new T.Vector3(0,-2,172), one=() => ({ at:new T.Vector3(), axes:[0,1,2].map(() => new T.Vector3()) }), A=one(), B_=one(), M=new T.Matrix4(), BACK=new T.Matrix4().makeTranslation(-MID.x,-MID.y,-MID.z), V=new T.Vector3();
 export class King {
@@ -18,9 +18,11 @@ export class King {
   // Where the crown is on somebody's head, or in the left hand: its middle and its three axes, as long as it is large.
   worn(v, o) { o.axes.forEach((x,n) => x.setFromMatrixColumn(v.bones.head.matrixWorld,n)); o.at.copy(MID).applyMatrix4(v.bones.head.matrixWorld); return o; }
   held(v, o) { this.worn(v,o); const yaw=v.root.rotation.y; V.setFromMatrixPosition(FINGER.m).applyMatrix4(v.bones.hand_l.matrixWorld); o.at.set(V.x+Math.sin(yaw)*.13-Math.cos(yaw)*.13,V.y+.05,V.z+Math.cos(yaw)*.13+Math.sin(yaw)*.13); return o; }
-  // again: it is taken from a player, old, and not from the king. v: the player who takes it.
-  crowned(t, near, again, old, v) {
-    this.crown.visible=near; if (!near) return; let [from,to,k,high]=t<0?['old','old',0,0]:crownGoes(t,again); if (!v) from=to='old'; const was=again?old:this.v; if (!v&&!was) { this.crown.visible=false; return; }
-    const at=(w, o) => w==='hand'?this.held(v,o):this.worn(w==='head'?v:was||v,o); at(from,A); if (to!==from) { at(to,B_); const e=high>.2?k:k*k*(3-2*k); A.at.lerp(B_.at,e); A.at.y+=high*4*k*(1-k); A.axes.forEach((x,n) => { const long=x.length(); x.lerp(B_.axes[n],e).setLength(long); }); }
+  // On the seat of the empty throne, upright.
+  lying(y, o) { this.worn(this.v,o); const [x,z]=place(LIES[0],LIES[1]), long=o.axes.map(a => a.length()); o.axes[0].set(0,0,long[0]); o.axes[1].set(long[1],0,0); o.axes[2].set(0,long[2],0); o.at.set(x,y+LIES[2],z); return o; }
+  // again: it lies on the seat of the empty throne, and is taken from there and not from the king. y: how high the dais is. v: the player who takes it.
+  crowned(t, near, again, y, v) {
+    this.crown.visible=near; if (!near) return; let [from,to,k,high]=t<0?['old','old',0,0]:crownGoes(t,again); if (!v) from=to='old';
+    const at=(w, o) => w==='hand'?this.held(v,o):w==='old'&&again?this.lying(y,o):this.worn(w==='head'?v:this.v,o); at(from,A); if (to!==from) { at(to,B_); const e=high>.2?k:k*k*(3-2*k); A.at.lerp(B_.at,e); A.at.y+=high*4*k*(1-k); A.axes.forEach((x,n) => { const long=x.length(); x.lerp(B_.axes[n],e).setLength(long); }); }
     M.makeBasis(...A.axes).setPosition(A.at); this.crown.matrix.copy(M).multiply(BACK); this.crown.matrixWorldNeedsUpdate=true; }
 }
