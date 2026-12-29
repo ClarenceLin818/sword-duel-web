@@ -125,29 +125,33 @@ export function downAt(t) {
 
 // ---------- after the fight ----------
 // Whoever is left takes the crown off the first player's body, and drags everyone they have beaten to the foot of the platform. loot, haul: seconds for the one, and for each of the bodies. comes: they stand over the body. lifts: the crown comes off. crowns: it is on their head. drops: they let go of whom they drag.
-// apart: from the middle of the body to where they stand when they reach for the crown, and pull: when they drag it. from, to: how far in front of the throne a body is dragged, and SLOTS: how far to the side each one is laid down.
-export const REAP={ loot:4.4, comes:1.2, lifts:1.85, crowns:3.4, apart:1.62, far:4.3, haul:2.6, drops:2, pull:1.42, from:8.2, to:5.3 };
-export const SLOTS=[-1.5,1.5,-3.1];
+// apart: from the crown to where they stand when they reach for it, and pull: from the neck to where they walk when they drag somebody, and aside: how far beside them. from, to: how far in front of the throne a body is dragged, and SLOTS: how far to the side each one is laid down.
+export const REAP={ loot:4.4, comes:1.2, lifts:1.85, crowns:3.4, apart:.66, far:4.3, haul:2.6, drops:2, pull:.40, aside:.34, from:8.2, to:5.3 };
+export const SLOTS=[1.5,-1.5,-3.1];
 // What the winner does t seconds after the fight was decided. loots: they take the crown off a body. n: how many they drag. Gives ['loot' or 'haul' or 'sits', seconds since that began, which body].
 export function reapAt(t, loots, n) { const R=REAP; t+=1e-6; if (loots) { if (t<R.loot) return ['loot',t,0]; t-=R.loot; } const k=Math.floor(t/R.haul); return k<n?['haul',t-k*R.haul,k]:['sits',t-n*R.haul,n]; }
-export const looter=(t, f) => f-lerp(REAP.far,REAP.apart,over(t,-.3,REAP.comes)); // f: where the body is. They come from the side of the throne and stand at its head
-export const hauled=t => lerp(REAP.from,REAP.to,clamp(t/REAP.drops)); // where the body is, and the winner is REAP.pull ahead of it
+export const looter=(t, f, up) => f-lerp(REAP.far,LIMP[+up].crown+REAP.apart,over(t,-.3,REAP.comes)); // f: where the body is. They come from the side of the throne and stand at its head
+export const hauled=t => lerp(REAP.from,REAP.to,clamp(t/REAP.drops)); // where the body is, and the winner is ahead of it
 { const wide={ fr:[.20,0,-.20], fl:[-.18,0,.18] };
   add('throne_loot',[ { t:0, p:[0,-.02,0], c:[4,0,0], ...rest, l:[-.33,.70,.10], look:4, ...feet }, { t:1.2, p:[0,-.02,0], c:[6,0,0], ...rest, l:[-.33,.70,.12], look:6, ...feet },
     { t:1.68, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide }, { t:1.90, p:[0,-.36,-.08], c:[52,-14,0], ...grip([.46,.56,.02],[.62,-.10,-.78]), l:[-.08,.36,.72], look:-10, ...wide },
     { t:2.45, p:[0,-.02,0], c:[2,-6,0], ...rest, l:[-.12,1.36,.52], look:6, ...feet }, { t:2.90, p:[0,-.02,0], c:[0,-4,0], ...rest, l:[-.13,1.40,.50], look:4, ...feet }, { t:3.20, p:[0,-.01,0], c:[-3,2,0], ...rest, l:[-.22,1.92,.20], look:4, ...feet }, { t:3.42, p:[0,-.01,0], c:[-3,0,0], ...rest, l:[-.22,1.80,.18], look:4, ...feet },
     { t:3.56, p:[0,-.01,0], c:[-3,0,0], ...rest, l:[-.24,1.72,.24], look:2, ...feet }, { t:3.95, p:[0,-.02,0], c:[-3,0,0], ...rest, l:[-.33,.72,.10], look:0, ...feet }, { t:THRONE.total, p:[0,-.02,0], c:[-3,0,0], ...rest, l:[-.33,.70,.08], look:0, ...feet } ].map(k => ({ root:0, lw:0, ...k })));
-  // Face down with one arm stretched out towards whoever pulls them, and then flat.
-  const lies={ p:[0,-.42,0], c:[85,-4,0], ...flat, look:2, fr:[.18,.08,-.48], fl:[-.18,.08,-.44] };
-  add('throne_dragged',[ { t:0, ...lies, l:[-.12,.52,1.02] }, { t:REAP.drops, ...lies, l:[-.12,.52,1.02] }, { t:REAP.drops+.16, ...lies, l:[-.20,.12,1.0] }, { t:THRONE.total, ...lies, l:[-.20,.12,1.0] } ].map(k => ({ root:0, lw:0, ...k }))); }
+}
+// Whoever is dragged hangs from a hand at their neck, face down or face up, their feet on the floor, and then falls flat. up: face up, and then they look away from the throne. Both ways the head points towards it. neck: from the middle of the body to their neck, and crown: to the crown on their head, lying flat.
+export const LIMP=[
+  { neck:.63, crown:1.16, hangs:{ flip:66, rise:-.25, look:16 }, flat:{ flip:88, rise:-.35, look:-4 }, ...grip([.30,.74,.26],[.10,-1,.06],[0,0,1]), l:[-.27,.78,.28] },
+  { neck:.55, crown:.98, hangs:{ flip:-66, rise:-.07, look:-22 }, flat:{ flip:-88, rise:-.12, look:0 }, ...grip([.40,.80,-.16],[.14,-1,-.02],[0,0,1]), l:[-.42,.84,-.14] } ];
+export function draggedPose(t, up) {
+  const { hangs:H, flat:F, g, d, e, l }=LIMP[+up], k=t<0?1:clamp((t-REAP.drops)/.24)**2, sways=(1-k)*Math.sin(t*8.5);
+  return { root:0, p:[0,-.02,0], c:[0,4*sways,3*sways], g, d, e, lw:0, l, look:lerp(H.look+5*sways,F.look,k), fr:[.13,0,.03], fl:[-.11,0,-.03], go:[0,0,0], turn:0, flip:lerp(H.flip,F.flip,k), rise:lerp(H.rise+.012*sways,F.rise,k) }; }
 export const lootPose=(t, walk, mix) => { const q=samplePose('throne_loot',t), k=over(t,REAP.comes-.35,REAP.comes); return k<1?mix(walk(t*1.6%1),q,k):q; };
-export const haulPose=(t, walk, mix) => { const k=over(t,REAP.drops,REAP.drops+.35), pulls=q => ({ ...q, ...rest, lw:0, c:[q.c[0]+13,-14,0], l:[-.14,.60,-.42] }), stands=samplePose('throne_loot',THRONE.total); return k<=0?pulls(walk(t*1.35%1)):mix(pulls(walk(REAP.drops*1.35%1)),stands,k); };
-export const draggedPose=t => samplePose('throne_dragged',t<0?THRONE.total:t);
+export const haulPose=(t, walk, mix) => { const k=over(t,REAP.drops,REAP.drops+.35), pulls=q => ({ ...q, ...rest, lw:0, c:[q.c[0]+15,-16,0], l:[-.33,.55,-.36] }), stands=samplePose('throne_loot',THRONE.total); return k<=0?pulls(walk(t*1.35%1)):mix(pulls(walk(REAP.drops*1.35%1)),stands,k); };
 // The camera meanwhile, as [f, z, up] over the floor. f, z: where the body lies. side: 1 or -1, towards the middle of the hall.
-export function lootShot(t, f, z, side) {
+export function lootShot(t, f, z, side, up) {
   if (t<2.2) { const k=ease(t/2.2); return { at:[f-1.0,z+side*lerp(2.9,2.4,k),lerp(1.15,.95,k)], look:[f-1.2,z,lerp(.85,.65,k)] }; }
-  const w=f-REAP.apart, k=ease((t-2.2)/2.2); return { at:[w+lerp(1.75,1.5,k),z+side*.75,1.35], look:[w,z,lerp(1.45,1.6,k)] }; }
-export function haulShot(t, k) { const z=SLOTS[k], out=z>0?1:-1, u=clamp(t/REAP.haul), f=hauled(t); return { at:[f-lerp(2.4,2.1,u),z+out*2.75,lerp(1.1,1.25,u)], look:[f-.62,z,.86] }; } // from the outer side, so that nobody who lies there already is in the way
+  const w=looter(9,f,up), k=ease((t-2.2)/2.2); return { at:[w+lerp(1.75,1.5,k),z+side*.75,1.35], look:[w,z,lerp(1.45,1.6,k)] }; }
+export function haulShot(t, k) { const z=SLOTS[k], out=-1, u=clamp(t/REAP.haul), f=hauled(t); return { at:[f-lerp(2.4,2.1,u),z+out*2.75,lerp(1.1,1.25,u)], look:[f-.62,z,.86] }; } // from the side of the hand that pulls. The bodies are laid down in such an order that nobody lies in the way
 
 // ---------- those who bend the knee ----------
 { const down={ root:0, p:[0,-.37,0], ...grip([.35,.92,.40],[.10,-.92,.36],[0,.4,.9]), lw:0, fr:[.16,0,.22], fl:[-.14,.07,-.30] };
@@ -161,7 +165,7 @@ export const RING={ from:6.4, to:26, wide:5 };
 // ---------- the camera ----------
 // Four shots, each a little in motion: [begins, ends, from where, to where, looks at, and at the end], as [f, z, up].
 const SITS=[[5.05,6.2,[-.1,1.7,1.65],[.1,1.75,1.6],[.8,0,1.5],[.7,0,1.45]],    // the crown goes on, and the player turns round
-  [6.2,THRONE.total,[4.6,-.5,1.45],[2.3,.35,1.55],[.2,0,1.05],[.1,0,1.4]]];           // sits down, and the camera comes closer
+  [6.2,THRONE.total,[4.6,-.5,1.45],[1.0,.10,1.62],[.2,0,1.05],[0,0,1.60]]];           // sits down, and the camera comes all the way to their face, where the last shot goes on from
 export const SHOTS=[
   [0,1.62,[4.3,1.55,1.75],[3.55,1.35,1.6],[.3,-.05,1.0],[.3,-.05,1.0]],            // over the player's shoulder at the king
   [1.62,3.2,[1.35,3.35,1.3],[1.2,3.0,1.25],[.62,0,1.0],[.5,0,1.0]],              // the stab, from the side
@@ -173,7 +177,7 @@ const AGAIN=[[0,1.7,[8.2,1.0,1.7],[6.0,.9,1.6],[.6,0,1.0],[.4,0,.95]],[1.7,2.4,[
 // And if they wear it already: past those they have beaten, and then from the front.
 const HOME=[[THRONE.back,5.35,[9.2,1.3,1.7],[7.2,.9,1.6],[2.5,0,.7],[1.4,0,.95]],[5.35,...SITS[1].slice(1)]];
 export function shotAt(t, how) { const L=[SHOTS,AGAIN,HOME][how||0], S=L.find(s => t<s[1])||L.at(-1), k=clamp((t-S[0])/(S[1]-S[0])), u=S===L.at(-1)?ease(k):k; return { n:L.indexOf(S), at:S[2].map((v,i) => lerp(v,S[3][i],u)), look:S[4].map((v,i) => lerp(v,S[5][i],u)) }; }
-// The last shot, asked for: from close to the new king's face slowly backwards down the hall, past whoever kneels beside the throne and whoever lies in the middle.
-export function finaleAt(t) { const T=THRONE.finale, k=clamp((t-.7)/(T-.9)), u=k*k*(3-2*k), far=1.0*28**u; return { n:9, at:[far,.10*(1-u),lerp(1.62,3.3,u)], look:[0,0,lerp(1.60,1.15,u)] }; }
+// The last shot, asked for: from close to the new king's face slowly backwards down the hall, past whoever kneels beside the throne and whoever lies in front of it. It begins exactly where the shot before ends and as slowly, so that the two are one movement, asked for as well.
+export function finaleAt(t) { const T=THRONE.finale, k=clamp(t/(T-.2)), u=k*k*(3-2*k), far=1.0*28**u; return { n:9, at:[far,.10*(1-u),lerp(1.62,3.3,u)], look:[0,0,lerp(1.60,1.15,u)] }; }
 // Where friends stand and watch, by their number.
 export const WATCH=[[4.6,2.9],[5.4,-2.9],[5.8,3.2],[6.4,-3.2]];

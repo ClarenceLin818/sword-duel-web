@@ -233,7 +233,7 @@ export class View {
       else if (f.state==='descend') q=downPose(t,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix); // the first player comes to it
       else if (f.state==='loot') q=lootPose(t,u => W.walkPose(u,0,1.3,1),mix); // and after it
       else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix);
-      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t);
+      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i));
       else if (f.state==='kneel') q=kneelPose(t);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
@@ -339,7 +339,7 @@ export class View {
   scenes(sim, dt) {
     const s=sim.s, across=([f,z,up]) => [...place(f,z),up], film=(S, y) => this.films({ at:across(S.at), look:across(S.look) },y,dt), [what,u,k]=sim.reaping, [i,t,n]=s.act===5?sim.roaring:[-1,0,0];
     if (i>=0&&t>=0) { const f=s.f[i]; return this.films(roarAt(t,f.x,f.z,f.face,n),this.F[i].stand,dt); } if (i>=0) return film(downAt(t+ROAR.down),sim.dais);
-    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u,k),this.F[sim.felled[k]].stand);
+    if (what==='loot') { const q=s.f[s.reign], [f,z]=front(q.x,q.z); return film(lootShot(u,f,z,z>0?-1:1,sim.upturned(s.reign)),this.F[s.reign].stand); } if (what==='haul') return film(haulShot(u,k),this.F[sim.felled[k]].stand);
     film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
   // at, look: [x, z, up], up over y.
   films({ at:[x,z,up], look:[u,w,to] }, y, dt) {
