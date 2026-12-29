@@ -17,6 +17,7 @@ const levelled=road => ({ full:f => road.full(f), weak:f => f.health<road.most(f
 export class ThroneFight extends BrawlSim {
   constructor(road) { super({ sides:road.seats.map((_,k) => k) }); this.road=road; this.on=[]; Object.assign(this,inside,levelled(road)); }
   get everyone() { return this.on??[]; } // the numbers of those who fight, also of those who have fallen
+  number(foe) { return this.road.s.f.indexOf(foe); }
   finish() {} // the level decides what happens then
   guarding(f) { return !this.blasting&&super.guarding(f); } // nobody blocks a shotgun
   poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); }

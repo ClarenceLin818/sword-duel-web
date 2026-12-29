@@ -47,6 +47,7 @@ export class BrawlSim extends Sim {
   agreed(again) { return !this.settled()&&again.every((x,i) => x||this.F[i].gone); }
   standing(j) { return this.F[j].state!=='dead'; }
   rivals(i) { return this.everyone.filter(j => this.sides[j]!==this.sides[i]&&this.standing(j)); }
+  quarry(i) { return this.rivals(i).filter(j => !this.immune(this.F[j])); }
   // Whom fighter i can be locked on to. Whoever is down can watch anyone still standing.
   targets(i) { return this.standing(i)?this.rivals(i):this.everyone.filter(j => j!==i&&this.standing(j)); }
   away(f, foe) { return super.away(f,this.F[f.hitBy]??foe); }
@@ -56,7 +57,7 @@ export class BrawlSim extends Sim {
   choose(i, input) {
     const F=this.F, f=F[i], can=this.targets(i);
     if (can.length) {
-      if (input.loose) { let best=Infinity; for (const j of can) { const x=F[j], d=Math.hypot(x.x-f.x,x.z-f.z), to=this.sight(f,x,input.yaw), a=Math.abs(Math.atan2(Math.sin(this.toward(f,x)-to),Math.cos(this.toward(f,x)-to))), v=this.duel(i,j,() => this.aims(f,x,to))?d:100+a; if (v<best) { best=v; f.foe=j; } } }
+      if (input.loose) { let best=Infinity; for (const j of can) { const x=F[j], d=Math.hypot(x.x-f.x,x.z-f.z), to=this.heads(f,x,input), a=Math.abs(Math.atan2(Math.sin(this.toward(f,x)-to),Math.cos(this.toward(f,x)-to))), v=this.duel(i,j,() => this.aims(f,x,to))?d:100+a; if (v<best) { best=v; f.foe=j; } } }
       else if (can.includes(input.foe)) f.foe=input.foe; else if (!can.includes(f.foe)) f.foe=this.closest(F,f,can); }
     if (f.state==='attack'&&f.homing) return; // it goes on to whom it was meant for
     const by=f.state==='stagger'?this.finisher(i):-1; f.mark=by<0?f.foe:by; }

@@ -199,7 +199,7 @@ class Trail extends Sim {
       path:(a,x,z) => isle.path(a,x,z), guide:(f,x,z) => isle.goes(f,x,z), // for a rider, see mounted.js
       lifts:(f,i,idle) => { up('lifts',f,i,idle); if (me(f)) { [f.sx,f.sz]=isle.footing(f,f.x,f.z); Object.assign(f,{ aloft:true, off:false, base:stand(f) }); } },
       downs:f => me(f)&&f.aloft?isle.downs(f):up('downs',f), hangs:f => me(f)&&f.aloft&&isle.hangs(f),
-      keep:(f,inside) => isle.keep(f,inside), under:(f,x,z) => stand(f,x,z)-stand(f,f.flyX,f.flyZ), open:(x,z,f) => f?isle.passes(x,z,f)?1:-1:isle.open(x,z,isle.s.f[k+1]), // f: whose weapon flies there. It goes by where its owner is, not by the mob they are up against, who may be on another floor
+      keep:(f,inside) => isle.keep(f,inside), liesAt:(f,x,z) => stand(f,x,z), number:() => k+1, open:(x,z,f) => f?isle.passes(x,z,f)?1:-1:isle.open(x,z,isle.s.f[k+1]), // f: whose weapon flies there. It goes by where its owner is, not by the mob they are up against, who may be on another floor
       emit:(kind,by,data) => { if (!J.asleep) isle.tell(k,kind,by,J.named?J.named(data):data); },
       away:(f,foe) => up('away',f,isle.s.f[f.hitBy]||foe),
       aims:(f,foe,yaw) => (!me(f)||far(f,foe)<ISLAND.near)&&up('aims',f,foe,yaw),
@@ -248,6 +248,10 @@ class Trail extends Sim {
   open(x, z, f) { return land.open(x,z)?1:-1; }
   // Can a weapon that f has thrown fly over this place and lie there?
   passes(x, z, f) { return this.open(x,z,f)>0; }
+  liesAt(f, x, z) { return stand(f,x,z); }
+  airy(f, x, z) { return this.passes(x,z,f); }
+  quarry(i) { const p=this.s.f[i]; return this.close.map(k => k+1).filter(j => this.stands(j)&&this.shares(p,this.s.f[j])&&!this.judge(j).immune(this.s.f[j])); }
+  bulk(j) { const J=this.judge(j), m=this.s.f[j]; return { wide:J.wide(m), tall:J.tall(m) }; }
   get dry() { return false; } // there is no water round this level
   get arena() { return true; } // the boss's arena still holds whoever is in it
   shares(a, b) { return true; } // could these two get at each other? Not on different floors

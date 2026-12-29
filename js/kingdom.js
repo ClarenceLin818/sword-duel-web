@@ -153,6 +153,8 @@ export class KingdomSim extends ROAD.Sim {
   stands(i) { return this.rival(i)?this.s.f[i].state!=='dead':super.stands(i); }
   judge(i) { return this.rival(i)?(this.pair??=new ThronePair(this)).of(this.s,this.p,this.s.f[i]):super.judge(i); }
   targets() { if (!this.s.act) return super.targets(); return this.rival(this.me)?this.seats.filter(i => i!==this.me&&this.stands(i)):[]; }
+  quarry(i) { return this.s.act?i===this.me?this.targets():[]:super.quarry(i); }
+  airy(f, x, z) { return this.fights&&this.fight?this.fight.open(x,z)>0:super.airy(f,x,z); }
   side(i) { return this.rival(i)?10+playerAt(i):super.side(i); }
   dist(i=this.me) { return this.fights&&playerAt(i)>=0?this.as(i,() => { const p=this.p, q=this.s.f[p.foe]; return Math.hypot(p.x-q.x,p.z-q.z); }):super.dist(i); }
   aims(f, foe, yaw) { const i=this.s.f.indexOf(foe); return this.rival(i)?this.judge(i).aims(f,foe,yaw):super.aims(f,foe,yaw); }

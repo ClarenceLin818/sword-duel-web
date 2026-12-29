@@ -113,9 +113,9 @@ const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
 export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:(i.soft?SOFT:0)|((i.foe??-1)+1&31)<<22);
 export const NEUTRAL = pack({});
 // How far upwards a throw is aimed. There is no room left among the buttons, so while the weapon is drawn back the two numbers for walking, which do nothing then, carry it. most: the steepest throw, radians.
-export const LOFT = { full:1.2, most:1.1, least:.6 }; // least: the steepest throw downwards
-export const loft = angle => { const n=Math.round(Math.max(-LOFT.least,Math.min(LOFT.most,angle||0))/LOFT.full*480)+480; return { forward:(Math.floor(n/31)-15)/15, side:(n%31-15)/15 }; };
-const lofted = i => Math.max(-LOFT.least,Math.min(LOFT.most,((Math.round(i.forward*15)+15)*31+Math.round(i.side*15)+15-480)/480*LOFT.full));
+export const LOFT = { most:1.1, least:1.4, steps:480 }; // least: the steepest throw downwards. steps: how finely each way is divided; the middle is level
+export const loft = angle => { const a=Math.max(-LOFT.least,Math.min(LOFT.most,angle||0)), n=Math.round(a/(a<0?LOFT.least:LOFT.most)*LOFT.steps)+LOFT.steps; return { forward:(Math.floor(n/31)-15)/15, side:(n%31-15)/15 }; };
+export const lofted = i => { const n=((Math.round(i.forward*15)+15)*31+Math.round(i.side*15)+15)/LOFT.steps-1; return n*(n<0?LOFT.least:LOFT.most); };
 // What a player is taken to do before any of their buttons are known: stand still. The map must stay as it is, or the fight would jump to another one and back.
 export const unknown = idle => pack({ map:unpack(idle).map });
 const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MOST_MAPS-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT), foe:n&BTN.loose?-1:(n>>22&31)-1 });
@@ -131,7 +131,8 @@ export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].s
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, backed:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
-  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyP:0, flyK:0, lift:0, draw:0, drawFor:0, head:false, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; backed: struck from behind, from the start of that critical strike until they are over it; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
+  // stuck: the number of the fighter it killed and stays in, plus one, or 0; stuckY: how high above their feet it struck.
+  armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyP:0, flyK:0, lift:0, draw:0, drawFor:0, head:false, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, stuck:0, stuckY:0, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; backed: struck from behind, from the start of that critical strike until they are over it; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:s.f.map(f => ({...f})) });
 
@@ -222,17 +223,23 @@ export class Sim {
     if (fresh) { f.want=fresh&1?'dash':fresh&2?'roll':'jump'; f.wantAt=this.s.now; f.way=this.way(i); }
   }
   // Do the numbers for walking say how far up the throw goes? Only with the free camera, until the weapon leaves the hand. Dash, roll and jump still need their direction.
-  lofts(f, i) { return f.state==='attack'&&f.move==='throw'&&f.armed&&!!i.loose&&!(i.dash||i.roll||i.jump); }
+  lofts(f, i) { return f.state==='attack'&&f.move==='throw'&&f.armed&&!!i.loose&&!i.straight&&!(i.dash||i.roll||i.jump); }
   tall(foe) { return foe.giant?5.4:1.9; } // how high somebody is to a weapon that flies over them
   // Would attack throw the weapon now? Block has to be up for a while, and not have stopped anything just before, because then attack hits back.
   throws(f) { return f.armed && f.block && f.state==='free' && this.guarding(f) && this.s.now-f.blockAt>=THROW.held-1e-6 && this.s.now-f.quietAt>=THROW.quiet; }
   // How much higher the ground is at a place than where f threw the weapon from. Level in the arenas; the levels say, see island.js.
-  under(f, x, z) { return 0; }
+  under(f, x, z) { return this.liesAt(f,x,z)-this.liesAt(f,f.flyX,f.flyZ); }
+  // For aiming, see aim.js. liesAt: how high the ground is there for f. airy: can a weapon that f throws fly over this place? quarry: whom fighter i's weapon could strike. bulk: how wide and how high fighter j is to it. number: which one of all this fighter is.
+  liesAt(f, x, z) { return 0; }
+  airy(f, x, z) { return this.open(x,z,f)>0; }
+  quarry(i) { const j=i===1?0:1, foe=this.s.f[j]; return foe.state==='dead'||this.immune(foe)?[]:[j]; }
+  bulk(j) { const foe=this.s.f[j]; return { wide:this.wide(foe), tall:this.tall(foe) }; }
+  number(foe) { return (this.all||this.s.f).indexOf(foe); }
   // The angle at which a throw that is not aimed by hand goes for the enemy's chest.
   chest(f, foe) { const d=Math.max(1.5,Math.hypot(foe.x-f.x,foe.z-f.z)-THROW.ahead); return Math.max(-LOFT.least,Math.min(LOFT.most,Math.atan2(this.under({ ...f, flyX:f.x, flyZ:f.z },foe.x,foe.z)+height(foe)+THROW.chest*this.tall(foe)-THROW.height,d))); }
   // A weapon that has lain on the floor for THROW.back seconds is in its owner's hand again, and gone from the floor.
   returns(f) { if (f.armed||f.restAt<0||this.s.now<f.restAt+THROW.back||f.state!=='free'||f.health<=0) return; this.rearm(f); this.emit('return',this.s.f.indexOf(f)); }
-  rearm(f) { f.armed=true; f.flyFor=f.restAt=-1; f.toss=false; }
+  rearm(f) { f.armed=true; f.flyFor=f.restAt=-1; f.stuck=0; f.toss=false; }
   way(i) { return i.forward||i.side ? (Math.round(Math.atan2(i.side,i.forward)/(Math.PI/4))+8)%8 : 4; }
   walks(f) { return f.air<0 && !this.locked(f) && !MOBILE[f.state] && (f.state==='free' || (this.free(f) && f.state!=='attack' && f.state!=='pickup')); }
   // The sure hit after a parry is only for the normal first attack. A winner who does something else gives the other their block back.
@@ -293,8 +300,8 @@ export class Sim {
     const u=Math.max(0,Math.min(1,(beside-SIGHT.wide)/SIGHT.fade)), on=(1-u*u*(3-2*u))*Math.min(1,ahead/.5); return 1/(on/Math.max(SIGHT.least,ahead)+(1-on)/SIGHT.far); }
   // The direction to send for a camera that stands somewhere else than SIGHT.side, on an upright phone or with a hill behind the player, so that attacks still end up at the reticle.
   trued(f, foe, yaw, side) { const way=this.sight(f,foe,yaw,side); let to=yaw; if (Math.abs(side-SIGHT.side)>1e-3) for (let n=0;n<6;n++) to=way+Math.atan2(SIGHT.side,this.depth(f,foe,to)); return to; }
-  // Where a fighter's attacks and guard point, for these buttons. straight: along yaw itself, there is no camera behind it.
-  heads(f, foe, i) { return !i.loose?this.toward(f,foe):i.straight?i.yaw:this.sight(f,foe,i.yaw); }
+  // Where a fighter's attacks and guard point, for these buttons. straight: along yaw itself, there is no camera behind it. A throw has been aimed from the fighter already, by aim.js.
+  heads(f, foe, i) { return !i.loose?this.toward(f,foe):i.straight||this.lofts(f,i)?i.yaw:this.sight(f,foe,i.yaw); }
   // Is the enemy close enough to this direction, the one to the reticle, for an attack to turn to them? The ring turns gold by the same rule.
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc) || front>0&&Math.abs(Math.sin(a))*this.dist()<=RULES.aimLine; }
   // Where an attack goes: to the enemy if they are near the aim or were just parried, otherwise exactly to the reticle. Throws get no help.
@@ -381,24 +388,28 @@ export class Sim {
   }
   steers(f) { return f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
-  release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyP=f.lift; f.flyK=f.draw; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; this.emit('release',this.s.f.indexOf(f)); }
+  release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyP=f.lift; f.flyK=f.draw; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; f.stuck=0; this.emit('release',this.s.f.indexOf(f)); }
   // It falls to a spot this far along its path, always where its owner can get to it.
   drops(f, along) {
     const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), c={ x:f.flyX+sn*along, z:f.flyZ+cs*along }, at=flight(f.w,f.flyFor,f.flyP,f.flyK); this.keep(c,THROW.inside);
     f.fallX=f.flyX+sn*at.along; f.fallZ=f.flyZ+cs*at.along; f.fallY=at.y; f.restX=c.x; f.restZ=c.z; f.restAt=this.s.now+THROW.fall; }
   fly(i) {
     const f=this.s.f[i]; if (f.flyFor<0||f.restAt>=0) return;
-    const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor,f.flyP,f.flyK).along; f.flyFor+=STEP; const now=flight(f.w,f.flyFor,f.flyP,f.flyK); if (this.meets(i,was,now)) return;
+    const sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), was=flight(f.w,f.flyFor,f.flyP,f.flyK); f.flyFor+=STEP; let now=flight(f.w,f.flyFor,f.flyP,f.flyK); if (this.meets(i,was.along,now)) return;
     const x=f.flyX+sn*now.along, z=f.flyZ+cs*now.along, down=now.y<=this.under(f,x,z)+THROW.rest.lie+1e-9||f.flyFor>8; // on the ground, which may be higher or lower than where it was thrown
+    // It stops where it touches the ground, not where the step ends: a fast one covers a quarter of a metre in that time.
+    if (down) { const over=(p,X,Z) => p.y-this.under(f,X,Z)-THROW.rest.lie, a=over(was,f.flyX+sn*was.along,f.flyZ+cs*was.along), b=over(now,x,z); if (a>0&&b<0) { f.flyFor-=STEP*b/(b-a); now=flight(f.w,f.flyFor,f.flyP,f.flyK); } }
     if (down||this.open(x,z,f)<=0) { this.emit('miss',i,{ move:'throw', through:f.passed }); this.drops(f,now.along+(down?THROW.skid:0)); }
   }
   // Does fighter i's flying weapon strike the enemy on this stretch of its way? was: how far it had come; now: where it is.
   meets(i, was, now) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), dx=foe.x-f.flyX, dz=foe.z-f.flyZ, along=dx*sn+dz*cs, side=dx*cs-dz*sn;
     if (s.phase==='fight'&&foe.state!=='dead'&&!this.immune(foe)&&Math.hypot(along-Math.max(was,Math.min(now.along,along)),side)<=THROW.size+this.wide(foe)&&now.y-THROW.size<=this.under(f,foe.x,foe.z)+height(foe)+this.tall(foe)) { const feet=this.under(f,foe.x,foe.z)+height(foe), safe=MOBILE[foe.state]?.safe, over=foe.air>=0&&feet>=now.y+THROW.size;
-      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const was=flight(f.w,f.flyFor-STEP,f.flyP,f.flyK), k=Math.max(0,Math.min(1,(along-was.along)/(now.along-was.along||1))), up=was.y+(now.y-was.y)*k-feet; f.head=up>=THROW.headFrom*this.tall(foe); const how=this.resolve(i,'throw'); f.head=false; this.drops(f,along+THROW.rest[how]); return true; } }
+      if (over||safe&&foe.t>=safe[0]-1e-6&&foe.t<=safe[1]+1e-6) f.passed=over?'jump':foe.state; else { const was=flight(f.w,f.flyFor-STEP,f.flyP,f.flyK), k=Math.max(0,Math.min(1,(along-was.along)/(now.along-was.along||1))), up=was.y+(now.y-was.y)*k-feet; f.head=up>=THROW.headFrom*this.tall(foe); const how=this.resolve(i,'throw'); f.head=false; if (foe.state==='dead') this.sticks(f,foe,up); else this.drops(f,along+THROW.rest[how]); return true; } }
     return false;
   }
+  // It killed them and stays in their body, asked for by Clarence, until it is picked up there or comes back by itself. up: how high above their feet it struck.
+  sticks(f, foe, up) { const c={ x:foe.x, z:foe.z }; this.keep(c,THROW.inside); f.stuck=this.number(foe)+1; f.stuckY=up; f.fallX=f.restX=c.x; f.fallZ=f.restZ=c.z; f.fallY=up; f.restAt=this.s.now; }
   // Only the owner can pick it up: by walking over it, or in passing with a roll.
   fetch(f) { if (f.armed||f.restAt<0||this.s.now<f.restAt||f.air>=0||this.locked(f)||Math.hypot(f.x-f.restX,f.z-f.restZ)>THROW.pick) return; const rolls=f.state==='roll'; if (!rolls&&f.state!=='free') return;
     if (rolls) this.rearm(f); else { this.set(f,'pickup',{ queued:-9, want:'', clip:'' }); f.vx=f.vz=0; } this.emit('pickup',this.s.f.indexOf(f)); }

@@ -1,6 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, SIGHT, loft, height } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES } from './bosses.js';
 import { drill } from './drills.js';
@@ -233,7 +233,7 @@ async function start() {
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
     if (e.kind==='release') { const spins=THROW[at.w]?.spin; sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush(); air[e.by]=sound.play(spins?'throwspin':'throwspear',{ pitch:(spins?spins/3.9:1)*(1+.2*at.flyK), loud:.8+.4*at.flyK }); }
     if (thrown&&['hit','block','parry','miss'].includes(e.kind)) { const k=e.kind==='miss'?e.by:other; sound.fade(air[k]); air[k]=null; } // the whoosh of its flight ends where the flight does
-    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) cues.push({ at:s.now+(e.kind==='miss'&&at.fallY<=.2?THROW.stick.in:THROW.fall), by:e.kind==='miss'?e.by:other, drop:true, name:'knifestick', o:{ pitch:.62, loud:.9*sound.volume.near } }); // it sticks in the floor
+    if (thrown&&['hit','block','parry','miss'].includes(e.kind)&&!(e.kind==='hit'&&s.f[other].stuck)) cues.push({ at:s.now+(e.kind==='miss'&&at.fallY<=.2?THROW.stick.in:THROW.fall), by:e.kind==='miss'?e.by:other, drop:true, name:'knifestick', o:{ pitch:.62, loud:.9*sound.volume.near } }); // it sticks in the floor, unless it stays in whom it killed
     if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
     if (e.kind==='return') sound.play('swing',{ pitch:1.7, loud:.3 }); if (e.kind==='hit'&&e.head) { sound.play('critical',{ pitch:1.35, loud:.55 }); view.bump(.5); if (near) view.headshot(at.x,view.floor(at.x,at.z)+height(at)+.87*(at.giant?G.sim.tall(at):1.9),at.z); }
     if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
@@ -261,9 +261,8 @@ async function start() {
   let cues=[], beat=0, burning=false;
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const grabs=i => { G.grab=!!(!ui.open&&i.interact&&(G.grab||G.island&&G.sim.offers||nearGift(G.sim.s.f[G.me]))); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
-  // A throw goes to the height the middle of the screen points at, and never lower than level. See LOFT in sim.js.
-  const aloft=i => { const me=G.sim.s.f[G.me]; if (!me||!G.sim.lofts(me,i)) return; const foe=G.sim.s.f[G.foe], on=foe&&foe!==me&&foe.state!=='dead', d=on?Math.max(2,Math.min(30,Math.hypot(foe.x-me.x,foe.z-me.z))):SIGHT.far, chest=THROW.chest*(on?G.sim.tall(foe):1.9); // never lower than the chest of whoever it is thrown at
-    Object.assign(i,loft(Math.atan2(Math.max(chest,1.65+d*Math.tan(input.pitch))-THROW.height,Math.max(1.5,d-THROW.ahead)))); };
+  // While a throw with the free camera is drawn back, the buttons carry the direction and the height that take the weapon to what is under the reticle. See aim.js, and LOFT in sim.js.
+  const aloft=i => { const me=G.sim.s.f[G.me]; if (!me||!G.sim.lofts(me,i)) return; const to=view.throwing(G.sim,G.me); if (to) { i.yaw=to.yaw; Object.assign(i,loft(to.lift)); } };
   const read=() => { const held=input.locked, i=grabs(ui.open?input.still():input.read()); if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); aloft(i); if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
     if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); else if (G.brawl) G.holds(); if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }

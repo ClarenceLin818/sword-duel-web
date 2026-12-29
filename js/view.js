@@ -17,6 +17,7 @@ import { THRONE, place, playerPose, playerFace, playerStands, castPose, castFace
 import { King } from './king-view.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
+import { aimThrow, lands } from './aim.js';
 import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
 import { Shotgun, Chest, Boon, levelling } from './shotgun.js';
@@ -402,23 +403,38 @@ export class View {
   // A dotted line along the way the player's own throw would fly now, from the moment the weapon is drawn back. Nobody else sees it.
   course(sim, me) {
     const N=48, o=this.dots??=(() => { const g=new T.Group(), shape=new T.OctahedronGeometry(.05,1), paint=new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.9, depthWrite:false }); for (let n=0;n<N;n++) g.add(new T.Mesh(shape,paint)); g.visible=false; g.userData.air=true; this.S.add(g); return g; })();
-    const s=sim.s, f=s.f[me], on=!!f&&f.state==='attack'&&f.move==='throw'&&f.armed&&s.phase==='fight'; o.visible=on; if (!on) return;
-    const foe=s.f[sim.facing(me)], lift=f.loose||!foe?f.lift:sim.chest(f,foe), sn=Math.sin(f.face), cs=Math.cos(f.face), gap=.5; let n=0, t=0;
-    for (let d=THROW.ahead+.4+(this.time*1.6%1)*gap;n<N&&t<6;) { let F=spun(f.w,t,lift,f.draw); while (F.along<d&&!F.done&&t<6) { t+=.004; F=spun(f.w,t,lift,f.draw); } const x=f.x+sn*F.along, z=f.z+cs*F.along; const y=F.y+this.floor(f.x,f.z); if (F.along<d||y<this.floor(x,z)+.05||sim.open(x,z,f)<=0) break; const m=o.children[n++]; m.visible=true; m.position.set(x,y,z); d=F.along+gap*Math.max(.35,Math.cos(lift)); }
+    const s=sim.s, f=s.f[me], on=!!f&&f.state==='attack'&&f.move==='throw'&&f.armed&&s.phase==='fight', ring=this.ring??=this.hoop(); o.visible=ring.visible=on; if (!on) { this.short=false; return; }
+    const foe=s.f[sim.facing(me)], lift=f.loose||!foe?f.lift:sim.chest({ ...f, flyX:f.x, flyZ:f.z },foe), sn=Math.sin(f.face), cs=Math.cos(f.face), gap=.5, end=this.end=lands(sim,me,lift); let n=0, t=0; o.children[0].material.opacity=ring.material.opacity=f.loose&&this.short?.4:.9;
+    for (let d=THROW.ahead+.4+(this.time*1.6%1)*gap;n<N&&d<end.along;) { let F=spun(f.w,t,lift,f.draw); while (F.along<d&&t<8) { t+=.004; F=spun(f.w,t,lift,f.draw); } const m=o.children[n++]; m.visible=true; m.position.set(end.x0+sn*F.along,end.y0+F.y,end.z0+cs*F.along); d=F.along+gap*Math.max(.35,Math.cos(lift)); }
     o.dotted=n; for (;n<N;n++) o.children[n].visible=false;
-  }
+    // The ring where it ends: flat on the ground, upright on somebody or on an edge. Far away it grows a little, or it would be too thin to see.
+    const flat=end.on==='ground'; ring.visible=end.on!=='air'; ring.position.set(end.x,end.y+(flat?.05:0),end.z); ring.rotation.set(flat?-Math.PI/2:0,flat?0:f.face,0,'YXZ'); ring.scale.setScalar(Math.max(1,ring.position.distanceTo(this.cam.position)/9)); }
+  // A flat ring, a quarter of a metre in radius. three.min.js here has no ready-made one. It is drawn over everything, or it would be inside a broad enemy.
+  hoop() { const P=[], N=36, at=(k, r) => [Math.cos(k/N*2*Math.PI)*r,Math.sin(k/N*2*Math.PI)*r,0]; for (let k=0;k<N;k++) for (const q of [at(k,.20),at(k,.25),at(k+1,.25),at(k,.20),at(k+1,.25),at(k+1,.20)]) P.push(...q); const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.9, side:T.DoubleSide, depthTest:false, depthWrite:false })); m.frustumCulled=false; m.visible=false; m.userData.air=true; this.S.add(m); return m; }
+  // Where the player's throw has to go for the reticle, as the camera stood in the last picture. short: it is out of reach, and the line is drawn fainter.
+  throwing(sim, me) { if (!this.seenFrom) return null; const to=aimThrow(sim,me,this.seenFrom); this.short=!to.reaches; return to; }
   toss(s, i, extra) {
     const f=s.f[i], v=this.F[i], o=v.loose, glow=this.glow[i], out=!f.armed&&f.flyFor>=0; o.visible=out; glow.visible=false; if (!out) return;
     for (const id in v.out) v.out[id].visible=id===f.w;
+    if (f.stuck&&this.lodged(s,f,o,extra)) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+this.floor(f.restX,f.restZ),f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); return; }
     const down=f.restAt>=0, now=s.now+extra, t=Math.max(0,f.flyFor+(down?0:extra)), type=ARMS[f.w].type, sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), at=this.flies(f,t); let { tilt }=at;
     if (!down) { o.position.set(at.x,at.y,at.z); this.wake(f,i,t); }
     else { // it bounces off what it hit and tumbles down, or comes straight out of its flight, and sticks in the floor. Its tip is where the owner has to go, its handle points back to where it came from
       const S=THROW.stick, since=now-f.restAt+THROW.fall, floor=this.floor(f.restX,f.restZ), struck=f.fallY+this.floor(f.flyX,f.flyZ)-this.floor(f.fallX,f.fallZ)>.2, time=struck?THROW.fall:S.in, u=clamp(since/time,0,1), steep=S.tilt[type]*Math.PI/180, r=this.data.weapons.weapons[f.w].tip/100-PIVOT[type], back=r*Math.cos(steep), full=2*Math.PI, k=(tilt-steep)/full, end=steep+full*(struck?Math.ceil(k+.3):Math.round(k));
-      const y=floor+r*Math.sin(steep)-S.deep; o.position.set(lerp(f.fallX,f.restX-sn*back,u),lerp(at.y,y,struck?u*u:u)+(struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0),lerp(f.fallZ,f.restZ-cs*back,u)); tilt=lerp(tilt,end,u);
+      const y=floor+r*Math.sin(steep)-S.deep; o.position.set(lerp(at.x,f.restX-sn*back,u),lerp(at.y,y,struck?u*u:u)+(struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0),lerp(at.z,f.restZ-cs*back,u)); tilt=lerp(tilt,end,u);
       if (u<1) this.wake(f,i,t,since); else tilt+=S.shakes*Math.exp(-7*(since-time))*Math.sin(42*(since-time));
       if (now>=f.restAt) { glow.visible=true; glow.position.set(f.restX,.025+i*.004+floor,f.restZ); glow.material.opacity=.6+.2*Math.sin(this.time*4); } }
     o.rotation.set(Math.PI/2+tilt,f.flyA,0,'YXZ'); v.out[f.w].rotation.y=-Math.PI/2; // the edge leads while it spins
   }
+  // The weapon that killed somebody stays in their chest or head and goes wherever the falling body goes. o: the weapon. False if that body isn't drawn, and then it lies on the floor like any other.
+  // It is placed on the body as it stands upright, and the bone it is in carries it from there.
+  lodged(s, f, o, extra) {
+    const j=f.stuck-1, q=s.f[j], g=this.giantOf[j], v=this.F[j]; if (!q||q.state!=='dead'||q.gone||!(g?g.root.visible:v?.root.visible)) return false;
+    const S=THROW.stick, since=Math.max(0,s.now+extra-f.restAt), r=this.data.weapons.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type], way=f.flyA-q.face, fall=clamp(spun(f.w,f.flyFor,f.flyP,f.flyK).fall,-30,40)*Math.PI/180, tilt=fall+S.shakes*Math.exp(-7*since)*Math.sin(42*since), long=[Math.sin(way)*Math.cos(tilt),-Math.sin(tilt),Math.cos(way)*Math.cos(tilt)];
+    const M=new T.Matrix4(), size=new T.Vector3(), B=g?.is.moves.BODY, k=g?g.is.moves.SCALE:1, head=g?f.stuckY>=B.neck*k:f.stuckY>=THROW.headFrom*1.9, thick=g?(head?.16:.20)*k:head?.13:.15, up=g?head?clamp(f.stuckY-B.neck*k,.10*k,.32*k):clamp(f.stuckY-B.spine*k,.05*k,.40*k):head?clamp(f.stuckY,1.40,1.62):clamp(f.stuckY,.95,1.28);
+    if (g) M.copy(g.bones[head?'head':'chest'].matrixWorld).scale(size.setScalar(1/k)); else M.copy(v.bones[head?'head':'spine_03'].matrixWorld).multiply(v.up.matrix.clone().invert()); // a big one's parts are drawn round their own joints, a fighter's where they are when he stands
+    const far=S.deep-thick-r; o.rotation.set(Math.PI/2+tilt,way,0,'YXZ'); o.position.set(long[0]*far,up+long[1]*far,long[2]*far); o.updateMatrix();
+    M.multiply(o.matrix).decompose(o.position,o.quaternion,size); this.F[s.f.indexOf(f)].out[f.w].rotation.y=-Math.PI/2; return true; }
   // How far the free camera stands to the right of the fighter.
   get shoulder() { const c=this.R.domElement; return c.clientWidth<c.clientHeight?.75:SIGHT.side; }
   // The camera for a fighter at a that has the enemy at b behind the reticle, or null if they are too close for that.

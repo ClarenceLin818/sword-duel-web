@@ -24,7 +24,7 @@ One rule shapes everything: **a fight is a pure function of the players' inputs.
 | Area | Files |
 | --- | --- |
 | Balance numbers | **`numbers.js`: health, posture, damage and rests of every mob and boss, side by side.** Look: `docs/ROSTER.md` |
-| Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js` |
+| Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js`, `aim.js` (a free camera throw goes to what is under the reticle) |
 | Players' numbers | `data/weapon-stats.json` (damage, posture, timings per weapon), `RULES` in `sim.js`, `levels.js` (Souls, stats) |
 | AI duelist | `bot.js` (also the brain of Scout-like mobs, through `scoutBot` and friends) |
 | Mobs | `mobs.js` is the list. Each mob: `<id>.js` (spec and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones extend `MobSim`. `blocks.js` has the ready-made parts: `MobSim`, `Grabs`, `Charges`, `Throws`, `Blinks`, `Tosses`. `cast.js`: everybody who can stand in a level |
