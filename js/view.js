@@ -4,7 +4,7 @@ import { HOLD, carried as hugged } from './scoutmaster-moves.js';
 import { carried as clutched } from './witch-moves.js';
 import { thrown, THROW as CAST } from './shogun-moves.js';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
-import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, soar, stands, warns, warning } from './sim.js';
+import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, dives, soar, stands, warns, warning } from './sim.js';
 import { kitOf } from './boss.js';
 import { solve, FINGER } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
@@ -17,7 +17,7 @@ import { THRONE, place, playerPose, playerFace, playerStands, castPose, castFace
 import { King } from './king-view.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
-import { aimThrow, lands } from './aim.js';
+import { aimThrow, aimLeap, lands } from './aim.js';
 import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
 import { Shotgun, Chest, Boon, levelling } from './shotgun.js';
@@ -403,7 +403,7 @@ export class View {
   // A dotted line along the way the player's own throw would fly now, from the moment the weapon is drawn back. Nobody else sees it.
   course(sim, me) {
     const N=48, o=this.dots??=(() => { const g=new T.Group(), shape=new T.OctahedronGeometry(.05,1), paint=new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.9, depthWrite:false }); for (let n=0;n<N;n++) g.add(new T.Mesh(shape,paint)); g.visible=false; g.userData.air=true; this.S.add(g); return g; })();
-    const s=sim.s, f=s.f[me], on=!!f&&f.state==='attack'&&f.move==='throw'&&f.armed&&s.phase==='fight', ring=this.ring??=this.hoop(); o.visible=ring.visible=on; if (!on) { this.short=false; return; }
+    const s=sim.s, f=s.f[me], on=!!f&&f.state==='attack'&&f.move==='throw'&&f.armed&&s.phase==='fight', ring=this.ring??=this.hoop(); o.visible=ring.visible=on; if (!on) { this.short=false; this.drop(sim,me,ring); return; }
     const foe=s.f[sim.facing(me)], lift=f.loose||!foe?f.lift:sim.chest({ ...f, flyX:f.x, flyZ:f.z },foe), sn=Math.sin(f.face), cs=Math.cos(f.face), gap=.5, end=this.end=lands(sim,me,lift); let n=0, t=0; o.children[0].material.opacity=ring.material.opacity=f.loose&&this.short?.4:.9;
     for (let d=THROW.ahead+.4+(this.time*1.6%1)*gap;n<N&&d<end.along;) { let F=spun(f.w,t,lift,f.draw); while (F.along<d&&t<8) { t+=.004; F=spun(f.w,t,lift,f.draw); } const m=o.children[n++]; m.visible=true; m.position.set(end.x0+sn*F.along,end.y0+F.y,end.z0+cs*F.along); d=F.along+gap*Math.max(.35,Math.cos(lift)); }
     o.dotted=n; for (;n<N;n++) o.children[n].visible=false;
@@ -411,6 +411,12 @@ export class View {
     const flat=end.on==='ground'; ring.visible=end.on!=='air'; ring.position.set(end.x,end.y+(flat?.05:0),end.z); ring.rotation.set(flat?-Math.PI/2:0,flat?0:f.face,0,'YXZ'); ring.scale.setScalar(Math.max(1,ring.position.distanceTo(this.cam.position)/9)); }
   // A flat ring, a quarter of a metre in radius. three.min.js here has no ready-made one. It is drawn over everything, or it would be inside a broad enemy.
   hoop() { const P=[], N=36, at=(k, r) => [Math.cos(k/N*2*Math.PI)*r,Math.sin(k/N*2*Math.PI)*r,0]; for (let k=0;k<N;k++) for (const q of [at(k,.20),at(k,.25),at(k+1,.25),at(k,.20),at(k+1,.25),at(k+1,.20)]) P.push(...q); const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3)); const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.9, side:T.DoubleSide, depthTest:false, depthWrite:false })); m.frustumCulled=false; m.visible=false; m.userData.air=true; this.S.add(m); return m; }
+  // In a jump the same ring shows where the weapon would come down if the player pressed attack now, limits and all. Without it nobody could see how far a dive goes.
+  drop(sim, me, ring) {
+    const s=sim.s, f=s.f[me], P=SPECIAL.press; if (!f||f.state!=='jump'||f.air<0||!f.loose||!f.armed||f.t>P[1]||s.phase!=='fight') return; const to=this.diving(sim,me); if (!to) return;
+    const go=Math.min(to.far,dives(f,Math.max(f.t,P[0])))+to.tip, x=f.x+Math.sin(to.yaw)*go, z=f.z+Math.cos(to.yaw)*go; ring.visible=true; ring.material.opacity=.9; ring.position.set(x,sim.liesAt(f,x,z)+.05,z); ring.rotation.set(-Math.PI/2,0,0,'YXZ'); ring.scale.setScalar(1); }
+  // Where a jump attack that begins now has to go for the reticle.
+  diving(sim, me, later=0) { return this.seenFrom?aimLeap(sim,me,this.seenFrom,later):null; }
   // Where the player's throw has to go for the reticle, as the camera stood in the last picture. short: it is out of reach, and the line is drawn fainter.
   throwing(sim, me) { if (!this.seenFrom) return null; const to=aimThrow(sim,me,this.seenFrom); this.short=!to.reaches; return to; }
   toss(s, i, extra) {

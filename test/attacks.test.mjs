@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
 import { Session } from '../js/session.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
@@ -12,7 +12,7 @@ const GO={ sprint:1, forward:1 };
 const fair=(w,mv) => { const m=ARMS[w].M[mv]; return m.near+m.travel-m.reach+.2+(mv==='dashAttack'?.6:mv==='rollAttack'?.28:0); }; // the speed left over from a dash or roll carries it further
 // Starts one of the four attacks and says when it began and when it landed, in seconds.
 const ENTRY={ sprintAttack:i=>pack({...GO,attack:i>=30&&i<33}), dashAttack:i=>pack({forward:1,dash:i<3,attack:i>=8&&i<11}), rollAttack:i=>pack({forward:1,roll:i<3,attack:i>=8&&i<11}), jumpAttack:i=>pack({jump:i<3,attack:i>=12&&i<15}) };
-const begin = (mv,w,gap,b=NEUTRAL) => { const d=ready(14,w); let i=0; while (!swings(d).includes(mv)) { d.tick(ENTRY[mv](i++),NEUTRAL); if (i>90) throw Error('no '+mv); } const f=d.s.f[0]; d.s.f[1].x=f.x+gap; d.at=d.s.now-f.t; return d; };
+const begin = (mv,w,gap,b=NEUTRAL) => { const d=ready(14,w); let i=0; if (mv==='jumpAttack') d.s.f[1].x=d.s.f[0].x+gap; /* it goes to where they are as it begins */ while (!swings(d).includes(mv)) { d.tick(ENTRY[mv](i++),NEUTRAL); if (i>90) throw Error('no '+mv); } const f=d.s.f[0]; if (mv!=='jumpAttack') d.s.f[1].x=f.x+gap; d.at=d.s.now-f.t; return d; };
 
 test('each of the four attacks starts from its own move and lands at its own time', () => {
   for (const w of WEAPON_IDS) for (const mv of SPECIALS) { const d=begin(mv,w,fair(w,mv)), m=ARMS[w].M[mv]; assert.deepEqual(swings(d),[mv]); let t; for (let i=0;i<100&&t==null;i++) { d.tick(NEUTRAL,NEUTRAL); if (find(d,'hit')) t=d.s.now-d.at; }
@@ -20,7 +20,7 @@ test('each of the four attacks starts from its own move and lands at its own tim
 test('they reach as far as the notes say', () => {
   const FROM={ quillblade:[4.23,2.88,2.41], broadwing:[4.23,2.72,2.38], longbill:[4.75,3.40,2.97] };
   for (const w of WEAPON_IDS) for (const [n,mv] of SPECIALS.slice(0,3).entries()) for (const [by,hits] of [[-.2,true],[.12,false]]) assert.equal(!!find(run(begin(mv,w,FROM[w][n]+by),90),'hit'),hits,`${w} ${mv} ${by}`);
-  for (const w of WEAPON_IDS) for (const [by,hits] of [[-.08,true],[.08,false]]) assert.equal(!!find(run(begin('jumpAttack',w,ARMS[w].M.jumpAttack.reach+by),90),'hit'),hits,w+' jump'); });
+  for (const w of WEAPON_IDS) for (const [by,hits] of [[-.08,true],[.08,false]]) { const f=begin('jumpAttack',w,9).s.f[0]; assert.equal(!!find(run(begin('jumpAttack',w,ARMS[w].M.jumpAttack.reach+dives(f,f.begun)+by),90),'hit'),hits,w+' jump'); } });
 test('a sprint attack travels its own way instead of sliding, and cannot be charged', () => {
   const d=begin('sprintAttack','quillblade',9), x=d.s.f[0].x; run(d,90,pack({attack:1})); near(d.s.f[0].x-x,2.3,.13); assert.deepEqual(swings(d),['sprintAttack']); });
 test('sideways, backwards or still slow, a sprint gives the first attack', () => {

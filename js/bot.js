@@ -1,7 +1,7 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
 import { ASIDE } from './scout-moves.js';
-import { ARMS, rate, tempo, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS, SPIN } from './sim.js';
+import { ARMS, rate, tempo, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS, SPIN, dives, tipOf } from './sim.js';
 import { flightTime } from './moves.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
@@ -263,7 +263,7 @@ class Bot {
       if ((n===2&&now-this.rushed<6&&foe.state!=='stagger')||(foe.state==='stagger'&&!this.strikes)||((foe.state==='jump'||foe.move==='jumpAttack')&&foe.t>=s.reaction*.5)||(this.evasive(now)&&foe.state!=='stagger')||(foe.state==='roll'&&this.rolls>0&&foe.t>=s.reaction*.5)||(foe.move==='throw'&&foe.t>=s.reaction*.5&&d>M.slash1.travel)) g.slashes=n; // the rest would miss, or be a strike it doesn't go for
       o.attack=n<g.slashes && m.next && me.t>m.chain-.06; return; }
     const p=this.press; if (p) { // attack out of the dash, roll or jump it is in
-      if (me.state===p.from) { if (now>=p.at) { this.press=null; if (d<=(p.from==='jump'?M.jumpAttack.reach+3:p.from==='roll'?M.rollAttack.travel-.3:9)) { // a roll past them may end too far away
+      if (me.state===p.from) { if (now>=p.at) { this.press=null; if (d<=(p.from==='jump'?dives(me)+tipOf(me)+.25:p.from==='roll'?M.rollAttack.travel-.3:9)) { // a roll past them may end too far away
         this.string={ slashes:p.from==='roll'?3:1, move:p.from+'Attack', begun:false, until:now+.6 }; o.attack=true; this.thought='Attacking out of the '+p.from; } } return; }
       if (now>p.at+.3) this.press=null; }
     if (MOBILE[me.state]&&me.t<MOBILE[me.state].block) return;

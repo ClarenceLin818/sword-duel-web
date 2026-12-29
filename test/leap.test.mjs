@@ -19,7 +19,7 @@ test('a mob steps aside only from a jump attack, whatever buttons he is given', 
   for (const id of SMALL) { const sim=fight(id,0,3), press=thought(pack({ dash:true, side:1 })); for (let i=0;i<120;i++) sim.tick(pack({ attack:i<20&&i%20<3, jump:i===50||i===51 }),NEUTRAL,() => i%2?press:thought(NEUTRAL)); assert.ok(!sim.events.some(e => e.kind==='dash'),id); } });
 test('stepping aside in time gets every small mob out of the way of every weapon, to either side, and it is his feet that save him', () => {
   for (const id of SMALL) for (const w of [0,1,2]) for (const side of [-1,1]) { const sim=fight(id,w,3), m=sim.s.f[1]; let pressed=0;
-    for (let i=0;i<70;i++) sim.tick(leap(sim,i),NEUTRAL,() => thought(pack({ dash:sim.sidesteps(m)&&sim.s.f[0].t>.36&&!pressed++, side })));
+    for (let i=0;i<70;i++) sim.tick(leap(sim,i),NEUTRAL,() => thought(pack(sim.sidesteps(m)&&sim.s.f[0].t>.36&&!pressed++?{ dash:true, side }:{})));
     const steps=sim.events.filter(e => e.kind==='dash'&&e.by===1); assert.equal(steps.length,1,id); assert.ok(!sim.events.some(e => e.kind==='hit'),`${id} ${w} ${side}`); assert.ok(sim.events.some(e => e.kind==='miss'&&e.move==='jumpAttack')); assert.ok(Math.abs(Math.abs(m.z)-ASIDE)<.7,`${id} ${m.z}`); }
   const sim=fight('scout',0,1.6), m=sim.s.f[1]; sim.set(m,'dash'); m.t=.1; assert.equal(sim.dodged(sim.s.f[0],ARMS.quillblade.M.slash1),false); });
 test('the more jump attacks, the more often he steps aside, by difficulty, and on Normal and Hard he strikes back', () => {

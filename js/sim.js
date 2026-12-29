@@ -109,8 +109,17 @@ const MOST_MAPS=10; // on Scout Island, where the map never changes, the numbers
 export const SIGHT = { side:1.2, far:10, least:1.7, wide:1, fade:1 };
 export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = ~0, SOFT = 1<<21, YAWS = 512;
 const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => (n>>3&7)|(n>>30&3)<<3;
+// Where a jump attack comes down, asked for by Clarence: its weapon lands on one place, chosen as it begins, and nothing steers it afterwards. Locked on, that is where the enemy stands; with the free camera it is what is under the reticle, see aimLeap in aim.js.
+// far: the longest dive, in metres, from a standing jump and from a sprint, and in between by the speed the jump began with. A run-up adds distance, chosen by Clarence. speed: the fastest, in metres a second, so the later the button is pressed, the shorter the dive. tip: how far ahead of the fighter each weapon meets the floor. waits: for how many seconds after the start the place can still come in. Online a player's buttons count a few ticks after they are read. most: the furthest the buttons can carry.
+export const PLUNGE = { far:[2.5,4.5], speed:11, tip:{ quillblade:1.6, broadwing:1.6, longbill:2.15 }, waits:.13, most:8 };
+export const tipOf = f => Math.min(PLUNGE.tip[f.w]??1.6,ARMS[f.w].M.jumpAttack.reach-.25);
+// How many steps a jump attack has left before its blow, t on its clip, and how far it can dive in them.
+export const fallsFor = (f, t=f.t) => Math.max(1,Math.round((ARMS[f.w].M.jumpAttack.hit-Math.min(t,SPECIAL.dive.from))/STEP)), divesTo = f => PLUNGE.far[0]+(PLUNGE.far[1]-PLUNGE.far[0])*Math.min(1,f.leap/SPRINT.forward), dives = (f, t) => Math.min(divesTo(f),PLUNGE.speed*fallsFor(f,t)*STEP);
+// The place goes through the buttons as dive, the metres to travel, with yaw as the direction from the fighter. All the bits are taken, so the numbers for walking carry it, and dash, roll and jump all down at once say so. Such a tick presses and walks nothing.
+const diving = i => { const n=Math.round(Math.max(0,Math.min(PLUNGE.most,i.dive))/PLUNGE.most*960); return { ...i, forward:(Math.floor(n/31)-15)/15, side:(n%31-15)/15, dash:true, roll:true, jump:true }; }, DIVES=BTN.dash|BTN.roll|BTN.jump|BTN.loose;
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
-export const pack = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:(i.soft?SOFT:0)|((i.foe??-1)+1&31)<<22);
+const packed = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:(i.soft?SOFT:0)|((i.foe??-1)+1&31)<<22);
+export const pack = i => packed(i.dive>=0&&i.loose?diving(i):i.dash&&i.roll&&i.jump?{ ...i, roll:false, jump:false }:i); // whoever really holds all three keys dashes, as always
 export const NEUTRAL = pack({});
 // How far upwards a throw is aimed. There is no room left among the buttons, so while the weapon is drawn back the two numbers for walking, which do nothing then, carry it. most: the steepest throw, radians.
 export const LOFT = { most:1.1, least:1.4, steps:480 }; // least: the steepest throw downwards. steps: how finely each way is divided; the middle is level
@@ -118,7 +127,8 @@ export const loft = angle => { const a=Math.max(-LOFT.least,Math.min(LOFT.most,a
 export const lofted = i => { const n=((Math.round(i.forward*15)+15)*31+Math.round(i.side*15)+15)/LOFT.steps-1; return n*(n<0?LOFT.least:LOFT.most); };
 // What a player is taken to do before any of their buttons are known: stand still. The map must stay as it is, or the fight would jump to another one and back.
 export const unknown = idle => pack({ map:unpack(idle).map });
-const unpack = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MOST_MAPS-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT), foe:n&BTN.loose?-1:(n>>22&31)-1 });
+const unpack = n => { const i=opened(n); return (n&DIVES)===DIVES?{ ...i, dive:((n>>6&31)*31+(n>>11&31))/960*PLUNGE.most, forward:0, side:0, dash:false, roll:false, jump:false }:i; };
+const opened = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MOST_MAPS-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length, forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint), loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT), foe:n&BTN.loose?-1:(n>>22&31)-1 });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.
 export const thought = n => { const { attack, block, dash, roll, jump, sprint, forward, side, soft } = unpack(n); return { attack, block, dash, roll, jump, sprint, forward, side, soft }; };
 // What to assume about a player whose next input has not arrived: they keep doing the same.
@@ -128,6 +138,7 @@ export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].s
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
   leap:0, hard:false, aloft:false, off:false, onward:false, base:0, sink:0, due:0, skid:0, sunk:-1, sx:0, sz:0, // leap: how fast the jump began. hard: it ends in a deep landing. The rest is for land with ledges, see island.js
+  seeks:-1, span:0, spanV:0, aimed:false, // a jump attack, see PLUNGE. seeks: until when the place under the reticle can come in, or -1. span: steps left of the dive, spanV: its speed. aimed: it has its place
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, backed:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
   // rest: where it stopped and where it lies, from restAt on; quietAt: the last hit blocked or parried; toss: the press was a throw; passed: how the other got out of its way.
@@ -210,6 +221,7 @@ export class Sim {
     if (idle) { f.held=i.attack; f.block=false; f.queued=-9; f.opening=false; f.want=''; f.keys=i.dash|i.roll<<1|i.jump<<2; f.sprint=false; f.asked=!!i.sprint; return; }
     if (i.attack && !f.held) { f.queued=this.s.now; f.heldFor=0; f.toss=i.block&&this.throws(f); if (f.state!=='attack') f.lift=f.draw=f.drawFor=0; }
     if (this.lofts(f,i)) f.lift=lofted(i);
+    if (this.plunges(f,i)&&i.dive>=0) this.dives(f,i.yaw,i.dive);
     if (i.attack) f.heldFor+=STEP;
     f.held=i.attack; if (!f.held) f.opening=false; // letting go makes it a tap, even if the button is pressed again
     if (i.block && !f.block) {
@@ -224,6 +236,10 @@ export class Sim {
   }
   // Do the numbers for walking say how far up the throw goes? Only with the free camera, until the weapon leaves the hand. Dash, roll and jump still need their direction.
   lofts(f, i) { return f.state==='attack'&&f.move==='throw'&&f.armed&&!!i.loose&&!i.straight&&!(i.dash||i.roll||i.jump); }
+  // Is a jump attack still waiting for its place? Only with the free camera.
+  plunges(f, i) { return f.state==='attack'&&f.move==='jumpAttack'&&f.air>=0&&!f.aimed&&f.t<ARMS[f.w].M.jumpAttack.hit&&this.s.now<=f.seeks&&!!i.loose&&!i.straight; }
+  // The jump attack gets its direction and the metres to travel, and goes exactly there before the blow falls.
+  dives(f, dir, want) { const n=fallsFor(f), go=Math.max(0,Math.min(want,dives(f))); Object.assign(f,{ aimed:true, seeks:-1, face:dir, span:n, spanV:go/(n*STEP) }); }
   tall(foe) { return foe.giant?5.4:1.9; } // how high somebody is to a weapon that flies over them
   // Would attack throw the weapon now? Block has to be up for a while, and not have stopped anything just before, because then attack hits back.
   throws(f) { return f.armed && f.block && f.state==='free' && this.guarding(f) && this.s.now-f.blockAt>=THROW.held-1e-6 && this.s.now-f.quietAt>=THROW.quiet; }
@@ -301,7 +317,7 @@ export class Sim {
   // The direction to send for a camera that stands somewhere else than SIGHT.side, on an upright phone or with a hill behind the player, so that attacks still end up at the reticle.
   trued(f, foe, yaw, side) { const way=this.sight(f,foe,yaw,side); let to=yaw; if (Math.abs(side-SIGHT.side)>1e-3) for (let n=0;n<6;n++) to=way+Math.atan2(SIGHT.side,this.depth(f,foe,to)); return to; }
   // Where a fighter's attacks and guard point, for these buttons. straight: along yaw itself, there is no camera behind it. A throw has been aimed from the fighter already, by aim.js.
-  heads(f, foe, i) { return !i.loose?this.toward(f,foe):i.straight||this.lofts(f,i)?i.yaw:this.sight(f,foe,i.yaw); }
+  heads(f, foe, i) { return !i.loose?this.toward(f,foe):i.straight||i.dive>=0||this.lofts(f,i)?i.yaw:this.sight(f,foe,i.yaw); }
   // Is the enemy close enough to this direction, the one to the reticle, for an attack to turn to them? The ring turns gold by the same rule.
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc) || front>0&&Math.abs(Math.sin(a))*this.dist()<=RULES.aimLine; }
   // Where an attack goes: to the enemy if they are near the aim or were just parried, otherwise exactly to the reticle. Throws get no help.
@@ -321,7 +337,9 @@ export class Sim {
     const back=move==='critical'&&foe.state!=='stagger'; if (move==='critical') { f.face=this.toward(f,foe); f.vx=f.vz=0; if (back) this.seize(foe); }
     const extra=after?this.riposte(f,foe):move==='critical'?criticalStep(f.w,this.dist()+foe.slide,curve(ARMS[f.w].M.critical.root,ARMS[f.w].M.critical.hit)):0; if (move==='sprintAttack') f.vx=f.vz=0; // its own travel replaces the slide
     f.carry=0; if (move==='dashAttack'||move==='rollAttack') { const k=f.state, v=(curve(PATH[k],f.t)-curve(PATH[k],f.t-STEP))/STEP; this.brake(f,v,f.heading,SPECIAL.carry[k]*(Math.cos(f.heading-f.face)<-1e-6?SPECIAL.carry.away:1)); }
-    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t, ...(back&&{ back }) }); }
+    Object.assign(f,{ state:'attack', move, t:move==='jumpAttack'?Math.min(f.t,SPECIAL.dive.from):0, landed:false, stopped:false, queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', want:'', gap:99, slip:'', extra, extraWas:0, riposteTill:-9, homing:after||move==='critical' }); f.begun=f.t; f.still=0; f.span=0; f.seeks=-1; f.aimed=false;
+    if (move==='jumpAttack') { if (f.loose) f.seeks=this.s.now+PLUNGE.waits; else if (foe.state!=='dead') this.dives(f,this.toward(f,foe),this.dist()-tipOf(f)); }
+    this.emit('swing',this.s.f.indexOf(f),{ move, since:f.t, ...(back&&{ back }) }); }
   brake(f, v, a, time) { f.carry=f.carryFor=time; f.carryV=v; f.carryA=a; }
   spans(f) { return 1; } // how far a dash or roll goes, as a share of the fighters'. A mob's step aside is shorter
   leave(f, k, ang) { this.waive(f); f.heading=ang-f.way*Math.PI/4; f.face=ang; this.set(f,k,{ want:'', queued:-9, rootWas:0, block:false, guardUntil:-9, clip:'', slide:0 }); this.emit(k,this.s.f.indexOf(f),{ way:k==='jump'?-1:f.way }); }
@@ -376,8 +394,9 @@ export class Sim {
     let pull=RULES.accel; const [ux,uz]=idle||f.state!=='jump'?[0,0]:this.held(i,ang);
     if (this.leaping(f)) { wx=f.vx; wz=f.vz; if ((ux||uz)&&f.air>=0&&f.skid<=0) { const top=Math.max(f.leap,AIR.hop); wx+=ux*AIR.steer*STEP; wz+=uz*AIR.steer*STEP; const v=Math.hypot(wx,wz); if (v>top) { wx*=top/v; wz*=top/v; } } } // the speed at take-off, with a little steering
     else if (!f.hard&&f.vx*ux+f.vz*uz>.5*Math.hypot(f.vx,f.vz)) pull=AIR.keeps; // a run goes on through the landing
+    if (f.span>0) { if (f.state!=='attack'||f.move!=='jumpAttack'||f.air<0) f.span=0; else { f.vx=wx=Math.sin(f.face)*f.spanV; f.vz=wz=Math.cos(f.face)*f.spanV; } } // the dive to its place
     const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,pull*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
-    f.x+=f.vx*STEP; f.z+=f.vz*STEP;
+    f.x+=f.vx*STEP; f.z+=f.vz*STEP; if (f.span>0&&!--f.span) f.vx=f.vz=0;
     if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); this.push(f,f.carryA,f.carryV*(f.carry-u/2)/f.carryFor*u); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
     if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=r-f.rootWas; f.rootWas=r;
       // A charged spear stops at spear's length from someone ahead, so that its point lands and not its shaft.
@@ -386,7 +405,7 @@ export class Sim {
       if (f.extra) { const u=Math.max(0,Math.min(1,(f.t-.03)/(M[f.move].hit-(f.move==='critical'?.08:.06)))), e=f.extra*u*u*(3-2*u); this.push(f,f.face,e-f.extraWas); f.extraWas=e; } }
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.away(f,foe),q); }
   }
-  steers(f) { return f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
+  steers(f) { return f.move==='jumpAttack'&&f.aimed?-1:f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
   release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyP=f.lift; f.flyK=f.draw; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; f.stuck=0; this.emit('release',this.s.f.indexOf(f)); }
   // It falls to a spot this far along its path, always where its owner can get to it.
