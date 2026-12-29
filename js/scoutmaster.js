@@ -1,12 +1,12 @@
-// The Scoutmaster: an opponent for practice, half as tall again as a fighter, with nothing but his long arms. He fights by the bosses' rules (boss.js),
-// but in rounds like a duelist, on any map and without a second phase. His hug can't be blocked or parried: whoever is caught is lifted to his eyes and screamed at.
+// The Scoutmaster, a mini-boss: half as tall again as a fighter, with nothing but his long arms. He fights by the bosses' rules (boss.js),
+// but without a second phase. On Scout Island he has a boss's name and health bar, in Fight the Boss he stands alone against up to four, and in practice he fights in rounds like a duelist. His hug can't be blocked or parried: whoever is caught is lifted to his eyes and screamed at.
 import { RULES } from './sim.js';
-import { BOSS, built, enlist } from './boss.js';
-import { MobSim, Grabs } from './blocks.js';
+import { BOSS, BossSim, built, enlist } from './boss.js';
+import { MobSim, Brawls, Grabs } from './blocks.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, SCOUTMASTER_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './scoutmaster-moves.js';
 
 // Three times the Scout's posture and, at first, health; then half as much health again, all as Clarence asked. A parry costs him as much as the Scout: three of them break his posture.
-export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster',
+export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster', map:4, start:[-5,4], // on Ember Isle in Fight the Boss
   radius:.55, kneel:2.4, critical:1.9, struck:SCOUTMASTER_CLIPS.struck.total, ignite:SCOUTMASTER_CLIPS.ignite.total,
   turn:4.8, aim:5.5, walk:STRIDE.speed, accel:14, hot:0, haste:1, // hot 0: he never gets a second phase
   step:2.4, nag:.12,
@@ -16,8 +16,10 @@ export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster',
   front:.60 };
 
 const STRINGS=[ { id:'swipe', moves:['swipe'], near:0, far:3.0, w:1.5 }, { id:'swipes', moves:['swipe','swipe2'], near:0, far:3.0, w:2 }, { id:'combo', moves:['swipe','swipe2','slam'], near:0, far:3.0, w:4 }, { id:'hug', moves:['grab'], near:0, far:3.3, w:6, wait:'leapAt', guarded:2.5 } ];
-export const LONGARMS=enlist({ id:'scoutmaster', spec:SCOUTMASTER, M, clips:SCOUTMASTER_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'longarms', strings:STRINGS, spin:'', wakes:{ leapAt:SCOUTMASTER.firsts.leapAt }, own:{ from:1 },
+export const LONGARMS=enlist({ id:'scoutmaster', spec:SCOUTMASTER, M, clips:SCOUTMASTER_CLIPS, drills:{ skip:['hold'] }, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'longarms', strings:STRINGS, spin:'', wakes:{ leapAt:SCOUTMASTER.firsts.leapAt }, own:{ from:1 },
   grabs:{ by:'grab', hold:'hold', release:HOLD.release, ahead:(t,from) => carried(t,from)[0], lies:[RULES.heavy[0]+.25,RULES.heavy[1]+.2,'hitH'], slides:[.9,.2] }, unparryable:SCOUTMASTER_UNPARRYABLE, steady:['hold'],
   sounds:{ hold:[['scream',HOLD.scream[0]-.04]] } });
 
 export class ScoutmasterSim extends Grabs(MobSim) { get kit() { return LONGARMS; } }
+// The same in Fight the Boss: one fight decides it, alone or with friends.
+export class ScoutmasterBossSim extends Grabs(Brawls(BossSim)) { get kit() { return LONGARMS; } }

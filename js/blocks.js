@@ -14,12 +14,8 @@ const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 // spec.flinch: a hit makes him give way this long, unless he is in the middle of an attack that he doesn't break off, see shakes.
 // kit.bare: the states in which he can be struck from behind. kit.own: what else his state holds, see boss.js.
 // A string can have guarded: how much likelier it is against somebody who is blocking.
-export class MobSim extends BossSim {
-  get goal() { return RULES.wins; }
-  get fixed() { return false; } // the player chooses the map
-  constructor(opts={}) { super({ ...opts, players:1, pair:false }); }
-  begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
-  place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; f.x=at; }
+// Brawls: how such a mob fights, without the rounds: also for one who is a boss as well, alone or against several, see scoutmaster.js.
+export const Brawls=Base => class extends Base {
   blow(f, move) { const m=super.blow(f,move), { basic, dent }=this.spec; if (f.giant||!basic) return m; if (move==='jumpAttack') return leapt(m,basic); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:basic, posture:Math.min(m.posture,dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?(this.kit.bare||['free','attack']).includes(foe.state)&&!this.covered(foe):super.exposed(foe); }
@@ -35,6 +31,13 @@ export class MobSim extends BossSim {
     const [,f]=this.s.f, was=f.state, how=super.resolve(i,move);
     if (this.spec.flinch&&i===0&&how==='hit'&&(was==='free'&&f.state==='free'||was==='attack'&&f.state==='attack'&&this.shakes(f))) { f.vx=f.vz=0; f.moves=''; this.set(f,'recoil',{ lockFor:this.spec.flinch, lockUntil:this.s.now+this.spec.flinch }); }
     return how; }
+};
+export class MobSim extends Brawls(BossSim) {
+  get goal() { return RULES.wins; }
+  get fixed() { return false; } // the player chooses the map
+  constructor(opts={}) { super({ ...opts, players:1, pair:false }); }
+  begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
+  place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; f.x=at; }
 }
 
 // ---------- the grab ----------
@@ -47,7 +50,8 @@ export const Grabs=Base => class extends Base {
   strikes(f, foe, m, n) { const G=this.kit.grabs; return f.move===G.hold?foe.state==='held':f.move===G.by?this.within(f,foe,[this.spec.reach,this.spec.wide]):super.strikes(f,foe,m,n); }
   resolve(i, move) {
     const G=this.kit.grabs; if (i!==1||move!==G.by&&move!==G.hold) return super.resolve(i,move); const s=this.s, [p,f]=s.f;
-    if (move===G.by) { f.from=this.span(); this.set(p,'held',HELD); this.emit('grab',0,{ move }); this.begins(f,p,G.hold); if (G.then) f.moves=G.then; return 'grab'; }
+    if (f.move!==move) return ''; // he has just caught somebody else: he has only two hands
+    if (move===G.by) { f.from=this.span(); if (this.all) f.target=this.who; this.set(p,'held',HELD); this.emit('grab',0,{ move }); this.begins(f,p,G.hold); if (G.then) f.moves=G.then; return 'grab'; }
     const { damage }=this.blow(f,move); // in God mode he still catches and drops the player, and it takes nothing from them, see blow in boss.js
     if (!this.opts.endless) p.health=Math.max(0,p.health-damage); p.flash=0; p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
   // Whoever he holds goes where his hands go, and falls when he opens them. Someone he has killed falls just the same.

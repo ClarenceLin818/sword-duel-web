@@ -24,7 +24,7 @@ test('win, another try, a fight wound back online, and leaving',() => {
   go(w({ hot:true, over:'won' })); go(w({ hot:true, over:'won' })); go(w({ count:true })); assert.deepEqual(p.log,['start toast','rage','won','start toast again']);
   go(w({ hot:true })); go(w({ count:true })); assert.equal(p.log.at(-1),'start toast again'); go(null); go(null); assert.equal(p.log.at(-1),'stop'); });
 
-const SILENT=['The Shogun']; // he has no music yet
+const SILENT=['The Shogun','Scoutmaster']; // the Shogun has no music yet, and the Scoutmaster gets none
 test('every boss with music has a piece of his own, whose change takes as long as his rage',() => { const b=new (BOSSES.find(b => b.name===SILENT[0]).Sim)({}); b.begin([0,0],4); assert.equal(scene(b),null);
   const all=BOSSES.filter(b => !SILENT.includes(b.name)).map(b => { const sim=new b.Sim({}); sim.begin([0,0],4); const { piece }=scene(sim); assert.equal(PIECES[piece].rage,sim.spec.ignite,b.name); return piece; }); assert.equal(new Set(all).size,all.length); });
 

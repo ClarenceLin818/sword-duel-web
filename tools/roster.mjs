@@ -22,7 +22,7 @@ export function roster() {
     out.push(`| ${m.name} | ${n(f.most??f.health)} | ${n(f.brim??spec.posture)} | ${hits} | ${where(m.id,m)} |`); }
   out.push('','## Bosses','','Health and posture against 1 / 2 / 3 / 4 players.','','| Boss | Health | Posture | Second phase from | Attacks and damage | Where |','| --- | --- | --- | --- | --- | --- |');
   for (const b of BOSSES) { const per=[1,2,3,4].map(p => new b.Sim({ players:p }).s.f[1]);
-    out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${n(b.kit.spec.hot*100)}% health | ${moves(b.kit.M)} | ${where(b.kit.id,b)} |`); }
+    out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${b.kit.spec.hot?n(b.kit.spec.hot*100)+'% health':'none'} | ${moves(b.kit.M)} | ${where(b.kit.id,b)} |`); }
   return out.join('\n')+'\n';
 }
 if (process.argv[1]&&import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) { fs.mkdirSync(here('docs/'),{ recursive:true }); fs.writeFileSync(here('docs/ROSTER.md'),roster()); console.log('docs/ROSTER.md written'); }

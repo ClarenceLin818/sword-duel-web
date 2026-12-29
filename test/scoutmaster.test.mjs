@@ -4,7 +4,7 @@ import { MOBS, mobOf } from '../js/mobs.js';
 import { SCOUT } from '../js/scout.js';
 import { ScoutmasterSim, SCOUTMASTER, LONGARMS } from '../js/scoutmaster.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/scoutmaster-moves.js';
-import { Recorder, replay, write } from '../js/log.js';
+import { Recorder, replay, write } from '../js/log.js'; import { BOSSES } from '../js/bosses.js'; import { drills } from '../js/drills.js'; import { NUMBERS } from '../js/numbers.js'; import { Session } from '../js/session.js'; import { IslandSim } from '../js/island.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const face=(d, opts={}) => { const g=new ScoutmasterSim({ seed:5, ...opts }); g.begin([0,0],opts.map||0); while (g.s.phase==='count') g.tick(pack({ map:opts.map||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b.move)),NEUTRAL); return g; };
@@ -39,3 +39,22 @@ test('scoutmaster: a saved fight log plays back the same fight and names him', (
 test('the view keeps no value under the name of one of its methods', () => {
   const code=fs.readFileSync(new URL('../js/view.js',import.meta.url),'utf8'), methods=[...code.matchAll(/^  (?:get )?(\w+)\([^\n]*\) \{/gm)].map(m => m[1]);
   assert.ok(methods.includes('grip')); assert.deepEqual(methods.filter(m => new RegExp(`this\\.${m}=(?!=)`).test(code)),[]); });
+
+// ---------- the mini-boss ----------
+const HIM=BOSSES.find(b => b.kit.id==='scoutmaster'), duel=(d, players=1) => { const g=new HIM.Sim({ seed:5, players }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; b.target=0; a.x=0; a.z=d; g.events.length=0; return g; };
+test('scoutmaster, mini-boss: in Fight the Boss he has the numbers and moves of the mob, one phase, and one fight decides it', () => {
+  assert.equal(HIM.kit,LONGARMS); const g=duel(3), b=g.s.f[1]; assert.equal(g.goal,1); assert.deepEqual([b.most,b.brim],[104,120]); assert.deepEqual([1,2,3,4].map(players => new HIM.Sim({ players }).s.f[1].most),NUMBERS.scoutmaster.size.map(s => s[0]));
+  b.health=1; b.wait=0; for (let i=0;i<60*20;i++) { g.s.f[0].health=100; g.tick(NEUTRAL,NEUTRAL); assert.ok(!b.hot&&b.state!=='ignite'); } assert.ok(!drills(HIM.kit).some(o => o.id==='hold'||o.hot||o.cold)); });
+test('scoutmaster, mini-boss: with friends his hug takes one of them only, and he stays with that one until he lets go', () => {
+  const g=duel(1.8,2), [a,b,c]=g.s.f; c.x=.3; c.z=1.8; g.begins(b,a,'grab'); let held=0; for (let i=0;i<60*4&&b.state==='attack';i++) { g.tick([NEUTRAL,NEUTRAL]); const n=[a,c].filter(p => p.state==='held').length; assert.ok(n<2); if (n) { held++; assert.equal(g.s.f[b.target].state,'held'); } }
+  assert.ok(held>100); assert.equal(g.events.filter(e => e.kind==='grab').length,1); assert.deepEqual([a.health,c.health].sort((x,y) => x-y),[50,100]);
+  const h=duel(1.8,2), [p,q]=h.s.f; h.s.f[2].x=9; h.begins(q,p,'grab'); while (p.state!=='held') h.tick([NEUTRAL,NEUTRAL]); h.breaks(1); h.tick([NEUTRAL,NEUTRAL]); assert.notEqual(p.state,'held'); assert.equal(q.state,'stagger'); });
+test('scoutmaster, mini-boss: he can be struck from behind, alone and by a friend he isn’t looking at', () => { for (const players of [1,2]) { const g=duel(3,players), b=g.s.f[1], me=players>1?2:0, p=g.s.f[me]; p.x=0; p.z=-1.9; p.face=0; const hit=pack({ attack:true, loose:true, yaw:0 }), still=pack({ loose:true, yaw:0 });
+  for (let i=0;i<200;i++) { const o=i<3?hit:still; g.tick(players>1?[NEUTRAL,o]:[o]); } const blow=g.events.find(e => e.kind==='hit'&&e.by===1); assert.equal(blow?.move,'critical',players+''); assert.ok(blow.back); assert.ok(b.health<b.most); assert.ok(!b.backed); } });
+test('scoutmaster, mini-boss: four players over slow, uneven connections see the same fight, also while he holds one', () => {
+  let now=0, q=9, held=0; const rnd=() => (q=(q*16807)%2147483647)/2147483647, wire=[], W=[0,2,1,0], P=W.map(() => ({})), all=W.map((_,me) => { const g=new HIM.Sim({ seed:3, players:4 }); g.begin(W); return new Session(g,me,2,pack({ weapon:W[me] }),(m,to) => wire.push([now+90+rnd()*70,me?0:to,me,JSON.stringify(m)]),() => now,4,7); });
+  for (let i=0;i<1800;i++) { now+=1000/60; for (let k=wire.length-1;k>=0;k--) if (wire[k][0]<=now) { const [,to,from,m]=wire.splice(k,1)[0]; all[to].receive(JSON.parse(m),from); } all.forEach((s,p) => { if (i%20===0) P[p]={ forward:rnd()*2-.6, side:rnd()*2-1, attack:rnd()<.15, block:rnd()<.4 }; s.update(1/60,() => pack({ weapon:W[p], ...P[p] })); }); if (all[0].sim.team.some(p => p.state==='held')) held++; }
+  assert.ok(held>10,'held '+held); all.forEach(s => s.replay()); const t=Math.min(...all.map(s => s.known))-1; assert.ok(t>1600); for (const s of all) { assert.deepEqual(s.snaps.get(t),all[0].snaps.get(t)); assert.equal(s.stats.repairs,0); } });
+test('scoutmaster, mini-boss: on Scout Island his name and bar show while he is after somebody near, with the same health for friends, and he is not the boss of the level', () => {
+  for (const players of [1,3]) { const g=new IslandSim({ seed:4, players }); g.begin(Array(players).fill(0)); const i=g.mobs.find(n => g.name(n)==='Scoutmaster'), m=g.s.f[i]; assert.equal(m.most,104); assert.ok(g.chief(i)&&!g.last(i)); assert.ok(g.mobs.every(n => n===i||g.chief(n)===g.last(n))); assert.equal(g.lord,0);
+    Object.assign(g.p,{ x:m.x-3, z:m.z, lx:m.x-3, lz:m.z }); assert.equal(g.lord,0,'not before he has noticed them'); g.wake(i-1,0); assert.equal(g.lord,i); g.p.x-=100; assert.equal(g.lord,0); g.p.x+=100; m.state='dead'; assert.equal(g.lord,0); } });

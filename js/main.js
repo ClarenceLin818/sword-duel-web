@@ -184,10 +184,10 @@ async function start() {
     if (e.kind==='land'&&e.hard) { sound.play('slam',{ pitch:1.2, loud:.7 }); view.puff(e.by,f.w); view.bump(own?.9:0,own?1.1:0); }
     if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.thud(e.by,f.w); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
   const GUNFIRE=['raise','blast','click','found','boon']; // what the Gods' gift brings to a boss fight from the levels
-  // Counts the deaths to each boss. In a level that waits until the player is back where they begin, which is also when they are asked.
+  // Counts the deaths to each boss, but not those to a mini-boss on the way. In a level that waits until the player is back where they begin, which is also when they are asked.
   const reckon=e => {
     if (G.boss) { const { name }=BOSSES[G.who]; if (e.kind==='over') e.by===0?G.beat(name):G.fell(name); if (e.kind==='round') G.regift(); return; }
-    if (!G.island) return; const { boss }=G.land; if (e.kind==='hit'&&G.sim.chief(e.by)&&!G.sim.stands(e.by)) G.beat(boss);
+    if (!G.island) return; const { boss }=G.land; if (e.kind==='hit'&&G.sim.last(e.by)&&!G.sim.stands(e.by)) G.beat(boss);
     if (e.kind==='round'&&e.by===G.me&&G.killer) { const by=G.killer; G.killer=''; G.fell(by); } };
   const happened=e => {
     reckon(e);     if (!G.crew||e.by===G.me||e.vs===G.me) ui.insp.add(e); const s=G.sim.s, isle=G.island;
@@ -278,7 +278,7 @@ async function start() {
     else if (G.mode==='ai'&&!ui.open) { acc=Math.min(acc+dt*G.rate(),.1); if (G.steps) { G.steps=0; acc=TICK; G.moved=TICK; } while (acc>=TICK) { acc-=TICK; prev=copyState(G.sim.s); if (G.tutor) { if (lesson()) break; continue; } if (G.island) { const a=read(); G.sim.tick(G.sim.seats.map(i => i===G.me?a:null)); continue; } if (G.boss) { const a=read(); if (G.pair) G.sim.tick(G.names.map((_,p) => seat(p)===G.me?a:null)); else G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } const a=read(), b=pack({ weapon:botId() }), said=[]; if (!bot) { G.sim.tick(a,NEUTRAL); G.log.tick(a,NEUTRAL,[]); continue; } G.sim.tick(a,b,() => { const n=pack(bot.step(G.sim,G.sim.s.f[1])); said.push(n); return thought(n); }); G.log.tick(a,b,said); if (G.sim.s.phase==='count'&&G.sim.s.t<TICK) bot.reset(); }
       for (const e of G.sim.events.splice(0)) happened(e); if (!G.boss&&!G.tutor&&bot) bot.logAt=0; }
     else if (G.mode==='ai'&&G.island&&(G.orders.length||G.gap)) { prev=copyState(G.sim.s); const a=read(); G.sim.tick(G.sim.seats.map(i => i===G.me?a:null)); for (const e of G.sim.events.splice(0)) happened(e); } // a level bought while the game is paused
-    if (G.island&&G.mode!=='title') { const y=G.sim.s.f[G.me]; if (y.state==='dead') G.killer=G.sim.chief(y.hitBy)&&G.sim.stands(y.hitBy)?G.land.boss:''; }
+    if (G.island&&G.mode!=='title') { const y=G.sim.s.f[G.me]; if (y.state==='dead') G.killer=G.sim.last(y.hitBy)&&G.sim.stands(y.hitBy)?G.land.boss:''; }
     const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.island?G.sim.giant:1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); } burning=!!fire; sound.burning(burning&&s.phase==='fight',ui.open);
     const tune=G.mode==='title'||!(G.boss||G.island)?null:scene(G.sim,G.island); sound.music(G.left?null:tune,ui.open); sound.crowd(G.mode==='title'?'':G.island?G.sim.atTop&&G.land.top||G.land.sound:MAP_IDS[s.map],view.mood.level,ui.open,PIECES[tune?.piece]?.crowd);
     const here=G.mode!=='title'&&G.island&&!G.left&&s.f[G.me]; sound.place(here?G.land.id:'',here?{ x:here.x, z:here.z, yaw:input.yaw }:null,{ noticed:!!here&&G.sim.chased, boss:!!here&&(!!tune||G.sim.atTop), quiet:ui.open });
