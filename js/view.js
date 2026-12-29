@@ -13,7 +13,7 @@ import { buildCanyon } from './canyon-world.js';
 import { buildKingdom } from './kingdom-world.js';
 import { buildSamurai } from './samurai-world.js';
 import { pushPose } from './push.js';
-import { THRONE, ROAR, place, playerPose, playerFace, playerStands, kneelPose, roarPose, roarFace, roarAt, stepsDown, downPose, downAt, lootPose, haulPose, draggedPose, lootShot, haulShot, front, shotAt, finaleAt } from './throne.js';
+import { THRONE, ROAR, DROPS, place, playerPose, playerFace, playerStands, kneelPose, roarPose, roarFace, roarAt, stepsDown, downPose, downAt, lootPose, haulPose, draggedPose, lootShot, haulShot, front, shotAt, finaleAt } from './throne.js';
 import { King } from './king-view.js';
 import { FLASK, raised, sipping } from './flask.js';
 import { Lens, LENS } from './lens.js';
@@ -233,7 +233,7 @@ export class View {
       else if (f.state==='descend') q=downPose(t,ARMS[f.w].type,u => W.walkPose(u,0,1.3,1),mix); // the first player comes to it
       else if (f.state==='loot') q=lootPose(t,u => W.walkPose(u,0,1.3,1),mix); // and after it
       else if (f.state==='haul') q=haulPose(t,u => W.walkPose(u,0,1.3,1),mix,sim.felled.length);
-      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i),sim.felled.indexOf(i));
+      else if (f.state==='dragged') q=draggedPose(f.t<0?-1:t,sim.upturned(i),sim.felled.indexOf(i),DROPS[sim.felled.length-1]?.[sim.felled.indexOf(i)]);
       else if (f.state==='kneel') q=kneelPose(t);
       else if (f.state==='shot') { q=clip('jump',.3); q.go=[0,0,0]; } // on the way out of the cannon
       else if (f.state==='dead'&&!f.prone&&(id=this.fatal(sim,i,pre))) { q=clip(id,Math.min(EXTRA[pre+id].total,t)); }
