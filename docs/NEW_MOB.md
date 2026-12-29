@@ -10,6 +10,8 @@ Don't read other mobs' files to learn the pattern: it is all here. Open only the
 | Scout-like with one extra move | As above plus a charged attack or a grab that ends in a throw | `hatamoto.js` | The spec with `charge` and/or `grab`, `class X extends Tosses(ScoutSim)` for the grab, and a bot wrapper like `hatamotoBot` |
 | Big or unusual | Larger than a player, ranged, mounted, grabs, teleports | the example in the table of parts below | A spec that starts with `built('<id>')`, moves with `hits`, and a kit made with `enlist` from `boss.js`; it thinks for itself |
 
+A grab stays red for as long as it can still catch somebody (Clarence, 29 Dec 2026): automatic with the parts `Grabs` and `Tosses`, otherwise give the move `catches:true`.
+
 A Scout-like mob gets block, parry, posture, the red flash rule, backstab, critical strike, target choice in levels, sight and hearing for free.
 
 ### Parts for a big or unusual mob (`js/blocks.js`)
