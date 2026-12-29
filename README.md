@@ -57,7 +57,7 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/gift.js` | The Gods' offer: after five deaths to the same boss a player is asked whether they want help. Yes lays the shotgun in front of them. All its numbers and words |
 | `js/boss-gun.js` | The shotgun in a boss fight, put round every boss's rules in `js/bosses.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |
-| `js/level-sound.js` | What a level sounds like at each place, and its short phrases of music (files in `sounds/road/`) |
+| `js/level-sound.js` | What a level sounds like at each place, and its short phrases of music (files in `sounds/level/`) |
 | `js/music.js` | The boss fights' music: which piece, when it changes, how it ends (files in `sounds/music/`) |
 | `data/` | Fighters, weapons, weapon stats and arena layouts, exported from the game's design files |
 
