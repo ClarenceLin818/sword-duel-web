@@ -109,3 +109,6 @@ test('kingdom: a thrown weapon flies by where its owner is, also when the neares
   for (const yaw of [Math.PI/2,-Math.PI/2]) { const g=game(); beat(g,...all.filter(i => i<=HORSE&&!MOBS[i-1].up)); put(g,153,0); assert.ok(toss(g,yaw)>8,'after the Mounted Knight'); assert.ok(g.s.f[g.p.mark].up>0,'the nearest one left is in the tower'); }
   const g=game(); beat(g,...all.filter(i => i!==HORSE)); put(g,CX-8,CZ,0,LAST); assert.ok(toss(g,Math.PI/2)>8,'on the roof');
   const h=game(); beat(h,...all.slice(1)); put(h,30,-14); h.p.out=true; assert.ok(h.open(30,-14,h.p)<=0); assert.ok(toss(h,Math.PI/2)>3,'beside the way'); });
+test('kingdom: the page can ask who the boss is, which nothing on this level may hide', () => {
+  const g=game(); assert.ok(g.last(BRIGHT)&&g.chief(BRIGHT)&&!g.last(0)&&!g.last(1)&&!g.chief(1)); assert.equal(g.lord,0); g.s.f[1].mood='after'; g.s.f[1].hunts=0; assert.equal(g.lord,0); assert.equal(g.closing,-1);
+  for (const { Sim } of LANDS) for (let P=Sim?.prototype;P&&P!==Object.prototype;P=Object.getPrototypeOf(P)) for (const k of ['last','chief']) { const d=Object.getOwnPropertyDescriptor(P,k); assert.ok(!d||typeof d.value==='function',`${P.constructor.name}.${k}`); } });
