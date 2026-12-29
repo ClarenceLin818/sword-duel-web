@@ -64,7 +64,7 @@ export const NUMBERS={
   shogun:{ souls:2500, size:[[480,220],[960,320],[1600,430],[2250,540]], parried:42, // the most of all bosses
     blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,20], level:[13,14], lunge:[13,13], dashcut:[16,16], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
       press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10] },
-    pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[6,6*.8], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
+    pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[18,14], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
   witch:{ souls:1000, size:[[250,120],[720,220],[1280,320],[1800,420]], parried:42, thrown:10, // thrown: the posture she loses when it is only a knife that is parried
     blows:{ knives:[8,12], knives2:[8,12], potion:[6,10], cut:[9,14], bite:[0,0], flit:[0,0], feed:[10,0], claw1:[12,14], claw2:[12,14], claw3:[16,18], skitter:[0,0], sprint:[0,0], pounce:[0,0], maul:[7,0] }, // feed, maul: every bite and every slash
     pause:[[.95,1.55],[.45,.90]], first:1.0, waits:{ leapAt:[6.5,5.0], spinAt:[4.6,3.6], flitAt:[4.5,3.0] }, firsts:{ leapAt:5, spinAt:1.5, flitAt:1.5 } },
