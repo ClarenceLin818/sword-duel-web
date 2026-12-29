@@ -21,13 +21,13 @@ const STRINGS=[
   { id:'press', moves:['press','sidecut'], near:0, far:4.8, w:0, hot:3 }, { id:'needle', moves:['press','sidecut','needle'], near:0, far:4.8, w:0, hot:3 }, { id:'flow', moves:['flow','scissor'], near:0, far:4.8, w:0, hot:4 }, { id:'pins', moves:['press','sidecut','flow','scissor'], near:0, far:4.2, w:0, hot:2 },
   { id:'wings', moves:['twinrush','sidecut'], near:4.2, far:11, w:0, hot:4 }, { id:'lance', moves:['lance'], near:0, far:14, w:0, hot:3, wait:'lanceAt' }, { id:'tides', moves:['tides'], near:0, far:13, w:0, hot:3, wait:'tidesAt' },
   { id:'gale', moves:['gale'], near:1.5, far:9.5, w:3, hot:3, wait:'spinAt' }, { id:'iai', moves:['iai1'], near:0, far:6.2, w:3.5, hot:2.5, wait:'leapAt' }, { id:'seize', moves:['seize'], near:0, far:9.5, w:6, hot:10, wait:'grabAt' } ];
-const VARIANTS={ still:['still','still2','still3'], iai1:['iai1','iai2','iai3'], scissor:['scissor','scissor2'] };
+const VARIANTS={ still:['still','still2','still3'], scissor:['scissor','scissor2'] };
 const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him during these
-const drawn=i => [['sheathe',.30],['charged',M[i].glows[0]],['draw',M[i].hits[0].at-.05]];
+const DRAWN=[['sheathe',.30],['charged',M.iai1.glows[0]],['draw',M.iai1.hits[0].at-.05]];
 
-export const DAISHO=enlist({ id:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize',...STORM], streaks:STORM,
+export const DAISHO=enlist({ id:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
   own:{ from:1, waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite), states:['held'],
-  sounds:{ ...Object.fromEntries(['iai1','iai2','iai3'].map(i => [i,drawn(i)])), seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['slam',THROW.stomp-.02],['bones',THROW.stomp]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
+  sounds:{ iai1:DRAWN, seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['slam',THROW.stomp-.02],['bones',THROW.stomp]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
 
 // How red the sky is, from 0 to 1: from the moment the sword goes in until he is beaten.
 export const bloody=(f, t=f.t) => { const up=x => { x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); }; return !f.hot?0:f.state==='ignite'?up((t-OATH.stab)/1.4):f.state==='dead'?1-up((t-.4)/2.6):1; };
