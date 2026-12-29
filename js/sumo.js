@@ -6,7 +6,7 @@ import { BOSS, built, enlist } from './boss.js';
 import { MobSim, Grabs, Charges, RUNNING, charging } from './blocks.js';
 import { SUMO_MOVES as M, SUMO_CLIPS, SUMO_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried, squashed } from './sumo-moves.js';
 
-// All ours: four times the Scout's health, so twelve basic hits beat him, and three times his posture, so three parries break it.
+// A Tank (TYPES in numbers.js).
 export const SUMO={ ...built('sumo'), name:'Sumo',
   radius:.66, kneel:2.4, critical:1.9, struck:SUMO_CLIPS.struck.total, ignite:SUMO_CLIPS.ignite.total,
   turn:3.6, aim:4.4, walk:STRIDE.speed, accel:12, hot:0, haste:1, // hot 0: he never gets a second phase

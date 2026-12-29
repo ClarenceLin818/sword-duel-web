@@ -4,7 +4,7 @@
 // The player, or the host, is fighter 0, mob k of MOBS (island-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
-import { Sim, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, fighter, soar, SPECIAL } from './sim.js';
+import { Sim, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BOSS, wakes } from './boss.js';
 import { CAST } from './cast.js';
@@ -13,6 +13,8 @@ import { over, rimmed } from './edges.js';
 import { LANDING, slid } from './landing.js';
 import { OBJECTS } from './island-objects.js';
 import { worldPolys } from './geom.js';
+import { ranked, TYPES } from './numbers.js';
+import { PORTAL, TELEPORT, packed } from './run.js';
 import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
 import { GIFT, PLAIN, lays, picks } from './gift.js';
 
@@ -80,7 +82,7 @@ const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','co
 const STILL={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, loose:false, yaw:0 };
 // The shot as an attack, so that a hit follows the same rules as a blow.
 export const SHOTGUN={ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far, near:0, travel:ISLAND.gun.far, parry:'parryL', heavy:true, root:[[0,0]] };
-const GRIPS=['hold','cast','feed','maul']; // what somebody does with a player who is in their hands
+const BASICS=ATTACKS.slice(0,3), GRIPS=['hold','cast','feed','maul']; // what somebody does with a player who is in their hands
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const copy=x => Array.isArray(x)?x.map(copy):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v]) => [k,copy(v)])):x;
 // Everything a mob's head keeps from one step to the next, always in the same order. The rest of it is set anew every time.
@@ -96,15 +98,18 @@ const TREASURES={ spin:{ has:'spin', says:'Learn the spin attack' }, gun:{ has:'
 // land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: mobs who aren't in cast.js, or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first.
 // What stands in the level comes with the land: its chests (CHEST and, if there is a second one, CHEST2), the lever and gates of a shortcut (LEVER, GATES), and the mobs (MOBS), see island-places.js.
-export const trail=({ land, objects, kinds, map, far:FAR, boss, keeps={} }) => {
+// tier: how strong everybody in it is and what they are worth, see numbers.js.
+export const trail=({ land, objects, kinds, map, tier=0, far:FAR, boss, keeps={} }) => {
 const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, DEEP }=land, TOP=MOBS.length-1; // TOP: the boss
 // Which fighter player k is, and which player fighter i is, or -1 for a mob.
 const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
-const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, SIZE=PAIR.size, kindOf=k => KINDS[MOBS[k].kind];
+const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, SIZE=PAIR.size, kindOf=k => KINDS[MOBS[k].kind], RANKS=MOBS.map(m => ranked(m.kind,tier));
 // The chests, the small one second. id: what the prompt calls it. holds: what is in it, has: the player's field for having that. take: the player's field for seconds since they picked it up, or -1. lid: the state's field for seconds since it was opened, or -1.
-const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small']].filter(b => b[1]).map(([id,box,take,lid]) => { const holds=box.holds||'spin', T=TREASURES[holds]; return { id, box, take, lid, holds, has:T.has, says:T.says }; });
-const FIRST={ gun:false, spin:false, take:-1, falls:0, ...PLAIN, ...Object.fromEntries(BOXES.flatMap(b => [[b.has,false],[b.take,-1]])), ...keeps };
+const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small']].filter(b => b[1]).map(([id,box,take,lid],n) => { const holds=box.holds||'spin', T=TREASURES[holds]; return { id, n, box, take, lid, holds, has:T.has, says:T.says }; });
+// In a Run a player can come with what a chest holds. had, paid: a bit for each such chest, and for those that have been emptied. It holds Souls for them instead, as many as a Tank here is worth.
+const twice=(p, b) => !!(p.had>>b.n&1), owns=(p, b) => twice(p,b)?!!(p.paid>>b.n&1):p[b.has], PURSE=TYPES.tank.souls[tier];
+const FIRST={ had:0, paid:0, gun:false, spin:false, take:-1, falls:0, ...PLAIN, ...Object.fromEntries(BOXES.flatMap(b => [[b.has,false],[b.take,-1]])), ...keeps };
 // A level can have floors above each other: then its land says how high the ground is for a fighter (stand) and which storey a place is on for someone who comes from another (storey), and fighters have a number up. See kingdom-map.js.
 const stand=land.stand||((f,x=f.x,z=f.z) => ground(x,z)), storey=land.storey||(() => 0);
 // The gates of the shortcut as something nobody can look through, while they are shut.
@@ -133,13 +138,14 @@ class Trail extends Sim {
   fills(p) { return ISLAND.pot.count+(p?.more?1:0); } // how many healing pots a player has when they are all full
   // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4. opts.eye: the fighter whose screen this is.
   // opts.god: God mode, as in a boss fight (boss.js), for a player on their own. Nobody can hurt, stop or push them, and whatever they hit is beaten at once, asked for by Clarence, even if it blocks. They can still be grabbed, but it costs them nothing, and the way over to the boss is never closed. It can change at any time. helped: it was on at some moment since the beach.
+  // opts.run: this map is part of a Run (run.js), and next is the name of the map after it, or ''. packs: what each player brings along, by the player's number.
   constructor(opts={}) { super({ seed:1, level:'normal', players:1, eye:0, ...opts, practice:true, island:true }); }
   // The judges and the mobs' heads (B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the host's.
   get s() { return this.state; }
   set s(v) { this.state=v; if (v&&this.J&&v.f.length>TOP+1) this.link(); }
   get god() { return !!this.opts.god&&!this.many; }
   begin(weapons) {
-    this.helped=false; const all=this.seats; this.J=null; this.me=0; super.begin([weapons[0]||0],map); const s=this.s; s.phase='fight'; s.again=this.none(); Object.assign(s,{ falls:0, ...Object.fromEntries(BOXES.map(b => [b.lid,-1])), minds:{}, heard:{} }); if (land.LEVER) s.lever=-1; // falls: how often anybody fell. chest, small: seconds since that chest was opened, or -1. lever: seconds since somebody pulled it, or -1. minds: what the mobs who are after someone have in mind. heard: what they haven't answered yet
+    this.helped=false; const all=this.seats; this.J=null; this.me=0; super.begin([weapons[0]||0],map); const s=this.s; s.phase='fight'; s.again=this.none(); Object.assign(s,{ falls:0, portal:-1, through:0, ...Object.fromEntries(BOXES.map(b => [b.lid,-1])), minds:{}, heard:{} }); if (land.LEVER) s.lever=-1; // falls: how often anybody fell. chest, small: seconds since that chest was opened, or -1. lever: seconds since somebody pulled it, or -1. minds: what the mobs who are after someone have in mind. heard: what they haven't answered yet
     for (const id of WEAPON_IDS) ARMS[id].M.shotgun=SHOTGUN;
     this.J=[]; this.B=[]; this.bound=-1; this.close=[]; this.arrive(0,weapons[0]||0); MOBS.forEach((_,k) => this.settle(k)); all.forEach((i,k) => { if (i) this.arrive(i,weapons[k]||0); }); if (this.many) this.resize(); this.be(this.opts.eye); }
   link() {
@@ -171,9 +177,12 @@ class Trail extends Sim {
   // used: the button for chests is down and has already done something, so it has to be let go first.
   // low: they crouch. stoops, darts: the buttons for crouching and sprinting are down. duck: how long a press to crouch is still remembered.
   arrive(i, w) {
-    const s=this.s, k=playerAt(i), old=s.f[i]||{}, [x,z]=at(...SPAWN.at), p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map), kept={ ...FIRST }; for (const n in FIRST) if (old[n]!==undefined) kept[n]=old[n];
+    const s=this.s, k=playerAt(i), old=s.f[i]?.souls===undefined?this.brings(k):s.f[i], [x,z]=at(...SPAWN.at), p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map), kept={ ...FIRST }; for (const n in FIRST) if (old[n]!==undefined) kept[n]=old[n];
     Object.assign(p,{ x, z:z+ISLAND.rows[k], face:Math.PI/2, pause:0, foe:old.foe||1, mark:old.mark||1, prey:-1, hitBy:-1, struck:0, gone:false, dealt:0, top:false, fresh:false, shot:-1, bx:0, bz:0,
       pots:this.fills(kept), sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, spinItch:-9, spins:false, spun:true, spinReady:s.now, turned:0, point:0, low:false, stoops:false, darts:false, used:false, duck:0, ...kept }); outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
+  // What player k has when the map begins.
+  brings(k) { const q=this.opts.packs?.[k]; return q?{ ...q, had:BOXES.reduce((a,b) => q[b.has]?a|1<<b.n:a,0) }:{}; }
+  get packs() { return this.seats.map(i => packed(this.s.f[i])); } // what they take along to the next one
   // Mob k fresh in his place, with a judge of his own.
   // hunts: which player he is after. hitBy and prey: who hit him last, and whom he parried last. struck: whom this swing has hit, a bit for each player. luck: what his chances are drawn from.
   // ear: seconds since he heard footsteps, or -1. hx, hz: where from. gaze: how long he has been looking there.
@@ -183,15 +192,17 @@ class Trail extends Sim {
   // eyed: the ally whom he has seen be after a player, before he has grasped it, or 0. dawns: when he will.
   // eyesOn: the player on whom he keeps his eyes while he backs away, or -1.
   // heat0 to heat3: how much of his health each player has taken off him lately, see ISLAND.threat. rap0 to rap3: when each last struck him. veers: the player he turns to as soon as his swing is over, or -1. bides: until when he stays with the one he is after. sworn: until when blows can't turn him again. onset: since when he has been after this one. peeks: when he weighs them next.
+  // His full health and posture on a map of this tier, as a boss who has size by how many players are in the game, or as a mob.
+  might(k, size) { const [health,posture]=size[Math.max(0,this.seats.filter(i => !this.s.f[i]?.gone).length-1)]; return [Math.round(health*RANKS[k].health),posture]; }
   settle(k) {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
-    J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at), to=at(...(M.face||M.patrol[1]));
+    J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at); m.health=m.most=Math.round(m.most*RANKS[k].health); const to=at(...(M.face||M.patrol[1]));
     Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0, ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x, wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, cut:false, bar:-1, eyed:0, dawns:0, eyesOn:-1, heat0:0, heat1:0, heat2:0, heat3:0, rap0:-9, rap1:-9, rap2:-9, rap3:-9, veers:-1, bides:0, peeks:0, sworn:0, onset:0 }); m.eyes=m.face; if (m.giant) Object.assign(m,{ took0:-1, took1:-1, took2:-1, took3:-1 }); J.s.phase='fight'; J.s.f=[this.p,m]; J.events.length=0; s.f[k+1]=m;
     if (fresh&&K.bot) this.B[k]=new Bot(K.bot({ mode:'full', attackChoice:'any', hold:false, ...(PRESETS[this.opts.level]||PRESETS.normal) }),() => this.chance(k)); if (k===TOP&&this.many) this.resize(); }
   chance(k) { const m=this.s.f[k+1], n=m.luck=m.luck+0x6D2B79F5|0; let t=Math.imul(n^n>>>15,1|n); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
   // Big Toast has as much health and posture as in the boss fight against as many as are in the game, and keeps the share he has left.
-  resize() { const m=this.s.f[TOP+1], [most,brim]=SIZE[Math.max(0,this.seats.filter(i => !this.s.f[i]?.gone).length-1)]; if (m.most===most&&m.brim===brim) return; if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
+  resize() { const m=this.s.f[TOP+1], [most,brim]=this.might(TOP,SIZE); if (m.most===most&&m.brim===brim) return; if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
   // Makes a mob's own Sim ask here about everything that is different on the island.
   bind(J, k) {
     const isle=this, own=Object.getPrototypeOf(J), me=f => f===isle.p, up=(n,...a) => own[n].apply(J,a), took=() => 'took'+playerAt(isle.me);
@@ -206,7 +217,7 @@ class Trail extends Sim {
       executes:f => up('executes',f)&&(!!f.mob||!!f.giant||f.mark===k+1),
       // The one somebody parried last gets his block back, not the one he is locked on to.
       prey:f => isle.s.f[f.prey],
-      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:m; const b=harder(f,m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
+      full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => { const m=up('blow',f,move), god=isle.god, R=RANKS[k]; if (!me(f)) return god?{ ...m, damage:0, posture:0 }:R.damage>1?{ ...m, damage:Math.round(m.damage*R.damage) }:m; const b=harder(f,R.dent&&BASICS.includes(move)?{ ...m, posture:Math.min(m.posture,R.dent) }:m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
       steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
       guarding:f => !isle.blasting&&!isle.felling&&up('guarding',f), // nobody blocks a shotgun, or any blow in God mode
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),
@@ -236,10 +247,10 @@ class Trail extends Sim {
       J.decide=(f, foe) => { const now=isle.s.now; if (isle.level(f,foe)) return up('decide',f,foe); f.leapAt=Math.min(f.leapAt,now+ISLAND.throws); if (now>=f.leapAt-1e-6&&Math.cos(J.toward(f,foe)-f.face)>.88) J.string(f,foe,L.find((id,n) => n===L.length-1||now>=f[waits(id)])); }; }
     Object.defineProperty(J,'team',{ get:() => J.asleep?[]:isle.crew.map(i => isle.s.f[i]).filter(p => p.top===(k===TOP)) }); }
   // Mob k has fallen. Everyone gets the same Souls for him, wherever they are.
-  beaten(k) { const amount=LEVELS.earns[MOBS[k].kind]; for (const i of this.crew) this.as(i,() => { this.p.souls+=amount; this.say('souls',{ amount }); }); }
+  beaten(k) { const amount=RANKS[k].souls; for (const i of this.crew) this.as(i,() => { this.p.souls+=amount; this.say('souls',{ amount }); }); }
   // ---------- Souls and levels, see levels.js ----------
   // Levels can only be bought while nobody is after the player. That goes through the buttons like everything else: from 2 on, the number for the map is the stat to buy a point in.
-  get costs() { return LEVELS.costs.isle; }
+  get costs() { return LEVELS.costs; }
   get calm() { return this.s.phase==='fight'&&this.p.shot<0&&this.p.state!=='dead'&&!this.chased; }
   shop(i) { const p=this.p, no=i.map>1?i.map:0, fresh=no&&no!==p.buys, stat=STATS[no-2]; p.buys=no; if (fresh&&stat&&this.calm&&buy(p,stat,this.costs)) { if (p.sip>=0&&!p.healed) { p.sip=-1; p.thirst=-9; this.say('spare'); } this.say('level',{ stat:stat.id }); } } // the level has filled the health, so a pot on its way to the mouth stays full
 
@@ -341,7 +352,8 @@ class Trail extends Sim {
   targets() { const p=this.p; return this.mobs.filter(i => this.stands(i)&&this.shares(p,this.s.f[i])&&(i===TOP+1?p.top:far(p,this.s.f[i])<ISLAND.lock)); }
   // Can the player see mob i? Whoever is after somebody can be locked on to through a hill, the others can't.
   inView(i) { const p=this.p, m=this.s.f[i], y=stand(p)+ISLAND.eyes, b=stand(m); return ISLAND.seen.some(([,up]) => clear([p.x,y,p.z],[m.x,b+up,m.z],this.shut)); }
-  closest(list) { const p=this.p; let best=-1, d=1e9; for (const i of list) { const e=far(p,this.s.f[i]); if (e<d) { d=e; best=i; } } return best; }
+  // Once everybody is beaten, it stays the boss. It has to be somebody.
+  closest(list) { const p=this.p; let best=TOP+1, d=1e9; for (const i of list) { const e=far(p,this.s.f[i]); if (e<d) { d=e; best=i; } } return best; }
   victim(f, ang) { return this.kneeler(ang); }
   kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&this.kneels(p,s.f[i],ang))??-1; }
 
@@ -498,14 +510,14 @@ class Trail extends Sim {
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (!this.rides(p)) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
     each((p,k) => { if (this.rides(p)) return; this.shotgun(own[k]); this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
-    each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; }
+    each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); }); if (s.chest>=0&&s.chest<9) s.chest+=STEP; if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
   carried() { this.shoot(); } // one step of whoever is carried, see rides
   // Whatever flies that isn't a player's weapon. Each spear, arrow or bolt strikes the first player in its way, whomever it was meant for.
   missiles() {
     this.clocks(); const F=this.s.f; this.J.forEach((J,k) => { const f=F[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (F[i].x-f.spX)*Math.sin(f.spA)+(F[i].z-f.spZ)*Math.cos(f.spA);
       if (!this.crew.filter(i => this.fair(i)&&this.shares(F[i],f)).sort((a,b) => at(a)-at(b)).some(i => this.as(i,() => J.pierces(q)))) J.comes(q); }); }
   clocks() { const s=this.s; for (const k of ['lever','small']) if (s[k]>=0&&s[k]<9) s[k]+=STEP; } // what else goes on by itself in the level
-  sound(s, us) { return (!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])&&typeof p[b.has]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js
+  sound(s, us) { return Number.isFinite(s.portal)&&Number.isInteger(s.through)&&s.through>=0&&s.through<=s.f.length&&us.every(p => Number.isInteger(p.had)&&Number.isInteger(p.paid))&&(!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])&&typeof p[b.has]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js
   // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
   whom(k) { const by=this.finisher(k+1); return by<0?this.s.f[k+1].hunts:by; }
   // Whom the player is up against now, by the lock or by where the camera looks.
@@ -628,41 +640,48 @@ class Trail extends Sim {
   // The chest opens at the press of a button, and a second press picks up what is in it, both asked for by Clarence. Then it is theirs for good. There is one in it for everybody.
   get prize() { return BOXES[0].holds; } // what is in the large chest
   // It has reached the player.
-  gains({ holds, has, box }) {
-    const p=this.p; p[has]=true; if (holds==='gun') p.ready=this.s.now; if (holds==='spin') p.spinReady=this.s.now; if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=box.purse; this.say('found',{ what:holds }); if (holds==='souls') this.say('souls',{ amount:box.purse }); }
+  gains(b) {
+    const { holds, has, box }=b, p=this.p; if (twice(p,b)) { p.paid|=1<<b.n; p.souls+=PURSE; this.say('found',{ what:'souls' }); return this.say('souls',{ amount:PURSE }); } p[has]=true; if (holds==='gun') p.ready=this.s.now; if (holds==='spin') p.spinReady=this.s.now; if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=box.purse; this.say('found',{ what:holds }); if (holds==='souls') this.say('souls',{ amount:box.purse }); }
   // Can the player use anything at all now?
   get usable() { const p=this.p; return p.state!=='dead'&&!this.rides(p)&&this.s.phase==='fight'; }
   // What the button would do where the player stands: '' for nothing. A level with more to use adds other for where, prompts for what the prompt says and uses for what happens.
   get spot() {
-    if (!this.usable) return ''; const p=this.p, up=p.up||0, near=({ at:q }, d) => { const [x,z]=at(...q); return Math.hypot(p.x-x,p.z-z)<=d; };
-    for (const b of BOXES) if (!p[b.has]&&p[b.take]<0&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
+    if (!this.usable) return ''; const p=this.p, up=p.up||0, near=({ at:q }, d) => { const [x,z]=at(...q); return Math.hypot(p.x-x,p.z-z)<=d; }; if (this.s.portal>=PORTAL.opens&&near(land.PORTAL,PORTAL.near)) return 'portal';
+    for (const b of BOXES) if (!owns(p,b)&&p[b.take]<0&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
     return land.LEVER&&!up&&this.s.lever<0&&near(land.LEVER,ISLAND.lever.near)?'lever':this.other; }
   get other() { return ''; }
   get prompts() { return {}; }
   uses(what) {}
   get offers() { return !!this.spot; } // then the prompt shows
-  get offer() { const what=this.spot, b=BOXES.find(o => o.id===what); return b?this.s[b.lid]<0?'Open the chest':b.says:what==='lever'?'Pull the lever':this.prompts[what]||''; } // what the prompt says
+  get offer() { const what=this.spot, b=BOXES.find(o => o.id===what); return b?this.s[b.lid]<0?'Open the chest':twice(this.p,b)?TREASURES.souls.says:b.says:what==='portal'?this.opts.run.next?`Step through to ${this.opts.run.next}`:'Step through and finish the Run':what==='lever'?'Pull the lever':this.prompts[what]||''; } // what the prompt says
   // Every chest, for the view: where it stands, what it holds, seconds since it was opened, does this player have what is in it, and seconds since he picked it up while it is on its way to him.
-  get boxes() { return BOXES.map(b => ({ ...b.box, holds:b.holds, open:this.s[b.lid], has:p => p[b.has], take:p => p[b.has]?-1:p[b.take] })); }
+  get boxes() { return BOXES.map(b => ({ ...b.box, holds:b.holds, open:this.s[b.lid], has:p => owns(p,b), take:p => owns(p,b)?-1:p[b.take], twice:p => twice(p,b) })); }
   // What the player has just got, or what has just happened, for the big letters. news: more of that in a level.
-  get found() { const p=this.p, t=this.s.lever, b=BOXES.find(o => { const u=p[o.take]-ISLAND.box.gives; return p[o.has]&&u>=0&&u<3.2; }); return b?b.holds:t>=0&&t<3.2?'gates':this.news; }
+  get found() { const p=this.p, t=this.s.lever, b=BOXES.find(o => { const u=p[o.take]-ISLAND.box.gives; return owns(p,o)&&u>=0&&u<3.2; }), w=this.s.portal; return b?twice(p,b)?'souls':b.holds:w>=.8&&w<3.8?'portal':t>=0&&t<3.2?'gates':this.news; }
+  get worth() { const p=this.p, b=BOXES.find(o => p[o.take]>=ISLAND.box.gives&&p[o.take]<9); return !b?0:twice(p,b)?PURSE:b.box.purse||0; } // the Souls in that chest
   get news() { return ''; }
   // Does the button do something now? Once for each press, however long it is held.
   presses(i) { const p=this.p; if (i.map!==ISLAND.box.button) return p.used=false; return !p.used&&this.offers&&p.state==='free'&&(p.used=true); }
   reach(i) {
     const s=this.s, what=this.spot, b=BOXES.find(o => o.id===what); if (!this.presses(i)) return;
-    if (b) { if (s[b.lid]<0) { s[b.lid]=0; this.say('open'); } else this.p[b.take]=0; } else if (what==='lever') { s.lever=0; this.say('lever'); } else this.uses(what); }
+    if (b) { if (s[b.lid]<0) { s[b.lid]=0; this.say('open'); } else this.p[b.take]=0; } else if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='portal') s.through=this.me+1; else this.uses(what); }
   lid() {
-    const s=this.s, p=this.p, N=ISLAND.box; for (const b of BOXES) { if (p[b.take]>=0&&p[b.take]<9&&s[b.lid]>=N.shows) p[b.take]+=STEP; if (!p[b.has]&&p[b.take]>=N.gives) this.gains(b); } } // a press while it is still coming up counts once it has
+    const s=this.s, p=this.p, N=ISLAND.box; for (const b of BOXES) { if (p[b.take]>=0&&p[b.take]<9&&s[b.lid]>=N.shows) p[b.take]+=STEP; if (!owns(p,b)&&p[b.take]>=N.gives) this.gains(b); } } // a press while it is still coming up counts once it has
   say(kind, data) { this.events.push({ kind, by:this.me, vs:this.me, ...data, tick:this.s.tick }); }
   // Alone it ends when the player falls or Big Toast does. With friends whoever falls is back soon, so only beating him ends it.
   get won() { return !this.stands(TOP+1); }
+  // In a Run a portal opens then, and whoever steps through it takes everybody along to the next map. through: that player's number and one more, or 0.
   finish() {
-    const s=this.s, won=this.won, lost=!this.many&&this.s.f[0].state==='dead'; if (!won&&!lost) return;
+    const s=this.s; if (s.through) return this.departs(s.through-1); if (this.opts.run&&this.won) { if (s.portal<0) { s.portal=0; this.events.push({ kind:'portal', by:0, vs:TOP+1, tick:s.tick }); } if (this.many||s.f[0].state!=='dead') return; }
+    const won=!this.opts.run&&this.won, lost=!this.many&&this.s.f[0].state==='dead'; if (!won&&!lost) return;
     s.winner=s.last=won?0:1; if (won) s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:won?0:1, vs:won?TOP+1:0, tick:s.tick }); }
+  departs(by) { const s=this.s; s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'through', by, vs:by, tick:s.tick }); }
+  // Seconds since everybody began to be taken away to the next map, or -1.
+  get beams() { const s=this.s; return this.opts.run&&s.winner===0?s.phase==='end'?s.t:s.phase==='over'?TELEPORT.total:-1:-1; }
+  get pausing() { return this.beams>=0?TELEPORT.total:super.pausing; }
   // The player starts again on the beach, asked for by Clarence. Who is beaten stays beaten.
   back(w) {
-    const p=this.p; this.s.falls++; p.falls++; this.arrive(this.me,WEAPON_IDS.includes(w)?WEAPON_IDS.indexOf(w):w); const left=this.mobs.filter(n => this.stands(n)); this.p.foe=this.p.mark=this.closest(left); this.events.push({ kind:'round', by:this.me, vs:this.me, tick:this.s.tick });
+    const p=this.p; this.s.falls++; p.falls++; this.arrive(this.me,WEAPON_IDS.includes(w)?WEAPON_IDS.indexOf(w):w); if (this.s.portal>=0) { const [x,z]=at(...land.PORTAL.at), q=this.p; q.x=q.lx=q.sx=x-3; q.z=q.lz=q.sz=z+ISLAND.rows[playerAt(this.me)]*.7; q.top=this.arena; } /* once the portal is open nobody has to walk the whole way again */ const left=this.mobs.filter(n => this.stands(n)); this.p.foe=this.p.mark=this.closest(left); this.events.push({ kind:'round', by:this.me, vs:this.me, tick:this.s.tick });
     if (this.many&&this.stands(TOP+1)&&!this.crew.some(i => this.s.f[i].top||this.s.f[i].shot>=0)) this.settle(TOP); }
   // Alone the others are back in their places too, as good as new. With friends they walk home when nobody is left whom they are after.
   round([i]) { const s=this.s; s.phase='fight'; s.t=0; s.winner=-1; s.falls++; this.calls(); s.falls--; this.back(i.weapon); }
@@ -697,6 +716,6 @@ class Trail extends Sim {
 return { Sim:Trail, seat, playerAt, clear }; };
 
 // ---------- Scout Island itself ----------
-const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:4, far:205, boss:BOSS });
+const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:4, tier:0, far:205, boss:BOSS });
 export const { seat, playerAt, clear }=SCOUTS;
 export class IslandSim extends SCOUTS.Sim {}

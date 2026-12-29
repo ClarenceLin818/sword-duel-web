@@ -108,7 +108,7 @@ export class WitchSim extends BossSim {
   resolve(i, move) {
     if (i!==1) return super.resolve(i,move); const s=this.s, [p,f]=s.f; if (move!=='throw'&&f.move!==move&&f.state!=='ignite') return ''; // she has just caught somebody else
     if (WITCH_UNPARRYABLE.includes(move)) return this.catches(p,f,move);
-    const H=HOLDS[move]; if (H) { const god=this.god, damage=god||this.opts.endless?0:M[move].damage; p.health=Math.max(0,p.health-damage); if (!god) { p.flash=0; p.calmAt=s.now; } // in God mode she holds and bites, and it does nothing
+    const H=HOLDS[move]; if (H) { const god=this.god, damage=god||this.opts.endless?0:this.blow(f,move).damage; p.health=Math.max(0,p.health-damage); if (!god) { p.flash=0; p.calmAt=s.now; } // in God mode she holds and bites, and it does nothing
       this.emit('hit',0,{ move, damage, heavy:false, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(god&&{ god }) }); if (!god) s.freeze=Math.max(s.freeze,f.move==='maul'&&f.t<MAUL.at.at(-1)-.05?BEAT/2:BEAT); this.doses(p,VENOM.old[move]); return 'hit'; }
     const how=super.resolve(i,move), much=move==='throw'?VENOM[this.flung]:f.hot&&VENOM.old[move]; if (how!=='parry') this.doses(p,(much||0)*(how==='block'?POISON.blocked:1)); return how; }
   doses(p, much) { if (this.god||p.state==='dead'||p.health<=0||!dose(p,much)) return; this.emit('poisoned',0); }

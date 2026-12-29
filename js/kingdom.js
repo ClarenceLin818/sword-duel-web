@@ -1,6 +1,5 @@
 // Kingsbell Road: one player, or up to four friends, on the way from the fields up to Sir Brightmane, past Knights, Wizards and two Mounted Knights.
-// The rules are Scout Island's (island.js), and nothing is carried over from the other levels. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
-import { LEVELS } from './levels.js';
+// The rules are Scout Island's (island.js), and on its own it starts with nothing from the other levels; in a Run (run.js) everything earned comes along. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
 import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
 import { flight } from './moves.js';
 import { ISLAND, trail } from './island.js';
@@ -25,7 +24,7 @@ const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, hi
 // vow: 0 they haven't chosen, 1 they fight for the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
 // What happens once the king is dead: 0 nothing yet, 1 the others choose, 5 if anybody wants the crown, the challengers roar one after the other, then the first player steps down from the throne and roars too, 2 they fight, each against all others, 3 the last one standing takes the crown off the first player's body, drags the beaten ones to the platform and sits down, 4 the last shot. If nobody wants it, 4 comes right after 1. Asked for by Clarence: one who wants it is enough for a fight.
 const ACT={ choose:1, fight:2, takes:3, last:4, roar:5 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1, prize:0, hauls:0, backs:0 };
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, far:FAR, boss:PALADIN });
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, tier:2, far:FAR, boss:PALADIN });
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), away=(x, z) => Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1]), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
 const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, loose:true }); // nobody does anything while somebody takes the throne
 const NOW={}; // the same object each time, because it is asked for very often
@@ -37,7 +36,6 @@ export class KingdomSim extends ROAD.Sim {
   begin(weapons) { super.begin(weapons); for (const k of WORLD) this.s[k]=-1; Object.assign(this.s,COURT); }
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],OWN,{ out:false }); }
   settle(k) { super.settle(k); const m=this.s.f[k+1]; m.up=MOBS[k].up||0; m.tied=MOBS[k].kind==='grandwizard'; } // tied: he never leaves the roof, not even by the stairs
-  get costs() { return LEVELS.costs.kingdom; }
   // The square holds everyone as long as he stands. What is open afterwards, see `after` in kingdom-map.js.
   get arena() { return !(this.s.since>=0); }
   get freed() { const s=this.s; if (!(s.since>=0)) return null; NOW.bridge=s.bridge; NOW.lift=s.lift; NOW.doors=s.doors; return NOW; }
@@ -128,7 +126,8 @@ export class KingdomSim extends ROAD.Sim {
     const s=this.s, i=this.kinged; if (s.phase!=='fight'||s.crown<0) return; if (i<0) return this.closes(); if (s.crown<THRONE.total) return; s.crown=THRONE.total; s.reign=i; this.set(s.f[i],'reign');
     const rest=this.crew.filter(j => j!==i); this.acts(rest.length?ACT.choose:ACT.last); for (const j of rest) { const [f,z]=WATCH[playerAt(j)]; this.stage(j,f,z,Math.atan2(f,-z)); } }
   // The end of the level. It comes at once if whoever has the throne leaves the game.
-  closes() { const s=this.s; s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:0, vs:TOP, tick:s.tick }); }
+  // In a Run the last shot goes on without a cut: everybody is taken away to the next map as they sit, kneel and lie there, asked for by Clarence.
+  closes() { const s=this.s; if (this.opts.run) return this.departs(Math.max(0,s.reign)); s.winner=s.last=0; s.wins[0]++; s.phase='end'; s.t=0; this.events.push({ kind:'ko', by:0, vs:TOP, tick:s.tick }); }
   acts(n) { const s=this.s; if (s.act===ACT.fight) for (const i of this.seats) Object.assign(s.f[i],{ trig:-1, foe:TOP, mark:TOP, prey:-1, hitBy:-1, posture:0 }); s.act=n; s.span=0; s.fell=-1; this.events.push({ kind:'act', by:Math.max(0,s.reign), vs:Math.max(0,s.reign), act:n, tick:s.tick }); }
   // Puts a player somewhere in the hall, on their feet and as good as new, wherever they were and whatever they did.
   stage(i, f, z, face) {
@@ -202,6 +201,7 @@ export class KingdomSim extends ROAD.Sim {
   pellets(i) { if (this.fights) this.fight.shot(this.me,i); else super.pellets(i); }
   inView(i) { return this.rival(i)||super.inView(i); }
   step(input) {
+    if (this.s.act&&this.beams>=0) { this.s.now+=STEP; return; } // nobody moves any more while they are taken away
     if (this.s.act&&this.s.phase==='fight') return this.courtly(input); const s=this.s, still=s.crown>=0&&s.phase==='fight'; super.step(still?input.map(resting):input); if (s.phase!=='fight') return;
     if (s.crown<0&&s.since>=0&&s.doors>=0) for (const i of this.crew) { const p=s.f[i]; if (s.crown<0&&p.x>380&&!p.up&&p.state!=='dead'&&!this.rides(p)&&this.strikes(p)) this.as(i,() => this.crowns()); } this.ends(); }
   rides(p) { return p.shot>=0||p.hop>=0||p.heave>=0||['crown','reign','kneel','roar','descend','loot','haul','dragged'].includes(p.state); }

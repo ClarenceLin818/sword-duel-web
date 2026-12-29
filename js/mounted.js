@@ -5,7 +5,7 @@ import { BOSS, built, enlist } from './boss.js';
 import { MobSim } from './blocks.js';
 import { MOUNTED_MOVES as M, MOUNTED_CLIPS, MOUNTED_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
 
-// Nine basic hits beat him. The posture is ours, three times a Knight's too: three parries break it, or fewer and some hits.
+// A Tank (TYPES in numbers.js): so many basic hits and parries beat him, or fewer and some hits.
 export const MOUNTED={ ...built('mounted'), name:'Mounted Knight',
   radius:.80, kneel:2.4, critical:1.85, struck:MOUNTED_CLIPS.struck.total, ignite:MOUNTED_CLIPS.ignite.total, hot:0, haste:1, // hot 0: he never gets a second phase
   turn:2.6, aim:3.6, walk:STRIDE.speed, accel:7, hooves:true, // radians a second standing and winding up, metres a second. hooves: how his steps sound

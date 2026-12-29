@@ -5,7 +5,9 @@
 export const SPAWN={ at:[6,0] };
 export const FIRES=[{ at:[70,6], name:'Skinners’ fire' },{ at:[172,0], name:'War camp' }];
 export const CANNON={ at:[214,0], r:5 }, BOSS={ at:[266,0], r:21, up:22 };
-export const CHEST={ holds:'pot', at:[124.6,-34.6], face:[118,-28], r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'souls', purse:500, at:[185.6,-22.4], face:[181,-17], r:.45, size:[.9,.6,.62] };
+export const CHEST={ holds:'pot', at:[124.6,-34.6], face:[118,-28], r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'souls', purse:30, at:[185.6,-22.4], face:[181,-17], r:.45, size:[.9,.6,.62] };
+// The portal to the next map in a Run, once the boss is beaten. In his pit, across from where one lands. looks: which way it faces, in degrees.
+export const PORTAL={ at:[274.5,0], looks:-90 };
 export const PLATFORM={ x:[179,183], z:[-6,-2], up:2.5, ramp:-11.5 }; // the ramp goes up from z -11.5 to -6
 export const MOBS=[
   { kind:'orcclub', at:[26,-7], patrol:[[26,-7],[26,7]] },

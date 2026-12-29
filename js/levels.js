@@ -1,14 +1,11 @@
-// Levelling on Scout Island and in Orc Canyon, asked for by Clarence after Dark Souls and Sekiro: beaten mobs give Souls, and Souls buy levels in the menu. Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
+// Levelling in the levels, asked for by Clarence after Dark Souls and Sekiro: beaten mobs give Souls, and Souls buy levels in the menu. Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
 // Everything a player has is plain numbers on their own fighter, so it is copied, sent and wound back with the rest of the state. Duels, practice and the boss fights know nothing of it.
-import { NUMBERS as ENEMIES } from './numbers.js';
 import { RULES } from './sim.js';
 
 export const LEVELS={
-  earns:Object.fromEntries(Object.entries(ENEMIES).map(([id,n]) => [id,n.souls])), // for everyone who beats him with the others, once
-  // What a new level costs in each level of the game. There is no limit to how many can be bought (Clarence), only to how many Souls there are to collect. first: the price of the first one. more: how much more each further one costs than the one before (Clarence: prices rise with every level).
-  // Beating about two thirds of what the enemies before the boss are worth pays for two.
-  // The enemies before the boss are worth 2700 Souls on Scout Island, 4400 on Kingsbell Road, 3850 on the Road to the Shogun, 1000 of them for the witch, whom one can leave alone, and 3100 in Orc Canyon, where a hidden chest holds 500 more.
-  costs:{ isle:{ first:600, more:600 }, canyon:{ first:800, more:900 }, kingdom:{ first:1000, more:900 }, castle:{ first:900, more:800 } },
+  // What a new level costs, the same on every map, because Souls and levels go along from map to map in a Run (run.js). What an enemy is worth depends on the tier of the map, see TYPES in numbers.js. There is no limit to how many can be bought (Clarence), only to how many Souls there are to collect. first: the price of the first one. more: how much more each further one costs than the one before (Clarence: prices rise with every level).
+  // Everybody on Orc Canyon, Kingsbell Road and the Road to the Shogun together is worth about twenty levels, six to eight per map. With three maps per tier these prices have to be three times as high.
+  costs:{ first:45, more:10 },
 };
 // The four stats, in the order of the menu and of the buttons that buy them. gives: what one point adds. Damage and speed are shares of what the weapon has.
 export const STATS=[
@@ -21,7 +18,7 @@ export const NUMBERS=['souls','buys','most','brim','force','fast',...STATS.map(s
 const [HEALTH,POSTURE,DAMAGE,SPEED]=STATS, KEPT=NUMBERS.filter(n => !['most','brim','force','fast'].includes(n));
 
 export const points=(p, stat) => p[stat.field]||0, bought=p => STATS.reduce((n,s) => n+points(p,s),0), level=p => 1+bought(p);
-// costs: the prices of the level of the game somebody is in. What the next level costs.
+// costs: the prices, as above. What the next level costs.
 export const price=(p, costs) => costs.first+costs.more*bought(p);
 // What a stat is worth with this many points: health and posture in points, damage and speed as a factor.
 export const worth=(stat, n) => stat===HEALTH?RULES.health+n*stat.gives:stat===POSTURE?RULES.posture+n*stat.gives:1+n*stat.gives;

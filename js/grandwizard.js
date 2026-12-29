@@ -7,7 +7,7 @@ import { MobSim, Throws, Blinks, FLYING, BLINKING, vanished } from './blocks.js'
 import { WIZARD, FIRE } from './wizard.js';
 import { GRAND_MOVES as M, GRAND_CLIPS, STORM, BLINK, STREAM, CAST, BODY, SCALE, bossPose, bossBones, bossSticks } from './grandwizard-moves.js';
 
-// Eight basic hits beat him, whatever the weapon, and the second parry breaks his posture.
+// A Mini-boss (TYPES in numbers.js): so many basic hits and parries beat him, whatever the weapon.
 export const GRAND={ ...built('grandwizard',WIZARD), name:'Grand Wizard',
   radius:.44, struck:GRAND_CLIPS.struck.total, ignite:GRAND_CLIPS.ignite.total,
   // leapAt: seconds between two spells at least, and before the first one in a round. stormAt, streamAt: the same for the storm and the stream.

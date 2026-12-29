@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { ARMS, loadWeapons, pack, copyState, soar } from '../js/sim.js';
-import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { LEVELS } from '../js/levels.js';
+import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
 import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
 import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/throne.js';
 import { OBJECTS, SOLID } from '../js/kingdom-objects.js';
@@ -52,7 +52,7 @@ test('kingdom: the castle opens only by pushing its doors, slowly, and the thron
   assert.ok(walk(h,THRONES[0][0]-1.6,0,1.2,4000),`stuck at ${h.p.x} ${h.p.z}`); assert.equal(h.offer,'Take the throne'); run(h,2,() => USE); assert.ok(h.s.crown>=0); assert.equal(h.p.state,'crown'); run(h,Math.ceil(THRONE.total*60)-10); assert.equal(h.s.phase,'fight'); assert.equal(h.offer,''); run(h,20); assert.equal(h.s.act,4); assert.equal(h.kinged,0); run(h,THRONE.finale*60); assert.equal(h.s.phase,'end'); assert.equal(h.s.winner,0); });
 test('kingdom: a player who falls after Sir Brightmane is beaten comes back, and he stays beaten', () => { const g=game({ players:2 }); beat(g,...all,BRIGHT); run(g,5); Object.assign(g.s.f[0],{ state:'dead', health:0, t:0 }); run(g,120*20); assert.equal(g.s.f[BRIGHT].state,'dead'); assert.equal(g.s.phase,'fight'); assert.ok(g.s.f[0].health>0); assert.ok(g.s.since>5); });
 test('kingdom: a player starts with nothing, every mob pays, and the costs fit what one earns before the boss', () => {
-  const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.spin,g.p.gun],[0,3,false,false]); assert.deepEqual(MOBS.map(m => LEVELS.earns[m.kind]).filter(n => !(n>0)),[]); assert.equal(MOBS.slice(0,-1).reduce((n,m) => n+LEVELS.earns[m.kind],0),4400); });
+  const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.spin,g.p.gun],[0,3,false,false]); assert.deepEqual(MOBS.map(m => ranked(m.kind,2).souls).filter(n => !(n>0)),[]); assert.equal(MOBS.slice(0,-1).reduce((n,m) => n+ranked(m.kind,2).souls,0),470); });
 test('kingdom: the state can be copied and played again to the same end, with four players', () => {
   const g=game({ players:4 }); g.wake(0,0); run(g,300,(i,k) => pack({ loose:true, yaw:1.5+k*.1, forward:1, attack:i%50<3 })); const was=copyState(g.s), press=(i,k) => pack({ loose:true, yaw:1.5+k*.2, forward:1, attack:i%40<3 }); run(g,300,press); const end=JSON.stringify(g.s); g.s=was; run(g,300,press); assert.equal(JSON.stringify(g.s),end); assert.ok(g.sound(g.s,g.seats.map(i => g.s.f[i]))); });
 test('kingdom: friends keep in step over a poor connection, with a Wizard casting, a lever pulled and Sir Brightmane beaten, and a broken state is refused', () => {

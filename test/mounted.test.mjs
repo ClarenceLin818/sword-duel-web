@@ -13,9 +13,9 @@ const face=(d, opts={}, weapon=0) => { const map=opts.map||0, g=new MountedSim({
 const run=(g, k, press=() => ({}), each=() => {}) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<500&&(b.state==='attack'||g.s.freeze>0);i++) { g.tick(pack({ ...g.keys, ...press(b.t,b,a) }),NEUTRAL); each(b,a); } return g; };
 const of=(g, k, by=0) => g.events.filter(e => e.kind===k&&e.by===by);
 
-test('mounted: he can be chosen in practice, with three times the Knight’s health and one and a half times his damage', () => {
+test('mounted: he can be chosen in practice, with a Tank’s health and one and a half times his damage', () => {
   const m=mobOf('mounted'); assert.equal(m.Sim,MountedSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='mounted').length,1);
-  const f=face(3).s.f[1]; assert.deepEqual([f.most,f.health,f.brim],[3*KNIGHT.health,3*KNIGHT.health,3*KNIGHT.posture]); assert.deepEqual(COMBO.map(k => M[k].hits[0].damage),KNIGHT.damage.map(x => x*1.5)); });
+  const f=face(3).s.f[1]; assert.deepEqual([f.most,f.health,f.brim],[80,80,100]); assert.deepEqual(COMBO.map(k => M[k].hits[0].damage),KNIGHT.damage.map(x => x*1.5)); });
 test('mounted: every pose is whole, and no hoof goes through the floor', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(MOUNTED_CLIPS)]) for (let t=0;t<=m.total;t+=1/20) { const L=bossBones(bossPose(m,t)); for (const [n,b] of Object.entries(L)) if (b?.at) assert.ok([...b.at,...(b.y||[])].every(Number.isFinite),`${k} ${t} ${n}`); } assert.ok(PARTS.length>30); });
 test('mounted: every blow of the combo hits near and far, can be blocked and parried', () => {
   for (const k of COMBO) { for (const d of [1.7,2.2,2.8]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at; assert.ok(!UNPARRYABLE.includes(k));
@@ -31,8 +31,8 @@ test('mounted: a roll, a dash or a run to the side gets away from the charge', (
 test('mounted: his sword is red for long enough before anybody can be hit, and until he brakes', () => { const g=face(5,{ map:1 }); g.s.f[1].z=-4.6; g.s.f[0].z=0; let red=-1, hit=-1; run(g,'ridedown',() => ({}),b => { if (red<0&&reddens(b,b.t)>.9) red=b.t; if (hit<0&&g.events.some(e => e.kind==='hit')) { hit=b.t; assert.ok(rides(b)); } }); assert.ok(hit-red>=.40,`${red} ${hit}`); });
 test('mounted: he takes a moment to turn round, as a horse does', () => { const g=face(2.4); const b=g.s.f[1]; b.face=Math.PI; let was=b.face; for (let i=0;i<120;i++) { g.tick(NEUTRAL,NEUTRAL); const d=Math.abs(Math.atan2(Math.sin(b.face-was),Math.cos(b.face-was))); assert.ok(d<=MOUNTED.aim/60*1.3+1e-6); was=b.face; } assert.ok(Math.abs(Math.atan2(Math.sin(b.face),Math.cos(b.face)))<.3); });
 test('mounted: nobody stands inside the horse, from the front, the side or behind', () => { for (const a0 of [0,1.57,3.14]) { const g=face(1), [a,b]=g.s.f; b.wait=1e9; for (let i=0;i<90;i++) { b.face=0; if (i===0) { a.x=Math.sin(a0)*3; a.z=Math.cos(a0)*3; } g.tick(pack({ forward:1 }),NEUTRAL); } assert.ok(g.dist()>RULES.radius,`${a0} ${g.dist()}`); } });
-test('mounted: nine basic hits beat him with every weapon, and three parries break his posture', () => {
-  for (let w=0;w<WEAPON_IDS.length;w++) { const g=face(1.7,{},w), b=g.s.f[1]; let n=0; while (b.health>0) { b.posture=0; g.resolve(0,['slash1','slash2','slash3'][n%3]); n++; } assert.equal(n,Math.ceil(MOUNTED.health/KNIGHT.basic),WEAPON_IDS[w]); }
+test('mounted: ten basic hits beat him with every weapon, and three parries break his posture', () => {
+  for (let w=0;w<WEAPON_IDS.length;w++) { const g=face(1.7,{},w), b=g.s.f[1]; let n=0; while (b.health>0) { b.posture=0; g.resolve(0,['slash1','slash2','slash3'][n%3]); n++; } assert.equal(n,10,WEAPON_IDS[w]); }
   assert.equal(Math.ceil(MOUNTED.posture/KNIGHT.parried),3); });
 test('mounted: he can be struck from behind, but not at a gallop, and keeps his back turned', () => { const g=face(2.3), [a,b]=g.s.f; a.z=-2.3; a.face=0; assert.ok(g.exposed(b)); g.tick(pack({ attack:true }),NEUTRAL); const was=b.face; for (let i=0;i<120&&!g.events.some(e => e.kind==='hit');i++) g.tick(NEUTRAL,NEUTRAL); assert.ok(b.backed); assert.equal(b.face,was); assert.ok(b.health<b.most);
   const h=face(9,{ map:1 }), c=h.s.f[1]; h.begins(c,h.s.f[0],'ridedown'); while (!rides(c)) h.tick(pack(h.keys),NEUTRAL); assert.ok(!h.exposed(c)); });

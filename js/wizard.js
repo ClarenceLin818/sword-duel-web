@@ -6,7 +6,7 @@ import { SCOUT } from './scout.js';
 import { MobSim, Throws, FLYING } from './blocks.js';
 import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './wizard-moves.js';
 
-// The Knight has the Scout's numbers. Two basic hits beat the Wizard, whatever the weapon, and one parry of his staff breaks his posture. A bolt that is parried costs him as much.
+// He is one of the Basic mobs (TYPES in numbers.js), and one parry of his staff breaks his posture. A bolt that is parried costs him as much.
 export const WIZARD={ ...built('wizard'), name:'Wizard',
   radius:.40, kneel:2.4, critical:1.9, struck:WIZARD_CLIPS.struck.total, ignite:WIZARD_CLIPS.ignite.total,
   turn:5.2, aim:5.6, walk:STRIDE.speed, accel:16, hot:0, haste:1, // hot 0: he never gets a second phase

@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, RULES, copyState } from '../js/sim.js';
-import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { LEVELS } from '../js/levels.js';
+import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
 import { CanyonSim, CANYON, clear } from '../js/canyon.js';
 import { OBJECTS, SOLID } from '../js/canyon-objects.js';
 import { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHEST, CHEST2, LEVER, GATES, WAYS, at, open, ground } from '../js/canyon-map.js';
@@ -32,7 +32,7 @@ test('canyon: the big chest holds a fourth healing pot and the small one Souls, 
   for (const i of g.seats) { put(g,...near(CHEST2),i); g.be(i); const had=g.p.souls; for (let n=i?1:0;n<2;n++) { assert.equal(g.s.f[i].souls,had); g.be(i); assert.equal(g.offer,n?'Pick up the Souls':'Open the chest'); run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); } assert.equal(g.s.f[i].souls-had,CANYON.purse); g.be(i); assert.equal(g.spot,''); }
   g.be(0); assert.equal(kinds(g,'open').length,2); g.arrive(0,0); assert.equal(g.s.f[0].pots,4); assert.ok(g.s.f[0].rich); assert.equal(g.s.f[0].gun,false); });
 test('canyon: a player starts with nothing, and every mob pays', () => {
-  const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.gun],[0,3,false]); assert.deepEqual(MOBS.map(m => LEVELS.earns[m.kind]).filter(n => !(n>0)),[]); });
+  const g=game(); assert.deepEqual([g.p.souls,g.p.pots,g.p.gun],[0,3,false]); assert.deepEqual(MOBS.map(m => ranked(m.kind,1).souls).filter(n => !(n>0)),[]); });
 test('canyon: a Troll on his ledge throws spears down at a player whom he can not reach, and they strike whoever is in the way', () => {
   const k=MOBS.findIndex(m => m.kind==='troll'&&m.at[0]===181), g=game({ players:2 }); beat(g,...all.filter(i => i!==k+1)); put(g,174,-4); put(g,150,8,g.seats[1]); g.wake(k,0); run(g,900); const t=kinds(g,'hit').filter(e => e.vs===k+1);
   assert.ok(t.length>=3&&t.every(e => e.move==='javelin'),'he throws, and never comes down: '+t.map(e => e.move)); assert.ok(ground(g.s.f[k+1].x,g.s.f[k+1].z)>19); assert.ok(ground(181,-4)-ground(174,-4)>2);

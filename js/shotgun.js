@@ -84,7 +84,7 @@ const TREASURE={ spin:PINWHEEL, gun:view => { const g=make(view); g.scale.setSca
   souls:view => { const g=new T.Group(); [[0,0,1],[.16,-.14,.7],[-.15,-.12,.75],[.04,.2,.6]].forEach(([x,y,k],i) => { const m=new T.Mesh(new T.OctahedronGeometry(.13*k,0),view.toon({ color:i%2?'#fff1c2':'#ffc93c' })); m.position.set(x,y,(i%2)*.06); m.castShadow=true; g.add(m); }); return g; } };
 export class Chest {
   constructor(view, group, land, spot) {
-    const root=this.root=new T.Group(), mats={}, box=(to, w, h, d, x, y, z, hex) => { const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats[hex]??=view.toon({ color:hex })); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; to.add(m); return m; };
+    this.view=view; const root=this.root=new T.Group(), mats={}, box=(to, w, h, d, x, y, z, hex) => { const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats[hex]??=view.toon({ color:hex })); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; to.add(m); return m; };
     const W=1.25, D=.78, H=.52, wood='#9A5B31', wood2='#7F4727', iron='#4A4658', brass='#E9B44C';
     box(root,W,.09,D,0,.045,0,wood2); for (const s of [-1,1]) { box(root,W,H,.09,0,H/2,s*(D/2-.045),s>0?wood:wood2); box(root,.09,H,D-.18,s*(W/2-.045),H/2,0,wood2); }
     for (const x of [-.44,.44]) { box(root,.13,H+.02,D+.05,x,H/2,0,iron).scale.z=1; } box(root,W-.2,.02,D-.2,0,.40,0,'#2b2030'); // iron bands, and the dark inside
@@ -93,11 +93,12 @@ export class Chest {
     const arch=(w, r, hex, x=0) => { const m=new T.Mesh(piece([-w/2,w/2].map(x => [0,1,2,3,4].map(i => [x,Math.sin(i*Math.PI/4)*r*.86,-Math.cos(i*Math.PI/4)*r]))),mats[hex]??=view.toon({ color:hex })); m.position.set(x,0,D/2); m.castShadow=m.receiveShadow=true; lid.add(m); };
     arch(W,D/2,wood); for (const x of [-.44,.44]) arch(.13,D/2+.035,iron,x); box(lid,.24,.26,.09,0,-.02,D+.02,brass); box(lid,.07,.1,.03,0,-.03,D+.07,'#2b2636');
     const gold=this.gold=new T.Mesh(piece([round(.18,-.55,8),round(.42,.55,8)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide })); gold.position.set(0,1.0,0); root.add(gold);
-    this.gun=new T.Group(); this.gun.add(TREASURE[spot.holds](view)); this.gun.visible=false; root.add(this.gun);
+    this.gun=new T.Group(); this.gun.add(this.own=TREASURE[spot.holds](view)); this.gun.visible=false; root.add(this.gun);
     const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.upright=spot.holds!=='gun'; this.flat=spot.holds==='spin'; root.position.set(x,land.ground(x,z,spot.up||0),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
   // t: seconds since it was opened, or -1. near: is it worth drawing. waits: what is in it is still there for this player. take: seconds since somebody picked it up, or -1. you: where they stand.
-  frame(t, near, waits, take, you, dt) {
-    this.root.visible=near; if (!near) return; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);
+  // souls: it holds Souls for this player, because they have what is in it already, see twice in island.js.
+  frame(t, near, waits, take, you, dt, souls=false) {
+    this.root.visible=near; if (!near) return; if (souls&&!this.coins) this.gun.add(this.coins=TREASURE.souls(this.view)); this.own.visible=!souls; if (this.coins) this.coins.visible=souls; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);
     // It comes up out of the chest and hovers there in a faint light until it is picked up. Then it goes to whoever did that.
     const up=t<0?0:ease((t-.12)/(N.shows-.12)), here=t>.12&&(waits||take>=0)&&take<N.gives; this.gold.material.opacity=Math.max(t<0||t>1.6?0:.3*ease((t-.1)/.3)*(1-ease((t-1.0)/.6)),here&&take<0?.11*up:0); this.gold.rotation.y=this.clock=(this.clock||0)+dt;
     const g=this.gun; g.visible=here; if (!here) return; const go=take<0?0:ease(take/N.gives), c=this.root.worldToLocal(new T.Vector3(you.x,you.y+1.1,you.z)); g.position.set(c.x*go,.35+up*(.85+.04*Math.sin(this.clock*2.4))+(c.y-1.2)*go,c.z*go); g.rotation.set(this.flat?.55:0,this.clock*(this.flat?4:1.6),this.upright?0:-Math.PI/2+.35); g.scale.setScalar(1-.6*go); }

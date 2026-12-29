@@ -8,7 +8,8 @@ import { BrawlSim } from './brawl.js';
 import { KINGDOM } from './kingdom.js';
 import { ISLAND } from './island.js';
 import { GIFT, died, nearGift } from './gift.js';
-import { LANDS, landOf } from './lands.js';
+import { LANDS, landOf, tripOf, stageOf, runOf } from './lands.js';
+import { RUN, TELEPORT, handOver, runCard } from './run.js';
 import { SPOTS, place } from './jump-spots.js';
 import { Bot } from './bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
@@ -44,7 +45,7 @@ async function start() {
   // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from lands.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on as soon as the boss is after the player.
   // mob: the opponent of the last practice fight, from mobs.js. rival: the one chosen in the menu.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
-  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, trial:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false, gripped:-1, // gripped: whom the lock holds on Scout Island, or -1
+  const G={ S, sound:sound.play, mode:'title', me:0, tutor:null, trial:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1, hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, run:null, hosting:false, joining:false, link:'', problem:'', left:false, again:false, hostLevel:'normal', log:null, speed:1, held:false, steps:0, moved:0, regain:false, orders:[], gap:false, gripped:-1, // gripped: whom the lock holds on Scout Island, or -1
     respawn() { if (!G.god) return; G.endTrial(); G.orders.push(ISLAND.spawn.button); ui.close(); ui.toast(`Back ${G.land.at}.`); }, // from the menu of a level, through the buttons like a level bought there
     // Jump Testing, only in God mode: the game you were in waits meanwhile, and goes on just as it was. trial: the place being tried, by its number in jump-spots.js, and that game.
     tryJump(n) { if (!G.god) return; const T=G.trial?.game??{ sim:G.sim, land:G.land }, spot=SPOTS[(n+SPOTS.length)%SPOTS.length]; G.land=LANDS[spot.land]; G.fresh({ seed:4, level:S.diff.toLowerCase(), god:true },[wid()],G.land.map); G.trial={ at:SPOTS.indexOf(spot), game:T };
@@ -104,21 +105,29 @@ async function start() {
     // The camera's direction as the rules need it, see trued.
     yaw() { const f=G.sim.s.f; return G.sim.trued(f[G.me],f[G.foe],input.yaw,view.side??view.shoulder); },
     front() { const f=G.sim.s.f, me=f[G.me]; input.yaw=input.locked||G.island?me.face:view.facing(me,f[G.foe])??me.face; input.pitch=G.boss?-.05:LEVEL; }, // looking straight at the other fighter's starting place
-    tutorial() { G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
+    tutorial() { G.run=null; G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.log=null; G.held=G.regain=false; G.tutor=new Tutorial(); G.teach(); ui.close(); },
     teach() { const L=G.tutor.lesson, held=L.locked??input.locked; G.island=!!G.tutor.lesson.isle; G.fresh({ practice:true, endless:true, ...(G.island&&{ level:'easy' }) },[wid(),0],S.map); G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=held; G.front(); }, // the lesson from its start. The lock stays as the player left it, unless the lesson needs it on or off
     skip() { if (G.tutor.done||++G.tutor.at>=LESSONS.length) return ui.root('taught'); G.teach(); ui.close(); },
-    practice() { G.tutor=null; G.mob=G.rival; G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
-    explore(land) { G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // one of the levels in lands.js, from its start
-    fightBoss() { G.tutor=null; G.brawl=G.island=false; G.boss=true; G.who=G.chosen; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // runs like practice, with the chosen boss's own rules in place of the AI
+    practice() { G.run=G.tutor=null; G.mob=G.rival; G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },
+    explore(land, run=null) { G.run=run; G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // one of the levels in lands.js, from its start
+    // A Run (run.js). G.run: which of its maps this is, counted from 0, and what everybody brought to it, or null.
+    get trip() { return G.run?RUN:G.land; }, // what the menus call where the player is
+    get passing() { return !!G.run&&G.mode!=='title'&&!G.left&&G.sim.s.phase==='over'&&!!G.sim.opts.run?.next; }, // this map is done, and the next one is about to begin
+    startRun() { G.stage(0,[]); },
+    stage(at, packs) { G.explore(stageOf(at),runCard({ at, packs },1)); },
+    // On to the next map. The host does it for everybody, and whoever came into the waiting room meanwhile comes along.
+    onward() { const net=G.net?.kind==='run'&&G.net; if (G.mode==='net'&&net.me) return; if (net&&net.me===0&&G.room.length>1) return net.start(); const { at }=G.run, mine=G.sim.packs[G.playerOf(G.me)]; G.stage(at+1,[mine]); },
+    fightBoss() { G.run=G.tutor=null; G.brawl=G.island=false; G.boss=true; G.who=G.chosen; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }, // runs like practice, with the chosen boss's own rules in place of the AI
     justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
+    get running() { return G.run&&{ run:runOf(G.run.at), packs:G.run.packs }; }, // what the game of a map has to know about the Run
     restart(text) {
       if (G.tutor) { if (G.tutor.done) G.tutor=new Tutorial(); G.teach(); ui.close(); return; }
       G.pair=false; G.me=0;
-      if (G.island) { G.fresh({ seed:Math.floor(Math.random()*1e9), level:S.diff.toLowerCase(), god:S.god==='On' },[wid()],G.land.map); bot=null; G.held=G.regain=false; G.log=null; ui.close(); if (text) ui.toast(text); return; }
+      if (G.island) { G.fresh({ seed:Math.floor(Math.random()*1e9), level:S.diff.toLowerCase(), god:S.god==='On', ...G.running },[wid()],G.land.map); bot=null; G.held=G.regain=false; G.log=null; ui.close(); if (text) ui.toast(text); return; }
       if (G.boss) { const seed=Math.floor(Math.random()*1e9), map=BOSSES[G.who].kit.spec.map; G.fresh({ seed, god:G.god, only:G.only },[wid(),0],map); G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),0],map,seed,G.who); ui.close(); text=[text,G.repeats()].filter(Boolean).join(' '); if (text) ui.toast(text); return; }
       G.mob=G.rival; const seed=G.mob.bot?undefined:Math.floor(Math.random()*1e9); G.fresh({ practice:true, endless:S.endless==='On', mob:G.mob.id, ...(seed!=null&&{ seed }) },[wid(),botId()],S.map); bot=G.mob.bot?new Bot(tuned()):null; G.held=G.regain=false; G.log=new Recorder(G.sim,[wid(),botId()],S.map,seed); ui.close(); if (text) ui.toast(text); },
     rematch() { if (G.mode==='ai') return G.restart(''); G.again=!G.again; ui.draw(); },
-    leave() { G.cancel(true); G.tutor=null; G.offer=G.killer=''; G.boss=G.brawl=G.island=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
+    leave() { G.cancel(true); G.run=G.tutor=null; G.offer=G.killer=''; G.boss=G.brawl=G.island=false; G.mode='title'; G.session=null; G.left=false; G.stand(); ui.root('title'); },
     host(kind='') { G.problem=''; G.hosting=true; G.hostKind=kind; G.team=-1; G.link=''; ui.draw(0); connect().host(newCode(kind)); },
     join() { G.team=-1; G.problem=''; G.joining=true; ui.draw(0); connect().join(room); },
     cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; G.room=[]; if (!quiet) { if (G.mode==='title'&&ui.path.at(-1)==='room') ui.root('title'); else ui.draw(0); } },
@@ -134,7 +143,7 @@ async function start() {
     const net=G.net=new Net({
       open() { G.link=location.origin+location.pathname+location.search+'#'+net.code; if (ui.open) ui.draw(0); },
       start(info) {
-        G.tutor=null; G.island=!!landOf(net.kind); if (G.island) G.land=landOf(net.kind); G.boss=G.pair=net.kind==='boss'; G.brawl=net.kind==='pvp'; if (G.boss) G.who=info.boss; G.mode='net'; G.why=''; G.held=G.regain=false; G.me=G.boss?seat(info.me):G.island?G.land.seat(info.me):info.me; G.names=info.names; G.foeName=info.names[info.me?0:1]; G.joining=false; const w=info.weapons, map=G.boss?BOSSES[G.who].kit.spec.map:G.island?G.land.map:info.map, team=info.mode==='team', sort=G.boss?{ seed:info.seed, players:info.n }:G.island?{ seed:info.seed, players:info.n, eye:G.me, level:info.level }:G.brawl?{ sides:team?info.sides:w.map((_,i) => i), team }:{}; G.fresh(sort,w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, players:info.n, who:G.who }:sort) };
+        G.tutor=null; G.island=!!tripOf(net.kind); G.run=info.run||null; if (G.island) G.land=G.run?stageOf(G.run.at):landOf(net.kind); G.boss=G.pair=net.kind==='boss'; G.brawl=net.kind==='pvp'; if (G.boss) G.who=info.boss; G.mode='net'; G.why=''; G.held=G.regain=false; G.me=G.boss?seat(info.me):G.island?G.land.seat(info.me):info.me; G.names=info.names; G.foeName=info.names[info.me?0:1]; G.joining=false; const w=info.weapons, map=G.boss?BOSSES[G.who].kit.spec.map:G.island?G.land.map:info.map, team=info.mode==='team', sort=G.boss?{ seed:info.seed, players:info.n }:G.island?{ seed:info.seed, players:info.n, eye:G.me, level:info.level, ...G.running }:G.brawl?{ sides:team?info.sides:w.map((_,i) => i), team }:{}; G.fresh(sort,w,map); G.start={ weapons:w, map, ...(G.boss?{ boss:info.seed, players:info.n, who:G.who }:sort) };
         // Your own buttons act after this many ticks. A little delay means fewer corrections on a slow connection.
         const delay=Math.max(1,Math.min(4,Math.round(info.rtt/2/1000/TICK*.6)+1));
         G.session=new Session(G.sim,info.me,delay,pack({ weapon:w[info.me], map:G.island||G.boss?0:map, ...input.still() }),(m,p) => net.send(m,p),undefined,info.n,info.id); G.session.rtt=info.rtt; G.session.onNudge=(i,x,z) => view.nudge(i,x,z);
@@ -145,12 +154,14 @@ async function start() {
       left(p) { if (G.crew&&G.mode==='net'&&G.mates.length>1) { G.session.leave(p); ui.toast(`${G.names[p]||'A friend'} has left. The rest of you go on.`); if (ui.open) ui.draw(); } else if (G.brawl&&G.mode==='net'&&!G.left&&G.others.length>1) { G.session.leave(p); ui.toast(`${G.nameOf(p)} has left.`); if (ui.open) ui.draw(); } else if (G.boss&&G.mode==='net'&&G.pals.length>1) { G.session.leave(p); ui.toast(`${G.names[p]||'A friend'} has left. The rest of you fight on.`); if (ui.open) ui.draw(); } else alone(); },
       gone() { alone(); },
       fail(text) { lost(text); } });
-    net.hello(() => joined={ name:S.name, weapon:wid(), map:S.map, seed:Math.floor(Math.random()*1e9), side:G.team, mode:S.pvp==='Teams'?'team':'ffa', boss:G.chosen, level:S.diff.toLowerCase() }); return net; };
+    net.hello(() => joined={ name:S.name, weapon:wid(), map:S.map, seed:Math.floor(Math.random()*1e9), side:G.team, mode:S.pvp==='Teams'?'team':'ffa', boss:G.chosen, level:S.diff.toLowerCase(), run:nextUp }); return net; };
+  // What the host of a Run starts for everybody: the next map if this one is done, this map again in the middle of it, and otherwise a new Run.
+  const nextUp=olds => { const on=G.run&&G.mode!=='title', done=on&&G.sim.s.phase==='over'; return !on||done&&!G.passing?{ at:0, packs:[] }:done?{ at:G.run.at+1, packs:handOver(olds,G.sim.packs) }:{ at:G.run.at, packs:handOver(olds,G.run.packs) }; };
   // The connection has ended. A duel is over then, but whoever is left against the boss or on Scout Island goes on without the network.
   const alone=() => { if (G.mode!=='net') return; if (G.brawl) { if (!G.left) { G.why=G.me?'The host has left, so it can’t go on.':'Everyone else has left.'; G.left=true; G.net?.alone(); } return; } if (!G.boss&&!G.crew) { G.left=true; return; }
     const start=G.start, session=G.session; // the fight log ends where the friend left
     G.log={ tick() {}, done:() => logOnline(session,start) }; session.replay(); const them=G.crew?G.mates:G.pals, names=them.map(G.nameOf); for (const i of them) G.sim.quit(i); G.net?.alone(); G.mode='ai'; G.session=null; G.again=false; acc=0; prev=copyState(G.sim.s); ui.toast(`${names.length>1?'The host':names[0]||'Your friend'} has left.`+(G.sim.s.phase==='over'?'':G.island?' You go on alone.':' You fight on alone.')); if (ui.open) ui.draw(); };
-  const INVITES={ '':'friend', boss:'pair', pvp:'pvp', ...Object.fromEntries(LANDS.map(l => [l.id,l.friends])) }; let joined=null; const lost=text => { const was=G.joining, party=G.net?.kind||G.hostKind; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(INVITES[party]); else if (G.mode==='net') alone(); else ui.toast(text); };
+  const INVITES={ '':'friend', boss:'pair', pvp:'pvp', ...Object.fromEntries([...LANDS,RUN].map(l => [l.id,l.friends])) }; let joined=null; const lost=text => { const was=G.joining, party=G.net?.kind||G.hostKind; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text; if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(INVITES[party]); else if (G.mode==='net') alone(); else ui.toast(text); };
 
   // ---------- what a moment in the duel sounds and looks like ----------
   const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
@@ -159,6 +170,8 @@ async function start() {
     if (e.kind==='sip') { const g=sound.play('drink',{ exact:true }); if (own) G.gulps=g; }
     if (e.kind==='spare'&&own) { G.gulps?.gain.setTargetAtTime(0,G.gulps.context.currentTime,.03); G.gulps=null; }
     if (e.kind==='healed') { sound.play('heal',{ exact:true }); view.spark('heal',f,f); }
+    if (e.kind==='portal') { for (const [t,name,pitch,loud] of OPENS) soon(t,name,{ pitch, loud }); view.rumble(.7,1.2); }
+    if (e.kind==='through') { input.locked=false; for (const [t,name,pitch,loud] of AWAY) for (let n=0;n<G.sim.crew.length;n++) sounded(t+n*TELEPORT.each,name,{ pitch:pitch*(1+.06*n), loud, exact:true }); }
     if (e.kind==='open') sound.play('chest',{ exact:true });
     if (e.kind==='found') { view.spark('heal',f,f); if (e.boon&&own) { sound.play('swing',{ pitch:1.4, loud:.6 }); if (G.boss) G.given[BOSSES[G.who].name]='taken'; ui.shout(`Shotgun|${ui.key('Shotgun')||'Its button'} fires it. ${G.sim.god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}`,G.boss?2.2:3.2); } }
     if (e.kind==='boon'&&own) sound.play('fall',{ pitch:1.5, loud:.6 });
@@ -197,7 +210,7 @@ async function start() {
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
     const gi=isle?s.f[e.by]?.giant?e.by:s.f[e.vs]?.giant?e.vs:0:1, big=isle?gi>0:G.giant, rules=isle&&big?G.sim.judge(gi):G.sim, apart=big?Math.hypot(s.f[gi].x-s.f[G.me].x,s.f[gi].z-s.f[G.me].z):0;
     if (big) view.giantOf[gi]?.happened(isle?{ ...e, by:e.by===gi?1:0 }:e); // What happens between a friend and somebody else is quieter the further away it is.
-    if (G.crew) { const far=[e.by,e.vs].filter(i => s.f[i]).map(i => i===G.me?0:Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z)), d=['ko','round'].includes(e.kind)?0:Math.min(...far,99), reach=e.kind==='fire'?90:e.kind==='blast'?45:22; if (d>=reach) return; sound.volume.near=Math.min(1,1.25*(1-d/reach)); }
+    if (G.crew) { const far=[e.by,e.vs].filter(i => s.f[i]).map(i => i===G.me?0:Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z)), d=['ko','round','portal','through'].includes(e.kind)?0:Math.min(...far,99), reach=e.kind==='fire'?90:e.kind==='blast'?45:22; if (d>=reach) return; sound.volume.near=Math.min(1,1.25*(1-d/reach)); }
     try { if (isle||G.boss&&GUNFIRE.includes(e.kind)) onIsland(e); sounds(e,s,isle,gi,big,rules,apart); } finally { sound.volume.near=1; } };
   const sounds=(e,s,isle,gi,big,rules,apart) => {
     const other=G.brawl||isle?e.vs??(e.by<0?0:e.by):big?e.by===1?e.who??0:1:1-e.by, a=s.f[G.brawl||isle?Math.max(0,e.by):big?e.by===1?other:e.by:0], b=s.f[G.brawl||isle?other:1], mine=e.by===G.me, near=!(G.pair||G.brawl||G.crew)||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
@@ -260,6 +273,9 @@ async function start() {
     CROWN2=[...[.2,.55,.9,1.25,1.6,1.95,2.3,2.65,2.95].map(t => [t,'step',1,1]),[3.62,'woodblock',1.9,.6],...CROWN.filter(([t]) => t>5.1)],
     CROWN3=[...[.2,.55,.9,1.25,1.6,1.95,2.3].map(t => [t,'step',1,1]),...CROWN.filter(([t]) => t>5.7).map(([t,...c]) => [t-3.1,...c])],
     REAPS={ descend:[[.5,'woodblock',.7,.4],...[1.2,1.55,1.9,2.25,2.6,2.95,3.3,3.65,4].map(t => [t,'step',.95,1.1])], loot:[...[.2,.5,.8,1.1].map(t => [t,'step',1,1]),[1.87,'woodblock',1.9,.6],[3.42,'woodblock',2.2,.5]], haul:[...[.1,.55,1,1.45,1.9,2.35,2.8,3.25,3.7].flatMap((t,i) => [[t,'step',.85,1],[t+.05,'swing',.38+.03*(i%2),.5]])], drops:[[.12,'fall',.8,.7]] };
+  // The portal: stones come out of the ground and into place, and then it lights up. AWAY: one player is taken away in the light.
+  const OPENS=[[.0,'crack',.45,.9],[.12,'slam',.45,.7],...[...Array(6)].map((_,i) => [.35+i*.13,'woodblock',.42+.05*i,.7]),[1.0,'swing',.45,1.3],[1.35,'heal',.6,1.2]], AWAY=[[0,'heal',.75,.9],[.25,'swing',.55,.9],[.72,'swing',1.7,.9],[.9,'menuselect',1.9,.5]];
+  const sounded=(after, name, o) => { const loud=o.loud; setTimeout(() => sound.play(name,{ ...o, loud }),after*1000); }; // by the clock on the wall, because the fight's own stands still at the end of a map
   const soon=(after, name, o) => cues.push({ at:G.sim.s.now+after, gun:true, name, o:{ ...o, loud:o.loud*sound.volume.near } });
   const air={}; // the whoosh of each fighter's thrown weapon while it flies
   let cues=[], beat=0, burning=false;
@@ -290,8 +306,8 @@ async function start() {
     const here=G.mode!=='title'&&G.island&&!G.left&&s.f[G.me]; sound.place(here?G.land.id:'',here?{ x:here.x, z:here.z, yaw:input.yaw }:null,{ noticed:!!here&&G.sim.chased, boss:!!here&&(!!tune||G.sim.atTop), quiet:ui.open });
     if (G.mode!=='title') { const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n; cues=cues.filter(c => { if (c.at>s.now+15||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by]; if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
   };
-  let last=performance.now(); const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); return dt; };
-  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.trial=!!G.trial; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.dip(G.island&&G.sim.s.f[G.me].sunk>=0); ui.frame(view); };
+  let last=performance.now(), waits=0; const step=now => { const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt); if (!G.passing) waits=0; else if (!waits) waits=now; else if (now-waits>250) { waits=0; G.onward(); } return dt; };
+  let drawn=0; const frame=now => { requestAnimationFrame(frame); if (document.hidden) return; drawn=performance.now(); G.moved=0; const dt=step(now), still=ui.open&&G.mode==='ai'||G.left; view.trial=!!G.trial; view.draw(G.sim,G.mode==='title'?null:prev,G.mode==='title'?1:Math.min(1,acc/TICK),G.mode==='title'?-1:G.me,Math.min(dt*G.rate()+G.moved,.1),still&&G.sim.s.phase!=='over'); ui.dip(G.island&&(G.sim.s.f[G.me].sunk>=0||G.mode!=='title'&&G.sim.beams>=TELEPORT.pale&&!ui.over)); ui.frame(view); };
   // A hidden tab or covered window gets no frames, sometimes while still reporting itself visible, so an online duel is kept going by a timer that browsers don't slow down.
   try { const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' }))); w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) step(now); }; } catch {}
 

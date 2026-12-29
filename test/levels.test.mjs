@@ -2,9 +2,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning } from '../js/sim.js';
 import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
-import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
+import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
 import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { MOBS as CANYON_MOBS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
-const COSTS=LEVELS.costs.isle, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]];
+const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]];
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });
 const kinds=(g, k) => g.events.filter(e => e.kind===k), learn=(p, ...n) => { STATS.forEach((s,i) => p[s.field]=n[i]||0); return outfit(p,{ ...p }); }, BUY={ health:2, posture:3, damage:4, speed:5 };
@@ -13,20 +13,20 @@ const put=(p, x, z) => Object.assign(p,{ x, z, lx:x, lz:z });
 const facing=(g, i, d=1.6) => { const m=g.s.f[i], p=g.p; for (let n=1;n<14;n++) if (n!==i) Object.assign(g.s.f[n],{ state:'dead', health:0, t:9, mood:'home' }); put(p,m.x+Math.sin(m.face)*d,m.z+Math.cos(m.face)*d); p.face=m.face+Math.PI; return m; };
 
 test('levels: the price goes by the levels already bought, whichever stat they went to', () => {
-  const p=outfit({}); assert.equal(level(p),1); assert.equal(price(p,COSTS),600); p.souls=1700; assert.ok(buy(p,STATS[0],COSTS)); assert.equal(price(p,COSTS),1200); assert.equal(refuses(p,COSTS),'poor'); assert.ok(!buy(p,STATS[3],COSTS)); p.souls+=100; assert.ok(buy(p,STATS[3],COSTS)); assert.equal(p.souls,0); assert.equal(level(p),3); });
+  const p=outfit({}); assert.equal(level(p),1); assert.equal(price(p,COSTS),45); p.souls=90; assert.ok(buy(p,STATS[0],COSTS)); assert.equal(price(p,COSTS),55); assert.equal(refuses(p,COSTS),'poor'); assert.ok(!buy(p,STATS[3],COSTS)); p.souls+=10; assert.ok(buy(p,STATS[3],COSTS)); assert.equal(p.souls,0); assert.equal(level(p),3); });
 test('levels: there is no limit, Souls alone decide how often one levels up, also after falling, each player for themselves', () => {
   for (const [Sim,list] of LISTS()) { const g=new Sim({ seed:4, players:2 }); g.begin([0,0]); for (let i=1;i<list.length;i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' });
     const all=n => g.seats.map(i => i===g.seats[0]?press({ map:n }):press());
     const me=() => g.s.f[g.seats[0]], up=() => STATS.reduce((n,s) => n+points(me(),s),0); me().souls=1e6; for (let k=0;k<12;k++) { g.tick(all(2+k%4)); g.tick(all(0)); } assert.equal(up(),12);
     const was=me(); was.health=0; g.set(was,'dead'); for (let i=0;i<60*8&&me()===was;i++) g.tick(all(0)); assert.notEqual(me(),was); for (let k=0;k<8;k++) { g.tick(all(2+k%4)); g.tick(all(0)); } assert.equal(up(),20);
     const other=g.s.f[g.seats[1]]; assert.equal(STATS.reduce((n,s) => n+points(other,s),0),0); assert.equal(refuses(other,g.costs),'poor'); } });
-test('levels: beating most of the enemies before the boss pays for two, and each level costs more than the one before by the same step', () => {
-  for (const [list,costs,boss] of [[MOBS,LEVELS.costs.isle,'toast'],[CANYON_MOBS,LEVELS.costs.canyon,'chop'],[KINGDOM_MOBS,LEVELS.costs.kingdom,'bright'],[CASTLE_MOBS,LEVELS.costs.castle,'shogun']]) { const all=list.filter(m => m.kind!==boss).reduce((n,m) => n+LEVELS.earns[m.kind],0), two=2*costs.first+costs.more; assert.ok(two<=all*.85&&two>all*.6,`${two} of ${all}`); assert.ok(costs.first<all*.35&&costs.more>0);
-    const p=outfit({}); p.souls=1e6; for (let n=0;n<10;n++) { assert.equal(price(p,costs),costs.first+n*costs.more); assert.ok(buy(p,STATS[n%4],costs)); } } });
+test('levels: a Run gives about six levels on every map, the first tier is enough for more than three before the boss, and each level costs more than the one before by the same step', () => {
+  const p=outfit({}); let n=0; for (const [tier,list] of [[1,CANYON_MOBS],[2,KINGDOM_MOBS],[3,CASTLE_MOBS]]) { let got=0; for (const m of list) { if (m===list.at(-1)&&tier===1) assert.ok(got>=3); p.souls+=ranked(m.kind,tier).souls; while (buy(p,STATS[n%4],COSTS)) { n++; got++; } } assert.ok(got>=5&&got<=8,`${got} on tier ${tier}`); }
+  const q=outfit({}); q.souls=1e6; for (let k=0;k<10;k++) { assert.equal(price(q,COSTS),COSTS.first+k*COSTS.more); assert.ok(buy(q,STATS[k%4],COSTS)); } assert.ok(COSTS.more>0); });
 test('levels: whoever is beaten pays once, and everyone in the game gets all of it', () => {
-  for (const players of [1,3]) { const g=game({ players }), m=facing(g,1); m.health=1; g.J[0].resolve(0,'slash1'); assert.equal(m.state,'dead'); for (let i=0;i<30;i++) g.tick(g.seats.map(() => press())); for (const i of g.crew) assert.equal(g.s.f[i].souls,100); assert.equal(kinds(g,'souls').length,players); } });
+  for (const players of [1,3]) { const g=game({ players }), m=facing(g,1); m.health=1; g.J[0].resolve(0,'slash1'); assert.equal(m.state,'dead'); for (let i=0;i<30;i++) g.tick(g.seats.map(() => press())); for (const i of g.crew) assert.equal(g.s.f[i].souls,5); assert.equal(kinds(g,'souls').length,players); } });
 test('levels: a point is bought with a button, once for each press, and only while nobody is after the player', () => {
-  const g=quiet(game()), p=g.p; p.souls=2000; for (let i=0;i<20;i++) g.tick([press({ map:BUY.health })]); assert.equal(p.upHealth,1); assert.equal(p.souls,1400); assert.equal(p.most,125); assert.equal(p.health,125);
+  const g=quiet(game()), p=g.p; p.souls=2000; for (let i=0;i<20;i++) g.tick([press({ map:BUY.health })]); assert.equal(p.upHealth,1); assert.equal(p.souls,1955); assert.equal(p.most,125); assert.equal(p.health,125);
   g.tick([press()]); g.tick([press({ map:BUY.speed })]); assert.equal(p.upHealth,1); assert.equal(p.upSpeed,1); assert.ok(!kinds(g,'click').length&&!g.p.gun);
   const h=game(), m=facing(h,1); h.p.souls=1000; h.wake(0); h.tick([press({ map:BUY.damage })]); assert.ok(h.chased); assert.equal(h.p.upDamage,0); assert.equal(h.p.souls,1000); });
 test('levels: more health and posture, a pot heals half of it, and the shotgun button does not buy', () => {
@@ -34,7 +34,7 @@ test('levels: more health and posture, a pot heals half of it, and the shotgun b
   const h=game(), m=facing(h,1), q=learn(h.p,0,2); q.posture=120; q.calmAt=h.s.now+9; h.J[0].resolve(1,'slash1'); assert.notEqual(q.state,'stagger'); q.posture=145; q.state='free'; h.J[0].resolve(1,'slash1'); assert.equal(q.state,'stagger'); });
 test('levels: a new level fills the health, whichever stat it goes to, for the one who buys it, and spares a pot on its way to the mouth', () => {
   for (const [id,map] of Object.entries(BUY)) { const g=quiet(game({ players:2 })), [a,b]=g.seats.map(i => g.s.f[i]); a.souls=1000; a.health=b.health=30; g.tick([press({ map }),press()]); assert.equal(a.health,id==='health'?125:100); assert.equal(b.health,30); }
-  const g=quiet(game()), p=g.p; p.souls=100; p.health=30; g.tick([press({ map:BUY.speed })]); assert.equal(p.health,30); // too few Souls
+  const g=quiet(game()), p=g.p; p.souls=40; p.health=30; g.tick([press({ map:BUY.speed })]); assert.equal(p.health,30); // too few Souls
   p.souls=1000; const pots=p.pots; g.tick([press({ rematch:true })]); for (let i=0;i<10;i++) g.tick([press()]); assert.ok(p.sip>0); g.tick([press({ map:BUY.speed })]); for (let i=0;i<90;i++) g.tick([press()]); assert.deepEqual([p.health,p.pots,p.sip<0],[100,pots,true]); assert.equal(kinds(g,'healed').length,0); assert.equal(kinds(g,'dry').length,0); });
 test('levels: damage goes up for every blow of the weapon, also against giants, but not for fists and the shotgun', () => {
   const hit=(i, n, move) => { const g=game(), m=facing(g,i), p=learn(g.p,0,0,n), was=m.health; m.health=was+1000; if (move==='shotgun') g.blasting=true; g.J[i-1].resolve(0,move); return was+1000-m.health; };

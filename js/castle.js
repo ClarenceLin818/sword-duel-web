@@ -1,7 +1,6 @@
 // Road to the Shogun: one player, or up to four friends, on the way from a village through a castle town and up to the Shogun, past Peasants, Samurai, Archers, two Hatamoto, two Sumo and the Mountain Witch.
-// The rules are Scout Island's (island.js), and nothing is carried over from the other levels. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
+// The rules are Scout Island's (island.js), and on its own it starts with nothing from the other levels; in a Run (run.js) everything earned comes along. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
 // the witch, who counts as a boss of her own and whose poison stays with the players, the gate behind her hut that opens once she is beaten, and two chests.
-import { LEVELS } from './levels.js';
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
 import { SHOGUN } from './shogun.js';
@@ -19,7 +18,7 @@ export const CASTLE={
   inside:BOSS.at[0]-13.4,        // whoever is past this x is in the arena
 };
 const OPEN=DOOR.strain+DOOR.push+DOOR.swing; // so many seconds after somebody laid hands on it the gate stands open
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:7, far:DOOR.x+1, boss:SHOGUN,
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:7, tier:3, far:DOOR.x+1, boss:SHOGUN,
   keeps:{ heave:-1, hx:0, hy:0, hz:0 } }); // heave: seconds since they began to push the gate, or -1. hx, hz, hy: from where, and which way they looked
 // The gate behind the hut and the great one as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=[sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE])),sidesOf([[0,1,DOOR.x,BOSS.up+DOOR.high/2,0,0,0,0,DOOR.thick,2*DOOR.half,DOOR.high]])], some=[[],[],[],[]];
@@ -31,7 +30,6 @@ export class CastleSim extends ROAD.Sim {
   // s.hag: seconds since the witch fell, or -1. s.doors: seconds since somebody laid hands on the great gate, or -1 while it is shut. s.shuts: seconds since it began to fall shut, or -1. s.known: it has been open before.
   begin(weapons) { super.begin(weapons); Object.assign(this.s,{ hag:-1, doors:-1, shuts:-1, known:false }); }
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],healthy(),{ heave:-1 }); }
-  get costs() { return LEVELS.costs.castle; }
   get through() { return this.s.hag>=CASTLE.gate.opens; }
   get gate() { const s=this.s; return s.shuts>=0?-1:s.doors; } // how far the great gate stands open, as land.open wants it. While it falls shut nobody gets through any more
   get shut() { const n=+!this.through+2*!(this.gate>2.5); return some[n].length||!n?some[n]:some[n]=[...n&1?barred()[0]:[],...n&2?barred()[1]:[]]; }
@@ -64,7 +62,7 @@ export class CastleSim extends ROAD.Sim {
     J.anyone=fn => road.crew.some(i => !road.rides(road.s.f[i])&&road.as(i,() => fn(road.p))); }
   // The witch has as much health and posture as in the boss fight against as many as are in the game, like the Shogun.
   resize() {
-    super.resize(); const m=this.s.f[HAG], [most,brim]=WITCH.pair.size[Math.max(0,this.seats.filter(i => !this.s.f[i]?.gone).length-1)]; if (!m||m.most===most&&m.brim===brim) return;
+    super.resize(); const m=this.s.f[HAG], [most,brim]=this.might(HAG-1,WITCH.pair.size); if (!m||m.most===most&&m.brim===brim) return;
     if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
   settle(k) { super.settle(k); if (k===HAG-1&&this.many&&this.s.f[TOP]) this.resize(); }
   // Whom the camera and the effects of a giant are about: the Shogun in his arena, otherwise the giant whom the player is up against.

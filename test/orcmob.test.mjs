@@ -5,13 +5,13 @@ import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/or
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const THEY={ ...ORCS, knight:KNIGHT, peasant:PEASANT };
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
-test('their health, posture and damage are the Scout’s', () => { for (const s of Object.values(THEY)) for (const k of ['health','posture','damage','cost','basic','parried']) assert.deepEqual(s[k],SCOUT[k],k); });
+test('their posture and damage are the Scout’s, and they have one more basic hit of health, but for the Peasant', () => { for (const [id,s] of Object.entries(THEY)) assert.equal(s.health,SCOUT.health+(id==='peasant'?0:SCOUT.basic),id); for (const s of Object.values(THEY)) for (const k of ['posture','damage','cost','basic','parried']) assert.deepEqual(s[k],SCOUT[k],k); });
 for (const [id,spec] of Object.entries(THEY)) {
 const fight=(w=0, gap=1.4) => { const sim=new (mobOf(id).Sim)({ practice:true, mob:id }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
 const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=move; f.landed=false; sim.s.freeze=0; return sim.resolve(i,move); };
 
-for (const [w,arm] of WEAPON_IDS.entries()) test(`${id}, ${arm}: three basic hits beat him and two don't`, () => {
-  for (const a of ['slash1','slash2','slash3']) for (const b of ['slash1','slash2','slash3']) for (const c of ['slash1','slash2','slash3']) for (const gap of [1,1.7]) { const sim=fight(w,gap), s=sim.s.f[1];
+for (const [w,arm] of WEAPON_IDS.entries()) test(`${id}, ${arm}: ${id==='peasant'?'three':'four'} basic hits beat him and one less doesn't`, () => {
+  for (const a of ['slash1','slash2','slash3']) for (const b of ['slash1','slash2','slash3']) for (const c of ['slash1','slash2','slash3']) for (const gap of [1,1.7]) { const sim=fight(w,gap), s=sim.s.f[1]; if (id!=='peasant') land(sim,c);
     land(sim,a); land(sim,b); assert.ok(s.health>0,`${a} ${b}`); assert.notEqual(s.state,'stagger'); land(sim,c); assert.equal(s.health,0); assert.equal(s.state,'dead'); }
   for (const m of ['thrust','sprintAttack','dashAttack','rollAttack','jumpAttack','throw','critical']) { const sim=fight(w,1.7); land(sim,m); const took=spec.health-sim.s.f[1].health; assert.ok(took>=Math.min(spec.health,m==='dashAttack'?5:8),`${m} ${took}`); } });
 

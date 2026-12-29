@@ -7,7 +7,7 @@ const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/429496729
 const fight=(w=0, gap=1.4) => { const sim=new SergeantSim({ practice:true, mob:'sergeant' }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
 const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=move; f.landed=false; sim.s.freeze=0; return sim.resolve(i,move); };
 
-test('he has twice the health and posture of the Scout', () => { const f=fight().s.f[1]; assert.equal(f.health,2*SCOUT.health); assert.equal(f.most,2*SCOUT.health); assert.equal(f.brim,2*SCOUT.posture); assert.equal(SERGEANT.basic,SCOUT.basic); });
+test('he has twice the health of the Scout and takes twice as many parries', () => { const f=fight().s.f[1]; assert.equal(f.health,2*SCOUT.health); assert.equal(f.most,2*SCOUT.health); assert.equal(Math.ceil(f.brim/SCOUT.parried),2); assert.equal(SERGEANT.basic,SCOUT.basic); });
 for (const w of [0,1,2]) test(`weapon ${w}: six basic hits beat him, five neither beat him nor break his posture`, () => {
   for (const mv of ['slash1','slash2','slash3']) { const sim=fight(w,1.7), s=sim.s.f[1]; for (let i=0;i<5;i++) land(sim,mv); assert.ok(s.health>0); assert.notEqual(s.state,'stagger'); land(sim,mv); assert.equal(s.state,'dead'); } });
 test('two parries break his posture and one does not, whichever blow', () => {

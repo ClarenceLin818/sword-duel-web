@@ -21,6 +21,7 @@ import { aimThrow, aimLeap, lands } from './aim.js';
 import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
 import { Shotgun, Chest, Boon, levelling } from './shotgun.js';
+import { Portal, Beams } from './portal.js';
 import { Cones } from './sight-view.js';
 import { Barriers } from './barrier-view.js';
 import { Mood } from './crowd.js';
@@ -210,7 +211,7 @@ export class View {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t), W=type==='sword'?{ walkPose, runPose, sprintPose }:MOVE_SETS[type];
     const mob=!!sim.opts.island&&sim.playerAt(i)<0, bends=mob&&f.mood==='alert'&&f.task===3&&f.ear<0; v.low=clamp((v.low||0)+(f.low?dt/.16:bends?dt/.4:-dt/.16),0,1); // a mob bends down to a dead ally
      const n=Math.sin(f.face), c=Math.cos(f.face), k=1-Math.exp(-dt/.06); v.vf+=((f.vx*n+f.vz*c)-v.vf)*k; v.vr+=((-f.vx*c+f.vz*n)-v.vr)*k;
-    const sp=Math.hypot(v.vr,v.vf), run=W.walks?0:ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&sim.playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
+    const sp=Math.hypot(v.vr,v.vf), run=W.walks?0:ease(clamp((sp-1.3)/2.2,0,1))*(1-v.low), dart=ease(clamp((sp-RUN.speed)/(SPRINT.full-RUN.speed),0,1)), guard=sim.guarding(f), team=s.f[1].giant?0:sim.side(i), won=!(sim.beams>=0)&&(s.phase==='end'&&s.winner===team||s.phase==='over'&&s.last===team)&&!(sim.opts.island&&sim.playerAt(i)<0), prey=s.f[f.mark>0?f.mark:1]||s.f[1];
     const foot=Math.floor(v.phase*2);
     v.phase=(v.phase+dt/lerp(lerp(WALK.cycle,RUN.cycle,run),SPRINT.cycle,dart)*Math.min(1,sp/.3)*lerp(1,Math.max(1,sp/1.6),v.low))%1; v.relax+=(((mob?!sim.ready(i):sim.dist(i)>5)&&f.state==='free'&&!f.block&&s.phase!=='count'||v.draws&&s.phase==='count'&&s.t<RULES.count-v.draws?1:0)-v.relax)*(1-Math.exp(-dt/.12));
     if (Math.floor(v.phase*2)!==foot&&sp>.6&&f.state==='free'&&f.air<0) this.onStep?.(i);
@@ -303,7 +304,7 @@ export class View {
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     const gift=s.f[isle?you:Math.max(0,me)]; if (gift.boon||this.boon) (this.boon??=new Boon(this)).frame(gift.boon&&!gift.gun,gift.boonX,isle?(this.land.stand?this.land.stand({ up:0 },gift.boonX,gift.boonZ):this.land.ground(gift.boonX,gift.boonZ)):0,gift.boonZ,dt);
     for (const v of this.worn) v?.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
-    if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, mine=!b.has(s.f[you]), taker=mine?you:sim.crew.find(i => b.take(s.f[i])>=0), take=taker===undefined?-1:b.take(s.f[taker]); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt); }); this.scene(sim,at[you],dt,late(you)); this.court(sim,at[you],late(you)); }
+    if (isle) { sim.boxes.forEach((b,k) => { const C=this.world.chests[k], c=C.root.position, mine=!b.has(s.f[you]), taker=mine?you:sim.crew.find(i => b.take(s.f[i])>=0), take=taker===undefined?-1:b.take(s.f[taker]); C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt,b.twice(s.f[you])); }); this.scene(sim,at[you],dt,late(you)); this.court(sim,at[you],late(you)); this.leaves(sim,at,you); } else { if (this.portal) this.portal.root.visible=false; this.beams?.frame(-1); }
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial);
     for (const k of this.sparks) { if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1; for (const m of k.g.children) { m.position.copy(m.userData.v).multiplyScalar(k.far*Math.sqrt(u)+.03); m.scale.set(z*.6,z*2.6,z*.6); } }
     if (this.dust) for (const d of this.dust) this.drift(d,dt);
@@ -333,6 +334,10 @@ export class View {
     if (this.fired>=0) this.fired+=dt; const L=this.sun, way=this.noonThere??=(p => new T.Vector3(-Math.cos(-p)*Math.cos(-52*Math.PI/180),Math.sin(p),-Math.cos(-p)*Math.sin(-52*Math.PI/180)))(50*Math.PI/180);
     L.target.position.set(Math.round(a.x+Math.sin(this.dir)*10),Math.round(a.y),Math.round(a.z+Math.cos(this.dir)*10)); L.position.copy(L.target.position).addScaledVector(way,75); L.target.updateMatrixWorld(); const s=sim.s, shot=Math.max(-1,...sim.crew.map(i => s.f[i].shot)); if (this.land.swing) this.sprung=shot>=0?shot+late:this.sprung>=0&&this.sprung<4?this.sprung+dt:-1;
     this.world.frame(this.calm.matches?0:dt,this.cam.position,this.calm.matches?-1:this.fired,{ x:a.x, y:a.y, z:a.z, top:sim.p.top, lever:s.lever, ride:this.sprung, after:sim.freed, now:sim.shows }); }
+  // In a Run: the portal to the next map, and everybody who is taken there. Whoever wears the crown takes it along.
+  leaves(sim, at, you) {
+    const P=this.land.PORTAL, t=sim.beams, open=sim.s.portal; if (P&&(open>=0||this.portal)) { const [x,z]=this.land.at(...P.at); (this.portal??=new Portal(this)).frame(open,x,this.land.ground(x,z),z,P.looks*Math.PI/180,Math.hypot(at[you].x-x,at[you].z-z)<90,this.time); } else if (this.portal) this.portal.root.visible=false;
+    if (!(t>=0)&&!this.beams) return; const who=t>=0?sim.crew.filter(i => this.F[i]&&!sim.s.f[i].gone):[]; (this.beams??=new Beams(this)).frame(t,who.map(i => this.F[i]),who.map(i => at[i].y),this.time); if (this.king&&who.some(i => i===sim.s.reign&&!this.F[i].root.visible)) this.king.crown.visible=false; }
   // The king on his throne in the castle on Kingsbell Road.
   court(sim, a, late) { const s=sim.s; if (!(s.crown>=-1)) return this.king?.hide(); const t=s.crown<0?-1:Math.min(THRONE.total,s.crown+(s.act===0||s.act===3?late:0)), near=Math.hypot(a.x-place(0)[0],a.z-place(0)[1])<60, who=x => { const i=sim.crew.find(i => s.f[i].state===x); return i===undefined?null:this.F[i]; }, king=this.king??=new King(this);
     king.frame(s.act?THRONE.total:t,sim.dais,near,this.time); const [what,u]=sim.reaping, has=i => i<0||s.f[i].gone?'seat':this.F[i]; // who has the crown now

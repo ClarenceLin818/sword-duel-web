@@ -13,9 +13,9 @@ const face=(d, opts={}) => { const map=opts.map||0, g=new WizardSim({ seed:5, ..
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };
 const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=b => b.spT>=0&&b.spEnd<0;
 
-test('wizard: he can be chosen in practice, is as tall as a player, and has less health than a Scout and one and a half times his damage', () => {
+test('wizard: he can be chosen in practice, is as tall as a player, and has as much health as an Orc and one and a half times his damage', () => {
   const m=mobOf('wizard'), f=face(3).s.f[1]; assert.equal(m.Sim,WizardSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='wizard').length,1); assert.equal(SCALE,1);
-  assert.ok(f.health<SCOUT.health); assert.equal(f.health,15); assert.equal(f.brim,SCOUT.posture); for (const k of ['bolt','crook']) assert.equal(M[k].hits[0].damage,SCOUT.damage[0]*1.5); });
+  assert.equal(f.health,32); assert.equal(f.brim,SCOUT.posture); for (const k of ['bolt','crook']) assert.equal(M[k].hits[0].damage,SCOUT.damage[0]*1.5); });
 test('wizard: his moves have names that no other opponent uses', () => { const others=[...BOSSES,...MOBS.filter(m => m.kit&&m.id!=='wizard')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
 test('wizard: his fists never leave the staff, it stays out of the ground, and his robe covers his legs', () => {
   const poses=[...[...Object.entries(M),...Object.entries(WIZARD_CLIPS)].flatMap(([k,m]) => Array.from({ length:Math.floor(m.total*30)+1 },(_,i) => [k+' '+i,bossPose(m,i/30)])),...[0,1].flatMap(calm => [0,1].flatMap(stoop => Array.from({ length:20 },(_,i) => ['walk '+i,bossWalk(i/20,1,0,i%2,calm,stoop)])))];
@@ -25,7 +25,7 @@ test('wizard: his fists never leave the staff, it stays out of the ground, and h
 test('wizard: the staff swing hits close by, not from afar, and can be blocked and parried', () => {
   assert.ok(!UNPARRYABLE.includes('crook')&&!UNPARRYABLE.includes('bolt')); for (const d of [.9,1.6,2.3]) assert.equal(of(run(face(d),'crook'),'hit').length,1,`at ${d}`); assert.equal(of(run(face(4),'crook'),'hit').length,0);
   assert.equal(of(run(face(1.6),'crook',() => ({ block:true })),'block').length,1); const at=M.crook.hits[0].at, g=run(face(1.6),'crook',t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1); assert.equal(g.s.f[1].state,'stagger'); });
-test('wizard: two basic hits beat him with every weapon', () => { for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.4,{ w }), [,b]=g.s.f; g.resolve(0,move); assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); g.resolve(0,move); assert.equal(b.state,'dead'); } });
+test('wizard: four basic hits beat him with every weapon', () => { for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.4,{ w }), [,b]=g.s.f; for (let i=0;i<3;i++) { g.resolve(0,move); assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); } g.resolve(0,move); assert.equal(b.state,'dead'); } });
 test('wizard: a hit puts out the fire he is gathering, but not a bolt on its way or a swing', () => {
   const hit=(k,t) => { const g=face(1.4), [a,b]=g.s.f; g.begins(b,a,k); while (b.t<t) g.tick(NEUTRAL,NEUTRAL); g.resolve(0,'slash1'); return g; };
   const g=hit('bolt',.5), b=g.s.f[1]; assert.equal(b.state,'recoil'); for (let i=0;i<60;i++) g.tick(NEUTRAL,NEUTRAL); assert.equal(b.spT,-1); assert.equal(hit('bolt',THROWN.out+.05).s.f[1].state,'attack'); assert.equal(hit('crook',.3).s.f[1].state,'attack'); });

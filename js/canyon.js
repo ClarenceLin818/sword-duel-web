@@ -1,6 +1,5 @@
 // Orc Canyon: one player, or up to four friends, on the way from the dry ford up to Big Chop, past Orcs, Trolls and two Bullhorns. Asked for by Clarence.
-// The rules are Scout Island's (island.js), but nothing is carried over from there: no Souls, no levels and no shotgun. What is different is here: a shortcut with a lever, two chests, spears that fly downhill, and The Bonepit.
-import { LEVELS } from './levels.js';
+// The rules are Scout Island's (island.js), but nothing is carried over from there: no Souls, no levels and no shotgun. What is earned here goes along in a Run (run.js). What is different is here: a shortcut with a lever, two chests, spears that fly downhill, and The Bonepit.
 import { ISLAND, trail } from './island.js';
 import { ORC } from './orc.js';
 import { OBJECTS } from './canyon-objects.js';
@@ -8,10 +7,9 @@ import * as LAND from './canyon-map.js';
 const { MOBS, BOSS, CHEST2 }=LAND, FAR=232, PIT=12; // FAR: past this x lies The Bonepit. PIT: how far one can go from its middle
 
 export const CANYON={ lever:ISLAND.lever, purse:CHEST2.purse }; // purse: the Souls in the small chest
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, far:FAR, boss:ORC });
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, tier:1, far:FAR, boss:ORC });
 
 export class CanyonSim extends ROAD.Sim {
-  get costs() { return LEVELS.costs.canyon; }
   open(x, z) { return x>FAR?PIT-Math.hypot(x-BOSS.at[0],z-BOSS.at[1]):LAND.open(x,z,this.through)?1:-1; }
   bars(x, z, y) { return LAND.bars(x,z,y,this.through); }
   // Besides fighters there is the corner that the way of Big Chop's axe bends about. It has to stay in the pit.

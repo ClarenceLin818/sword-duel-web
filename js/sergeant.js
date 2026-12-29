@@ -1,5 +1,5 @@
 // The Scout Sergeant, an opponent for practice: the Scout with gold medals and two sticks. He has a combo of five blows, a block and a parry, and nothing else.
-// Asked for by Clarence, also that he has twice the Scout's health and posture. So six basic hits beat him, and two parries break his posture.
+// Asked for by Clarence, also that he has twice the Scout's health: six basic hits beat him, and two parries break his posture.
 import { NUMBERS } from './numbers.js';
 import { SCOUT, armWith, ScoutSim, scoutBot } from './scout.js';
 import './sergeant-moves.js';

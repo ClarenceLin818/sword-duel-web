@@ -1,7 +1,7 @@
 // What every boss and every big mob must have, so that a new one can't be missing something the others got. Boxes that a machine can't tick, such as the music Clarence has to hear first, are in docs/NEW_BOSS.md.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
-import { NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
+import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8')));
 const ONE=['Scoutmaster']; // has a single phase, as Clarence chose
 const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];
@@ -10,7 +10,7 @@ test('kits: every kit is whole: moves for all strings, numbers in his state for 
   assert.equal(KITS[k.arms],k,name); const f=new Sim({ seed:1 }).s.f[1]; for (const o of k.strings) { for (const m of o.moves) assert.ok(k.M[m],`${name}: ${o.id} needs ${m}`); if (o.wait) assert.ok(Number.isFinite(f[o.wait]),`${name}: ${o.id} waits on ${o.wait}`); for (const h in o.holds) assert.ok(Number.isFinite(f[h]),`${name}: ${h}`); }
   for (const m of k.unparryable) assert.ok(k.M[m]&&UNPARRYABLE.includes(m),`${name}: ${m} flashes red`); for (const n of k.numbers) assert.ok(Number.isFinite(f[n]),`${name}: ${n} is in his state`); for (const n in f) if (Array.isArray(f[n])) assert.ok(k.check?.(f),`${name}: ${n} is a list, which needs a check`); } });
 test('numbers: plain numbers for every enemy, and what he does in a fight is what they say', () => {
-  for (const [id,{ blows:all={}, ...n }] of Object.entries(NUMBERS)) { assert.ok(n.souls>0&&n.parried>0,id); (function plain(x) { if (typeof x==='object') Object.values(x).forEach(plain); else assert.ok(Number.isFinite(x),id); })({ all, ...n }); }
+  for (const [id,{ blows:all={}, ...n }] of Object.entries(NUMBERS)) { assert.ok(TYPES[n.type]&&n.parried>0,id); delete n.type; (function plain(x) { if (typeof x==='object') Object.values(x).forEach(plain); else assert.ok(Number.isFinite(x),id); })({ all, ...n }); }
   for (const { kit:k } of kits) { const id={ boss:'toast', paladin:'bright', orc:'chop' }[k.id]||k.id, N=NUMBERS[id]; assert.ok(N?.blows,id); for (const [m,[damage]] of Object.entries(N.blows)) if (k.M[m]) assert.equal(k.M[m].damage,damage,`${id}: ${m}`); } });
 test('kits: every boss has drills, sizes for four, tips, and, but for the mini-boss with one phase, a second phase with the shockwave', () => { for (const b of BOSSES) { const k=b.kit, S=k.spec, one=ONE.includes(b.name);
   if (one) assert.equal(S.hot,0); else assert.ok(S.hot>0&&S.shock.reach>0&&k.clips.ignite.burst>0,b.name); assert.equal(S.pair.size.length,4); assert.ok(drills(k).length>=k.strings.length/2,b.name); assert.ok(b.tips.length>=3&&/shockwave/.test(b.tips.at(-1))===!one,b.name); if (k.music) assert.ok(PIECES[k.music],b.name); if (one) continue;

@@ -2,13 +2,14 @@
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
 import { FLOORS } from './sim.js';
 import { bossNo } from './bosses.js';
+import { runCard } from './run.js';
 export const VERSION = 127;
 const mapOf=m => FLOORS[m.map]?+m.map:0;
 const LETTERS='abcdefghjkmnpqrstuvwxyz23456789', PREFIX='qbd-';
-// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle-, one to Orc Canyon with canyon-, one to Kingsbell Road with kingdom- and one to the Road to the Shogun with castle-, so that whoever opens it knows what they are joining.
+// An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-, one to Scout Island with isle-, one to Orc Canyon with canyon-, one to Kingsbell Road with kingdom-, one to the Road to the Shogun with castle- and one to a Run through several of them with run-, so that whoever opens it knows what they are joining.
 export const newCode = kind => (kind?kind+'-':'')+[...crypto.getRandomValues(new Uint8Array(8))].map(x => LETTERS[x%LETTERS.length]).join('');
-export const kindOf = code => (/^(boss|pvp|isle|canyon|kingdom|castle)-/.exec(code)||[])[1]||'';
-export const codeIn = hash => (/^#((?:boss-|pvp-|isle-|canyon-|kingdom-|castle-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
+export const kindOf = code => (/^(boss|pvp|isle|canyon|kingdom|castle|run)-/.exec(code)||[])[1]||'';
+export const codeIn = hash => (/^#((?:boss-|pvp-|isle-|canyon-|kingdom-|castle-|run-)?[a-z2-9]{8})$/.exec(hash)||[])[1];
 // For testing on one computer: ?broker=9000 uses a PeerServer on that port. Ignored anywhere but localhost.
 const local = () => { const p=new URLSearchParams(location.search).get('broker'); return p&&['localhost','127.0.0.1'].includes(location.hostname) ? { host:'localhost', port:+p, path:'/', secure:false, config:{ iceServers:[] } } : {}; };
 const WHY = { gone:'That invite isn’t open any more. Ask your friend for a new link.', full:'That invite already has as many players as fit.', version:'Your friend has a different version of the game. Both of you should reload the page.',
@@ -23,9 +24,9 @@ export const uneven = sides => new Set(sides).size<2; // nobody to fight
 // connected. Any other invite has a waiting room instead, and the host starts the fight for everyone in it.
 export class Net {
   // on: { open(), room(list, busy, me, mode, boss, level), start(info), message(m, player), left(player), gone(), fail(text) }
-  // info: { n, me, rtt, names, weapons, map, seed, id, mode, sides, boss, level }. level is the difficulty in one of the levels. mode is 'ffa' or 'team', and sides holds everyone's side in a team fight, and boss is which one it is, by his number in bosses.js. The player's number in the fight is 0 for the host and 1 to 3 for the others.
+  // info: { n, me, rtt, names, weapons, map, seed, id, mode, sides, boss, level, run }. run is which map of a Run it is and what everybody brings along, see runCard in run.js. level is the difficulty in one of the levels. mode is 'ffa' or 'team', and sides holds everyone's side in a team fight, and boss is which one it is, by his number in bosses.js. The player's number in the fight is 0 for the host and 1 to 3 for the others.
   constructor(on) { this.on=on; this.peer=null; this.links=[]; this.live=false; this.fights=0; this.told=0; this.list=[]; } // fights and told count up, because messages can overtake each other
-  hello(h) { this.mine=h; } // () => ({ name, weapon, map, seed, side, mode, boss, level }). The host's seed decides what the boss does
+  hello(h) { this.mine=h; } // () => ({ name, weapon, map, seed, side, mode, boss, level, run }). run: for the host of a Run, a function from the numbers that everybody who starts now had in the fight before, or -1, to that. The host's seed decides what the boss does
   get kind() { return kindOf(this.code); }
   get party() { return !!this.kind; }
   host(code) {
@@ -62,7 +63,7 @@ export class Net {
         else if (l.player) this.on.message(m,l.player); }
       else if (m.t==='room'&&Array.isArray(m.list)&&m.k>this.told) { this.told=m.k; clearTimeout(this.timer); this.inside=true; this.list=m.list.slice(0,ROOM).map(card); this.on.room(this.list,!!m.busy,m.you|0,modeOf(m),bossNo(m.boss),levelOf(m)); }
       else if (m.t==='go'&&l.them&&Array.isArray(m.names)&&Array.isArray(m.weapons)) { const n=m.names.length, me=m.me|0; if (n<2||n>ROOM||me<1||me>=n||m.weapons.length!==n||!(m.id>this.fights)) return; const mode=modeOf(m), sides=mode==='team'&&Array.isArray(m.sides)?m.sides.map(s => s&1):[]; if (mode==='team'&&(sides.length!==n||uneven(sides))) return; this.fights=m.id; clearTimeout(this.timer); this.inside=this.live=true;
-        this.on.start({ n, me, rtt:Math.min(2000,Math.max(0,+m.rtt||0)), names:m.names.map(tidy), weapons:m.weapons.map(w => w&3), map:mapOf(m), seed:m.seed|0, id:m.id|0, mode, sides, boss:bossNo(m.boss), level:levelOf(m) }); }
+        this.on.start({ n, me, rtt:Math.min(2000,Math.max(0,+m.rtt||0)), names:m.names.map(tidy), weapons:m.weapons.map(w => w&3), map:mapOf(m), seed:m.seed|0, id:m.id|0, mode, sides, boss:bossNo(m.boss), level:levelOf(m), ...(this.kind==='run'&&{ run:runCard(m.run,n) }) }); }
       else if (this.live) this.on.message(m,0); });
     c.on('close',() => { if (mine()) this.drop(l); }); c.on('error',() => { if (mine()&&!this.live&&!this.inside&&this.me===1) this.stop('blocked'); });
   }
@@ -74,7 +75,7 @@ export class Net {
   // The host starts a fight with everyone who is ready, also with those who were in the last one.
   start() {
     const L=this.links.filter(l => l.ready), h=this.mine(); if (this.me!==0||!L.length) return; const all=[this.card(),...L.map(l => l.them)], mode=modeOf(h), sides=mode==='team'?split(all.map(card)):[]; if (this.kind==='pvp'&&mode==='team'&&uneven(sides)) return; this.live=true; const id=++this.fights;
-    const info={ n:all.length, names:all.map(x => x.name||''), weapons:all.map(x => x.weapon), map:h.map, seed:h.seed, id, mode, sides, boss:bossNo(h.boss), level:levelOf(h) }; L.forEach((l,i) => { l.player=i+1; });
+    const info={ n:all.length, names:all.map(x => x.name||''), weapons:all.map(x => x.weapon), map:h.map, seed:h.seed, id, mode, sides, boss:bossNo(h.boss), level:levelOf(h), ...(this.kind==='run'&&{ run:runCard(h.run([0,...L.map(l => l.player||-1)]),all.length) }) }; L.forEach((l,i) => { l.player=i+1; });
     for (const l of L) this.to(l,{ t:'go', ...info, me:l.player, rtt:l.rtt });
     this.on.start({ ...info, me:0, rtt:Math.max(...L.map(l => l.rtt)) }); if (this.party) this.tell(); }
   // The fight goes on without the network, for a host whose friends have all left. The waiting room stays open.

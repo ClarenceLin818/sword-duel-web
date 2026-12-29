@@ -6,7 +6,7 @@ import { MobSim } from './blocks.js';
 import { SCOUT } from './scout.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, BULLHORN_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
 
-// Twice an orc's health and damage, and an orc has the Scout's: six basic hits beat him. The posture is ours, twice as much too: two parries break it.
+// A Tank (TYPES in numbers.js), with twice an orc's damage.
 export const BULLHORN={ ...built('bullhorn'), name:'Bullhorn',
   radius:.80, critical:2.2, struck:BULLHORN_CLIPS.struck.total, ignite:BULLHORN_CLIPS.ignite.total,
   turn:3.4, aim:3.8, walk:STRIDE.speed, accel:10, hot:0, haste:1, // hot 0: he never gets a second phase

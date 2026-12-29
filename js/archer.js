@@ -6,7 +6,7 @@ import { SCOUT } from './scout.js';
 import { MobSim, Throws, FLYING } from './blocks.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, ARCHER_UNPARRYABLE, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
 
-// Three basic hits beat him, whatever the weapon, and one parry breaks his posture, also that of an arrow.
+// He is one of the Basic mobs (TYPES in numbers.js), and one parry breaks his posture, also that of an arrow.
 export const ARCHER={ ...built('archer'), name:'Archer',
   radius:.40, kneel:2.4, critical:1.9, struck:ARCHER_CLIPS.struck.total, ignite:ARCHER_CLIPS.ignite.total,
   turn:5.2, aim:5.6, walk:STRIDE.speed, accel:16, hot:0, haste:1, step:1.6, nag:.08,

@@ -78,5 +78,5 @@ export class ShogunSim extends BossSim {
   resolve(i, move) {
     if (i!==1||move!=='seize'&&move!=='cast') return super.resolve(i,move); const s=this.s, [p,f]=s.f;
     if (move==='seize') { if (f.move!=='seize'||this.caught) return 'miss'; f.from=this.span(); this.set(p,'held',HELD); this.emit('grab',0,{ move }); f.moves=''; this.begins(f,p,'cast'); return 'grab'; }
-    const damage=this.god?0:M.cast.hits[f.hitN].damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); if (!this.god) { p.flash=0; s.freeze=Math.max(s.freeze,RULES.hitPause); } p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
+    const damage=this.god?0:this.blow(f,'cast').damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); if (!this.god) { p.flash=0; s.freeze=Math.max(s.freeze,RULES.hitPause); } p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
 }

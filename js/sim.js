@@ -203,7 +203,7 @@ export class Sim {
     for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
-    else if (s.phase==='end' && s.t>=RULES.roundEnd) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=this.none(); this.emit('over',s.last); } else this.round(input); }
+    else if (s.phase==='end' && s.t>=this.pausing) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=this.none(); this.emit('over',s.last); } else this.round(input); }
   }
   step(input) {
     const s=this.s, idle=s.phase!=='fight', f=s.f;
@@ -481,6 +481,7 @@ export class Sim {
     foe.slide=m.turns&&!m.heavy?SPIN.push:(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy]; this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
   breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=f.backed=false; this.emit('break',i); }
+  get pausing() { return RULES.roundEnd; } // seconds between the end of a round and what follows
   finish() {
     const s=this.s, dead=s.f.map(f => f.state==='dead'); if (!dead[0]&&!dead[1]) return;
     s.winner=dead[0]&&dead[1]?-1:dead[0]?1:0; s.last=s.winner; if (s.winner>=0) s.wins[s.winner]++; // if both fall together the round is played again
