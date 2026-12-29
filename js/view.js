@@ -34,6 +34,7 @@ import { PARTS as KNIGHT, PAINT as LIVERY, SWORD, STEEL, MOODS as DUTIFUL, HEAD 
 import { PARTS as SAMURAI, PAINT as LACQUER, KATANA, STEEL as HONED, MOODS as GRIM, HEAD as VISOR } from './samurai-model.js';
 import { PARTS as PEASANT, PAINT as TATTERS, HOE, FARM, MOODS as WEARY, HEAD as BRIM } from './peasant-model.js';
 import { BODIES, PAINTS, WEAPONS as GEAR, TIMBER, MOODS as FIERCE, HEAD as BROW } from './orcmob-model.js';
+const CINE=.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css
 
 // What fighters can wear: one of the two figures, in its own colours or others. 0 to 3 are the players in the order they joined; 4 and 5 are more warm ones, 6 and 7 more cool ones, for the two sides of a team fight. sim.look(i) says which one fighter i wears.
 export const LOOKS=[{ team:'Rooster', colour:'#d8412f', glow:'#ff6a4d' },{ team:'Heron', colour:'#1c9c98', glow:'#35d6cf' },
@@ -343,7 +344,7 @@ export class View {
     film(sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,s.crown),sim.how),sim.dais); }
   // at, look: [x, z, up], up over y.
   films({ at:[x,z,up], look:[u,w,to], knees, high }, y, dt) { // knees, high: see haulShot in throne.js
-    const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; if (high) { const far=Math.hypot(x-u,z-w), half=high/2*(tall?1.1/cam.aspect:1); up=to=knees+half; cam.position.y=y+up; cam.fov=2*Math.atan(half/far)*180/Math.PI; } cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
+    const cam=this.cam, tall=cam.aspect<1; this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; if (high) { const far=Math.hypot(x-u,z-w), half=high/2/(1-2*CINE)*(tall?1.1/cam.aspect:1); up=to=knees+half*(1-2*CINE); cam.position.y=y+up; cam.fov=2*Math.atan(half/far)*180/Math.PI; } cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
