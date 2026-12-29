@@ -332,7 +332,7 @@ export class View {
     king.frame(s.heir<0?t:-2,sim.dais,near,this.time); king.crowned(t,near,s.heir>=0,s.heir<0?null:who('cast'),who('crown')||who('reign')); }
   // The camera while somebody takes his throne, for everyone.
   scenes(sim, dt) {
-    const cam=this.cam, tall=cam.aspect<1, S=sim.last>=0?finaleAt(sim.last):shotAt(Math.min(THRONE.total,sim.s.crown),sim.s.heir>=0), y=sim.dais, [x,z]=place(S.at[0],S.at[1]), [u,w]=place(S.look[0],S.look[1]); this.shake*=Math.exp(-dt*11); cam.position.set(x,y+S.at[2],z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; cam.lookAt(u,y+S.look[2],w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
+    const cam=this.cam, tall=cam.aspect<1, S=sim.closing>=0?finaleAt(sim.closing):shotAt(Math.min(THRONE.total,sim.s.crown),sim.s.heir>=0), y=sim.dais, [x,z]=place(S.at[0],S.at[1]), [u,w]=place(S.look[0],S.look[1]); this.shake*=Math.exp(-dt*11); cam.position.set(x,y+S.at[2],z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42; cam.lookAt(u,y+S.look[2],w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
   unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.

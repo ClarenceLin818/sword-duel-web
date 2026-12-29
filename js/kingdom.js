@@ -90,7 +90,7 @@ export class KingdomSim extends ROAD.Sim {
   // ---------- the king and his throne ----------
   // Whom the camera shows, for everyone: the player who takes the throne, and at the very end the one who has it. Otherwise -1.
   get kinged() { const s=this.s; return s.act===ACT.last?s.f[s.reign]?.gone?-1:s.reign:s.crown>=0&&(!s.act||s.act===ACT.takes)?this.crew.find(i => s.f[i].state==='crown')??-1:-1; }
-  get last() { return this.s.act===ACT.last?this.s.span:-1; } // seconds since the last shot began, or -1
+  get closing() { return this.s.act===ACT.last?this.s.span:-1; } // seconds since the last shot began, or -1
   get fights() { return this.s.act===ACT.fight; }
   // Does this player still have to choose? And how many seconds are left for it.
   get asked() { const s=this.s, p=this.p; return s.phase==='fight'&&s.act===ACT.choose&&!p.vow&&!p.gone&&this.me!==s.reign; }
