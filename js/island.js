@@ -322,8 +322,10 @@ class Trail extends Sim {
   aims(f, foe, yaw) { return this.J[this.s.f.indexOf(foe)-1].aims(f,foe,yaw); }
   finisher(i) { return this.crew.find(j => this.immune(this.s.f[j])&&this.s.f[j].mark===i)??-1; } // who is landing a critical strike on mob i, or -1
   stands(i) { return i>0&&i<=TOP+1&&this.s.f[i]?.state!=='dead'; }
-  get lord() { return this.atTop?this.giant:0; } // whose name and health stand on the screen like a boss's, or 0
-  chief(i) { return i===TOP+1; } // is i the level's boss?
+  // Whose name and health stand on the screen like a boss's, or 0: the boss's in his arena, and a mini-boss's while he is after somebody near this player.
+  get lord() { if (this.atTop) return this.giant; const p=this.p; return this.mobs.find(i => i!==TOP+1&&this.chief(i)&&this.after(i)&&far(this.s.f[i],p)<ISLAND.leash+10)||0; }
+  last(i) { return i===TOP+1; } // is i the level's boss?
+  chief(i) { return this.last(i)||!!KINDS[MOBS[i-1]?.kind]?.mini; } // is i he, or a mini-boss?
   after(i) { return this.stands(i)&&this.s.f[i].mood==='after'; }
   alarmed(i) { return this.stands(i)&&this.s.f[i].mood==='alert'; } // by a dead ally, or by one who is after a player
   ready(i) { return this.after(i)||this.alarmed(i)||this.stands(i)&&this.s.f[i].eyesOn>=0; } // Only then does a mob hold his weapon ready, however near the player is. Asked for by Clarence

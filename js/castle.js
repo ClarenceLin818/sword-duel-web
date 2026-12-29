@@ -67,12 +67,8 @@ export class CastleSim extends ROAD.Sim {
     super.resize(); const m=this.s.f[HAG], [most,brim]=WITCH.pair.size[Math.max(0,this.seats.filter(i => !this.s.f[i]?.gone).length-1)]; if (!m||m.most===most&&m.brim===brim) return;
     if (m.state!=='dead') m.health=Math.ceil(m.health/m.most*most); m.posture*=brim/m.brim; m.most=most; m.brim=brim; }
   settle(k) { super.settle(k); if (k===HAG-1&&this.many&&this.s.f[TOP]) this.resize(); }
-  chief(i) { return i===TOP||i===HAG; }
   // Whom the camera and the effects of a giant are about: the Shogun in his arena, otherwise the giant whom the player is up against.
   get giant() { const p=this.p; return p.top?TOP:this.s.f[p.foe]?.giant?p.foe:TOP; }
-  // Whose name and health stand on the screen like a boss's: his, and the witch's while she is after somebody near.
-  get lord() { return this.p.top?TOP:this.after(HAG)&&far(this.s.f[HAG],{ at:[this.p.x,this.p.z] })<ISLAND.leash+10?HAG:0; }
-
   // Whose music plays: the Shogun's in his arena, the witch's while she is up against somebody near. Her last chord has time to ring out, and so has the one for a player whom she beat.
   get tune() { const s=this.s, p=this.p, h=s.f[HAG]; if (p.top) return TOP; if (h.state==='dead') return s.hag<8?HAG:0; return this.lord===HAG||p.state==='dead'&&p.hitBy===HAG?HAG:0; }
 

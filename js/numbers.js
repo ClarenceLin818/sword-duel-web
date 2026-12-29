@@ -46,7 +46,7 @@ export const NUMBERS={
   sumo:{ ...mob, souls:400, health:LIFE*4, posture:POSTURE*3, dent:13,
     blows:{ palm:[10,13], palm2:[10,13], palm3:[16,18], grab:[0,0], hold:[8,0], tackle:[24,22], skid:[0,0] }, squeezes:[8,9,13], // of his hug, one after the other
     pause:[[.20,.60],[.20,.60]], first:.5, waits:{ leapAt:2.8, rushAt:9 }, firsts:{ spinAt:0, leapAt:1.2, rushAt:3 } },
-  scoutmaster:{ parried:scout.parried, souls:800, health:104, posture:POSTURE*3,
+  scoutmaster:{ parried:scout.parried, souls:800, size:[[104,POSTURE*3],[208,180],[351,240],[481,300]], // a mini-boss. More than one only counts in Fight the Boss, and grows as Big Toast's does; on Scout Island he always has the first
     blows:{ swipe:[12,15], swipe2:[12,15], slam:[18,18], grab:[0,0], hold:[50,0] },
     pause:[[.10,.45],[.10,.45]], first:.4, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },
 

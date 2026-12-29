@@ -12,7 +12,8 @@ Name, arena, size, weapon, look. Health and posture against one player (the othe
 - `js/<id>.js`: a class that extends `BossSim`, its spec (`{ ...built('<id>'), name, map, ... }`) and its kit made with `enlist`. Every field of a kit is explained above `enlist` in `js/boss.js`.
 - `js/<id>-moves.js` (damage comes from `blows('<id>')`), `js/<id>-model.js`; a look in `js/boss-view.js`.
 - One line at the END of `BOSSES` in `js/bosses.js` (online and in logs a boss goes by his place), made with `boss(Sim, kit, { ... })`.
-- One line in `js/cast.js`, if he stands in a level.
+- One line in `js/cast.js`, if he stands in a level. A mini-boss gets `mini:true` there: his name and bar then show while he is after somebody near, and the camera locks on to him like on a boss.
+- `hot:0` in his spec for one phase only: no shockwave, no tip about it, no phases in the attack picker (`scoutmaster.js`).
 - His arena: `data/<map>.json`, `MAP_IDS` and `FLOORS` in `js/sim.js`, `MAPS` in `js/ui.js`, the load list in `js/main.js`, the radius in `test/camera.test.mjs`.
 - `index.html` import map.
 
