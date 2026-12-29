@@ -23,7 +23,7 @@ export const armWith=spec => { const id=spec.arm; RIPOSTE.reach[id]=spec.riposte
     parry:c.side, heavy:!!c.heavy, clears:spec.clears[i], root:c.ch.root, blade, arc:[Math.min(...at)-edge,Math.max(...at)+edge] }]; })) };
   const special=(mv, more) => { const c=EXTRA[id+'_'+mv]; return A.M[mv]={ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:null, guard:c.guard, total:c.total, glint:c.glint, next:null, near:0, parry:c.side, heavy:true, clears:null, root:c.ch.root, blade:null, arc:[-.35,.35], ...more }; }, { charge, grab }=spec;
   if (charge) for (const mv of CHARGES) { const { damage, cost, reach, clears }=charge, m=special(mv,{ damage, posture:cost, reach, clears }), edge=Math.asin(RULES.radius/reach); m.blade=BLADES[id]?.[mv]||null; if (m.blade) { const a=m.blade.map(r => Math.atan2(r[2],r[3])); m.arc=[Math.min(...a)-edge,Math.max(...a)+edge]; } m.travel=reach+m.root.at(-1)[1]; }
-  if (grab) { special('grab',{ damage:0, posture:0, reach:grab.reach, still:true, travel:grab.reach+grab.lunge }); special('hold',{ damage:grab.damage, posture:0, reach:0, travel:0, sure:true, still:true }); if (!UNPARRYABLE.includes('grab')) UNPARRYABLE.push('grab'); }
+  if (grab) { special('grab',{ catches:true, damage:0, posture:0, reach:grab.reach, still:true, travel:grab.reach+grab.lunge }); special('hold',{ damage:grab.damage, posture:0, reach:0, travel:0, sure:true, still:true }); if (!UNPARRYABLE.includes('grab')) UNPARRYABLE.push('grab'); }
   return A; };
 armWith(SCOUT);
 
