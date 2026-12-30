@@ -3,14 +3,14 @@
 import { arenaNo } from './catalog.js';
 import { BOSS, BossSim, built, enlist } from './boss.js';
 import { MobSim, Brawls, Throws, FLYING } from './blocks.js';
-import { CHIEFTAIN_MOVES as M, CHIEFTAIN_CLIPS, FLINGS, RAIN, CRY, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './chieftain-moves.js';
+import { CHIEFTAIN_MOVES as M, CHIEFTAIN_CLIPS, FLINGS, RAIN, CRY, STRIDE, BODY, SCALE, BLOWS, bossPose, bossBones, bossSticks } from './chieftain-moves.js';
 import { joins } from './registry.js';
 import { STEP } from './sim.js';
 
 export const CHIEFTAIN={ ...built('chieftain'), name:'Troll Chieftain', map:arenaNo('orcpit'), start:[-6,4],
   radius:.62, kneel:2.6, critical:2.0, struck:CHIEFTAIN_CLIPS.struck.total, ignite:CHIEFTAIN_CLIPS.ignite.total,
   turn:4.8, aim:5.2, walk:STRIDE.speed, accel:14, hot:0, haste:1, // hot 0: no second phase like a boss's, and no shockwave. His frenzy is f.wild
-  step:2.6, nag:.08, keep:[3.3,1.9], follow:4.6, front:.60,
+  step:2.6, nag:.08, keep:[3.3,1.9], follow:4.6, front:.60, backs:1.7, stretch:.4, // see TROLL
   frenzy:.5, // from this share of his health on he wants to roar
   waits:{ leapAt:4.5, diveAt:8, cryAt:5, rainAt:9 }, firsts:{ ...BOSS.firsts, leapAt:1.5, diveAt:4, cryAt:0, rainAt:0 } }; // leapAt: between two volleys. diveAt: between two leaps. cryAt: until he tries to roar again, once he is on his feet. rainAt: between two leaps with three spears
 
@@ -25,7 +25,7 @@ const STRINGS=[ { id:'stabs', moves:['gore','scythe'], near:0, far:4.3, w:2 }, {
 const from=(k, t) => bossBones(bossPose(M[k],t)).spear.at.map(v => v*SCALE), FROM=from('fling1',FLINGS.fling1.out), REACH=BODY.tip*SCALE;
 const SHOTS=Object.fromEntries(Object.keys(FLINGS).map(k => [k,{ move:k, back:'leapback', out:FLINGS[k].out, flight:FLIGHT, from:FROM, reach:REACH, near:REACH }]));
 const DROPS=RAIN.outs.map(out => ({ ...SHOTS.fling1, move:'rain', out, flight:FALLING, from:from('rain',out) })); // each of the three leaves his hand somewhere else, high over the ground
-export const WARSPEAR=enlist({ id:'chieftain', spec:CHIEFTAIN, M, clips:CHIEFTAIN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'warspear', variant:'warspear', strings:STRINGS, spin:'', wakes:{ leapAt:.6, diveAt:3, rainAt:0 }, own:{ ...FLYING, spBig:0, wild:0 }, check:b => [0,1].includes(b.wild), bare:['free','attack','recoil'],
+export const WARSPEAR=enlist({ id:'chieftain', spec:CHIEFTAIN, M, clips:CHIEFTAIN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'warspear', variant:'warspear', blows:BLOWS, strings:STRINGS, spin:'', wakes:{ leapAt:.6, diveAt:3, rainAt:0 }, own:{ ...FLYING, spBig:0, wild:0 }, check:b => [0,1].includes(b.wild), bare:['free','attack','recoil'],
   attacks:{ combo:'gore scythe reaper gore2', jump:'crash crash2 skyfall', shot:'fling1 fling2 fling3 rain', step:'leapback warcry' }, red:'skyfall', drills:{ skip:['warcry'] }, sounds:{ warcry:[['roar',CRY.roars-.12],['roar',CRY.roars+.72]] }, shot:SHOTS.fling1, lobs:['volley'] });
 // Does he hold a spear now?
 export const armed=(f, t=f.t) => { if (f.state==='attack'&&f.move==='rain') { const last=RAIN.outs.findLast(o => t>=o-1e-6); return last===undefined||t>=(last===RAIN.outs.at(-1)?RAIN.again:last+RAIN.next); } const F=f.state==='attack'&&FLINGS[f.move]; return !F||t>=F.from&&t<F.out-1e-6||t>=F.next; };
