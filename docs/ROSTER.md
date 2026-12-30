@@ -8,9 +8,9 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 
 | Weapon | Damage of slash 1, 2, 3, thrust | Posture cost | Time to hit (s) | Where |
 | --- | --- | --- | --- | --- |
-| quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | data/weapon-stats.json |
-| broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 30 | 0.6 / 0.5 / 0.7 / 1.1 | data/weapon-stats.json |
-| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.5 / 0.9 | data/weapon-stats.json |
+| quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | js/weapons.js |
+| broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 30 | 0.6 / 0.5 / 0.7 / 1.1 | js/weapons.js |
+| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.5 / 0.9 | js/weapons.js |
 
 ## Mobs
 
@@ -46,3 +46,32 @@ Health and posture against 1 / 2 / 3 / 4 players.
 | The Shogun | 481 / 962 / 1443 / 1924 | 240 / 280 / 320 / 360 | 50% health | kesa 12, kesa2 12, rise 11, fall 16, still 18, still2 18, still3 18, level 13, lunge 13, dashcut 16, gale 7, iai1 26, cast 14, press 13, sidecut 12, needle 12, flow 9, scissor 19, scissor2 19, twinrush 14, twingale 7, lance 15, tides 9 | shogun in js/numbers.js; rules in js/shogun.js |
 | Mountain Witch | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | 55% health | knives 8, knives2 8, potion 6, cut 9, feed 10, claw1 12, claw2 12, claw3 16, maul 7 | witch in js/numbers.js; rules in js/witch.js |
 | Scoutmaster | 143 / 286 / 429 / 572 | 120 / 160 / 200 / 240 | none | swipe 12, swipe2 12, slam 18, hold 50 | scoutmaster in js/numbers.js; rules in js/scoutmaster.js |
+
+## Types of attack
+
+What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps.
+
+| Enemy | combo | heavy | jump | charge | whirl | shot | area | grab | hold | skid | teleport | step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scout | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Depraved Scout | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
+| Scoutmaster | swipe, swipe2 | slam |  |  |  |  |  | grab! | hold |  |  |  |
+| Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Troll | stab, sweep |  | plunge |  |  | javelin |  |  |  |  |  | skip |
+| Bullhorn | reap, reap2 | ram |  |  |  |  | timber! |  |  |  |  |  |
+| Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Wizard | crook |  |  |  |  | bolt |  |  |  |  |  | retreat |
+| Mounted Knight | hew, cross | trample |  | ridedown! |  |  |  |  |  |  |  |  |
+| Grand Wizard | scepter |  |  |  |  | zap | storm!, stream! |  |  |  | blink |  |
+| Archer | bowswipe, bowreturn |  |  |  |  | arrow, longdraw! |  |  |  |  |  | hopback |
+| Hatamoto | slash1, slash2, slash3 | thrust!, charge2!, charge3! |  |  |  |  |  | grab! | hold |  |  |  |
+| Samurai | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Peasant | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
+| Sumo | palm, palm2 | palm3 |  | tackle! |  |  |  | grab! | hold | skid |  |  |
+| Big Toast | swat, swat2, drum, poke, behind, behindL | smash, clap | flop! |  | spin! |  |  |  |  |  |  |  |
+| Sir Brightmane | swing, backswing, butt, behind, behindL | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  |
+| Big Chop | chop, chop2, hook, short, behind, behindL | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |
+| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still, still2, still3, iai1, scissor, scissor2 |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  |
+| Mountain Witch | cut, claw1, claw2 | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint |

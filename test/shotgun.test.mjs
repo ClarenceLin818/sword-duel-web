@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { loadWeapons, pack, RULES, ARMS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { SERGEANT } from '../js/sergeant.js';
 import { MOBS, CHEST, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/island-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const N=ISLAND.gun, SERG=10, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13);
 const put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), hits=g => kinds(g,'hit').filter(e => e.move==='shotgun').map(e => e.by).sort((a,b) => a-b);
 const game=(w=0) => { const g=new IslandSim({ seed:4 }); g.begin([w]); g.p.gun=true; return g; }, beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
@@ -56,4 +56,4 @@ test('shotgun: the reticle knows whether a shot would hit, whichever way the pla
 test('shotgun: the cone is a third as wide as it first was, and in God mode it is always ready', () => {
   assert.ok(Math.abs(N.arc*180/Math.PI*2-56/3)<1e-9); const fires=(god, n=300) => { const g=range([]); g.opts.god=god; run(g,n,i => go(0,{ map:i%6<3?1:0 })); return kinds(g,'blast').length; };
   assert.equal(fires(false),1); const n=fires(true); assert.ok(n>=12&&n<=20,`${n} shots in 5 s`);
-  const g=range([[SERG,0,3]]); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.opts.god=true; assert.ok(g.covers(0)); assert.equal(g.loads(g.p),0); g.opts.god=false; assert.ok(g.loads(g.p)>8); });
+  const g=range([[SERG,0,3]]); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.opts.god=true; assert.ok(g.covers(0)); assert.equal(g.loads(g.p,'gun'),0); g.opts.god=false; assert.ok(g.loads(g.p,'gun')>8); });

@@ -5,9 +5,8 @@
 // The players are simple on purpose, so the numbers compare enemies with each other; they don't say how a person does.
 //   Masher: walks in and keeps attacking.   Guard: blocks every blow he can, rolls away from red ones, and attacks in the gaps.
 // Read it like this: an enemy the Masher beats nearly always is a pushover; one the Guard hardly ever beats is a wall. Flags mark both.
-import fs from 'node:fs';
 const here=f => new URL('../'+f,import.meta.url);
-const { loadWeapons, pack, thought, NEUTRAL, UNPARRYABLE, WEAPON_IDS, TICK }=await import(here('js/sim.js')); loadWeapons(JSON.parse(fs.readFileSync(here('data/weapon-stats.json'),'utf8')));
+const { loadWeapons, pack, thought, NEUTRAL, UNPARRYABLE, WEAPON_IDS, TICK }=await import(here('js/sim.js')); loadWeapons();
 await (await import(here('js/catalog.js'))).needAll();
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js')), { Bot, PRESETS }=await import(here('js/bot.js'));
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;

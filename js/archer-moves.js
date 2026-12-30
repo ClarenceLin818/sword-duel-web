@@ -1,10 +1,9 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
-import { tools, along, mixPose } from './wizard-moves.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
-export { along, mixPose };
-const { add, sub, dot, len, unit, cross, frame, put, pointing, bend, ease, track, aimed, flat }=tools;
+export { along, mixed as mixPose };
 export const SCALE = 1;
 export const BODY = { hip:.742, hipX:.106, hipY:-.042, spine:.86, shoulder:[.2226,.338,0], neck:.454, upper:.307, fore:.286, fist:.085, thigh:.298, shin:.286, ankle:.117, tip:1.02, butt:.62, mallow:.9, thick:.09 };
 // upper, fore: arm lengths, the second up to the wrist, and the middle of the fist is that much further. tip: how much of the bow hits, from his left fist to its upper end.
@@ -12,7 +11,7 @@ export const BODY = { hip:.742, hipX:.106, hipY:-.042, spine:.86, shoulder:[.222
 export const BOW = { up:1.12, low:.62, brace:.17, arrow:1.10 };
 
 // ---------- skeleton ----------
-const trunk = q => { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],pitch*.30,q.turn,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll) }; };
+const trunk=q => trunkOf(BODY,q,.30);
 const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1],0]), REACH=BODY.upper+BODY.fore+BODY.fist-.006;
 const within = (v, at) => { const d=sub(v,at), n=len(d); return n>REACH?add(at,d,REACH/n):v; };
 // Neither end of the bow goes into the ground: it turns level instead.
@@ -89,7 +88,6 @@ const bowreturn={ name:'Bow backswing', side:'parryR', total:1.36, aim:.26, ...H
 const hopback={ name:'Spring back', side:'parryL', calls:true, total:.84, aim:.46, chain:.48, ...HURT.hopback, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.44,-2.7]], tracks:{
   hand:[[.12,-.10,.88,.40],[.28,.02,1.16,.44],[.46,-.04,.94,.44]], bow:[[.12,8,50,90],[.28,4,70,90],[.46,6,58,90]], body:[[.12,20,-44,0],[.27,-4,-50,3],[.46,18,-46,1],[.64,8,-42,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.46,0,-.18,-.04],[.64,0,-.07,-.02]], head:[[.12,-14,0,.2],[.28,2,0,.6],[.46,-12,0,.2]], left:[[.08,.38,-.12,.20,.20]], right:[[.12,.43,.16,-.21,.19]] } };
 
-export const ARCHER_UNPARRYABLE=['longdraw'];
 const PLAIN={ arrow, longdraw, bowswipe, bowreturn, hopback }, finish=(k, m, more) => drawn({ go:[[0,0]], ...m, id:k, turns:0, ...more, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) });
 export const ARCHER_MOVES=Object.fromEntries(Object.entries(PLAIN).map(([k,m]) => [k,finish(k,m)])); ARCHER_MOVES.bowreturn=finish('bowreturn',bowreturn,{ after:ARCHER_MOVES.bowswipe });
 

@@ -4,7 +4,7 @@ import { STEP, ARMS, height } from './sim.js';
 import { BOSS, built, enlist } from './boss.js';
 import { MobSim } from './blocks.js';
 import { SCOUT } from './scout.js';
-import { BULLHORN_MOVES as M, BULLHORN_CLIPS, BULLHORN_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
+import { BULLHORN_MOVES as M, BULLHORN_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
 import { joins } from './registry.js';
 
 // A Tank (TYPES in numbers.js), with twice an orc's damage.
@@ -18,7 +18,7 @@ export const BULLHORN={ ...built('bullhorn'), name:'Bullhorn',
   front:.72 };                // half the width of the strip in front of him that the log covers
 
 const STRINGS=[ { id:'reap', moves:['reap'], near:0, far:3.7, w:1 }, { id:'reaps', moves:['reap','reap2'], near:0, far:3.7, w:2 }, { id:'combo', moves:['reap','reap2','ram'], near:0, far:3.7, w:4 }, { id:'timber', moves:['timber'], near:0, far:4.4, w:4, wait:'leapAt', guarded:2.5 } ];
-export const LOG=enlist({ id:'bullhorn', spec:BULLHORN, M, clips:BULLHORN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'treelog', strings:STRINGS, spin:'', wakes:{ leapAt:BULLHORN.firsts.leapAt }, unparryable:BULLHORN_UNPARRYABLE });
+export const LOG=enlist({ id:'bullhorn', spec:BULLHORN, M, clips:BULLHORN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'treelog', strings:STRINGS, spin:'', wakes:{ leapAt:BULLHORN.firsts.leapAt }, attacks:{ combo:'reap reap2', heavy:'ram', area:'timber' } });
 ARMS.treelog.sounds=SCOUT.sounds; // wood
 
 export class BullhornSim extends MobSim {

@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, copyState, pack, NEUTRAL, UNPARRYABLE, SPECIAL, FLOORS, warning } from '../js/sim.js';
 import { seat, pace, erupted } from '../js/boss.js';
 import { BOSSES } from '../js/bosses.js';
@@ -8,7 +8,7 @@ import { Session } from '../js/session.js';
 import { Recorder, replay, write, read, describe } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const PaladinSim=BOSSES.find(b => b.kit.id==='paladin').Sim; // as the game has him, with the shotgun for whoever is given it
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const calm=(opts) => { const g=new PaladinSim({ seed:5, ...opts }), n=g.opts.players; g.begin([0,1,2,0].slice(0,n)); while (g.s.phase==='count') g.tick(Array(Math.max(2,n)).fill(NEUTRAL)); g.s.f[1].wait=1e9; g.events.length=0; return g; };
 const face=(d, angle=0, opts) => { const g=calm(opts), [a,b]=g.s.f; b.x=b.z=b.face=0; a.x=Math.sin(angle)*d; a.z=Math.cos(angle)*d; a.face=angle+Math.PI; return g; };
 const against=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<M[k].total*60+2&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,g)),NEUTRAL); return g; };

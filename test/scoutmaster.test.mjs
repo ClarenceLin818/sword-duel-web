@@ -6,7 +6,7 @@ import { ScoutmasterSim, SCOUTMASTER, LONGARMS } from '../js/scoutmaster.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/scoutmaster-moves.js';
 import { Recorder, replay, write } from '../js/log.js'; import { BOSSES } from '../js/bosses.js'; import { drills } from '../js/drills.js'; import { NUMBERS } from '../js/numbers.js'; import { Session } from '../js/session.js'; import { IslandSim } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const face=(d, opts={}) => { const g=new ScoutmasterSim({ seed:5, ...opts }); g.begin([0,0],opts.map||0); while (g.s.phase==='count') g.tick(pack({ map:opts.map||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b.move)),NEUTRAL); return g; };
 const kinds=g => g.events.map(e => e.kind), of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0);

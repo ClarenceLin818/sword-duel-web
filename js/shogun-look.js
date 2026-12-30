@@ -8,13 +8,13 @@ import { appears, GRIPS } from './registry.js';
 
 appears('daisho',{ moves:lord, parts:LORD.PARTS, paint:LORD.PAINT, fury:LORD.FURY, trail:['#fff1d6','#ff5a4a'], eyes:.200, pupils:.200, mouth:.060,
   hands:['r','l'], chest:1.6, flows:true, brows:true,
-  frame:{ long:1.45, from:1.7, near:.8, tilt:-7 }, grabs:'seize', clasp:2.2, reddens:glowing,
+  frame:{ long:1.45, from:1.7, near:.8, tilt:-7 }, clasp:2.2, reddens:glowing,
   extras:() => [Blood,Trampled] });
 
 const lerp=(a, b, k) => a+(b-a)*k, clamp=(x, a, b) => Math.min(b,Math.max(a,x)), ease=x => x*x*(3-2*x);
 const { THROW }=lord;
 // Thrown by him: limp over his head, flat on the floor under his foot, tumbling after the kick, and down on their feet again. What is in a hold: GRIPS in registry.js.
-GRIPS.daisho={ whole:(g, t) => lord.thrown(t,g.from), face:(f, g) => f.flash<.5?'ouch':g.t>THROW.slam?'dizzy':'strain', pose({ clip, g, t, time }) {
+GRIPS.daisho={ whole:(g, t) => lord.thrown(t,g.caught), face:(f, g) => f.flash<.5?'ouch':g.t>THROW.slam?'dizzy':'strain', pose({ clip, g, t, time }) {
   const soft=(a,b) => ease(clamp((t-a)/(b-a),0,1)), lerp3=(a,b,k) => a.map((x,j) => lerp(x,b[j],k)), q=clip('stagger',.48), up=soft(0,.25),
     flat=soft(THROW.up,THROW.slam)*(1-soft(THROW.kick,THROW.kick+.12)), ball=soft(THROW.kick,THROW.kick+.15), hurt=Math.exp(-(((t-THROW.stomp)/.10)**2)), T=time,
     w=Math.sin(T*15)*(1-flat);

@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning } from '../js/sim.js';
 import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
@@ -6,7 +6,7 @@ import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, point
 import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { MOBS as CANYON_MOBS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]];
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });
 const kinds=(g, k) => g.events.filter(e => e.kind===k), learn=(p, ...n) => { STATS.forEach((s,i) => p[s.field]=n[i]||0); return outfit(p,{ ...p }); }, BUY={ health:2, posture:3, damage:4, speed:5 };
 const quiet=g => { for (let i=1;i<14;i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); return g; }; // nobody left on the way, without anybody being paid for it

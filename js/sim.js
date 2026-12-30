@@ -5,8 +5,11 @@
 import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, hitPause, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
 import { BLADES } from './blades.js';
 import { BACKSTAB } from './backstab.js';
-import { BOSS_UNPARRYABLE } from './boss-moves.js';
+import { mark, sorted, UNPARRYABLE } from './attack-types.js';
+import { EFFECTS, dose, wears, cure, touched } from './effects.js';
+import { WEAPON, each } from './weapons.js';
 import { ARENAS, WEAPONS } from './catalog.js';
+export { UNPARRYABLE };
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
@@ -14,7 +17,7 @@ export const RULES = {
   health:100, posture:100, recoverDelay:1.5, recover:10, recoverHurt:4, hurtBelow:25,
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
-  blockCost:2, hitCost:1, missHold:.20, coolDown:.50, // a blocked hit costs twice the posture in weapon-stats.json, a clean one once; how much longer a jump attack that hit nobody stays down (all three are read from that file); wait between one dash or roll and the next
+  blockCost:2, hitCost:1, missHold:.20, coolDown:.50, // a blocked hit costs twice the posture in weapons.js, a clean one once; how much longer a jump attack that hit nobody stays down; wait between one dash or roll and the next
   spearStop:.07, // how far outside its near a charged spear stops, in metres
   aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the reticle, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
@@ -27,12 +30,11 @@ export const FLOORS = ARENAS.map(a => a.floor); // on their cards, see catalog.j
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
-export const UNPARRYABLE = [...SPECIAL.unparryable.moves,...BOSS_UNPARRYABLE]; // every attack that flashes red: neither a block nor a parry does anything against it
 export const CHARGED = { slash1:'thrust', slash2:'charge2', slash3:'charge3' }, CHARGES = Object.values(CHARGED); // what each attack of the combo turns into when the button is held. All three are the same blow, reached from different poses
 export const SPECIALS = ['sprintAttack','dashAttack','rollAttack','jumpAttack']; // the attack button out of a sprint, dash, roll or jump
 // The spin attack from the chests in the levels, asked for by Clarence: three times round with a hit in each, for everyone who is near, whichever side they stand on. Its three hits do as much as the three attacks of the combo.
 // Whoever is hit stays where they are for the next turn. It flashes red: neither a block nor a parry helps. From its start until the last time round no blow interrupts whoever spins, though it still costs them health; only a grab does. All asked for by Clarence, 29 Dec. pace: how fast the player can walk meanwhile, in metres a second. pause and push: how long each hit holds both, and how far it pushes.
-export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 }; UNPARRYABLE.push(SPIN.move);
+export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 };
 export const whirling=f => f.state==='attack'&&f.move===SPIN.move&&f.t<ARMS[f.w].M[SPIN.move].end; // still going round?
 export const STRUCK = ['struck','struckDown']; // what a critical strike does to the other, by weapon
 export const THROW = { ...TOSS, release:EXTRA.throw.release, act:EXTRA.throw.act, body:.32 }; // body: how wide a fighter is to a flying weapon, less than what keeps two fighters apart
@@ -43,22 +45,22 @@ export const MOBILE = { dash:DASH, roll:ROLL, jump:JUMP }, WAYS = Object.keys(HE
 const PATH = Object.fromEntries(['dash','roll'].map(k => [k,EXTRA[`axe_${k}Forward`].ch.go[2]])); // how far along it is, by time; the same for every weapon and direction
 // When a jump clears each attack, in seconds from the press to the hit (slash 1, 2, 3, charged), worked out by the animation
 // thread with the game's own body and blade shapes. Hits here go by distance, so the table stands in for height.
-export const JUMP_CLEARS = { quillblade:[[.30,.45],[.25,.46],null,[.25,.39]], broadwing:[[.23,.51],[.24,.48],[.24,.50],[.20,.50]], longbill:[[.24,.40],[.27,.37],[.18,.41],[.24,.40]] };
-export const SPECIAL_CLEARS = { sprintAttack:{ quillblade:[.22,.48], broadwing:[.22,.52], longbill:[.24,.42] },
-  dashAttack:{ quillblade:[.25,.43], broadwing:[.24,.50], longbill:[.23,.44] }, rollAttack:{ quillblade:[.25,.48], broadwing:[.26,.46], longbill:[.30,.36] }, jumpAttack:{} };
+export const JUMP_CLEARS = each(w => w.slashes.clears);
+export const SPECIAL_CLEARS = { sprintAttack:each(w => w.sprint.clears), dashAttack:each(w => w.dash.clears), rollAttack:each(w => w.roll.clears), jumpAttack:{} };
 const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL' };
 
 // A jump attack that hit nobody stays down longer: its clip stands still in the landing pose, f.still counts for how long.
 export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.landed && f.t>=IMPACT.jumpAttack.missed.at-1e-6 && f.still<RULES.missHold-1e-6;
 // The weapon's red flash before an attack that can't be blocked or parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
-// A grab (catches, in its entry in ARMS) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
-export const warns = f => f.state==='attack' && UNPARRYABLE.includes(f.move);
+// A grab (catches, see attack-types.js) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
+export const typeOf = f => f.state==='attack' ? ARMS[f.w].M[f.move]?.kind||'' : ''; // which type of attack somebody is in, see attack-types.js
+export const warns = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.red;
 // How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
 export function warning(f, t, quick=1) {
-  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.move==='jumpAttack'?t-f.begun:(t-ARMS[f.w].M[f.move].hit)/tempo(f)+before;
-  const m=ARMS[f.w].M[f.move], fade=time-hold, over=m?.catches?before+(m.end-m.hit)/quick+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
+  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, m=ARMS[f.w].M[f.move], from=m.alarm??m.hit, u=f.move==='jumpAttack'?t-f.begun:(t-from)/tempo(f)+before; // alarm: a move with a long run-up warns before this moment instead of the blow
+  const fade=time-hold, over=m.catches?before+(m.end-from)/(m.alarm!=null?1:quick)+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
 // Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
 // keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.
 export const AIR={ hop:3.5, steer:4, keeps:8, most:22, hard:3, heavy:2 };
@@ -70,10 +72,11 @@ export const soar=(f, air=f.air) => { const free=t => t<=TOP?jumpArc(t).h:falls(
 // How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on. f.sink: how much lower the ground is here than where they left it.
 export const height = (f, air=f.air) => air<0?0:Math.max(0,soar(f,air)+(f.sink||0));
 
-export function loadWeapons(stats) {
-  const { blockPosture, hitPosture, missedJumpHold }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, missHold:missedJumpHold });
+// Of which type each attack of a player is, see attack-types.js.
+const OURS=sorted({ combo:'slash1 slash2 slash3 punchR punchL', heavy:'thrust charge2 charge3', charge:'sprintAttack dashAttack rollAttack', jump:'jumpAttack', shot:'throw', whirl:SPIN.move, critical:'critical' });
+export function loadWeapons() {
   for (const id of WEAPON_IDS) {
-    const s = stats.weapons[id], type = s.set, a = { id, type, speed:s.speed, parried:s.parried, M:{} };
+    const w = WEAPON[id], s = { ...w, ...w.slashes }, type = s.set, a = { id, type, speed:s.speed, parried:s.parried, M:{} };
     ATTACKS.forEach((mv,i) => {
       const c = type==='sword' ? MOVES[mv] : EXTRA[type+'_'+mv], t = x => x==null ? null : x/s.speed;
       a.M[mv] = { clip:type==='sword' ? mv : type+'_'+mv, hit:t(c.hit), ahead:t(c.ahead), end:t(c.end), chain:t(c.chain), guard:t(c.guard), total:t(c.total), glint:t(c.glint),
@@ -82,7 +85,7 @@ export function loadWeapons(stats) {
     });
     for (const mv of CHARGES.slice(1)) { const clip = type==='sword' ? mv : type+'_'+mv, c = type==='sword' ? MOVES[mv] : EXTRA[clip]; a.M[mv] = { ...a.M.thrust, clip, root:c.ch.root.map(([x,y]) => [x/s.speed,y]) }; }
     SPECIALS.forEach((mv,i) => {
-      const clip = type==='sword' ? mv : type+'_'+mv, c = EXTRA[clip], speed = c.jump ? 1 : s.speed, t = x => x==null ? null : x/speed, damage = s.moving.damage[i], posture = s.moving.posture[i], reach = SPECIAL.reach[id][i]; // a jump attack keeps the jump's own clock
+      const clip = type==='sword' ? mv : type+'_'+mv, c = EXTRA[clip], speed = c.jump ? 1 : s.speed, t = x => x==null ? null : x/speed, { damage, posture, reach } = [w.sprint,w.dash,w.roll,w.jump][i]; // a jump attack keeps the jump's own clock
       a.M[mv] = { clip, speed, hit:t(c.hit), end:t(c.end), chain:t(c.chain), guard:t(c.guard), total:t(c.total), next:mv==='rollAttack' ? 'slash3' : null, damage, posture, reach, near:s.near[0],
         travel:reach+c.ch.root.at(-1)[1], parry:c.side, heavy:!!c.heavy, root:c.ch.root.map(([x,y]) => [t(x),y]), clears:SPECIAL_CLEARS[mv][id], special:true };
     });
@@ -93,11 +96,12 @@ export function loadWeapons(stats) {
         near:0, travel:1.38, parry:c.side, heavy:false, root:c.ch.root, punch:true }; }
     const c = EXTRA[type==='sword' ? 'critical' : type+'_critical'];
     a.M.critical = { clip:type==='sword' ? 'critical' : type+'_critical', speed:1, hit:c.hit, end:c.end, free:c.free, chain:null, guard:c.guard, total:c.total, next:null,
-      damage:s.critical.damage, posture:s.critical.posture, reach:CRITICAL.from[id], near:0, travel:CRITICAL.from[id], parry:'parryL', heavy:true, root:c.ch.root, sure:true };
+      damage:s.critical.damage, posture:0, reach:CRITICAL.from[id], near:0, travel:CRITICAL.from[id], parry:'parryL', heavy:true, root:c.ch.root, sure:true };
     const o = EXTRA[(type==='sword' ? '' : type+'_')+SPIN.move], q = x => x/s.speed;
     a.M[SPIN.move] = { clip:(type==='sword' ? '' : type+'_')+SPIN.move, speed:s.speed, hit:q(o.hit), end:q(o.end), turns:o.turns, turn:q(o.turn), chain:null, guard:q(o.guard),
       total:q(o.total), next:null, damage:s.damage[0], posture:s.posture[0], pause:SPIN.pause, reach:s.reach[0], near:0, travel:s.reach[0], parry:o.side, heavy:false, root:[[0,0]] };
     a.M[SPIN.move].hits = [0,1,2].map(i => ({ damage:s.damage[i], posture:s.posture[i], heavy:i===2 }));
+    for (const mv in a.M) mark(a.M[mv],mv,OURS[mv],SPECIAL.unparryable.moves.includes(mv)||mv===SPIN.move);
     a.M.punch = a.M.punchR; // for the AI
     for (const mv in a.M) {
       const m = a.M[mv], rows = m.blade = BLADES[id][mv]||null, tips = m.turns&&rows ? Math.max(...rows.flatMap(r => [0,2].map(i => Math.hypot(r[i],r[i+1]))))/100+RULES.radius : 0;
@@ -128,7 +132,7 @@ const later = i => ((i.weapon||0)/FEW.weapons&7) | ((i.map||0)/FEW.maps&7)<<3 | 
 export const tidied = n => Number.isSafeInteger(n)?(n|0)+(upper(n)&0x1fffff)*HALF:NEUTRAL;
 // Where a jump attack comes down, asked for by Clarence: its weapon lands on one place, chosen as it begins, and nothing steers it afterwards. Locked on, that is where the enemy stands; with the free camera it is what is under the reticle, see aimLeap in aim.js.
 // far: the longest dive, in metres, from a standing jump and from a sprint, and in between by the speed the jump began with. A run-up adds distance, chosen by Clarence. speed: the fastest, in metres a second, so the later the button is pressed, the shorter the dive. tip: how far ahead of the fighter each weapon meets the floor. waits: for how many seconds after the start the place can still come in. Online a player's buttons count a few ticks after they are read. most: the furthest the buttons can carry.
-export const PLUNGE = { far:[2.5,4.5], speed:11, tip:{ quillblade:1.6, broadwing:1.6, longbill:2.15 }, waits:.13, most:8 };
+export const PLUNGE = { far:[2.5,4.5], speed:11, tip:each(w => w.jump.tip), waits:.13, most:8 };
 export const tipOf = f => Math.min(PLUNGE.tip[f.w]??1.6,ARMS[f.w].M.jumpAttack.reach-.25);
 // How many steps a jump attack has left before its blow, t on its clip, and how far it can dive in them.
 export const fallsFor = (f, t=f.t) => Math.max(1,Math.round((ARMS[f.w].M.jumpAttack.hit-Math.min(t,SPECIAL.dive.from))/STEP)),
@@ -159,7 +163,8 @@ export const thought = n => { const { attack, block, dash, roll, jump, sprint, f
 // What to assume about a player whose next input has not arrived: they keep doing the same.
 export const held = n => n;
 
-export const fighter = (i, w, map) => ({ w, x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
+// side: whose side they are on, see hostile. cause: what hurt them last, see ends.js.
+export const fighter = (i, w, map) => ({ w, side:i?1:0, cause:'', x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
   leap:0, hard:false, aloft:false, off:false, onward:false, base:0, sink:0, due:0, skid:0, sunk:-1, sx:0, sz:0, // leap: how fast the jump began. hard: it ends in a deep landing. The rest is for land with ledges, see island.js
@@ -191,7 +196,9 @@ export class Sim {
   rounds(f, m) { return Math.max(0,Math.min(m.turns-1,Math.floor((f.t-m.hit)/m.turn+1e-6))); }
   wide(foe) { return THROW.body; }
   owner(i) { return i; } // whose buttons move fighter i, or -1
-  side(i) { return i; } // whose round wins fighter i fights for
+  // The side fighter i is on, a number: whose round wins they fight for, whom they can hurt and whom they go for. In a duel each has their own. Against a boss and in the levels the players are 0 and the enemies 1; whoever else is 0 there helps the players.
+  side(i) { return this.s.f[i].side; }
+  hostile(i, j) { return this.side(i)!==this.side(j); }
   look(i) { return i; } // which of the view's colours fighter i wears
   facing(i) { return 1-i; } // the fighter i is up against
   away(f, foe) { return this.toward(f,foe)+Math.PI; } // which way someone hit slides
@@ -204,6 +211,7 @@ export class Sim {
   weight(f, m, blocked) { if (m.turns) return m.pause; const W=IMPACT.weight, id=m.punch?'bare':f.w; return blocked?W.block[id]||0:id in W.hit?hitPause(id,m.heavy):RULES.hitPause; }
   riposte(f, foe) { return riposteStep(f.w,this.dist()+foe.slide); }
 
+  span() { return this.dist(); } // from middle to middle. dist can count from the outside of somebody big, see boss.js
   dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
   // How much room is left between a fighter standing here and the edge of the floor, measured square to the nearest wall.
   open(x, z) { const F=FLOORS[this.s.map]; return F.arena-(F.walls?Math.max(...NORMALS[F.walls].map(([a,b]) => x*a+z*b)):Math.hypot(x,z)); }
@@ -226,7 +234,7 @@ export class Sim {
     const map=Math.min(MAP_IDS.length-1,input[0].map); if (!this.fixed && map!==s.map) { s.map=map; this.match(input); this.emit('map',0); return; }
     if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (this.agreed(s.again)) { this.match(input); return; } }
     if (this.opts.practice) s.f.forEach((f,i) => { const n=this.owner(i); if (n<0) return; const w=WEAPON_IDS[input[n].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; this.rearm(f); } });
-    for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
+    for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } const still=!this.opts.pair&&s.freeze>0; this.step(input); if (!still) this.ails(); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
     else if (s.phase==='end' && s.t>=this.pausing) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=this.none(); this.emit('over',s.last); } else this.round(input); }
@@ -402,7 +410,7 @@ export class Sim {
       if (m.turns&&f.move===SPIN.move) for (let n=0;n<m.turns;n++) { const at=m.hit+n*m.turn; if (f.t>=at-1e-6&&f.t-STEP*tempo(f)<at-1e-6) { f.struck=0; this.emit('whirl',me,{ move:f.move, turn:n }); } }
       // For the view: when a falling weapon meets the floor, and when a critical strike's is pulled free again.
       const at=x => f.t>=x-1e-6&&f.t-STEP<x-1e-6;
-        if (f.move==='jumpAttack'?at(IMPACT.jumpAttack.slam):f.move==='critical'&&f.w==='broadwing'&&at(m.hit+.06)) this.emit('slam',me,{ move:f.move });
+        if (f.move==='jumpAttack'?at(IMPACT.jumpAttack.slam):f.move==='critical'&&WEAPON[f.w]?.critical.slams&&at(m.hit+.06)) this.emit('slam',me,{ move:f.move });
         if (f.move==='critical'&&at(m.free)) this.emit('pull',me); }
     else if (f.state==='recoil' && !this.locked(f)) this.set(f,'free');
     else if (f.state==='hit') { const r=STRUCK.includes(f.from)&&REACT[f.from];
@@ -514,10 +522,11 @@ export class Sim {
   dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (this.immune(foe)) return true; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
     if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit))/tempo(f); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
-  resolve(i, move) {
+  resolve(i, move) { return this.infects(i,move,this.outcome(i,move)); }
+  outcome(i, move) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near,
       pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window,
-      guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=UNPARRYABLE.includes(move), apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
+      guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=!!m.red, apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
     if (!far) f.landed=true; // apart: whoever did it is out of reach of the one who parries
     const head=far&&f.head, damage=head?Math.round(m.damage*THROW.head):shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
     if (guards && !red && (parry||!m.unblockable)) { // unblockable: only a parry helps
@@ -552,6 +561,20 @@ export class Sim {
     foe.slide=m.turns&&!m.heavy?SPIN.push:(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy];
     this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
+  // ---------- status effects, see effects.js ----------
+  most(f) { return f.most||RULES.health; } // full health
+  unharmed(i) { return false; } // whether nothing can harm this fighter, as in God mode
+  // What this attack leaves behind besides its damage, such as { poison:35 }. A block lets a part of it through, a parry nothing.
+  gives(f, move) { return this.blow(f,move).gives; }
+  infects(i, move, how) { const hurts=how==='hit'||how==='burn', G=(hurts||how==='block')&&this.gives(this.s.f[i],move); if (hurts) this.s.f[1-i].cause=this.blow(this.s.f[i],move).kind||''; for (const id in G||{}) this.affects(1-i,id,G[id]*(how==='block'?EFFECTS[id].blocked:1)); return how; }
+  affects(i, id, much) { const f=this.s.f[i]; if (!much||this.unharmed(i)||f.state==='dead'||f.health<=0||!dose(f,much,id)) return false; this.emit(EFFECTS[id].tells.on,i); return true; }
+  // What it does to fighter i in one step.
+  sickens(i) {
+    const f=this.s.f[i]; if (!touched(f)) return; if (f.state==='dead') return cure(f);
+    for (const id in EFFECTS) {
+      const damage=wears(f,STEP,this.most(f),id); if (!damage||f.health<=0||this.unharmed(i)||this.opts.endless) continue;
+      f.health=Math.max(0,f.health-damage); f.cause=id; this.emit(EFFECTS[id].tells.tick,i,{ damage }); if (f.health<=0&&f.state!=='held') { f.slide=0; f.vx=f.vz=0; this.set(f,'dead',{ block:false }); return cure(f); } } }
+  ails() { if (this.s.phase==='fight') this.s.f.forEach((f,i) => { if (!f.gone) this.sickens(i); }); }
   breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=f.backed=false; this.emit('break',i); }
   get pausing() { return RULES.roundEnd; } // seconds between the end of a round and what follows
   finish() {

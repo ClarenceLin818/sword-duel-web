@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { KNIGHT } from '../js/knight.js';
@@ -7,7 +7,7 @@ import { MOUNTED_MOVES as M, MOUNTED_CLIPS, BODY, bossPose, bossBones, tread, pa
 import { PARTS } from '../js/mounted-model.js';
 import { Recorder, replay, write } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const COMBO=['hew','cross','trample'];
 // He stands in the middle and looks at the player, d metres away.
 const face=(d, opts={}, weapon=0) => { const map=opts.map||0, g=new MountedSim({ seed:5, ...opts }); g.begin([weapon,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; g.keys={ map, weapon }; return g; };

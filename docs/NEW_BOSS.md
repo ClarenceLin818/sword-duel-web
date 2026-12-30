@@ -25,9 +25,9 @@ From `BossSim`, `enlist` and his card: the shockwave at the change of phase, the
 
 ## Still yours, tick each before handing over (Clarence's standing rules)
 
-- [ ] Clips for walking, reeling, the critical strike (`struck`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
-- [ ] Every attack that can't be blocked or parried is in the kit's `unparryable`: that makes it flash red.
-- [ ] A grab stays red for as long as it can still catch somebody (Clarence, 29 Dec 2026). Automatic for the move in `kit.grabs.by` and for any move with `catches:true`; the Shogun's red hands go by `reds` instead.
+- [ ] Clips for walking, reeling, the critical strike (`struck`; one of the player's own on him: `critical_<id>` and the like, and deaths by cause, see `js/ends.js`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
+- [ ] Every attack has its type in the kit's `attacks`, and those that can't be blocked or parried are named in `red` (area attacks, shockwaves and grabs always are): that makes them flash red. The rules of each type: [MOB_RULES.md](MOB_RULES.md).
+- [ ] A grab needs `grabs` and `holds` in the kit (top of `js/grabs.js`) and nothing else: red for as long as it can catch, the camera, holding and letting go come with it.
 - [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
 - [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).

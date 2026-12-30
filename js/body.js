@@ -1,0 +1,68 @@
+// The shared body of everybody big: how a skeleton is put together out of points and angles, how a pose is read out of a clip, and how two poses are mixed. For all the <name>-moves.js files, which bring only
+// sizes, clips and what is special about somebody (a horse, a robe, two swords). No drawing and no rules here, only numbers. How to make a new big enemy with it: docs/NEW_MOB.md.
+// Metres, seconds, degrees; a point is [right, up, forward]. A bone is { at, x, y, z }: x points right, y up along the part (for arms, legs and weapons: from the joint outwards), z forwards.
+
+// ---------- points and angles ----------
+export const R=Math.PI/180;
+export const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
+export const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+export const across=(v, y) => unit(sub(v,y.map(q => q*dot(v,y)))); // the part of v that is square to y
+// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to the right
+export const turned=(v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
+export const aimed=(side, up) => [Math.sin(side*R)*Math.cos(up*R),Math.sin(up*R),Math.cos(side*R)*Math.cos(up*R)]; // the direction so many degrees to the right of straight ahead, and so many up
+export const flat=(side, up, roll) => { const x=[Math.cos(side*R),0,-Math.sin(side*R)], z=cross(x,aimed(side,up)); return add(x.map(v => v*Math.cos(roll*R)),z,Math.sin(roll*R)); }; // for something flat that points there: where its flat side is wide, rolled this far
+
+// ---------- bones ----------
+export const frame=(at, p=0, y=0, r=0) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
+export const put=(b, v) => add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]); // where a point is that is given as seen from this bone
+export const pointing=(at, dir, front) => { const y=unit(dir), z=across(front,y); return { at, y, z, x:cross(y,z) }; }; // a bone from here in this direction, its front as near to `front` as it can be
+// Two bones from a to b, with lengths l1 and l2: gives the joint between them and the end, which is nearer than b if b is out of reach. pole: where the joint points, or a function of the direction from a to b, see knee and elbow.
+export const bend=(a, b, l1, l2, pole) => { const d=sub(b,a), y=unit(d), far=l1+l2-.004; let L=len(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=typeof pole==='function'?pole(y):across(pole,y); return [add(add(a,y,x),n,h),b]; };
+// An elbow is carried along from the arm held out to the front, so that it never snaps round. k: 1 for the right arm, -1 for the left. turn: how far it swings outwards and up from hanging, in degrees.
+const FRONT=unit([0,-.3,1]);
+export const elbow=(chest, k, turn) => y => { const v=[dot(y,chest.x),dot(y,chest.y),dot(y,chest.z)], n0=[.53*k,-.81,-.243], n=add(n0,add(FRONT,v),-dot(n0,v)/Math.max(.02,1+dot(FRONT,v))), l=across(n,v), m=add(l.map(q => q*Math.cos(turn*k*R)),cross(v,l),Math.sin(turn*k*R));
+  return add(add(chest.x.map(q => q*m[0]),chest.y,m[1]),chest.z,m[2]); };
+// Hips and chest of a pose. S: his sizes (hip, spine). q.p: where the hips are, q.c: the chest [bend, turn, lean], q.turn: how far the hips are turned. tips: which share of the bend the hips take over.
+export const trunkOf=(S, q, tips) => { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*tips,q.turn,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll) }; };
+export const shoulderOf=(S, chest, k) => put(chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]); // k: 1 for the right one, -1 for the left
+// Both legs, into the skeleton L: from the hips to where the feet stand, q.fr and q.fl. out: how far the knees point outwards. toes: how far each foot is turned outwards, in degrees.
+export const legs=(L, S, q, out, toes) => { for (const [s,k] of [['r',1],['l',-1]]) {
+  const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*out,0,1]);
+  L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),k*toes,0); } };
+// One arm, into the skeleton L: from the shoulder sh over the elbow el to the hand.
+export const arm=(L, s, sh, el, hand) => { L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z); };
+const near=(v, at, far) => { const d=sub(v,at), n=len(d); return n>far?add(at,d,far/n):v; };
+// Where both fists really are on a heavy weapon with one end: a pose that asks for more than his arms can reach moves the whole weapon closer, so that he never lets go of it. GRIP: how far below the right fist the left one holds it.
+// q.r: right fist; q.rd: from it towards the head of the weapon; q.ed: where its edge points; q.l: the left hand when it is free; q.two: 1 while it holds on too. q.sl: how far the right fist has slid up.
+export function heaved(S, q, chest, GRIP) {
+  const far=S.upper+S.fore-.006, A=shoulderOf(S,chest,1), B=shoulderOf(S,chest,-1), dir=unit(q.rd); let edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
+  let r=[...q.r]; if (q.two>0) for (let i=0;i<24;i++) { const l=add(r,dir,-GRIP), d=sub(near(l,B,far),l); r=add(near(add(add(r,d,q.two),dir,q.sl),A,far),dir,-q.sl); } r=add(near(add(r,dir,q.sl),A,far),dir,-q.sl);
+  const on=add(r,dir,-GRIP), l=near(q.l.map((v,i) => v+(on[i]-v)*q.two),B,far); return { hands:{ r:add(r,dir,q.sl), l }, at:r, dir, edge }; }
+// The same for a spear or a staff. q.hand: the right fist from its place in front of the chest (q.r is that place). q.hold: [how far the right fist has slid, how far from it the left one holds, 1 while it does]. q.off, q.l: the left hand when it is free.
+export function shafted(S, q, chest) {
+  const far=S.upper+S.fore-.006, A=shoulderOf(S,chest,1), B=shoulderOf(S,chest,-1), dir=unit(q.rd), [slide,gap,two]=q.hold;
+  let r=near(add(put(chest,q.hand),q.r),A,far); if (two>0) for (let i=0;i<30;i++) { const l=add(r,dir,gap), d=sub(near(l,B,far),l); r=near(add(r,d,two),A,far); }
+  const on=add(r,dir,gap), free=near(add(put(chest,q.off),q.l),B,far), l=near(free.map((v,i) => v+(on[i]-v)*two),B,far); return { r, l, at:add(r,dir,-slide), dir }; }
+
+// ---------- poses out of clips ----------
+export const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x);
+// Smooth through the keys a, b, c, d (between b and c) without overshooting: a monotone cubic. A key has its time in t, and get reads the value.
+export function smooth(t, a, b, c, d, get) {
+  const h=c.t-b.t, u=(t-b.t)/h, y0=get(b), y1=get(c), s=(y1-y0)/h, sl=(p,q,r) => { const m0=(get(q)-get(p))/(q.t-p.t), m1=(get(r)-get(q))/(r.t-q.t); return m0*m1<=0?0:2*m0*m1/(m0+m1); };
+  const m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0, u2=u*u, u3=u2*u; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }
+// The same for a track, a list of [time, values...].
+export const track=(K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const key=k => k&&{ t:k[0], k }, [a,b,c,d]=[K[i-2],K[i-1],K[i],K[i+1]].map(key); return K[0].slice(1).map((_,j) => smooth(t,a,b,c,d,q => q.k[j+1])); };
+// Along a list of [time, value], every stretch gently: for how far somebody has gone.
+export const along=(go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
+// Between two poses, k from 0 to 1. of: a pose with the parts that count.
+export const mixed=(a, b, k, of=b) => { const o={}; for (const c in of) o[c]=Array.isArray(b[c])?b[c].map((v,j) => a[c][j]+(v-a[c][j])*k):a[c]+(b[c]-a[c])*k; return o; };
+
+// ---------- how a heavy weapon is turned ----------
+// q.rd and q.ed, where its head and its edge point, as one turn (a quaternion), so that it goes the shortest way from pose to pose and never flips over.
+export const near4=(q, to) => q.reduce((a,v,j) => a+v*to[j],0)<0?q.map(v => -v):q;
+export const turnOf=k => { const y=unit(k.rd), e=k.ed.map((v,j) => v-y[j]*dot(k.ed,y)), z=len(e)>.02?unit(e):unit(cross([1,0,0],y)), x=cross(y,z), w=[1+x[0]+y[1]+z[2],1+x[0]-y[1]-z[2],1-x[0]+y[1]-z[2],1-x[0]-y[1]+z[2]], m=w.indexOf(Math.max(...w)), s=.5/Math.sqrt(w[m]), p=y[2]-z[1], q=z[0]-x[2], r=x[1]-y[0];
+  return [[w[0],p,q,r],[p,w[1],x[1]+y[0],x[2]+z[0]],[q,x[1]+y[0],w[2],y[2]+z[1]],[r,x[2]+z[0],y[2]+z[1],w[3]]][m].map(v => v*s); };
+export const axes=q => { const l=Math.hypot(...q), [w,x,y,z]=q.map(v => v/l); return [[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]]; };
+export const facing=(b, c, mix) => { const qb=turnOf(b), of=new Map(), get=k => { if (!of.has(k)) of.set(k,k===b?qb:near4(turnOf(k),qb)); return of.get(k); }; get(c); return axes([0,1,2,3].map(j => mix(k => ({ t:k.t, v:get(k)[j] })))); };
+// Between two poses with such a weapon.
+export const mixedTurn=(a, b, k, G) => { const o=mixed(a,b,k,G), qa=turnOf(a), qb=near4(turnOf(b),qa); [o.rd,o.ed]=axes(qa.map((v,j) => v+(qb[j]-v)*k)); return o; };

@@ -25,7 +25,7 @@ const FROM=(b => b.at.map((v,i) => (v+b.y[i]*BODY.mallow)*SCALE))(bossBones(boss
 export const GRANDSTAFF=enlist({ id:'grandwizard', spec:GRAND, M, clips:GRAND_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'grandstaff', strings:STRINGS, spin:'', wakes:{ leapAt:.6, stormAt:4, streamAt:7, blinkAt:1 }, bare:['free','attack','recoil'],
   own:{ ...FLYING, ...BLINKING, beam:0, beamFall:0, marks:[], every:STORM.calls[1]-STORM.calls[0], spears:STORM.calls.length },
   shot:{ move:'zap', back:'blink', out:CAST.out, flight:LIGHTNING, from:FROM, reach:0, near:FROM[2], frail:true }, blink:{ by:'blink', ...BLINK },
-  unparryable:['storm','stream'], steady:['storm','stream','blink'],
+  attacks:{ combo:'scepter', shot:'zap', area:'storm stream', teleport:'blink' }, steady:['storm','stream','blink'],
   fire:'zap', cries:{ out:'zapbolt', ends:'zapburst', mark:'zapmark', falls:'thunder' }, // his own sounds in place of the fire's and of the paladin's spears, see main.js
   sounds:{ zap:[['zapgather',CAST.gather]], storm:[['zapgather',.10]], stream:[['zapgather',.30],...Array.from({ length:Math.round((STREAM.to-STREAM.from)/.5) },(_,i) => ['zapstream',STREAM.from+i*.5])], blink:[['blinkout',BLINK.out-.10],['blinkin',BLINK.back-.10]] },
   check:b => Array.isArray(b.marks)&&b.marks.length<=STORM.calls.length*3&&b.marks.length%3===0&&b.marks.every(Number.isFinite) });
@@ -55,7 +55,7 @@ export class GrandWizardSim extends Blinks(Throws(MobSim)) {
   // It hurts again and again but holds nobody fast: whoever is in it can still walk out.
   resolve(i, move) {
     if (i!==1||move!=='stream') return super.resolve(i,move); const [p,f]=this.s.f, damage=this.opts.endless?0:this.blow(f,move).damage; p.flash=0; if (this.god||!damage) { this.emit('burn',0,{ move, damage:0 }); return 'burn'; }
-    p.health=Math.max(0,p.health-damage); this.emit('burn',0,{ move, damage }); if (p.health<=0) { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); } return 'burn'; }
+    p.health=Math.max(0,p.health-damage); this.emit('burn',0,{ move, damage }); if (p.health<=0) { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); } return this.infects(1,move,'burn'); }
   begins(f, foe, k) { f.beam=0; if (f.marks.length) f.marks=[]; super.begins(f,foe,k); }
   during(f, m, quick) {
     const foe=this.s.f[0], now=t => this.passes(f,t,quick);

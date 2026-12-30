@@ -1,9 +1,9 @@
 // The weapon of a jump attack comes down on what is under the reticle, or on the enemy one is locked on to. Asked for by Clarence.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, pack, thought, loadWeapons, copyState, PLUNGE, SIGHT, ARMS, WEAPON_IDS, NEUTRAL, SPECIAL, dives, tipOf } from '../js/sim.js'; import { aimLeap } from '../js/aim.js'; import { Session } from '../js/session.js';
 import { BrawlSim } from '../js/brawl.js'; import { LANDS } from '../js/lands.js'; import { BOSSES } from '../js/bosses.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const near=(a, b, by, what) => assert.ok(Math.abs(a-b)<=by,`${what}: ${a.toFixed(3)} instead of ${b.toFixed(3)}`);
 // A camera like view.js has it, over the right shoulder and behind, that looks at a place.
 const camera=(f, [x,y,z], base=0) => { let yaw=Math.atan2(x-f.x,z-f.z), tip=0, eye; for (let n=0;n<60;n++) { const sn=Math.sin(yaw), cs=Math.cos(yaw), h=Math.cos(tip); eye=[f.x-sn*h*4-cs*SIGHT.side,base+1.65-Math.sin(tip)*4,f.z-cs*h*4+sn*SIGHT.side]; yaw=Math.atan2(x-eye[0],z-eye[2]); tip=Math.atan2(y-eye[1],Math.hypot(x-eye[0],z-eye[2])); } return [...eye,yaw,tip]; };

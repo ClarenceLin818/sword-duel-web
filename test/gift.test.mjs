@@ -1,5 +1,5 @@
 // The Gods' offer: five deaths to the same boss, the shotgun on the ground, and the shotgun in a boss fight.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { pack, loadWeapons, NEUTRAL, copyState, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { LANDS } from '../js/lands.js';
@@ -7,7 +7,7 @@ import { ISLAND } from '../js/island.js';
 import { GIFT, died, nearGift } from '../js/gift.js';
 import { Session } from '../js/session.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const E=pack({ map:ISLAND.box.button }), FIRE=pack({ map:1 }), YES=pack({ map:GIFT.gives });
 const fight=(B, players=1) => { const sim=new B.Sim({ seed:5, players }); sim.begin(Array(players).fill(0),B.kit.spec.map); return sim; };
 const all=(sim, a) => { if (sim.opts.players>1) sim.tick(Array(sim.opts.players).fill(NEUTRAL).map((x,k) => k?x:a)); else sim.tick(a,NEUTRAL); };
@@ -19,7 +19,7 @@ test('the fifth death to the same boss asks, and each boss has a count of his ow
 for (const B of BOSSES) for (const players of [1,2]) test(`${B.name}, ${players} playing: Yes lays the shotgun there, one press picks it up, and it fires, hits him and loads again`, () => {
   const sim=fight(B,players), p=sim.s.f[0], m=sim.s.f[1]; all(sim,YES); assert.ok(p.boon&&!p.gun); const d=Math.hypot(p.boonX-p.x,p.boonZ-p.z); assert.ok(d>1&&d<GIFT.near);
   go(sim,E,3); assert.ok(!p.gun,'not before the fight begins'); go(sim,NEUTRAL,400,() => sim.s.phase==='fight'); p.x=p.boonX; p.z=p.boonZ; assert.ok(nearGift(p)); go(sim,E,2); assert.ok(p.gun&&!p.boon); go(sim,NEUTRAL,1);
-  m.x=p.x+4; m.z=p.z; m.wait=9; const before=m.health; sim.events.length=0; go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(sim.events.find(e => e.kind==='blast')?.hits,1); assert.equal(before-m.health,ISLAND.gun.damage); assert.ok(sim.loads(p)>9);
+  m.x=p.x+4; m.z=p.z; m.wait=9; const before=m.health; sim.events.length=0; go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(sim.events.find(e => e.kind==='blast')?.hits,1); assert.equal(before-m.health,ISLAND.gun.damage); assert.ok(sim.loads(p,'gun')>9);
   const left=m.health; go(sim,NEUTRAL,1); go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(m.health,left,'still loading'); if (players>1) assert.equal(sim.s.f[2].gun,false); });
 
 test('without the gift nothing changes in a boss fight, whatever number comes for the map', () => {

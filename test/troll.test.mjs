@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
@@ -8,7 +8,7 @@ import { TrollSim, SPEARS, FLIGHT, armed } from '../js/troll.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, SCALE, bossPose, bossBones, bossStretch, bossSticks } from '../js/troll-moves.js';
 import { Recorder, replay, write } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new TrollSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };
 const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=(t, b) => b.spT>=0&&b.spEnd<0;

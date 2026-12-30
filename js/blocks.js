@@ -1,11 +1,12 @@
 // The building blocks for mobs. A new mob takes the ones it needs and gives them numbers and clips, instead of having these rules written again:
-//   class SumoSim extends Charges(Grabs(MobSim)) { get kit() { return PALMS; } }
+//   class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }
 // MobSim: a big or unusual mob who fights by the bosses' rules (boss.js), but in rounds like a duelist. His combos, waits and favourite attacks come from the list of strings in his kit.
-// Grabs: he catches somebody, holds them and lets them fall. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Blinks: he vanishes and is somewhere else.
-// Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: a grab that ends in a throw over the shoulder.
+// A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Blinks: he vanishes and is somewhere else.
+// Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
 // What each block reads from the kit, the spec and the clips is written above it. docs/NEW_MOB.md shows how to put a mob together.
 import { RULES, STEP, FLOORS, ATTACKS, Sim, height } from './sim.js';
-import { BossSim, HELD, kitOf } from './boss.js';
+import { BossSim, kitOf } from './boss.js';
+import { catches, squeezes } from './grabs.js';
 import { leapt } from './scout.js';
 
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -19,7 +20,6 @@ export const Brawls=Base => class extends Base {
   blow(f, move) { const m=super.blow(f,move), { basic, dent }=this.spec; if (f.giant||!basic) return m; if (move==='jumpAttack') return leapt(m,basic); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:basic, posture:Math.min(m.posture,dent), near:0 }:m; }
   // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?(this.kit.bare||['free','attack']).includes(foe.state)&&!this.covered(foe):super.exposed(foe); }
-  covered() { return false; } // whether what he is doing now protects his back
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }
   // May he start this string now, with the player d metres away?
   may(o, f, foe, d) { return d>=o.near&&d<=o.far&&(!o.wait||this.s.now>=f[o.wait]); }
@@ -39,28 +39,6 @@ export class MobSim extends Brawls(BossSim) {
   begin(weapons, map=0) { this.helped=false; Sim.prototype.begin.call(this,[weapons[0],0],map); this.place(weapons); }
   place(weapons) { super.place(weapons); const [you,f]=this.s.f, at=FLOORS[this.s.map].spawn; you.x=-at; f.x=at; }
 }
-
-// ---------- the grab ----------
-// Someone in his hands is in the state 'held'. f.from, in kit.own: how far away they were when he caught them.
-// spec.reach, spec.wide: how far in front of him it catches someone, between the two middles, and how far to either side.
-// kit.grabs: { by, hold: his two moves; the damage of the second one's hits is what it hurts. release: when he lets go. ahead(t, from): how far in front of him they are then.
-//   then: what follows it at once, or nothing. lies: [how long they lie, until when they can't block, the clip of it]. slides: how far they slide when he lets go, and when something made him let go }
-export const Grabs=Base => class extends Base {
-  covered(foe) { return foe.move===this.kit.grabs.hold||super.covered(foe); }
-  strikes(f, foe, m, n) { const G=this.kit.grabs; return f.move===G.hold?foe.state==='held':f.move===G.by?this.within(f,foe,[this.spec.reach,this.spec.wide]):super.strikes(f,foe,m,n); }
-  resolve(i, move) {
-    const G=this.kit.grabs; if (i!==1||move!==G.by&&move!==G.hold) return super.resolve(i,move); const s=this.s, [p,f]=s.f;
-    if (f.move!==move) return ''; // he has just caught somebody else: he has only two hands
-    if (move===G.by) { f.from=this.span(); if (this.all) f.target=this.who; this.set(p,'held',HELD); this.emit('grab',0,{ move }); this.begins(f,p,G.hold); if (G.then) f.moves=G.then; return 'grab'; }
-    const { damage }=this.blow(f,move); // in God mode he still catches and drops the player, and it takes nothing from them, see blow in boss.js
-    if (!this.opts.endless) p.health=Math.max(0,p.health-damage); p.flash=0; p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
-  // Whoever he holds goes where his hands go, and falls when he opens them. Someone he has killed falls just the same.
-  during(f, m, quick) {
-    const G=this.kit.grabs, p=this.s.f[0]; if (f.move!==G.hold) return super.during(f,m,quick); if (p.state!=='held') return; if (f.t>=G.release-1e-6) return this.drop(p,G.slides[0]);
-    this.brings(p,f,G.ahead(f.t,f.from)); if (!p.loose) p.face=this.toward(p,f); this.keep(p,0); }
-  drop(p, slide) { const G=this.kit.grabs, [hitFor,hitGuard,from]=G.lies; p.block=false; if (p.health<=0) this.set(p,'dead'); else { this.set(p,'hit',{ hitFor, hitGuard, from, queued:-9 }); p.slide=slide; } this.emit('drop',0,{ move:G.hold }); }
-  giant(f, foe, idle) { super.giant(f,foe,idle); if (foe.state==='held'&&!(f.state==='attack'&&f.move===this.kit.grabs.hold)) this.drop(foe,this.kit.grabs.slides[1]); } // something made him let go
-};
 
 // ---------- the charge ----------
 // f.gait: how fast he runs, f.ran: how far he has run, f.past: how far since he passed the player, or -1. f.toss: how fast the player still flies back from it.
@@ -158,7 +136,7 @@ export const Throws=Base => class extends Base {
     let how; this.flung=i===1&&move==='throw'; try { how=super.resolve(i,move); } finally { this.flung=false; }
     const through=this.shot.flight.through; if (!through||i!==1||move!=='throw'||how!=='block'||this.opts.endless) return how;
     const p=this.s.f[0], damage=Math.round(this.blow(this.s.f[1],move).damage*through); if (!damage) return how; // in God mode it does none
-    p.health=Math.max(0,p.health-damage); p.flash=0; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
+    p.health=Math.max(0,p.health-damage); p.flash=0; p.cause='shot'; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
     return how; }
 };
 
@@ -213,10 +191,9 @@ export const Tosses=Base => class extends Base {
   exposed(foe) { return !(foe.mob&&foe.move==='hold')&&super.exposed(foe); }
   steady(f) { return !!f.mob&&f.state==='attack'&&f.move==='hold'||super.steady(f); }
   resolve(i, move) {
-    if (i!==1||move!=='grab'&&move!=='hold') return super.resolve(i,move); const s=this.s, [p,f]=s.f; f.landed=true;
-    if (move==='grab') { f.caught=this.dist(); f.way=this.toward(p,f); this.set(p,'held',{ ...HELD, lockUntil:-9, guardLock:-9 }); this.emit('grab',0,{ move }); this.start(f,'hold'); f.homing=false; f.grips=true; return 'grab'; }
-    if (p.state!=='held') return ''; const damage=this.blow(f,'hold').damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); p.flash=0; p.calmAt=s.now; s.freeze=Math.max(s.freeze,RULES.hitPause);
-    this.emit('drop',0,{ move }); this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false }); /* the last event, for God mode (island.js), in which he throws them too, but without any damage */ if (p.health<=0) { f.grips=false; this.set(p,'dead',{ block:false }); p.t=this.spec.grab.down; } return 'hit'; }
+    if (i!==1||move!=='grab'&&move!=='hold') return super.resolve(i,move); const [p,f]=this.s.f; f.landed=true;
+    if (move==='grab') { f.way=this.toward(p,f); catches(this,p,f,move); this.start(f,'hold'); f.homing=false; f.grips=true; return 'grab'; }
+    if (p.state!=='held') return ''; this.emit('drop',0,{ move }); squeezes(this,p,move,{ damage:this.blow(f,move).damage, pause:RULES.hitPause }); /* the last event, for God mode (island.js), in which he throws them too, but without any damage */ if (p.health<=0) { f.grips=false; this.set(p,'dead',{ block:false }); p.t=this.spec.grab.down; } return this.infects(1,move,'hit'); }
   advance(f, foe, i, idle) { super.advance(f,foe,i,idle); if (f.mob&&f.grips) this.carries(f,foe); }
   // Whoever he throws goes where his clip says, and is on their feet again before he can strike.
   carries(f, p) {

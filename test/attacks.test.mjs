@@ -1,8 +1,8 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
 import { Session } from '../js/session.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const ready = (gap, w='quillblade', map=0) => { const d=new Sim(); d.begin([0,0],map); while (d.s.phase==='count') d.tick(pack({map}),NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; d.s.f[0].w=w; return d; };
 const run = (d,n,a=NEUTRAL,b=NEUTRAL) => { for (let i=0;i<n;i++) d.tick(typeof a==='function'?a(i):a, typeof b==='function'?b(i):b); return d; };
 const press = (k,at,o={},n=3) => i => i>=at&&i<at+n?pack({...o,[k]:1}):pack(o);

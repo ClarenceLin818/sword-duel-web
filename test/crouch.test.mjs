@@ -1,9 +1,9 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState } from '../js/sim.js';
 import { IslandSim, ISLAND, seat } from '../js/island.js';
 import { Input, DEFAULT_KEYS } from '../js/input.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const N=ISLAND.low, E=ISLAND.ears, C={ map:N.button }, go=(yaw,o={}) => pack({ loose:true, yaw, ...o }), speed=p => Math.hypot(p.vx,p.vz), kinds=(g,k) => g.events.filter(e => e.kind===k);
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), run=(g, n, press) => { for (let i=0;i<n;i++) g.tick([press(i)]); };
 // A player d metres straight behind mob i, on open ground, with everybody else out of the way.

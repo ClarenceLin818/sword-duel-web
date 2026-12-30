@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, RULES, STEP } from '../js/sim.js';
 import { IslandSim, ISLAND, clear } from '../js/island.js';
 import { OBJECTS } from '../js/island-objects.js';
 import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/island-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, look=yaw => pack({ loose:true, yaw });
 const put=(g, x, z) => { const p=g.p; Object.assign(p,{ x, z, lx:x, lz:z }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick([press(i)]); return g; };
 const beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); }, all=[1,2,3,4,5,6,7,8,9,10,11,12,13], kinds=(g,k) => g.events.filter(e => e.kind===k);

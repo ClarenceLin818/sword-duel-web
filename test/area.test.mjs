@@ -4,7 +4,7 @@ import { needAll } from '../js/catalog.js'; await needAll();
 import { loadWeapons, pack, copyState } from '../js/sim.js'; import { ISLAND } from '../js/island.js'; import { ORC } from '../js/orc.js'; import { partAt } from '../js/level-sound.js'; import { trace } from '../tools/barriers.mjs';
 import * as CANYON from '../js/canyon-map.js'; import { SOLID } from '../js/canyon-objects.js';
 import { landFrom, round, ropeAlong } from '../js/area-land.js'; import { mapOf, frameOf, made, KINDS } from '../js/area.js'; import { faults, kindFaults } from '../js/area-check.js'; import { levelOf } from '../js/area-level.js'; import { MAP, AGAIN, LOOK } from './sample/areas.js';
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const ONE=mapOf(MAP), TWO=mapOf(AGAIN), LEVEL=levelOf(ONE,{ arena:'orcpit', boss:ORC, tier:1 }), SECOND=levelOf(TWO,{ arena:'orcpit', boss:ORC, tier:1 });
 const game=(L=LEVEL, players=1) => { const g=new L.Sim({ seed:4, players }); g.begin(Array(players).fill(0)); return g; }, look=pack({ loose:true, yaw:0 }), USE=pack({ loose:true, map:ISLAND.box.button });
 const put=(g, x, z) => Object.assign(g.p,{ x, z, lx:x, lz:z, vx:0, vz:0 }), beat=g => { for (let i=1;i<g.land.MOBS.length;i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); }, walk=(g, x, z, near=1) => { let n=0; while (Math.hypot(g.p.x-x,g.p.z-z)>near&&g.p.shot<0&&n++<900) g.tick([pack({ loose:true, yaw:Math.atan2(x-g.p.x,z-g.p.z), forward:1 })]); return n<900; };

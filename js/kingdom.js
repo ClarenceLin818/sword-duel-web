@@ -1,5 +1,6 @@
 // Kingsbell Road: one player, or up to four friends, on the way from the fields up to Sir Brightmane, past Knights, Wizards and two Mounted Knights.
 // The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
+import { rested } from './tools.js';
 import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
 import { flight } from './moves.js';
 import { ISLAND, trail } from './island.js';
@@ -138,7 +139,7 @@ export class KingdomSim extends ROAD.Sim {
   // Puts a player somewhere in the hall, on their feet and as good as new, wherever they were and whatever they did.
   stage(i, f, z, face) {
     const p=this.s.f[i], [x,y]=place(f,z); Object.assign(p,{ x, z:y, lx:x, lz:y, sx:x, sz:y, face, up:0, su:0, out:false, top:false, fresh:false, shot:-1, hop:-1, heave:-1, aloft:false, off:false, hard:false, air:-1, dive:-1, sink:0, skid:0, sunk:-1, vx:0, vz:0, slide:0, pause:0, low:false, sip:-1, trig:-1, held_:false, backed:false,
-      health:this.most(p), posture:0, armed:true, flyFor:-1, restAt:-1, struck:0, lockUntil:-9, guardLock:-9, guardUntil:-9, riposteTill:-9, itch:-9, pulls:false, fired:false, ready:this.s.now, spinItch:-9, spins:false, spun:true, spinReady:this.s.now, prey:-1, hitBy:-1, foe:TOP, mark:TOP }); this.set(p,'free',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); }
+      health:this.most(p), posture:0, armed:true, flyFor:-1, restAt:-1, struck:0, lockUntil:-9, guardLock:-9, guardUntil:-9, riposteTill:-9, ...rested(this.s.now), prey:-1, hitBy:-1, foe:TOP, mark:TOP }); this.set(p,'free',{ block:false, sprint:false, queued:-9, want:'', clip:'' }); }
   // ---------- who else wants the throne ----------
   // From here on nothing else in the level goes on.
   courtly(input) {

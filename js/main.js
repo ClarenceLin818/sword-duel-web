@@ -1,5 +1,7 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
+import { heard } from './effects.js';
+import { TOOL } from './tools.js';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
@@ -31,8 +33,8 @@ const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<sm
 const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 async function start() {
-  const [fighters,weapons,stats,faces]=await Promise.all([...['fighters','weapons','weapon-stats'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
-  loadWeapons(stats);
+  const [fighters,weapons,faces]=await Promise.all([...['fighters','weapons'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
+  loadWeapons();
   const solo=(kit, move, t) => { const w=kit?.solo?.[move]; return !!w&&t>w[0]&&t<w[1]; }; // see solo in boss.js
   let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=MAPS[S.map]?+S.map:0; } catch {}
   await bring({ arena:S.map }); // of the arenas only the one behind the title is here before the menu
@@ -367,7 +369,7 @@ async function start() {
     // The Troll's spear: when it leaves his hand, and when it strikes the ground or the edge of the floor.
     // The Archer's bow has sounds of its own. The Wizard's bolt of fire instead roars when it leaves the staff, and bursts wherever it ends.
     // A kit can say itself how something of his sounds: a list of [name, how].
-    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
+    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine)||heard(e,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
     const fire=!!kit?.fire, cries={ out:'firebolt', ends:'fireburst', ...kit?.cries }, shoots=kit?.shoots, burns=fire&&e.move===kit.fire&&['hit','block','parry'].includes(e.kind);
     if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 });
     if (e.kind==='stuck'&&!tells) {
@@ -456,7 +458,7 @@ async function start() {
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
     const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0;
       return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(),
-        map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?1:i.spin&&G.island&&!G.sim.asked?ISLAND.spin.button:0):G.me===0?S.map:0,
+        map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?TOOL.gun.button:i.spin&&G.island&&!G.sim.asked?TOOL.spin.button:0):G.me===0?S.map:0,
         rematch:G.again||!!((G.island||G.boss)&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; if (G.island) G.sim.tick([read()]); else G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));

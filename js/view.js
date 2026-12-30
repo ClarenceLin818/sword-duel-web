@@ -18,6 +18,9 @@ import { Cones } from './sight-view.js';
 import { Barriers } from './barrier-view.js';
 import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
+import { ailing } from './effects.js';
+import { tinted, tints, Bubbles } from './effects-view.js';
+import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
 import { MODELS, modelsOf, ready, bring, drawn } from './stock.js';
@@ -58,11 +61,11 @@ export class View {
   }
   // ---------- set up ----------
   // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be blocked or parried.
-  // shine: the same for a golden glow, under the red. red.ill: the same for the green of someone who is poisoned.
-  toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }), ill=red?.ill; if (shine||ill) m.customProgramCacheKey=() => shine?'shine':'ill';
+  // shine: the same for a golden glow, under the red. red.ill: the same for the colour of a status effect, such as poison (effects-view.js).
+  toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }), ill=red?.ill; if (shine||ill) m.customProgramCacheKey=() => (shine?'shine':'')+(ill?'ill':'');
     if (red) m.onBeforeCompile=s => {
-      s.uniforms.red=red; if (shine) s.uniforms.shine=shine; if (ill) s.uniforms.ill=ill;
-      s.fragmentShader=(shine?'uniform float shine;\n':ill?'uniform float ill;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':ill?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.26,.62,.07)*(.25+1.1*max(gl_FragColor.r,gl_FragColor.g)),ill);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); };
+      s.uniforms.red=red; if (shine) s.uniforms.shine=shine; if (ill) { s.uniforms.ill=ill; s.uniforms.tint=ill.tint; }
+      s.fragmentShader=(shine?'uniform float shine;\n':'')+(ill?'uniform float ill;\nuniform vec3 tint;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':'')+(ill?'gl_FragColor.rgb=mix(gl_FragColor.rgb,tint*(.25+1.1*max(gl_FragColor.r,gl_FragColor.g)),ill);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); };
       return m; }
   // flat triangles in, a mesh with a dark outline out
   mesh(P, col, uv, mat, fat=1.3) {
@@ -78,7 +81,7 @@ export class View {
   // The figure for one look. Each is made once and worn by one fighter at a time. n: how many others wear the same one.
   wear(look, n=0) { return this.worn[look+'/'+n]??=this.fighter(LOOKS[look]); }
   fighter({ team, coat, body }) { if (body) return this.stranger(team,body);
-    const { fighters:D, weapons:W }=this.data, hit={ value:0, ill:{ value:0 } }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
+    const { fighters:D, weapons:W }=this.data, hit={ value:0, ill:tinted() }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
       pal=W.swatches.map(s => new T.Color('#'+colours[s]));
     const paint=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), face=this.toon({ map:tex },hit);
     const root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
@@ -93,7 +96,7 @@ export class View {
   }
   // A figure that isn't made of the fighters' data: flat triangles by bone. Its face is made of groups that are closed, squashed and swapped.
   stranger(team, { parts, paint, held:things, wood, moods, pair, top, reds, draws, flag }) { Object.assign(this.data.weapons.weapons,things);
-    const hit={ value:0 }, warn={ value:0 }, skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group();
+    const hit={ value:0, ill:tinted() }, warn={ value:0 }, skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group();
     up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const make=(P, colours, mat, fat) => { const pal={}; return this.mesh(P.v,P.c.map(c => pal[c]??=new T.Color(colours[c])),null,mat,fat); }, bones={}, face={};
     for (const b of this.data.fighters.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
@@ -250,12 +253,14 @@ export class View {
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
     if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',EXTRA[w.clip]?.as||w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
     return id||''; }
-  // The clip for fighter i, who is dead: a critical strike that kills has its own, by the weapon and from which side it came. '' for any other death. Only mobs have one for a strike from in front.
+  // The clip for fighter i, who is dead, see ends.js. '' for the one everybody has.
   fatal(sim, i, pre) {
     const s=sim.s, f=s.f[i], v=this.F[i]; if (v.end&&v.end.since<=f.t+.02) { v.end.since=f.t; return v.end.id; }
     const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3), by=blowOf(g?g.w:'quillblade'),
-      id=f.backed?[`felled_${by}`,'felled'].find(id => EXTRA[pre+id]):g&&EXTRA[pre+'slain_'+by]?'slain_'+by:'';
-    v.end={ since:f.t, id }; return id; }
+      id=deathOf({ behind:f.backed, by:f.backed||g?by:'', cause:f.cause },id => !!EXTRA[pre+id]);
+    v.end={ since:f.t, id:id==='defeat'?'':id }; return v.end.id; }
+  // The clip of a critical strike on this one, see ends.js.
+  strike(clip, foe) { return strikeOn(clip,{ giant:foe.giant, id:foe.giant?kitOf(foe).id:'' },id => !!EXTRA[id]); }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t),
@@ -273,7 +278,7 @@ export class View {
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') {
-        const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'&&prey.giant?m.clip+'Big':m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move;
+        const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'?this.strike(m.clip,prey):m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move;
         v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, blow:blowOf(f.w), span:-1 }; }
       else if (f.state==='pickup') q=clip('pickup',t);
       else if (f.state==='hit'&&f.from==='floored') { id='floored'; q=clip('landing',floored(t/f.hitFor)); } // dropped, and getting up again
@@ -333,7 +338,7 @@ export class View {
     v.face=this.play?.face(sim,f)||(id==='victory'?'smirk':{ attack:f.move==='jumpAttack'&&f.flash<.3?'ouch':CHARGES.includes(f.move)||f.move==='throw'?'grit':'shout',
       hit:'ouch', recoil:'strain', stagger:f.flash<.3||f.backed?'ouch':'dizzy',
       held:f.state==='held'?this.suffers(f,this.holder(s,f)):'',
-      dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':f.ill>0?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'));
+      dead:'out', dash:'focus', roll:'shout', jump:'focus', shot:'shout', rise:f.t<.5?'ouch':f.t<1.2?'out':f.t<2.9?'dizzy':'focus' }[f.state]||(f.clip.startsWith('parry')&&f.clipT<.5?'smirk':guard?'strain':over?'happy':ailing(f)?'sad':v.moods?.tired&&v.relax>.5&&f.state==='free'?'tired':'focus'));
     v.nod=i*1.3;
     return { q, turns };
   }
@@ -387,7 +392,7 @@ export class View {
         if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */
-        if (v.hit.ill) v.hit.ill.value+=((f.ill>0&&f.state!=='dead'?.50+.10*Math.sin(this.time*5):0)-v.hit.ill.value)*(1-Math.exp(-dt/.15)); v.struck=warns(f)&&(v.struck||f.flash<.35);
+        if (v.hit.ill) tints(v.hit.ill,f,this.time,dt); v.struck=warns(f)&&(v.struck||f.flash<.35);
         v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.flag) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
@@ -399,6 +404,7 @@ export class View {
         const C=this.world.chests[k], c=C.root.position, mine=!b.has(s.f[you]), taker=mine?you:sim.crew.find(i => b.take(s.f[i])>=0), take=taker===undefined?-1:b.take(s.f[taker]);
         C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt,b.twice(s.f[you])); });
       this.scene(sim,at[you],dt,late(you)); this.play?.frame(sim,at[you],late(you)); this.leaves(sim,at,you); } else { if (this.portal) this.portal.root.visible=false; this.beams?.frame(-1); }
+    (this.bubbles??=new Bubbles(this.S)).frame(s.f,i => this.F[i]&&{ root:this.F[i].root, giant:this.giantOf[i] },this.time);
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial,isle?sim.road:'');
     for (const k of this.sparks) {
       if (k.t>=1) { k.g.visible=false; continue; } k.t+=dt/k.life; const u=Math.min(1,k.t), z=k.size*(1-u); k.g.visible=u<1;
@@ -504,7 +510,7 @@ export class View {
     if (deep&&t1-t0<.002) { tr.visible=false; return; }
 
     const clip=EXTRA[m.clip], hands=clip?.both?['w','w2']:clip?.left?['w2']:['w']; tr.geometry.setDrawRange(0,hands.length*N*6); // the hands whose weapons strike
-    const root=x => samplePose(deep&&(sim.s.f[f.mark>0?f.mark:1]||sim.s.f[1]).giant?m.clip+'Big':m.clip,x*m.speed), now=root(t), z0=now.root||0;
+    const root=x => samplePose(deep?this.strike(m.clip,sim.s.f[f.mark>0?f.mark:1]||sim.s.f[1]):m.clip,x*m.speed), now=root(t), z0=now.root||0;
     for (const hand of hands) {
       last=null;
       for (let j=0;j<=N;j++) {

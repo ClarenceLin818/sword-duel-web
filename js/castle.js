@@ -4,7 +4,7 @@
 import { STEP } from './sim.js';
 import { ISLAND, trail, sidesOf } from './island.js';
 import { SHOGUN } from './shogun.js';
-import { healthy, cure } from './poison.js';
+import { healthy, cure } from './effects.js';
 import { OBJECTS } from './samurai-objects.js';
 import * as LAND from './samurai-map.js';
 import { opens } from './registry.js';
@@ -89,7 +89,7 @@ export class CastleSim extends ROAD.Sim {
   // ---------- what goes on besides the fighters ----------
   clocks() {
     super.clocks(); const s=this.s, F=s.f, up=this.crew.filter(i => F[i].state!=='dead'); if (s.hag>=0&&s.hag<99) s.hag+=STEP; else if (s.hag<0&&F[HAG].state==='dead') { s.hag=0; for (const i of this.crew) cure(F[i]); this.events.push({ kind:'lever', by:0, vs:0, tick:s.tick }); }
-    if (this.god) cure(this.p); this.gates(up); this.J[HAG-1].brews(); }
+    this.gates(up); this.J[HAG-1].brews(); }
   // Who is in the arena, and the great gate: it falls shut once the fight has begun and nobody stands in it, and a friend who comes later pushes it open again. When nobody is left inside it stands open for good.
   gates(up) {
     const s=this.s, F=s.f, N=CASTLE.doors; for (const i of up) { const p=F[i]; if (!p.top&&p.x>CASTLE.inside&&!this.rides(p)) { p.top=true; p.foe=TOP; } else if (p.top&&p.x<DOOR.x) p.top=false; }
@@ -102,7 +102,7 @@ export class CastleSim extends ROAD.Sim {
   // What the view draws: the gates, see samurai-world.js.
   get shows() { const { hag, doors, shuts }=this.s; return { witch:hag, doors, shuts:shuts<0?0:shuts/CASTLE.doors.shuts }; }
   // What a state that comes over the network has to hold besides Scout Island's.
-  sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz','venom','venomAt','ill','sick'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
+  sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;
 opens('castle',{ Sim:CastleSim, seat });

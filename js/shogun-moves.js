@@ -1,6 +1,8 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in the other hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 // How the moves were chosen and what they are called in the arts: samurai-level/fighting-style-research.md in the project's files.
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, along, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('shogun'); // damage and posture of every attack
 export const SCALE = 1.5;
@@ -114,7 +116,6 @@ const later=(m, at, d) => { const L=t => t>at?+(t+d).toFixed(4):t, both=([a,b]) 
 const LAST={ k:1, b:1 }, fill = (m, base=m.two?G2:G) => { let last=base; const keys=m.keys.map(k => { const o={ ...k }; for (const c in G) if (!(c in o)) o[c]=last[c]; last=o; return o; }); return { ...m, keys, feet:m.feet||(m.two?FEET2:FEET) }; };
 const ALL={ kesa, kesa2, rise, fall, still, still2:later(still,.30,.28), still3:later(still,.30,.58), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, scissor2:later(scissor,.26,.32), twinrush, twingale, lance, tides };
 export const SHOGUN_MOVES = Object.fromEntries(Object.entries(ALL).map(([k,m]) => [k,fill({ ...m, id:k, reach:m.reach??1.95, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.95, ...h })) })]));
-export const SHOGUN_UNPARRYABLE = ['seize','cast'];
 
 // ---------- clips ----------
 const KNEE = { p:[0,-.30,.02], c:[22,4,2], h:[18,-26,.50], w:[6,-62], g:0, k:[-22,-46,.50], b:[-10,-40], look:14 }; // on his left knee, the point of the sword in the ground
@@ -137,13 +138,6 @@ const made=(o, base) => Object.fromEntries(Object.entries(o).map(([k,m]) => [k,f
 export const SHOGUN_CLIPS = { ...made(clips(G,0,FEET),G), ignite:fill(oath,G) }, SHOGUN_CLIPS2 = made(clips(G2,1,FEET2),G2);
 
 // ---------- sampling, as in paladin-moves.js ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x), R=Math.PI/180;
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], across=(v,y) => unit(sub(v,y.map(q => q*dot(v,y))));
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
-function smooth(t, a, b, c, d, get) {
-  const h=c.t-b.t, u=(t-b.t)/h, y0=get(b), y1=get(c), s=(y1-y0)/h, sl=(p,q,r) => { const m0=(get(q)-get(p))/(q.t-p.t), m1=(get(r)-get(q))/(r.t-q.t); return m0*m1<=0?0:2*m0*m1/(m0+m1); };
-  const m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0, u2=u*u, u3=u2*u; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }
 // Every clip is worked out once, 120 times a second, and rounded off. Hips and chest run a little ahead of the hands; what hangs loose follows.
 const TURN=1/120, SOFT=.014, LEAD={ p:.03, c:.03 }, baked=new WeakMap();
 function bake(clip) {
@@ -155,7 +149,6 @@ function bake(clip) {
   const past=(a,t) => { let s=0; for (let k=1;k<=6;k++) s+=at(a,t-k*.025); return s/6-at(a,t); };
   out.hips=[all(t => .35*soon(out.c[0],t,.03)),all(t => .55*soon(out.c[1],t,.05))]; out.trail=[all(t => most(past(out.c[0],t),20)),all(t => most(past(out.c[1],t),26)),all(t => most(past(out.c[2],t),10))];
   return { n, out }; }
-const aimed=(az, el) => { const a=az*R, e=el*R; return [Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)]; };
 const gone=(clip,t,far) => clip.go?along(clip.go,t)*far/SCALE:0;
 // On the floor a foot stays on its spot while the body moves over it. He slides his feet: they are hardly lifted unless a step says so.
 function foot(clip, t, k, far) {
@@ -201,11 +194,6 @@ export function bossWalk(phase, f, s, k, calm, stoop, me) {
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor. x points right, y up along the part, z forwards. For the swords y is the blade and z the edge.
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p, y, r) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-function put(b, v) { return add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]); }
-const pointing = (at, dir, front) => { const y=unit(dir), z=across(front,y); return { at, y, z, x:cross(y,z) }; };
-const bend = (a, b, l1, l2, pole) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=unit(sub(pole,y.map(q => q*dot(pole,y)))); return [add(add(a,y,x),n,h),b]; };
 function trunk(q) { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],...q.hips,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll) }; }
 // Both hands within reach, and on the hilt together as far as g says.
 function hold(q, chest) {
@@ -217,12 +205,11 @@ export function bossBones(q) {
   const B={}, [pitch,yaw,roll]=q.c, S=BODY, whole=frame([0,0,0],0,q.spin,0), W=v => put(whole,v), D=v => sub(put(whole,v),whole.at), L=trunk(q), [ta,tb,tc]=q.trail||[0,0,0];
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.30+q.look,yaw*.22,roll*.4); const H=hold(q,L.chest), sc=saya(q,L.pelvis);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=put(L.chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), [el,hand]=bend(sh,H[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.8),[0,-1,-.25]));
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
+    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,H[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.8),[0,-1,-.25]));
+    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     // The shoulder plate hangs from the shoulder: it goes along with the arm only half the way, and never inwards.
-    { const arm=unit(sub(el,sh)), out=Math.max(0,dot(arm,L.chest.x)*k), ahead=dot(arm,L.chest.z), y=unit(add(add(L.chest.y,L.chest.x,k*(.20+.55*out)*-1),L.chest.z,-.45*ahead-ta*.006)); L['sode_'+s]=pointing(add(sh,L.chest.x,k*.045),y,L.chest.z); }
-    const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.28,0,1]);
-    L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8,0); }
+    { const arm=unit(sub(el,sh)), out=Math.max(0,dot(arm,L.chest.x)*k), ahead=dot(arm,L.chest.z), y=unit(add(add(L.chest.y,L.chest.x,k*(.20+.55*out)*-1),L.chest.z,-.45*ahead-ta*.006)); L['sode_'+s]=pointing(add(sh,L.chest.x,k*.045),y,L.chest.z); } }
+  legs(L,S,q,.28,-8);
   L.coat=frame(put(L.chest,[0,.02,-.235]),pitch*.35+Math.max(-6,ta)*.9-Math.abs(tb)*.3,yaw*.8+tb*.7,roll*.5-tb*.3+tc); // the coat's tails
   const blade=(at, y, edge) => { const z=across(edge,y); return { at, y, z, x:cross(y,z) }; };
   L.scabbard=blade(sc.at,sc.y,[0,1,0]); L.katana=q.stay?blade(add(sc.at,sc.y,SAYA.guard),sc.y.map(v => -v),[0,1,0]):blade(L.stick_r.at,L.stick_r.y,q.m>.5&&q.n>.3?[0,1,0]:q.er);

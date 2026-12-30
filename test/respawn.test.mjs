@@ -1,9 +1,9 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const recovers=.5; // posture goes down by less than this in one tick anyway
 const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','spin','falls','upHealth','upDamage','most','force','w'];
 const game=(Sim, god=true, opts={}) => { const g=new Sim({ seed:4, god, ...opts }); g.begin([1]); return g; }, start=g => g.land.at(...g.land.SPAWN.at), away=g => { const [x,z]=start(g); return Math.hypot(g.p.x-x,g.p.z-z); };

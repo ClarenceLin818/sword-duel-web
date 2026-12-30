@@ -1,8 +1,8 @@
 // The Shogun: a warlord with one katana, half as tall again as a fighter and the fastest of the bosses. He fights by Big Toast's rules (boss.js) with his own moves.
 // At half health he drives the sword into himself and draws a short one out of his blood; from then on he fights with both, and his blood reaches players far away.
 import { STEP, RULES } from './sim.js';
-import { BossSim, BOSS, HELD, built, enlist } from './boss.js';
-import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, SHOGUN_UNPARRYABLE, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
+import { BossSim, BOSS, built, enlist } from './boss.js';
+import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -28,8 +28,8 @@ const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him
 // The red draw, asked for by Clarence 29 Dec 2026: the blade clicks home at .59 s, always, and the cut is heard as he lets go. No warning tone and no common swing.
 const DRAWN=[['iaiclick',.59],['iaicut',M.iai1.hits[0].at-.08]];
 
-export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:true, unparryable:SHOGUN_UNPARRYABLE, steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
-  own:{ from:1, waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite), states:['held'],
+export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:{ seize:{ hold:'cast', reach:SHOGUN.reach } }, holds:{ cast:{ release:THROW.free+2e-6, lands:THROW.lands, ahead:(t,from) => thrown(t,from).ahead, lost:{ lies:[RULES.heavy[0],RULES.heavy[1],'hitH'] }, pause:() => RULES.hitPause } }, attacks:{ combo:'kesa kesa2 rise fall level lunge press sidecut needle flow', heavy:'still still2 still3 iai1 scissor scissor2', charge:'dashcut twinrush', whirl:'gale twingale', shot:'lance tides', grab:'seize', hold:'cast' }, red:'cast', steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
+  own:{ waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite),
   mute:['iai1'], solo:{ cast:[THROW.stomp-.15,THROW.stomp+.1] }, sounds:{ iai1:DRAWN, seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['bones',THROW.stomp-.01]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
 
 // How red the sky is, from 0 to 1: from the moment the sword goes in until he is beaten.
@@ -37,11 +37,10 @@ export const bloody=(f, t=f.t) => { const up=x => { x=Math.max(0,Math.min(1,x));
 // Where wave k of f.waves is t seconds into the attack: how far it has come, or -1 when it isn't there.
 export const wave=(f, k, t=f.t) => { const way=TIDES.from+(t-f.waves[k])*TIDES.speed; return t>=f.waves[k]&&way<=TIDES.far?way:-1; };
 
-// f.grabAt, f.lanceAt, f.tidesAt: none sooner than this. f.from: how far away the one he holds was when he caught them.
+// f.grabAt, f.lanceAt, f.tidesAt: none sooner than this. f.caught: see grabs.js.
 // f.waves: the waves of blood on their way, as [when it left his blade, x, z, which way] one after the other. A new list each time, because copies of the state share it.
 export class ShogunSim extends BossSim {
   get kit() { return DAISHO; }
-  get caught() { return this.team.find(p => p.state==='held'); } // the player in his hands
   unbroken(f) { return f.state==='ignite'||f.state==='attack'&&FIRM.includes(f.move); }
   paces(f, d) { return f.wait<.45&&d>this.spec.far?this.spec.run:super.paces(f,d); }
   // He turns so fast that nobody is behind him for long, so he has no answer to that but turning.
@@ -50,20 +49,14 @@ export class ShogunSim extends BossSim {
   // How far he goes with this move, so that he ends up at arm's length: judged anew until his aim is fixed.
   judges(f, m) { if (m.leap) f.far=Math.max(m.leap[0],Math.min(m.leap[1],f.goWas+this.span()-m.reach)); }
   during(f, m, quick) {
+    if (this.holding(f)) return super.during(f,m,quick);
     const now=t => this.passes(f,t,quick), foe=this.s.f[0];
     if (f.t<Math.min(m.aim,m.hits[0].at)) this.judges(f,m);
     if (m.chases&&f.t>=m.chases[0]&&f.t<m.chases[1]) this.turn(f,this.toward(f,foe),m.chases[2]*STEP);
     if (f.move==='lance'&&now(LANCE.out)) this.emit('lance',1);
-    if (f.move==='tides') TIDES.calls.forEach((t,i) => { if (now(t)) { f.waves=[...f.waves,t,f.x,f.z,f.face]; this.emit('wave',1,{ wave:i }); } });
-    if (f.move==='cast') this.carries(f); }
-  // Whoever he holds goes where his hands go, is thrown down, stepped on and kicked away. Someone this has killed dies where they land.
-  carries(f) {
-    const p=this.caught; if (!p) return; if (f.t>=THROW.lands&&p.health<=0) return this.frees(p,'dead'); if (f.t>=THROW.free) return this.frees(p,'free');
-    const { ahead }=thrown(f.t,f.from); this.brings(p,f,ahead); p.slide=0; if (!p.loose) p.face=this.toward(p,f); this.keep(p,0); }
-  frees(p, how) { p.block=false; if (how==='hit') this.set(p,'hit',{ hitFor:RULES.heavy[0], hitGuard:RULES.heavy[1], from:'hitH', queued:-9 }); else this.set(p,how,{ queued:-9 }); this.emit('drop',0,{ move:'cast' }); }
+    if (f.move==='tides') TIDES.calls.forEach((t,i) => { if (now(t)) { f.waves=[...f.waves,t,f.x,f.z,f.face]; this.emit('wave',1,{ wave:i }); } }); }
   giant(f, foe, idle) {
     const was=f.t, rage=f.state==='ignite'; super.giant(f,foe,idle); if (rage) for (const t of [OATH.stab,OATH.burst]) if (was<t&&f.t>=t) this.emit('tremor',1,{ burst:t===OATH.burst });
-    const p=this.caught; if (p&&!(f.state==='attack'&&f.move==='cast')) this.frees(p,p.health<=0?'dead':this.god?'free':'hit'); // something made him let go
     if (f.waves.length&&!(f.state==='attack'&&f.move==='tides')) f.waves=[]; }
   // Parrying a cut of the gale doesn't end it, and until the last one his posture can't break.
   blow(f, move) { const m=super.blow(f,move); return f.giant&&STORM.includes(move)&&f.hitN<M[move].hits.length-1?{ ...m, ranged:true, parried:Math.max(0,Math.min(FLURRY.toll,this.full(f)-1-f.posture)) }:m; }
@@ -73,13 +66,8 @@ export class ShogunSim extends BossSim {
       if (Math.abs(ahead-way)<=TIDES.deep+this.spec.body[2]&&Math.abs(side)<=TIDES.wide+this.spec.body[2]) { f.hitN=k/4; return true; } }
     return false; }
   strikes(f, foe, m, n) {
-    if (f.move==='cast') return foe.state==='held'; if (foe.state==='held') return false; const [ahead,side]=this.aside(foe,f.x,f.z,f.face);
+    const [ahead,side]=this.aside(foe,f.x,f.z,f.face);
     if (f.move==='lance') return ahead>0&&ahead<=LANCE.long&&Math.abs(side)<=LANCE.wide+this.spec.body[2];
-    if (f.move==='seize') return !this.caught&&this.within(f,foe,this.spec.reach);
     return super.strikes(f,foe,m,n); }
-  resolve(i, move) {
-    if (i!==1||move!=='seize'&&move!=='cast') return super.resolve(i,move); const s=this.s, [p,f]=s.f;
-    if (move==='seize') { if (f.move!=='seize'||this.caught) return 'miss'; f.from=this.span(); this.set(p,'held',HELD); this.emit('grab',0,{ move }); f.moves=''; this.begins(f,p,'cast'); return 'grab'; }
-    const damage=this.god?0:this.blow(f,'cast').damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); if (!this.god) { p.flash=0; s.freeze=Math.max(s.freeze,RULES.hitPause); } p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
 }
 joins('shogun',lord(DAISHO,ShogunSim));

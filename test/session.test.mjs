@@ -1,6 +1,6 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, NEUTRAL, loadWeapons, pack, MAP_IDS } from '../js/sim.js'; import { Session } from '../js/session.js';
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 // Two copies of the duel joined by a pretend network with delay, jitter and shuffled delivery.
 function play({ ping, jitter, seconds, late=0, breakAt }) {
   let now=0, seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, wire=[];

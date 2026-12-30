@@ -1,9 +1,9 @@
 // What every boss and every big mob must have, so that a new one can't be missing something the others got. Boxes that a machine can't tick, such as the music Clarence has to hear first, are in docs/NEW_BOSS.md.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
 import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8')));
+loadWeapons();
 const ONE=['Scoutmaster']; // has a single phase, as Clarence chose
 const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];
 
@@ -19,7 +19,7 @@ test('kits: every boss has drills, sizes for four, tips, and, but for the mini-b
 test('kits: in God mode one hit beats every boss, and he takes no health', () => { for (const b of BOSSES) { const sim=new b.Sim({ seed:3, god:true }); sim.begin([0]); for (let i=0;i<60*8;i++) sim.tick(pack({})); assert.equal(sim.s.f[0].health,RULES.health,b.name); sim.resolve(0,'slash1'); assert.equal(sim.s.f[1].health,0,b.name); } });
 test('kits: every big mob is made of the blocks, plays in rounds, and wakes with what his kit says', () => { for (const m of BIG) { const sim=new m.Sim({}), k=m.kit; assert.ok(sim instanceof MobSim&&sim instanceof BossSim,m.name); assert.equal(sim.goal,RULES.wins); assert.ok(!sim.fixed);
   for (const w in k.wakes) assert.ok(Number.isFinite(sim.s.f[1][w]),`${m.name}: ${w}`); const f=wakes(k,{ ...sim.s.f[1] },100); for (const w in k.wakes) assert.equal(f[w],100+k.wakes[w]);
-  if (k.grabs) for (const x of [k.grabs.by,k.grabs.hold]) assert.ok(k.M[x]); if (k.charge) { assert.ok(k.M[k.charge.by].run>0&&k.M[k.charge.stop]); assert.ok(charging({ w:k.arms, state:'attack', move:k.charge.by, t:9 })); } if (k.shot) assert.ok(k.M[k.shot.move]&&k.M[k.shot.back]&&k.shot.flight.speed>0); assert.ok(ARMS[k.arms]); } });
-test('kits: every grab flashes red until the last moment it can catch somebody, however fast it runs, and other red attacks as long as before', () => { const all=Object.entries(ARMS).flatMap(([w,a]) => Object.keys(a.M).filter(k => a.M[k].catches).map(k => [w,k])); assert.deepEqual(all.map(x => x.join(' ')).sort(),['hatamoto grab','longarms grab','palms grab','witchnails bite','witchnails pounce']);
-  for (const [w,move] of all) for (const quick of [1,1.25]) { const m=ARMS[w].M[move], f={ state:'attack', w, move }, red=t => warning(f,m.hit-(m.hit-t)/quick,quick); assert.ok(UNPARRYABLE.includes(move)); for (let t=m.hit-.3;t<=m.end+1e-6;t+=1/120) assert.ok(red(t)>.99,`${w} ${move} ${t}: ${red(t)}`); assert.equal(red(m.end+.2),0); assert.equal(warning({ ...f, landed:true },m.hit,quick),0); }
+  for (const x in k.grabs) assert.ok(k.M[x]&&k.holds[k.grabs[x].hold]); if (k.charge) { assert.ok(k.M[k.charge.by].run>0&&k.M[k.charge.stop]); assert.ok(charging({ w:k.arms, state:'attack', move:k.charge.by, t:9 })); } if (k.shot) assert.ok(k.M[k.shot.move]&&k.M[k.shot.back]&&k.shot.flight.speed>0); assert.ok(ARMS[k.arms]); } });
+test('kits: every grab flashes red until the last moment it can catch somebody, however fast it runs, and other red attacks as long as before', () => { const all=Object.entries(ARMS).flatMap(([w,a]) => Object.keys(a.M).filter(k => a.M[k].catches).map(k => [w,k])); assert.deepEqual(all.map(x => x.join(' ')).sort(),['daisho seize','hatamoto grab','longarms grab','palms grab','witchnails bite','witchnails pounce']);
+  for (const [w,move] of all) for (const quick of [1,1.25]) { const m=ARMS[w].M[move], f={ state:'attack', w, move }, red=t => warning(f,m.alarm!=null?t:m.hit-(m.hit-t)/quick,quick); assert.ok(UNPARRYABLE.includes(move)); for (let t=m.hit-.3;t<=m.end+1e-6;t+=1/120) assert.ok(red(t)>.99,`${w} ${move} ${t}: ${red(t)}`); assert.equal(red(m.end+.2),0); assert.equal(warning({ ...f, landed:true },m.hit,quick),0); }
   const m=ARMS.palms.M.tackle; assert.equal(warning({ state:'attack', w:'palms', move:'tackle' },m.hit),0); });

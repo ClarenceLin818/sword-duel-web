@@ -1,9 +1,9 @@
 // The Mountain Witch, a mini-boss: half as tall again as a fighter, with a boss's name and health bar. She fights by the bosses' rules (boss.js), alone or against up to four friends.
 // Young she keeps away: small knives while she glides backwards, potions that leave a cloud of poison, dashes, and a bite for whoever she can pull to her. At half her health she turns into an old hag who runs on hands and feet, leaps on people and rakes them with nails full of poison.
 import { RULES, STEP, ARMS, height } from './sim.js';
-import { BossSim, BOSS, HELD, built, enlist } from './boss.js';
-import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, WITCH_UNPARRYABLE, THROWS, FLIT, SCUTTLE, RUN, HOLDS, FEED, MAUL, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks, along, carried } from './witch-moves.js';
-import { POISON, healthy, cure, dose, wears } from './poison.js';
+import { BossSim, BOSS, built, enlist } from './boss.js';
+import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, THROWS, FLIT, SCUTTLE, RUN, HOLDS, FEED, MAUL, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks, along, carried } from './witch-moves.js';
+import { healthy, cure } from './effects.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -18,10 +18,10 @@ export const WITCH={ ...built('witch'), name:'Mountain Witch', map:arenaNo('mead
   // What waits on what. leapAt: the bite, spinAt: a potion, or a run on all fours, flitAt: a dash
   close:2.8, slips:.35,       // whoever comes this near makes her dash away this often
   reels:.45,                  // a hit slows her for this long, and she doesn't dash out of it
-  reach:{ bite:[1.75,.85], pounce:[1.75,.90] }, // how far in front of her a grab catches someone, between the two middles, and how far to either side
+  reach:{ bite:[1.75,.85,-.2], pounce:[1.75,.90,-.2] }, // of her grabs, see grabs.js
   guarded:2 };                // how much likelier the bite is against someone who is blocking
 
-// Doses of poison, see poison.js. In her first shape only the potions are poisoned, in her second everything.
+// Doses of poison, see effects.js. In her first shape only the potions are poisoned, in her second everything.
 export const VENOM={ potion:60, cloud:40, old:{ claw1:35, claw2:35, claw3:35, maul:100, shockwave:35 } };
 // Knives. speed: metres a second. fan: how many fly, and how many degrees apart. high: how high she aims at the player. lead, odds: how far ahead of someone running she aims, and how often. size: how far beside its line one still hits, besides the player's own width. stays: seconds one sticks in the ground.
 const BEAT=.06; // seconds that everything stands still at each blow to somebody she holds, so that the eye catches it with the sound. Half as long at the quick swipes
@@ -29,22 +29,22 @@ export const KNIFE={ speed:16, fan:3, apart:9, high:1.05, lead:.8, odds:.45, siz
 // The potion. time: how long it flies, at least and at most, and seconds for every metre. gravity in its arc. cloud: how wide what comes out of it is and how long it stays; a dose of it counts after soft seconds.
 export const FLASK={ time:[.60,1.15,.105], gravity:15, lead:.7, size:.24, stays:.6, cloud:{ reach:2.5, lasts:4, soft:.30, most:3 } };
 
+// How she lets go of somebody.
+const DROPPED=[RULES.heavy[0]+.20,RULES.heavy[1]+.1,'hitH'], LOST={ lies:DROPPED, slides:.2 };
 const STRINGS=[
   { id:'knives', moves:['knives'], near:2.6, far:16, w:2, hot:0 }, { id:'twice', moves:['knives','knives2'], near:2.6, far:14, w:4, hot:0 }, { id:'slip', moves:['flit','knives'], near:0, far:10, w:2.5, hot:0, wait:'flitAt' },
   { id:'potion', moves:['potion'], near:2.8, far:12, w:6.5, hot:0, wait:'spinAt' }, { id:'bite', moves:['bite'], near:0, far:6.2, w:4, hot:0, wait:'leapAt' },
   { id:'cut', moves:['cut'], near:0, far:2.7, w:4, hot:0 }, { id:'parting', moves:['cut','knives'], near:0, far:2.7, w:3, hot:0 },
   { id:'rakes', moves:['claw1','claw2'], near:0, far:4.0, w:0, hot:2.5 }, { id:'frenzy', moves:['claw1','claw2','claw3'], near:0, far:4.0, w:0, hot:4 }, { id:'ribs', moves:['claw3'], near:0, far:3.8, w:0, hot:1 },
   { id:'hunt', moves:['sprint'], near:3.6, far:40, w:0, hot:9, wait:'spinAt' }, { id:'spider', moves:['skitter','sprint'], near:0, far:7, w:0, hot:4.5, wait:'spinAt' }, { id:'dodge', moves:['skitter','claw3'], near:0, far:4, w:0, hot:1.5, wait:'flitAt' } ];
-const PART={ knife:9, cloud:4 }, OWN={ kn:0, knives:[], clouds:[], way:1, wayAt:0, veer:0, prey:0, apart0:1, lead:0, flT:-1, flX:0, flY:0, flZ:0, flA:0, flV:0, flUp:0, flFor:1, flEnd:-1, flHow:0 };
+const PART={ knife:9, cloud:4 }, OWN={ kn:0, knives:[], clouds:[], way:1, wayAt:0, veer:0, lead:0, flT:-1, flX:0, flY:0, flZ:0, flA:0, flV:0, flUp:0, flFor:1, flEnd:-1, flHow:0 };
 export const HOW={ flies:0, ground:1, struck:2, parried:3, edge:4, blocked:5 };
-export const NAILS=enlist({ id:'witch', music:'witch', spec:WITCH, M, clips:WITCH_CLIPS, wild:WITCH_WILD, pose:bossPose, sticks:bossSticks, drills:{ skip:['feed','maul','flit','skitter'], far:{ pounce:8.4 }, hot:['pounce'], names:{ knives:'Throw knives', knives2:'Throw knives, other hand', potion:'Throw a potion', cut:'Sleeve cut', bite:'Pull in and bite', flit:'Dash', claw1:'Wide slash', claw2:'Wide slash back', claw3:'Slash with both hands', skitter:'Scuttle', sprint:'Sprint on all fours and jump', pounce:'Jumping grab' } }, thick:BODY.thick*SCALE, arms:'witchnails', strings:STRINGS, spin:'potion', grabs:true, unparryable:WITCH_UNPARRYABLE, steady:['feed','maul'], streaks:['maul'], holds:HOLDS, venom:true, pitch:1,
+export const NAILS=enlist({ id:'witch', music:'witch', spec:WITCH, M, clips:WITCH_CLIPS, wild:WITCH_WILD, pose:bossPose, sticks:bossSticks, drills:{ skip:['feed','maul','flit','skitter'], far:{ pounce:8.4 }, hot:['pounce'], names:{ knives:'Throw knives', knives2:'Throw knives, other hand', potion:'Throw a potion', cut:'Sleeve cut', bite:'Pull in and bite', flit:'Dash', claw1:'Wide slash', claw2:'Wide slash back', claw3:'Slash with both hands', skitter:'Scuttle', sprint:'Sprint on all fours and jump', pounce:'Jumping grab' } }, thick:BODY.thick*SCALE, arms:'witchnails', strings:STRINGS, spin:'potion', grabs:{ bite:{ hold:'feed', reach:WITCH.reach.bite }, pounce:{ hold:'maul', reach:WITCH.reach.pounce } }, attacks:{ combo:'cut claw1 claw2', heavy:'claw3', shot:'knives knives2 potion', grab:'bite pounce', hold:'feed maul', step:'flit skitter sprint' }, steady:['feed','maul'], streaks:['maul'], holds:{ feed:{ ...FEED, ahead:(t,from) => carried(t,from,FEED)[0], lies:DROPPED, slides:1.1, lost:LOST, stares:true, calm:true, pause:() => BEAT }, maul:{ ...MAUL, ahead:(t,from) => carried(t,from,MAUL)[0], lies:DROPPED, slides:0, lost:LOST, stares:true, calm:true, pause:t => t<MAUL.at.at(-1)-.05?BEAT/2:BEAT } }, pitch:1,
   sounds:{ potion:[['uncork',.34]], flit:[['glide',0]], skitter:[['hagsnarl',0]], sprint:[['hagsnarl',0]], pounce:[['hagleap',.34]], maul:MAUL.at.slice(0,-1).map(t => ['swing',t-.06]), ignite:'hagshriek' },
   // How what she throws and her poison sound, see main.js. near: it happens to this player.
   tells(e, f, me, near) {
     const close=(x,z) => Math.max(.2,1-Math.hypot(x-me.x,z-me.z)/16); if (e.kind==='spear') return [['swing',e.move==='potion'?{ pitch:.8, loud:.9 }:{ pitch:1.5, loud:.8 }]];
     if (e.kind==='stuck') { if (e.move!=='potion') return [['knifestick',{ loud:.5 }]]; const p=flaskAt(f); return [['glassburst',{ loud:close(p.x,p.z) }]]; }
-    // While she holds somebody, only her blows are heard: a tick of the poison between them would sound like a blow out of time.
-    const held=me.state==='held'; if (e.kind==='poisoned') return [['venomsting',{ exact:true, loud:near?held?.4:1:.35 }]]; if (e.kind==='ail') return held?null:[['venomtick',{ loud:near?.6:.12 }]];
     if (e.kind==='hit'&&HOLDS[e.move]&&!(e.move==='maul'&&f.t<MAUL.at.at(-1)-.05)) return [['bite',{ pitch:e.move==='maul'?.85:1, loud:near?1:.5 }]]; return null; },
 
   own:OWN, wakes:WITCH.firsts, check:b => [['knives',PART.knife,18],['clouds',PART.cloud,FLASK.cloud.most]].every(([k,n,most]) => Array.isArray(b[k])&&b[k].length%n===0&&b[k].length<=n*most&&b[k].every(Number.isFinite)) });
@@ -58,11 +58,10 @@ export const flaskAt=(f, t=f.flEnd>=0?f.flEnd:f.flT) => ({ x:f.flX+Math.sin(f.fl
 // How wide a cloud is, age seconds after the flask burst.
 export const spreads=age => FLASK.cloud.reach*Math.min(1,.45+.55*age/FLASK.cloud.soft);
 
-// f.way: which way round the player she drifts, 1 or -1, until wayAt. f.veer: where a dash takes her. f.prey: the seat of whoever she holds, f.apart0: how far away they were when she caught them. f.kn: how many times she has thrown knives. f.clouds: [x, z, height of the ground, age] one after the other.
+// f.way: which way round the player she drifts, 1 or -1, until wayAt. f.veer: where a dash takes her. f.kn: how many times she has thrown knives. f.clouds: [x, z, height of the ground, age] one after the other.
 export class WitchSim extends BossSim {
   get kit() { return NAILS; }
   place(weapons) { super.place(weapons); for (const p of this.team) Object.assign(p,healthy()); }
-  most() { return RULES.health; } // the most health a player can have; a level where they grow stronger knows better
 
   // ---------- what she does ----------
   decide(f, foe) {
@@ -74,13 +73,13 @@ export class WitchSim extends BossSim {
   // Where to dash: to the side or away, wherever there is most room.
   exit(f, foe, far) { const to=this.toward(f,foe), near=this.span()<4.5; let best=to+Math.PI, most=-9; for (const a of near?[1.25,-1.25,2.1,-2.1,2.8]:[1.1,-1.1,1.6,-1.6]) { const x=f.x+Math.sin(to+a)*far, z=f.z+Math.cos(to+a)*far, room=Math.min(1.5,this.open(x,z)-this.edge)+this.random(f)*1.2; if (room>most) { most=room; best=to+a; } } return Math.atan2(Math.sin(best),Math.cos(best)); }
   during(f, m, quick) {
-    const foe=this.s.f[0], k=f.move, H=HOLDS[k]; if (H) return this.clasps(f,foe,H);
+    if (this.holding(f)) return super.during(f,m,quick); const foe=this.s.f[0], k=f.move;
     if (THROWS[k]&&this.passes(f,THROWS[k].out,quick)) return k==='potion'?this.lobs(f,foe):this.flings(f,foe,k);
     if (k==='flit'||k==='skitter') { const D=k==='flit'?FLIT:SCUTTLE, go=t => D.far*along([[D.from,0],[D.until,1]],t); this.push(f,f.veer,go(f.t)-go(f.t-STEP*quick)); return; }
     if (k==='sprint') { const d=this.span(), v=RUN.speed*Math.min(1,f.t/.30); this.turn(f,this.toward(f,foe),(d>6?RUN.turn*1.6:RUN.turn)*quick*STEP); this.push(f,f.face,Math.min(v*STEP*quick,Math.max(0,d-1.2)));
       if (f.t>=RUN.least&&(d<RUN.near&&this.off(f,foe)<.6||f.t>=RUN.most-.10)) { f.moves=''; this.begins(f,foe,'pounce'); } } }
   giant(f, foe, idle) {
-    const { x, z, vx, vz, state }=f; super.giant(f,foe,idle); if (foe.state==='held'&&!(f.state==='attack'&&HOLDS[f.move])) this.drop(foe,f,.2); // something made her let go
+    const { x, z, vx, vz, state }=f; super.giant(f,foe,idle);
     if (f.state==='ignite') f.spinAt=0; // the first thing the old one does is run at somebody
     if (idle||state!=='free'||f.state!=='free') return; const s=this.s, only=this.only, D=only?{ ...this.spec.drift[+f.hot], far:Math.min(this.spec.drift[+f.hot].far,only.far-.3), near:Math.min(this.spec.drift[+f.hot].near,only.far-1) }:this.spec.drift[+f.hot], d=this.span(), reels=f.flash<this.spec.reels?.15:1;
     if (foe.state!=='dead'&&!f.hot&&!only&&reels===1&&d<this.spec.close&&s.now>=f.flitAt) { f.flitAt=s.now+.5; if (this.random(f)<this.spec.slips) { f.last='slip'; f.moves=this.random(f)<.5?'knives':''; return this.begins(f,foe,'flit'); } }
@@ -89,31 +88,14 @@ export class WitchSim extends BossSim {
     const to=this.toward(f,foe), out=this.open(f.x,f.z)-this.edge, on=d>D.far?D.comes:d<D.near&&out>1.2?-D.backs:0, round=D.round*f.way*(on>0?.45:on?.6:1), sn=Math.sin(to), cs=Math.cos(to), wx=(sn*on+cs*round)*reels, wz=(cs*on-sn*round)*reels, dx=wx-vx, dz=wz-vz, n=Math.hypot(dx,dz), k=n?Math.min(1,this.spec.accel*STEP/n):0;
     f.vx=vx+dx*k; f.vz=vz+dz*k; f.x=x+f.vx*STEP; f.z=z+f.vz*STEP; if (out<.3&&on<=0) f.wayAt=Math.min(f.wayAt,s.now+.2); }
 
-  // ---------- her grabs ----------
-  // Someone in her hands is in the state 'held'. She is over them until she lets go: with them she goes for nobody else.
-  holding(f) { return f.state==='attack'&&!!HOLDS[f.move]; }
-  strikes(f, foe, m, n) {
-    if (HOLDS[f.move]) return foe.state==='held'; if (foe.state==='held'||m.hits[n].by==='none') return false; const R=this.spec.reach[f.move]; if (!R) return super.strikes(f,foe,m,n); return this.within(f,foe,R,-.2); }
-  catches(p, f, move) {
-    f.apart0=this.span(); f.prey=this.all?this.who:0; if (this.opts.pair) f.target=f.prey; f.moves='';
-    this.set(p,'held',{ ...HELD, lockUntil:-9, guardLock:-9 }); this.emit('grab',0,{ move }); this.begins(f,p,move==='bite'?'feed':'maul'); return 'grab'; }
-  // Whoever she holds goes where her hands go.
-  clasps(f, p, H) {
-    if (p.state!=='held') return; if (f.t>=H.release-1e-6) return this.drop(p,f,H===FEED?1.1:0); const [ahead]=carried(f.t,f.apart0,H);
-    this.brings(p,f,ahead); p.face=Math.atan2(-Math.sin(f.face),-Math.cos(f.face)); this.keep(p,0); }
-  drop(p, f, slide) { p.block=false; const move=f.state==='attack'&&HOLDS[f.move]?f.move:'feed'; if (p.health<=0) this.set(p,'dead'); else { this.set(p,'hit',{ hitFor:RULES.heavy[0]+.20, hitGuard:RULES.heavy[1]+.1, from:'hitH', queued:-9 }); p.slide=slide; } this.emit('drop',0,{ move }); }
-
   // ---------- blows, and the poison in them ----------
   blow(f, move) { return f.giant&&move==='throw'?super.blow(f,this.flung):super.blow(f,move); }
   // What she throws strikes by the rules for thrown weapons, but it is told as her own move.
   emit(kind, by, data) { super.emit(kind,by,this.flung&&data?.move==='throw'?{ ...data, move:this.flung }:data); }
   resolve(i, move) {
-    if (i!==1) return super.resolve(i,move); const s=this.s, [p,f]=s.f; if (move!=='throw'&&f.move!==move&&f.state!=='ignite') return ''; // she has just caught somebody else
-    if (WITCH_UNPARRYABLE.includes(move)) return this.catches(p,f,move);
-    const H=HOLDS[move]; if (H) { const god=this.god, damage=god||this.opts.endless?0:this.blow(f,move).damage; p.health=Math.max(0,p.health-damage); if (!god) { p.flash=0; p.calmAt=s.now; } // in God mode she holds and bites, and it does nothing
-      this.emit('hit',0,{ move, damage, heavy:false, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(god&&{ god }) }); if (!god) s.freeze=Math.max(s.freeze,f.move==='maul'&&f.t<MAUL.at.at(-1)-.05?BEAT/2:BEAT); this.doses(p,VENOM.old[move]); return 'hit'; }
-    const how=super.resolve(i,move), much=move==='throw'?VENOM[this.flung]:f.hot&&VENOM.old[move]; if (how!=='parry') this.doses(p,(much||0)*(how==='block'?POISON.blocked:1)); return how; }
-  doses(p, much) { if (this.god||p.state==='dead'||p.health<=0||!dose(p,much)) return; this.emit('poisoned',0); }
+    if (i!==1) return super.resolve(i,move); const [p,f]=this.s.f; if (move!=='throw'&&f.move!==move&&f.state!=='ignite') return ''; // she has just caught somebody else
+    return super.resolve(i,move); }
+  gives(f, move) { return f.giant?{ poison:move==='throw'?VENOM[this.flung]:f.hot&&VENOM.old[move] }:super.gives(f,move); }
 
   // ---------- knives, potions and clouds ----------
   // From where her hand is towards where the player is, or will be.
@@ -145,13 +127,8 @@ export class WitchSim extends BossSim {
     if (f.flT>=0) { f.flT+=STEP; if (f.flEnd>=0) { if (f.flT-f.flEnd>FLASK.stays) f.flT=-1; } else { const a=flaskAt(f,Math.max(0,f.flT-STEP)), b=flaskAt(f), y=this.floor(b.x,b.z), bursts=(how, x=b.x, z=b.z) => { f.flEnd=f.flT; f.flHow=how; this.emit('stuck',1,{ move:'potion' }); if (how!==HOW.parried) this.fumes(f,x,z); };
         if (!(fight&&this.anyone(p => { if (Math.hypot(p.x-b.x,p.z-b.z)>FLASK.size+RULES.radius||!this.touched(p,b.y,FLASK.size)) return false; const how=this.hurls('potion',f.flX,f.flZ); bursts(how==='parry'?HOW.parried:how==='block'?HOW.blocked:HOW.struck,p.x,p.z); return true; }))) { if (b.y<=y+.05) bursts(HOW.ground); else if (this.stops(a,b)) bursts(HOW.edge,a.x,a.z); } } }
     if (f.clouds.length) { const C=[], n=PART.cloud; for (let i=0;i<f.clouds.length;i+=n) { const [x,z,y,age]=f.clouds.slice(i,i+n); if (age+STEP<FLASK.cloud.lasts) C.push(x,z,y,age+STEP); } f.clouds=C;
-      if (fight) this.anyone(p => { for (let i=0;i<C.length;i+=n) if (C[i+3]>=FLASK.cloud.soft&&Math.hypot(p.x-C[i],p.z-C[i+1])<=FLASK.cloud.reach&&Math.abs(this.floor(p.x,p.z)+height(p)-C[i+2])<2) { this.doses(p,VENOM.cloud*STEP); break; } return false; }); } // two clouds in one place are no worse than one
-    this.ails(f,fight); }
+      if (fight) this.anyone(p => { for (let i=0;i<C.length;i+=n) if (C[i+3]>=FLASK.cloud.soft&&Math.hypot(p.x-C[i],p.z-C[i+1])<=FLASK.cloud.reach&&Math.abs(this.floor(p.x,p.z)+height(p)-C[i+2])<2) { this.affects(0,'poison',VENOM.cloud*STEP); break; } return false; }); } // two clouds in one place are no worse than one
+    if (f.state==='dead') { if (f.clouds.length) f.clouds=[]; for (const p of this.team) cure(p); } } // with her the poison goes
   fumes(f, x, z) { const at={ x, z }; this.keep(at,0); f.clouds=[...f.clouds,at.x,at.z,this.floor(at.x,at.z),0].slice(-FLASK.cloud.most*PART.cloud); }
-  // What the poison does to everybody, until she is beaten.
-  ails(f, fight) {
-    if (f.state==='dead') { if (f.clouds.length) f.clouds=[]; for (const p of this.team) cure(p); return; } if (!fight) return;
-    this.anyone(p => { if (p.state==='dead') { cure(p); return false; } const damage=wears(p,STEP,this.most(p)); if (!damage||p.health<=0) return false; if (this.god||this.opts.endless) return false;
-      p.health=Math.max(0,p.health-damage); this.emit('ail',0,{ damage }); if (p.health<=0&&p.state!=='held') { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); cure(p); } return false; }); }
 }
 joins('witch',lord(NAILS,WitchSim,{ tall:1.5, mini:true }));

@@ -1,8 +1,8 @@
 // The AI against attacks that flash red, which no guard stops.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, ARMS, loadWeapons, WEAPON_IDS, UNPARRYABLE } from '../js/sim.js'; import { Bot, PRESETS } from '../js/bot.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const chance=seed => () => (seed=(seed*16807)%2147483647)/2147483647, none={ attack:false, block:false, forward:0, side:0 };
 // Fighter 0 holds the attack button again and again from 2.5 m away. What happens to its charged attacks?
 const charged=(set, w='quillblade', foe='quillblade') => { const c={ n:0, hit:0, block:0, parry:0, swing:0, dodge:0, press:0 };

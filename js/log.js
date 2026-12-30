@@ -1,5 +1,6 @@
 // The fight log. A duel is decided completely by its buttons, so it is enough to keep those: playing them again gives every
 // hit, block and miss exactly as it happened. It keeps no names, invite codes or internet addresses.
+import { told } from './effects.js';
 import { seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
 import { BrawlSim } from './brawl.js';
@@ -36,7 +37,6 @@ export function describe(e, who) {
   switch (e.kind) {
     case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes red.':''}`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
-    case 'poisoned': return `${D} ${D==='You'?'are':'is'} poisoned.`; case 'ail': return `The poison takes ${e.damage} health from ${D==='You'?'you':D}.`;
     case 'burn': return `${e.move==='stream'?'The stream of lightning burns':e.move==='zap'?'The lightning still shocks':'The fire still burns'} ${D==='You'?'you':D}: ${e.damage} damage.`;
     case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;
@@ -45,7 +45,7 @@ export function describe(e, who) {
     case 'grab': return `${A} ${verb(A,'grab')} ${D==='You'?'you':D} with ${mv}, which can’t be blocked or parried.`; case 'drop': return `${D} ${D==='You'?'are':'is'} thrown down.`;
     case 'dash': case 'roll': case 'sprint': return `${D} ${verb(D,e.kind)} ${TO[e.way]}.`; case 'jump': return `${D} ${verb(D,'jump')}.`;
     case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'shock': return 'A shockwave runs out from him.'; case 'ignite': return 'He is furious from now on, and attacks faster.'; case 'heal': return `The light gives him ${Math.round(e.amount)} health.`; case 'spoilt': return 'That was enough to stop his light.'; case 'map': return 'The map changes.';
-    default: return ''; }
+    default: return told(e,D); }
 }
 const pairs=a => { const out=[]; for (const x of a) { if (out.length&&out.at(-1)[0]===x) out.at(-1)[1]++; else out.push([x,1]); } return out; };
 export const unpairs=p => p.flatMap(([x,n]) => Array(n).fill(x));
