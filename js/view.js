@@ -258,7 +258,7 @@ export class View {
     const s=sim.s, f=s.f[i], v=this.F[i]; if (v.end&&v.end.since<=f.t+.02) { v.end.since=f.t; return v.end.id; }
     const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3), by=blowOf(g?g.w:'quillblade'),
       id=deathOf({ behind:f.backed, by:f.backed||g?by:'', cause:f.cause },id => !!EXTRA[pre+id]);
-    v.end={ since:f.t, id:id==='defeat'?'':id }; return id; }
+    v.end={ since:f.t, id:id==='defeat'?'':id }; return v.end.id; }
   // The clip of a critical strike on this one, see ends.js.
   strike(clip, foe) { return strikeOn(clip,{ giant:foe.giant, id:foe.giant?kitOf(foe).id:'' },id => !!EXTRA[id]); }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
