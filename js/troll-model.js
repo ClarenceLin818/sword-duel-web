@@ -1,9 +1,11 @@
 // The Troll's body, his spear and the bundle of them on his back, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like scoutmaster-model.js.
 // Our own design: a lanky, stooping hunter of the marsh with a tall crest of hair, long ears, a drooping nose and two tusks.
-import { BODY as S } from './troll-moves.js';
+import { BODY } from './troll-moves.js';
 export const PAINT={ skin:'#3FA79A', skin2:'#2C7F7C', pale:'#8FD3BE', mark:'#F4EBD0', nose:'#5CBBA8', ink:'#231F2B', throat:'#8E2F3C', tongue:'#E0637A', white:'#FFE98A', tusk:'#FBF3D9', tusk2:'#D9C79A', hair:'#F2622E', hair2:'#C93B2B', hair3:'#FF9A3D', hide:'#8A5A36', hide2:'#5F3B26', fur:'#D8B988', cloth:'#B3261E', cloth2:'#841A16', band:'#7B3FA0', wrap:'#E8D9B0', wrap2:'#C2AC7A', bead:'#F6C445', bead2:'#E5533D', nail:'#2F3B3F', wood:'#8B5E3A', wood2:'#6A4328', stone:'#C9D4DC', stone2:'#93A3B0', feather:'#F6C445' };
 export const FURY={};
 
+// The model of one of the hunters: the Troll, or the Chieftain with parts of his own (chieftain-model.js). S: his measures. own: functions that draw a part of him in place of the Troll's, each with the tools below: pelvis, trunk, crest, spear, and more for what comes on top.
+export function modelOf(S, own={}) {
 // Turns every triangle of one convex piece outwards.
 const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
   for (let i=from;i<p.c.length;i++) { const [a,b,c]=[0,3,6].map(j => p.v.slice(i*9+j,i*9+j+3)), u=b.map((v,j) => v-a[j]), w=c.map((v,j) => v-a[j]), o=(u[1]*w[2]-u[2]*w[1])*(a[0]-m[0])+(u[2]*w[0]-u[0]*w[2])*(a[1]-m[1])+(u[0]*w[1]-u[1]*w[0])*(a[2]-m[2]); if (o<0) p.v.splice(i*9+3,6,...c,...b); } };
@@ -23,17 +25,22 @@ const tube=(pts, col, n=6, squash=1) => { let side=null; loft(pts.map(([x,y,z,r]
   let s=side||(Math.abs(u[0])<.8?[1,0,0]:[0,0,1]); const k=s[0]*u[0]+s[1]*u[1]+s[2]*u[2]; s=s.map((v,j) => v-u[j]*k); const m=Math.hypot(...s)||1; s=side=s.map(v => v/m); const t=cr(u,s); return Array.from({ length:n },(_,q) => { const g=(q+.5)/n*2*Math.PI, c=Math.cos(g)*r*squash, e=Math.sin(g)*r; return [x+s[0]*c+t[0]*e,y+s[1]*c+t[1]*e,z+s[2]*c+t[2]*e]; }); }),col); };
 const disc=outward((x,y,z,w,h,d,col,n=10) => { const f=[], b=[]; for (let k=0;k<n;k++) { const a=k/n*2*Math.PI; f.push([x+w*Math.cos(a)*.86,y+h*Math.sin(a)*.86,z+d]); b.push([x+w*Math.cos(a),y+h*Math.sin(a),z]); } for (let k=0;k<n;k++) { const j=(k+1)%n; tri([x,y,z+d],f[j],f[k],col); tri(f[k],f[j],b[j],col); tri(f[k],b[j],b[k],col); } }); // a flat button facing forwards
 // The spear along y from where his right fist holds it: a crooked shaft with a long chipped stone blade, tied on, with two feathers. thin: only what shows in the bundle.
-const spear=(at, thin) => { const Q=(pts,...o) => tube(pts.map(([x,y,z,r]) => [...at([x,y,z]),r]),...o), T1=S.tip;
+let spear=(at, thin) => { const Q=(pts,...o) => tube(pts.map(([x,y,z,r]) => [...at([x,y,z]),r]),...o), T1=S.tip;
   if (!thin) { Q([[.004,-S.butt,0,.012],[.006,-S.butt+.03,0,.020],[-.006,-.25,.004,.019],[0,0,0,.020],[.006,.35,-.004,.019],[0,T1-.34,0,.021]],(i) => i%2?'wood':'wood2',6); Q([[-.005,-.10,.002,.024],[0,0,0,.026],[.003,.10,-.001,.024]],'wrap',6); }
   else Q([[0,T1-.86,0,.019],[0,T1-.34,0,.020]],'wood',5);
   const w=thin?.78:1; loft([[T1-.36,.024,.016],[T1-.27,.062*w,.022],[T1-.20,.078*w,.022],[T1-.11,.050*w,.017],[T1,.002,.002]].map(([y,a,b]) => [[a,y,0],[a*.3,y,b],[-a*.3,y,b],[-a,y+.012,0],[-a*.3,y,-b],[a*.3,y,-b]].map(at)),(i,k) => (i+k)%3?'stone':'stone2');
   Q([[0,T1-.42,0,.027],[0,T1-.36,0,.031],[0,T1-.30,0,.027]],'hide2',6);
   if (!thin) for (const k of [1,-1]) loft([[0,.006],[.09,.022],[.17,.003]].map(([d,a]) => [[k*(.020+d*.45),T1-.42-d*.9,-a],[k*(.026+d*.45),T1-.42-d*.9,a],[k*(.014+d*.45),T1-.425-d*.9,a],[k*(.010+d*.45),T1-.425-d*.9,-a]].map(at)),k>0?'feather':'bead2'); };
 
+const TOOLS={ S, part, tri, loft, ring, blob, box, tube, disc };
+if (own.spear) spear=own.spear(TOOLS); TOOLS.spear=spear;
 // ---------- body ----------
+if (own.pelvis) own.pelvis(TOOLS); else {
 part('pelvis'); blob([[.105,.090,-.10],[.135,.110,-.04],[.130,.105,.05],[.108,.090,.13]],'hide2'); blob([[.140,.118,.020],[.148,.124,.032],[.146,.122,.070],[.136,.114,.080]],'hide'); box(0,.045,.122,.042,.036,.018,'tusk'); for (const k of [-1,1]) disc(k*.016,.052,.138,.009,.011,.006,'ink',6); // the little skull on his belt
 for (const [z,k] of [[.112,1],[-.112,-1]]) loft([[.03,.080,0],[-.14,.092,.020],[-.29,.070,.030],[-.33,.030,.032]].map(([y,w,d]) => [[-w,y,z+k*d-.008],[w,y,z+k*d-.008],[w,y,z+k*d+.008],[-w,y,z+k*d+.008]]),(i) => i===1?'cloth':'cloth2'); // his loincloth, front and back
 for (const k of [-1,1]) loft([[.03,.052],[-.09,.060],[-.15,.012]].map(([y,w],i) => [[k*.130,y,-w],[k*(.146+i*.012),y,-w],[k*(.146+i*.012),y,w],[k*.130,y,w]]),'fur');
+}
+if (own.trunk) own.trunk(TOOLS); else {
 part('chest'); blob([[.100,.080,-.05],[.112,.088,.04],[.118,.092,.10],[.158,.118,.21],[.200,.138,.33],[.205,.132,.41],[.150,.110,.475],[.075,.075,.500]],'skin',0,10);
 blob([[.070,.034,.06,.066],[.078,.036,.14,.076],[.070,.030,.19,.092]],'pale'); for (const k of [-1,1]) loft([[.23,.040,.108],[.27,.080,.122],[.34,.086,.128],[.385,.050,.112]].map(([y,w,z]) => ring(w,.026,y,k*.088,z,8)),'pale'); // belly and chest
 for (const k of [-1,1]) for (const [y,a] of [[.150,.075],[.195,.100]]) tube([[k*.055,y+.012,.118+(y-.15)*.4,.007],[k*a*1.10,y,.106+(y-.15)*.4,.010],[k*(a*1.10+.035),y+.022,.070+(y-.15)*.4,.006]],'mark',5); // war paint
@@ -44,6 +51,7 @@ tube([[-.150,.455,.050,.010],[-.105,.400,.128,.012],[0,.350,.172,.013],[.105,.40
   for (const [dx,dz,down] of [[-.036,.022,0],[.038,.018,-.07],[0,-.038,-.03]]) { const p=at(dx,dz); spear(([x,y,z]) => p([x,y+down,z]),true); } }
 tube([[.170,.440,-.090,.014],[.176,.468,.020,.015],[.110,.410,.125,.015],[-.010,.290,.150,.015],[-.115,.170,.108,.015],[-.150,.110,.000,.014]],'hide2',5,1.7); // the strap
 for (const k of [-1,1]) if (k>0) { blob([[.050,.075,.395],[.085,.095,.420],[.082,.090,.455],[.040,.050,.485]],'fur',k*.215); } // fur on the shoulder that carries the quiver
+}
 // ---------- head ----------
 part('head'); tube([[0,-.10,-.06,.078],[0,.02,-.02,.074],[0,.10,0,.070]],'skin2',8);
 loft([[.045,.050,-.030,.135],[.085,.085,.000,.105],[.108,.112,.045,.080],[.118,.128,.095,.060],[.150,.146,.140,.045],[.158,.156,.200,.030],[.150,.156,.260,.012],[.128,.140,.315,-.005],[.070,.085,.350,-.012]].map(([w,d,y,z]) => ring(w,d,y,0,z,12,.5,.30)),(i) => i<3?'skin':'skin'); // long jaw, wide cheekbones, sloping brow
@@ -62,8 +70,10 @@ part('head','brows'); for (const k of [-1,1]) loft([.158,.200].map(z => [[k*.010
 part('head','mouth'); disc(0,.042,.150,.058,.022,.056,'ink',10); disc(0,.034,.200,.032,.010,.010,'tongue',8);
 part('head','grit'); disc(0,.044,.150,.064,.024,.050,'ink',10); for (let i=0;i<5;i++) box((i-2)*.022,.048,.198-.004*(i-2)**2,.009,.013,.008,'tusk',.2);
 // His crest: a fan of thick locks from brow to neck. A bone of its own, because it swings behind.
+if (own.crest) own.crest(TOOLS); else {
 part('crest'); for (const [z,y,h,w,lean,c] of [[.085,-.010,.20,.034,.10,'hair3'],[.040,.030,.30,.042,.04,'hair'],[-.015,.040,.36,.046,-.05,'hair3'],[-.070,.020,.35,.046,-.15,'hair'],[-.115,-.025,.29,.042,-.23,'hair2'],[-.140,-.085,.21,.036,-.26,'hair']]) loft([[0,w,.040],[.35,w*1.05,.046],[.75,w*.62,.030],[1,.004,.004]].map(([u,a,d]) => ring(a,d,y-.04+u*h,0,z+lean*u*u,6,.5,.3)),c);
 loft([[-.050,.030,.120],[-.020,.040,.125]].map(([y,w,d]) => ring(w,d,y,0,-.025,8,.5,.3)),'hair2');
+}
 // ---------- limbs ----------
 for (const [s,k] of [['r',1],['l',-1]]) {
   part('arm_'+s); loft([[-.040,.050],[.000,.076],[.070,.080],[.170,.060],[S.upper-.03,.048],[S.upper+.020,.042]].map(([y,w]) => ring(w,w*.96,y,0,0,8)),'skin'); loft([[.145,.066],[.160,.072],[.195,.069],[.208,.062]].map(([y,w]) => ring(w,w,y,0,0,8)),k>0?'band':'bead'); tube([[k*.070,.045,.034,.007],[k*.050,.060,.072,.009],[k*.016,.050,.084,.005]],'mark',5);
@@ -76,4 +86,6 @@ for (const [s,k] of [['r',1],['l',-1]]) {
   part('foot_'+s); blob([[.050,.070,-S.ankle,.030],[.062,.090,-.045,.030],[.054,.072,-.005,.018],[.044,.046,.040,0]],'skin'); for (const x of [-1,1]) { loft([[.060,.040,.030],[.130,.046,.032],[.185,.036,.026],[.205,.022,.018]].map(([z,w,h]) => [[x*.036-w,-S.ankle,z],[x*.036-w*.8,-S.ankle+h*1.6,z],[x*.036+w*.8,-S.ankle+h*1.6,z],[x*.036+w,-S.ankle,z]]),'skin'); loft([[.176,.024,.030],[.232,.006,.008]].map(([z,w,h]) => [[x*.036-w,-S.ankle+.004,z],[x*.036-w*.7,-S.ankle+h*1.5,z],[x*.036+w*.7,-S.ankle+h*1.5,z],[x*.036+w,-S.ankle+.004,z]]),'nail'); }
   loft([[-.050,.030,.030],[-.105,.022,.020]].map(([z,w,h]) => [[-w,-S.ankle,z],[-w*.7,-S.ankle+h*1.5,z],[w*.7,-S.ankle+h*1.5,z],[w,-S.ankle,z]]),'skin'); }
 part('spear','spear'); spear(p => p);
-export const PARTS=T;
+own.more?.(TOOLS);
+return T; }
+export const PARTS=modelOf(BODY);

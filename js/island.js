@@ -101,7 +101,7 @@ export const sidesOf=list => list.map(([n,top,x,y,z,pitch,yaw,roll,a,b,c]) => ({
 const TREASURES={ spin:{ has:'spin', says:'Learn the spin attack' }, gun:{ has:'gun', says:'Pick up the shotgun' }, pot:{ has:'more', says:'Pick up the healing pot' }, souls:{ has:'rich', says:'Pick up the Souls' } };
 // land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: mobs who aren't in CAST (registry.js), or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first.
-// What stands in the level comes with the land: its chests (CHEST and, if there is a second one, CHEST2), the lever and gates of a shortcut (LEVER, GATES), and the mobs (MOBS), see island-places.js.
+// What stands in the level comes with the land: its chests (CHEST, and CHEST2 and CHEST3 if there are more), the lever and gates of a shortcut (LEVER, GATES), and the mobs (MOBS), see island-places.js.
 // tier: how strong everybody in it is and what they are worth, see numbers.js.
 export const trail=({ land, objects, kinds, map, tier=0, far:FAR, boss, keeps={} }) => {
 const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, DEEP }=land, TOP=MOBS.length-1; // TOP: the boss
@@ -110,8 +110,9 @@ const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
 const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, kindOf=k => KINDS[MOBS[k].kind], RANKS=[1,2,3,4].map(n => MOBS.map(m => ranked(m.kind,tier,n))); // RANKS: by how many players are in the game
 // The chests, the small one second. id: what the prompt calls it. holds: what is in it, has: the player's field for having that. take: the player's field for seconds since they picked it up, or -1. lid: the state's field for seconds since it was opened, or -1.
-const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small']].filter(b => b[1]).map(([id,box,take,lid],n) => {
-  const holds=box.holds||'spin', T=TREASURES[holds]; return { id, n, box, take, lid, holds, has:T.has, says:T.says }; });
+// The third one is the reward behind the boss (after: it can only be used once he is beaten). Two chests with Souls are two things to have.
+const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small'],['reward',land.CHEST3,'take3','reward']].filter(b => b[1]).map(([id,box,take,lid],n,all) => {
+  const holds=box.holds||'spin', T=TREASURES[holds]; return { id, n, box, take, lid, holds, has:holds==='souls'&&all.slice(0,n).some(b => b[1].holds==='souls')?'rich2':T.has, says:T.says }; });
 // In a Run a player can come with what a chest holds. had, paid: a bit for each such chest, and for those that have been emptied. It holds Souls for them instead, as many as a Tank here is worth.
 const twice=(p, b) => !!(p.had>>b.n&1), owns=(p, b) => twice(p,b)?!!(p.paid>>b.n&1):p[b.has], PURSE=TYPES.tank.souls[tier];
 const FIRST={ had:0, paid:0, gun:false, spin:false, take:-1, falls:0, ...PLAIN, ...Object.fromEntries(BOXES.flatMap(b => [[b.has,false],[b.take,-1]])), ...keeps };
@@ -616,7 +617,7 @@ class Trail extends Sim {
   sickness() {
     for (const i of this.crew) if (touched(this.s.f[i])) this.as(i,() => { if (this.god) return cure(this.p); this.J[Math.max(0,this.p.hitBy-1)].sickens(0); });
     this.J.forEach((J,k) => { const m=this.s.f[k+1]; if (m.state!=='dead'&&touched(m)) { J.sickens(1); if (m.state==='dead') this.beaten(k); } }); }
-  clocks() { const s=this.s; for (const k of ['lever','small']) if (s[k]>=0&&s[k]<9) s[k]+=STEP; } // what else goes on by itself in the level
+  clocks() { const s=this.s; for (const k of ['lever','small','reward']) if (s[k]>=0&&s[k]<9) s[k]+=STEP; } // what else goes on by itself in the level
   sound(s, us) {
     return Number.isFinite(s.portal)&&Number.isInteger(s.through)&&s.through>=0&&s.through<=s.f.length&&us.every(p => Number.isInteger(p.had)&&Number.isInteger(p.paid))&&(!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])&&typeof p[b.has]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js
   // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
@@ -754,7 +755,7 @@ class Trail extends Sim {
     if (!this.usable) return '';
     const p=this.p, up=p.up||0, near=({ at:q }, d) => { const [x,z]=at(...q); return Math.hypot(p.x-x,p.z-z)<=d; };
     if (this.s.portal>=PORTAL.opens&&near(land.PORTAL,PORTAL.near)) return 'portal';
-    for (const b of BOXES) if (!owns(p,b)&&p[b.take]<0&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
+    for (const b of BOXES) if (!owns(p,b)&&p[b.take]<0&&(!b.box.after||this.won)&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
     return land.LEVER&&!up&&this.s.lever<0&&near(land.LEVER,ISLAND.lever.near)?'lever':this.other; }
   get other() { return ''; }
   get prompts() { return {}; }

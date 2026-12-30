@@ -2,10 +2,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons } from '../js/sim.js'; import { NUMBERS, TYPES, TIERS, COMPANY, ranked } from '../js/numbers.js'; import { STATS } from '../js/levels.js'; import { BossSim } from '../js/boss.js';
 import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-import { MOBS as ISLE } from '../js/island-map.js'; import { MOBS as CANYON } from '../js/canyon-map.js'; import { MOBS as KINGDOM } from '../js/kingdom-map.js'; import { MOBS as CASTLE } from '../js/samurai-map.js';
+import { MOBS as ISLE } from '../js/island-map.js'; import { LAND as ORCS } from '../js/canyon-map.js'; import { MOBS as KINGDOM } from '../js/kingdom-map.js'; import { MOBS as CASTLE } from '../js/samurai-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
-const MAPS=[[IslandSim,ISLE],[CanyonSim,CANYON],[KingdomSim,KINGDOM],[CastleSim,CASTLE]], COMBO=['slash1','slash2','slash3'];
+const MAPS=[[IslandSim,ISLE],[CanyonSim,ORCS.MOBS],[KingdomSim,KINGDOM],[CastleSim,CASTLE]], COMBO=['slash1','slash2','slash3'];
 const each=fn => MAPS.forEach(([Sim,mobs],tier) => mobs.forEach((m,k) => { if (mobs.findIndex(o => o.kind===m.kind)===k) fn(Sim,m,k,tier); }));
 const game=(Sim, weapon=0) => { const g=new Sim({ seed:3 }); g.begin([weapon]); return g; };
 const strike=(g, k, n, move=COMBO[n%3]) => { const p=g.p; p.state='attack'; p.move=move; p.landed=false; g.s.freeze=0; g.J[k].s.freeze=0; return g.J[k].resolve(0,move); };

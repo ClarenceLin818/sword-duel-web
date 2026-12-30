@@ -62,6 +62,9 @@ export const NUMBERS={
   troll:{ ...mob('basic',1),
     blows:{ stab:[12,15], sweep:[12,15], plunge:[18,18], javelin:[12,12], skip:[0,0] },
     pause:[[.45,.95],[.45,.95]], first:.5, waits:{ leapAt:2.6 }, firsts:{ spinAt:0, leapAt:1 } },
+  chieftain:{ ...lord('mini',1), // a mini-boss: the Troll's blows, half as hard again, and three that he alone has. reaper only comes once he is in his frenzy
+    blows:{ gore:[16,18], scythe:[16,18], crash:[22,22], fling1:[14,14], fling2:[14,14], fling3:[14,14], leapback:[0,0], skyfall:[30,26], reaper:[26,24], warcry:[0,0] },
+    pause:[[.35,.80],[.35,.80]], first:.6, waits:{ leapAt:4.5, diveAt:8, cryAt:5 }, firsts:{ spinAt:0, leapAt:1.5, diveAt:4, cryAt:0 } },
   bullhorn:{ ...mob('tank',1), // twice an orc's damage
     blows:{ reap:[16,16], reap2:[16,16], ram:[24,24], timber:[36,30] },
     pause:[[.15,.50],[.15,.50]], first:.3, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },

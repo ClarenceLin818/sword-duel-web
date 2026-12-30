@@ -43,7 +43,7 @@ test('mounted: he fights by himself with all his moves, stays on every map, and 
 test('mounted: a saved fight log plays back the same fight and names him', () => { const g=new MountedSim({ seed:42, practice:true, mob:'mounted' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, attack:i%50<4, block:i%130>90, side:i%200<60?1:0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
   const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); assert.match(write(L,68),/Mounted Knight/); });
 // A level has none of him yet, so Orc Canyon's Bullhorns are mounted knights here.
-const { trail }=await import('../js/island.js'), LAND=await import('../js/canyon-map.js'), { OBJECTS }=await import('../js/canyon-objects.js'), { TrollSim }=await import('../js/troll.js'), { wakes }=await import('../js/mounted.js');
+const { trail }=await import('../js/island.js'), { LAND, OBJECTS }=await import('../js/canyon-map.js'), { TrollSim }=await import('../js/troll.js'), { wakes }=await import('../js/mounted.js');
 const PLACES=LAND.MOBS.map(m => ({ ...m, kind:m.kind==='bullhorn'?'mounted':'troll' })), RIDERS=PLACES.flatMap((m,i) => m.kind==='mounted'?[i]:[]), OTHER={ name:'Troll', Sim:TrollSim, wide:.52, tall:1.25 };
 const LEVEL=trail({ land:{ ...LAND, MOBS:PLACES }, objects:OBJECTS, map:6, far:232, boss:{ ...MOUNTED, radius:.8 }, chests:[LAND.CHEST,LAND.CHEST2], kinds:{ troll:OTHER, mounted:{ name:'Mounted Knight', Sim:MountedSim, wide:.75, tall:1.45, turns:2.6, wakes } } });
 const alone=k => { const g=new LEVEL.Sim({ seed:4 }); g.begin([0]); for (const i of g.mobs) if (i!==k+1&&i!==g.mobs.length) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, x:-300, z:-300 }); return g; };

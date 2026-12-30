@@ -20,7 +20,7 @@ const ROCK={ up:.9, down:.7, near:1.6, far:3.2 };
 // caves: { mid, line: see round, floor, wall: how thick, high: inside, top: the height of the roof, door:{ a: its angle, half: half its width as an angle, high }, shelf(x, z): how much higher the floor is there, near: [x, z], how far from the middle it still counts }.
 // decks: platforms with a ramp: { at, turn: the way one walks up, long, wide, up: height over base, base, ramp: how long, side: how much narrower the ramp is on each side }.
 // rims: palisades on an arc round a pad: [pad, from, to (degrees), height]. ropes: lines of posts [[x, z], ...]. flats: more level ground that is no floor of its own, as in pads. gates, gate: see <level>-places.js.
-// wall(x, z): how high the rock is over the floor. views: places without rock, for the view: [x, z, radius]. cap(x, z): nothing may be higher than this. coast(x, z): how far inside the edge of the land that is, in metres. low: the plain below. isle: the boss's ground, past x = far.
+// wall(x, z): how high the rock is over the floor. views: places without rock, for the view: [x, z, radius]. cap(x, z): nothing may be higher than this. coast(x, z): how far inside the edge of the land that is, in metres. low: the plain below. isle: the boss's ground, past x = far. Pads and ways past far are what lies behind it: one gets there once he is beaten, see beyond.
 // box: the part of the world that is worked out, [x0, z0, x1, z1]. solid: what nobody can walk through, [x, z, radius]; can be filled later.
 export function landFrom({ pads, ways=[], caves=[], decks=[], rims=[], ropes=[], flats=[], gates=[], wall=() => 5, views=[], cap, coast, low=-12, isle, far=Infinity, box:[X0,Z0,X1,Z1], solid=[] }) {
   const domes=caves.map(c => { const [cx,cz]=c.mid, most=Math.max(...c.line.map(p => Math.hypot(p[0]-cx,p[1]-cz)));
@@ -40,8 +40,10 @@ export function landFrom({ pads, ways=[], caves=[], decks=[], rims=[], ropes=[],
 
   // ---------- heights ----------
   const shore=coast||((x, z) => 9-floorAt(x,z).d); // without a coast of its own the rock goes on for 9 m past the last floor
+  const more=pads.some(p => p[0]>far), falls=(top, e) => lerp(top,low,Math.min(1,terraces(e/7*28,.85)/28)); // more: is there anything behind the boss's ground
   function height(x, z) {
-    if (x>far) { const db=Math.hypot(x-isle.at[0],z-isle.at[1]); if (db<isle.r-.5) return isle.up-.7; const e=db+(noise(x/3,z/3)-.5)*2.4; return e<isle.r+.6?isle.up-.25:lerp(isle.up-.6,low,Math.min(1,terraces((e-isle.r-.6)/7*28,.85)/28)); }
+    if (x>far) { const db=Math.hypot(x-isle.at[0],z-isle.at[1]), F=more&&floorAt(x,z); if (F&&F.d<=.6) return F.h; if (db<isle.r-.5) return isle.up-.7; const e=db+(noise(x/3,z/3)-.5)*2.4, own=e<isle.r+.6?isle.up-.25:falls(isle.up-.6,e-isle.r-.6); if (!F) return own;
+      const q=F.d+(noise(x/3,z/3)-.5)*1.4; return Math.max(own,q<1.9?F.h-.1:falls(F.h-.4,q-1.9)); }
     const { d, h:f }=floorAt(x,z); if (d<=.6) return f; const dl=shore(x,z);
     let k=1; for (const [a,b,r] of views) k=Math.min(k,step(r*.62,r,Math.hypot(x-a,z-b)));
     const u=d-.6, n=noise(x/9+4,z/9), up=(wall(x,z)*(.72+.56*n)*step(-.6,3.1,u)*1.06+Math.max(0,u-3)*.10)*k; let h=f+terraces(up,.75)+(noise(x/3.1,z/3.1)-.5)*.5*step(.4,2,u);
@@ -83,9 +85,11 @@ export function landFrom({ pads, ways=[], caves=[], decks=[], rims=[], ropes=[],
     if (x>far) return Math.hypot(x-isle.at[0],z-isle.at[1])<12; const f=floorAt(x,z); if (f.d>-BODY&&(f.d>10||f.kind==='den'||!level(x,z)||fenced(x,z))) return false;
     if (!through&&gated(x,z)) return false;
     return !!bare||!solid.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY); }
+  // The same behind the boss's ground, once he is beaten.
+  const beyond=(x, z) => more&&x>far&&floorAt(x,z).d<=-BODY&&!fenced(x,z)&&!solid.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY);
   // Is this place inside the rock of a cave, for sight and the camera?
   function rock(x, y, z) { const d=under(x,z,.3); if (!d||y>d.top) return false; const c=d.at(x,z); if (c.r>c.edge+.3) return false; const k=c.r/(c.edge-d.wall-.45); if (k<1) return y-d.floor>d.ceiling(k)-.35; const m=.55/c.r; return y-d.floor>=Math.min(d.lintel(c.a-m),d.lintel(c.a+m))-.3; }
-  return { K:1, at:(x, z) => [x,z], PADS:pads, WAYS:ways, CAVES:domes, DECKS:decks, RIMS:rims, ROPES:ropes, SOLID:solid, LOW:low, DEEP, TALL, BOX:[X0,Z0,X1,Z1], FAR:far, floorAt, shore, height, V, TRI, survey, forget, land, ground, fenced, open, bars, rock }; }
+  return { K:1, at:(x, z) => [x,z], PADS:pads, WAYS:ways, CAVES:domes, DECKS:decks, RIMS:rims, ROPES:ropes, SOLID:solid, LOW:low, DEEP, TALL, BOX:[X0,Z0,X1,Z1], FAR:far, floorAt, shore, height, V, TRI, survey, forget, land, ground, fenced, open, bars, rock, more, beyond }; }
 
 // A rope with posts along one side of a way (1: on its right), from bend number a to bend number b. It leaves a gap where another floor joins the way, and where skip says so. floorAt: of a land that has no ropes yet.
 export function ropeAlong(p, floorAt, { from=0, to=p.length-1, side=1, off=1.2, skip=() => false }={}) { const all=[]; let last=null;

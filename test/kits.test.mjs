@@ -4,7 +4,7 @@ import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.
 import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
-const ONE=['Scoutmaster']; // has a single phase, as Clarence chose
+const ONE=['Scoutmaster','Troll Chieftain']; // has a single phase, as Clarence chose
 const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];
 
 test('kits: every kit is whole: moves for all strings, numbers in his state for everything a string waits on', () => { for (const { kit:k, Sim, name } of kits) {

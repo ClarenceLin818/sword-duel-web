@@ -23,6 +23,7 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | Orc with a club | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcclub in js/numbers.js; rules in js/orcmob.js |
 | Orc with an axe | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcaxe in js/numbers.js; rules in js/orcmob.js |
 | Troll | 32 | 40 | stab 12, sweep 12, plunge 18, javelin 12 | troll in js/numbers.js; rules in js/troll.js |
+| Troll Chieftain | 191 | 160 | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 26 | chieftain in js/numbers.js; rules in js/chieftain.js |
 | Bullhorn | 80 | 100 | reap 16, reap2 16, ram 24, timber 36 | bullhorn in js/numbers.js; rules in js/bullhorn.js |
 | Knight | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | knight in js/numbers.js; rules in js/knight.js |
 | Wizard | 32 | 40 | bolt 12, crook 12 | wizard in js/numbers.js; rules in js/wizard.js |
@@ -46,6 +47,7 @@ Health and posture against 1 / 2 / 3 / 4 players.
 | The Shogun | 481 / 962 / 1443 / 1924 | 240 / 280 / 320 / 360 | 50% health | kesa 12, kesa2 12, rise 11, fall 16, still 18, still2 18, still3 18, level 13, lunge 13, dashcut 16, gale 7, iai1 26, cast 14, press 13, sidecut 12, needle 12, flow 9, scissor 19, scissor2 19, twinrush 14, twingale 7, lance 15, tides 9 | shogun in js/numbers.js; rules in js/shogun.js |
 | Mountain Witch | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | 55% health | knives 8, knives2 8, potion 6, cut 9, feed 10, claw1 12, claw2 12, claw3 16, maul 7 | witch in js/numbers.js; rules in js/witch.js |
 | Scoutmaster | 143 / 286 / 429 / 572 | 120 / 160 / 200 / 240 | none | swipe 12, swipe2 12, slam 18, hold 50 | scoutmaster in js/numbers.js; rules in js/scoutmaster.js |
+| Troll Chieftain | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | none | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 26 | chieftain in js/numbers.js; rules in js/chieftain.js |
 
 ## Types of attack
 
@@ -60,6 +62,7 @@ What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block 
 | Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
 | Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
 | Troll | stab, sweep |  | plunge |  |  | javelin |  |  |  |  |  | skip |
+| Troll Chieftain | gore, scythe | reaper! | crash, skyfall! |  |  | fling1, fling2, fling3 |  |  |  |  |  | leapback, warcry |
 | Bullhorn | reap, reap2 | ram |  |  |  |  | timber! |  |  |  |  |  |
 | Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
 | Wizard | crook |  |  |  |  | bolt |  |  |  |  |  | retreat |

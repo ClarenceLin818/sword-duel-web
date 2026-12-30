@@ -25,5 +25,6 @@ export function props(land, seed, ...looks) {
 // The things of a look for somebody who works inside one area: places and turns as if the area stood at 0, 0 and looked along x. frame: see frameOf in area.js. placed: which things are placed by x and z, and which of their words is a turn, or -1.
 export function inside(t, frame) {
   const own={ ...t, frame }; for (const [name,n] of Object.entries(t.placed||{})) own[name]=(x, z, ...rest) => { if (n>=0&&(rest[n-2]!==undefined||n===2)) rest[n-2]=frame.yaw(rest[n-2]??0); return t[name](...frame.put(x,z),...rest); };
+  for (const [name,fn] of Object.entries(t.own||{})) own[name]=(...a) => fn(frame,...a); // things between two places, or along a way
   own.beside=(x, z, dx, dz, m) => frame.back(...t.beside(...frame.put(x,z),...frame.way(dx,dz),m)); own.floorAt=(x, z) => t.floorAt(...frame.put(x,z)); own.ground=(x, z) => t.ground(...frame.put(x,z)); own.block=(x, z, r, h) => t.block(...frame.put(x,z),r,h);
   own.thing=(x, z, yaw=0, dy=0) => t.thing(t.on(...frame.put(x,z),dy),frame.yaw(yaw)); return own; } // for something that only this area has: gives a function that adds pieces as [ahead, up, to the right]

@@ -2,11 +2,11 @@
 // It walks over the whole level from where one begins, half a metre at a time, by the same rules as keep in js/island.js. Trees, rocks and huts are left out, because everyone sees those. So are ledges, because a player walks off them.
 import fs from 'node:fs';
 import * as ISLE from '../js/island-map.js';
-import * as CANYON from '../js/canyon-map.js';
+import { CANYON as CANYON_MAP } from '../js/canyon-map.js';
 import * as KINGDOM from '../js/kingdom-map.js';
 import * as CASTLE from '../js/samurai-map.js';
 import { over, rimmed } from '../js/edges.js';
-const H=.5, LEAST=6, PIECE=1.5, NEAR=.07; // H: between two places, in metres. LEAST: smaller steep patches are left out, in places. PIECE: the longest straight piece, so that a line follows the ground. NEAR: how far a line may be from what was found
+const CANYON=CANYON_MAP.land, H=.5, LEAST=6, PIECE=1.5, NEAR=.07; // H: between two places, in metres. LEAST: smaller steep patches are left out, in places. PIECE: the longest straight piece, so that a line follows the ground. NEAR: how far a line may be from what was found
 const LANDS={ isle:{ land:ISLE, bars:ISLE.bars, ground:ISLE.ground, open:(x,z) => ISLE.open(x,z,true), from:ISLE.at(...ISLE.SPAWN.at), x:[-12,204], z:[-24,97] }, canyon:{ land:CANYON, bars:(x,z,y) => CANYON.bars(x,z,y,true), ground:CANYON.ground, open:(x,z) => CANYON.open(x,z,true,true), from:CANYON.at(...CANYON.SPAWN.at), x:[-8,228], z:[-52,40] },
   kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] },
   castle:{ land:CASTLE, bars:(x,z,y) => CASTLE.bars(x,z,y,true,99), ground:CASTLE.ground, open:(x,z) => CASTLE.open(x,z,true,true,99), from:CASTLE.at(...CASTLE.SPAWN.at), x:[-16,350], z:[-130,40] } }; // walled: a wall stands along every way, so nobody falls off one

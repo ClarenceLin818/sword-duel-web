@@ -4,8 +4,9 @@ import * as T from 'three';
 import { SCALE, BODY } from './troll-moves.js';
 import { HOW, pointAt } from './blocks.js';
 import { FLIGHT, armed } from './troll.js';
-const clamp=x => Math.max(0,Math.min(1,x)), REACH=BODY.tip*SCALE, DEEP=.22;
-export class TrollSpears {
+const clamp=x => Math.max(0,Math.min(1,x)), DEEP=.22;
+// The same for anybody who throws like him: his size, his measures, the flight and whether he holds a spear now.
+export const spearsOf=({ SCALE, BODY, FLIGHT, armed }) => { const REACH=BODY.tip*SCALE; return class {
   static absolute=true;
   constructor(scene, view, giant) {
     this.giant=giant; this.view=view; this.spear=new T.Group(); for (const m of giant.bones.spear.children) this.spear.add(m.clone()); this.spear.visible=false; this.spear.matrixAutoUpdate=false; scene.add(this.spear);
@@ -20,4 +21,5 @@ export class TrollSpears {
     if (this.spear.visible) { this.q.setFromUnitVectors(this.up,dir); this.spear.matrix.compose(tip.clone().addScaledVector(dir,-REACH),this.q,new T.Vector3(SCALE,SCALE,SCALE)); this.spear.matrixWorldNeedsUpdate=true; this.streak.visible=since<0; this.streak.material.opacity=.5*clamp(now/.08); }
     // the pieces it breaks into: they fall where it was, and a parried spear is struck up and away
     for (const c of this.chips) { const u=gone; c.m.visible=u>=0&&u<.55; if (!c.m.visible) continue; const q=tip.clone().addScaledVector(dir,-c.along*REACH*1.35), out=c.v*(stuck?.5:1), lift=f.spHow===HOW.parried?2.2:stuck?.2:1; c.m.position.set(q.x+Math.sin(c.a)*out*u,Math.max(this.view.floor(q.x,q.z)+.03,q.y+c.up*lift*u-4.9*u*u),q.z+Math.cos(c.a)*out*u); c.m.rotation.set(c.spin*u,f.spA+c.a*u,c.spin*u*.7); c.m.scale.setScalar(1-clamp((u-.3)/.25)); } }
-}
+}; };
+export const TrollSpears=spearsOf({ SCALE, BODY, FLIGHT, armed });
