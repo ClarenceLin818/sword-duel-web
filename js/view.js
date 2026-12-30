@@ -20,7 +20,7 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { ailing } from './effects.js';
 import { tinted, tints, Bubbles } from './effects-view.js';
-import { RED, YELLOW, warner, tones, Gleam } from './flash-view.js';
+import { RED, YELLOW, warner, tones, painted, solid, Gleam } from './flash-view.js';
 import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
@@ -52,7 +52,7 @@ export class View {
     this.data=data={ ...data, weapons:{ ...data.weapons, weapons:{ ...data.weapons.weapons } } };
     this.map=''; this.shakeSize=1; this.flashSize=1; this.shake=0; this.sparks=[]; this.time=0; this.snap=true; this.mood=new Mood();
     this.calm=matchMedia('(prefers-reduced-motion: reduce)');
-    const R=this.R=new T.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' }); R.shadowMap.enabled=true; R.shadowMap.type=T.BasicShadowMap;
+    const R=this.R=new T.WebGLRenderer({ canvas, antialias:true, stencil:true, powerPreference:'high-performance' }); R.shadowMap.enabled=true; R.shadowMap.type=T.BasicShadowMap;
     const S=this.S=new T.Scene(), L=lights(); this.ramp=L.ramp; this.sun=L.sun; S.add(L.sun,L.ambient);
     this.cam=new T.PerspectiveCamera(50,1,.1,900); this.camPos=new T.Vector3(); this.dir=0; this.look=new T.Vector3();
     faces.colorSpace=T.SRGBColorSpace; faces.magFilter=T.NearestFilter; faces.minFilter=T.LinearFilter; faces.generateMipmaps=false; this.faces=faces;
@@ -395,7 +395,7 @@ export class View {
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */
         if (v.hit.ill) tints(v.hit.ill,f,this.time,dt); v.struck=warns(f)&&(v.struck||f.flash<.35);
-        tones(v.warn,f); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
+        tones(v.warn,f); v.warn.value=v.struck?0:painted(warning(f,f.t+extra*tempo(f)),gleam(f,f.t+extra*tempo(f))); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.flag) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     const gift=s.f[isle?you:Math.max(0,me)];
@@ -417,6 +417,7 @@ export class View {
     const c=this.R.domElement, w=c.clientWidth, h=c.clientHeight, size=w+'x'+h+'x'+this.ratio;
     if (this.size!==size&&w&&h) { this.size=size; this.R.setPixelRatio(Math.min(devicePixelRatio||1,this.ratio)); this.R.setSize(w,h,false); }
     this.time2=(this.time2||0)+dt; const moved=s.f.map((f,i) => !f.giant&&this.remember(this.F[i],f.state==='dash'));
+    { const big=Object.values(this.giants), lit=this.gleams.some(g => g.mesh.visible)||big.some(g => g.gleams.some(x => x.mesh.visible)); if (lit) for (const x of [...this.F,...big]) solid(x.root); } // no yellow light over a figure
     if (moved.some(x => x)) { if (this.blurred&&dt>.04) this.shots=Math.max(5,Math.floor(this.shots*.7)); this.blur(moved); } else this.R.render(this.S,this.cam); this.blurred=moved.some(x => x);
   }
   // The boss, in place of the second fighter. Whatever else asks where that fighter stands gets the boss's place.
