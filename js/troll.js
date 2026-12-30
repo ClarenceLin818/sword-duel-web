@@ -20,7 +20,7 @@ export const FLIGHT={ speed:17, size:.14, high:1.10, lead:.85, odds:.5, stays:1.
 const STRINGS=[ { id:'stab', moves:['stab'], near:0, far:3.7, w:1.5 }, { id:'stabs', moves:['stab','sweep'], near:0, far:3.7, w:2 }, { id:'combo', moves:['stab','sweep','plunge'], near:0, far:3.7, w:4.5 }, { id:'throw', moves:['javelin'], near:3.3, far:30, w:6, wait:'leapAt' }, { id:'spring', moves:['skip'], near:0, far:3.3, w:1.6, wait:'leapAt' } ];
 // Where the spear's fist place is when he lets go of it, in real metres.
 const FROM=(b => b.at.map(v => v*SCALE))(bossBones(bossPose(M.javelin,THROWN.out)).spear), REACH=BODY.tip*SCALE;
-export const SPEARS=enlist({ id:'troll', spec:TROLL, M, clips:TROLL_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'trollspear', strings:STRINGS, spin:'', wakes:{ leapAt:.6 }, own:FLYING, bare:['free','attack','recoil'], unparryable:[],
+export const SPEARS=enlist({ id:'troll', spec:TROLL, M, clips:TROLL_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'trollspear', strings:STRINGS, spin:'', wakes:{ leapAt:.6 }, own:FLYING, bare:['free','attack','recoil'], attacks:{ combo:'stab sweep', jump:'plunge', shot:'javelin', step:'skip' },
   shot:{ move:'javelin', back:'skip', out:THROWN.out, flight:FLIGHT, from:FROM, reach:REACH, near:REACH } });
 // Does he hold a spear now?
 export const armed=(f, t=f.t) => !(f.state==='attack'&&f.move==='javelin'&&t>=THROWN.out-1e-6&&t<THROWN.next);

@@ -176,7 +176,6 @@ const maul = { name:'Mauling', old:true, side:'parryL', heavy:true, calls:true, 
 const from={ knives2:'knives', claw2:'claw1', claw3:'claw2' };
 export const WITCH_MOVES={}; for (const [k,m] of Object.entries({ knives, knives2, potion, cut, bite, feed, flit, claw1, claw2, claw3, skitter, sprint, pounce, maul })) { const was=WITCH_MOVES[from[k]]; if (!m.old&&m.slides) m.tracks={ ...m.tracks, hips:m.tracks.hips.map(([t,x,y,z]) => [t,x,y<0?y*.45:y,z]) }; // she keeps her knees nearly straight
   WITCH_MOVES[k]=drawn({ ...m, id:k, turns:0, ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.1, ...h })) }); }
-export const WITCH_UNPARRYABLE=['bite','pounce'];
 
 // ---------- everything else she does ----------
 const KNEEL={ body:[26,0,0], hips:[0,-.40,.02] }, WRECK={ body:[70,0,0], hips:[0,-.50,-.10] };

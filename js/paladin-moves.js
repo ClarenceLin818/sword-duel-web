@@ -82,7 +82,6 @@ const spears = { name:'Sunspears', side:'parryL', heavy:false, total:4.80, aim:.
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead, uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light, spears }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
-export const PALADIN_UNPARRYABLE = ['quake','whirl','light','spears'];
 
 // Kneeling, leaning on the hammer with its head on the floor.
 const KNEEL = [['l',.05,.33,-.17,-.30,.03],['r',.24,.42,.18,.22]], K1 = { p:[0,-.30,.02], h:[20,-4,.52], w:[4,-23], s:0, g:0, l:[-.24,.50,.34], ld:[0,-.5,.86] };

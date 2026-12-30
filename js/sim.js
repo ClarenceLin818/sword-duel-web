@@ -5,8 +5,9 @@
 import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, hitPause, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
 import { BLADES } from './blades.js';
 import { BACKSTAB } from './backstab.js';
-import { BOSS_UNPARRYABLE } from './boss-moves.js';
+import { mark, sorted, UNPARRYABLE } from './attack-types.js';
 import { ARENAS, WEAPONS } from './catalog.js';
+export { UNPARRYABLE };
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
@@ -27,12 +28,11 @@ export const FLOORS = ARENAS.map(a => a.floor); // on their cards, see catalog.j
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
-export const UNPARRYABLE = [...SPECIAL.unparryable.moves,...BOSS_UNPARRYABLE]; // every attack that flashes red: neither a block nor a parry does anything against it
 export const CHARGED = { slash1:'thrust', slash2:'charge2', slash3:'charge3' }, CHARGES = Object.values(CHARGED); // what each attack of the combo turns into when the button is held. All three are the same blow, reached from different poses
 export const SPECIALS = ['sprintAttack','dashAttack','rollAttack','jumpAttack']; // the attack button out of a sprint, dash, roll or jump
 // The spin attack from the chests in the levels, asked for by Clarence: three times round with a hit in each, for everyone who is near, whichever side they stand on. Its three hits do as much as the three attacks of the combo.
 // Whoever is hit stays where they are for the next turn. It flashes red: neither a block nor a parry helps. From its start until the last time round no blow interrupts whoever spins, though it still costs them health; only a grab does. All asked for by Clarence, 29 Dec. pace: how fast the player can walk meanwhile, in metres a second. pause and push: how long each hit holds both, and how far it pushes.
-export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 }; UNPARRYABLE.push(SPIN.move);
+export const SPIN = { move:'spinAttack', pace:2, pause:.035, push:.05, after:.16 };
 export const whirling=f => f.state==='attack'&&f.move===SPIN.move&&f.t<ARMS[f.w].M[SPIN.move].end; // still going round?
 export const STRUCK = ['struck','struckDown']; // what a critical strike does to the other, by weapon
 export const THROW = { ...TOSS, release:EXTRA.throw.release, act:EXTRA.throw.act, body:.32 }; // body: how wide a fighter is to a flying weapon, less than what keeps two fighters apart
@@ -51,14 +51,15 @@ const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parry
 // A jump attack that hit nobody stays down longer: its clip stands still in the landing pose, f.still counts for how long.
 export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.landed && f.t>=IMPACT.jumpAttack.missed.at-1e-6 && f.still<RULES.missHold-1e-6;
 // The weapon's red flash before an attack that can't be blocked or parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
-// A grab (catches, in its entry in ARMS) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
-export const warns = f => f.state==='attack' && UNPARRYABLE.includes(f.move);
+// A grab (catches, see attack-types.js) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
+export const typeOf = f => f.state==='attack' ? ARMS[f.w].M[f.move]?.kind||'' : ''; // which type of attack somebody is in, see attack-types.js
+export const warns = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.red;
 // How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
 export function warning(f, t, quick=1) {
-  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.move==='jumpAttack'?t-f.begun:(t-ARMS[f.w].M[f.move].hit)/tempo(f)+before;
-  const m=ARMS[f.w].M[f.move], fade=time-hold, over=m?.catches?before+(m.end-m.hit)/quick+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
+  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, m=ARMS[f.w].M[f.move], from=m.alarm??m.hit, u=f.move==='jumpAttack'?t-f.begun:(t-from)/tempo(f)+before; // alarm: a move with a long run-up warns before this moment instead of the blow
+  const fade=time-hold, over=m.catches?before+(m.end-from)/(m.alarm!=null?1:quick)+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
 // Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
 // keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.
 export const AIR={ hop:3.5, steer:4, keeps:8, most:22, hard:3, heavy:2 };
@@ -70,6 +71,8 @@ export const soar=(f, air=f.air) => { const free=t => t<=TOP?jumpArc(t).h:falls(
 // How high the feet are, air seconds after leaving the ground. A jump attack turns into a dive on the way: f.dive is when, f.pull the gravity from then on. f.sink: how much lower the ground is here than where they left it.
 export const height = (f, air=f.air) => air<0?0:Math.max(0,soar(f,air)+(f.sink||0));
 
+// Of which type each attack of a player is, see attack-types.js.
+const OURS=sorted({ combo:'slash1 slash2 slash3 punchR punchL', heavy:'thrust charge2 charge3', charge:'sprintAttack dashAttack rollAttack', jump:'jumpAttack', shot:'throw', whirl:SPIN.move, critical:'critical' });
 export function loadWeapons(stats) {
   const { blockPosture, hitPosture, missedJumpHold }=stats.rules; Object.assign(RULES,{ blockCost:blockPosture, hitCost:hitPosture, missHold:missedJumpHold });
   for (const id of WEAPON_IDS) {
@@ -98,6 +101,7 @@ export function loadWeapons(stats) {
     a.M[SPIN.move] = { clip:(type==='sword' ? '' : type+'_')+SPIN.move, speed:s.speed, hit:q(o.hit), end:q(o.end), turns:o.turns, turn:q(o.turn), chain:null, guard:q(o.guard),
       total:q(o.total), next:null, damage:s.damage[0], posture:s.posture[0], pause:SPIN.pause, reach:s.reach[0], near:0, travel:s.reach[0], parry:o.side, heavy:false, root:[[0,0]] };
     a.M[SPIN.move].hits = [0,1,2].map(i => ({ damage:s.damage[i], posture:s.posture[i], heavy:i===2 }));
+    for (const mv in a.M) mark(a.M[mv],mv,OURS[mv],SPECIAL.unparryable.moves.includes(mv)||mv===SPIN.move);
     a.M.punch = a.M.punchR; // for the AI
     for (const mv in a.M) {
       const m = a.M[mv], rows = m.blade = BLADES[id][mv]||null, tips = m.turns&&rows ? Math.max(...rows.flatMap(r => [0,2].map(i => Math.hypot(r[i],r[i+1]))))/100+RULES.radius : 0;
@@ -204,6 +208,7 @@ export class Sim {
   weight(f, m, blocked) { if (m.turns) return m.pause; const W=IMPACT.weight, id=m.punch?'bare':f.w; return blocked?W.block[id]||0:id in W.hit?hitPause(id,m.heavy):RULES.hitPause; }
   riposte(f, foe) { return riposteStep(f.w,this.dist()+foe.slide); }
 
+  span() { return this.dist(); } // from middle to middle. dist can count from the outside of somebody big, see boss.js
   dist() { const [a,b]=this.s.f; return Math.hypot(a.x-b.x,a.z-b.z); }
   // How much room is left between a fighter standing here and the edge of the floor, measured square to the nearest wall.
   open(x, z) { const F=FLOORS[this.s.map]; return F.arena-(F.walls?Math.max(...NORMALS[F.walls].map(([a,b]) => x*a+z*b)):Math.hypot(x,z)); }
@@ -517,7 +522,7 @@ export class Sim {
   resolve(i, move) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near,
       pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window,
-      guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=UNPARRYABLE.includes(move), apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
+      guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=!!m.red, apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
     if (!far) f.landed=true; // apart: whoever did it is out of reach of the one who parries
     const head=far&&f.head, damage=head?Math.round(m.damage*THROW.head):shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
     if (guards && !red && (parry||!m.unblockable)) { // unblockable: only a parry helps

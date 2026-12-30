@@ -11,4 +11,4 @@ appears('palms',{ moves:rikishi, parts:RIKISHI.PARTS, paint:RIKISHI.PAINT, fury:
   extras:() => [Stamps] });
 
 // In his arms. What is in a hold: GRIPS in registry.js.
-GRIPS.palms={ lift:(g, t) => rikishi.carried(t,g.from)[1], hurts:rikishi.HOLD.squeezes[0]-.1, pose:({ clip, t, time }) => rikishi.squashed(clip('stagger',.48),t,time) };
+GRIPS.palms={ lift:(g, t) => rikishi.carried(t,g.caught)[1], hurts:rikishi.HOLD.squeezes[0]-.1, pose:({ clip, t, time }) => rikishi.squashed(clip('stagger',.48),t,time) };

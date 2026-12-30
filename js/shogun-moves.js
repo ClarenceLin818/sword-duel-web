@@ -114,7 +114,6 @@ const later=(m, at, d) => { const L=t => t>at?+(t+d).toFixed(4):t, both=([a,b]) 
 const LAST={ k:1, b:1 }, fill = (m, base=m.two?G2:G) => { let last=base; const keys=m.keys.map(k => { const o={ ...k }; for (const c in G) if (!(c in o)) o[c]=last[c]; last=o; return o; }); return { ...m, keys, feet:m.feet||(m.two?FEET2:FEET) }; };
 const ALL={ kesa, kesa2, rise, fall, still, still2:later(still,.30,.28), still3:later(still,.30,.58), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, scissor2:later(scissor,.26,.32), twinrush, twingale, lance, tides };
 export const SHOGUN_MOVES = Object.fromEntries(Object.entries(ALL).map(([k,m]) => [k,fill({ ...m, id:k, reach:m.reach??1.95, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.95, ...h })) })]));
-export const SHOGUN_UNPARRYABLE = ['seize','cast'];
 
 // ---------- clips ----------
 const KNEE = { p:[0,-.30,.02], c:[22,4,2], h:[18,-26,.50], w:[6,-62], g:0, k:[-22,-46,.50], b:[-10,-40], look:14 }; // on his left knee, the point of the sword in the ground

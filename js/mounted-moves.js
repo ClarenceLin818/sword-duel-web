@@ -142,7 +142,6 @@ const ridedown = { name:'Ride down', side:'parryL', heavy:true, total:6, aim:.92
 export const MOUNTED_MOVES={}; { const ready={};
   for (const [k,{ swing, ...m }] of Object.entries({ hew, cross:cross2, trample, ridedown })) { const from={ cross:'hew', trample:'cross' }[k]; if (from) { const w=ready[from]; swing.after={ lines:w.lines, chain:w.chain, ed:bossPose(w,w.chain).ed }; }
     if (k==='ridedown') swing.total=1.1; const f=flow({ ...m, total:swing.total||m.total },swing); ready[k]={ ...f, chain:m.chain }; const { damage, posture }=HURT[k]; MOUNTED_MOVES[k]={ ...m, id:k, damage, posture, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage, posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }; } }
-export const MOUNTED_UNPARRYABLE=['ridedown'];
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; }, all=[1,1];
 // The horse has gone down on its knees, the rider hangs forward on its neck.

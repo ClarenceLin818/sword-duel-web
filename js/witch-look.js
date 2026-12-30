@@ -13,7 +13,7 @@ appears('witchnails',{ moves:hag, parts:HAG.PARTS, paint:HAG.PAINT, fury:HAG.FUR
 const lerp=(a, b, k) => a+(b-a)*k, clamp=(x, a, b) => Math.min(b,Math.max(a,x)), ease=x => x*x*(3-2*x);
 const holds=g => g.state==='attack'?kitOf(g).holds[g.move]:undefined;
 // In her hands: drawn up against her with the head bent aside, or on the back under her with arms and legs flailing. Every bite and scratch goes through the whole body. What is in a hold: GRIPS in registry.js.
-GRIPS.witchnails={ lift(g, t) { const H=holds(g); return H?hag.carried(t,g.apart0,H)[1]:0; }, hurts:g => holds(g)?.at[0]??Infinity, pose({ clip, g, time }) {
+GRIPS.witchnails={ lift(g, t) { const H=holds(g); return H?hag.carried(t,g.caught,H)[1]:0; }, hurts:g => holds(g)?.at[0]??Infinity, pose({ clip, g, time }) {
   const t=g.t, H=holds(g), q=clip('stagger',.48); if (!H) return q;
   const soft=x => ease(clamp(x,0,1)), jerk=H.at.reduce((a,x) => a+(t>x?Math.exp(-(t-x)/.09)*Math.sin((t-x)*44):0),0), w=Math.sin(time*15),
     u=Math.sin(time*15+2.2), k=soft(t/H.near), faint=soft((t-H.at[0])/1.1), loose=1-.65*faint;

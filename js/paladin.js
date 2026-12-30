@@ -2,7 +2,7 @@
 // that he calls down: it hurts everyone close to him and heals him, unless the players break it first. Quite apart from that he calls spears of light out of the sky, at the spots where the players stand.
 import { STEP } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
-import { PALADIN_MOVES as M, PALADIN_CLIPS, PALADIN_UNPARRYABLE, STRIDE, BLOWS, BODY, SCALE, bossPose, bossSticks } from './paladin-moves.js';
+import { PALADIN_MOVES as M, PALADIN_CLIPS, STRIDE, BLOWS, BODY, SCALE, bossPose, bossSticks } from './paladin-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -29,7 +29,7 @@ const STRINGS=[
 
 // When he calls spear number i.
 export const called=(f,i) => SPEARS.calls[0]+i*f.every;
-export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', unparryable:PALADIN_UNPARRYABLE, blows:BLOWS, patient:true, steady:['light','spears'],
+export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears' }, red:'whirl', blows:BLOWS, patient:true, steady:['light','spears'],
   own:{ lights:0, lightAt:0, dented:0, spearsAt:SPEARS.first, spears:0, every:1, marks:[] }, wakes:{ spearsAt:SPEARS.first }, check:b => Array.isArray(b.marks)&&b.marks.length<=75&&b.spears<=25&&b.marks.length%3===0&&b.marks.every(Number.isFinite), sounds:{ light:[['gather',1.35],['light',LIGHT.at-.02]], ignite:'gather' } });
 
 const turnTo=(f,foe) => { const a=Math.atan2(foe.x-f.x,foe.z-f.z)-f.face; return Math.atan2(Math.sin(a),Math.cos(a)); };

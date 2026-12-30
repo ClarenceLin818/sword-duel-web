@@ -9,7 +9,7 @@ appears('longarms',{ moves:lanky, parts:LANKY.PARTS, paint:LANKY.PAINT, fury:LAN
 
 const lerp=(a, b, k) => a+(b-a)*k, clamp=(x, a, b) => Math.min(b,Math.max(a,x)), ease=x => x*x*(3-2*x);
 // In his hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream. What is in a hold: GRIPS in registry.js.
-GRIPS.longarms={ lift:(g, t) => lanky.carried(t,g.from)[1], hurts:lanky.HOLD.scream[0], pose({ clip, g, time }) {
+GRIPS.longarms={ lift:(g, t) => lanky.carried(t,g.caught)[1], hurts:lanky.HOLD.scream[0], pose({ clip, g, time }) {
   const t=g.t, q=clip('stagger',.48);
   const soft=x => ease(clamp(x,0,1)), lerp3=(a,b,k) => a.map((x,j) => lerp(x,b[j],k)), up=soft((t-lanky.HOLD.up[0])/.4),
     blown=soft((t-lanky.HOLD.scream[0])/.12)*(1-soft((t-lanky.HOLD.scream[1])/.15)), kick=(1-.6*blown)*up, w=Math.sin(time*13), u=Math.sin(time*13+2.4), far=-.16*blown;

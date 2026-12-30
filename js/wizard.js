@@ -21,7 +21,7 @@ export const FIRE={ speed:15, size:.17, high:1.05, lead:.85, odds:.5, stays:.7, 
 const STRINGS=[ { id:'swing', moves:['crook'], near:0, far:2.5, w:5 }, { id:'throw', moves:['bolt'], near:2.7, far:30, w:5, wait:'leapAt' }, { id:'twice', moves:['bolt','bolt'], near:5, far:12, w:2.5, wait:'leapAt' }, { id:'spring', moves:['retreat'], near:0, far:3.4, w:2.5, wait:'leapAt' } ];
 // Where the crystal is when the fire leaves it: this far to his right, up and ahead.
 const FROM=(b => b.at.map((v,i) => (v+b.y[i]*BODY.mallow)*SCALE))(bossBones(bossPose(M.bolt,THROWN.out)).staff);
-export const STAFF=enlist({ id:'wizard', spec:WIZARD, M, clips:WIZARD_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'wizardstaff', strings:STRINGS, spin:'', wakes:{ leapAt:.6 }, own:FLYING, bare:['free','attack','recoil'], unparryable:[],
+export const STAFF=enlist({ id:'wizard', spec:WIZARD, M, clips:WIZARD_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'wizardstaff', strings:STRINGS, spin:'', wakes:{ leapAt:.6 }, own:FLYING, bare:['free','attack','recoil'], attacks:{ combo:'crook', shot:'bolt', step:'retreat' },
   shot:{ move:'bolt', back:'retreat', out:THROWN.out, flight:FIRE, from:FROM, reach:0, near:FROM[2], frail:true },
   fire:'bolt', // the move that is heard and seen as fire, see main.js
   sounds:{ bolt:[['firegather',THROWN.gather]] } });

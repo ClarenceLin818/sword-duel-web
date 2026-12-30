@@ -131,7 +131,6 @@ const timber = { name:'Timber!', side:'parryL', heavy:true, slam:true, total:3.0
 export const BULLHORN_MOVES={}; { const ready={};
   for (const [k,{ swing, ...m }] of Object.entries({ reap, reap2, ram, timber })) { const from={ reap2:'reap', ram:'reap2' }[k]; if (from) { const w=ready[from], p=bossPose(w,w.chain); swing.after={ lines:w.lines, chain:w.chain, feet:[p.fr,p.fl], ed:p.ed }; }
     const f=flow(m,swing); ready[k]={ ...f, chain:m.chain }; BULLHORN_MOVES[k]={ ...m, id:k, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.3, ...h })) }; } }
-export const BULLHORN_UNPARRYABLE=['timber'];
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.58; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 // Clips are drawn as poses. A foot that has to be somewhere else in the next one steps there instead of sliding.

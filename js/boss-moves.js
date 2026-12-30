@@ -155,7 +155,6 @@ const ready = {}, drawn = ({ swing, ...m }, mirrored) => { if (m.id==='swat2') {
   const f=ready[m.id]=flow(m,swing); return mirrored?other({ ...m, keys:f.keys }):{ ...m, keys:f.keys }; };
 
 export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash, drum, poke, clap, behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
-export const BOSS_UNPARRYABLE = ['flop','spin'];
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.35; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 

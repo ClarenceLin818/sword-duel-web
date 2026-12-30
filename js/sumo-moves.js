@@ -126,7 +126,6 @@ const skid = { name:'slide to a stop', side:'parryL', calls:true, total:1.55, ai
 
 export const SUMO_MOVES={}; for (const [k,m] of Object.entries({ palm, palm2, palm3, grab, hold, tackle, skid })) { const from={ palm2:'palm', palm3:'palm2' }[k], was=SUMO_MOVES[from];
   SUMO_MOVES[k]=drawn({ ...m, id:k, turns:0, stays:k==='tackle', ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }); }
-export const SUMO_UNPARRYABLE=['grab','tackle'];
 
 const KNEEL={ body:[30,0,0], hips:[0,-.30,-.02] }, PROP=[14,-52,.52,0,.3,60,0];
 const KNELT={ body:KNEEL.body, hips:KNEEL.hips, right:[.27,0,.18], left:[-.24,.03,-.28], r:PROP, l:PROP, head:[14,0,.3] };

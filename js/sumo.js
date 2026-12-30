@@ -3,8 +3,8 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { ARMS } from './sim.js';
 import { BOSS, built, enlist } from './boss.js';
-import { MobSim, Grabs, Charges, RUNNING, charging } from './blocks.js';
-import { SUMO_MOVES as M, SUMO_CLIPS, SUMO_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './sumo-moves.js';
+import { MobSim, Charges, RUNNING, charging } from './blocks.js';
+import { SUMO_MOVES as M, SUMO_CLIPS, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './sumo-moves.js';
 import { joins } from './registry.js';
 
 // A Tank (TYPES in numbers.js).
@@ -13,7 +13,7 @@ export const SUMO={ ...built('sumo'), name:'Sumo',
   turn:3.6, aim:4.4, walk:STRIDE.speed, accel:12, hot:0, haste:1, // hot 0: he never gets a second phase
   step:2.4, nag:.10,
   keep:[2.0,1.15], follow:3.4, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
-  reach:1.95, wide:.75,        // the hug: how far in front of him it catches someone, between the two middles, and how far to either side
+  hug:[1.95,.75],              // the hug, see reach in grabs.js: how far in front of him it catches someone, between the two middles, and how far to either side
   waits:{ leapAt:2.8, rushAt:9 }, firsts:{ ...BOSS.firsts, leapAt:1.2, rushAt:3 }, // leapAt: seconds between two hugs, and none sooner than this in a round. rushAt: the same for a charge that doesn't follow a hug
   front:.62 };
 
@@ -24,10 +24,10 @@ export const FLOORED=1.15;
 
 const STRINGS=[ { id:'palm', moves:['palm'], near:0, far:2.6, w:1 }, { id:'palms', moves:['palm','palm2'], near:0, far:2.6, w:1.5 }, { id:'combo', moves:['palm','palm2','palm3'], near:0, far:2.6, w:4 },
   { id:'hug', moves:['grab'], near:0, far:3.0, w:9, wait:'leapAt', guarded:2 }, { id:'charge', moves:['tackle'], near:CHARGE.near, far:CHARGE.far, w:2.5, wait:'rushAt' } ];
-const OWN={ ...RUNNING, from:1 };
-export const PALMS=enlist({ id:'sumo', spec:SUMO, M, clips:SUMO_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'palms', strings:STRINGS, spin:'', wakes:{ leapAt:SUMO.firsts.leapAt, rushAt:SUMO.firsts.rushAt*.5 }, fresh:OWN, own:OWN, unparryable:SUMO_UNPARRYABLE, steady:['hold','skid'],
+const OWN={ ...RUNNING }, DROPPED=[FLOORED,FLOORED-.1,'floored'];
+export const PALMS=enlist({ id:'sumo', spec:SUMO, M, clips:SUMO_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'palms', strings:STRINGS, spin:'', wakes:{ leapAt:SUMO.firsts.leapAt, rushAt:SUMO.firsts.rushAt*.5 }, fresh:OWN, own:OWN, attacks:{ combo:'palm palm2', heavy:'palm3', grab:'grab', hold:'hold', charge:'tackle', skid:'skid' }, red:'tackle', steady:['hold','skid'],
   hugs:true, // his hold squeezes three times, so the picture shakes less at each
-  grabs:{ by:'grab', hold:'hold', release:HOLD.release, ahead:(t,from) => carried(t,from)[0], then:'tackle', lies:[FLOORED,FLOORED-.1,'floored'], slides:[.45,.2] }, charge:{ by:'tackle', stop:'skid', ...CHARGE },
+  grabs:{ grab:{ hold:'hold', reach:SUMO.hug } }, holds:{ hold:{ release:HOLD.release, ahead:(t,from) => carried(t,from)[0], then:'tackle', lies:DROPPED, slides:.45, lost:{ lies:DROPPED, slides:.2 } } }, charge:{ by:'tackle', stop:'skid', ...CHARGE },
   sounds:{ hold:HOLD.squeezes.map((t,i) => ['crush'+(i===2?2:1),t-.10]), tackle:[['stomp',.66],['sumocall',M.tackle.run-.10]] } });
 ARMS.palms.sounds={ hit:'palm', block:'palmblock' };
 
@@ -35,5 +35,5 @@ export { charging };
 // How red his arms are besides the flash: until he stops.
 export const reddens=(f, t) => charging(f)?1:0;
 
-export class SumoSim extends Charges(Grabs(MobSim)) { get kit() { return PALMS; } }
+export class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }
 joins('sumo',{ name:'Sumo', Sim:SumoSim, kit:PALMS, wide:.66, tall:1.5 });

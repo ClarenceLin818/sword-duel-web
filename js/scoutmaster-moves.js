@@ -99,7 +99,6 @@ const hold = { name:'scream', side:'parryL', heavy:true, holds:true, calls:true,
 
 export const SCOUTMASTER_MOVES={}; for (const [k,m] of Object.entries({ swipe, swipe2, slam, grab, hold })) { const from={ swipe2:'swipe', slam:'swipe2' }[k], was=SCOUTMASTER_MOVES[from];
   SCOUTMASTER_MOVES[k]=drawn({ ...m, id:k, turns:0, ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }); }
-export const SCOUTMASTER_UNPARRYABLE=['grab'];
 
 const KNEEL={ body:[34,0,0], hips:[0,-.33,.02] };
 // How someone behind him has him, from the moment the critical strike can't be stopped until it lands: bolt upright, his long arms stiff. He doesn't turn round.

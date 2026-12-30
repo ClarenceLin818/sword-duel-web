@@ -89,7 +89,6 @@ const bowreturn={ name:'Bow backswing', side:'parryR', total:1.36, aim:.26, ...H
 const hopback={ name:'Spring back', side:'parryL', calls:true, total:.84, aim:.46, chain:.48, ...HURT.hopback, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.44,-2.7]], tracks:{
   hand:[[.12,-.10,.88,.40],[.28,.02,1.16,.44],[.46,-.04,.94,.44]], bow:[[.12,8,50,90],[.28,4,70,90],[.46,6,58,90]], body:[[.12,20,-44,0],[.27,-4,-50,3],[.46,18,-46,1],[.64,8,-42,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.46,0,-.18,-.04],[.64,0,-.07,-.02]], head:[[.12,-14,0,.2],[.28,2,0,.6],[.46,-12,0,.2]], left:[[.08,.38,-.12,.20,.20]], right:[[.12,.43,.16,-.21,.19]] } };
 
-export const ARCHER_UNPARRYABLE=['longdraw'];
 const PLAIN={ arrow, longdraw, bowswipe, bowreturn, hopback }, finish=(k, m, more) => drawn({ go:[[0,0]], ...m, id:k, turns:0, ...more, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) });
 export const ARCHER_MOVES=Object.fromEntries(Object.entries(PLAIN).map(([k,m]) => [k,finish(k,m)])); ARCHER_MOVES.bowreturn=finish('bowreturn',bowreturn,{ after:ARCHER_MOVES.bowswipe });
 
