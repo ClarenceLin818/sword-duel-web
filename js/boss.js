@@ -237,7 +237,7 @@ class Boss extends Sim {
     const h=m.hits[n], x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe);
     const now=!this.kit.patient||m.heal||f.t+STEP*pace(f)>h.end; // the head of a patient boss's weapon gets the whole blow to land first
     if (now&&h.near&&Math.hypot(x,z)<=h.near) return true;
-    if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
+    if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&f.t>=(h.closes||0)-1e-6&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
     const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall),this.kit.thick)[0]<=this.spec.body[2]); }
   begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }

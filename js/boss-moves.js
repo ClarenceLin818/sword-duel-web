@@ -72,7 +72,7 @@ function flow(m, w) {
   return { keys:Array.from({ length:n+1 },(_,i) => pose(i/n*total)), tracks, pose }; }
 
 // hits: when each blow can land and with what. by: r, l or both sticks; ring: also hits everyone standing within this many metres of him;
-// front: also hits everyone straight ahead of him up to this far, where his fists come down;
+// front: also hits everyone straight ahead of him up to this far, where his fists come down; closes: that only from this moment on;
 // near: also hits everyone this close to him, on every side, so that nobody is safe against his legs in a turn.
 // go: how far he travels, in real metres, by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
 const swat = { name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r' }], go:[[.45,0],[.78,1.1]], swing:{
@@ -108,7 +108,8 @@ const poke = { name:'Toasting poke', side:'parryL', total:1.65, aim:.62, ...HURT
   body:[[.30,4,-28,2],[.50,3,-41,3],[.58,4,-38,3],[.68,8,-20,1],[.80,15,10,-1],[.90,18,31,-2],[1.00,18,37,-2],[1.16,16,33,-2],[1.40,10,12,0]],
   hips:[[.32,.02,-.08,-.06],[.54,.03,-.11,-.09],[.66,.01,-.11,-.05],[.80,0,-.14,.07],[.92,0,-.155,.10],[1.16,0,-.14,.08],[1.42,0,-.08,.02]],
   right:[[.12,.34,.19,-.14],[.60,.80,.17,.34,.08],[1.16,1.38,.17,.08]], left:[[.64,.88,-.17,-.20,.08],[1.38,1.58,-.17,-.06]] } };
-const clap = { name:'Sandwich', side:'parryL', heavy:true, total:1.75, aim:.58, ...HURT.clap, hits:[{ at:.72, end:.88, by:'both', front:4.4 }], go:[[.52,0],[.80,.9]], swing:{
+// Clarence, 30 Dec 2026: "make his 2 marshmallows touch to complete the attack". Whoever stands in front of him is hit when they close, not before. Beside him the sticks hit on their way.
+const clap = { name:'Sandwich', side:'parryL', heavy:true, total:1.75, aim:.58, ...HURT.clap, hits:[{ at:.72, end:.92, by:'both', front:4.4, closes:.84 }], go:[[.52,0],[.80,.9]], swing:{
   both:[[.26,82,24,66,-4,.53],[.44,110,25,80,4,.55],[.52,111,22,80,4,.55],[.60,96,4,74,-3,.55],[.66,74,-12,64,-9,.55],[.72,46,-21,48,-13,.54],[.79,14,-25,18,-11,.49],[.86,-9,-25,-6.6,-9,.47],[.95,-8.4,-22,-6,-9,.47],[1.06,-8.6,-24,-6.4,-9,.47],[1.20,-8.6,-23,-6,-10,.47],[1.42,6,6,14,-22,.44]],
   body:[[.26,-5,0,0],[.48,-12,0,0],[.57,-9,0,0],[.66,1,0,0],[.75,12,0,0],[.87,21,0,0],[.98,18,0,0],[1.20,19,0,0],[1.45,12,0,0]],
   hips:[[.26,0,-.05,-.03],[.50,0,-.015,-.06],[.60,0,-.04,-.03],[.74,0,-.10,.03],[.87,0,-.135,.06],[1.00,0,-.115,.05],[1.20,0,-.12,.05],[1.45,0,-.07,.01]],
