@@ -270,7 +270,7 @@ class Trail extends Sim {
           p.pause=Math.max(p.pause,z); if (!m.giant||isle.crew.length<2) m.pause=Math.max(m.pause,z); } // against several a giant isn't held up, or a blow by one would throw off another's parry
         if (i) { p.hitBy=k+1; m.struck|=1<<playerAt(isle.me); if (how==='parry') { p.prey=k+1; m.hitBy=isle.me; isle.stung(k,ISLAND.threat.parry); } if (how==='grab') m.hunts=isle.me; }
         else {
-          p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP) p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0;
+          p.struck|=1<<k; m.hitBy=isle.me; if (how==='parry') { p.hitBy=k+1; m.prey=isle.me; } if (k===TOP&&how==='hit') p.dealt+=(isle.events.findLast(e => e.kind==='hit')?.damage)||0;
           if (isle.after(k+1)) isle.pressed(k,how,(had-m.health)/isle.most(m),stood); else { isle.wake(k); isle.pressed(k,how,(had-m.health)/isle.most(m),stood); }
           if (m.state==='dead') isle.beaten(k); }
         return how; },

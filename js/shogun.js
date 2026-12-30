@@ -3,6 +3,7 @@
 import { STEP, RULES } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
+import { Wards } from './wards.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -28,7 +29,7 @@ const STORM=['gale','twingale'], FIRM=['cast',...STORM]; // nothing staggers him
 // The charged draw, asked for by Clarence 29 Dec 2026: the blade clicks home at .59 s, always, and the cut is heard as he lets go. No warning tone and no common swing.
 const DRAWN=[['iaiclick',.59],['iaicut',M.iai1.hits[0].at-.08]];
 
-export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:{ seize:{ hold:'cast', reach:SHOGUN.reach } }, holds:{ cast:{ release:THROW.free+2e-6, lands:THROW.lands, ahead:(t,from) => thrown(t,from).ahead, lost:{ lies:[RULES.heavy[0],RULES.heavy[1],'hitH'] }, pause:() => RULES.hitPause } }, attacks:{ combo:'kesa kesa2 rise fall level lunge press sidecut needle flow', charged:'iai1 still still2 still3', heavy:'scissor scissor2', charge:'dashcut twinrush', whirl:'gale twingale', shot:'lance tides', grab:'seize', hold:'cast' }, red:'cast', steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
+export const DAISHO=enlist({ id:'shogun', music:'shogun', spec:SHOGUN, M, clips:SHOGUN_CLIPS, clips2:{ ...SHOGUN_CLIPS2, ignite:SHOGUN_CLIPS.ignite }, pose:bossPose, sticks:bossSticks, drills:{ skip:['cast'], far:{ twingale:9.5 }, hot:['twingale'], cold:['gale'] }, thick:.10, arms:'daisho', strings:STRINGS, spin:'gale', variants:VARIANTS, grabs:{ seize:{ hold:'cast', reach:SHOGUN.reach } }, holds:{ cast:{ release:THROW.free+2e-6, lands:THROW.lands, ahead:(t,from) => thrown(t,from).ahead, lost:{ lies:[RULES.heavy[0],RULES.heavy[1],'hitH'] }, pause:() => RULES.hitPause } }, attacks:{ combo:'kesa kesa2 rise fall level lunge press sidecut needle flow', charged:'iai1 still still2 still3', heavy:'scissor scissor2', charge:'dashcut twinrush', whirl:'gale twingale', shot:'lance tides', grab:'seize', hold:'cast', ward:'bladeup bladeheld bladeturn crossup crossheld crossturn' }, wards:{ raise:['bladeup','crossup'], blocks:['bladeheld','crossheld'], parries:['bladeturn','crossturn'], then:[['kesa,rise','level','lunge'],['press','sidecut']] }, red:'cast', steady:['cast','lance','tides','seize','iai1',...STORM], streaks:['iai1',...STORM],
   own:{ waves:[] }, wakes:{ grabAt:SHOGUN.firsts.grabAt, lanceAt:SHOGUN.firsts.lanceAt, tidesAt:SHOGUN.firsts.tidesAt }, check:b => Array.isArray(b.waves)&&b.waves.length<=16&&b.waves.length%4===0&&b.waves.every(Number.isFinite),
   mute:['iai1'], solo:{ cast:[THROW.stomp-.15,THROW.stomp+.1] }, sounds:{ iai1:DRAWN, seize:[['sheathe',.12]], cast:[['slam',THROW.slam-.02],['bones',THROW.stomp-.01]], lance:[['bloodlance',LANCE.out-.02]], tides:TIDES.calls.map(t => ['bloodwave',t-.02]), ignite:'oath' } });
 
@@ -39,7 +40,7 @@ export const wave=(f, k, t=f.t) => { const way=TIDES.from+(t-f.waves[k])*TIDES.s
 
 // f.grabAt, f.lanceAt, f.tidesAt: none sooner than this. f.caught: see grabs.js.
 // f.waves: the waves of blood on their way, as [when it left his blade, x, z, which way] one after the other. A new list each time, because copies of the state share it.
-export class ShogunSim extends BossSim {
+export class ShogunSim extends Wards(BossSim) {
   get kit() { return DAISHO; }
   unbroken(f) { return f.state==='ignite'||f.state==='attack'&&FIRM.includes(f.move); }
   paces(f, d) { return f.wait<.45&&d>this.spec.far?this.spec.run:super.paces(f,d); }

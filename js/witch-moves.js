@@ -118,6 +118,12 @@ const feed = { name:'Bite', side:'parryL', heavy:true, calls:true, total:2.60, a
   head:[[.22,-4,6,.3],[.42,-22,20,1],[.54,16,26,.6],[.62,18,26,.25],[.92,14,24,.5],[.98,20,27,.2],[1.32,14,24,.5],[1.40,20,27,.2],[1.62,-6,10,.3],[1.84,-4,0,.2],[2.10,-10,-8,.12],[2.34,2,-6,0]],
   left:[[1.94,2.18,-.065,-.03]], right:[[2.20,2.44,.065,.03]] } };
 
+// Parrying, see wards.js. up: the knife across in front of her, her other sleeve under it, for as long as wards says. turn: she strikes the other's weapon aside.
+const sleeveup = { name:'Knife across', side:'parryL', calls:true, slides:true, total:.96, aim:.68, chain:.40, wards:[.08,.70], ...HURT.sleeveup, hits:[{ at:.70, end:.71, by:'none' }], go:[[0,0],[1,0]], tracks:{
+  r:[[.10,-22,4,.50,-46,.7],[.70,-24,5,.50,-48,.7]], l:[[.10,-6,-20,.48,24,.4],[.70,-6,-22,.48,24,.4]], body:[[.10,4,-14,2],[.70,5,-16,2]], hips:[[.10,0,-.08,-.03],[.70,0,-.08,-.03]], head:[[.10,3,6,0],[.70,3,8,0]] } };
+const sleeveturn = { name:'Parried', side:'parryL', calls:true, slides:true, warded:true, total:.84, aim:.30, chain:.46, ...HURT.sleeveturn, hits:[{ at:.38, end:.39, by:'none' }], go:[[0,0],[1,0]], tracks:{
+  r:[[.06,10,12,.60,-30,.7],[.15,66,14,.64,-10,.5],[.28,58,-4,.58,6,.4],[.50,0,-40,.46,16,.2]], l:[[.14,20,-34,.52,10,.3],[.50,-10,-42,.45,16,.2]], body:[[.13,3,22,-4],[.30,2,16,-2],[.50,1,0,0]], hips:[[.12,0,-.08,.03],[.50,0,-.02,0]], head:[[.14,-2,-8,.1],[.50,2,0,0]] } };
+
 // ---------- attacks: old ----------
 // Wide slashes with all her nails, from far behind one shoulder to far behind the other. They follow each other without a rest.
 const claw1 = { name:'Nail rake', old:true, side:'parryL', total:1.20, aim:.36, chain:.66, ...HURT.claw1, hits:[{ at:.44, end:.60, by:'r' }], go:[[.22,0],[.52,1.5]], tracks:{
@@ -161,8 +167,8 @@ const maul = { name:'Mauling', old:true, side:'parryL', heavy:true, calls:true, 
   head:[...RAKES.map((t,i) => [t-.06,-52,i%2?12:-10,1]),[BITE-.18,-62,0,1],[BITE-.04,14,0,1],[BITE+.02,22,0,.2],[MAUL.until,18,0,.3],[2.03,-60,0,1],[2.39,-54,0,.4]], low:[[2.21,1]],
   right:[[1.87,2.21,.24,.02,.20],[2.43,2.61,.17,.10]], left:[[1.89,2.25,-.24,-.12,.18],[2.49,2.69,-.17,-.14]] } };
 
-const from={ knives2:'knives', claw2:'claw1', claw3:'claw2' };
-export const WITCH_MOVES={}; for (const [k,m] of Object.entries({ knives, knives2, potion, cut, bite, feed, flit, claw1, claw2, claw3, skitter, sprint, pounce, maul })) { const was=WITCH_MOVES[from[k]]; if (!m.old&&m.slides) m.tracks={ ...m.tracks, hips:m.tracks.hips.map(([t,x,y,z]) => [t,x,y<0?y*.45:y,z]) }; // she keeps her knees nearly straight
+const from={ knives2:'knives', claw2:'claw1', claw3:'claw2', sleeveturn:'sleeveup' };
+export const WITCH_MOVES={}; for (const [k,m] of Object.entries({ knives, knives2, potion, cut, bite, feed, flit, claw1, claw2, claw3, skitter, sprint, pounce, maul, sleeveup, sleeveturn })) { const was=WITCH_MOVES[from[k]]; if (!m.old&&m.slides) m.tracks={ ...m.tracks, hips:m.tracks.hips.map(([t,x,y,z]) => [t,x,y<0?y*.45:y,z]) }; // she keeps her knees nearly straight
   WITCH_MOVES[k]=drawn({ ...m, id:k, turns:0, ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.1, ...h })) }); }
 
 // ---------- everything else she does ----------

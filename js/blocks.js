@@ -4,7 +4,7 @@
 // A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Blinks: he vanishes and is somewhere else.
 // Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
 // What each block reads from the kit, the spec and the clips is written above it. docs/NEW_MOB.md shows how to put a mob together.
-import { RULES, STEP, FLOORS, ATTACKS, Sim, height } from './sim.js';
+import { RULES, STEP, FLOORS, ATTACKS, ARMS, Sim, height } from './sim.js';
 import { BossSim, kitOf } from './boss.js';
 import { catches, squeezes } from './grabs.js';
 import { leapt } from './scout.js';
@@ -18,6 +18,10 @@ const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 // Brawls: how such a mob fights, without the rounds: also for one who is a boss as well, alone or against several, see scoutmaster.js.
 export const Brawls=Base => class extends Base {
   blow(f, move) { const m=super.blow(f,move), { basic, dent }=this.spec; if (f.giant||!basic) return m; if (move==='jumpAttack') return leapt(m,basic); return ATTACKS.slice(0,3).includes(move)?{ ...m, damage:basic, posture:Math.min(m.posture,dent), near:0 }:m; }
+  // Clarence, 30 Dec 2026: a Tank's tackles and grabs "cannot be interrupted". So from the start of a red attack of his until its last blow, and while he holds somebody, his posture stops just short of breaking, and nobody gets at his back. Only death stops him.
+  firm(f) { const m=this.kit.M[f.move]; return this.spec.type==='tank'&&f.state==='attack'&&(!!this.holding(f)||ARMS[f.w].M[f.move].red&&f.t<=m.hits.at(-1).end); }
+  unbroken(f) { return this.firm(f)||super.unbroken(f); }
+  covered(foe) { return this.firm(foe)||super.covered(foe); }
   // Unlike the bosses he can be struck from behind. He doesn't turn round before he is over it.
   exposed(foe) { return foe.giant?(this.kit.bare||['free','attack']).includes(foe.state)&&!this.covered(foe):super.exposed(foe); }
   seize(foe) { super.seize(foe); if (foe.giant) foe.moves=''; }

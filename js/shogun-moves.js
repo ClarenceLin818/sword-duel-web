@@ -99,6 +99,17 @@ const twinrush = two({ name:'Red wings', side:'parryL', heavy:true, total:1.52, 
 const twingale = two({ ...gale, name:'Flurry with both swords', steps:gale.steps.slice(0,-2).concat(home(2.50,1)), hits:gale.hits.map((h,i) => ({ ...h, by:'both' })), keys:[ { t:0, ...G2 }, { t:.34, c:[11,-20,4], h:[40,16,.33], w:[22,166], k:[-40,16,.33], b:[-22,166], p:[.01,-.14,-.07], look:-6 }, { t:.62, c:[14,-24,4], h:[42,16,.32], w:[24,172], k:[-42,16,.32], b:[-24,172], p:[.01,-.17,-.09] },
   ...eight((i,j) => { const [h0,w0,h1,w1]=EIGHT[i], flip=([a,b,c]) => c===undefined?[-a,b]:[-a,b-6,c-.02]; return j===1?{ k:[-8,-20,.52], b:[4,-6] }:{ k:flip(j?h1:h0), b:flip(j?w1:w0) }; }), { t:1.90, c:[16,-20,3], h:[48,-14,.55], w:[104,4], k:[-48,-20,.52], b:[-104,0], p:[.02,-.16,.08] }, { t:2.08, ...PANT, k:[-46,-40,.52], b:[-60,-34] }, { t:2.50, ...PANT, c:[30,-34,8], p:[.04,-.27,.05], k:[-46,-42,.52], b:[-60,-34], look:9 }, { t:3.00, ...G2 } ] });
 
+// ---------- blocking and parrying ----------
+// See wards.js. up: he puts the sword in the way, slanting from his left hand up across his body, for as long as wards says. held: a blow has met it, and pushes him back a little. turn: he strikes the other's weapon aside. After both he attacks at once.
+const UP={ c:[6,14,-1], h:[-6,-8,.49], w:[58,40], p:[0,-.09,-.03] }, CROSS={ c:[7,0,0], h:[8,-8,.52], w:[-36,48], k:[-8,-8,.52], b:[36,48], p:[0,-.10,-.03] };
+const still4={ side:'parryL', calls:true, go:[[0,0],[1,0]], steps:[] }, raised={ ...still4, name:'Raised sword', total:1.00, aim:.70, wards:[.08,.72], hits:[{ at:.72, end:.73, by:'none' }] }, met={ ...still4, warded:true, aim:.30, hits:[{ at:.38, end:.39, by:'none' }] };
+const bladeup={ ...raised, ...HURT.bladeup, keys:[{ t:0, ...G }, { t:.10, ...UP }, { t:.72, ...UP, c:[6,16,-1] }, { t:1.00, ...G }] };
+const bladeheld={ ...met, name:'Blocked', total:.80, chain:.42, ...HURT.bladeheld, keys:[{ t:0, ...G, ...UP }, { t:.08, c:[-3,20,-2], h:[-4,-4,.40], w:[52,54], p:[0,-.12,-.09], look:-3 }, { t:.26, ...UP, c:[8,16,-1], p:[0,-.12,-.03], look:0 }, { t:.44, ...G }, { t:.80, ...G }] };
+const bladeturn={ ...met, name:'Parried', total:.84, chain:.46, ...HURT.bladeturn, keys:[{ t:0, ...G, ...UP }, { t:.09, c:[4,-10,2], h:[16,6,.55], w:[8,58], p:[0,-.08,.05] }, { t:.17, c:[2,-24,3], h:[34,-2,.55], w:[66,30], p:[0,-.08,.05] }, { t:.30, c:[3,-20,2], h:[30,-8,.50], w:[50,34], p:[0,-.07,.02] }, { t:.48, ...G }, { t:.84, ...G }] };
+const crossup=two({ ...raised, name:'Raised swords', ...HURT.crossup, keys:[{ t:0, ...G2 }, { t:.10, ...CROSS }, { t:.72, ...CROSS, c:[8,0,0] }, { t:1.00, ...G2 }] });
+const crossheld=two({ ...met, name:'Blocked with both', total:.80, chain:.42, ...HURT.crossheld, keys:[{ t:0, ...G2, ...CROSS }, { t:.08, c:[-4,0,0], h:[8,-2,.42], w:[-40,60], k:[-8,-2,.42], b:[40,60], p:[0,-.13,-.09], look:-3 }, { t:.26, ...CROSS, look:0 }, { t:.44, ...G2 }, { t:.80, ...G2 }] });
+const crossturn=two({ ...met, name:'Parried with both', total:.84, chain:.46, ...HURT.crossturn, keys:[{ t:0, ...G2, ...CROSS }, { t:.13, c:[2,0,0], h:[40,2,.56], w:[62,36], k:[-40,2,.56], b:[-62,36], p:[0,-.08,.05] }, { t:.28, c:[4,0,0], h:[36,-10,.52], w:[44,28], k:[-36,-10,.52], b:[-44,28], p:[0,-.08,.02] }, { t:.48, ...G2 }, { t:.84, ...G2 }] });
+
 // ---------- blood from afar ----------
 // out: when the streak leaves the point. It reaches everything on its line at once and stays `lasts` seconds.
 export const LANCE={ out:.62, lasts:.16, aimed:.46, long:15, wide:.22 };
@@ -114,7 +125,7 @@ const tides = two({ name:'Four tides', side:'parryR', ranged:true, total:2.75, a
 // The same move with the hold in it longer: everything after `at` comes d seconds later.
 const later=(m, at, d) => { const L=t => t>at?+(t+d).toFixed(4):t, both=([a,b]) => [L(a),L(b)]; return { ...m, total:L(m.total), aim:L(m.aim), hits:m.hits.map(h => ({ ...h, at:L(h.at), end:L(h.end) })), go:m.go.map(([t,v]) => [L(t),v]), steps:m.steps.map(([f,a,b,...z]) => [f,L(a),L(b),...z]), keys:m.keys.map(k => ({ ...k, t:L(k.t) })), ...(m.glows?{ glows:both(m.glows) }:{}) }; };
 const LAST={ k:1, b:1 }, fill = (m, base=m.two?G2:G) => { let last=base; const keys=m.keys.map(k => { const o={ ...k }; for (const c in G) if (!(c in o)) o[c]=last[c]; last=o; return o; }); return { ...m, keys, feet:m.feet||(m.two?FEET2:FEET) }; };
-const ALL={ kesa, kesa2, rise, fall, still, still2:later(still,.30,.28), still3:later(still,.30,.58), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, scissor2:later(scissor,.26,.32), twinrush, twingale, lance, tides };
+const ALL={ kesa, kesa2, rise, fall, still, still2:later(still,.30,.28), still3:later(still,.30,.58), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, scissor2:later(scissor,.26,.32), twinrush, twingale, lance, tides, bladeup, bladeheld, bladeturn, crossup, crossheld, crossturn };
 export const SHOGUN_MOVES = Object.fromEntries(Object.entries(ALL).map(([k,m]) => [k,fill({ ...m, id:k, reach:m.reach??1.95, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.95, ...h })) })]));
 
 // ---------- clips ----------

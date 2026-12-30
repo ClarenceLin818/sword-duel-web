@@ -9,6 +9,7 @@
 // damage, cost: for those built like the Scout, the damage of each blow of the combo, and the posture it takes (twice that from whoever blocks). charge, grab: the same for those two.
 // blows: for those built like a boss, [damage, posture] of every attack. drum_2 is a later hit of drum that does something else, and with one number its posture is the first hit's.
 // pause: how long he rests between two strings of attacks, at least and at most, in seconds, before and after his second phase. first: the same before his very first.
+// wards: how often a boss blocks or parries a blow, see wards.js.
 // waits: seconds from one attack that waits on this to the next, before and after his second phase or always. firsts: none of them sooner than this in a fight. The enemy's own file says which attack each name is for.
 const HIT=8, HEAVY=29/3, PARRY=40, SLACK=20; // HIT: what a basic hit of a player without upgrades takes from a mob, whatever the weapon. HEAVY: from a boss, the average of the sword's three (9, 8 and 12). PARRY: the posture a parry costs a mob. SLACK: his bar is that much smaller than so many parries, because it empties while nobody strikes, and he still has to break by the last one two seconds later
 
@@ -91,17 +92,20 @@ export const NUMBERS={
     shock:[20,20], // the shockwave at half health, the same for every boss
     pause:[[.70,1.30],[.25,.55]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } },
   bright:{ ...lord('boss',1),
-    blows:{ swing:[16,15], backswing:[16,15], overhead:[26,24], uppercut:[20,18], butt:[9,12], charge:[20,20], behind:[16,15], quake:[24,22], whirl:[18,14], light:[30,24], spears:[16,12] },
+    blows:{ swing:[16,15], backswing:[16,15], overhead:[26,24], uppercut:[20,18], butt:[9,12], charge:[20,20], behind:[16,15], quake:[24,22], whirl:[18,14], light:[30,24], spears:[16,12], shaftup:[0,0], shaftheld:[0,0] },
+    wards:{ odds:.35, wait:11, first:5, parry:0 }, // he only blocks
     pause:[[.40,.80],[.15,.35]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } }, // shorter rests than Big Toast's, because his blows take longer
   chop:{ ...lord('boss',1), // more health and shorter rests than Big Toast's, asked for by Clarence
     blows:{ chop:[16,16], chop2:[16,16], cleave:[28,26], hook:[14,18], charge:[18,22], short:[9,12], behind:[18,16], behindL:[18,16], rush:[22,22], stomp:[30,28], whirl:[20,16], shoulder:[26,26], halt:[26,26], hurl:[14,14] },
     pause:[[.55,1.05],[.20,.45]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[7,7] }, firsts:{ spinAt:0, leapAt:3 } },
   shogun:{ ...lord('boss',1),
     blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,20], level:[13,14], lunge:[13,13], dashcut:[16,16], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
-      press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10] },
+      press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10], bladeup:[0,0], bladeheld:[0,0], bladeturn:[0,0], crossup:[0,0], crossheld:[0,0], crossturn:[0,0] },
+    wards:{ odds:.35, wait:10, first:5, parry:.4, lock:.45 }, // both, and more often a block
     pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[18,14], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
   witch:{ ...lord('mini',1), thrown:10, // thrown: the posture she loses when it is only a knife that is parried
-    blows:{ knives:[8,12], knives2:[8,12], potion:[6,10], cut:[9,14], bite:[0,0], flit:[0,0], feed:[10,0], claw1:[12,14], claw2:[12,14], claw3:[16,18], skitter:[0,0], sprint:[0,0], pounce:[0,0], maul:[7,0] }, // feed, maul: every bite and every slash
+    blows:{ knives:[8,12], knives2:[8,12], potion:[6,10], cut:[9,14], bite:[0,0], flit:[0,0], feed:[10,0], claw1:[12,14], claw2:[12,14], claw3:[16,18], skitter:[0,0], sprint:[0,0], pounce:[0,0], maul:[7,0], sleeveup:[0,0], sleeveturn:[0,0] }, // feed, maul: every bite and every slash
+    wards:{ odds:.40, wait:9, first:4, parry:1, lock:.45 }, // she only parries, and only in her first phase
     pause:[[.95,1.55],[.45,.90]], first:1.0, waits:{ leapAt:[6.5,5.0], spinAt:[4.6,3.6], flitAt:[4.5,3.0] }, firsts:{ leapAt:5, spinAt:1.5, flitAt:1.5 } },
 };
 

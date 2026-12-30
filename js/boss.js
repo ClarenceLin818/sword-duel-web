@@ -62,10 +62,10 @@ export const STRINGS=[
 // own: what else his state holds and what it is at first: numbers, or lists of numbers, which are never changed but replaced, because copies of the state share them. The numbers are checked online by themselves, a list needs a check.
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
 // attacks: of which type each of his moves is, see attack-types.js. red: which of them flash red, where the type doesn't say. body: in which of them he hits with his whole body: those always flash red. enlist makes the list unparryable of all that do.
-// variants: moves that come in several kinds, one of which is drawn by lot. grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. music: his piece in music.js.
+// variants: moves that come in several kinds, one of which is drawn by lot. grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see wards.js. music: his piece in music.js.
 // Optional. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player. patient: a hit's near and front only count at its end.
 // steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
-export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own };
+export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
@@ -183,7 +183,7 @@ class Boss extends Sim {
     try { return fn(); } finally { p.pause=s.freeze; p.took=f.hitN; f.hitN=was; s.freeze=0; s.f=F; this.all=null; } }
   // by 0 means the player in question. who: the player on the other side of a hit on him, so that two at once count as two.
   ails() { if (this.s.phase!=='fight') return; for (const i of this.seats) if (!this.s.f[i].gone) this.as(i,() => this.sickens(0)); this.sickens(1); }
-  emit(kind, by, data) { if (this.all) { if (by===0) by=this.who; if (by!==1||kind==='hit'||kind==='break') data={ ...data, who:this.who }; } super.emit(kind,by,data); }
+  emit(kind, by, data) { if (this.all) { if (by===0) by=this.who; if (by!==1||['hit','break','block','parry'].includes(kind)) data={ ...data, who:this.who }; } super.emit(kind,by,data); }
   owner(i) { return i===1?-1:i&&i-1; }
   look(i) { return i===1?7:i&&i-1; } // his own place needs a figure too, which is never seen
   none() { return Array(Math.max(2,this.opts.players)).fill(false); }
