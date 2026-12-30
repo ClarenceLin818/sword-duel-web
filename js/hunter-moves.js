@@ -7,7 +7,7 @@ import { beat } from './weapon-classes.js';
 export const THROWN={ out:.80, next:1.26 };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees straighter he keeps his back than the Troll.
 // variant: which spear he has, see weapon-classes.js. His basic blows are drawn for his own body and come at the times of that spear.
-// names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that gets the Troll's moves (thrust: his stab as it was drawn, slower) and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
+// names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that gets the Troll's moves and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
 export function hunter({ id, variant, SCALE, BODY, stoop=0, names={}, more=() => ({}) }) {
   const old=Object.fromEntries(Object.entries(names).map(([k,v]) => [v,k])), named=k => names[k]||k, HURT=Object.fromEntries(Object.entries(blows(id)).map(([k,v]) => [old[k]||k,v])); // damage and posture of every attack
 
@@ -94,7 +94,7 @@ const skip = { name:'Spring back', side:'parryL', calls:true, total:.85, aim:.44
   hand:[[.12,.28,.04,.06],[.28,.34,.22,.02],[.46,.36,.26,.02]], spear:[[.12,-12,16,0],[.46,-5,20,10]], body:[[.12,34,-22,0],[.26,16,-26,0],[.44,32,-32,2],[.60,26,-24,0]], hips:[[.10,0,-.24,.05],[.26,0,.02,-.02],[.44,0,-.24,-.04],[.60,0,-.13,-.02]], head:[[.12,-22,0,.2],[.30,-8,0,.6],[.46,-20,0,.2]],
   left:[[.08,.38,-.15,.22,.22]], right:[[.12,.43,.18,-.22,.20]] } };
 
-const MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, skip, ...more({ stab, sweep, plunge, javelin, skip, backhand, thrust },HURT) })) { const was=MOVES[named(m.after||{ sweep:'stab', plunge:'sweep' }[k])], n=named(k);
+const MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, skip, ...more({ stab, sweep, plunge, javelin, skip, backhand },HURT) })) { const was=MOVES[named(m.after||{ sweep:'stab', plunge:'sweep' }[k])], n=named(k);
   MOVES[n]=drawn({ ...m, id:n, turns:0, after:was&&{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) }, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) }); }
 
 const KNEEL={ body:[38,-6,0], hips:[0,-.47,.02], hand:[.30,.26,.34], spear:[6,84,0], hold:[.10,.40,0] };

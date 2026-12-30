@@ -52,6 +52,7 @@ To find where one thing is wired in, grep for an example's id instead of reading
 
 - **Change a number** (health, damage, posture, speed): edit `js/numbers.js` (an enemy) or `js/weapons.js` (a player's weapon), then `npm run roster`. Collect several tweaks into one change.
 - **Make a blow or a whole weapon faster or slower**: `js/weapon-classes.js`, never in one enemy's clips; then `node tools/blades.mjs` and `npm run roster`.
+- **Does a weapon hit with its edge or point, and not with its shaft or the air?** `node tools/edge.mjs` (everybody, 15 seconds) or `node tools/edge.mjs orcaxe`.
 - **Move, add or remove a mob, chest or fire in a level**: `js/<name>-places.js`, nothing else. What is in a chest is drawn from the seed: `js/chests.js`.
 - **Change shared code without changing how anything plays**: `git worktree add ../before origin/main`, then `node tools/same.mjs ../before` plays 267 fights in both and names every one that differs (40 seconds). `--but a,b` leaves out fields of the state that are new on purpose, `--why` tells the first difference.
 - **Change something about all attacks of a kind, or give an enemy a kind of attack**: `docs/MOB_RULES.md`. Never write a rule for one enemy that a type already has. Who fights whom goes by `side` on the fighter (`hostile` in `sim.js`), never by his number.

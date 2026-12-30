@@ -15,7 +15,7 @@ const REFILL={ hand:[[.12,.32,.50,.08],[.24,.20,.60,-.17],[.36,.32,.76,-.10],[.5
 const RED=SPECIAL.unparryable.flash.before; // a flash begins this long before its alarm, so with this one at the very start of the clip
 const late=(rows, t) => rows.filter(r => r[0]>t+.02);
 
-const ME=hunter({ id:'chieftain', variant:'warspear', SCALE:1.5, BODY, stoop:11, names:{ stab:'gore', sweep:'scythe', plunge:'crash', javelin:'fling1', skip:'leapback' }, more:({ thrust, plunge, javelin, backhand }, HURT) => {
+const ME=hunter({ id:'chieftain', variant:'warspear', SCALE:1.5, BODY, stoop:11, names:{ stab:'gore', sweep:'scythe', plunge:'crash', javelin:'fling1', skip:'leapback' }, more:({ stab, plunge, javelin, backhand }, HURT) => {
   const again=Object.fromEntries(Object.entries(REFILL).map(([k,v]) => [k,[...v,...late(javelin.tracks[k],v.at(-1)[0])]])), fling=(k, after) => ({ ...javelin, name:'Another spear', ...HURT[k], after, go:[[.52,0],[.80,.25]], chain:k==='fling3'?undefined:.95, tracks:{ ...javelin.tracks, ...again, left:[[.50,.72,-.16,.36,.10],[1.30,1.52,-.14,.19]], right:[[.10,.30,.22,-.26,.05],[.84,1.08,.19,-.10],[1.56,1.76,.17,-.17]] } });
   // Three throws in the air: each time the spear is back over his shoulder, leaves his hand, his arm follows it, and he has the next one from his back.
   const hurls=(back, out, past, next) => RAIN.outs.flatMap((t,i) => [[+(t-.09).toFixed(2),...back],[t,...out],[+(t+.07).toFixed(2),...past],...(i<RAIN.outs.length-1?[[+(t+RAIN.next).toFixed(2),...next]]:[])]);
@@ -31,7 +31,7 @@ const ME=hunter({ id:'chieftain', variant:'warspear', SCALE:1.5, BODY, stoop:11,
       left:[[.84,1.28,-.18,.34,.62],[2.30,2.56,-.14,.19]], right:[[.86,1.32,.21,-.18,.60],[2.60,2.84,.17,-.17]] } },
     // Only in his frenzy: his combo doesn't stop after the sweep. He swings back the other way, stabs again and comes down with the plunge.
     reaper:backhand(HURT.reaper,{ after:'sweep' }),
-    gore2:{ ...thrust, ...HURT.gore2, after:'reaper' }, crash2:{ ...plunge, ...HURT.crash2, after:'gore2' },
+    gore2:{ ...stab, ...HURT.gore2, after:'reaper' }, crash2:{ ...plunge, ...HURT.crash2, after:'gore2' },
     // Only in his frenzy: he leaps up and backwards and throws three spears down at the player before he lands. Each can be blocked and parried.
     rain:{ ...javelin, name:'Rain of spears', ...HURT.rain, total:2.71, aim:0, chain:undefined, hits:[{ at:RAIN.outs[0], end:RAIN.outs[0]+.02, by:'none' }], go:[[.32,0],[.90,-3.8],[1.84,-7.4]], tracks:{
       hand:[[.16,.32,.06,.02],[.32,.36,.30,-.14],...hurls([.38,.60,-.28],[.24,.60,.44],[.10,.36,.56],[.22,.60,-.16]),[1.98,.10,.12,.44],[2.16,.32,.52,.08],[2.28,.24,.60,-.15],[2.42,.32,.60,.02],[2.58,.29,.08,.12]],

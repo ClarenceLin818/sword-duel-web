@@ -88,3 +88,8 @@ export const CLEARS = { orcaxe:{"slash1":[0.26,0.48],"slash2":[0.28,0.46],"slash
   knight:{"slash1":[0.31,0.44],"slash2":[0.27,0.46],"slash3":[0.28,0.36]},
   hatamoto:{"slash1":[0.28,0.46],"slash2":[0.25,0.48],"slash3":[0.36,0.4]},
   samurai:{"slash1":[0.28,0.47],"slash2":[0.25,0.48],"slash3":[0.34,0.42]} };
+// For the same: how far in front of him the middle of the edge, point or blade is as it lands, in metres.
+export const STRIKES = { orcaxe:{"slash1":1.04,"slash2":1.02,"slash3":1.06},
+  knight:{"slash1":0.97,"slash2":0.98,"slash3":1.18},
+  hatamoto:{"slash1":1.01,"slash2":0.98,"slash3":1},
+  samurai:{"slash1":0.96,"slash2":0.93,"slash3":0.96} };
