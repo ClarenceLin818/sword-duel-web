@@ -56,4 +56,4 @@ test('shotgun: the reticle knows whether a shot would hit, whichever way the pla
 test('shotgun: the cone is a third as wide as it first was, and in God mode it is always ready', () => {
   assert.ok(Math.abs(N.arc*180/Math.PI*2-56/3)<1e-9); const fires=(god, n=300) => { const g=range([]); g.opts.god=god; run(g,n,i => go(0,{ map:i%6<3?1:0 })); return kinds(g,'blast').length; };
   assert.equal(fires(false),1); const n=fires(true); assert.ok(n>=12&&n<=20,`${n} shots in 5 s`);
-  const g=range([[SERG,0,3]]); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.opts.god=true; assert.ok(g.covers(0)); assert.equal(g.loads(g.p),0); g.opts.god=false; assert.ok(g.loads(g.p)>8); });
+  const g=range([[SERG,0,3]]); g.p.ready=g.s.now+9; assert.ok(!g.covers(0)); g.opts.god=true; assert.ok(g.covers(0)); assert.equal(g.loads(g.p,'gun'),0); g.opts.god=false; assert.ok(g.loads(g.p,'gun')>8); });

@@ -1,6 +1,7 @@
 // The fight screen and the menu. Layout, wording and rules follow the game's menu design; the title and invite pages are new.
 import { ARMS, WEAPON_IDS, RULES, THROW, roundNumber } from './sim.js';
-import { ARENAS, WEAPONS } from './catalog.js';
+import { ARENAS, WEAPONS, TOOLS } from './catalog.js';
+import { TOOL } from './tools.js';
 import { GIFT, nearGift } from './gift.js';
 import { BOSSES } from './bosses.js';
 import { gauge } from './effects.js';
@@ -74,7 +75,7 @@ export class UI {
     const bars='<div class="hp"><div class="late"></div><div class="now"></div><u></u></div><div class="po"><i></i><i></i><u></u></div>';
     $('#foe').innerHTML='<b></b>'+bars; $('#boss').innerHTML=`<div class="life"><b></b><output></output>${bars}</div>`; $('#boss').append($('#boss .po'));
     for (const e of document.querySelectorAll('.pal')) e.insertAdjacentHTML('beforeend',bars);
-    $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><span class="ven" hidden><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C13 7 17.5 11 17.5 15.5a7.5 7.5 0 0 1-15 0C2.500 11 7 7 10 1.500Z"/></svg><i><u></u></i><em>Poisoned</em></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div><div class="gun spin" hidden>${SPIN_ICON}<u></u><b></b><kbd></kbd></div>`;
+    $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><span class="ven" hidden><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C13 7 17.5 11 17.5 15.5a7.5 7.5 0 0 1-15 0C2.500 11 7 7 10 1.500Z"/></svg><i><u></u></i><em>Poisoned</em></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" data-tool="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div><div class="gun spin" data-tool="spin" hidden>${SPIN_ICON}<u></u><b></b><kbd></kbd></div>`;
     this.insp=new Inspector(this); this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
   }
   get S() { return this.G.S; }
@@ -510,11 +511,10 @@ export class UI {
     const now=performance.now(); if (foe.health<this.was) { this.dealt=(now-this.struck<1500?this.dealt:0)+this.was-foe.health; this.struck=now; } else if (foe.health>this.was) this.dealt=0; this.was=foe.health;
     this.put('dealt',now-this.struck<1500?Math.round(this.dealt):0,n => { $('#boss output').textContent=n||''; });
   }
-  // The spin attack and the shotgun beside your bars. The dark part goes round until it is ready again.
+  // The spin attack and the shotgun beside your bars, or whatever else is in TOOLS. The dark part goes round until it is ready again.
   // sim: whose rules it follows, or null where there is none.
   weapon2(sim) {
-    const p=sim?.p||{}; this.tool('spin','Spin','Spin attack',p.spin,p.spin?sim.spinLoads(p):0,ISLAND.spin.load,'#you .gun.spin','armed3');
-    this.tool('gun','Shotgun','Shotgun',p.gun,p.gun?sim.loads(p):0,ISLAND.gun.load,'#you .gun:not(.spin)','armed2'); }
+    const p=sim?.p||{}; for (const { id, key, name, mark } of TOOLS) { const has=p[TOOL[id].has]; this.tool(id,key,name,has,has?sim.loads(p,id):0,TOOL[id].load,`#you [data-tool=${id}]`,mark); } }
   tool(id, key, name, has, wait, all, where, mark) {
     const box=$(where), pad=$(`#pads [data-a=${key}]`); this.put(id,!!has,v => { box.hidden=!v; $('#ui').classList.toggle(mark,v); }); if (!has) return;
     this.put(id+'key',this.key(key),t => { const k=box.querySelector('kbd'); k.textContent=t; k.hidden=!t; });
@@ -532,7 +532,7 @@ export class UI {
     if (G.offer&&isle&&!this.open&&!G.god&&!isle.asked&&sim.s.phase==='fight'&&you.state==='free') this.root('offer'); if (!G.offer) this.asking=''; }
   grew(id) { this.fresh={ id, till:performance.now()+400 }; if (this.open) this.draw(); } // a point was bought
   dip(on) { $('#dip').classList.toggle('on',on); } // the screen goes pale for a moment while the player is put back where they jumped
-  empty(what) { const e=$(what==='spin'?'#you .gun.spin':'#you .gun:not(.spin)'); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }
+  empty(what) { const e=$(`#you [data-tool=${what||'gun'}]`); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }
   // The button for something as the player knows it, or '' on a touch screen, which has buttons of its own.
   key(a) { return this.dev==='touch'||touchy()&&this.dev!=='pad'?'':this.S.keys[a][this.dev==='pad'?1:0]; }
   // The healing pots beside the player's name: p has p.pots full ones out of most.

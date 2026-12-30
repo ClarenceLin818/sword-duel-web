@@ -1,6 +1,7 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { heard } from './effects.js';
+import { TOOL } from './tools.js';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
@@ -457,7 +458,7 @@ async function start() {
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
     const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0;
       return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(),
-        map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?1:i.spin&&G.island&&!G.sim.asked?ISLAND.spin.button:0):G.me===0?S.map:0,
+        map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?TOOL.gun.button:i.spin&&G.island&&!G.sim.asked?TOOL.spin.button:0):G.me===0?S.map:0,
         rematch:G.again||!!((G.island||G.boss)&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; if (G.island) G.sim.tick([read()]); else G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));

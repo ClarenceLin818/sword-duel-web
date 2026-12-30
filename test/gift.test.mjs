@@ -19,7 +19,7 @@ test('the fifth death to the same boss asks, and each boss has a count of his ow
 for (const B of BOSSES) for (const players of [1,2]) test(`${B.name}, ${players} playing: Yes lays the shotgun there, one press picks it up, and it fires, hits him and loads again`, () => {
   const sim=fight(B,players), p=sim.s.f[0], m=sim.s.f[1]; all(sim,YES); assert.ok(p.boon&&!p.gun); const d=Math.hypot(p.boonX-p.x,p.boonZ-p.z); assert.ok(d>1&&d<GIFT.near);
   go(sim,E,3); assert.ok(!p.gun,'not before the fight begins'); go(sim,NEUTRAL,400,() => sim.s.phase==='fight'); p.x=p.boonX; p.z=p.boonZ; assert.ok(nearGift(p)); go(sim,E,2); assert.ok(p.gun&&!p.boon); go(sim,NEUTRAL,1);
-  m.x=p.x+4; m.z=p.z; m.wait=9; const before=m.health; sim.events.length=0; go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(sim.events.find(e => e.kind==='blast')?.hits,1); assert.equal(before-m.health,ISLAND.gun.damage); assert.ok(sim.loads(p)>9);
+  m.x=p.x+4; m.z=p.z; m.wait=9; const before=m.health; sim.events.length=0; go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(sim.events.find(e => e.kind==='blast')?.hits,1); assert.equal(before-m.health,ISLAND.gun.damage); assert.ok(sim.loads(p,'gun')>9);
   const left=m.health; go(sim,NEUTRAL,1); go(sim,FIRE,1); go(sim,NEUTRAL,20); assert.equal(m.health,left,'still loading'); if (players>1) assert.equal(sim.s.f[2].gun,false); });
 
 test('without the gift nothing changes in a boss fight, whatever number comes for the map', () => {

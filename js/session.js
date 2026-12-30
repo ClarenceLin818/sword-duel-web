@@ -3,6 +3,7 @@
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // Player 0 is the host. He has a line to everyone and passes the buttons on; the others only have a line to him.
 // No network code here: send(message, player) goes out, receive(message, player) comes in.
+import { TOOL, TOOL_NUMBERS, TOOL_FLAGS } from './tools.js';
 import { whole } from './effects.js'; // status effects
 import { ARMS, TICK, NEUTRAL, unknown, tidied, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, SPIN, FLOORS, STRUCK, copyState } from './sim.js';
 import { NUMBERS } from './levels.js';
@@ -108,7 +109,7 @@ function validBrawl(s, sim) {
 // The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with his own states, moves and numbers.
 function validBoss(s, sim) {
   try { const b=s.f[1], K=sim.kit, num=(f,keys) => keys.every(k => Number.isFinite(f[k])), team=s.f.filter((_,i) => i!==1), n=sim.s.again.length;
-    return s.f.length===n+1 && validDuel({ ...s, f:team },n,2,[...(K.states||[]),...(K.holds||K.grabs?['held']:[])]) && team.every(p => num(p,['pause','took','dealt','trig','itch','ready','turned','point','boonX','boonZ']) && ['gun','boon','used'].every(k => typeof p[k]==='boolean') && p.took<32 && typeof p.gone==='boolean') &&
+    return s.f.length===n+1 && validDuel({ ...s, f:team },n,2,[...(K.states||[]),...(K.holds||K.grabs?['held']:[])]) && team.every(p => !!TOOL[p.using] && num(p,['pause','took','dealt','trig','itch','ready','turned','point','boonX','boonZ']) && ['gun','boon','used'].every(k => typeof p[k]==='boolean') && p.took<32 && typeof p.gone==='boolean') &&
       b.giant===true && b.w===K.arms && whole(b) && Object.values(b).every(v => typeof v!=='number'||Number.isFinite(v)) && num(b,['x','z','vx','vz','face','health','posture','most','brim','t','clipT','flash','begun','slide','lockUntil','guardLock','lockFor','calmAt','run','seed','hitN','wait','goWas','far','spinAt','leapAt',...(K.numbers||[])]) && b.most>0 && b.brim>0 && b.target!==1 && !!s.f[b.target] &&
       ['free','attack','hit','recoil','stagger','dead','ignite'].includes(b.state) && (b.state==='attack'?!!K.M[b.move]:b.move==='') && typeof b.hot==='boolean' && typeof b.last==='string' && typeof b.moves==='string' && b.moves.split(',').every(k => !k||!!K.M[k]) && (!K.check||K.check(b)); // check: whatever else a kit keeps in his state
   } catch { return false; }
@@ -117,7 +118,7 @@ function validBoss(s, sim) {
 function validIsland(s, sim) {
   try { const num=(f,keys) => keys.every(k => Number.isFinite(f[k])), n=sim.seats.length, us=sim.seats.map(i => s.f[i]), who=i => Number.isInteger(i)&&i>=-1&&i<s.f.length;
     return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && Number.isFinite(s.chest) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise','push','crown','reign','kneel','cast']) &&
-      us.every(p => num(p,['pause','struck','dealt','shot','bx','bz','pots','sip','thirst','trig','itch','ready','spinItch','spinReady','turned','point','take','falls','duck','leap','base','sink','due','skid','sunk','sx','sz','boonX','boonZ',...NUMBERS])&&p.most>0&&p.brim>0 && ['gone','top','fresh','aloft','off','onward','hard','gun','boon','spin','spins','spun','low','stoops','darts','used'].every(k => typeof p[k]==='boolean') && [p.foe,p.mark].every(i => who(i)&&(s.act===2?i>=0:i>0&&sim.playerAt(i)<0)) && who(p.prey) && who(p.hitBy)) &&
+      us.every(p => !!TOOL[p.using] && num(p,['pause','struck','dealt','shot','bx','bz','pots','sip','thirst',...TOOL_NUMBERS,'take','falls','duck','leap','base','sink','due','skid','sunk','sx','sz','boonX','boonZ',...NUMBERS])&&p.most>0&&p.brim>0 && ['gone','top','fresh','aloft','off','onward','hard','boon',...TOOL_FLAGS,'low','stoops','darts','used'].every(k => typeof p[k]==='boolean') && [p.foe,p.mark].every(i => who(i)&&(s.act===2?i>=0:i>0&&sim.playerAt(i)<0)) && who(p.prey) && who(p.hitBy)) &&
       sim.mobs.every(i => { const m=s.f[i], own=sim.s.f[i]; return m.w===own.w && !!m.giant===!!own.giant && m.mob===own.mob && whole(m) && Object.values(m).every(v => typeof v!=='number'||Number.isFinite(v)) && num(m,Object.keys(own).filter(k => typeof own[k]==='number')) && ['after','alert','back','home'].includes(m.mood) && sim.seats.includes(m.hunts) &&
         ['free','attack','hit','recoil','stagger','dead','ignite','dash','roll','jump'].includes(m.state) && (m.state==='attack'?!!ARMS[m.w].M[m.move]:m.move==='') && (m.moves??'').split(',').every(k => !k||!!ARMS[m.w].M[k]) && Array.isArray(m.home) && m.home.length===2 && m.home.every(Number.isFinite); });
   } catch { return false; }

@@ -5,6 +5,7 @@
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
 import { mark } from './attack-types.js';
+import { TOOL, toolkit, given, busy, using } from './tools.js';
 import { cure, touched } from './effects.js';
 import { Sim, typeOf, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
@@ -61,13 +62,7 @@ export const ISLAND={
   step:1.7,                   // a blow doesn't reach someone who stands this much higher or lower
   // Healing pots, asked for by Clarence: three of them, each for half the player's health. at and total: when it works and when it is empty, in seconds. pace: how fast the player walks meanwhile. wait: how long a press is remembered.
   pot:{ count:3, heals:.5, at:.8, total:1.1, pace:.45, wait:.3 },
-  // The shotgun, asked for by Clarence, after the prosthetic tools in Sekiro: it goes off from the left hand, also in the middle of a combo, and never runs out, but takes load seconds to be ready again. In God mode it is always ready.
-  // It hits everyone in a cone in front of the player, far metres long and arc to each side, whether they block or not. damage is enough for the Scout Sergeant in one shot.
-  // at: seconds from the button to the shot. free: when the player can do something else. total: when the arm is down again. pace: how fast the player walks until free. wait: how long a press is remembered. kick: metres a second backwards. throws: how far a mob is thrown.
-  gun:{ damage:50, posture:40, far:7, arc:28/3*Math.PI/180, load:10, at:.16, free:.42, total:.70, pace:.35, wait:.3, turn:24, kick:2.6, throws:.8 },
-  // The spin attack, asked for by Clarence in place of the shotgun in the chests: whoever has it can spin round three times with their weapon, see SPIN in sim.js. load: seconds until it is ready again, counted from the first time round. In God mode it is always ready.
-  // wait: how long a press is remembered. button: the number for the map that means it.
-  spin:{ load:10, wait:.3, button:9 },
+  gun:TOOL.gun, spin:TOOL.spin, // the shotgun and the spin attack, see tools.js
   // The lever of a shortcut: how close the player has to stand to pull it, and how many seconds later one can go through the gates.
   lever:{ near:2.2, opens:.8 },
   throws:1.1,      // a thrower whom nobody can reach, because he stands higher or lower, throws again after this many seconds at the latest, see bind
@@ -192,15 +187,14 @@ class Trail extends Sim {
   // Player i on the beach, with all the pots full.
   // top: on Big Toast's island. shot: seconds since climbing into the cannon, or -1, and bx, bz: from where. pots: how many are full. sip: seconds since one was put to the mouth, or -1.
   // fresh: they have landed from the cannon and not done anything since. Until then the boss leaves them alone.
-  // gun: the shotgun is theirs. take: seconds since they picked it up, or -1. trig: seconds since the trigger was pulled, or -1. ready: when it is loaded again. falls: how often this player fell. dealt: damage to Big Toast since he last chose whom to go for.
-  // spin: the spin attack is theirs. spins: its button is down. spinItch: when it was pressed. spinReady: when it is ready again. spun: this one has been round far enough to count.
+  // gun, spin: the shotgun and the spin attack are theirs; what else they remember of their tools is in tools.js. take: seconds since they picked it up, or -1. falls: how often this player fell. dealt: damage to Big Toast since he last chose whom to go for.
   // used: the button for chests is down and has already done something, so it has to be let go first.
   // low: they crouch. stoops, darts: the buttons for crouching and sprinting are down. duck: how long a press to crouch is still remembered.
   arrive(i, w) {
     const s=this.s, k=playerAt(i), old=s.f[i]?.souls===undefined?this.brings(k):s.f[i], [x,z]=at(...SPAWN.at), p=fighter(0,WEAPON_IDS[w%WEAPON_IDS.length],s.map), kept={ ...FIRST };
     for (const n in FIRST) if (old[n]!==undefined) kept[n]=old[n];
     Object.assign(p,{ x, z:z+ISLAND.rows[k], face:Math.PI/2, pause:0, foe:old.foe||1, mark:old.mark||1, prey:-1, hitBy:-1, struck:0, gone:false, dealt:0, top:false, fresh:false, shot:-1, bx:0, bz:0,
-      pots:this.fills(kept), sip:-1, thirst:-9, asks:false, healed:false, trig:-1, itch:-9, pulls:false, fired:false, ready:s.now, spinItch:-9, spins:false, spun:true, spinReady:s.now, turned:0, point:0, low:false, stoops:false, darts:false, used:false, duck:0, ...kept });
+      pots:this.fills(kept), sip:-1, thirst:-9, asks:false, healed:false, ...toolkit(s.now), low:false, stoops:false, darts:false, used:false, duck:0, ...kept });
       outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
   // What player k has when the map begins.
   brings(k) { const q=this.opts.packs?.[k]; return q?{ ...q, had:BOXES.reduce((a,b) => q[b.has]?a|1<<b.n:a,0) }:{}; }
@@ -596,7 +590,7 @@ class Trail extends Sim {
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (this.rides(p)) return this.carried(); const idle=over||p.state==='dead'; let i=input[k];
-      if (!idle) { this.gift(i); this.shop(i); this.reach(i); i=this.trigger(this.drink(this.stoop(i))); this.spin(i); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
+      if (!idle) { this.gift(i); this.shop(i); this.reach(i); i=this.wields(this.drink(this.stoop(i))); } if (!i.loose&&!this.targets().length) i={ ...i, loose:true, straight:true, yaw:p.face }; own[k]=i;
       this.judge(p.mark).buttons(p,i,idle); this.choose(i); this.rise(input[k]);
       if (!p.held_) { this.bound=-1; const m=s.f[p.mark]; this.minds(p); p.onward=!idle&&!!(i.forward||i.side); this.judge(p.mark).advance(p,m,i,idle); } });
     for (const k of this.close) { this.be(this.whom(k)); this.mob(k,over); }
@@ -609,7 +603,7 @@ class Trail extends Sim {
       for (const k of this.close) { const J=this.J[k], m=s.f[k+1]; if (m.state==='dead') continue; if (J.lands(p)) due.push([k,0,p.move,this.me]); if (J.lands(m)) due.push([k,1,J.deals(m),this.me]); } });
     for (const [k,by,move,i] of due) { this.be(i); if ((by?this.p:s.f[k+1]).state!=='dead') this.J[k].resolve(by,move); }
     each(p => { if (!this.rides(p)) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
-    each((p,k) => { if (this.rides(p)) return; this.shotgun(own[k]); if (!this.bonks()) this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
+    each((p,k) => { if (this.rides(p)) return; this.fires(own[k]); if (!this.bonks()) this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
     each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&this.returns&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); });
     if (s.chest>=0&&s.chest<9) s.chest+=STEP; if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
   carried() { this.shoot(); } // one step of whoever is carried, see rides
@@ -722,46 +716,17 @@ class Trail extends Sim {
   points(i) {
     const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; if (!i.loose) return can?this.toward(p,foe):p.face;
     const to=this.judge(p.foe).heads(p,foe,i); return can&&this.aims(p,foe,to)?this.toward(p,foe):to; }
-  // Can the trigger be pulled now? Like a tool in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
+  // Can a tool be used now? Like one in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
   handy() {
     const p=this.p, J=this.judge(p.mark), m=p.state==='attack'&&J.move(p); if (p.air>=0||J.locked(p)||p.state==='pickup'||J.executes(p)) return false;
     return m&&m.next&&p.t>=m.chain||J.free(p)&&!(MOBILE[p.state]&&p.t<MOBILE[p.state].act); }
-  // Seconds until the shotgun is ready again.
-  loads(p) { return this.god?0:Math.max(0,p.ready-this.s.now); }
-  // The button, and what the player can do meanwhile. In God mode the next shot can follow while the arm is still up. Whatever stops the player before the shot leaves it loaded. On the island the number for the map is the shotgun's button, because the map never changes there. It is pressed while that number is 1.
-  trigger(i) {
-    const s=this.s, p=this.p, N=ISLAND.gun, press=i.map===1, left=this.loads(p); if (press&&!p.pulls&&p.gun) { p.itch=s.now; if (left>N.wait) { p.itch=-9; this.say('click'); } } p.pulls=press;
-    if (p.trig<0||this.god&&p.trig>=N.free&&s.now-p.itch<=N.wait&&p.state==='free') {
-      if (s.now-p.itch>N.wait||left>1e-6||p.sip>=0||!this.handy()) return i;
-      const up=p.trig>=0; p.itch=-9; p.trig=up?N.at*.85:0; p.fired=false; p.turned=p.face;
-      this.set(p,'free',{ queued:-9, want:'', clip:'', sprint:false, block:false, guardUntil:-9 }); if (!up) this.say('raise'); }
-    if (p.state!=='free') { p.trig=-1; return i; }
-    if (!p.held_) p.trig+=STEP;
-    if (p.trig<N.free-1e-6) return { ...i, attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:i.forward*N.pace, side:i.side*N.pace };
-    if (p.trig>=N.total||i.block||i.sprint||i.attack) p.trig=-1; return i; }
-  // Turns the player to where it points and lets it off. After everyone has moved, like the blades.
-  shotgun(i) {
-    const s=this.s, p=this.p, N=ISLAND.gun; if (p.trig<0||p.state!=='free') return;
-    if (p.trig<N.free) {
-      if (!p.fired) p.point=this.points(i);
-      const most=N.turn*STEP; p.turned+=Math.max(-most,Math.min(most,wrap(p.point-p.turned))); p.face=p.turned; } // point: where it points. turned: how far the player has come round to that
-    if (p.fired||p.trig<N.at-1e-6) return; p.face=p.turned=p.point; p.fired=true; p.ready=s.now+N.load; p.vx-=Math.sin(p.face)*N.kick; p.vz-=Math.cos(p.face)*N.kick;
-    const all=this.coned(); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) this.pellets(k); } finally { this.blasting=false; } }
+  // What the shotgun does. The buttons and the arm: tools.js.
+  blast() { const all=this.coned(); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) this.pellets(k); } finally { this.blasting=false; } }
   // ---------- the spin attack ----------
-  // It has its own button, like the shotgun, and also comes in the middle of a combo or out of a block, but not in the air and not without a weapon in the hand. Whatever stops the player before the first time round leaves it ready.
-  spinLoads(p) { return this.god?0:Math.max(0,p.spinReady-this.s.now); }
-  spin(i) {
-    const s=this.s, p=this.p, N=ISLAND.spin, press=i.map===N.button, left=this.spinLoads(p), m=p.state==='attack'&&p.move===SPIN.move&&ARMS[p.w].M[p.move];
-    if (press&&!p.spins&&p.spin) { p.spinItch=s.now; if (left>N.wait||!p.armed) { p.spinItch=-9; this.say('click',{ what:'spin' }); } } p.spins=press;
-    if (m&&!p.spun&&p.t>=m.hit) { p.spun=true; p.spinReady=s.now+N.load; }
-    if (p.held_||s.now-p.spinItch>N.wait||left>1e-6||!p.armed||p.sip>=0||p.trig>=0||m&&p.t<m.guard||!this.handy()) return;
-    this.bound=-1; const J=this.judge(p.mark); J.start(p,SPIN.move); Object.assign(p,{ struck:0, spinItch:-9, spun:false, low:false, sprint:false });
-    if (this.rival(p.mark)) this.say('swing',{ move:SPIN.move, since:0 }); }
-  rival(i) { return false; } // is fighter i a friend one is fighting against, see kingdom.js
   // Would it hit anyone now?
   spinCovers() {
     const p=this.p;
-    return p.spin&&p.armed&&this.spinLoads(p)<=1e-6&&p.state!=='dead'&&p.shot<0&&this.s.phase==='fight'&&this.targets().some(i => this.dist(i)<=ARMS[p.w].M[SPIN.move].reach&&this.level(p,this.s.f[i])); }
+    return p.spin&&p.armed&&this.loads(p,'spin')<=1e-6&&p.state!=='dead'&&p.shot<0&&this.s.phase==='fight'&&this.targets().some(i => this.dist(i)<=ARMS[p.w].M[SPIN.move].reach&&this.level(p,this.s.f[i])); }
   // Whom a shot in this direction hits, and what it does to them.
   coned(face) { return MOBS.map((_,k) => k).filter(k => this.inCone(k,face)); }
   pellets(k) { const m=this.s.f[k+1]; this.J[k].resolve(0,'shotgun'); if (!m.giant) m.slide=ISLAND.gun.throws; }
@@ -771,16 +736,16 @@ class Trail extends Sim {
     return Math.abs(wrap(this.toward(p,m)-face))<=N.arc+Math.asin(Math.min(1,w/Math.max(d,.01)))&&Math.abs(stand(m)-stand(p))<=1+.5*d&&reaches(p,1.2,m,this.shut); }
   // Is the shotgun ready, and would a shot hit anyone now, with the camera looking this way, or locked on? Then the reticle's dot is red, asked for by Clarence.
   covers(yaw, locked) {
-    const p=this.p; if (this.spinCovers()) return true; if (!p.gun||this.loads(p)>1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false;
+    const p=this.p; if (this.spinCovers()) return true; if (!p.gun||this.loads(p,'gun')>1e-6||p.state==='dead'||p.shot>=0||this.s.phase!=='fight') return false;
     const face=this.points({ loose:!locked, yaw }); return this.coned(face).length>0; }
-  poised(f) { return !(f.trig>=0&&f.trig<ISLAND.gun.free-1e-6)&&super.poised(f); } // no attack comes out before the arm is free again
+  poised(f) { return !busy(f)&&super.poised(f); } // no attack comes out before the arm is free again
   // The chest opens at the press of a button, and a second press picks up what is in it, both asked for by Clarence. Then it is theirs for good. There is one in it for everybody.
   get prize() { return BOXES[0].holds; } // what is in the large chest
   // It has reached the player.
   gains(b) {
     const { holds, has, box }=b, p=this.p;
     if (twice(p,b)) { p.paid|=1<<b.n; p.souls+=PURSE; this.say('found',{ what:'souls' }); return this.say('souls',{ amount:PURSE }); } p[has]=true;
-    if (holds==='gun') p.ready=this.s.now; if (holds==='spin') p.spinReady=this.s.now; if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=box.purse;
+    if (TOOL[holds]) given(p,holds,this.s.now); if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=box.purse;
     this.say('found',{ what:holds }); if (holds==='souls') this.say('souls',{ amount:box.purse }); }
   // Can the player use anything at all now?
   get usable() { const p=this.p; return p.state!=='dead'&&!this.rides(p)&&this.s.phase==='fight'; }
@@ -895,7 +860,7 @@ class Trail extends Sim {
     const p=this.p; if (p.state==='rise') { p.vx=p.vz=0; p.x+=slid(p.t+STEP)-slid(p.t); if (p.t>=LANDING.total-1e-6) this.set(p,'free'); return; }
     if (p.fresh&&(i.forward||i.side||i.attack||i.dash||i.roll||i.jump||p.trig>=0||p.state!=='free')) p.fresh=false; }
 }
-return { Sim:Trail, seat, playerAt, clear }; };
+Object.assign(Trail.prototype,using); return { Sim:Trail, seat, playerAt, clear }; };
 
 // ---------- Scout Island itself ----------
 const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:arenaNo('emberisle'), tier:0, far:205, boss:BOSS });

@@ -25,8 +25,8 @@ export const WEAPONS=[
   { id:'quillblade', line:'Fast and even. The best one to start with.' },
   { id:'broadwing', line:'Great axe. Slow, and crushes a block.' },
   { id:'longbill', line:'Long spear. Strikes from furthest away.' } ];
-// What a player can learn or carry besides the weapon. key: its button in input.js. field: the player's field for having it. The rules are in island.js (ISLAND) and shotgun.js.
-export const TOOLS=[{ id:'spin', name:'Spin attack', key:'Spin', field:'spin' },{ id:'gun', name:'Shotgun', key:'Shotgun', field:'gun' }];
+// What a player can learn or carry besides the weapon. key: its button in input.js. mark: the class on the page while they have it. Their numbers and rules: tools.js.
+export const TOOLS=[{ id:'spin', name:'Spin attack', key:'Spin', mark:'armed3' },{ id:'gun', name:'Shotgun', key:'Shotgun', mark:'armed2' }];
 export const ITEMS=[{ id:'pot', name:'Healing pot', key:'Heal', field:'pots' }];
 
 // ---------- what a Run draws its maps from ----------
