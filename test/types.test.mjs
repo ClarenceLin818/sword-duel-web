@@ -1,6 +1,6 @@
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, gleam, tempo, RULES, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
 import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
@@ -16,6 +16,13 @@ test('types: what always hurts takes health, what never does takes none, and the
 test('types: a block stops what doesn’t flash, and nothing that does', () => { let red=0, plain=0; for (const w of WHO) for (const [k,m] of moves(w)) {
   if (!ATTACK_TYPES[m.kind].hurts||m.kind==='hold') continue; const g=begins(w,k,1.2,{ endless:true }), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; const how=g.resolve(1,k); assert.equal(how==='burn'?'hit':how,m.red||m.yellow?'hit':'block',`${w.name}: ${k}`); m.red?red++:plain++; } assert.ok(red>15&&plain>50,`${red} ${plain}`); });
 test('types: a red or yellow attack shows it before it can hit, and nothing else does', () => { for (const w of WHO) for (const [k,m] of moves(w)) { const f={ state:'attack', w:w.arms.id, move:k, begun:m.hit }; const flashes=m.red||m.yellow; assert.equal(warns(f),flashes); assert.equal(yellows(f),m.yellow); const most=Math.max(...Array.from({ length:40 },(_,i) => warning(f,(m.alarm??m.hit)-i*.01))); if (flashes&&m.kind!=='hold'&&m.kind!=='jump') assert.ok(most>.9,`${w.name}: ${k} ${most}`); if (!flashes) assert.equal(most,0,`${w.name}: ${k}`); } });
+
+test('types: every yellow attack of everybody flashes at least twice before the blow, however fast it runs, and glows from the first flash until it lands', () => {
+  const all=Object.entries(ARMS).flatMap(([w,a]) => Object.entries(a.M).filter(([,m]) => m.yellow).map(([k,m]) => ({ w, k, m, big:!!KITS[w] }))); assert.ok(all.length>=12); assert.ok(all.some(a => a.big)&&all.some(a => !a.big));
+  for (const { w, k, m, big } of all) for (const fast of [1,1.25,1.5]) { const what=`${w} ${k} x${fast}`, at=m.alarm??m.hit, f={ state:'attack', w, move:k, begun:0, fast:big?1:fast }, quick=big?fast:1, speed=big?1:tempo(f), lit=[]; let flashes=0, was=0, first=0;
+    for (let left=2;left>=0;left-=1/240) { const t=at-left*speed, now=warning(f,t,quick), glow=gleam(f,t,quick); if (now>.95&&was<=.95) flashes++; was=now; if (now>0) first||=left; if (first&&left<first-.05&&left>.01) lit.push(glow); }
+    assert.ok(flashes>=2,`${what}: ${flashes} flashes`); assert.ok(Math.min(...lit)>=.4,`${what}: goes dark`); assert.ok(at/speed/quick-first>=RULES.tapHold-.01,`${what}: before anybody can know it`); if (at/speed/quick>=.9) assert.ok(first>.6,`${what}: ${first} s before the blow`);
+    assert.equal(warning({ ...f, landed:true },at-.2*speed,quick),0); assert.equal(gleam({ ...f, stopped:true },at-.2*speed,quick),0); } });
 
 // A parry just before the blow, by the rules alone: what it does to this attack.
 const parries=(g, k) => { const [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:g.s.now, window:1 }); f.hitN=0; return g.resolve(1,k); };

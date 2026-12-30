@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, lead, LOFT, loft } from '../js/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/moves.js';
 import { Session } from '../js/session.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
@@ -238,7 +238,7 @@ test('neither a held block nor a press in time for a parry helps against a jump 
   const s=timely('slash1','quillblade',1.9); assert.ok(find(s,'parry',1)); });
 test('the flash of the weapon comes before the blow, and only from attacks that cannot be blocked', () => {
   for (const w of WEAPON_IDS) for (const mv of ['slash1','slash2','slash3','thrust','charge2','charge3','sprintAttack','jumpAttack']) { const d=winding(mv,w,6), f=d.s.f[0], m=ARMS[w].M[mv]; let on=null, off=null, top=0; for (let i=0;i<120&&f.state==='attack';i++) { const k=warning(f,f.t); top=Math.max(top,k); if (k>0) { on??=f.t; off=f.t; } d.tick(NEUTRAL,NEUTRAL); }
-    if (!['thrust','charge2','charge3','jumpAttack'].includes(mv)) { assert.equal(top,0,mv); continue; } assert.ok(top>.95); const from=mv==='jumpAttack'?f.begun:m.hit-.4; near(on,from,.03,w+mv); near(off,from+.32,.03,w+mv); assert.equal(m.yellow,mv!=='jumpAttack'); assert.equal(m.red,mv==='jumpAttack'); assert.ok(off<m.hit+.15); }
+    if (!['thrust','charge2','charge3','jumpAttack'].includes(mv)) { assert.equal(top,0,mv); continue; } assert.ok(top>.95); const jump=mv==='jumpAttack', from=jump?f.begun:m.hit-lead(m).begins; near(on,from,.03,w+mv); near(off,jump?from+.32:m.hit-.08*lead(m).k,.03,w+mv); assert.equal(m.yellow,mv!=='jumpAttack'); assert.equal(m.red,mv==='jumpAttack'); assert.ok(off<m.hit+.15); }
   assert.equal(warning({ state:'attack', move:'thrust', w:'quillblade', t:.5, landed:false, stopped:true },.5),0); });
 
 // ---------- posture from hits ----------

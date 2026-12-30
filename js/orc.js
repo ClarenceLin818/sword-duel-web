@@ -2,7 +2,7 @@
 // it hurts everyone near him who stands on it, so it can be jumped.
 import { STEP, height } from './sim.js';
 import { BossSim, BOSS, built, enlist, pace } from './boss.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, STRIDE, HURL, RAMS, SCALE, bossPose, bossBones, bossAxe, bossSticks } from './orc-moves.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, BLOWS, STRIDE, HURL, RAMS, SCALE, bossPose, bossBones, bossAxe, bossSticks } from './orc-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -10,6 +10,7 @@ export const ORC={ ...built('chop'), name:'Big Chop', map:arenaNo('orcpit'),
   struck:BOSS_CLIPS.struck.total, ignite:BOSS_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#d9803a' },
   nag:.15,
+  backs:2.9, stretch:.8, // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the edge of his axe meets them
   shaft:.12, blade:.22 }; // how close to a player the haft and the edge of the axe have to come, besides the player's own radius
 
 // What he can do. See STRINGS in boss.js.
@@ -17,7 +18,7 @@ const STRINGS=[
   { id:'chops', moves:['chop','chop2'], near:0, far:5.6, w:3, hot:1.5 }, { id:'combo', moves:['chop','chop2','cleave'], near:0, far:5.4, w:3, hot:3 }, { id:'sweep', moves:['chop','chop2','hook'], near:0, far:5.4, w:2, hot:3 },
   { id:'flurry', moves:['short','chop','chop2','cleave'], near:0, far:3.8, w:1.5, hot:4 }, { id:'storm', moves:['chop','chop2','whirl'], near:0, far:5.2, w:0, hot:3, wait:'spinAt' },
   { id:'cleave', moves:['cleave'], near:0, far:5.4, w:1, hot:.5 }, { id:'hook', moves:['hook'], near:0, far:5.0, w:1.5, hot:1 }, { id:'short', moves:['short','chop'], near:0, far:3.8, w:3, hot:2 },
-  { id:'charge', moves:['charge'], near:3.0, far:7.0, w:3, hot:3 }, { id:'rush', moves:['rush'], near:4.5, far:10, w:3, hot:4 },
+  { id:'charge', moves:['charge'], near:5.0, far:8.5, w:3, hot:3 }, { id:'rush', moves:['rush'], near:5.5, far:10, w:3, hot:4 },
   { id:'whirl', moves:['whirl'], near:0, far:6.0, w:1.5, hot:2.5, wait:'spinAt' }, { id:'stomp', moves:['stomp'], near:0, far:9, w:3, hot:4, wait:'leapAt' },
   { id:'ram', moves:['shoulder'], near:0, far:24, w:9, hot:13, wait:'ramAt' } ];
 
@@ -47,7 +48,7 @@ const TRAILS=bossAxe(bossPose(M.shoulder,RAMS.run+RAMS.cycle)); // where the axe
 // Is he running, or still sliding so fast that it hurts?
 export const ramming=f => f.state==='attack'&&(f.move==='shoulder'&&f.t>=RAMS.run||f.move==='halt'&&f.t<=M.halt.hits[0].end);
 
-export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ hurl:15, skim:15, behind:4.4 }, skip:['halt'] }, thick:ORC.blade, arms:'greataxe', strings:STRINGS, spin:'whirl', music:'chop', attacks:{ combo:'chop chop2 hook short behind behindL', heavy:'cleave', charge:'charge rush shoulder', skid:'halt', jump:'stomp', whirl:'whirl', shot:'hurl skim' }, red:'whirl hurl skim', body:'stomp shoulder', patient:true,
+export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ hurl:15, skim:15, behind:4.4 }, skip:['halt'] }, thick:ORC.blade, arms:'greataxe', strings:STRINGS, spin:'whirl', music:'chop', attacks:{ combo:'chop chop2 hook short behind behindL', heavy:'cleave', charge:'charge rush shoulder', skid:'halt', jump:'stomp', whirl:'whirl', shot:'hurl skim' }, red:'whirl hurl skim', body:'stomp shoulder', blows:BLOWS, patient:true,
   own:{ axeT:-1, axeX:0, axeZ:0, axeA:0, axeOut:0, axeRate:1, axeFlat:0, axeAt:THROWN.first, ramAt:RAM.first, gait:0 }, wakes:{ axeAt:THROWN.first, ramAt:RAM.first }, fresh:{ gait:0 }, check:b => [0,1].includes(b.axeFlat)&&(b.axeT===-1||b.axeT>=0&&b.axeT<9&&b.axeOut>0&&b.axeOut<40&&b.axeRate>0), sounds:{ stomp:[['roar',.80],['crack',M.stomp.hits[0].at]], shoulder:[['stomp',.62],['roar',RAMS.run-.15]], ignite:'roar' } });
 
 // f.ramAt: no shoulder charge sooner than this; gait: how fast he runs in it.

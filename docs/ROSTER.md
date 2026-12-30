@@ -73,5 +73,5 @@ What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block 
 | Big Toast | swat, swat2, drum, poke, behind, behindL | smash* | clap | flop! |  | spin! |  |  |  |  |  |  |  |  |
 | Sir Brightmane | swing, backswing, butt, behind, behindL |  | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  | shaftup, shaftheld |
 | Big Chop | chop, chop2, hook, short, behind, behindL |  | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |  |
-| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still*, iai1* | scissor |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  | bladeup, bladeheld, bladeturn, crossup, crossheld, crossturn |
+| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still*, iai1* | scissor |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  | bladeup, bladeheld, bladeturn |
 | Mountain Witch | cut, claw1, claw2 |  | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint | sleeveup, sleeveturn |

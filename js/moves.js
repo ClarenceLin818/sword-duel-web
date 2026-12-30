@@ -546,8 +546,10 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // flash: the attacker's whole weapon turns red as a warning, the body keeps its colour. On a charged attack it starts before seconds ahead of the hit, on a
   // jump attack with the attack itself. It is full after rise, starts to fade at hold and is gone at time, or when the blow lands.
   // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
-  // at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin attack. yellow: the colour of both flashes for a charged attack, which a parry stops, see attack-types.js.
-  unparryable:{ moves:['jumpAttack'], yellow:'#ffc800', flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
+  // at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin attack. 
+  // yellow: the same for a charged attack, which a parry stops, see attack-types.js. Clarence, 31 Dec 2026: at least two flashes, begun sooner, and a slight glow. from: how long before the hit each flash begins; the last one is over just when
+  // a parry is due. The weapon glows from the first flash until the blow lands, as strongly as glow in between. An attack too quick for all that shows the same in less time, never fewer flashes. Every yellow attack goes by this, whoever has it.
+  unparryable:{ moves:['jumpAttack'], yellow:{ color:'#ffc800', from:[.66,.32], rise:.05, hold:.12, time:.24, glow:.45 }, flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
     glint:{ color:'#ff1026', size:1.5, time:.20 } } };
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
 const IMPACT = {

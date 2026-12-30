@@ -59,6 +59,13 @@ export function retimed(m, moments) {
   const M=[[0,0],...moments], at=t => { for (let i=1;i<M.length;i++) if (t<=M[i][0]) { const [a,x]=M[i-1], [b,y]=M[i]; return +(x+(y-x)*(t-a)/(b-a)).toFixed(4); } return +(M.at(-1)[1]+t-M.at(-1)[0]).toFixed(4); };
   const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
   for (const k of ['total','aim','chain']) if (m[k]) o[k]=at(m[k]); for (const k of ['swing','tracks']) if (m[k]) o[k]=rows(m[k]); if (m.keys) o.keys=m.keys.map(k => ({ ...k, t:at(k.t) })); if (m.steps) o.steps=m.steps.map(([f,a,b,...z]) => [f,at(a),at(b),...z]); if (m.stops) o.stops=m.stops.map(at); return o; }
+// How far he has gone at time t of a move, in metres towards the player: along go, times far. backs: [from, to, metres] for a move that can also give way: with far below 0 he steps back in that time instead, which begins sooner, so that it takes him longer.
+export const goes=(m, t, far) => far<0&&m.backs?far*m.backs[2]*ease((t-m.backs[0])/(m.backs[1]-m.backs[0])):along(m.go,t)*far;
+// For every blow that swings the head of a weapon at someone: how far in front of him it is as it comes past, and by what share of go he has travelled then. head: where it is at time t of a move, [right, up, forward].
+// reach is where the middle of the player should be: he steps up, or back, until that is so.
+export const blowsOf=(moves, head) => Object.fromEntries(moves.map(([k,m]) => { const h=m.hits[0], back=Math.abs(m.turns)===180?-1:1; let best=null;
+  for (let t=h.at;t<=h.end;t+=1/120) { const p=head(m,t), off=Math.abs(p[0])+4*Math.max(0,p[1]-1.7)+(p[2]*back<0?9:0); if (!best||off<best.off-.02) best={ off, t, reach:Math.abs(p[2]) }; }
+  return [k,{ t:best.t, reach:best.reach, share:Math.max(along(m.go,best.t),.6*m.go.at(-1)[1])||1 }]; }));
 export const along=(go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
 // Between two poses, k from 0 to 1. of: a pose with the parts that count.
 export const mixed=(a, b, k, of=b) => { const o={}; for (const c in of) o[c]=Array.isArray(b[c])?b[c].map((v,j) => a[c][j]+(v-a[c][j])*k):a[c]+(b[c]-a[c])*k; return o; };

@@ -7,14 +7,14 @@ import { ARROWS } from './archer.js';
 import { HOW, pointAt } from './blocks.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, sub=(a,b) => a.map((v,i) => v-b[i]), unit=a => { const l=Math.hypot(...a)||1; return a.map(v => v/l); }, cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const COLOURS={ lacquer:'#33242B', cane:'#E8D3A0', wrap:'#C8352E', tip:'#E9B44C', shaft:'#D9B277', head:'#C9D4DC', feather:'#FFFDF6', feather2:'#C8352E' };
-const SIDES=6, DEEP=.16, STAY=7, KEEP=8, ADD=2; // STAY: seconds an arrow stands in the ground. KEEP: how many at once. ADD: three's AdditiveBlending
+const SIDES=6, DEEP=.16, STAY=7, KEEP=8; // STAY: seconds an arrow stands in the ground. KEEP: how many at once.
 
 // An arrow along y, its point at 0 and its end at minus BOW.arrow, big enough to be seen across an arena: [triangles, colours].
 const ARROW=(() => { const P=[], C=[], tri=(a,b,c,col) => { P.push(...a,...b,...c); C.push(new T.Color(COLOURS[col])); }, tube=(rows,col,n=5) => { for (let i=1;i<rows.length;i++) for (let k=0;k<n;k++) { const p=([y,r],q) => [Math.cos(q/n*2*Math.PI)*r,y,-Math.sin(q/n*2*Math.PI)*r], a=p(rows[i-1],k), b=p(rows[i-1],k+1), c=p(rows[i],k+1), d=p(rows[i],k); tri(a,b,c,col); tri(a,c,d,col); } };
   tube([[-BOW.arrow,.001],[-BOW.arrow,.013],[-.09,.013]],'shaft'); tube([[-.13,.018],[-.10,.018]],'wrap'); tube([[-.10,.012],[-.085,.030],[0,.001]],'head',4);
   for (let k=0;k<3;k++) { const a=k/3*2*Math.PI, at=(r,y,s) => [Math.cos(a)*r-Math.sin(a)*s,y,-Math.sin(a)*r-Math.cos(a)*s], L=BOW.arrow, o=.006, q=[[.010,-L+.04],[.050,-L+.01],[.050,-L+.15],[.010,-L+.21]], f=q.map(([r,y]) => at(r,y,o)), g=q.map(([r,y]) => at(r,y,-o)), col=k?'feather':'feather2'; for (const [i,j,m] of [[0,1,2],[0,2,3]]) { tri(f[i],f[m],f[j],col); tri(g[i],g[j],g[m],col); } }
   return [P,C]; })();
-const GOLD=SPECIAL.unparryable.yellow; // the charged arrow is a charged attack, see attack-types.js
+const GOLD=SPECIAL.unparryable.yellow.color; // the charged arrow is a charged attack, see attack-types.js
 const glowing=(color, opacity=1, more={}) => new T.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false, ...more });
 
 export class ArcherBow {
@@ -28,7 +28,6 @@ export class ArcherBow {
     this.strings=[0,1].map(() => { const s=new T.Mesh(new T.BoxGeometry(.011,1,.011),new T.MeshBasicMaterial({ color:'#FFFDF6' })); giant.root.add(s); return s; });
     this.held=this.arrow(); giant.root.add(this.held); this.flying=this.arrow(); scene.add(this.flying); this.rest=Array.from({ length:KEEP },() => { const a=this.arrow(); a.visible=false; scene.add(a); return a; });
     const tail=(w,long) => { const s=new T.BufferGeometry(); s.setAttribute('position',new T.Float32BufferAttribute([-w,0,0,w,0,0,0,-long,0,0,0,-w,0,0,w,0,-long,0],3)); return s; }; this.streak=new T.Mesh(tail(.030,2.2),glowing('#fff1d6',.5,{ side:T.DoubleSide })); this.flame=new T.Mesh(tail(.085,3.4),glowing(GOLD,.7,{ side:T.DoubleSide })); this.flying.add(this.streak,this.flame);
-    this.spark=new T.Mesh(new T.OctahedronGeometry(1,0),glowing(GOLD,.9)); this.shine=new T.Mesh(new T.SphereGeometry(1,12,8),glowing(GOLD,.30,{ blending:ADD })); this.held.add(this.spark,this.shine);
     const cols=['shaft','lacquer','feather'].map(c => view.toon({ color:COLOURS[c] })); this.chips=Array.from({ length:8 },(_,i) => { const c=new T.Mesh(new T.BoxGeometry(.022,.022,.10+.04*(i%3)),cols[i%3]); c.visible=false; scene.add(c); return { m:c, a:i*2.4, v:.6+(i*7%5)*.28, up:.6+(i*5%7)*.32, spin:5+i%6, along:i/7 }; }); }
   arrow() { const g=this.view.mesh(ARROW[0],ARROW[1],null,this.shaft??=this.view.toon({ vertexColors:true }),.008); return g; }
   hide() { this.flying.visible=false; for (const m of this.rest) m.visible=false; for (const c of this.chips) c.m.visible=false; this.stuck=[]; }
@@ -43,8 +42,6 @@ export class ArcherBow {
   draw(f, at, t) {
     const now=this.view.time, q=this.giant.shown, B=bossBones(q); this.bend(q,B);
     const a=arrowOf(q,B); this.held.visible=!!a; if (a) this.spans(this.held,a[0],a[1]);
-    // a charged arrow gathers a yellow light at its point
-    const full=f.state==='attack'&&f.move==='longdraw'&&t<HEAVY.out?ease((t-.80)/(HEAVY.out-.95)):0; this.spark.visible=this.shine.visible=full>.01; this.spark.scale.setScalar(.055*full*(1+.2*Math.sin(now*40))); this.spark.rotation.set(now*7,now*5,0); this.shine.scale.setScalar(.20*full*(1+.12*Math.sin(now*23)));
     for (const c of this.chips) c.m.visible=false; this.flying.visible=false;
     if (f.spT>=0) {
       const F=ARROWS[f.spBig||0], fly=f.spT+(f.spEnd<0?Math.max(0,t-f.t)*(f.state==='attack'):0), since=f.spEnd<0?-1:f.spT-f.spEnd, p=pointAt(f,f.spEnd>=0?f.spEnd:fly,F), low=Math.cos(p.fall), dir=new T.Vector3(Math.sin(f.spA)*low,-Math.sin(p.fall),Math.cos(f.spA)*low).normalize(), first=this.last!==f.spEnd&&since>=0; this.last=f.spEnd;
