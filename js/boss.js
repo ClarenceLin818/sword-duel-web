@@ -6,7 +6,7 @@ import { drill } from './drills.js';
 import { mark, sorted } from './attack-types.js';
 import { Grabs } from './grabs.js';
 import { goes } from './body.js';
-import { BOSS_MOVES, BOSS_CLIPS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
+import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -31,6 +31,7 @@ export const BOSS = {
   // waits: seconds from one string that waits on this to the next, before and after half health. firsts: none of them sooner than this in a fight.
   waits:HIS.waits, firsts:HIS.firsts,
   front:.95,                  // half the width of the strip his fists cover in front of him
+  backs:2.9, stretch:.8,      // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that his marshmallows meet them
   body:[.30,1.45,.32],        // the player as an upright capsule: from, to, radius
   // The shockwave of his rage, asked for by Clarence: it throws everybody back and hurts them. It leaves him at the burst of his ignite clip, runs outwards at speed metres a second as far as reach, and is deep metres thick.
   // push: how fast it throws someone back, in metres a second, which RULES.accel brakes: 13 is about 3.5 m. stun: how long they reel, and until when they can't block. color: of the wave, for the view.
@@ -71,7 +72,7 @@ export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caug
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
+export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
@@ -267,6 +268,7 @@ class Boss extends Sim {
       this.during(f,m,quick);
       if (f.t<m.aim) this.turn(f,to,this.spec.aim*(m.leap?1.5:1)*quick*STEP);
       // until he sets off he judges how far to step
+      if (m.backs&&f.far<0&&f.t>=m.backs[1]) f.far=f.goWas=0; // he has stepped back; if the player leaves meanwhile he can still step after them
       const b=this.kit.blows?.[f.move]; if (b&&f.t<=Math.max(m.go[0][0],m.backs?.[0]??0)&&(f.far>=0||f.t<=(m.backs?.[0]??9))) f.far=Math.max(m.backs&&f.t>m.backs[0]?0:-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
       const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius)-.25; this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
       if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
