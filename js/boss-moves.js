@@ -74,8 +74,7 @@ function flow(m, w) {
   return { keys:Array.from({ length:n+1 },(_,i) => pose(i/n*total)), tracks, treads, pose }; }
 
 // hits: when each blow can land and with what. by: r, l or both sticks; ring: also hits everyone standing within this many metres of him;
-// front: also hits everyone straight ahead of him up to this far, where his fists come down; closes: that only from this moment on;
-// near: also hits everyone this close to him, on every side, so that nobody is safe against his legs in a turn.
+// Nothing else hits: no strip in front of him and no circle round him. keeps: he comes no closer to the player than this while he goes along, in metres, so that they stay where his weapon passes.
 // go: how far he travels, in real metres, by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
 const swat = { name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r' }], go:[[.45,0],[.78,1.1]], swing:{
   r:[[.27,108,54,48,2,.46],[.43,140,45,62,8,.50],[.51,133,33,60,4,.52],[.59,106,8,48,-6,.54],[.68,66,-20,32,-15,.54],[.78,3,-26,14,-27,.43],[.88,-61,-14,-12,-26,.32],[.96,-90,0,-21,-21,.31],[1.07,-106,11,-26,-17,.31],[1.20,-94,18,-18,-22,.33]],
@@ -97,28 +96,28 @@ const smash = { name:'Double smash', side:'parryL', heavy:true, slam:true, total
   hips:[[.26,0,-.07,-.03],[.50,0,.005,-.06],[.62,0,.01,-.06],[.72,0,-.03,0],[.82,0,-.11,.05],[.91,0,-.18,.06],[1.05,0,-.145,.06],[1.22,0,-.165,.05],[1.44,0,-.16,.05],[1.72,0,-.09,.01]],
   right:[[.61,.80,.18,.26,.10],[1.44,1.66,.17,.08]], left:[[.86,1.08,-.17,-.14],[1.70,1.92,-.17,-.06]] } };
 // Four quick knocks, right, left, right, then both: the drum solo. Every knock is a step.
-const drum = { name:'Drum solo', side:'parryL', slam:true, total:2.55, aim:1.55, ...HURT.drum, hits:[{ at:.70, end:.80, by:'r', front:4.4 },{ at:1.02, end:1.12, by:'l', side:'parryR', front:4.4 },{ at:1.34, end:1.44, by:'r', front:4.4 },{ at:1.78, end:1.88, by:'both', front:4.4, ...HURT.drum_2, heavy:true }], go:[[.45,0],[.72,.6],[1.04,1.1],[1.36,1.6],[1.60,1.6],[1.80,2.4]], swing:{
-  r:[[.28,-2,92,26,34,.51],[.42,-5,112,20,46,.53],[.50,-5,112,19,45,.53],[.57,-5,94,17,38,.52],[.64,-6,48,15,20,.50],[.70,-6,2,13,0,.47],[.75,-6,-27,11,-13,.45],[.82,-6,-16,14,-10,.44],[.94,-4,34,27,16,.45],[1.07,-5,82,32,40,.50],[1.14,-5,88,30,42,.51],[1.21,-5,74,24,34,.51],[1.28,-6,36,17,16,.49],[1.34,-6,0,13,0,.47],[1.39,-6,-27,11,-13,.45],[1.45,-6,-14,14,-8,.45],[1.54,-6,44,24,22,.49],[1.61,-6,72,26,38,.51],[1.66,-6,72,24,38,.51],[1.72,-6,42,14,28,.48],[1.78,-6,0,2,14,.43],[1.83,-6,-27,-7,7,.40],[1.94,-6,-21,-5,9,.41],[2.10,-6,-26,-7,6,.40],[2.28,6,8,12,-16,.41]],
-  l:[[.32,4,90,-34,40,.50],[.48,5,108,-43,56,.47],[.68,5,112,-46,58,.47],[.80,5,110,-38,54,.49],[.88,5,94,-28,42,.51],[.96,6,44,-17,18,.50],[1.02,6,0,-13,0,.47],[1.07,6,-27,-11,-13,.45],[1.14,6,-16,-14,-10,.44],[1.27,4,36,-27,16,.45],[1.43,5,84,-32,40,.50],[1.58,6,92,-27,42,.51],[1.65,6,78,-24,40,.51],[1.72,6,43,-14,28,.48],[1.78,6,0,-2,14,.43],[1.83,6,-27,7,7,.40],[1.94,6,-21,5,9,.41],[2.10,6,-26,7,6,.40],[2.28,-6,8,-12,-16,.41]],
+const drum = { name:'Drum solo', side:'parryL', slam:true, total:2.55, aim:1.55, ...HURT.drum, hits:[{ at:.70, end:.80, by:'r' },{ at:1.02, end:1.12, by:'l', side:'parryR' },{ at:1.34, end:1.44, by:'r' },{ at:1.78, end:1.88, by:'both', ...HURT.drum_2, heavy:true }], go:[[.45,0],[.72,1.1]], swing:{
+  r:[[.28,-2,92,26,34,.51],[.42,-5,112,20,46,.53],[.50,-5,112,19,45,.53],[.57,-5,94,17,38,.52],[.64,-6,48,15,20,.50],[.70,-11,2,13,0,.47],[.75,-12,-27,11,-13,.45],[.82,-11,-16,14,-10,.44],[.94,-4,34,27,16,.45],[1.07,-5,82,32,40,.50],[1.14,-5,88,30,42,.51],[1.21,-5,74,24,34,.51],[1.28,-6,36,17,16,.49],[1.34,-11,0,13,0,.47],[1.39,-12,-27,11,-13,.45],[1.45,-11,-14,14,-8,.45],[1.54,-6,44,24,22,.49],[1.61,-6,72,26,38,.51],[1.66,-6,72,24,38,.51],[1.72,-6,42,14,28,.48],[1.78,-6,0,2,14,.43],[1.83,-9,-27,-7,7,.40],[1.94,-9,-21,-5,9,.41],[2.10,-9,-26,-7,6,.40],[2.28,6,8,12,-16,.41]],
+  l:[[.32,4,90,-34,40,.50],[.48,5,108,-43,56,.47],[.68,5,112,-46,58,.47],[.80,5,110,-38,54,.49],[.88,5,94,-28,42,.51],[.96,6,44,-17,18,.50],[1.02,11,0,-13,0,.47],[1.07,12,-27,-11,-13,.45],[1.14,11,-16,-14,-10,.44],[1.27,4,36,-27,16,.45],[1.43,5,84,-32,40,.50],[1.58,6,92,-27,42,.51],[1.65,6,78,-24,40,.51],[1.72,6,43,-14,28,.48],[1.78,6,0,-2,14,.43],[1.83,9,-27,7,7,.40],[1.94,9,-21,5,9,.41],[2.10,9,-26,7,6,.40],[2.28,-6,8,-12,-16,.41]],
   body:[[.30,-5,-9,0],[.48,-7,-15,0],[.57,-4,-11,0],[.66,8,3,0],[.76,18,15,0],[.83,15,16,0],[.93,6,8,0],[1.00,12,-5,0],[1.08,18,-14,0],[1.15,15,-15,0],[1.25,6,-7,0],[1.32,12,5,0],[1.40,18,14,0],[1.47,13,13,0],[1.60,-6,3,0],[1.67,-7,1,0],[1.76,10,0,0],[1.85,28,0,0],[1.96,24,0,0],[2.12,27,0,0],[2.32,14,0,0]],
   hips:[[.30,0,-.05,-.02],[.50,0,-.02,-.03],[.76,.02,-.09,.03],[.92,.01,-.06,.02],[1.08,-.02,-.09,.03],[1.24,-.01,-.06,.02],[1.40,.02,-.09,.03],[1.60,0,.005,-.04],[1.68,0,.005,-.04],[1.85,0,-.15,.05],[1.97,0,-.12,.05],[2.12,0,-.14,.05],[2.34,0,-.08,.01]],
   left:[[.44,.70,-.17,.12],[1.10,1.33,-.17,.14],[1.88,2.08,-.17,-.12],[2.36,2.52,-.17,-.06,.04]], right:[[.78,1.02,.17,.16],[1.52,1.77,.18,.24,.10],[2.12,2.34,.17,.08]] } };
 // A long thrust. He bounds after his own stick.
-const poke = { name:'Toasting poke', side:'parryL', total:1.65, aim:.62, ...HURT.poke, hits:[{ at:.80, end:.94, by:'r', front:4.8 }], go:[[.62,0],[.84,2.4]], swing:{
-  r:[[.32,4,8,34,-25,.32],[.52,1,0,30,-19,.29],[.60,1,-1,29,-17,.29],[.70,0,-10,24,-6,.33],[.80,-1,-20,20,6,.40],[.90,-1,-22,27,8,.40],[.98,-1,-22,31,8,.405],[1.14,-1,-18,28,3,.41],[1.36,6,8,28,-18,.40]],
+const poke = { name:'Toasting poke', side:'parryL', total:1.65, aim:.62, ...HURT.poke, hits:[{ at:.80, end:.94, by:'r' }], go:[[.62,0],[.84,2.4]], swing:{
+  r:[[.32,4,8,34,-25,.32],[.52,1,0,30,-19,.29],[.60,1,-1,29,-17,.29],[.70,0,-10,24,-6,.33],[.80,-5,-24,20,6,.40],[.90,-7,-27,27,8,.40],[.98,-7,-27,31,8,.405],[1.14,-5,-22,28,3,.41],[1.36,6,8,28,-18,.40]],
   l:[[.32,-24,44,-54,-24,.33],[.56,-26,44,-66,-18,.32],[.70,-50,46,-74,-16,.33],[.84,-104,40,-80,-15,.34],[.98,-126,32,-68,-10,.33],[1.16,-116,34,-66,-14,.34],[1.38,-50,42,-46,-30,.39]],
   body:[[.30,4,-28,2],[.50,3,-41,3],[.58,4,-38,3],[.68,8,-20,1],[.80,15,10,-1],[.90,18,31,-2],[1.00,18,37,-2],[1.16,16,33,-2],[1.40,10,12,0]],
   hips:[[.32,.02,-.08,-.06],[.54,.03,-.11,-.09],[.66,.01,-.11,-.05],[.80,0,-.14,.07],[.92,0,-.155,.10],[1.16,0,-.14,.08],[1.42,0,-.08,.02]],
   right:[[.12,.34,.19,-.14],[.60,.80,.17,.34,.08],[1.16,1.38,.17,.08]], left:[[.64,.88,-.17,-.20,.08],[1.38,1.58,-.17,-.06]] } };
 // Clarence, 30 Dec 2026: "make his 2 marshmallows touch to complete the attack". Whoever stands in front of him is hit when they close, not before. Beside him the sticks hit on their way.
 // Clarence, 31 Dec 2026: "make the marshmallows bounce back a bit after hitting together to simulate impact". They spring apart, his chest goes back with them, and swing once more before he lowers them.
-const clap = { name:'Sandwich', side:'parryL', heavy:true, total:1.75, aim:.58, ...HURT.clap, hits:[{ at:.72, end:.92, by:'both', front:4.4, closes:.84 }], go:[[.52,0],[.80,.9]], swing:{
+const clap = { name:'Sandwich', side:'parryL', heavy:true, total:1.75, aim:.58, ...HURT.clap, hits:[{ at:.72, end:.92, by:'both' }], go:[[.52,0],[.80,.9]], swing:{
   both:[[.26,82,24,66,-4,.53],[.44,110,25,80,4,.55],[.52,111,22,80,4,.55],[.60,96,4,74,-3,.55],[.66,74,-12,64,-9,.55],[.72,46,-21,48,-13,.54],[.79,14,-25,18,-11,.49],[.86,-9,-25,-6.6,-9,.47],[.89,-8.6,-24.5,-6.4,-9,.47],[.98,-2,-20,-1,-11,.46],[1.07,-1,-19,0,-12,.46],[1.17,-5,-22,-4,-12,.46],[1.27,-3,-19,-2,-14,.46],[1.44,10,6,18,-22,.44]],
   body:[[.26,-5,0,0],[.48,-12,0,0],[.57,-9,0,0],[.66,1,0,0],[.75,12,0,0],[.87,21,0,0],[1.02,9,0,0],[1.18,14,0,0],[1.45,12,0,0]],
   hips:[[.26,0,-.05,-.03],[.50,0,-.015,-.06],[.60,0,-.04,-.03],[.74,0,-.10,.03],[.87,0,-.135,.06],[1.02,0,-.09,.01],[1.20,0,-.115,.03],[1.45,0,-.07,.01]],
   right:[[.46,.72,.17,.22,.08],[1.18,1.38,.17,.08]], left:[[.80,1.02,-.17,-.12],[1.44,1.62,-.17,-.06,.04]] } };
 // Turns round on the spot with one stick out, for someone behind him: one foot opens, the body turns over it, the other foot swings round. He ends up facing the other way.
-const behind = { name:'Look behind you', side:'parryL', total:1.60, aim:0, turns:-180, ...HURT.behind, hits:[{ at:.62, end:.92, by:'r', near:2.3 }], go:[[0,0],[1,0]], swing:{
+const behind = { name:'Look behind you', side:'parryL', total:1.60, aim:0, turns:-180, ...HURT.behind, hits:[{ at:.62, end:.92, by:'r' }], go:[[0,0],[1,0]], swing:{
   r:[[.20,-14,28,22,-24,.37],[.34,-46,12,12,-15,.32],[.42,-46,6,12,-14,.32],[.52,-20,-9,24,-13,.38],[.62,12,-20,34,-11,.46],[.76,50,-22,41,-12,.47],[.92,72,-21,46,-13,.48],[1.04,90,-13,52,-12,.48],[1.16,95,-5,54,-13,.48],[1.32,72,12,46,-22,.45]],
   l:[[.36,-16,40,-8,-28,.50],[.60,-46,22,-60,-34,.40],[.90,-74,12,-88,-34,.40],[1.10,-66,20,-78,-36,.40]],
   body:[[.20,4,20,-2],[.34,2,33,-4],[.44,4,26,-3],[.62,9,3,1],[.78,11,-17,4],[.94,10,-28,5],[1.08,9,-30,4],[1.30,8,-15,2]],
@@ -133,7 +132,7 @@ const flop = { name:'Cannonball', side:'parryL', heavy:true, slam:true, leap:[.3
   right:[[.62,...G.fr],[.76,.18,.12,-.02],[.92,.20,.22,.02],[1.08,.20,.18,.10],[1.18,.20,.03,.16],[1.205,.20,0,.16],[2.10,.20,0,.16],[2.20,.185,.04,.12],[2.30,...G.fr]], left:[[.62,...G.fl],[.76,-.18,.12,-.16],[.92,-.20,.22,-.12],[1.08,-.20,.16,-.11],[1.18,-.20,.03,-.10],[1.205,-.20,0,-.10],[1.84,-.20,0,-.10],[1.94,-.185,.04,-.08],[2.04,...G.fl]] } };
 // Can't be parried: three turns with both sticks out. Hits everything around him, on every side. Then he staggers, dizzy.
 const whirl = (first, side) => Array.from({ length:6 },(_,i) => { const a=.98+(2*i+first)*.145, v=turnBack([side*.19,0,-side*.02],-38,1); return [a,a+.145,v[0],v[2],.05]; });
-const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:.80, turns:-1080, dizzy:[2.75,3.45], ...HURT.spin, hits:[0,1,2].map(i => ({ at:1.10+i*.50, end:1.59+i*.50, by:'both', near:2.6 })), go:[[1.0,0],[2.6,2.6]], swing:{
+const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:.80, turns:-1080, keeps:3.5, dizzy:[2.75,3.45], ...HURT.spin, hits:[0,1,2].map(i => ({ at:1.10+i*.50, end:1.59+i*.50, by:'both' })), go:[[1.0,0],[2.6,2.6]], swing:{
   r:[[.36,-30,16,29,-13,.36],[.70,-46,9,30,-9,.32],[.80,-32,5,34,-9,.34],[.94,20,-9,52,-11,.42],[1.08,70,-18,70,-12,.48],[1.26,93,-21,79,-12,.49],[2.46,93,-21,79,-12,.49],[2.70,70,-24,62,-14,.45],[2.92,44,-29,44,-18,.42],[3.14,52,-28,64,-34,.46],[3.34,36,4,46,-36,.43]],
   l:[[.36,-104,16,-90,-12,.39],[.72,-124,9,-90,-4,.37],[.86,-122,2,-94,-6,.40],[1.00,-104,-12,-102,-11,.47],[1.12,-90,-20,-107,-14,.51],[1.28,-86,-21,-107,-14,.51],[2.46,-86,-21,-107,-14,.51],[2.70,-98,-23,-104,-20,.50],[2.94,-86,-28,-80,-34,.46],[3.16,-62,-28,-55,-34,.40],[3.36,-32,6,-40,-36,.41]],
   body:[[.36,8,17,-2],[.70,9,28,-3],[.84,8,20,-2],[1.04,5,0,1],[1.26,2,-6,4],[2.40,2,-6,4],[2.66,8,-16,7],[2.90,13,-8,-3],[3.14,14,8,-8],[3.36,9,4,-2]],
@@ -141,13 +140,15 @@ const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:
   spin:[[.36,26],[.70,46],[.84,36],[.98,-6],[1.10,-62],[1.28,-164],[1.80,-484],[2.34,-816],[2.54,-928],[2.70,-1002],[2.86,-1060],[3.00,-1090],[3.12,-1096],[3.36,-1080]], right:[...whirl(0,1),[2.74,2.96,.23,.10],[3.18,3.38,.17,.08]], left:[...whirl(1,-1),[2.96,3.16,-.19,-.08],[3.40,3.56,-.17,-.06,.04]] } };
 
 const ready = {}, drawn = ({ swing, ...m }, mirrored) => { if (m.id==='swat2') { const p=ready.swat.pose(swat.chain); swing={ ...swing, after:{ tracks:ready.swat.tracks, chain:swat.chain, pose:{ right:p.fr, left:p.fl } } }; }
-  const f=ready[m.id]=flow(m,swing); return mirrored?other({ ...m, keys:f.keys }):{ ...m, keys:f.keys, treads:f.treads }; };
+  const f=ready[m.id]=flow(m,swing); return mirrored?other({ ...m, keys:f.keys, treads:far => { const [a,b]=f.treads(far); return [b,a].map(f => t => flip(f(t))); } }):{ ...m, keys:f.keys, treads:f.treads }; };
 
 // Clarence, 30 Dec 2026: "Hold the double smash for longer and make it a yellow attack". It lands after 1.44 s instead of .82; meanwhile he leans further and further back.
 // Clarence, 31 Dec 2026: "the marshmellows should both aim at the player model coming in a bit". So he judges his distance: he steps back from someone too close while he lifts them, or further up to someone far off, and both come down on the player. backs: when he may step back, in seconds, and BLOWS where they land.
-const BACKS = { smash:[.24,1.02] };
-export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash:retimed(smash,[[.44,.52],[.60,1.22],[.82,1.44]]), drum, poke, clap, behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k, ...(BACKS[k]&&{ backs:[...BACKS[k],1] }) },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
-export const BLOWS = blowsOf(Object.entries(BOSS_MOVES).filter(([,m]) => m.backs),(m,t) => { const S=bossSticks(bossPose(m,t)); return [(S.r[1][0]+S.l[1][0])/2,S.r[1][1],S.r[1][2]]; });
+// The same for his other blows, from the plan "Fair hits for every attack", approved by Clarence, 31 Dec 2026. The drum solo and the sandwich begin .22 s later, so that he has the time to step back.
+const BACKS = { smash:[.24,1.02], drum:[.10,.66], poke:[.08,.60], clap:[.10,.72], behind:[.08,.56], behindL:[.08,.56], spin:[.10,.92] };
+export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash:retimed(smash,[[.44,.52],[.60,1.22],[.82,1.44]]), drum:retimed(drum,[[.42,.50],[.50,.72],[.70,.92]]), poke, clap:retimed(clap,[[.44,.54],[.52,.74],[.72,.94]]), behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k, ...(BACKS[k]&&{ backs:[...BACKS[k],1] }) },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:k==='smash'?3.2:1.7, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
+// Where the marshmallow of the first blow is, or the middle between both; two that come in from the sides land when they are close together.
+export const BLOWS = blowsOf(Object.entries(BOSS_MOVES).filter(([,m]) => m.backs),(m,t) => { const S=bossSticks(bossPose(m,t)), by=m.hits[0].by; return by==='both'&&!m.turns?[Math.max(0,(S.r[1][0]-S.l[1][0])/2-.6),S.r[1][1],S.r[1][2]]:S[by==='both'?'l':by][1]; });
 for (const k in BLOWS) BOSS_MOVES[k].backs[2]=BLOWS[k].share;
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.35; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
