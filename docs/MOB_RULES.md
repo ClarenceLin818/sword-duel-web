@@ -52,10 +52,11 @@ Every attack of everybody is of one of these types (`js/attack-types.js`). What 
 | `grab` | Whoever it catches is held | always red, for as long as it can catch | 0.70 s | see below |
 | `hold` | What he does to somebody in his hands | | | only after a `grab` |
 | `teleport`, `step` | He moves and hurts nobody | never | | |
+| `ward` | He holds his weapon in the way of a blow | never | | see below |
 
 **The two colours.** Red: neither a block nor a parry helps, only a dodge. Yellow: a block doesn't help, a parry or a dodge does. No flash: a block and a parry both help.
 
-**Charged attacks**, Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked", and "charged attacks refer to regular attacks that are held for longer". So a blow that is only heavy is not one. "The Shogun's Held Cut should be a yellow attack": it is his straight cut, held over his head. Who has them stands in the table by role.
+**Charged attacks**, Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked", and "charged attacks refer to regular attacks that are held for longer". So a blow that is only heavy is not one. "The Shogun's Held Cut should be a yellow attack": it is his straight cut, held over his head. Who has them stands in the table by role. They "should do more posture damage than basic attacks": at least one and a half times that of the hardest basic blow of the same fighter (`CHARGED` in `js/numbers.js`; the margin is ours). Before and after, 30 Dec 2026: Broadwing 30, now 38. Longbill 22, now 26. Hatamoto 20, now 27. The Shogun's Held cut 20, now 30. As before: Quillblade 24, Archer 24, the Shogun's Charged draw 30.
 
 **Whole-body attacks**, Clarence, 30 Dec 2026: "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged". They are named in `body` in the enemy's kit and flash red whatever their type. What counts is what does the hitting. Where it is a weapon or a hand, the attack stays like a basic one, also when he runs up to it and his body ends up close. Clarence, about Big Chop's charging chop and dragging uppercut and Sir Brightmane's running blow: they "are both weapon attacks so they can remain similar to basic attacks, both blockable and parryable". Every one of them has to leave time to roll away more than a quarter of a second after the flash begins, which the test checks from four distances.
 
@@ -66,6 +67,10 @@ Every attack of everybody is of one of these types (`js/attack-types.js`). What 
 | Sumo | charge | red |
 | Big Toast | cannonball | red |
 | Big Chop | leap that cracks the ground; shoulder charge | red |
+
+**Blocking and parrying bosses**, Clarence, 30 Dec 2026: it "should occur rarely and is meant to disturb the player's rhythm". Only while he rests between two attacks can he answer the start of a swing by raising his weapon, about one to three times in a minute of steady attacking, and then he strikes back at once. For him holds what holds for the players: only from the front, a red attack goes through, a yellow one can only be parried, a block fills his posture, a parry fills yours. Rules: `js/wards.js`. How often: `wards` in `js/numbers.js`.
+
+**Nothing interrupts a Tank**, Clarence: his "tackling and grabbing attacks … cannot be interrupted". From the start of a red attack until its last blow, and while he holds somebody, no hit, no full posture bar and no strike from behind stops him. Only death does.
 
 **Grabs**, Clarence, 30 Dec 2026: common to all, whoever does it, are "a wind up, flashing red to communicate cannot be blocked or parried, grabbing the player causing a camera change and the player being unable to move and higher damage than a regular attack". All of it is in `js/grabs.js` and the view, and comes with the type; the test checks each point for every grab. An enemy only brings his numbers (reach, damage, how long) and his clips.
 

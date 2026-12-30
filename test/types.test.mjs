@@ -1,6 +1,6 @@
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
 import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
@@ -22,6 +22,9 @@ const parries=(g, k) => { const [p,f]=g.s.f; Object.assign(p,{ block:true, block
 test('types, charged: a regular attack that is held for longer flashes yellow, whoever does it: a parry stops it and a block doesn’t', () => {
   const all=of('charged'), names=[...new Set(all.map(o => o.w.name))]; assert.ok(['Hatamoto','Archer'].every(n => names.includes(n)),names.join()); for (const { w, k, what } of all) { assert.equal(parries(begins(w,k,1.2),k),'parry',what); const g=begins(w,k,1.2), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; assert.equal(g.resolve(1,k),'hit',what); }
   for (const w of WEAPON_IDS) for (const k of CHARGES) assert.ok(ARMS[w].M[k].yellow&&!ARMS[w].M[k].red,`${w} ${k}`); for (const w of WHO) for (const [k,m] of moves(w)) assert.equal(m.yellow,m.kind==='charged',`${w.name}: ${k}`); });
+test('types, charged: it takes at least one and a half times the posture of the hardest basic blow of the same fighter, also for the players', () => { const most=(M, H, kind) => Math.max(0,...Object.keys(M).filter(k => M[k].kind===kind&&k!=='punch').flatMap(k => H(k).map(h => h.posture||0))); let n=0;
+  for (const w of WHO) { const H=k => hits(w,k), c=moves(w).filter(([,m]) => m.kind==='charged'); for (const [k] of c) { n++; assert.ok(Math.max(...H(k).map(h => h.posture))>=CHARGED*most(w.arms.M,H,'combo'),`${w.name}: ${k}`); } }
+  for (const w of WEAPON_IDS) for (const k of CHARGES) assert.ok(ARMS[w].M[k].posture>=CHARGED*most(ARMS[w].M,q => [ARMS[w].M[q]],'combo'),`${w} ${k}`); assert.ok(n>=8,`${n}`); });
 // "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged"
 const bodies=WHO.flatMap(w => moves(w).filter(([,m]) => m.body).map(([k,m]) => ({ w, k, m, what:`${w.name}: ${k}` })));
 test('types, whole body: a big enemy who hits with all of himself flashes red, and neither a block nor a parry helps', () => {
