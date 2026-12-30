@@ -14,7 +14,7 @@ An enemy's health, posture and Souls follow from his role, the map's tier and th
 | Intermediary | Scout Sergeant, Hatamoto | `inter` | 8 / 12 / 18 | 2 |  | Hatamoto: charged sweep, out of each of his three cuts |  |  |  |
 | Tank | Bullhorn, Mounted Knight, Sumo | `tank` | 10 / 15 / 23 | 3 |  | none |  |  |  |
 | Mini-boss | Scoutmaster, Grand Wizard, Mountain Witch | `mini` | 20 / 30 / 45 | 4, the Scoutmaster 3 |  | none |  |  |  |
-| Boss | Big Toast, Sir Brightmane, Big Chop, The Shogun | `boss` | 50 / 75 / 112 | 6, Big Toast 5 |  | The Shogun: charged draw |  |  |  |
+| Boss | Big Toast, Sir Brightmane, Big Chop, The Shogun | `boss` | 50 / 75 / 112 | 6, Big Toast 5 |  | The Shogun: charged draw, held cut |  |  |  |
 
 The players' own charged attack, by holding the attack button, follows the same rule as everybody's.
 
@@ -39,7 +39,7 @@ Every attack of everybody is of one of these types (`js/attack-types.js`). What 
 
 **The two colours.** Red: neither a block nor a parry helps, only a dodge. Yellow: a block doesn't help, a parry or a dodge does. No flash: a block and a parry both help.
 
-**Charged attacks**, Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked", and "charged attacks refer to regular attacks that are held for longer". So a blow that is only heavy is not one. Who has them stands in the table by role.
+**Charged attacks**, Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked", and "charged attacks refer to regular attacks that are held for longer". So a blow that is only heavy is not one. "The Shogun's Held Cut should be a yellow attack": it is his straight cut, held over his head. Who has them stands in the table by role.
 
 **Whole-body attacks**, Clarence, 30 Dec 2026: "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged". They are named in `body` in the enemy's kit and flash red whatever their type. Where a weapon or a hand does the hitting it is not one, also when he runs up to it, like Big Chop's and Sir Brightmane's running blows. Every one of them has to leave time to roll away more than a quarter of a second after the flash begins, which the test checks from four distances.
 
