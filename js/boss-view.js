@@ -1,6 +1,7 @@
 // Draws a boss: his body, his face, the trails of his weapon and what burns or shines on him. It only reads the state.
 import { deathOf, struckDead, dying } from './ends.js';
 import { tinted, tints } from './effects-view.js';
+import { RED, warner, tones } from './flash-view.js';
 import * as T from 'three';
 import { Shock } from './shock.js';
 import { KITS, kitOf, pace, flares } from './boss.js';
@@ -32,7 +33,7 @@ const swing=t => t<=0||t>.6?0:t<.04?Math.sin(t/.04*Math.PI/2):Math.exp(-(t-.04)/
 export class Giant {
   // view lends its toon paint, outline and scene
   constructor(view, arms) {
-    this.view=view; this.arms=arms; const L=this.is=GIANTS[arms]; const skin=view.toon({ vertexColors:true },this.hit={ value:0, ill:tinted() },L.glow&&(this.shine={ value:0 })), weapon=view.toon({ vertexColors:true },this.warn={ value:0 },L.blaze&&(this.blaze={ value:0 })), glove=view.toon({ vertexColors:true },this.glove={ value:0 }), glow=new T.MeshBasicMaterial({ vertexColors:true });
+    this.view=view; this.arms=arms; const L=this.is=GIANTS[arms]; const skin=view.toon({ vertexColors:true },this.hit={ value:0, ill:tinted() },L.glow&&(this.shine={ value:0 })), weapon=view.toon({ vertexColors:true },this.warn=warner(),L.blaze&&(this.blaze={ value:0 })), glove=view.toon({ vertexColors:true },this.glove={ value:0 }), glow=new T.MeshBasicMaterial({ vertexColors:true });
     this.root=new T.Group(); this.bones={}; this.groups={}; this.phase=0; this.now=null; this.from=null; this.blend=1; this.id=''; this.head=new T.Vector3(); this.pull=0; this.paints=[]; this.fury=0;
     this.halo=L.glow?[[.045,.50],[.10,.28]].map(([fat,a]) => ({ fat, a, m:new T.MeshBasicMaterial({ color:L.glow.color, side:T.BackSide, transparent:true, opacity:0, depthWrite:false }), all:[] })):[];
     this.flare=L.blaze?[[.05,.75],[.12,.42],[.21,.22]].map(([fat,a]) => ({ fat, a, m:new T.MeshBasicMaterial({ color:L.blaze.color, side:T.BackSide, transparent:true, opacity:0, depthWrite:false }), all:[] })):[];
@@ -99,7 +100,7 @@ export class Giant {
     // face
     const st=f.state, caught=st==='stagger'&&f.backed, dizzy=st==='stagger'&&!caught, dead=st==='dead', ouch=f.flash<.25||st==='hit'||caught, mad=fury>.5&&!dizzy&&!dead, roar=st==='ignite'&&f.t+extra>burst-.05&&f.t<1.9, angry=(st==='attack'||mad)&&!roar, blink=(this.view.time%3.7)<.12; for (const m of G.eyes) this.squash(m,L.eyes,dead?.10:ouch?.45:blink?.12:angry?.86:1); for (const m of G.pupils) { this.squash(m,L.pupils,dead||blink?.08:ouch?.5:1); m.position.x=dizzy?.02*Math.sin(this.view.time*9):0; if (dizzy) m.position.y+=.02*Math.cos(this.view.time*9); }
     show('brows',(mad||L.brows||L.calmBrows&&angry)&&!blink); const jaw=L.jaw&&!ouch&&!dizzy&&!dead&&q.jaw>.25; show('grit',angry&&!ouch&&!jaw); show('mouth',!angry||ouch||jaw); for (const m of G.mouth) { this.squash(m,L.mouth,jaw?.6+3*q.jaw:roar?3.2:ouch||dizzy?1.7:dead?.4:.8); if (L.jaw) { const out=1+(jaw?(L.juts??.75)*q.jaw:0); m.scale.z=out; m.position.z=.10*(1-out); } }
-    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; const early=ARMS[this.arms].M[f.move]?.alarm!=null; this.warn.value=warning(f,early||quick===1?f.t+extra:hit-(hit-f.t-extra)/quick,quick); if (f.state==='ignite') this.warn.value=flares(f,f.t+extra); if (L.reddens) this.warn.value=Math.max(this.warn.value,L.reddens(f,f.t+extra)); this.glove.value=Math.max(this.hit.value,typeOf(f)!=='grab'?0:kitOf(f).M[f.move].reds?reddish(kitOf(f).M[f.move].reds,f.t+extra):this.warn.value); if (G.arms) this.warn.value=Math.max(this.warn.value,this.hit.value); /* bare arms turn red with the rest of him when he is hit */ // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
+    this.hit.value=f.flash<.35?flashSize*Math.max(0,Math.min(1,1-(f.flash-.1)/.25)):0; const hit=ARMS[this.arms].M[f.move]?.hit; const early=ARMS[this.arms].M[f.move]?.alarm!=null; this.warn.value=warning(f,early||quick===1?f.t+extra:hit-(hit-f.t-extra)/quick,quick); if (f.state==='ignite') this.warn.value=flares(f,f.t+extra); if (L.reddens) this.warn.value=Math.max(this.warn.value,L.reddens(f,f.t+extra)); this.glove.value=Math.max(this.hit.value,typeOf(f)!=='grab'?0:kitOf(f).M[f.move].reds?reddish(kitOf(f).M[f.move].reds,f.t+extra):this.warn.value); tones(this.warn,f); if (G.arms&&this.hit.value>this.warn.value) this.warn.tone.value=RED; if (G.arms) this.warn.value=Math.max(this.warn.value,this.hit.value); /* bare arms turn red with the rest of him when he is hit */ // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
     R.updateMatrixWorld(true); this.head.set(0,.72,0).applyMatrix4(this.bones.head.matrixWorld); this.trail(f,f.t+extra); this.base.position.y=at.y||0; for (const x of this.extras) x.draw(f,R.position,f.t+extra,dt); }
   free() { this.view.scrap(this.root,this.base,this.far); }
   hide() { this.root.visible=false; for (const x of this.extras) x.hide(); }

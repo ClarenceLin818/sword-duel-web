@@ -49,29 +49,29 @@ Health and posture against 1 / 2 / 3 / 4 players.
 
 ## Types of attack
 
-What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps.
+What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps. * flashes yellow: a parry helps, a block doesn’t.
 
-| Enemy | combo | heavy | jump | charge | whirl | shot | area | grab | hold | skid | teleport | step |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Scout | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Depraved Scout | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
-| Scoutmaster | swipe, swipe2 | slam |  |  |  |  |  | grab! | hold |  |  |  |
-| Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
-| Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Troll | stab, sweep |  | plunge |  |  | javelin |  |  |  |  |  | skip |
-| Bullhorn | reap, reap2 | ram |  |  |  |  | timber! |  |  |  |  |  |
-| Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Wizard | crook |  |  |  |  | bolt |  |  |  |  |  | retreat |
-| Mounted Knight | hew, cross | trample |  | ridedown! |  |  |  |  |  |  |  |  |
-| Grand Wizard | scepter |  |  |  |  | zap | storm!, stream! |  |  |  | blink |  |
-| Archer | bowswipe, bowreturn |  |  |  |  | arrow, longdraw! |  |  |  |  |  | hopback |
-| Hatamoto | slash1, slash2, slash3 | thrust!, charge2!, charge3! |  |  |  |  |  | grab! | hold |  |  |  |
-| Samurai | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Peasant | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Sumo | palm, palm2 | palm3 |  | tackle! |  |  |  | grab! | hold | skid |  |  |
-| Big Toast | swat, swat2, drum, poke, behind, behindL | smash, clap | flop! |  | spin! |  |  |  |  |  |  |  |
-| Sir Brightmane | swing, backswing, butt, behind, behindL | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  |
-| Big Chop | chop, chop2, hook, short, behind, behindL | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |
-| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still, still2, still3, iai1, scissor, scissor2 |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  |
-| Mountain Witch | cut, claw1, claw2 | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint |
+| Enemy | combo | charged | heavy | jump | charge | whirl | shot | area | grab | hold | skid | teleport | step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scout | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Depraved Scout | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Scoutmaster | swipe, swipe2 |  | slam |  |  |  |  |  | grab! | hold |  |  |  |
+| Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Troll | stab, sweep |  |  | plunge |  |  | javelin |  |  |  |  |  | skip |
+| Bullhorn | reap, reap2 |  | ram! |  |  |  |  | timber! |  |  |  |  |  |
+| Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Wizard | crook |  |  |  |  |  | bolt |  |  |  |  |  | retreat |
+| Mounted Knight | hew, cross |  | trample! |  | ridedown! |  |  |  |  |  |  |  |  |
+| Grand Wizard | scepter |  |  |  |  |  | zap | storm!, stream! |  |  |  | blink |  |
+| Archer | bowswipe, bowreturn | longdraw* |  |  |  |  | arrow |  |  |  |  |  | hopback |
+| Hatamoto | slash1, slash2, slash3 | thrust*, charge2*, charge3* |  |  |  |  |  |  | grab! | hold |  |  |  |
+| Samurai | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Peasant | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Sumo | palm, palm2 |  | palm3 |  | tackle! |  |  |  | grab! | hold | skid |  |  |
+| Big Toast | swat, swat2, drum, poke, behind, behindL |  | smash, clap | flop! |  | spin! |  |  |  |  |  |  |  |
+| Sir Brightmane | swing, backswing, butt, behind, behindL |  | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  |
+| Big Chop | chop, chop2, hook, short, behind, behindL |  | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |
+| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | iai1* | still, still2, still3, scissor, scissor2 |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  |
+| Mountain Witch | cut, claw1, claw2 |  | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint |

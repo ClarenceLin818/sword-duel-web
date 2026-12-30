@@ -3,14 +3,18 @@
 // This file knows nobody. enlist in boss.js, armWith in scout.js and loadWeapons in sim.js mark their moves with it, the rules read the marks, and test/types.test.mjs checks every attack of everybody. For people: docs/MOB_RULES.md.
 //
 // red: true: always flashes red, so neither a block nor a parry helps. false: never does. Without it each attack says so itself.
-// Between the two there is a hit with unblockable: true in the clip, such as the Shogun's red draw: it goes through a block, but a parry stops it.
+// yellow: true: always flashes yellow: it goes through a block, but a parry stops it. Asked for by Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked".
+//   "charged attacks refer to regular attacks that are held for longer": the type charged. A blow that is only heavy is no charged attack, and a block stops it.
+// Whoever is big and throws his whole body at somebody, such as the Bullhorn with his ram, flashes red whatever the type says: only a dodge helps. Asked for by Clarence, 30 Dec 2026. The kit names these attacks in body.
+//   Where a weapon or a hand does the hitting it is no such attack, also when he runs up to it.
 // long: it flashes red for as long as it can still hit, not just before the first moment.
 // hurts: true: it costs health. false: it never does by itself.
 // winds: at least so many seconds pass from its start to the moment it can hit, so that there is time to see it coming. For enemies: players can be quicker.
 // leads: a move of this other type has to follow. after: it only ever follows a move of that type.
 export const ATTACK_TYPES={
   combo:    { says:'a blow of a combo', red:false, hurts:true, winds:.15 },
-  heavy:    { says:'a charged or heavy blow', hurts:true, winds:.50 },
+  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, winds:.50 },
+  heavy:    { says:'a heavy blow', red:false, hurts:true, winds:.50 },
   jump:     { says:'a jump attack: he leaps and comes down on somebody', hurts:true, winds:.75 },
   charge:   { says:'a charge: he runs or dashes at somebody', hurts:true, winds:.70 },
   whirl:    { says:'he spins and hits all round', hurts:true, winds:.80 },
@@ -26,9 +30,9 @@ export const ATTACK_TYPES={
 
 // Every attack in the game that flashes red, by name, as they arrive. The rules go by the mark on the attack itself, not by this list: two enemies can have attacks of the same name.
 export const UNPARRYABLE=[];
-// Marks a move, m, as an attack of this type. red: it flashes red, for a type that leaves that open. Gives back the move.
-export function mark(m, id, type, red=false) {
+// Marks a move, m, as an attack of this type. red: it flashes red, for a type that leaves that open. body: he hits with his whole body. Gives back the move.
+export function mark(m, id, type, { red=false, body=false }={}) {
   const T=ATTACK_TYPES[type]; if (!T) throw new Error(`${id}: there is no type of attack called ${type}`); if (red&&T.red===false) throw new Error(`${id}: ${T.says} never flashes red`);
-  m.kind=type; m.red=T.red??red; m.catches=!!T.long; if (m.red&&!UNPARRYABLE.includes(id)) UNPARRYABLE.push(id); return m; }
+  m.kind=type; m.body=body; m.red=body||(T.red??red); m.yellow=!body&&!!T.yellow; m.catches=!!T.long; if (m.red&&!UNPARRYABLE.includes(id)) UNPARRYABLE.push(id); return m; }
 // The types of somebody's moves, written as { combo:'swat swat2', grab:'seize' }, turned round: { swat:'combo', ... }.
 export const sorted=types => { const out={}; for (const [type,list] of Object.entries(types)) for (const id of list.split(' ')) { if (out[id]) throw new Error(`${id} is of two types: ${out[id]} and ${type}`); out[id]=type; } return out; };

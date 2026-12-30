@@ -1,8 +1,9 @@
-// What else belongs to the Shogun: the sky that turns red, the red glow of his draw, and everything made of blood.
+// What else belongs to the Shogun: the sky that turns red, the yellow glow of his draw, and everything made of blood.
 // Only for show: where the lance and the waves are comes from the rules (shogun.js).
 import * as T from 'three';
 import { SHOGUN_MOVES as M, LANCE, TIDES, OATH, THROW, BODY, SCALE } from './shogun-moves.js';
 import { bloody, wave } from './shogun.js';
+import { SPECIAL } from './moves.js';
 import { Cracks } from './crack.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, rnd=i => { const v=Math.sin(i*127.1+11.7)*43758.5453; return v-Math.floor(v); };
 
@@ -22,7 +23,8 @@ export class Trampled extends Cracks {
   draw(f, at, t, dt) { const on=f.state==='attack'&&f.move==='cast'; if (on&&this.last<THROW.stomp&&t>=THROW.stomp) this.due=true; this.last=on?t:9; super.draw(f,{ x:at.x+Math.sin(f.face)*THROW.mid, z:at.z+Math.cos(f.face)*THROW.mid },t,dt); }
 }
 
-// How red the sword is before the draw, from 0 to 1.
+// How yellow the sword is before the draw, from 0 to 1: it is a charged attack, see attack-types.js.
+const GOLD=SPECIAL.unparryable.yellow;
 export const glowing=(f, t) => { const g=f.state==='attack'&&M[f.move]?.glows; return g?Math.min(1,clamp((t-g[0])/.14),clamp((g[1]-t)/.10)):0; };
 const see=(color, opacity=1, more) => new T.MeshBasicMaterial({ color, transparent:true, opacity, side:T.DoubleSide, depthWrite:false, ...more });
 const mesh=(P, m) => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); const q=new T.Mesh(g,m); q.visible=false; q.frustumCulled=false; return q; };
@@ -44,9 +46,9 @@ export class Blood {
     // the rope of blood that follows the sword out of the wound and into his left hand
     this.rope=mesh(Array(14*6*18).fill(0),new T.MeshBasicMaterial({ color:'#b10f1a', side:T.DoubleSide })); scene.add(this.rope);
     // the glow round the scabbard and the sword
-    this.halo=[['scabbard',-.92,.06,.075],['katana',-.24,BODY.stick+.03,.085]].map(([bone,a,b,r]) => { const m=tube(a,b,r,see('#ff2418',0,{ blending:ADD })); giant.bones[bone].add(m); return { m, bone }; });
+    this.halo=[['scabbard',-.92,.06,.075],['katana',-.24,BODY.stick+.03,.085]].map(([bone,a,b,r]) => { const m=tube(a,b,r,see(GOLD,0,{ blending:ADD })); giant.bones[bone].add(m); return { m, bone }; });
     // and a star at its hilt, big enough to be seen from the far side of the arena
-    this.star=new T.Group(); for (const [w,l,c,a] of [[.10,.62,'#ff2418',.55],[.05,.40,'#ffd9c8',.95]]) for (const turn of [0,Math.PI/2]) { const m=new T.Mesh(new T.OctahedronGeometry(1,0),see(c,a,{ blending:ADD, depthTest:false })); m.scale.set(w,l,w); m.rotation.z=turn; m.userData.a=a; this.star.add(m); } const ball=new T.Mesh(new T.SphereGeometry(.34,10,8),see('#ff2418',.30,{ blending:ADD })); ball.userData.a=.30; this.star.add(ball); this.star.visible=false; scene.add(this.star); }
+    this.star=new T.Group(); for (const [w,l,c,a] of [[.10,.62,GOLD,.55],[.05,.40,'#fff3c4',.95]]) for (const turn of [0,Math.PI/2]) { const m=new T.Mesh(new T.OctahedronGeometry(1,0),see(c,a,{ blending:ADD, depthTest:false })); m.scale.set(w,l,w); m.rotation.z=turn; m.userData.a=a; this.star.add(m); } const ball=new T.Mesh(new T.SphereGeometry(.34,10,8),see(GOLD,.30,{ blending:ADD })); ball.userData.a=.30; this.star.add(ball); this.star.visible=false; scene.add(this.star); }
   happened() {}
   hide() { this.sky.set(0); this.lance.visible=this.rope.visible=this.star.visible=false; for (const w of this.waves) w.g.visible=false; for (const o of this.drops) { o.t=9; o.m.visible=false; } for (const h of this.halo) h.m.visible=false; this.shot=9; }
   // A place on one of his bones, y metres along it, over the floor he stands on.
@@ -56,7 +58,7 @@ export class Blood {
   draw(f, at, t, dt) {
     const m=f.state==='attack'?M[f.move]:null, G=this.giant, last=this.last??t, passed=x => this.id===f.state+f.move&&last<x&&t>=x; this.sky.set(this.view.calm.matches&&f.hot?Math.min(1,bloody(f,t)):bloody(f,t));
     // the draw
-    const red=glowing(f,t); for (const { m:h } of this.halo) { h.visible=red>.01; h.material.opacity=.55*red*(.85+.15*Math.sin(this.view.time*40)); } { const k=red*(m&&t>m.hits[0].at-.04?0:1), S=this.star; S.visible=k>.01; if (S.visible) { S.position.copy(this.on('stick_r',.02)); S.quaternion.copy(this.view.cam.quaternion); S.scale.setScalar((.5+.7*k)*(1+.10*Math.sin(this.view.time*32))); for (const o of S.children) o.material.opacity=o.userData.a*k; } } if (m?.glows) G.trails[0].material.color.set('#ff3a28');
+    const red=glowing(f,t); for (const { m:h } of this.halo) { h.visible=red>.01; h.material.opacity=.55*red*(.85+.15*Math.sin(this.view.time*40)); } { const k=red*(m&&t>m.hits[0].at-.04?0:1), S=this.star; S.visible=k>.01; if (S.visible) { S.position.copy(this.on('stick_r',.02)); S.quaternion.copy(this.view.cam.quaternion); S.scale.setScalar((.5+.7*k)*(1+.10*Math.sin(this.view.time*32))); for (const o of S.children) o.material.opacity=o.userData.a*k; } } if (m?.glows) G.trails[0].material.color.set(GOLD);
     this.oath(f,t,passed); this.thrust(f,at,t,dt,passed);
     TIDES.calls.forEach((_,i) => { const w=this.waves[i], k=i*4, way=f.move==='tides'&&k<f.waves.length?wave(f,k,t):-1; w.g.visible=way>=0; if (way<0) return; const [,x,z,a]=f.waves.slice(k,k+4), grown=ease((way-TIDES.from)/1.6), gone=clamp((TIDES.far-way)/2.5);
       w.g.position.set(x+Math.sin(a)*way,1.12,z+Math.cos(a)*way); w.g.rotation.set(0,a,TIDES.tilt[i]*Math.PI/180,'YXZ'); w.g.scale.set(.45+.55*grown,.6+.4*grown,.5+.5*grown); for (const l of w.layers) l.material.opacity=l.userData.a*gone;

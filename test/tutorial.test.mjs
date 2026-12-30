@@ -22,7 +22,7 @@ const PLAY={
   combo:(i,sim) => near(sim,1.4)&&sim.s.f[0].state==='free'?{ forward:1 }:{ attack:every(i,12) },
   charge:(i,sim) => near(sim,2.4)&&sim.s.f[0].state==='free'?{ forward:1 }:{ attack:i%120<60 },
   block:() => ({ block:true }), red:(i,sim) => { const c=coming(sim); return { side:c!=null&&c<.25?1:0, roll:c!=null&&c<.2 }; },
-  parry:(i,sim) => { const c=coming(sim); return { block:c!=null&&c<.1 }; },
+  parry:(i,sim) => { const c=coming(sim); return { block:c!=null&&c<.1 }; }, yellow:(i,sim) => { const c=coming(sim); return { block:c!=null&&c<.1&&sim.s.f[1].move==='thrust' }; },
   sprint:() => ({ forward:1, sprint:true }),
   jumpAttack:(i,sim) => { const f=sim.s.f[0]; return f.state==='jump'?{ forward:1, attack:f.t>.2 }:f.state==='attack'?{}:near(sim,3)?{ forward:1 }:{ forward:1, jump:every(i,30) }; },
   critical:(i,sim) => near(sim,1.6)&&sim.s.f[0].state==='free'?{ forward:1 }:{ attack:every(i,20) },
@@ -35,7 +35,7 @@ const PLAY={
 };
 const fresh=sim => sim.opts.island?assert.ok(sim.p.state==='free'&&sim.p.armed):sim.s.f.forEach((f,i) => { assert.equal(f.x,(i?1:-1)*FLOORS[0].spawn); assert.equal(f.z,0); assert.equal(f.health,RULES.health); assert.equal(f.state,'free'); assert.ok(f.armed); });
 
-test('there are 23 lessons and a script for each', () => { assert.equal(LESSONS.length,23); for (const L of LESSONS) assert.ok(PLAY[L.id],L.id); });
+test('there are 24 lessons and a script for each', () => { assert.equal(LESSONS.length,24); for (const L of LESSONS) assert.ok(PLAY[L.id],L.id); });
 for (const [at,L] of LESSONS.entries()) {
   for (const w of [0,1,2]) test(`${L.id}: can be passed with weapon ${w}, then both start again`, () => {
     const { sim, t, step }=open(at,w); assert.equal(sim.s.f[0].w,WEAPON_IDS[w]); let i=0, got='';
@@ -45,7 +45,7 @@ for (const [at,L] of LESSONS.entries()) {
     assert.equal(got,'next'); assert.equal(t.at,at+1); assert.equal(t.done,at===LESSONS.length-1); if (!t.done) { const { sim:next }=open(at+1,w); fresh(next); assert.equal(next.s.phase,'fight'); } });
   test(`${L.id}: standing still does not pass it`, () => { const { step }=open(at); for (let i=0;i<10*SECOND;i++) assert.equal(step(),'',`passed after ${i} ticks`); });
 }
-test('red: a held block does not pass it', () => { const { sim, step }=open(LESSONS.findIndex(L => L.id==='red')); for (let i=0;i<10*SECOND;i++) assert.equal(step({ block:true }),''); assert.ok(sim.events.some(e => e.kind==='hit'&&e.by===0&&e.guard)); });
+for (const id of ['red','yellow']) test(`${id}: a held block does not pass it`, () => { const { sim, step }=open(LESSONS.findIndex(L => L.id===id)); for (let i=0;i<10*SECOND;i++) assert.equal(step({ block:true }),''); assert.ok(sim.events.some(e => e.kind==='hit'&&e.by===0&&e.guard)); });
 test('red: rolling away passes it, without a block', () => {
   const { sim, step }=open(LESSONS.findIndex(L => L.id==='red')); let got='', rolled=false;
   for (let i=0;i<20*SECOND&&!got;i++) { const c=coming(sim); got=step({ side:c!=null&&c<.25?1:0, roll:c!=null&&c<.2 }); rolled||=sim.s.f[0].state==='roll'; }

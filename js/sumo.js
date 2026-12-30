@@ -25,7 +25,7 @@ export const FLOORED=1.15;
 const STRINGS=[ { id:'palm', moves:['palm'], near:0, far:2.6, w:1 }, { id:'palms', moves:['palm','palm2'], near:0, far:2.6, w:1.5 }, { id:'combo', moves:['palm','palm2','palm3'], near:0, far:2.6, w:4 },
   { id:'hug', moves:['grab'], near:0, far:3.0, w:9, wait:'leapAt', guarded:2 }, { id:'charge', moves:['tackle'], near:CHARGE.near, far:CHARGE.far, w:2.5, wait:'rushAt' } ];
 const OWN={ ...RUNNING }, DROPPED=[FLOORED,FLOORED-.1,'floored'];
-export const PALMS=enlist({ id:'sumo', spec:SUMO, M, clips:SUMO_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'palms', strings:STRINGS, spin:'', wakes:{ leapAt:SUMO.firsts.leapAt, rushAt:SUMO.firsts.rushAt*.5 }, fresh:OWN, own:OWN, attacks:{ combo:'palm palm2', heavy:'palm3', grab:'grab', hold:'hold', charge:'tackle', skid:'skid' }, red:'tackle', steady:['hold','skid'],
+export const PALMS=enlist({ id:'sumo', spec:SUMO, M, clips:SUMO_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'palms', strings:STRINGS, spin:'', wakes:{ leapAt:SUMO.firsts.leapAt, rushAt:SUMO.firsts.rushAt*.5 }, fresh:OWN, own:OWN, attacks:{ combo:'palm palm2', heavy:'palm3', grab:'grab', hold:'hold', charge:'tackle', skid:'skid' }, body:'tackle', steady:['hold','skid'],
   hugs:true, // his hold squeezes three times, so the picture shakes less at each
   grabs:{ grab:{ hold:'hold', reach:SUMO.hug } }, holds:{ hold:{ release:HOLD.release, ahead:(t,from) => carried(t,from)[0], then:'tackle', lies:DROPPED, slides:.45, lost:{ lies:DROPPED, slides:.2 } } }, charge:{ by:'tackle', stop:'skid', ...CHARGE },
   sounds:{ hold:HOLD.squeezes.map((t,i) => ['crush'+(i===2?2:1),t-.10]), tackle:[['stomp',.66],['sumocall',M.tackle.run-.10]] } });

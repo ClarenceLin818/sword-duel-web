@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS, warning } from '../js/sim.js';
+import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
 import { SCOUT } from '../js/scout.js';
@@ -31,9 +31,9 @@ test('archer: an arrow can be blocked, parried and rolled through; one parry bre
   let g=run(face(7),'arrow',() => ({ block:true })); assert.equal(of(g,'block').length,1); assert.equal(g.s.f[0].health,RULES.health);
   g=run(face(7),'arrow',(t,b) => ({ block:flying(b)&&b.spT>.14 })); assert.equal(of(g,'parry').length,1); assert.equal(g.s.f[1].spHow,HOW.parried); assert.ok(g.events.some(e => e.kind==='break'&&e.by===1));
   g=run(face(7),'arrow',(t,b) => ({ roll:flying(b)&&b.spT>.10, side:1 })); assert.equal(of(g,'hit').length,0); });
-test('archer: a charged arrow goes through a block and a parry, warns in red, and can be rolled through or left behind', () => {
-  assert.ok(UNPARRYABLE.includes('longdraw')&&!UNPARRYABLE.includes('arrow')); let g=run(face(7),'longdraw',() => ({ block:true })); assert.equal(of(g,'hit').length,1); assert.equal(of(g,'block').length,0);
-  g=run(face(7),'longdraw',(t,b) => ({ block:flying(b)&&b.spT>.08 })); assert.equal(of(g,'parry').length,0); assert.equal(of(g,'hit').length,1);
+test('archer: a charged arrow goes through a block but not through a parry, warns in yellow, and can be rolled through or left behind', () => {
+  assert.ok(ARMS.yumi.M.longdraw.yellow&&!ARMS.yumi.M.longdraw.red&&!ARMS.yumi.M.arrow.yellow); let g=run(face(7),'longdraw',() => ({ block:true })); assert.equal(of(g,'hit').length,1); assert.equal(of(g,'block').length,0);
+  g=run(face(7),'longdraw',(t,b) => ({ block:flying(b)&&b.spT>.08 })); assert.equal(of(g,'parry').length,1); assert.equal(of(g,'hit').length,0);
   g=face(7); const [a,b]=g.s.f; g.begins(b,a,'longdraw'); b.t=HEAVY.out-.3; assert.ok(warning(b,b.t)>.5); b.t=.5; assert.equal(warning(b,b.t),0);
   g=run(face(7),'longdraw',(t,b) => ({ roll:t>HEAVY.out-.10, side:1 })); assert.equal(of(g,'hit').length,0); });
 test('archer: the next arrow does not change the flight of the one in the air', () => {

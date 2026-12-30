@@ -17,11 +17,12 @@ const heal=sim => { for (const i of [ONE,TWO]) { const m=sim.s.f[i]; if (m.state
 const apart=sim => { const f=sim.s.f[ONE]; return Math.hypot(f.x-sim.p.x,f.z-sim.p.z); };
 const noticed=sim => sim.after(ONE)&&sim.p.move!=='critical'&&'He noticed you. Try again.';
 
-// key: the actions of the Controls page a lesson is about. does: what the dummy does, stand (default), strike or charge.
+// key: the actions of the Controls page a lesson is about. does: what the dummy does, stand (default), strike, charge or leap: a jump attack.
 // text(k, dev): k are the player's own names for these actions, dev is key, pad or touch.
 // won(e, look): is this event the goal? lost(sim): what to say if the lesson has to start again.
 // locked: whether the lesson starts with the camera locked on; without it the lock stays as the player left it.
 // watch(t, sim, look): the same for goals that are not one event, asked every tick. keep(sim): what is put right every tick.
+const LEAPS=2.6; // from how far away the dummy leaps, in metres
 export const LESSONS=[
   { id:'move', locked:false, title:'Move', key:['Forward','Left','Back','Right'], text:k => `Walk around with ${k.join(', ')}.`, watch:(t,sim) => { const f=sim.s.f[0]; t.far+=Math.hypot(f.vx,f.vz)*TICK; return t.far>=4; } },
   { id:'lock', locked:false, title:'Lock on', key:['Lock'], text:k => `Press ${k[0]} to lock your camera on to the enemy, so that you always face them. Press it again to let go. Only with bosses it locks on by itself.`, watch:(t,sim,look) => look.locked },
@@ -36,7 +37,8 @@ export const LESSONS=[
   { id:'jump', title:'Jump', key:['Jump'], text:k => `Press ${k[0]} to jump.`, won:e => e.kind==='jump'&&mine(e) },
   { id:'sprint', title:'Sprint', key:['Forward'], text:k => `Tap ${k[0]} twice quickly and keep it held.`, watch:(t,sim) => { t.ran=sim.s.f[0].sprint?t.ran+TICK:0; return t.ran>=.5; } },
   { id:'jumpAttack', title:'Jump attack', key:['Jump','Attack'], text:k => `Press ${k[0]}, then ${k[1]} in the air, and land on the dummy. It can’t be blocked or parried.`, won:e => e.kind==='hit'&&onDummy(e)&&e.move==='jumpAttack' },
-  { id:'red', title:'Red flash', key:['Roll'], does:'charge', text:k => `A weapon that flashes red can’t be blocked or parried. Press ${k[0]} to roll out of its way.`, won:e => onDummy(e)&&e.kind==='miss'&&CHARGES.includes(e.move) },
+  { id:'yellow', title:'Yellow flash', key:['Block'], does:'charge', text:k => `A weapon that flashes yellow is about to land a charged attack. It goes through a block, but you can parry it: press ${k[0]} just before it lands.`, won:e => mine(e)&&e.kind==='parry'&&CHARGES.includes(e.move) },
+  { id:'red', title:'Red flash', key:['Roll'], does:'leap', text:k => `A weapon that flashes red can’t be blocked or parried. Press ${k[0]} to roll out of its way.`, won:e => onDummy(e)&&e.kind==='miss'&&e.move==='jumpAttack' },
   { id:'critical', title:'Critical strike', key:['Attack'], text:k => `The dummy’s posture is almost full. Hit it to drop it to one knee, then press ${k[0]} up close while the red circle shows. Nothing can hurt you during it.`, begin:sim => { sim.s.f[1].posture=RULES.posture-1; }, keep:sim => { const f=sim.s.f[1]; if (f.state==='free') f.posture=Math.max(f.posture,RULES.posture-1); }, won:e => e.kind==='hit'&&onDummy(e)&&e.move==='critical' },
   { id:'throw', title:'Throw your weapon', touch:'Press the Throw button.', key:['Block','Attack'], text:k => `Hold ${k[0]}, then press ${k[1]} to throw your weapon. It flies where the ring points.`, won:e => e.kind==='release'&&mine(e) },
   { id:'pickup', title:'Pick it up', key:['Block','Attack'], text:() => 'Throw your weapon again, then walk over it to pick it up. Without it you can only punch.', won:e => e.kind==='pickup'&&mine(e) },
@@ -60,10 +62,11 @@ export class Tutorial {
   think(sim) {
     const [you,f]=sim.s.f, does=this.lesson?.does, idle={}; if (!does||this.passed>=0||sim.s.freeze>0) return idle;
     if (this.press>0) { this.press-=STEP; return { attack:true }; }
+    if (does==='leap'&&f.state==='jump') return { forward:1, attack:f.t>.2 };
     if (f.state!=='free'||you.state==='stagger') return idle;
-    const m=ARMS[f.w].M[does==='charge'?'thrust':'slash1'], near=Math.max(1.3,m.travel-.35); if (sim.dist()>near) return { forward:.6 };
+    const m=ARMS[f.w].M[does==='charge'?'thrust':'slash1'], near=does==='leap'?LEAPS:Math.max(1.3,m.travel-.35); if (sim.dist()>near) return { forward:.6 };
     this.wait-=STEP; if (this.wait>0) return idle;
-    this.wait=1.4; this.press=does==='charge'?RULES.tapHold+.15:STEP; return { attack:true };
+    this.wait=1.4; if (does==='leap') return { forward:1, jump:true }; this.press=does==='charge'?RULES.tapHold+.15:STEP; return { attack:true };
   }
   // Called after every tick with that tick's events. Returns 'passed' at a success and 'next' when it is time to reset, for the next lesson or for the same one again.
   tick(sim, events, look) {

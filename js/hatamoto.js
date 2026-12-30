@@ -1,5 +1,5 @@
 // The Hatamoto, an opponent for practice and one of the Shogun's own guards in the samurai level: a fighter's size, with a long sword and a standard on his back. A stronger Samurai, asked for by
-// Clarence: more health, damage and posture, the same block, parry and combo of three, and two things of his own that flash red: a charged attack, and a grab that ends in a throw over his shoulder.
+// Clarence: more health, damage and posture, the same block, parry and combo of three, and two things of his own: a charged attack, which flashes yellow, and a grab, which flashes red and ends in a throw over his shoulder.
 import { NUMBERS } from './numbers.js';
 import { SCOUT, armWith, ScoutSim } from './scout.js';
 import { Tosses } from './blocks.js';

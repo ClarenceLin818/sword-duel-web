@@ -16,8 +16,8 @@ test('bullhorn: he can be chosen in practice, is twice a player’s size, has a 
   const m=mobOf('bullhorn'); assert.equal(m.Sim,BullhornSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='bullhorn').length,1); assert.equal(SCALE,2);
   const f=face(3).s.f[1]; assert.deepEqual([f.most,f.health,f.brim],[80,80,100]); assert.deepEqual(COMBO.map(k => M[k].hits[0].damage),SCOUT.damage.map(x => x*2)); });
 test('bullhorn: he never lets go of the log in an attack, and it stays out of the ground until the slam', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(BULLHORN_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.02,`${k} ${t}`); if (COMBO.includes(k)) assert.ok(bossSticks(q).log[1][1]>.31,`${k} ${t}`); } });
-test('bullhorn: every blow of the combo hits near and far, can be blocked and parried, and follows the one before', () => {
-  for (const k of COMBO) { for (const d of [1.3,2.2,3.4]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at; assert.ok(!UNPARRYABLE.includes(k));
+test('bullhorn: every blow of the combo hits near and far, follows the one before, and can be blocked and parried, except the ram, which only a dodge helps against', () => {
+  for (const k of COMBO) { for (const d of [1.3,2.2,3.4]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at; assert.equal(UNPARRYABLE.includes(k),k==='ram'); if (k==='ram') { for (const block of [() => true,t => t>at-.08]) { const g=run(face(2.4),k,t => ({ block:block(t) })); assert.equal(of(g,'block').length+of(g,'parry').length,0); assert.equal(of(g,'hit').length,1); } continue; }
     assert.equal(of(run(face(2.4),k,() => ({ block:true })),'block').length,1); const g=run(face(2.4),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'recoil'); assert.equal(g.s.f[1].posture,SCOUT.parried); }
   assert.ok(LOG.strings.some(o => o.moves.join()===COMBO.join())); });
 test('bullhorn: the slam goes through a block and a parry, with every weapon, and costs no posture for the guard', () => {

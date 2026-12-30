@@ -21,7 +21,7 @@ export default {
       rules:() => import('./orcmob.js'), look:() => import('./orcmob-look.js') },
     { id:'troll', name:'Troll', the:'the Troll', weapon:'spears', who:'A stooping hunter, a quarter taller than you, with a long spear. He strikes up to three times, and from further away he throws his spears. He never runs out of them. He never blocks or parries. Four hits beat him, and one parry breaks his posture.',
       rules:() => import('./troll.js'), look:() => import('./troll-look.js') },
-    { id:'bullhorn', name:'Bullhorn', the:'Bullhorn', weapon:'tree log', who:'A bull twice your size who fights with a whole tree log. You can block and parry his three blows. When the log flashes red he is about to slam it down, and nothing stops that: roll, dash or step aside, then hit him while he catches his breath. Ten hits beat him, and three parries break his posture.',
+    { id:'bullhorn', name:'Bullhorn', the:'Bullhorn', weapon:'tree log', who:'A bull twice your size who fights with a whole tree log. You can block and parry the two sweeps of his log. When it flashes red he either rams you with all his weight or slams the log down, and nothing stops that: roll, dash or step aside, then hit him while he catches his breath. Ten hits beat him, and three parries break his posture.',
       rules:() => import('./bullhorn.js'), look:() => import('./bullhorn-look.js') } ],
   bosses:[
     { id:'chop', name:'Big Chop', arena:'orcpit', place:3, weapon:'a one-sided axe', who:'a giant orc in The Bonepit', size:'He’s three times your size, with nearly five times your health and more than double your posture. One fight decides it.', won:'Big Chop is down', lost:'You got chopped',

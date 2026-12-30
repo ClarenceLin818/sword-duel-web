@@ -20,6 +20,7 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { ailing } from './effects.js';
 import { tinted, tints, Bubbles } from './effects-view.js';
+import { RED, YELLOW, warner, tones } from './flash-view.js';
 import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
@@ -61,11 +62,12 @@ export class View {
   }
   // ---------- set up ----------
   // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be blocked or parried.
+  // red.tone: a uniform with the colour in place of red, for a weapon that can flash yellow too.
   // shine: the same for a golden glow, under the red. red.ill: the same for the colour of a status effect, such as poison (effects-view.js).
-  toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }), ill=red?.ill; if (shine||ill) m.customProgramCacheKey=() => (shine?'shine':'')+(ill?'ill':'');
+  toon(o, red, shine) { const m=new T.MeshToonMaterial({ gradientMap:this.ramp, ...o }), ill=red?.ill, tone=red?.tone; if (shine||ill||tone) m.customProgramCacheKey=() => (shine?'shine':'')+(ill?'ill':'')+(tone?'tone':'');
     if (red) m.onBeforeCompile=s => {
-      s.uniforms.red=red; if (shine) s.uniforms.shine=shine; if (ill) { s.uniforms.ill=ill; s.uniforms.tint=ill.tint; }
-      s.fragmentShader=(shine?'uniform float shine;\n':'')+(ill?'uniform float ill;\nuniform vec3 tint;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':'')+(ill?'gl_FragColor.rgb=mix(gl_FragColor.rgb,tint*(.25+1.1*max(gl_FragColor.r,gl_FragColor.g)),ill);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.0052,.0194),red);'); };
+      s.uniforms.red=red; if (shine) s.uniforms.shine=shine; if (tone) s.uniforms.tone=tone; if (ill) { s.uniforms.ill=ill; s.uniforms.tint=ill.tint; }
+      s.fragmentShader=(shine?'uniform float shine;\n':'')+(ill?'uniform float ill;\nuniform vec3 tint;\n':'')+(tone?'uniform vec3 tone;\n':'')+'uniform float red;\n'+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(shine?'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.62,.03)*(.55+.9*max(gl_FragColor.r,gl_FragColor.g)),shine);\n':'')+(ill?'gl_FragColor.rgb=mix(gl_FragColor.rgb,tint*(.25+1.1*max(gl_FragColor.r,gl_FragColor.g)),ill);\n':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb,'+(tone?'tone':'vec3(1.,.0052,.0194)')+',red);'); };
       return m; }
   // flat triangles in, a mesh with a dark outline out
   mesh(P, col, uv, mat, fat=1.3) {
@@ -81,7 +83,7 @@ export class View {
   // The figure for one look. Each is made once and worn by one fighter at a time. n: how many others wear the same one.
   wear(look, n=0) { return this.worn[look+'/'+n]??=this.fighter(LOOKS[look]); }
   fighter({ team, coat, body }) { if (body) return this.stranger(team,body);
-    const { fighters:D, weapons:W }=this.data, hit={ value:0, ill:tinted() }, warn={ value:0 }, tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
+    const { fighters:D, weapons:W }=this.data, hit={ value:0, ill:tinted() }, warn=warner(), tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
       pal=W.swatches.map(s => new T.Color('#'+colours[s]));
     const paint=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), face=this.toon({ map:tex },hit);
     const root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
@@ -96,7 +98,7 @@ export class View {
   }
   // A figure that isn't made of the fighters' data: flat triangles by bone. Its face is made of groups that are closed, squashed and swapped.
   stranger(team, { parts, paint, held:things, wood, moods, pair, top, reds, draws, flag }) { Object.assign(this.data.weapons.weapons,things);
-    const hit={ value:0, ill:tinted() }, warn={ value:0 }, skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group();
+    const hit={ value:0, ill:tinted() }, warn=warner(), skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group();
     up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const make=(P, colours, mat, fat) => { const pal={}; return this.mesh(P.v,P.c.map(c => pal[c]??=new T.Color(colours[c])),null,mat,fat); }, bones={}, face={};
     for (const b of this.data.fighters.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
@@ -137,7 +139,7 @@ export class View {
         q.quaternion.setFromUnitVectors(UP,q.userData.v); g.add(q); }
       this.sparks.push({ g, m, t:1 }); }
     this.giantOf=[]; const each=[...Array(MOST).keys()];
-    this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:WARN.glint.color })); m.visible=false; S.add(m); return m; });
+    this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:RED })); m.visible=false; S.add(m); return m; });
     this.trails=each.map(() => {
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(16*18),3));
       const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false;
@@ -393,7 +395,7 @@ export class View {
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */
         if (v.hit.ill) tints(v.hit.ill,f,this.time,dt); v.struck=warns(f)&&(v.struck||f.flash<.35);
-        v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
+        tones(v.warn,f); v.warn.value=v.struck?0:warning(f,f.t+extra*tempo(f)); // a hit ends the warning for the rest of the attack
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.flag) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     const gift=s.f[isle?you:Math.max(0,me)];
@@ -500,7 +502,7 @@ export class View {
     return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
   trail(sim, i, extra, dt=0) {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra*tempo(f);
-    const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g;
+    const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g; if (g) gl.material.color.copy(m.yellow?YELLOW:RED);
     if (g) { const k=Math.sin((t-m.glint)/WARN.glint.time*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
     tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-lead&&t<m.end+.05; if (!tr.visible) { v.halt=-1; return; }

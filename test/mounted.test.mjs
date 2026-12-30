@@ -18,8 +18,8 @@ test('mounted: he can be chosen in practice, with a Tank’s health and one and 
   const m=mobOf('mounted'); assert.equal(m.Sim,MountedSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='mounted').length,1);
   const f=face(3).s.f[1]; assert.deepEqual([f.most,f.health,f.brim],[80,80,100]); assert.deepEqual(COMBO.map(k => M[k].hits[0].damage),KNIGHT.damage.map(x => x*1.5)); });
 test('mounted: every pose is whole, and no hoof goes through the floor', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(MOUNTED_CLIPS)]) for (let t=0;t<=m.total;t+=1/20) { const L=bossBones(bossPose(m,t)); for (const [n,b] of Object.entries(L)) if (b?.at) assert.ok([...b.at,...(b.y||[])].every(Number.isFinite),`${k} ${t} ${n}`); } assert.ok(PARTS.length>30); });
-test('mounted: every blow of the combo hits near and far, can be blocked and parried', () => {
-  for (const k of COMBO) { for (const d of [1.7,2.2,2.8]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at; assert.ok(!UNPARRYABLE.includes(k));
+test('mounted: every blow of the combo hits near and far, and can be blocked and parried, except the hooves, which only a dodge helps against', () => {
+  for (const k of COMBO) { for (const d of [1.7,2.2,2.8]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at; assert.equal(UNPARRYABLE.includes(k),k==='trample'); if (k==='trample') { for (const block of [() => true,t => t>at-.08]) { const g=run(face(2.3),k,t => ({ block:block(t) })); assert.equal(of(g,'block').length+of(g,'parry').length,0); assert.equal(of(g,'hit').length,1); } continue; }
     assert.equal(of(run(face(2.3),k,() => ({ block:true })),'block').length,1,k); const g=run(face(2.3),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'recoil'); assert.equal(g.s.f[1].posture,KNIGHT.parried); } });
 test('mounted: the charge goes through a block and a parry, hits once, and rides on past the player', () => {
   assert.ok(UNPARRYABLE.includes('ridedown'));
