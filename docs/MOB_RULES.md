@@ -4,17 +4,33 @@ One place for what Clarence decides about kinds of enemies and kinds of attacks.
 
 ## By role
 
-An enemy's health, posture and Souls follow from his role, the map's tier and the number of players (`TYPES` in `js/numbers.js`). The empty cells are for Clarence. **Don't fill them in without asking.** Once a cell has a rule, add a test for it to `test/types.test.mjs`, so that every enemy of the role is checked.
+Clarence's table of 30 Dec 2026, in Clarence's words. The two columns of colours follow Clarence's later messages where those say more, see "By type of attack". Whoever changes a rule here changes its test in `test/roles.test.mjs` too: it checks every enemy of every role, also one that is added later.
 
-| Role | Enemies | In numbers.js | Hits to beat him, tier 1 / 2 / 3 | Parries to break his posture | May block or parry | Charged attacks (yellow) | Red attacks | What it teaches | How the player beats it |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Weak | Peasant | `weak` | 3 / 4 / 5 | 1 |  | none |  |  |  |
-| Basic Melee | Scout, Depraved Scout, Orc with a club, Orc with an axe, Knight, Samurai, Troll | `basic` | 4 / 6 / 9 | 1, the Samurai 2 |  | none |  |  |  |
-| Basic Ranged | Wizard, Archer | `basic` | 4 / 6 / 9 | 1 |  | Archer: charged arrow |  |  |  |
-| Intermediary | Scout Sergeant, Hatamoto | `inter` | 8 / 12 / 18 | 2 |  | Hatamoto: charged sweep, out of each of his three cuts |  |  |  |
-| Tank | Bullhorn, Mounted Knight, Sumo | `tank` | 10 / 15 / 23 | 3 |  | none |  |  |  |
-| Mini-boss | Scoutmaster, Grand Wizard, Mountain Witch | `mini` | 20 / 30 / 45 | 4, the Scoutmaster 3 |  | none |  |  |  |
-| Boss | Big Toast, Sir Brightmane, Big Chop, The Shogun | `boss` | 50 / 75 / 112 | 6, Big Toast 5 |  | The Shogun: charged draw, held cut |  |  |  |
+| Role | Mobs | Charged attacks (yellow: parry only) | Red attacks (dodge only) | May block or parry | What it teaches | How to beat it |
+| --- | --- | --- | --- | --- | --- | --- |
+| Weak | Peasant | None | None | No | Nothing, is meant to make the other mobs feel stronger and an easy target for the player to test moves on | Should be easy to beat regardless of strategy however still presents a threat if the player does not block, parry or dodge/dash |
+| Basic Melee | Scout, Depraved Scout, Orc (club, axe), Knight, Samurai | None | None | Yes | Basic mechanics of the game: attack, block, parry, dodge/dash, good for practicing parrying/general gameplay | Reinforces parry is the best path |
+| Basic Ranged | Troll, Wizard, Archer | Archer: charged arrow. Troll: charged throw | None | No | Should have a focus on teaching dodging/dashing to improve movement, they are weaker in melee range so it also teaches the player to play more aggressive and exploit enemy weaknesses | The best method is to dodge and close the gap, play aggressive to exploit ranged mobs' lower health and weaker melee attacks taking away their main strength. Parry is still a viable strategy as it allows staggering the enemy from a distance making closing the gap easier. |
+| Intermediary Melee | Scout Sergeant, Hatamoto | Hatamoto: charged sweep | Hatamoto: grab | Yes | Stronger than Basic Melee mobs that challenges the player by being more punishing, introduces grab attacks | The player is required to make less mistakes than with a Basic Melee and learns they have to dodge grab attacks |
+| Intermediary Ranged | None yet, "we will create this in future" | Same as basic ranged, will have a charged stronger basic attack | Will most likely introduce new attack patterns such as an Area of Effect (AoE) attack that cannot be parried or blocked and relies on dodging | No | Stronger than Basic Ranged, will be more punishing to bad movement and introduce AoE attacks | Same strategy as fighting a basic ranged however will be more punishing towards mistakes |
+| Tank | Bullhorn, Mounted Knight, Sumo | None. Open: Sumo's third palm strike | Bullhorn: ram, Timber. Mounted Knight: hooves, ride down. Sumo: tackle, grab | No | Much larger health stats than previous enemies, teaches the player that not all fights can be settled quickly, able to absorb much more damage which will punish players for button mashing/getting greedy as they will be more likely to be caught mid attack. Tanks use tackling and grabbing attacks which cannot be interrupted which lays a trap and punishes players for getting greedy and not focusing on defence. | Parrying is still good as parrying Tank basic attacks open critical attacks, players will now need to focus on dodging tackle and grab attacks putting more focus on movement, playing defensively and avoiding getting greedy/button mashing |
+| Mini-boss | Scoutmaster, Grand Wizard, Mountain Witch, Troll Chieftain (on the way) | None. Open: Scoutmaster's slam, Witch's third claw | Scoutmaster: grab. Grand Wizard: storm, stream. Witch: bite, pounce | Depends on the mini-boss, Scoutmaster will not block or parry, the Grand Wizard will also not block or parry, the Witch will not block but will parry in her first phase however, in her 2nd phase she will not block or parry as her new fighting style is much more wild and focuses more on offensive pressure. Like bosses, mini-bosses will be judged on a case by case basis for whether they can block or parry. Troll Chieftain: "He cannot block or parry" | An introduction to bosses who can absorb the player's offence easily due to their high health stats, deal much more damage punishing players lacking movement and defense, teaches patience as the player will not be able to instantly burst down this enemy, also teaches the player to adjust their playstyle to suit their enemy and look for weaknesses. | Players will need good offence and defence. Offence will work on identifying openings in the mini-bosses attack patterns to find windows to punish the enemy. Defence will work on consistency of recognising and answering certain attacks in certain ways. Players who are good at parrying will come to realise they can use the boss's attacks against them by changing the rhythm of just avoiding the boss's damage to using their parry as a way to create a new opening for critical strikes and more damage |
+| Boss | Big Toast, Big Chop, Sir Brightmane, Shogun | Shogun: Charged draw, Held cut. Open: other heavy blows, such as Big Chop's cleave | Grabs, ground strikes, shockwaves, most spins and leaps | Depends on the boss, Big Toast, Big Chop will not block or parry, Sir Brightmane will block but not parry, Shogun can do both. Bosses should focus on offense not defense, blocking or parrying should occur rarely and is meant to disturb the player's rhythm however the core pillar of the boss is to be able to put out much more offense and pressure due to being able to absorb damage with their high health stats. Whether the boss can parry will vary on the theme of their character and will be judged case by case. | The ultimate test, players will need to use all their lessons from previous mobs consistently to win, players should be able to identify weaknesses of certain bosses and exploit those | Consistent performance across both offence and defence |
+
+Health, posture and Souls follow from the role, the map's tier and the number of players (`TYPES` in `js/numbers.js`):
+
+| Role | In numbers.js | Hits to beat him, tier 1 / 2 / 3 | Parries to break his posture |
+| --- | --- | --- | --- |
+| Weak | `weak` | 3 / 4 / 5 | 1 |
+| Basic Melee | `basic` | 4 / 6 / 9 | 1, the Samurai 2 |
+| Basic Ranged | `ranged` | 3 / 5 / 7 | 1 |
+| Intermediary Melee | `inter` | 8 / 12 / 18 | 2 |
+| Intermediary Ranged | none yet | | |
+| Tank | `tank` | 10 / 15 / 23 | 3 |
+| Mini-boss | `mini` | 20 / 30 / 45 | 4, the Scoutmaster 3 |
+| Boss | `boss` | 50 / 75 / 112 | 6, Big Toast 5 |
+
+The Depraved Scout never blocks or parries, which Clarence asked for when he was made. "May" allows that.
 
 The players' own charged attack, by holding the attack button, follows the same rule as everybody's.
 
@@ -41,7 +57,7 @@ Every attack of everybody is of one of these types (`js/attack-types.js`). What 
 
 **Charged attacks**, Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked", and "charged attacks refer to regular attacks that are held for longer". So a blow that is only heavy is not one. "The Shogun's Held Cut should be a yellow attack": it is his straight cut, held over his head. Who has them stands in the table by role.
 
-**Whole-body attacks**, Clarence, 30 Dec 2026: "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged". They are named in `body` in the enemy's kit and flash red whatever their type. Where a weapon or a hand does the hitting it is not one, also when he runs up to it, like Big Chop's and Sir Brightmane's running blows. Every one of them has to leave time to roll away more than a quarter of a second after the flash begins, which the test checks from four distances.
+**Whole-body attacks**, Clarence, 30 Dec 2026: "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged". They are named in `body` in the enemy's kit and flash red whatever their type. What counts is what does the hitting. Where it is a weapon or a hand, the attack stays like a basic one, also when he runs up to it and his body ends up close. Clarence, about Big Chop's charging chop and dragging uppercut and Sir Brightmane's running blow: they "are both weapon attacks so they can remain similar to basic attacks, both blockable and parryable". Every one of them has to leave time to roll away more than a quarter of a second after the flash begins, which the test checks from four distances.
 
 | Enemy | Whole-body attacks | Before 30 Dec 2026 |
 | --- | --- | --- |

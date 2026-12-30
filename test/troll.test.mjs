@@ -13,17 +13,17 @@ const face=(d, opts={}) => { const map=opts.map||0, g=new TrollSim({ seed:5, ...
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };
 const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=(t, b) => b.spT>=0&&b.spEnd<0;
 
-test('troll: he can be chosen in practice, is a quarter taller than a player, and has a third more health and one and a half times the damage of a Scout', () => {
+test('troll: he can be chosen in practice, is a quarter taller than a player, and has the Scout’s health and one and a half times the damage of a Scout', () => {
   const m=mobOf('troll'), f=face(3).s.f[1]; assert.equal(m.Sim,TrollSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='troll').length,1); assert.equal(SCALE,1.25);
-  assert.equal(f.health,32); assert.equal(f.brim,SCOUT.posture); assert.deepEqual(['stab','sweep','plunge'].map(k => M[k].hits[0].damage),SCOUT.damage.map(d => d*1.5)); });
+  assert.equal(f.health,24); assert.equal(f.brim,SCOUT.posture); assert.deepEqual(['stab','sweep','plunge'].map(k => M[k].hits[0].damage),SCOUT.damage.map(d => d*1.5)); });
 test('troll: his moves have names that no other opponent uses', () => { const others=[...BOSSES,...MOBS.filter(m => m.kit&&m.id!=='troll')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
 test('troll: his fists never leave the spear, and it stays out of the ground except where he drives it in', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(TROLL_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t), B=bossBones(q); assert.ok(bossStretch(q)<.02,`${k} ${t}`); for (const b in B) assert.ok(B[b].at.every(Number.isFinite)); if (k!=='plunge'&&!(k==='javelin'&&!armed({ state:'attack', move:k },t))) assert.ok(bossSticks(q).spear[1][1]>-.03,`${k} ${t}`); } });
 test('troll: every blow of the combo hits near and far, can be blocked and parried, and follows the one before', () => {
   for (const k of ['stab','sweep','plunge']) { assert.ok(!UNPARRYABLE.includes(k)); for (const d of [1,2,3]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at;
     assert.equal(of(run(face(2),k,() => ({ block:true })),'block').length,1,k); const g=run(face(2),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'stagger'); }
   assert.ok(SPEARS.strings.some(o => o.moves.join()==='stab,sweep,plunge')); });
-test('troll: four basic hits beat him with every weapon, and one parry breaks his posture', () => {
-  for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.6,{ w }), [,b]=g.s.f; for (let i=1;i<=4;i++) { assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); g.s.phase='fight'; g.resolve(0,move); } assert.equal(b.state,'dead'); }
+test('troll: three basic hits beat him with every weapon, and one parry breaks his posture', () => {
+  for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.6,{ w }), [,b]=g.s.f; for (let i=1;i<=3;i++) { assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); g.s.phase='fight'; g.resolve(0,move); } assert.equal(b.state,'dead'); }
   const g=face(2), b=g.s.f[1], block=t => ({ block:t>.48&&t<.8 }); run(g,'stab',block); assert.equal(b.state,'stagger'); });
 test('troll: a hit makes him give way, but doesn’t stop an attack', () => { const g=face(1.6), b=g.s.f[1]; g.resolve(0,'slash1'); assert.equal(b.state,'recoil'); const h=face(1.6), c=h.s.f[1]; h.begins(c,h.s.f[0],'stab'); h.resolve(0,'slash1'); assert.equal(c.state,'attack'); });
 test('troll: a thrown spear hits from near and far, and can be blocked, parried and rolled through', () => {

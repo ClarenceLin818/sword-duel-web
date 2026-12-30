@@ -5,7 +5,7 @@ import { MobSim, Throws, FLYING } from './blocks.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './troll-moves.js';
 import { joins } from './registry.js';
 
-// One and a half times the Scout's health, posture and damage (see numbers.js). Like the Scout he loses the same to every basic hit, whatever the weapon: the fifth one beats him, and the second parry breaks his posture.
+// A Basic Ranged mob (TYPES in numbers.js), with one and a half times the Scout's damage. Like the Scout he loses the same to every basic hit, whatever the weapon, and one parry breaks his posture.
 export const TROLL={ ...built('troll'), name:'Troll',
   radius:.52, kneel:2.4, critical:1.9, struck:TROLL_CLIPS.struck.total, ignite:TROLL_CLIPS.ignite.total,
   turn:5.2, aim:5.6, walk:STRIDE.speed, accel:16, hot:0, haste:1, // hot 0: he never gets a second phase

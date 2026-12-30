@@ -1,4 +1,4 @@
-// The two orcs, the Knight and the Peasant: the Scout's health, posture and damage, three blows, a block and a parry, each with a weapon of his own.
+// The two orcs, the Knight and the Peasant: the Scout's health, posture and damage, three blows, each with a weapon of his own. All but the Peasant block and parry.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES, Sim } from '../js/sim.js';
 import { SCOUT, scoutBot } from '../js/scout.js'; import { ORCS } from '../js/orcmob.js'; import { KNIGHT } from '../js/knight.js'; import { PEASANT } from '../js/peasant.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';

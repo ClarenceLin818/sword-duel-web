@@ -12,7 +12,7 @@ const RED={ a:'#D42A1C', m:'#9C1218', b:'#3A070E', fog:'#7A1A1C', haze:'#7A1A1C'
 export class RedSky {
   constructor(view) { this.view=view; this.k=0; this.was=null; }
   // The colours to change, with what they were before.
-  find() { const v=this.view, mood=v.arenas[v.map]?.userData.mood, L=[]; if (mood) { for (const k of ['a','b','m']) L.push([mood.sky[k].value,RED[k]]); L.push([mood.fog.value,RED.fog]); } if (v.S.fog?.color) L.push([v.S.fog.color,RED.haze]); for (const l of v.S.children) if (l.isLight) L.push([l.color,l===v.sun?RED.sun:RED.ambient]); return L.map(([c,to]) => ({ c, was:c.clone(), to:new T.Color(to) })); }
+  find() { const v=this.view, mood=v.arena?.userData.mood, L=[]; if (mood) { for (const k of ['a','b','m']) L.push([mood.sky[k].value,RED[k]]); L.push([mood.fog.value,RED.fog]); } if (v.S.fog?.color) L.push([v.S.fog.color,RED.haze]); for (const l of v.S.children) if (l.isLight) L.push([l.color,l===v.sun?RED.sun:RED.ambient]); return L.map(([c,to]) => ({ c, was:c.clone(), to:new T.Color(to) })); }
   set(k) { if (k===this.k&&this.map===this.view.map) return; if (this.was&&(k<=0||this.map!==this.view.map)) { for (const o of this.was) o.c.copy(o.was); this.was=null; } this.k=k; this.map=this.view.map; if (k<=0) return; this.was??=this.find(); for (const o of this.was) o.c.lerpColors(o.was,o.to,k); }
 }
 

@@ -17,7 +17,8 @@ const HIT=8, HEAVY=29/3, PARRY=40, SLACK=20; // HIT: what a basic hit of a playe
 // From tier 1 on, health and Souls grow by one and a half per tier. Tier 0 is Scout Island, the tutorial, and has its own, easier numbers. 0: no enemy of this type there yet.
 export const TYPES={
   weak:   { hits:[0,3,4,5],      parries:1, souls:[0,5,8,12] },         // the Peasant: weaker than the Samurai, asked for by Clarence
-  basic:  { hits:[3,4,6,9],      parries:1, souls:[5,10,15,22] },       // melee and ranged
+  basic:  { hits:[3,4,6,9],      parries:1, souls:[5,10,15,22] },       // melee
+  ranged: { hits:[0,3,5,7],      parries:1, souls:[0,10,15,22] },       // less health than those who come close, asked for by Clarence (30 Dec 2026)
   inter:  { hits:[6,8,12,18],    parries:2, souls:[10,20,30,45] },      // intermediary melee
   tank:   { hits:[0,10,15,23],   parries:3, souls:[0,30,45,68] },
   mini:   { hits:[15,20,30,45],  parries:4, souls:[50,75,110,170] },
@@ -59,19 +60,19 @@ export const NUMBERS={
   hatamoto:{ ...mob('inter',1), damage:[12,12,18], cost:[15,15,18], charge:{ damage:26, cost:20 }, grab:{ damage:28, wait:6, first:2.5 } },
 
   // ---------- mobs built like a boss ----------
-  troll:{ ...mob('basic',1),
+  troll:{ ...mob('ranged',1),
     blows:{ stab:[12,15], sweep:[12,15], plunge:[18,18], javelin:[12,12], skip:[0,0] },
     pause:[[.45,.95],[.45,.95]], first:.5, waits:{ leapAt:2.6 }, firsts:{ spinAt:0, leapAt:1 } },
   bullhorn:{ ...mob('tank',1), // twice an orc's damage
     blows:{ reap:[16,16], reap2:[16,16], ram:[24,24], timber:[36,30] },
     pause:[[.15,.50],[.15,.50]], first:.3, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },
-  wizard:{ ...mob('basic',1), // one and a half times the Knight's damage
+  wizard:{ ...mob('ranged',1), // one and a half times the Knight's damage
     blows:{ bolt:[12,12], crook:[12,12], retreat:[0,0] },
     pause:[[.45,1.00],[.45,1.00]], first:.6, waits:{ leapAt:2.3 }, firsts:{ spinAt:0, leapAt:1 } },
   grandwizard:{ ...mob('mini',1), // one and a half times the Wizard's damage. stream: every time it hurts, and it does so ten times
     blows:{ zap:[18,18], scepter:[18,18], storm:[24,18], stream:[6,0], blink:[0,0] },
     pause:[[.35,.80],[.35,.80]], first:.6, waits:{ leapAt:2, stormAt:9, streamAt:11 }, firsts:{ spinAt:0, leapAt:1, stormAt:4, streamAt:7 } },
-  archer:{ ...mob('basic',1),
+  archer:{ ...mob('ranged',1),
     blows:{ arrow:[10,12], longdraw:[20,24], bowswipe:[8,12], bowreturn:[8,12], hopback:[0,0] },
     pause:[[.35,.95],[.35,.95]], first:.6, waits:{ leapAt:2.2, spinAt:8 }, firsts:{ leapAt:1, spinAt:4 } },
   mounted:{ ...mob('tank',1), // one and a half times the Knight's damage

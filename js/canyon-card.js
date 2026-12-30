@@ -19,7 +19,7 @@ export default {
       rules:() => import('./orcmob.js'), look:() => import('./orcmob-look.js') },
     { id:'orcaxe', name:'Orc with an axe', the:'the Orc', weapon:'small axe', who:'One of Big Chop’s people, your size. His small axe is quick but short, and he leaps at you with the third chop. He blocks and parries. Four hits beat him, and one parry breaks his posture.', bot:true, basic:true,
       rules:() => import('./orcmob.js'), look:() => import('./orcmob-look.js') },
-    { id:'troll', name:'Troll', the:'the Troll', weapon:'spears', who:'A stooping hunter, a quarter taller than you, with a long spear. He strikes up to three times, and from further away he throws his spears. He never runs out of them. He never blocks or parries. Four hits beat him, and one parry breaks his posture.',
+    { id:'troll', name:'Troll', the:'the Troll', weapon:'spears', who:'A stooping hunter, a quarter taller than you, with a long spear. He strikes up to three times, and from further away he throws his spears. He never runs out of them. He never blocks or parries. Three hits beat him, and one parry breaks his posture.',
       rules:() => import('./troll.js'), look:() => import('./troll-look.js') },
     { id:'bullhorn', name:'Bullhorn', the:'Bullhorn', weapon:'tree log', who:'A bull twice your size who fights with a whole tree log. You can block and parry the two sweeps of his log. When it flashes red he either rams you with all his weight or slams the log down, and nothing stops that: roll, dash or step aside, then hit him while he catches his breath. Ten hits beat him, and three parries break his posture.',
       rules:() => import('./bullhorn.js'), look:() => import('./bullhorn-look.js') } ],
