@@ -65,7 +65,7 @@ export const STRINGS=[
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
 // attacks: of which type each of his moves is, see attack-types.js. red: which of them flash red, where the type doesn't say. body: in which of them he hits with his whole body: those always flash red. enlist makes the list unparryable of all that do.
 // grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see wards.js. music: his piece in music.js.
-// Optional. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player. patient: a hit's near and front only count at its end.
+// Optional. parts: more of his weapon that hits, such as the edge of an axe: a function of a pose that gives [from, to, radius] for each. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player.
 // steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
@@ -76,10 +76,13 @@ export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIP
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
+// What hits in blow h, in this pose, is what one sees of his weapon and nothing else: the plan "Fair hits for every attack", approved by Clarence, 31 Dec 2026. A list of [from, to, radius at the end, radius before it], as seen from him.
+// The check for it is tools/fair.mjs. What is no weapon has a rule of its own: shocks along the ground, whole bodies and grabs.
+export const shape=(kit, q, h) => { const s=kit.sticks(q); return [...(h.by==='both'?['r','l']:[h.by]).filter(k => s[k]).map(k => [...s[k],kit.thick,.10]),...(kit.parts?.(q)||[])]; };
 // Where his weapons are during every hit, worked out once: for each half tick, [fist, head] per weapon, before he is moved and turned.
-const path=(kit, k) => kit.paths[k]??=(m => m.hits.map(h => { const rows=[]; for (let t=h.at;t<=h.end+STEP;t+=STEP) { const s=kit.sticks(kit.pose(m,t)); rows.push((h.by==='both'?['r','l']:[h.by]).map(x => s[x])); } return rows; }))(kit.M[k]);
+const path=(kit, k) => kit.paths[k]??=(m => m.hits.map(h => { const rows=[]; for (let t=h.at;t<=h.end+STEP;t+=STEP) rows.push(shape(kit,kit.pose(m,t),h)); return rows; }))(kit.M[k]);
 // The shortest distance between a stick and an upright line from y0 to y1 at (x, z), as [distance, how far along the stick].
-function apart([a,b], x, z, y0, y1, thick) { let best=9, at=0; for (let i=0;i<=8;i++) { const u=i/8, px=a[0]+(b[0]-a[0])*u, py=a[1]+(b[1]-a[1])*u, pz=a[2]+(b[2]-a[2])*u, dy=py<y0?y0-py:py>y1?py-y1:0, d=Math.sqrt((px-x)**2+dy*dy+(pz-z)**2)-(u>.8?thick:.10); if (d<best) { best=d; at=u; } } return [best,at]; }
+export function apart([a,b,thick,shaft=thick], x, z, y0, y1) { let best=9, at=0; for (let i=0;i<=8;i++) { const u=i/8, px=a[0]+(b[0]-a[0])*u, py=a[1]+(b[1]-a[1])*u, pz=a[2]+(b[2]-a[2])*u, dy=py<y0?y0-py:py>y1?py-y1:0, d=Math.sqrt((px-x)**2+dy*dy+(pz-z)**2)-(u>.8?thick:shaft); if (d<best) { best=d; at=u; } } return [best,at]; }
 
 class Boss extends Sim {
   get kit() { return TOAST; }
@@ -237,11 +240,10 @@ class Boss extends Sim {
   // Do the sticks touch the player at this moment? h.tall: a stick this high still counts, because he bends to reach someone small beside him.
   strikes(f, foe, m, n) {
     const h=m.hits[n], x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe);
-    const now=!this.kit.patient||m.heal||f.t+STEP*pace(f)>h.end; // the head of a patient boss's weapon gets the whole blow to land first
-    if (now&&h.near&&Math.hypot(x,z)<=h.near) return true;
-    if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&f.t>=(h.closes||0)-1e-6&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
+    if (h.near&&Math.hypot(x,z)<=h.near) return true;
+    if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
     const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
-    return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall),this.kit.thick)[0]<=this.spec.body[2]); }
+    return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall))[0]<=this.spec.body[2]); }
   begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
@@ -270,7 +272,8 @@ class Boss extends Sim {
       // until he sets off he judges how far to step
       if (m.backs&&f.far<0&&f.t>=m.backs[1]) f.far=f.goWas=0; // he has stepped back; if the player leaves meanwhile he can still step after them
       const b=this.kit.blows?.[f.move]; if (b&&f.t<=Math.max(m.go[0][0],m.backs?.[0]??0)&&(f.far>=0||f.t<=(m.backs?.[0]??9))) f.far=Math.max(m.backs&&f.t>m.backs[0]?0:-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
-      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-Math.max(RULES.radius+this.spec.radius+.25,m.keeps||0); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
+      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius+.25); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
+      if (m.follows&&b&&f.t>m.hits[0].at&&f.t<m.hits.at(-1).end) this.push(f,to,Math.max(0,Math.min(m.follows*quick*STEP,this.span()-b.reach))); // so that the second turn of a whirl reaches somebody whom the first has thrown back
       if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }

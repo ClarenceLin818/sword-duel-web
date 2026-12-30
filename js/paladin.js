@@ -30,7 +30,7 @@ const STRINGS=[
 
 // When he calls spear number i.
 export const called=(f,i) => SPEARS.calls[0]+i*f.every;
-export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears', ward:'shaftup shaftheld' }, wards:{ raise:['shaftup','shaftup'], blocks:['shaftheld','shaftheld'] }, red:'whirl', blows:BLOWS, patient:true, steady:['light','spears'],
+export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears', ward:'shaftup shaftheld' }, wards:{ raise:['shaftup','shaftup'], blocks:['shaftheld','shaftheld'] }, red:'whirl', blows:BLOWS, steady:['light','spears'],
   own:{ lights:0, lightAt:0, dented:0, spearsAt:SPEARS.first, spears:0, every:1, marks:[] }, wakes:{ spearsAt:SPEARS.first }, check:b => Array.isArray(b.marks)&&b.marks.length<=75&&b.spears<=25&&b.marks.length%3===0&&b.marks.every(Number.isFinite), sounds:{ light:[['gather',1.35],['light',LIGHT.at-.02]], ignite:'gather' } });
 
 const turnTo=(f,foe) => { const a=Math.atan2(foe.x-f.x,foe.z-f.z)-f.face; return Math.atan2(Math.sin(a),Math.cos(a)); };

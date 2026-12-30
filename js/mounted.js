@@ -114,6 +114,6 @@ export class MountedSim extends MobSim {
   strikes(f, foe, m, n) {
     const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c;
     if (f.move==='ridedown') { const C=CHARGE; return runs(f)&&f.gait>3&&(Math.abs(right)<=C.side&&ahead>=C.reach[0]&&ahead<=C.reach[1]||right>=C.sword[0]&&right<=C.sword[1]&&ahead>=0&&ahead<=C.sword[2]); }
-    if (super.strikes(f,foe,m,n)) return true; const h=m.hits[n].arc, a=Math.atan2(right,ahead)*180/Math.PI; return !!h&&Math.hypot(x,z)<=h[0]&&a>=h[1]&&a<=h[2]; }
+    return super.strikes(f,foe,m,n); }
 }
 joins('mounted',{ name:'Mounted Knight', Sim:MountedSim, kit:SABRE, wide:.75, tall:1.45, turns:2.6 });

@@ -93,15 +93,15 @@ function flow(m, w) {
   const n=Math.round(total*FPS), ts=Array.from({ length:n+1 },(_,i) => i/n*total), dirs=ts.map(t => points(track(lines.sword,t))), ed=edges(dirs,start?start.ed:G.ed,end.ed);
   return { lines, keys:ts.map((t,i) => { const q={ ...G, t:+t.toFixed(4), rd:dirs[i], ed:ed[i] }; for (const k of WAYS) { const v=track(lines[k],t); q[k]=Array.isArray(G[k])?v:v[0]; } return q; }) }; }
 
-// hits: when each blow can land. by: with the sword or the hooves. front: also hits everyone straight ahead up to this far. arc: also everyone up to this far, between these angles to the right. go: metres travelled by time. aim: until when he still turns to the player.
+// hits: when each blow can land. by: with the sword or the hooves. front: also hits everyone straight ahead up to this far, for the hooves, because the whole horse comes down. go: metres travelled by time. aim: until when he still turns to the player.
 // slant: he keeps the player this many degrees to the right of straight ahead, because a rider can't strike over his horse's head. chain: from here the next move of a string can start.
-const hew = { name:'Sabre cut', side:'parryL', total:1.55, slant:24, aim:.42, chain:.90, hits:[{ at:.56, end:.70, by:'sword', arc:[2.75,-8,62] }], go:[[.26,0],[.62,.8]], swing:{
+const hew = { name:'Sabre cut', side:'parryL', total:1.55, slant:24, aim:.42, chain:.90, hits:[{ at:.56, end:.70, by:'sword' }], go:[[.26,0],[.62,.8]], swing:{
   sword:[[.18,30,96],[.34,34,134],[.42,33,130],[.49,29,92],[.56,25,44],[.62,24,4],[.68,27,-28],[.77,42,-50],[.90,92,-58],[1.05,128,-44],[1.24,96,8],[1.42,42,46]],
   r:[[.18,.46,.52,.10],[.35,.43,.66,-.05],[.43,.44,.66,.06],[.52,.48,.54,.32],[.60,.52,.30,.52],[.70,.56,.04,.46],[.88,.54,-.10,.16],[1.05,.52,-.04,.02],[1.28,.50,.12,.20]],
   c:[[.16,0,-18,2],[.33,-8,-30,4],[.42,-5,-26,5],[.54,13,2,9],[.66,25,22,14],[.80,27,28,16],[1.02,16,14,9],[1.30,6,-2,2]], look:[[.35,2],[.62,14],[.9,14],[1.3,5]], side:[[.30,22],[.80,26],[1.2,10]], er:[[.35,40],[.60,16],[1.0,20]], l:[[.35,-.19,.16,.28],[.66,-.13,.06,.42],[1.1,-.16,.09,.36]],
   rear:[[.22,3],[.40,5],[.60,-3],[.78,-2],[1.1,0]], p:[[.22,0,-.03,-.05],[.42,0,-.02,-.07],[.62,0,-.05,.04],[.85,0,-.03,.02],[1.2,0,0,0]], lean:[[.40,-3],[.68,5],[1.1,1]], n:[[.25,62,46,-14],[.45,66,44,-20],[.70,48,34,-16],[1.1,54,40,-4]], tl:[[.40,30,8],[.80,38,-10],[1.2,18,0]] } };
 // The blade swings on behind him, over his head, and comes down on the other side of the horse's neck.
-const cross2 = { name:'Cross cut', side:'parryR', total:1.55, slant:-24, aim:.40, chain:.90, hits:[{ at:.54, end:.68, by:'sword', arc:[2.75,-62,8] }], go:[[.26,0],[.60,.8]], swing:{ over:true,
+const cross2 = { name:'Cross cut', side:'parryR', total:1.55, slant:-24, aim:.40, chain:.90, hits:[{ at:.54, end:.68, by:'sword' }], go:[[.26,0],[.60,.8]], swing:{ over:true,
   sword:[[.12,-60,214],[.25,-36,172],[.36,-29,140],[.42,-28,122],[.48,-27,88],[.54,-26,44],[.60,-25,4],[.66,-28,-26],[.76,-44,-44],[.92,-72,-44],[1.08,-62,-6],[1.30,-6,48]],
   r:[[.12,.52,.16,-.10],[.26,.44,.56,-.10],[.38,.28,.70,.04],[.48,.12,.60,.32],[.58,-.06,.34,.50],[.68,-.16,.10,.46],[.84,-.20,.00,.36],[1.06,-.02,.14,.36],[1.32,.36,.22,.30]],
   c:[[.12,8,4,4],[.30,-6,-22,0],[.40,-4,-18,-3],[.52,13,10,-9],[.64,25,30,-14],[.78,27,38,-16],[1.02,17,24,-9],[1.32,6,0,0]], look:[[.30,2],[.60,14],[.9,14],[1.3,5]], side:[[.30,-24],[.80,-30],[1.2,-8]], er:[[.30,42],[.60,24],[1.0,16]], l:[[.30,-.20,.02,.26],[.66,-.24,-.04,.18],[1.1,-.20,.06,.28]],
@@ -122,7 +122,7 @@ const ridedown = { name:'Ride down', side:'parryL', heavy:true, total:6, aim:.92
 
 export const MOUNTED_MOVES={}; { const ready={};
   for (const [k,{ swing, ...m }] of Object.entries({ hew, cross:cross2, trample, ridedown })) { const from={ cross:'hew', trample:'cross' }[k]; if (from) { const w=ready[from]; swing.after={ lines:w.lines, chain:w.chain, ed:bossPose(w,w.chain).ed }; }
-    if (k==='ridedown') swing.total=1.1; const f=flow({ ...m, total:swing.total||m.total },swing); ready[k]={ ...f, chain:m.chain }; const { damage, posture }=HURT[k]; MOUNTED_MOVES[k]={ ...m, id:k, damage, posture, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage, posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }; } }
+    if (k==='ridedown') swing.total=1.1; const f=flow({ ...m, total:swing.total||m.total },swing); ready[k]={ ...f, chain:m.chain }; const { damage, posture }=HURT[k]; MOUNTED_MOVES[k]={ ...m, id:k, damage, posture, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage, posture, heavy:!!m.heavy, side:m.side, tall:1.7, ...h })) }; } }
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; }, all=[1,1];
 // The horse has gone down on its knees, the rider hangs forward on its neck.
