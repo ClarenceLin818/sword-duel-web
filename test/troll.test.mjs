@@ -24,7 +24,7 @@ test('troll: every blow of the combo hits near and far, can be blocked and parri
   assert.ok(SPEARS.strings.some(o => o.moves.join()==='stab,sweep,plunge')); });
 test('troll: three basic hits beat him with every weapon, and one parry breaks his posture', () => {
   for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.6,{ w }), [,b]=g.s.f; for (let i=1;i<=3;i++) { assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); g.s.phase='fight'; g.resolve(0,move); } assert.equal(b.state,'dead'); }
-  const g=face(2), b=g.s.f[1], block=t => ({ block:t>.48&&t<.8 }); run(g,'stab',block); assert.equal(b.state,'stagger'); });
+  const g=face(2), b=g.s.f[1], block=t => ({ block:t>.37&&t<.7 }); run(g,'stab',block); assert.equal(b.state,'stagger'); });
 test('troll: a hit makes him give way, but doesn’t stop an attack', () => { const g=face(1.6), b=g.s.f[1]; g.resolve(0,'slash1'); assert.equal(b.state,'recoil'); const h=face(1.6), c=h.s.f[1]; h.begins(c,h.s.f[0],'stab'); h.resolve(0,'slash1'); assert.equal(c.state,'attack'); });
 test('troll: a thrown spear hits from near and far, and can be blocked, parried and rolled through', () => {
   for (const d of [1.2,3.5,6,9]) { const g=run(face(d),'javelin'), [hit]=of(g,'hit'); assert.equal(of(g,'hit').length,1,`at ${d}`); assert.equal(hit.move,'javelin'); assert.equal(hit.damage,M.javelin.hits[0].damage); }

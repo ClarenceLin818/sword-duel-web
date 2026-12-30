@@ -472,13 +472,14 @@ export class Sim {
     const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,pull*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
     f.x+=f.vx*STEP; f.z+=f.vz*STEP; if (f.span>0&&!--f.span) f.vx=f.vz=0;
     if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); this.push(f,f.carryA,f.carryV*(f.carry-u/2)/f.carryFor*u); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
-    if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=r-f.rootWas; f.rootWas=r;
+    if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=this.spaced(f,foe,r-f.rootWas); f.rootWas=r;
       // A charged spear stops at spear's length from someone ahead, so that its point lands and not its shaft.
       if (step>0&&!f.landed&&CHARGES.includes(f.move)&&M[f.move].near>1&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2) step=Math.min(step,Math.max(0,this.dist()-M[f.move].near-RULES.spearStop));
       this.push(f,f.face,step);
       if (f.extra) { const u=Math.max(0,Math.min(1,(f.t-.03)/(M[f.move].hit-(f.move==='critical'?.08:.06)))), e=f.extra*u*u*(3-2*u); this.push(f,f.face,e-f.extraWas); f.extraWas=e; } }
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.away(f,foe),q); }
   }
+  spaced(f, foe, step) { return step; } // how far the step of an attack goes at this moment, for somebody who minds his distance
   steers(f) { return f.move==='jumpAttack'&&f.aimed?-1:f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
   release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyP=f.lift; f.flyK=f.draw; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; f.stuck=0; this.emit('release',this.s.f.indexOf(f)); }

@@ -2,7 +2,7 @@
 // reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get knight_ in front.
 // The shield is held like the Sergeant's second stick: the left hand is at l, ld is up along the shield and le is where its front points.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose, G, prepare } from './moves.js';
-import { swing, enlist, refit } from './scout-moves.js';
+import { swing, enlist, refit, wield } from './scout-moves.js';
 
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), unit=v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, dot=(a, b) => a.reduce((s,v,i) => s+v*b[i],0), clamp=x => Math.min(1,Math.max(0,x));
 // His chest's own directions for a turn c: right, up and forward.
@@ -19,31 +19,11 @@ export const guard={ p:[0,-.09,0], c:[6,-20,0], g:[.37,.98,.12], d:[-.06,.62,.78
 // The block: he ducks behind the shield and looks over its edge.
 export const hold={ p:[0,-.14,-.04], c:[8,-10,0], g:[.40,.98,-.02], d:[-.02,.70,.71], e:[0,-.71,.70], ...S([.00,1.08,.50],[-.02,.99,.10],[.02,-.10,.99]) };
 const FR=[.14,0,.20], FL=[-.16,0,-.20], at=(pose, t, root, more) => ({ t, root, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
-const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 const L=(x, y, z) => ({ lw:0, hs:.17, l:[x,y,z] }); // only where the hand is: the shield finds its own way
 
-// ---------- the combo: a cut from the right shoulder, a backhand, and a thrust past the shield ----------
-const cut=[ at(guard,0,0),
-  { t:.10, root:0, p:[.03,-.12,-.05], c:[2,-34,3], g:[.41,1.14,.00], d:[.16,.86,-.10], e:[0,.12,.99], ...L(-.10,1.08,.48) },
-  { t:.20, root:0, p:[.05,-.13,-.09], c:[-4,-50,6], g:[.42,1.36,-.12], d:[.30,.70,-.65], e:[.2,.65,.73], ...L(-.08,1.12,.50), fr:[.14,.05,.24], fl:FL },
-  { t:.285, root:.08, p:[.05,-.12,-.08], c:[-6,-56,7], g:[.41,1.40,-.18], d:[.22,.50,-.84], e:[.2,.84,.50], ...L(-.08,1.13,.50), fr:[.15,.12,.42], fl:FL },
-  { t:.365, root:.28, c:[5,-20,1], g:[.34,1.32,.30], d:[.46,.78,.42], e:[-.3,-.35,.9], ...L(-.28,1.08,.38) },
-  { t:.42, root:.44, p:[0,-.17,.05], c:[14,6,-4], g:[.12,1.12,.56], d:[.22,.16,.96], e:[-.6,-.77,.26], ...L(-.42,1.02,.18), fr:[.14,0,.68], fl:[-.16,.06,.06] },
-  { t:.46, root:.48, c:[19,26,-8], g:[-.10,.96,.52], d:[-.30,-.20,.93], e:[-.7,-.65,-.4], ...L(-.48,.99,.02) },
-  { t:.51, root:.48, p:[-.03,-.20,.06], c:[21,42,-10], g:[-.26,.86,.30], d:[-.74,-.36,.55], e:[-.5,-.3,-.8], ...L(-.49,.96,-.10), fr:[.14,0,.68], fl:[-.16,.08,.12] },
-  { t:.57, root:.48, p:[-.03,-.20,.06], c:[20,47,-10], g:[-.30,.86,.23], d:[-.88,-.32,.32], e:[-.35,-.25,-.9], ...L(-.47,.92,-.18), fr:[.14,0,.68], fl:[-.16,.08,.14] },
-  { t:.70, root:.48, c:[18,44,-9], g:[-.28,.88,.27], d:[-.86,-.28,.42], e:[-.4,-.25,-.88], ...L(-.47,.92,-.12), fr:[.14,0,.68], fl:[-.16,.06,.12] }, at(guard,1.05,.48) ];
-const back=[ from(cut,.57),
-  { t:.10, root:.02, p:[-.04,-.17,.03], c:[14,57,-7], g:[-.31,1.08,.16], d:[-.88,.20,-.34], e:[-.4,.1,.88], ...L(-.46,.82,-.16), fl:[-.18,.10,-.08] },
-  { t:.20, root:.08, p:[-.04,-.16,.03], c:[10,62,-6], g:[-.31,1.19,.10], d:[-.70,.28,-.65], e:[-.69,.1,.71], ...L(-.45,.80,-.12), fl:[-.18,.12,.10] },
-  { t:.28, root:.27, c:[10,28,-1], g:[-.20,1.21,.42], d:[-.80,.14,.58], e:[.58,0,.8], ...L(-.46,.84,.02), fl:[-.18,.06,.42] },
-  { t:.32, root:.35, p:[0,-.16,.06], c:[10,4,2], g:[.04,1.15,.57], d:[-.10,.08,.99], e:[.99,0,.1], ...L(-.42,.92,.16), fr:[.14,0,.20], fl:[-.17,0,.54] },
-  { t:.36, root:.37, c:[8,-20,5], g:[.32,1.14,.46], d:[.64,.16,.75], e:[.75,0,-.64], ...L(-.36,1.00,.30) },
-  { t:.42, root:.37, p:[.03,-.14,.04], c:[5,-39,8], g:[.50,1.20,.20], d:[.96,.26,.02], e:[.02,0,-1], ...L(-.22,1.10,.46), fr:[.14,0,.20], fl:[-.17,0,.54] },
-  { t:.48, root:.37, p:[.03,-.13,.03], c:[3,-44,8], g:[.51,1.24,.09], d:[.90,.40,-.16], e:[-.2,0,-.98], ...L(-.18,1.10,.48), fr:[.14,0,.20], fl:[-.17,0,.54] },
-  { t:.62, root:.37, c:[4,-40,7], g:[.49,1.20,.13], d:[.87,.49,-.04], e:[-.1,0,-.99], ...L(-.17,1.09,.48), fr:[.14,0,.20], fl:[-.17,0,.54] }, { t:.80, fr:[.14,.05,.40], fl:[-.17,0,.42] }, at(guard,.98,.37) ];
+// ---------- the combo: the cuts of every sword, with one hand, and in place of the third a thrust past the shield ----------
 // He gathers himself behind the shield with the sword drawn far back, then the shield goes aside and the whole body goes in behind the point.
-const stab=[ from(back,.48),
+const stab=[ {},
   { t:.13, root:.01, p:[.02,-.16,-.04], c:[6,-50,4], g:[.46,1.16,-.06], d:[.40,.36,.84], e:[.2,-.93,.3], ...L(-.08,1.10,.49), fr:[.14,0,-.17], fl:[-.17,0,.17] },
   { t:.27, root:.02, p:[.02,-.20,-.10], c:[6,-62,3], g:[.42,1.15,-.27], d:[.02,.05,1], e:[0,-1,.05], ...L(-.02,1.12,.48), fr:[.14,.03,-.14], fl:[-.17,0,.17] },
   { t:.39, root:.10, p:[.02,-.20,-.10], c:[5,-66,3], g:[.41,1.15,-.31], d:[-.01,.04,1], e:[0,-1,.04], ...L(-.02,1.12,.48), fr:[.15,.12,.28], fl:[-.17,0,.17] },
@@ -53,8 +33,7 @@ const stab=[ from(back,.48),
   { t:.63, root:.73, p:[0,-.27,.11], c:[19,45,-4], g:[.04,1.14,.79], d:[-.02,-.02,1], e:[0,-1,-.02], ...L(-.50,.96,-.10), fr:[.14,0,.98], fl:[-.17,.07,.28] },
   { t:.84, root:.73, p:[0,-.26,.09], c:[17,38,-3], g:[.09,1.10,.70], d:[-.03,.03,1], e:[0,-1,.03], ...L(-.48,.97,-.02), fr:[.14,0,.98], fl:[-.17,.06,.28] },
   { t:1.06, root:.73, p:[0,-.20,.03], c:[12,8,-1], g:[.30,1.02,.36], d:[-.02,.24,.97], e:[0,-.97,.24], ...L(-.30,1.00,.32), fr:[.14,0,.98], fl:[-.17,.05,.42] }, at(guard,1.36,.73) ];
-export const attacks={ slash1:swing('Cut','High right to low left',[.42,.51,.57,.70,1.05],cut,'parryL'), slash2:swing('Backhand','Level, left to right',[.32,.42,.48,.62,.98],back,'parryR'), slash3:swing('Thrust','Straight ahead, past the shield',[.52,.62,null,1.02,1.36],stab,'parryL',{ heavy:true }) };
-attacks.slash1.next='knight_slash2'; attacks.slash2.next='knight_slash3';
+export const attacks=wield('knight','armingsword','basic',{ guard, own:{ slash3:swing('Thrust','Straight ahead, past the shield',[.52,.62,null,1.02,1.36],stab,'parryL',{ heavy:true }) }, hand:free, fr:FR, fl:FL });
 
 // ---------- block and parry, all with the shield ----------
 const behindIt=(t, root, dp, dc, l, more) => at({ ...hold, p:add([hold.p,1],[dp,1]), c:add([hold.c,1],[dc,1]), g:add([hold.g,1],[dp,1]), l }, t, root, more), still={ fr:FR, fl:FL }, step={ fr:[FR[0],0,.30], fl:FL };

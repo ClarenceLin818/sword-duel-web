@@ -12,6 +12,36 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 38 | 0.6 / 0.5 / 0.7 / 1.1 | js/weapons.js |
 | longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 26 | 0.45 / 0.35 / 0.4 / 0.9 | js/weapons.js |
 
+## Weapon classes
+
+Who carries which weapon, and when its basic blows land, in seconds from their start. The blows, their rhythm, side and sound are the class’s; a weapon only makes all of them faster or slower. Change them in js/weapon-classes.js, never for one enemy.
+
+How fast enemies use a weapon beside a player, by role: basic 0.9, inter 0.9, ranged 1, mini 1.
+
+### Sword
+
+| Who | Weapon | Speed | Shoulder cut | Backhand | Overhead cut | Charged thrust | A shape of its own |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Players | Quillblade | 1 | 0.4 | 0.3 | 0.45 | 0.8 |  |
+| Knight | Knight’s sword | 0.9 | 0.44 | 0.33 | 0.5 |  | a thrust past his shield |
+| Hatamoto | Long sword | 0.83 | 0.48 | 0.36 | 0.54 |  | a rising cut |
+| Samurai | Katana | 0.95 | 0.42 | 0.32 | 0.48 |  | a rising cut |
+
+### Axe
+
+| Who | Weapon | Speed | Side chop | Backhand hook | Overhead chop | Charged leaping chop | A shape of its own |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Players | Broadwing | 1 | 0.6 | 0.5 | 0.7 | 1.1 |  |
+| Orc with an axe | Small axe | 1.35 | 0.44 | 0.37 | 0.52 |  | a leaping chop |
+
+### Spear
+
+| Who | Weapon | Speed | Thrust | High thrust | Wide sweep | Charged lunge | Backhand sweep | A shape of its own |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Players | Longbill | 1 | 0.45 | 0.35 | 0.4 | 0.9 |  |  |
+| Troll | Troll’s spear | 1 | 0.45 |  | 0.4 |  |  |  |
+| Troll Chieftain | War spear | 1 | 0.45 |  | 0.4 |  | 0.26 |  |
+
 ## Mobs
 
 | Mob | Health | Posture | Attacks and damage | Where |

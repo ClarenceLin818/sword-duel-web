@@ -25,6 +25,8 @@ import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
 import { MODELS, modelsOf, ready, bring, drawn } from './stock.js';
+// The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the other in the second. gone, all: metres so far, and when he is there.
+const stepped=(q, gone, all) => { const u=clamp(gone/all,0,1), foot=(at, k) => { const e=ease(clamp(u*2-k,0,1)), on=e>0&&e<1; return [at[0],at[1]+(on?Math.min(.10,Math.abs(all)*.35)*Math.sin(e*Math.PI):0),at[2]+all*e-gone]; }; return { ...q, fr:foot(q.fr,all<0?1:0), fl:foot(q.fl,all<0?0:1) }; };
 const CINE=.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css
 
 export { LOOKS };
@@ -313,6 +315,7 @@ export class View {
     if (f.sip>=0) q=sipping(q,f.sip+extra); // only on Scout Island
     if (f.trig>=0&&f.state==='free') q=levelling(q,f.trig+extra);
     const r=q.root||0; if (r) q={ ...q, fr:[q.fr[0],q.fr[1],q.fr[2]-r], fl:[q.fl[0],q.fl[1],q.fl[2]-r] }; q.root=0;
+    if (f.state==='attack'&&f.strays) q=stepped(q,f.stray,f.strays);
     v.down=f.state==='rise'?clamp(-q.p[1]/.5,0,1):0; if (id==='rise'&&v.id==='shot') v.from=v.now=null; // nobody stands up on the way from the flight to the floor
     const kit=f.armed?f.w:'bare', swap=v.kit!==kit&&f.state!=='attack'&&f.state!=='pickup';
     if (v.id!==id||swap) {
