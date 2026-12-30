@@ -1,6 +1,6 @@
 # Adding a mob
 
-Don't read other mobs' files to learn the pattern: it is all here. Open only the one example named for your kind of mob.
+Read [MOB_RULES.md](MOB_RULES.md) for the rules of his role and of each type of attack. Don't read other mobs' files to learn the pattern: it is all here. Open only the one example named for your kind of mob.
 
 ## 1. Pick the kind
 
@@ -10,18 +10,21 @@ Don't read other mobs' files to learn the pattern: it is all here. Open only the
 | Scout-like with one extra move | As above plus a charged attack or a grab that ends in a throw | `hatamoto.js` | The spec with `charge` and/or `grab`, `class X extends Tosses(ScoutSim)` for the grab, and a bot wrapper like `hatamotoBot` |
 | Big or unusual | Larger than a player, ranged, mounted, grabs, teleports | the example in the table of parts below | A spec that starts with `built('<id>')`, moves with `hits`, and a kit made with `enlist` from `boss.js`; it thinks for itself |
 
-A grab stays red for as long as it can still catch somebody (Clarence, 29 Dec 2026): automatic with the parts `Grabs` and `Tosses`, otherwise give the move `catches:true`.
+Every attack gets a type: `attacks:{ combo:'stab sweep', shot:'javelin' }` in the kit of a big one, and `red:'…'` names those that flash red where the type leaves that open. A move without a type stops the game with an error. The blows, charged attacks and grab of a Scout-like one get theirs by themselves. With the type comes everything its attacks have in common, such as the red flash of a grab for as long as it can catch somebody.
+
+Every big enemy, mob or boss, has `BossSim` below him, and with it grabs: `grabs` and `holds` in the kit, explained at the top of `js/grabs.js`. His bones and the way they are posed come from `js/body.js`.
+
+Deaths and critical strikes: `felled`, `slain`, `defeat`, and if you like one per cause, such as `defeat_poison`. The names and what they fall back to: `js/ends.js`. A status effect: `gives:{ poison:35 }` on the attack, see `js/effects.js`. A mob with `side:0` in his level's places is on the players' side: nobody there hurts the other; he doesn't fight for them yet.
 
 A Scout-like mob gets block, parry, posture, the red flash rule, backstab, critical strike, target choice in levels, sight and hearing for free.
 
 ### Parts for a big or unusual mob (`js/blocks.js`)
 
-Take what he needs: `class SumoSim extends Charges(Grabs(MobSim)) { get kit() { return PALMS; } }`. What each part reads from the kit and the spec is written above it.
+Take what he needs: `class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }`. What each part reads from the kit and the spec is written above it.
 
 | Part | Gives | Settings | Example |
 | --- | --- | --- | --- |
 | `MobSim` | Combos (`strings`), rounds, backstabs, giving way when hit | `strings`, `basic`, `dent`, `flinch`, `bare` | `bullhorn.js` |
-| `Grabs` | Catches, holds, hurts, lets go | `kit.grabs`, `spec.reach`, `spec.wide` | `scoutmaster.js` |
 | `Charges` | Runs at somebody and through them, then skids | `kit.charge` | `sumo.js` |
 | `Throws` | A spear, arrow, fire bolt or anything else that flies | `kit.shot`, the flight's numbers | `troll.js`, `archer.js` |
 | `Blinks` | Vanishes and stands somewhere else | `kit.blink`, `spec.blink` | `grandwizard.js` |
