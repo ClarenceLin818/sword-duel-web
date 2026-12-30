@@ -11,7 +11,7 @@ import { joins } from './registry.js';
 
 export const SCOUT={
   ...NUMBERS.scout, // his health, posture and damage, see there
-  id:'scout', arm:'stick', look:'scout', // id: as in his card (catalog.js). look: his name in LOOKS (registry.js)
+  id:'scout', arm:'stick', meets:.12, look:'scout', // id: as in his card (catalog.js). look: his name in LOOKS (registry.js)
   // riposte: from how far his first blow after a parry reaches without help. lunge: how much further it may step then, more than the fighters', because the stick is short: a parry guarantees a hit.
   // His three blows. reach: the furthest distance between the two at contact, without the step of the attack. clears: as JUMP_CLEARS in sim.js.
   reach:[1.60,1.74,1.84], clears:[[.26,.48],[.24,.48],[.31,.44]],
@@ -23,10 +23,12 @@ export const SCOUT={
 // Somebody like the Scout with a weapon of a class, see weapon-classes.js: its weight, sound and how it hurts come from there. How far each blow reaches, which jumps clear it and from how far his answer to a parry lands are worked out from his clips and the length of his weapon (tools/blades.mjs), not written down.
 const BODY=.35, ARRIVES=.05; // metres from the middle of whoever is hit to where the weapon meets them; how much nearer than its full reach a blow after a parry has to bring him
 export const carrying=(variant, spec) => { const C=classOf(variant), of=BLADES[spec.arm]||{}, reach=spec.damage.map((_,i) => +(Math.max(0,...(of['slash'+(i+1)]||[]).map(r => r[3]))/100+BODY).toFixed(2));
-  return { ...spec, variant, weight:VARIANTS[variant].weight, sounds:C.sounds||undefined, blow:C.hurts, reach, clears:spec.damage.map((_,i) => CLEARS[spec.arm]?.['slash'+(i+1)]??null), meets:C.meets==null?null:spec.damage.map((_,i) => +((STRIKES[spec.arm]?.['slash'+(i+1)]??0)+C.meets).toFixed(2)), riposte:+(reach[0]+EXTRA[spec.arm+'_slash1'].ch.root.at(-1)[1]-ARRIVES).toFixed(2) }; };
+  return { ...spec, variant, weight:VARIANTS[variant].weight, sounds:C.sounds||undefined, blow:C.hurts, reach, clears:spec.damage.map((_,i) => CLEARS[spec.arm]?.['slash'+(i+1)]??null), meets:C.meets, riposte:+(reach[0]+EXTRA[spec.arm+'_slash1'].ch.root.at(-1)[1]-ARRIVES).toFixed(2) }; };
+// How far away somebody should stand as this blow lands. meets in his numbers: so many metres beyond the middle of the part that strikes, see weapon-classes.js; it comes from the class, or stands in his spec if his weapon has none yet.
+const meet=(spec, mv) => spec.meets==null||STRIKES[spec.arm]?.[mv]==null?undefined:+(STRIKES[spec.arm][mv]+spec.meets).toFixed(2);
 export const armWith=spec => { const id=spec.arm; RIPOSTE.reach[id]=spec.riposte; for (const k in spec.weight) IMPACT.weight[k][id]=spec.weight[k];
   const A=ARMS[id]={ id, type:id, blow:spec.blow||'sword', speed:1, parried:spec.parried, sounds:spec.sounds, M:Object.fromEntries(spec.damage.map((_,i) => { const mv='slash'+(i+1), c=EXTRA[id+'_'+mv], blade=BLADES[id]?.[mv]||null, edge=Math.asin(RULES.radius/spec.reach[i]), at=blade?blade.map(r => Math.atan2(r[2],r[3])):[0];
-  return [mv,{ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:c.chain, guard:c.guard, total:c.total, next:i<spec.damage.length-1?'slash'+(i+2):null, as:c.as, damage:spec.damage[i], posture:spec.cost[i], reach:spec.reach[i], near:0, travel:spec.reach[i]+c.ch.root.at(-1)[1],
+  return [mv,{ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:c.chain, guard:c.guard, total:c.total, next:i<spec.damage.length-1?'slash'+(i+2):null, as:c.as, damage:spec.damage[i], posture:spec.cost[i], reach:spec.reach[i], meets:meet(spec,mv), near:0, travel:spec.reach[i]+c.ch.root.at(-1)[1],
     parry:c.side, heavy:!!c.heavy, clears:spec.clears[i], root:c.ch.root, blade, arc:[Math.min(...at)-edge,Math.max(...at)+edge] }]; })) };
   const special=(mv, more) => { const c=EXTRA[id+'_'+mv]; return A.M[mv]={ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:null, guard:c.guard, total:c.total, glint:c.glint, next:null, near:0, parry:c.side, heavy:true, clears:null, root:c.ch.root, blade:null, arc:[-.35,.35], ...more }; }, { charge, grab }=spec;
   if (charge) for (const mv of CHARGES) { const { damage, cost, reach, clears }=charge, m=special(mv,{ damage, posture:cost, reach, clears }), edge=Math.asin(RULES.radius/reach); m.blade=BLADES[id]?.[mv]||null; if (m.blade) { const a=m.blade.map(r => Math.atan2(r[2],r[3])); m.arc=[Math.min(...a)-edge,Math.max(...a)+edge]; } m.travel=reach+m.root.at(-1)[1]; }
@@ -53,11 +55,11 @@ export class ScoutSim extends Sim {
   // stray: how much further forward (or, below 0, back) he has gone in this attack than his clip is drawn; strays: how much it is to be when the blow lands. The view needs both for his feet.
   start(f, move) { super.start(f,move); if (f.mob) f.stray=f.strays=0; }
   spaced(f, foe, step) {
-    const at=f.mob&&this.spec.meets?.[BASIC.indexOf(f.move)]; if (!at) return super.spaced(f,foe,step); const m=this.move(f), left=m.hit-SPACING.set-f.t, way=curve(m.root,m.hit)-curve(m.root,f.t)+step;
+    const m=this.move(f), at=f.mob&&m.meets; if (!at) return super.spaced(f,foe,step); const left=m.hit-SPACING.set-f.t, way=curve(m.root,m.hit)-curve(m.root,f.t)+step;
     if (f.t<=m.hit*SPACING.judges&&foe.state!=='dead'&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2) f.strays=Math.min(0,Math.max(-SPACING.back-way,this.dist()-at-way)+f.stray);
     const more=left>STEP?(f.strays-f.stray)*Math.min(1,f.t/.08)*STEP/left:f.landed?0:f.strays-f.stray; f.stray+=more; return step+more; }
   // While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where it needs them, with the steps he still has to take. A dash, a roll or a jump still gets past.
-  separate() { const [p,f]=this.s.f, at=f.mob&&f.state==='attack'&&!f.landed&&this.spec.meets?.[BASIC.indexOf(f.move)];
+  separate() { const [p,f]=this.s.f, at=f.mob&&f.state==='attack'&&!f.landed&&this.move(f).meets;
     if (at&&f.t<=this.move(f).hit+STEP&&!MOBILE[p.state]&&p.state!=='dead') { const d=this.dist()||.001, x=(p.x-f.x)/d, z=(p.z-f.z)/d, way=curve(this.move(f).root,this.move(f).hit)-f.rootWas, over=Math.min(at+Math.max(0,way+f.strays-f.stray)-d,-(p.vx*x+p.vz*z)*STEP); if (over>0) { p.x+=x*over; p.z+=z*over; } }
     super.separate(); }
   riposte(f, foe) { return f.mob?Math.min(this.spec.lunge??RIPOSTE.step,Math.max(0,this.dist()+foe.slide-RIPOSTE.reach[f.w]+RIPOSTE.spare)):super.riposte(f,foe); }

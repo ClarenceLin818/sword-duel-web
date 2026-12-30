@@ -4,12 +4,12 @@
 // Whoever CARRIES it brings damage and posture (numbers.js, for players weapons.js), his body and the attacks that only he has. How it looks is a model and nothing else.
 // So a change to a move here reaches everybody with a weapon of that class, and nobody can have the same blow with another wait: a variant only makes a whole move faster or slower. test/weapon-classes.test.mjs checks that for all of them. For people: docs/MOB_RULES.md.
 //
-// meets: an enemy with it steps up or back while he winds up, so that the part that strikes meets the body and not the haft (Clarence, 31 Dec 2026): so many metres beyond the middle of that part the middle of the player stands at the hit. A class without it comes as near as its clips are drawn. Where that part is comes from the clips, see STRIKES in blades.js; how he steps: SPACING and ScoutSim in scout.js.
+// meets: an enemy with it steps up or back while he winds up, so that the part that strikes meets the body and not the haft (Clarence, 31 Dec 2026): so many metres beyond the middle of that part the middle of the player stands at the hit. A player's own step ends there too, but nobody moves a player back. Where that part is comes from the clips, see STRIKES in blades.js; how an enemy steps: SPACING and ScoutSim in scout.js; a player: spaced in sim.js.
 //
 // A move: name. side: which parry stops it best. hit, end: from when to when it can hit. chain: when the next one of the combo starts. guard: when a block is possible again. total: when it is over. Seconds, for a variant of speed 1.
 // heavy: it hurts like a heavy blow when it ends a combo. ahead: when a sweeping blade is straight ahead. last: it ends a player's combo; chain is only for enemies who go on after it.
 export const CLASSES={
-  sword:{ name:'Sword', hurts:'sword', sounds:null, // null: metal, as in audio.js
+  sword:{ name:'Sword', hurts:'sword', sounds:null, meets:.12, // null: metal, as in audio.js
     moves:{
       slash1:{ name:'Shoulder cut', side:'parryL', hit:.40, end:.50, chain:.55, guard:.65, total:.95 },
       slash2:{ name:'Backhand', side:'parryR', hit:.30, end:.40, chain:.45, guard:.55, total:.85 },
@@ -21,7 +21,7 @@ export const CLASSES={
       slash2:{ name:'Backhand hook', side:'parryR', hit:.50, end:.60, chain:.68, guard:.85, total:1.20 },
       slash3:{ name:'Overhead chop', side:'parryL', hit:.70, end:.80, guard:1.30, total:1.55, heavy:true, last:true },
       thrust:{ name:'Charged leaping chop', side:'parryL', hit:1.10, end:1.20, guard:1.65, total:1.95, heavy:true, last:true } } },
-  spear:{ name:'Spear', hurts:'spear', sounds:null,
+  spear:{ name:'Spear', hurts:'spear', sounds:null, meets:0,
     moves:{
       slash1:{ name:'Thrust', side:'parryL', hit:.45, end:.55, chain:.60, guard:.75, total:1.05 },
       slash2:{ name:'High thrust', side:'parryL', hit:.35, end:.45, chain:.52, guard:.65, total:.95 },

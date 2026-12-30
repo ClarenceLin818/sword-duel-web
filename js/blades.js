@@ -88,8 +88,16 @@ export const CLEARS = { orcaxe:{"slash1":[0.26,0.48],"slash2":[0.28,0.46],"slash
   knight:{"slash1":[0.31,0.44],"slash2":[0.27,0.46],"slash3":[0.28,0.36]},
   hatamoto:{"slash1":[0.28,0.46],"slash2":[0.25,0.48],"slash3":[0.36,0.4]},
   samurai:{"slash1":[0.28,0.47],"slash2":[0.25,0.48],"slash3":[0.34,0.42]} };
-// For the same: how far in front of him the middle of the edge, point or blade is as it lands, in metres.
-export const STRIKES = { orcaxe:{"slash1":1.04,"slash2":1.02,"slash3":1.06},
+// For every blow: how far in front of whoever strikes the middle of the edge, point or blade is as it lands, in metres.
+export const STRIKES = { quillblade:{"slash1":1.11,"slash2":1.08,"slash3":1.1,"thrust":1.23,"charge2":1.23,"charge3":1.23,"sprintAttack":1.15,"dashAttack":1.22,"rollAttack":1.09},
+  broadwing:{"slash1":1.39,"slash2":1.28,"slash3":1.41,"thrust":1.42,"charge2":1.42,"charge3":1.42,"sprintAttack":1.38,"dashAttack":1.28,"rollAttack":1.24},
+  longbill:{"slash1":1.98,"slash2":1.97,"slash3":1.91,"thrust":2,"charge2":2,"charge3":2,"sprintAttack":1.99,"dashAttack":1.99,"rollAttack":1.93},
+  stick:{"slash1":0.84,"slash2":0.98,"slash3":1.02},
+  splinter:{"slash1":1.07,"slash2":1.08,"slash3":1.08,"slash4":1.08,"slash5":1.12},
+  twigs:{"slash1":0.96,"slash2":0.96,"slash3":0.97,"slash4":0.97,"slash5":0.98},
+  orcclub:{"slash1":1.2,"slash2":1.03,"slash3":1.2},
+  orcaxe:{"slash1":1.04,"slash2":1.02,"slash3":1.06},
   knight:{"slash1":0.97,"slash2":0.98,"slash3":1.18},
-  hatamoto:{"slash1":1.01,"slash2":0.98,"slash3":1},
-  samurai:{"slash1":0.96,"slash2":0.93,"slash3":0.96} };
+  hatamoto:{"slash1":1.01,"slash2":0.98,"slash3":1,"thrust":1.08,"charge2":1.08,"charge3":1.08},
+  samurai:{"slash1":0.96,"slash2":0.93,"slash3":0.96},
+  peasant:{"slash1":1.44,"slash2":1.36,"slash3":1.41} };

@@ -3,7 +3,8 @@
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
 import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THROW as TOSS, PUNCH, RIPOSTE, IMPACT, CRITICAL, criticalStep, diveGravity, jumpArc, hitPause, lockAfterParry, riposteStep, HEADINGS, curve, flight } from './moves.js';
-import { BLADES } from './blades.js';
+import { BLADES, STRIKES } from './blades.js';
+import { classOf } from './weapon-classes.js';
 import { BACKSTAB } from './backstab.js';
 import { mark, sorted, UNPARRYABLE } from './attack-types.js';
 import { EFFECTS, dose, wears, cure, touched } from './effects.js';
@@ -18,7 +19,6 @@ export const RULES = {
   parryWindow:.20, mashedWindow:.07, mashGap:.5, tapHold:.15, buffer:.20,
   hitPause:.10, parryPause:.06, stagger:1.5, light:[.30,.20], heavy:[.45,.30], parryMove:.34, jolt:.30,
   blockCost:2, hitCost:1, missHold:.20, coolDown:.50, // a blocked hit costs twice the posture in weapons.js, a clean one once; how much longer a jump attack that hit nobody stays down; wait between one dash or roll and the next
-  spearStop:.07, // how far outside its near a charged spear stops, in metres
   aimArc:Math.PI/12, aimLine:.5, guardArc:Math.PI/2, turn:12, face:4*Math.PI, // without the lock, an attack turns to an enemy this close to the direction of the reticle, or this close to its line in metres; how far to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
@@ -112,6 +112,7 @@ export function loadWeapons() {
     a.M[SPIN.move].hits = [0,1,2].map(i => ({ damage:s.damage[i], posture:s.posture[i], heavy:i===2 }));
     for (const mv in a.M) mark(a.M[mv],mv,OURS[mv],{ red:SPECIAL.unparryable.moves.includes(mv)||mv===SPIN.move });
     a.M.punch = a.M.punchR; // for the AI
+    for (const mv in STRIKES[id]) if (a.M[mv]&&classOf(id).meets!=null) a.M[mv].meets = +(STRIKES[id][mv]+classOf(id).meets).toFixed(2);
     for (const mv in a.M) {
       const m = a.M[mv], rows = m.blade = BLADES[id][mv]||null, tips = m.turns&&rows ? Math.max(...rows.flatMap(r => [0,2].map(i => Math.hypot(r[i],r[i+1]))))/100+RULES.radius : 0;
       if (tips) m.reach=m.travel=tips; const edge = Math.asin(RULES.radius/Math.max(1,m.reach)), at = rows ? rows.map(r => Math.atan2(r[2],r[3])) : [0];
@@ -471,15 +472,14 @@ export class Sim {
     if (f.span>0) { if (f.state!=='attack'||f.move!=='jumpAttack'||f.air<0) f.span=0; else { f.vx=wx=Math.sin(f.face)*f.spanV; f.vz=wz=Math.cos(f.face)*f.spanV; } } // the dive to its place
     const dx=wx-f.vx, dz=wz-f.vz, d=Math.hypot(dx,dz), k=d?Math.min(1,pull*STEP/d):0; f.vx+=dx*k; f.vz+=dz*k;
     f.x+=f.vx*STEP; f.z+=f.vz*STEP; if (f.span>0&&!--f.span) f.vx=f.vz=0;
-    if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); this.push(f,f.carryA,f.carryV*(f.carry-u/2)/f.carryFor*u); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
+    if (f.carry>0) { if (f.state!=='attack'||f.landed) f.carry=0; else if (f.t>0) { const u=Math.min(STEP,f.carry); const on=f.carryV*(f.carry-u/2)/f.carryFor*u; this.push(f,f.carryA,Math.cos(f.carryA-f.face)*on>0?this.spaced(f,foe,on):on); f.carry=f.carry-u>1e-6?f.carry-u:0; } }
     if (f.state==='attack'&&!f.stopped&&!(f.landed&&M[f.move].special)) { const r=curve(M[f.move].root,f.t); let step=this.spaced(f,foe,r-f.rootWas); f.rootWas=r;
-      // A charged spear stops at spear's length from someone ahead, so that its point lands and not its shaft.
-      if (step>0&&!f.landed&&CHARGES.includes(f.move)&&M[f.move].near>1&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2) step=Math.min(step,Math.max(0,this.dist()-M[f.move].near-RULES.spearStop));
       this.push(f,f.face,step);
       if (f.extra) { const u=Math.max(0,Math.min(1,(f.t-.03)/(M[f.move].hit-(f.move==='critical'?.08:.06)))), e=f.extra*u*u*(3-2*u); this.push(f,f.face,e-f.extraWas); f.extraWas=e; } }
     if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,this.away(f,foe),q); }
   }
-  spaced(f, foe, step) { return step; } // how far the step of an attack goes at this moment, for somebody who minds his distance
+  // How far the step of an attack goes at this moment. It ends where the edge, the point or the blade meets the enemy (meets of the move, see weapon-classes.js) instead of carrying the fighter on until only the shaft or the fist does. Nobody is moved back for it: where a player stands is up to them.
+  spaced(f, foe, step) { const at=this.move(f).meets; return step>0&&at&&!f.landed&&Math.cos(this.toward(f,foe)-f.face)>Math.SQRT1_2?Math.min(step,Math.max(0,this.dist()-at)):step; }
   steers(f) { return f.move==='jumpAttack'&&f.aimed?-1:f.move==='throw'?THROW.release:.3; } // how far into an attack it can still be aimed
   // ---------- the weapon out of the hand ----------
   release(f) { f.armed=false; f.thrown=true; f.toss=false; f.passed=''; f.flyFor=0; f.flyA=f.face; f.flyP=f.lift; f.flyK=f.draw; f.flyX=f.x; f.flyZ=f.z; f.restAt=-1; f.stuck=0; this.emit('release',this.s.f.indexOf(f)); }

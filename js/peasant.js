@@ -7,7 +7,7 @@ import { joins } from './registry.js';
 
 // stride: he only walks and never runs, also when he is after somebody. Asked for by Clarence. In metres a second; the players run at 5.
 // reach, clears, riposte and lunge: as in scout.js, for the length of his hoe
-export const PEASANT={ ...SCOUT, ...NUMBERS.peasant, id:'peasant', arm:'peasant', look:'peasant', stride:1.6, reach:[1.80,1.84,1.80], clears:[[.22,.51],[.24,.49],[.30,.45]], riposte:2.23, lunge:1.00, sounds:{ block:'woodblock', parry:'woodparry' } }; // a wooden shaft, but an iron edge
+export const PEASANT={ ...SCOUT, ...NUMBERS.peasant, id:'peasant', arm:'peasant', look:'peasant', stride:1.6, reach:[1.80,1.84,1.80], clears:[[.22,.51],[.24,.49],[.30,.45]], riposte:2.23, lunge:1.00, meets:.20, sounds:{ block:'woodblock', parry:'woodparry' } }; // a wooden shaft, but an iron edge
 armWith(PEASANT);
 export class PeasantSim extends ScoutSim {
   get spec() { return PEASANT; }
