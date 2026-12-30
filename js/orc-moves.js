@@ -94,53 +94,53 @@ function flow(m, w) {
 const ends0 = (K=[], v, total) => [[0,...v],...K,[total,...v]];
 
 // hits: when each blow can land and with what. by: axe, or body for the stomp (then only ring counts); ring: also hits everyone standing within this
-// many metres; front: also hits everyone straight ahead up to this far; near: also hits everyone this close, on every side. go: metres travelled by time (times the distance for a leap).
+// many metres. follows: how fast he goes after somebody thrown back between two turns of a whirl, in metres a second. go: metres travelled by time (times the distance for a leap).
 // aim: until when he still turns to the player. chain: from here the next move of a string can start. crack: the ground cracks at the landing.
-const chop = { name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe', front:3.6 }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-14],[1.16,-18]],
+const chop = { name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe' }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-14],[1.16,-18]],
   axe:[[.34,112,52],[.50,138,42],[.58,130,32],[.66,102,13],[.74,58,-5],[.84,0,-12],[.94,-58,-7],[1.02,-96,4],[1.13,-122,18],[1.32,-116,24],[1.66,-30,54]],
   body:[[.30,2,-28,4],[.47,0,-44,6],[.56,2,-39,5],[.68,9,-14,1],[.80,16,12,-3],[.92,17,34,-5],[1.04,16,47,-5],[1.16,13,50,-5],[1.36,12,45,-4],[1.68,12,16,0]],
   hips:[[.32,.03,-.07,-.06],[.48,.05,-.10,-.06],[.64,.01,-.12,.02],[.78,-.03,-.14,.06],[1.02,-.02,-.10,.05],[1.45,0,-.06,.01]], slide:[[.30,.16],[.50,.18],[.74,0],[1.15,0],[1.55,.10]],
   left:[[.42,.68,-.21,.34],[1.40,1.64,-.21,.12]], right:[[.72,1.00,.21,-.14],[1.64,1.86,.21,-.06]] } };
 // The axe swings on past his left shoulder, over it and comes down to the other side; then he hefts it up again.
-const chop2 = { name:'Back chop', side:'parryR', total:2.00, aim:.42, chain:1.00, ...HURT.chop2, hits:[{ at:.60, end:.80, by:'axe', front:3.6 }], go:[[.30,0],[.58,1.3]], swing:{ lead:[[.44,24],[.52,8],[.62],[.80]],
+const chop2 = { name:'Back chop', side:'parryR', total:2.00, aim:.42, chain:1.00, ...HURT.chop2, hits:[{ at:.60, end:.80, by:'axe' }], go:[[.30,0],[.58,1.3]], swing:{ lead:[[.44,24],[.52,8],[.62],[.80]],
   axe:[[.12,-145,0],[.26,-175,35],[.36,-157,43],[.44,-134,49],[.52,-88,43],[.60,-32,27],[.70,16,6],[.80,48,-2],[.92,66,-1],[1.08,74,4],[1.24,72,3],[1.60,68,28]],
   body:[[.12,9,55,-6],[.26,-2,60,-8],[.36,-3,57,-7],[.46,3,38,-4],[.56,14,11,0],[.66,22,-6,3],[.80,24,-24,5],[.96,21,-32,6],[1.20,19,-30,5],[1.60,14,-4,1]],
   hips:[[.16,-.04,-.08,.02],[.34,-.05,-.06,-.03],[.50,-.01,-.10,.04],[.68,.02,-.16,.07],[.95,.03,-.14,.06],[1.24,.02,-.13,.05],[1.60,0,-.07,.01]], slide:[[.30,.10],[.60,0],[1.20,0],[1.60,.10]],
   left:[[.28,.54,-.21,.34],[1.46,1.70,-.21,.12]], right:[[.04,.26,.21,-.06],[.62,.88,.21,-.12],[1.70,1.92,.21,-.06]] } };
 // The axe stays in the ground for a moment: the best opening after a parryable blow. He pulls twice before it comes free.
-const cleave = { name:'Skullsplitter', side:'parryL', heavy:true, slam:true, total:2.95, aim:.78, ...HURT.cleave, hits:[{ at:.98, end:1.10, by:'axe', front:5.2 }], go:[[.62,0],[.94,1.6]], swing:{ edge:[[.74,0],[2.18,0]],
+const cleave = { name:'Skullsplitter', side:'parryL', heavy:true, slam:true, total:2.95, aim:.78, ...HURT.cleave, hits:[{ at:.98, end:1.10, by:'axe' }], go:[[.62,0],[.94,1.6]], swing:{ edge:[[.74,0],[2.18,0]],
   axe:[[.16,58,38],[.42,30,92],[.62,10,128],[.74,6,136],[.82,4,126],[.90,2,99],[.98,0,50],[1.05,0,11],[1.09,0,9.5],[1.50,0,10],[1.94,0,9.5],[2.06,0,15],[2.18,0,10],[2.34,8,20],[2.62,34,34]],
   body:[[.14,17,6,0],[.40,-4,-4,0],[.62,-14,-5,0],[.76,-15,-4,0],[.88,2,0,0],[1.00,28,2,0],[1.06,36,3,0],[1.25,33,3,0],[1.55,34.5,3,0],[1.90,33,3,0],[1.98,37,3,1],[2.10,24,-3,2],[2.20,33,3,0],[2.36,12,-2,1],[2.62,6,4,0]],
   hips:[[.16,0,-.10,0],[.42,0,-.01,-.04],[.70,0,.03,-.06],[.84,0,-.04,.02],[.98,0,-.15,.06],[1.05,0,-.19,.07],[1.25,0,-.165,.07],[1.90,0,-.17,.07],[2.08,0,-.15,-.01],[2.20,0,-.17,.04],[2.40,0,-.09,-.07],[2.66,0,-.05,-.02]], slide:[[.18,.22],[.70,.20],[.98,0],[1.95,0],[2.20,.10],[2.60,.10]],
   left:[[.58,.90,-.21,.36],[2.62,2.86,-.21,.12]], right:[[.86,1.10,.23,-.20],[2.24,2.46,.23,-.34,.05],[2.46,2.68,.21,-.06]] } };
 // Low, round the player's feet.
-const hook = { name:'Low sweep', side:'parryL', total:2.00, aim:.56, ...HURT.hook, hits:[{ at:.76, end:.98, by:'axe', front:3.4, tall:1.5 }], go:[[.44,0],[.72,1.0]], swing:{
+const hook = { name:'Low sweep', side:'parryL', total:2.00, aim:.56, ...HURT.hook, hits:[{ at:.76, end:.98, by:'axe', tall:1.5 }], go:[[.44,0],[.72,1.0]], swing:{
   axe:[[.34,112,12],[.52,136,-2],[.60,128,-6],[.68,100,-9],[.76,60,-12],[.87,0,-13],[.98,-60,-8],[1.08,-98,0],[1.20,-118,8],[1.38,-112,12],[1.70,-24,40]],
   body:[[.36,24,-28,4],[.50,28,-40,5],[.60,30,-34,4],[.74,33,-8,1],[.87,33,16,-3],[1.00,30,38,-5],[1.14,26,46,-5],[1.36,23,42,-4],[1.70,14,16,0]],
   hips:[[.36,.04,-.19,-.04],[.54,.05,-.21,-.04],[.80,0,-.23,.05],[1.02,-.03,-.21,.05],[1.36,-.02,-.17,.03],[1.70,0,-.08,0]], slide:[[.32,.14],[.50,.14],[.76,0],[1.20,0],[1.60,.08]],
   left:[[.40,.70,-.25,.30],[1.44,1.68,-.21,.12]], right:[[.10,.32,.26,-.10],[.78,1.04,.25,-.16],[1.68,1.90,.21,-.06]] } };
 // He bounds at the player with the axe over his right shoulder and brings it down across him; one more step before he can stop.
-const charge = { name:'Charging chop', side:'parryL', heavy:true, slam:true, total:2.25, aim:.70, ...HURT.charge, hits:[{ at:.96, end:1.10, by:'axe', front:3.6 }], go:[[.30,0],[.50,.8],[.70,2.3],[.92,4.2],[1.06,4.6]], swing:{ edge:[[.91,-40],[1.11,-47],[1.44,-47]],
+const charge = { name:'Charging chop', side:'parryL', heavy:true, slam:true, total:2.25, aim:.70, ...HURT.charge, hits:[{ at:.96, end:1.10, by:'axe' }], go:[[.30,0],[.50,.8],[.70,2.3],[.92,4.2],[1.06,4.6]], swing:{ edge:[[.91,-40],[1.11,-47],[1.44,-47]],
   axe:[[.30,104,64],[.54,116,76],[.60,117,72],[.70,114,77],[.79,100,72],[.87,72,62],[.96,32,34],[1.04,-10,9],[1.12,-32,5],[1.24,-44,6],[1.44,-42,10],[1.84,18,32]],
   body:[[.28,14,-22,3],[.50,18,-34,5],[.70,10,-38,5],[.80,8,-28,3],[.92,20,-2,0],[1.04,30,18,-3],[1.16,31,28,-4],[1.30,34,29,-4],[1.50,26,25,-3],[1.88,14,11,0]],
   hips:[[.24,0,-.13,-.06],[.40,0,-.05,.03],[.50,0,-.12,.03],[.60,0,-.05,.04],[.70,0,-.12,.04],[.81,0,-.05,.05],[.94,0,-.14,.07],[1.06,0,-.19,.08],[1.30,0,-.17,.09],[1.50,0,-.14,.05],[1.88,0,-.07,.01]], slide:[[.30,.18],[.74,.18],[.98,0],[1.40,0],[1.80,.10]],
   left:[[.26,.50,-.20,.30,.09],[.68,.92,-.20,.34,.10],[1.56,1.80,-.21,.12]], right:[[.44,.70,.20,.30,.10],[.88,1.10,.20,-.22],[1.16,1.40,.22,-.06],] } };
 // Quick, for someone standing under his arms.
-const short = { name:'Short chop', side:'parryL', total:1.30, aim:.34, chain:.80, ...HURT.short, hits:[{ at:.44, end:.56, by:'axe', front:3.6 }], go:[[.18,0],[.42,.7]], swing:{ edge:[[.40,-14],[.56,-22],[.80,-24]],
+const short = { name:'Short chop', side:'parryL', total:1.30, aim:.34, chain:.80, ...HURT.short, hits:[{ at:.44, end:.56, by:'axe' }], go:[[.18,0],[.42,.7]], swing:{ edge:[[.40,-14],[.56,-22],[.80,-24]],
   axe:[[.17,54,72],[.25,48,80],[.32,40,74],[.38,28,59],[.44,13,37],[.50,0,14],[.57,-7,3],[.70,-9,3],[1.00,28,20]],
   body:[[.16,6,-6,1],[.26,2,-12,2],[.38,10,-4,0],[.50,21,8,-1],[.62,22,11,-1],[.98,15,9,0]], hips:[[.22,0,-.05,-.04],[.40,0,-.09,.02],[.52,0,-.13,.05],[.70,0,-.12,.05]], slide:[[.20,.14],[.46,0],[.80,0],[1.05,.06]],
   left:[[.16,.40,-.21,.26],[.94,1.14,-.21,.12]], right:[[.50,.72,.21,-.10],[1.12,1.28,.21,-.06,.03]] } };
 // Round on the spot for someone behind him, over his right or his left side: one foot opens, the body turns over it, the other foot swings round.
-const behind = { name:'Turning axe', side:'parryR', total:2.00, aim:0, turns:-180, ...HURT.behind, hits:[{ at:.66, end:.94, by:'axe', near:2.4 }], go:[[0,0],[1,0]], swing:{ lead:[[.32,107],[.70],[.80],[.94]],
+const behind = { name:'Turning axe', side:'parryR', total:2.00, aim:0, turns:-180, ...HURT.behind, hits:[{ at:.66, end:.94, by:'axe' }], go:[[0,0],[1,0]], swing:{ lead:[[.32,107],[.70],[.80],[.94]],
   axe:[[.26,20,42],[.42,-30,32],[.54,-50,25],[.66,-40,16],[.80,-10,-1],[.94,22,-6],[1.06,46,-6],[1.20,60,-2],[1.40,62,4],[1.70,68,30]], body:[[.24,10,22,-3],[.40,9,36,-5],[.52,12,26,-3],[.70,17,2,1],[.88,18,-20,4],[1.06,16,-30,5],[1.30,14,-26,4],[1.68,12,-2,0]],
   hips:[[.40,-.03,-.10,0],[.66,0,-.13,0],[.95,.02,-.13,.02],[1.45,0,-.07,0]], slide:[[.35,.10],[.64,0],[1.25,0],[1.65,.08]], look:[[.22,-10],[.60,-2]],
   spin:[[.28,3],[.42,-8],[.58,-58],[.72,-110],[.86,-155],[.98,-176],[1.08,-180]], right:[[.26,.50,.25,-.08],[.76,.98,.23,-.02]], left:[[.50,.76,-.24,.08],[1.44,1.66,-.21,.12]] } };
-const behindL = { name:'Turning axe', side:'parryL', total:2.00, aim:0, turns:180, ...HURT.behindL, hits:[{ at:.66, end:1.12, by:'axe', near:2.4 }], go:[[0,0],[1,0]], swing:{
+const behindL = { name:'Turning axe', side:'parryL', total:2.00, aim:0, turns:180, ...HURT.behindL, hits:[{ at:.66, end:1.12, by:'axe' }], go:[[0,0],[1,0]], swing:{
   axe:[[.26,86,44],[.42,102,34],[.54,96,20],[.66,74,6],[.80,42,-4],[.96,6,-8],[1.10,-30,-7],[1.24,-54,-1],[1.42,-58,8],[1.74,-2,42]], body:[[.24,10,-20,3],[.40,9,-36,5],[.52,12,-28,3],[.70,17,-4,-1],[.88,18,18,-4],[1.08,16,32,-5],[1.32,14,30,-4],[1.70,12,13,0]],
   hips:[[.40,.03,-.10,0],[.66,0,-.13,0],[.95,-.02,-.13,.02],[1.45,0,-.07,0]], slide:[[.35,.10],[.64,0],[1.30,0],[1.70,.08]], look:[[.22,-10],[.60,-2]],
   spin:[[.28,-3],[.42,8],[.58,56],[.72,106],[.86,150],[1.00,175],[1.10,180]], left:[[.26,.50,-.25,.06],[.76,.98,-.23,.14]], right:[[.50,.76,.24,.02],[1.46,1.68,.21,-.06]] } };
 // He runs with the axe trailing behind him, on the ground, and tears it upwards. It pulls him onto his toes and a step back.
-const rush = { name:'Dragging uppercut', side:'parryL', heavy:true, total:2.70, aim:1.05, ...HURT.rush, hits:[{ at:1.24, end:1.42, by:'axe', front:4.4 }], go:[[.30,0],[.58,1.5],[.85,3.5],[1.12,5.4],[1.24,5.8],[1.36,6.0]], swing:{ lead:[[1.10],[1.54]],
+const rush = { name:'Dragging uppercut', side:'parryL', heavy:true, total:2.70, aim:1.05, ...HURT.rush, hits:[{ at:1.24, end:1.42, by:'axe' }], go:[[.30,0],[.58,1.5],[.85,3.5],[1.12,5.4],[1.24,5.8],[1.36,6.0]], swing:{ lead:[[1.10],[1.54]],
   axe:[[.38,136,-11],[.80,148,-11],[.98,150,-11],[1.08,120,-9],[1.16,70,-12],[1.24,24,-11],[1.31,4,10],[1.40,-6,40],[1.50,-14,73],[1.62,-20,98],[1.78,-22,110],[2.00,-14,100],[2.36,30,66]],
   body:[[.36,24,-32,4],[.80,28,-37,3],[.98,29,-38,4],[1.10,28,-22,2],[1.22,22,0,-1],[1.34,8,18,-3],[1.48,-9,26,-4],[1.68,-12,28,-4],[1.95,-6,24,-3],[2.36,9,12,0]],
   hips:[[.36,0,-.17,-.04],[.46,0,-.10,.02],[.58,0,-.17,.03],[.71,0,-.10,.03],[.85,0,-.17,.03],[.98,0,-.11,.03],[1.12,0,-.19,.04],[1.26,0,-.14,.06],[1.48,0,.02,.05],[1.74,0,-.01,.0],[2.00,0,-.05,-.02],[2.36,0,-.06,0]], slide:[[.36,.08],[1.00,.06],[1.24,0],[1.60,0],[2.00,.12],[2.40,.10]],
@@ -154,7 +154,7 @@ const stomp = { name:'Earthbreaker', side:'parryL', heavy:true, slam:true, crack
   right:[[.89,...G.fr],[.95,.21,.04,-.055],[1.02,.22,.10,.02],[1.22,.22,.40,.26],[1.40,.22,.40,.32],[1.49,.22,.05,.28],[1.56,.22,0,.28],[2.50,.22,0,.28],[2.57,.22,.05,.265],[2.75,.21,.05,-.045],[2.82,...G.fr]], left:[[.89,...G.fl],[.95,-.21,.04,.115],[1.04,-.21,.07,-.02],[1.24,-.20,.16,-.14],[1.42,-.22,.12,-.17],[1.49,-.22,.05,-.16],[1.56,-.22,0,-.16],[2.16,-.22,0,-.16],[2.23,-.22,.05,-.145],[2.41,-.21,.05,.105],[2.48,...G.fl]] } };
 // Can't be parried: two full turns with the axe held out before him, the edge going first, leaning back against it. Then he staggers, dizzy.
 const whirlSteps = (first, side) => Array.from({ length:5 },(_,i) => { const a=1.00+(2*i+first)*.145, v=turnBack([side*.23,0,-side*.02],38,1); return [a,a+.145,v[0],v[2],.06]; });
-const whirl = { name:'Red whirlwind', side:'parryL', heavy:true, total:3.50, aim:.80, turns:720, dizzy:[2.40,3.15], ...HURT.whirl, hits:[0,1].map(i => ({ at:1.10+i*.58, end:1.67+i*.58, by:'axe', near:2.8 })), go:[[1.0,0],[2.26,3.0]], swing:{
+const whirl = { name:'Red whirlwind', side:'parryL', heavy:true, total:3.50, aim:.80, turns:720, follows:1.2, dizzy:[2.40,3.15], ...HURT.whirl, hits:[0,1].map(i => ({ at:1.10+i*.58, end:1.67+i*.58, by:'axe' })), go:[[1.0,0],[2.26,3.0]], swing:{
   axe:[[.40,92,34],[.72,108,24],[.92,100,12],[1.10,74,2],[1.30,48,-6],[1.70,40,-7],[2.14,36,-7],[2.36,-2,-9],[2.56,-36,-5],[2.80,-20,8],[3.12,40,32]],
   body:[[.40,12,-28,3],[.70,13,-42,5],[.92,10,-30,2],[1.12,4,-6,-3],[1.30,3,6,-6],[2.14,3,8,-6],[2.36,14,26,-8],[2.60,20,24,5],[2.90,18,2,-5],[3.16,14,6,2]],
   hips:[[.40,.03,-.14,-.03],[.80,.05,-.19,-.04],[1.10,0,-.12,0],[2.16,0,-.12,0],[2.42,-.06,-.12,.02],[2.68,.05,-.15,.02],[2.95,-.03,-.10,0]], slide:[[.40,.12],[.80,.12],[1.10,0],[2.80,0],[3.10,.06]],
@@ -185,7 +185,7 @@ const BACKS = { chop:[.14,.7], chop2:[.04,.54], cleave:[.08,.6], hook:[.12,.7], 
 const order = { chop, chop2, cleave:retimed(cleave,[[.98,.68]]), hook, charge, short:retimed(short,[[.44,.54]]), behind, behindL, rush, stomp, whirl, shoulder, halt };
 export const BOSS_MOVES = Object.fromEntries(Object.entries(order).map(([k,{ swing,...m }]) => { const was=k==='chop2'?'chop':k==='halt'&&'shoulder'; if (was) { const from=ready[was], p=from.at(from.chain); swing.after={ ...from, pose:{ roll:p.roll, right:p.fr, left:p.fl } }; }
   if (BACKS[k]) m.backs=[...BACKS[k],Math.max(1,.6*m.go.at(-1)[1])];
-  return [k,{ ...m, id:k, ...build(k,{ ...m, swing }), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:m.turns||0 }]; }));
+  return [k,{ ...m, id:k, ...build(k,{ ...m, swing }), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:k==='shoulder'||k==='halt'?3.2:1.7, ...h })), turns:m.turns||0 }]; }));
 // Where the edge of the axe comes past, for every blow with it.
 export const BLOWS = blowsOf(Object.entries(BOSS_MOVES).filter(([,m]) => m.backs),(m,t) => { const [lo,hi]=bossAxe(bossPose(m,t))[1]; return lo.map((v,j) => (v+hi[j])/2); });
 for (const k in BLOWS) BOSS_MOVES[k].backs[2]=BLOWS[k].share;

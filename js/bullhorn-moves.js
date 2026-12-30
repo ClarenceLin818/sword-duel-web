@@ -72,14 +72,14 @@ function flow(m, w) {
     const k=(start?0:1-ease(t/begins))+ease((t-ends)/(total-ends)), hand=reach(at[i][0]-q.c[1],at[i][1]).map((v,j) => v+STAND.hand[j]*k); q.rd=dirs[i]; q.ed=ed[i]; q.r=add(put(chestOf(q),hand),dirs[i],track(L.push,t)[0]); return q; });
   return { keys, lines }; }
 
-// hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far. go: metres travelled by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
-const reap = { name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log', front:3.1 }], go:[[.36,0],[.63,.9]], swing:{
+// hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far, for the ram and the slam, which he does with his whole body or into the ground. go: metres travelled by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
+const reap = { name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log' }], go:[[.36,0],[.63,.9]], swing:{
   log:[[.24,132,38],[.42,146,26],[.51,136,17],[.59,104,5],[.66,62,-5],[.75,0,-10],[.84,-58,-6],[.92,-94,3],[1.03,-120,14],[1.20,-114,20],[1.48,-40,58],[1.62,40,70]],
   body:[[.26,4,-32,4],[.42,2,-46,6],[.50,3,-40,5],[.60,9,-14,1],[.72,16,12,-3],[.83,17,34,-5],[.94,16,46,-5],[1.06,13,49,-5],[1.24,12,43,-4],[1.52,11,10,0]],
   hips:[[.28,.03,-.07,-.05],[.43,.05,-.10,-.06],[.58,.01,-.12,.02],[.70,-.03,-.14,.06],[.92,-.02,-.10,.05],[1.30,0,-.06,.01]], slide:[[.28,.16],[.45,.18],[.66,0],[1.05,0],[1.40,.08]],
   left:[[.38,.61,-.21,.34],[1.28,1.50,-.21,.12]], right:[[.66,.90,.21,-.14],[1.50,1.72,.21,-.08]] } };
 // The log swings on past his left shoulder and comes back the other way.
-const reap2 = { name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, ...HURT.reap2, hits:[{ at:.56, end:.74, by:'log', front:3.1 }], go:[[.26,0],[.53,.9]], swing:{
+const reap2 = { name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, ...HURT.reap2, hits:[{ at:.56, end:.74, by:'log' }], go:[[.26,0],[.53,.9]], swing:{
   log:[[.12,-124,12],[.24,-146,24],[.33,-148,25],[.41,-134,17],[.49,-104,5],[.56,-62,-5],[.65,0,-10],[.74,58,-6],[.83,96,3],[.96,122,14],[1.12,118,20],[1.45,128,40]],
   body:[[.12,9,52,-6],[.27,0,56,-7],[.36,1,52,-6],[.46,7,28,-3],[.56,14,4,1],[.68,18,-18,4],[.80,18,-36,5],[.94,15,-42,5],[1.14,12,-38,4],[1.45,9,-14,1]],
   hips:[[.14,-.04,-.08,.02],[.31,-.05,-.08,-.03],[.46,-.01,-.11,.04],[.62,.02,-.15,.07],[.86,.03,-.12,.06],[1.12,.02,-.09,.04],[1.45,0,-.06,.01]], slide:[[.28,.14],[.56,0],[1.00,0],[1.35,.08]],
@@ -100,7 +100,7 @@ const timber = { name:'Timber!', side:'parryL', heavy:true, slam:true, total:3.0
 
 export const BULLHORN_MOVES={}; { const ready={};
   for (const [k,{ swing, ...m }] of Object.entries({ reap, reap2, ram, timber })) { const from={ reap2:'reap', ram:'reap2' }[k]; if (from) { const w=ready[from], p=bossPose(w,w.chain); swing.after={ lines:w.lines, chain:w.chain, feet:[p.fr,p.fl], ed:p.ed }; }
-    const f=flow(m,swing); ready[k]={ ...f, chain:m.chain }; BULLHORN_MOVES[k]={ ...m, id:k, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.3, ...h })) }; } }
+    const f=flow(m,swing); ready[k]={ ...f, chain:m.chain }; BULLHORN_MOVES[k]={ ...m, id:k, keys:f.keys, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.7, ...h })) }; } }
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.58; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 // Clips are drawn as poses. A foot that has to be somewhere else in the next one steps there instead of sliding.

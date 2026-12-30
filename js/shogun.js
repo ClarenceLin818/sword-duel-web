@@ -1,7 +1,7 @@
 // The Shogun: a warlord with one katana, half as tall again as a fighter and the fastest of the bosses. He fights by Big Toast's rules (boss.js) with his own moves.
 // At half health he drives the sword into himself and draws a short one out of his blood; from then on he fights with both, and his blood reaches players far away.
-import { STEP, RULES } from './sim.js';
-import { BossSim, BOSS, built, enlist } from './boss.js';
+import { STEP, RULES, height } from './sim.js';
+import { BossSim, BOSS, apart, built, enlist } from './boss.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
 import { Wards } from './wards.js';
 import { joins, lord } from './registry.js';
@@ -67,7 +67,7 @@ export class ShogunSim extends Wards(BossSim) {
     return false; }
   strikes(f, foe, m, n) {
     const [ahead,side]=this.aside(foe,f.x,f.z,f.face);
-    if (f.move==='lance') return ahead>0&&ahead<=LANCE.long&&Math.abs(side)<=LANCE.wide+this.spec.body[2];
+    if (f.move==='lance') { const [a]=bossSticks(bossPose(m,f.t)).l, up=height(foe), [y0,y1,r]=this.spec.body, p=[a[0],a[1],Math.max(a[2],Math.min(a[2]+LANCE.long,ahead))]; return apart([p,p,LANCE.wide],side,ahead,up+y0,up+y1)[0]<=r; } // the short sword and the streak of blood that one sees shoot straight out of it
     return super.strikes(f,foe,m,n); }
 }
 joins('shogun',lord(DAISHO,ShogunSim));
