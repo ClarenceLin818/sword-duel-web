@@ -24,8 +24,8 @@ export const latecomer=q => { const p=tidyPack(q), n=bought(p), { first, more }=
 
 // ---------- a single map, started from the menu ----------
 // Clarence (30 Dec 2026): single maps follow the rules of a Run, and on tier 2 and 3 everybody starts with the levels they would most likely have by then. Scout Island, tier 0, is the tutorial and stays as it was.
-// earned: by tier, the Souls that everybody on the maps before it is worth together, bosses included, hidden chests not: 510 in Orc Canyon and 920 on Kingsbell Road. test/run.test.mjs adds them up again. spends: what they are spent on, in this order and then from the beginning: about half on damage, then health. What is left over are Souls. The spin attack and the fourth pot are there to be found on the map.
-export const AHEAD={ earned:[0,0,510,1430], spends:['damage','health','damage','posture','damage','health','speed'] };
+// earned: by tier, the Souls that everybody on the maps before it is worth together, bosses included, hidden chests not: 565 in Orc Canyon and 920 on Kingsbell Road. test/run.test.mjs adds them up again. spends: what they are spent on, in this order and then from the beginning: about half on damage, then health. What is left over are Souls. The spin attack and the fourth pot are there to be found on the map.
+export const AHEAD={ earned:[0,0,565,1485], spends:['damage','health','damage','posture','damage','health','speed'] };
 export function geared(tier) { const p={ ...tidyPack(), souls:AHEAD.earned[tier]||0 }; for (let n=0;!refuses(p,LEVELS.costs);n++) buy(p,STATS.find(s => s.id===AHEAD.spends[n%AHEAD.spends.length]),LEVELS.costs); return tidyPack(p); }
 
 // The maps that were drawn, which of them it is, counted from 0, and the packs of n players, as it goes over the network. Maps that can't be are drawn anew, from 0.

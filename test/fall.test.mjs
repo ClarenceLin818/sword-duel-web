@@ -43,8 +43,8 @@ test('fall: a jump attack off a ledge lands its blow when the feet are down, and
     leap(g,EDGE,{ sprint:false, more:n => { if (!struck()) Object.assign(m,{ x, z, lx:x, lz:z }); else first??=feet(g)-g.land.ground(g.p.x,g.p.z); return { weapon:w, attack:n>=20&&n<23 }; } }); for (let i=0;i<6;i++) g.tick([pack({ loose:true, yaw:EDGE[2], weapon:w })]);
     assert.ok(struck(),`${w}: no hit`); assert.ok(m.health<23); if (first!==null) assert.ok(first<ISLAND.step,`hit from ${first} m up`); } });
 test('fall: a jump can go up on to a ledge of a metre, but not through a rock wall, a rope or a shut gate', () => {
-  const g=alone(CanyonSim), L=g.land; for (const { at:[x,z], dir:[u,w] } of L.GATES) for (const s of [1,-1]) { const a=Math.atan2(u*s,w*s), X=x-u*s*5, Z=z-w*s*5; if (!L.open(X,Z,false)) continue; leap(g,[X,Z,a]); assert.ok(((g.p.x-x)*u+(g.p.z-z)*w)*s<0,'through the gate'); }
-  for (const l of L.ROPES) for (let i=1;i<l.length;i++) { const [ax,az]=l[i-1], [bx,bz]=l[i], x=(ax+bx)/2, z=(az+bz)/2; assert.ok(L.bars(x,z,L.ground(x,z)+1.3,true)); } });
+  const g=alone(KingdomSim), L=g.land; assert.ok(L.GATES.length); for (const { at:[x,z], dir:[u,w] } of L.GATES) for (const s of [1,-1]) { const a=Math.atan2(u*s,w*s), X=x-u*s*5, Z=z-w*s*5; if (!L.open(X,Z,false)) continue; leap(g,[X,Z,a]); assert.ok(((g.p.x-x)*u+(g.p.z-z)*w)*s<0,'through the gate'); }
+  const C=alone(CanyonSim).land; for (const l of C.ROPES) for (let i=1;i<l.length;i++) { const [ax,az]=l[i-1], [bx,bz]=l[i], x=(ax+bx)/2, z=(az+bz)/2; assert.ok(C.bars(x,z,C.ground(x,z)+1.3,true)); } });
 test('fall: from every edge of both levels one lands where one can go on, or is put back', () => {
   for (const [Sim,x0,x1,z0,z1] of [[IslandSim,-8,200,-20,90],[CanyonSim,-4,220,-46,34],[CastleSim,0,264,-112,30]]) { const g=alone(Sim,{ god:true }), L=g.land; let seed=11, n=0, down=0; const rnd=() => (seed=(seed*16807)%2147483647)/2147483647;
     for (let i=0;i<200000&&n<240;i++) { const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), a=rnd()*2*Math.PI, at=r => [x+Math.sin(a)*r,z+Math.cos(a)*r]; if (g.open(x,z)<=0||L.ground(x,z)-L.ground(...at(2.5))<1.5) continue; n++;

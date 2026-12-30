@@ -7,7 +7,7 @@ export default {
     // cast: everybody who stands there, by his id, the boss last; test/maps.test.mjs compares it with the level's list of places. data: the arenas whose models it is drawn from.
     cast:['orcclub','orcaxe','troll','chieftain','bullhorn','chop'], data:['orcpit'],
     // picture: the part of the level that its picture (img/level-canyon.jpg) shows, in metres: its corner, how wide and how high; sea: the colour beyond it.
-    picture:{ x:-22, z:-60, w:406, h:108, sea:'#c98b62' },
+    picture:{ x:-22, z:-61, w:406, h:110, sea:'#c98b62' },
     // jumps: places to try the jump in God mode, see jump-spots.js.
     jumps:[
       { name:'A canyon ledge', hint:'jump down to the canyon floor', from:[158.6,3.6,3.93] },

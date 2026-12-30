@@ -11,7 +11,7 @@ loadWeapons();
 
 const fight=(b, opts) => { const sim=new b.Sim({ seed:5, god:true, ...opts }); sim.begin([0,0],b.kit.spec.map); return sim; };
 const swings=(sim, seconds) => { const out=[]; for (let i=0;i<seconds*60;i++) { sim.tick(NEUTRAL); for (const e of sim.events.splice(0)) if (e.kind==='swing'&&e.by===1) out.push(e.move); } return out; };
-const AFTER={ sprint:'pounce' };
+const AFTER={ sprint:'pounce', leapback:'fling1' };
 const toast=BOSSES[0], orc=BOSSES.find(b => b.kit.id==='orc');
 
 test('every attack of every boss can be chosen, has a name of its own, and is all he does',() => {

@@ -24,11 +24,13 @@ An area is a piece of a map that is made once and can stand anywhere: turned, fl
 
 ## Limits of the engine
 
-- Two chests and one lever per map; a lever opens all gates. `faults` says so.
+- Three chests per map (Clarence, 30 Dec 2026): one hidden or behind a group of mobs, one guarded by the mini-boss (both `tier:1`), and one in the Endzone (`tier:2, after:true`). `faults` says when that isn't so. One lever per map; it opens all gates, and a gate may not be a shortcut.
+- **Endzone**: what lies behind the boss. An area with `beyond:true`, behind the arena, with the third chest and the `portal`. The way there opens by itself once the boss is beaten. Each map has its own; Orc Canyon's is the fortress in `canyon-places.js`.
+- Wherever there are heights, a player should be able to jump attack somebody below from a ledge (last tests in `test/canyon.test.mjs`).
 - The boss's ground lies past `far` in x, and what throws one there throws along x, so that area can't be turned.
 - Floors above each other (the wizards' tower) aren't in `area-land.js` yet. Only platforms with a ramp are.
 - The purple lines of God mode still come from `tools/barriers.mjs`, before release.
 
 ## Rebuilding a map that exists
 
-`landFrom` with Orc Canyon's own list gives exactly today's ground (first test in `test/area.test.mjs`; it goes once the canyon is rebuilt). Compare a rebuilt map with the old one the same way: ground, places, chests, enemies. Clarence approves each against the map as it was.
+Compare a rebuilt map with the old one: ground, places, chests, enemies. Clarence approves it from pictures of both.
