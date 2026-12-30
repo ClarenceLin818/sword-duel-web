@@ -7,7 +7,7 @@ export const BODY = { hip:.90, spine:1.01, shoulder:[.315,1.47,0], neck:1.50, he
 // Three spears one after the other. From the second on he already has his hand at the bundle on his back when the last one has left. out: when each leaves his hand. next: when he has a new one in his hand. from: when he has this one, if he starts without.
 export const FLINGS={ fling1:{ from:0, ...THROWN }, fling2:{ from:.24, ...THROWN }, fling3:{ from:.24, ...THROWN } };
 // Three spears in one leap. outs: when each leaves his hand. next: how long after that he has the one behind it in his hand. again: when he has a new one after the last.
-export const RAIN={ outs:[.64,1.02,1.40], next:.18, again:2.02 };
+export const RAIN={ outs:[.82,1.24,1.66], next:.18, again:2.28 };
 // The war cry. roars: from when on he roars. out: when it is over and he is in his frenzy. Until then only a posture break stops it, asked for by Clarence.
 export const CRY={ roars:.84, out:2.50 };
 // The way to the next spear and back over his shoulder, in place of the first part of the Troll's throw.
@@ -33,12 +33,12 @@ const ME=hunter({ id:'chieftain', SCALE:1.5, BODY, stoop:11, names:{ stab:'gore'
     reaper:backhand(HURT.reaper,{ after:'sweep' }),
     gore2:{ ...stab, ...HURT.gore2, after:'reaper' }, crash2:{ ...plunge, ...HURT.crash2, after:'gore2' },
     // Only in his frenzy: he leaps up and backwards and throws three spears down at the player before he lands. Each can be blocked and parried.
-    rain:{ ...javelin, name:'Rain of spears', ...HURT.rain, total:2.45, aim:0, chain:undefined, hits:[{ at:RAIN.outs[0], end:RAIN.outs[0]+.02, by:'none' }], go:[[.32,0],[.80,-2.4],[1.58,-4.6]], tracks:{
-      hand:[[.16,.32,.06,.02],[.32,.36,.30,-.14],...hurls([.38,.60,-.28],[.24,.60,.44],[.10,.36,.56],[.22,.60,-.16]),[1.72,.10,.12,.44],[1.90,.32,.52,.08],[2.02,.24,.60,-.15],[2.16,.32,.60,.02],[2.32,.29,.08,.12]],
-      spear:[[.16,-8,30,10],[.32,-2,16,60],...hurls([-1,2,90],[-1,-24,90],[-2,-34,90],[10,112,90]),[1.72,-2,-10,90],[1.90,10,108,90],[2.02,10,112,90],[2.18,2,60,60],[2.34,-14,16,10]], hold:[[.14,.12,.40,1],[.30,.28,.36,0],[2.05,.44,.40,0],[2.26,.08,.46,.7],[2.36,0,.46,1]],
-      off:[[.16,-.10,.18,.42],[.34,-.30,.50,.40],...hurls([-.16,.46,.58],[-.44,.24,.16],[-.48,.20,.02],[-.30,.34,.36]),[1.80,-.40,.10,.30],[2.20,-.24,.16,.40]],
-      body:[[.14,40,-26,2],[.28,46,-34,3],[.42,4,-46,4],...hurls([2,-54,6],[26,-4,1],[38,24,-2],[16,-20,2]),[1.58,40,6,0],[1.72,48,0,0],[2.00,30,-14,1],[2.32,26,-20,0]], hips:[[.14,0,-.26,-.02],[.30,0,-.38,-.02],[.38,0,-.06,0],[.60,0,.72,-.04],[.80,0,1.02,-.06],[.98,0,1.12,-.06],[1.16,0,1.02,-.05],[1.36,0,.66,-.03],[1.56,0,-.10,0],[1.70,0,-.38,.02],[1.90,0,-.30,0],[2.24,0,-.12,0]],
-      head:[[.28,-26,0,.2],[.50,4,-6,.6],[.98,8,-4,.9],[1.40,4,0,.8],[1.70,-24,0,.4],[2.00,-14,6,.1]], left:[[.34,1.54,-.17,.26,1.10]], right:[[.32,1.58,.20,-.22,1.02]] } },
+    rain:{ ...javelin, name:'Rain of spears', ...HURT.rain, total:2.71, aim:0, chain:undefined, hits:[{ at:RAIN.outs[0], end:RAIN.outs[0]+.02, by:'none' }], go:[[.32,0],[.90,-3.8],[1.84,-7.4]], tracks:{
+      hand:[[.16,.32,.06,.02],[.32,.36,.30,-.14],...hurls([.38,.60,-.28],[.24,.60,.44],[.10,.36,.56],[.22,.60,-.16]),[1.98,.10,.12,.44],[2.16,.32,.52,.08],[2.28,.24,.60,-.15],[2.42,.32,.60,.02],[2.58,.29,.08,.12]],
+      spear:[[.16,-8,30,10],[.32,-2,16,60],...hurls([-1,2,90],[-1,-24,90],[-2,-34,90],[10,112,90]),[1.98,-2,-10,90],[2.16,10,108,90],[2.28,10,112,90],[2.44,2,60,60],[2.60,-14,16,10]], hold:[[.14,.12,.40,1],[.30,.28,.36,0],[2.31,.44,.40,0],[2.52,.08,.46,.7],[2.62,0,.46,1]],
+      off:[[.16,-.10,.18,.42],[.34,-.30,.50,.40],...hurls([-.16,.46,.58],[-.44,.24,.16],[-.48,.20,.02],[-.30,.34,.36]),[2.06,-.40,.10,.30],[2.46,-.24,.16,.40]],
+      body:[[.14,40,-26,2],[.28,46,-34,3],[.44,4,-46,4],...hurls([2,-54,6],[26,-4,1],[38,24,-2],[16,-20,2]),[1.84,40,6,0],[1.98,48,0,0],[2.26,30,-14,1],[2.58,26,-20,0]], hips:[[.14,0,-.26,-.02],[.30,0,-.38,-.02],[.39,0,-.06,0],[.65,0,.86,-.04],[.88,0,1.24,-.06],[1.12,0,1.36,-.06],[1.36,0,1.24,-.05],[1.62,0,.80,-.03],[1.82,0,-.10,0],[1.96,0,-.38,.02],[2.16,0,-.30,0],[2.50,0,-.12,0]],
+      head:[[.28,-26,0,.2],[.53,4,-6,.6],[1.09,8,-4,.9],[1.66,4,0,.8],[1.96,-24,0,.4],[2.26,-14,6,.1]], left:[[.34,1.80,-.17,.26,1.32]], right:[[.32,1.84,.20,-.22,1.24]] } },
     // He rams the end of the spear into the ground, throws his head back and roars for a long time, shaking. Blows don't stop him, but they fill his posture bar, and once it is full the roar is over.
     warcry:{ name:'War cry', side:'parryL', calls:true, total:3.20, aim:.30, hits:[{ at:CRY.out, end:CRY.out+.01, by:'none' }], go:[[0,0]], ...HURT.warcry, tracks:{
       hand:[[.20,.34,.30,.16],[.42,.40,.42,.16],[.60,.40,.34,.18],[2.80,.40,.36,.16],[3.02,.30,.10,.12]], spear:[[.22,10,60,0],[.42,14,86,0],[2.80,14,86,0],[3.04,-10,24,0]], hold:[[.22,.10,.40,0],[.44,.20,.40,0],[2.80,.20,.40,0],[3.04,0,.46,1]], off:[[.26,-.36,.02,.34],[.56,-.42,-.04,.26],[.84,-.62,.24,.06],[1.60,-.58,.18,.12],[2.20,-.66,.34,.02],[2.62,-.64,.30,.02],[2.98,-.34,.14,.28]],

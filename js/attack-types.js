@@ -31,8 +31,8 @@ export const ATTACK_TYPES={
 
 // Blows that players and enemies have in common, by the kind of weapon, asked for by Clarence, 30 Dec 2026: a change here changes them for everybody who has them. Everyone draws his own clip, because their bodies differ, and paced brings it to these times.
 // hit: seconds from the start of the blow until it can hit. lasts: how long it can. The way back to the guard stays as long as each clip has it.
-//   sweep of a spear: the third blow of the players' spear, the second of the Trolls', and the backhand of the Troll Chieftain.
-export const STRIKES={ spear:{ sweep:{ hit:.40, lasts:.13 } } };
+//   sweep of a spear: the third blow of the players' spear, the second of the Trolls'. backhand: the way back after a sweep, faster because the spear is already on that side (Clarence, 31 Dec 2026). The Troll Chieftain has it in his frenzy.
+export const STRIKES={ spear:{ sweep:{ hit:.40, lasts:.13 }, backhand:{ hit:.26, lasts:.10 } } };
 // Gives back the function that turns a second of the clip as it was drawn, which hits from hit to end, into a second of the clip at these times.
 export const paced=(S, hit, end) => t => +(t<=hit?t*S.hit/hit:t<=end?S.hit+(t-hit)*S.lasts/(end-hit):t-end+S.hit+S.lasts).toFixed(4);
 
