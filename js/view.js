@@ -1,7 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
 import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from './moves.js';
-import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, dives, soar, stands, warns, warning } from './sim.js';
+import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, dives, soar, stands, warns, warning, gleam } from './sim.js';
 import { kitOf, erupted } from './boss.js';
 import { solve, stowed, FINGER, mix } from './pose.js';
 import { lights, buildArena, crowd } from './arena.js';
@@ -20,7 +20,7 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { ailing } from './effects.js';
 import { tinted, tints, Bubbles } from './effects-view.js';
-import { RED, YELLOW, warner, tones } from './flash-view.js';
+import { RED, YELLOW, warner, tones, Gleam } from './flash-view.js';
 import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
@@ -138,8 +138,8 @@ export class View {
         const q=new T.Mesh(star,m), a=i*2.4, y=1-2*(i+.5)/14, h=Math.sqrt(1-y*y); q.userData.v=new T.Vector3(h*Math.cos(a),y,h*Math.sin(a));
         q.quaternion.setFromUnitVectors(UP,q.userData.v); g.add(q); }
       this.sparks.push({ g, m, t:1 }); }
-    this.giantOf=[]; const each=[...Array(MOST).keys()];
-    this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:RED })); m.visible=false; S.add(m); return m; });
+    this.lit=new T.Vector3(); this.lit2=new T.Vector3(); this.giantOf=[]; const each=[...Array(MOST).keys()];
+    this.glint=each.map(() => { const m=new T.Mesh(new T.OctahedronGeometry(.13*WARN.glint.size,0),new T.MeshBasicMaterial({ color:RED })); m.visible=false; S.add(m); return m; }); this.gleams=each.map(() => new Gleam(S));
     this.trails=each.map(() => {
       const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(16*18),3));
       const m=new T.Mesh(g,new T.MeshBasicMaterial({ color:'#fff6c8', transparent:true, opacity:.7, side:T.DoubleSide, depthWrite:false })); m.frustumCulled=false; m.visible=false;
@@ -468,7 +468,7 @@ export class View {
     this.shake*=Math.exp(-dt*11); cam.position.set(x,y+up,z); cam.fov=tall?Math.min(82,2*Math.atan(Math.tan(23*Math.PI/180)/cam.aspect)*180/Math.PI):42;
     if (high) { const far=Math.hypot(x-u,z-w), half=high/2/(1-2*CINE)*(tall?1.1/cam.aspect:1); up=to=knees+half*(1-2*CINE); cam.position.y=y+up; cam.fov=2*Math.atan(half/far)*180/Math.PI; }
     cam.lookAt(u,y+to,w); cam.rotation.x+=Math.sin(this.time*71)*this.shake*.012; cam.updateProjectionMatrix(); this.snap=true; }
-  unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; } // what is drawn apart from the body
+  unseen(i) { if (this.F[i]) this.F[i].loose.visible=false; this.glow[i].visible=this.trails[i].visible=this.glint[i].visible=false; this.gleams[i].hide(); } // what is drawn apart from the body
   // ---------- blur on a dashing fighter ----------
   // Keeps the last few poses as they were really drawn. True while the fighter is dashing, or did so a moment ago, and moved.
   remember(v, dashing) {
@@ -502,8 +502,10 @@ export class View {
     return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
   trail(sim, i, extra, dt=0) {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra*tempo(f);
-    const g=m&&m.glint&&t>m.glint&&t<m.glint+WARN.glint.time; gl.visible=!!g; if (g) gl.material.color.copy(m.yellow?YELLOW:RED);
-    if (g) { const k=Math.sin((t-m.glint)/WARN.glint.time*Math.PI); gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
+    // the star at the tip, once for red, with each flash for yellow
+    const k=!m||v.struck?0:m.yellow?warning(f,t):m.glint&&t>m.glint&&t<m.glint+WARN.glint.time?Math.sin((t-m.glint)/WARN.glint.time*Math.PI):0; gl.visible=k>.01; if (gl.visible) gl.material.color.copy(m.yellow?YELLOW:RED);
+    { const shine=v.struck?0:gleam(f,t), W=this.data.weapons.weapons[f.w]; if (shine>0) this.gleams[i].show(shine,k,this.lit.set(0,W.hit[0],0).applyMatrix4(v.hand.matrixWorld),this.lit2.set(0,W.tip,0).applyMatrix4(v.hand.matrixWorld)); else this.gleams[i].hide(); }
+    if (gl.visible) { gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
     tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-lead&&t<m.end+.05; if (!tr.visible) { v.halt=-1; return; }
     const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), from=Math.max(m.hit-lead,t1-(deep?.11:m.turns?.10:.075)); let t0=from, n=0, last=null;

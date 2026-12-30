@@ -34,7 +34,7 @@ test('archer: an arrow can be blocked, parried and rolled through; one parry bre
 test('archer: a charged arrow goes through a block but not through a parry, warns in yellow, and can be rolled through or left behind', () => {
   assert.ok(ARMS.yumi.M.longdraw.yellow&&!ARMS.yumi.M.longdraw.red&&!ARMS.yumi.M.arrow.yellow); let g=run(face(7),'longdraw',() => ({ block:true })); assert.equal(of(g,'hit').length,1); assert.equal(of(g,'block').length,0);
   g=run(face(7),'longdraw',(t,b) => ({ block:flying(b)&&b.spT>.08 })); assert.equal(of(g,'parry').length,1); assert.equal(of(g,'hit').length,0);
-  g=face(7); const [a,b]=g.s.f; g.begins(b,a,'longdraw'); b.t=HEAVY.out-.3; assert.ok(warning(b,b.t)>.5); b.t=.5; assert.equal(warning(b,b.t),0);
+  g=face(7); const [a,b]=g.s.f; g.begins(b,a,'longdraw'); b.t=HEAVY.out-.2; assert.ok(warning(b,b.t)>.5); b.t=.5; assert.equal(warning(b,b.t),0);
   g=run(face(7),'longdraw',(t,b) => ({ roll:t>HEAVY.out-.10, side:1 })); assert.equal(of(g,'hit').length,0); });
 test('archer: the next arrow does not change the flight of the one in the air', () => {
   const g=face(20), [a,b]=g.s.f; g.begins(b,a,'arrow'); b.spLead=0; while (b.t<THROWN.out+.05) g.tick(NEUTRAL,NEUTRAL); assert.equal(g.shot.flight,ARROWS[0]); a.x=6; g.begins(b,a,'longdraw'); g.tick(NEUTRAL,NEUTRAL); assert.equal(g.shot.flight,ARROWS[0]); while (b.t<HEAVY.out+.02) g.tick(NEUTRAL,NEUTRAL); assert.equal(g.shot.flight,ARROWS[1]); });

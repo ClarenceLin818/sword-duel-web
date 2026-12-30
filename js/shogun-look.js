@@ -1,14 +1,14 @@
 // How the Shogun looks, for boss-view.js, which explains what is in a look. Fetched with the first fight that he is in, see catalog.js.
 import * as lord from './shogun-moves.js';
 import * as LORD from './shogun-model.js';
-import { Blood, Trampled, glowing } from './shogun-blood.js';
+import { Blood, Trampled } from './shogun-blood.js';
 import { mix } from './pose.js';
 import { JUMP } from './sim.js';
 import { appears, GRIPS } from './registry.js';
 
 appears('daisho',{ moves:lord, parts:LORD.PARTS, paint:LORD.PAINT, fury:LORD.FURY, trail:['#fff1d6','#ff5a4a'], eyes:.200, pupils:.200, mouth:.060,
   hands:['r','l'], chest:1.6, flows:true, brows:true,
-  frame:{ long:1.45, from:1.7, near:.8, tilt:-7 }, clasp:2.2, reddens:glowing,
+  frame:{ long:1.45, from:1.7, near:.8, tilt:-7 }, clasp:2.2,
   extras:() => [Blood,Trampled] });
 
 const lerp=(a, b, k) => a+(b-a)*k, clamp=(x, a, b) => Math.min(b,Math.max(a,x)), ease=x => x*x*(3-2*x);

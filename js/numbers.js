@@ -105,12 +105,12 @@ export const NUMBERS={
     pause:[[.55,1.05],[.20,.45]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[7,7] }, firsts:{ spinAt:0, leapAt:3 } },
   shogun:{ ...lord('boss',1),
     blows:{ kesa:[12,13], rise:[11,12], fall:[16,17], still:[18,30], level:[13,14], lunge:[13,13], dashcut:[16,16], gale:[7,9], gale_2:[10,23], iai:[26,30], seize:[0,0], cast:[14,0], cast_2:[14], cast_3:[12], cast_4:[16],
-      press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10], bladeup:[0,0], bladeheld:[0,0], bladeturn:[0,0], crossup:[0,0], crossheld:[0,0], crossturn:[0,0] },
-    wards:{ odds:.35, wait:10, first:5, parry:.4, lock:.45 }, // both, and more often a block
+      press:[13,14], press_2:[6,18], sidecut:[12,13], sidecut_2:[13], needle:[12,12], needle_2:[6,12], needle_3:[18,20], flow:[9,11], flow_2:[6], flow_3:[6], scissor:[19,22], twinrush:[14,15], twinrush_2:[8], lance:[15,14], tides:[9,10], bladeup:[0,0], bladeheld:[0,0], bladeturn:[0,0], },
+    wards:{ odds:.35, wait:10, first:5, parry:.15, lock:.45 }, // both, only in his first phase, and a parry is rare
     pause:[[.80,1.40],[.35,.70]], first:.9, waits:{ spinAt:[13,13*.7], leapAt:[8,8], grabAt:[18,14], lanceAt:[6,6*.8], tidesAt:[11,11*.8] }, firsts:{ spinAt:0, leapAt:3, grabAt:5, lanceAt:0, tidesAt:0 } },
   witch:{ ...lord('mini',1), thrown:10, // thrown: the posture she loses when it is only a knife that is parried
     blows:{ knives:[8,12], knives2:[8,12], potion:[6,10], cut:[9,14], bite:[0,0], flit:[0,0], feed:[10,0], claw1:[12,14], claw2:[12,14], claw3:[16,18], skitter:[0,0], sprint:[0,0], pounce:[0,0], maul:[7,0], sleeveup:[0,0], sleeveturn:[0,0] }, // feed, maul: every bite and every slash
-    wards:{ odds:.40, wait:9, first:4, parry:1, lock:.45 }, // she only parries, and only in her first phase
+    wards:{ odds:.15, wait:25, first:8, parry:1, lock:.45 }, // she only parries, only in her first phase, and rarely
     pause:[[.95,1.55],[.45,.90]], first:1.0, waits:{ leapAt:[6.5,5.0], spinAt:[4.6,3.6], flitAt:[4.5,3.0] }, firsts:{ leapAt:5, spinAt:1.5, flitAt:1.5 } },
 };
 
