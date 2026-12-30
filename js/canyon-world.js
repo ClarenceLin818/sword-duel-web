@@ -3,6 +3,9 @@
 import * as T from 'three';
 import { buildArena } from './arena.js';
 import * as L from './canyon-map.js';
+import { FORGET, WORLDS } from './registry.js';
+import './canyon-barriers.js';
+import './canyon-sound.js';
 const { ground, noise, floorAt }=L, D=Math.PI/180;
 const C={ path:'#C08153', pad:'#B9774C', ring:'#96593A', ledge:'#A4694A', run:'#A86C49', bank:'#8A5239', top:'#8E5138', top2:'#985A3E', dry:'#A5834F', bands:['#8A4835','#753E30','#9A5539','#683629'], low:'#C98A62', caveFloor:'#6E4A40', cave:'#6B4640', cave2:'#5B3B39' };
 let s0=11; const R=() => { s0=Math.imul(s0^s0>>>15,1|s0)+0x6D2B79F5|0; return ((s0^s0>>>14)>>>0)/4294967296; }, rr=(a,b) => a+(b-a)*R(), pick=a => a[R()*a.length|0];
@@ -162,3 +165,7 @@ export function buildCanyon(pit, ramp) { L.survey();
 
 // Everything of an arena file but its sky, which stays round the camera.
 function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogDensity:0 } },ramp,over); return g.children.filter(m => m.renderOrder!==-1); }
+
+// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
+FORGET.canyon=L.forget;
+WORLDS.canyon=(M, ramp) => buildCanyon(M.orcpit,ramp);

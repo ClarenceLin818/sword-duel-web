@@ -5,6 +5,7 @@ import { IslandSim, ISLAND, seat, playerAt } from '../js/island.js';
 import { MOBS, CANNON, CHEST, SHOT, SPAWN, at, open } from '../js/island-map.js';
 import { Session } from '../js/session.js';
 import { codeIn, kindOf, newCode } from '../js/net.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const TOAST=14, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=pack({ loose:true });
 const game=(players=2, opts={}) => { const g=new IslandSim({ seed:4, players, ...opts }); g.begin(Array(players).fill(0)); return g; }, us=g => g.seats.map(i => g.s.f[i]);

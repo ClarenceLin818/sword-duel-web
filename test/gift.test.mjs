@@ -6,6 +6,7 @@ import { LANDS } from '../js/lands.js';
 import { ISLAND } from '../js/island.js';
 import { GIFT, died, nearGift } from '../js/gift.js';
 import { Session } from '../js/session.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const E=pack({ map:ISLAND.box.button }), FIRE=pack({ map:1 }), YES=pack({ map:GIFT.gives });
 const fight=(B, players=1) => { const sim=new B.Sim({ seed:5, players }); sim.begin(Array(players).fill(0),B.kit.spec.map); return sim; };

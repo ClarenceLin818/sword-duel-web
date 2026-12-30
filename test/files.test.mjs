@@ -1,5 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-const text=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
-test('index.html asks for every script by the current version', () => {
-  const page=text('index.html'), v=/VERSION = (\d+)/.exec(text('js/net.js'))[1], map=JSON.parse(/importmap">([^<]*)</.exec(page)[1]).imports;
-  for (const f of fs.readdirSync(new URL('../js/',import.meta.url))) if (f!=='main.js') assert.equal(map['./js/'+f],`./js/${f}?v=${v}`); assert.ok(page.includes(`js/main.js?v=${v}"`)&&page.includes(`css/style.css?v=${v}"`)&&map.three.endsWith('?v='+v)); });
+import { VERSION } from '../js/version.js';
+const text=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8'), scripts=fs.readdirSync(new URL('../js/',import.meta.url)).filter(f => f.endsWith('.js'));
+test('index.html knows every script (node tools/files.mjs), and the number of the version stands there and nowhere else', () => {
+  const page=text('index.html'); assert.deepEqual(/files='([^']*)'/.exec(page)[1].split(' '),scripts.map(f => f.slice(0,-3)).sort()); assert.ok(VERSION>=128);
+  assert.equal(page.match(/data-version="/g).length,1); assert.ok(!/\?v=\d/.test(page)); for (const f of scripts) if (f!=='blades.js') assert.ok(!/VERSION *= *\d/.test(text('js/'+f)),f); });
+test('every script is imported by its plain name from its own folder, or the page could not give it the number', () => {
+  for (const f of scripts) for (const [,from] of text('js/'+f).matchAll(/(?:from |import |import\()'([^']+)'/g)) assert.ok(from==='three'||/^\.\/[\w-]+\.js$/.test(from)&&scripts.includes(from.slice(2)),`${f}: ${from}`); });
+test('the light of every place is that of The Saltworks', async () => {
+  const src=text('js/arena.js'), LIGHT=new Function('return '+/export const LIGHT=(.*);\n/.exec(src)[1])(), J=JSON.parse(text('data/saltworks.json'));
+  assert.deepEqual(LIGHT.toon.bandsByNdotL,J.toon.bandsByNdotL.map(({ above, linearBrightness }) => ({ above, linearBrightness }))); assert.equal(LIGHT.toon.shadeTint,J.toon.shadeTint); const { pitch, yaw }=J.sun.rotation; assert.deepEqual(LIGHT.sun.rotation,{ pitch, yaw }); });

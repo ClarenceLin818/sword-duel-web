@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, loadWeapons, pack, NEUTRAL, WEAPON_IDS, SIGHT, RULES } from '../js/sim.js';
 import { BrawlSim } from '../js/brawl.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), look=(yaw,o) => pack({ loose:1, yaw, ...o });
 const ready=(d, a, w='quillblade') => { const g=new Sim(); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [p,q]=g.s.f; p.w=w; p.x=p.z=0; q.x=Math.sin(a)*d; q.z=Math.cos(a)*d; return g; };

@@ -3,8 +3,10 @@
 import { STEP, height } from './sim.js';
 import { BossSim, BOSS, built, enlist, pace } from './boss.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, HURL, RAMS, SCALE, bossPose, bossBones, bossAxe, bossSticks } from './orc-moves.js';
+import { joins, lord } from './registry.js';
+import { arenaNo } from './catalog.js';
 
-export const ORC={ ...built('chop'), name:'Big Chop', map:6,
+export const ORC={ ...built('chop'), name:'Big Chop', map:arenaNo('orcpit'),
   struck:BOSS_CLIPS.struck.total, ignite:BOSS_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#d9803a' },
   nag:.15,
@@ -111,3 +113,4 @@ export class OrcSim extends BossSim {
     const s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe), rows=path(f.move)[n], [shaft,edge]=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))], y0=up+ORC.body[0], y1=up+Math.max(ORC.body[1],h.tall||0), r=ORC.body[2];
     return near(shaft,right,ahead,y0,y1,r+ORC.shaft)||near(edge,right,ahead,y0,y1,r+ORC.blade); }
 }
+joins('chop',lord(AXE,OrcSim));

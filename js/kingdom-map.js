@@ -98,6 +98,7 @@ export function paving(x, z, q=floorAt(x,z), n=noise(x/3.3,z/3.3)) { const past=
 // ---------- the land as triangles ----------
 const S=1.15, X0=-28, Z0=-58, NX=Math.ceil((434-X0)/S), NZ=Math.ceil((60-Z0)/S), I=(i,j) => j*(NX+1)+i;
 export const V=[], TRI=[], OF=[]; const CELL=[];
+export const forget=() => { for (const list of [V,TRI,CELL,OF]) list.length=0; }; // the triangles are worked out again when somebody needs them
 export function survey() { if (V.length) return;
   const far=(x,z) => x>270?9:floorAt(x,z).d, P=[]; for (let j=0;j<=NZ;j++) for (let i=0;i<=NX;i++) { const x=X0+i*S, z=Z0+j*S, d=far(x,z); let p=[x+(hash(i,j*1.7)-.5)*.55*S,z+(hash(i*2.3,j)-.5)*.55*S];
       if (d>-S*1.5&&d<EDGE+S) p=[x,z]; for (const to of [0,LIP,EDGE]) if (Math.abs(d-to)<.17) { const g=.02, u=(far(x+g,z)-far(x-g,z))/(2*g), v=(far(x,z+g)-far(x,z-g))/(2*g), l=u*u+v*v||1; p=[x-u*(d-to)/l,z-v*(d-to)/l]; break; } P.push(p); }

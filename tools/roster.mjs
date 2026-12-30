@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
 const { loadWeapons, ARMS, RULES, WEAPON_IDS, ATTACKS }=await import(here('js/sim.js')); loadWeapons(JSON.parse(read('data/weapon-stats.json')));
+await (await import(here('js/catalog.js'))).needAll();
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js'));
 const n=v => v==null?'':typeof v==='number'?String(Math.round(v*100)/100):String(v);
 const moves=M => Object.entries(M).filter(([,m]) => (m.damage??0)>0||m.hits?.some(h => h.damage>0)).map(([k,m]) => `${k} ${n(m.damage||Math.max(...m.hits.map(h => h.damage||0)))}`).join(', ');

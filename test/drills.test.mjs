@@ -6,6 +6,7 @@ import { loadWeapons, NEUTRAL } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { drills, drill } from '../js/drills.js';
 import { Recorder, replay, write, read } from '../js/log.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 
 const fight=(b, opts) => { const sim=new b.Sim({ seed:5, god:true, ...opts }); sim.begin([0,0],b.kit.spec.map); return sim; };
@@ -30,5 +31,5 @@ test('with friends, or an attack he doesn’t have, he does everything',() => {
   const plain=swings(fight(toast,{}),30); assert.deepEqual(swings(fight(toast,{ only:'nonsense' }),30),plain); });
 
 test('a fight log keeps what he was told to repeat, and plays back the same',() => {
-  const sim=fight(orc,{ only:'hurl', god:false }), L=new Recorder(sim,[0,0],orc.kit.spec.map,5,BOSSES.indexOf(orc)); for (let i=0;i<900;i++) { if (i===500) sim.opts.only='stomp'; sim.tick(NEUTRAL); L.tick(NEUTRAL,NEUTRAL,[]); }
+  const sim=fight(orc,{ only:'hurl', god:false }), L=new Recorder(sim,[0,0],orc.kit.spec.map,5,orc.id); for (let i=0;i<900;i++) { if (i===500) sim.opts.only='stomp'; sim.tick(NEUTRAL); L.tick(NEUTRAL,NEUTRAL,[]); }
   const log=read(write(L.done({}),1)); assert.deepEqual(log.only,[[0,'hurl'],[500,'stomp']]); const again=replay(log,() => {}); assert.deepEqual(again.s.f[1],sim.s.f[1]); });

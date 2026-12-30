@@ -10,6 +10,7 @@ export class King {
     this.view=view; const v=this.v=view.stranger('King',{ parts:PARTS, paint:PAINT, held:{ sceptre:SCEPTRE }, wood:PAINT, moods:MOODS }); v.nod=2; this.root=v.root; const paint=view.toon({ vertexColors:true },v.hit), pal={};
     this.crown=view.mesh(CROWN.v,CROWN.c.map(c => pal[c]??=new T.Color(PAINT[c])),null,paint,1); this.crown.matrixAutoUpdate=false; this.crown.frustumCulled=false; view.S.add(this.crown); }
   hide() { this.root.visible=this.crown.visible=false; }
+  free() { this.view.scrap(this.v.root,this.v.loose,this.crown); }
   // t: seconds since the player began, -1 before that, or -2 once he is no longer there. y: how high the dais is. near: is the player near enough to see him?
   frame(t, y, near, time) {
     const v=this.v; this.root.visible=near&&t>-2; if (!this.root.visible) return; const k=kingStands(t), [x,z]=place(k.f,k.z), q=kingPose(t); if (t<0) q.p=[q.p[0],q.p[1]+.006*Math.sin(time*1.7),q.p[2]]; // he breathes

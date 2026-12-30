@@ -8,6 +8,7 @@ const plain=x => Array.isArray(x)?x.map(plain):x&&typeof x==='object'?Object.fro
 
 async function play(root, part, parts, only) {
   const at=f => pathToFileURL(path.join(root,f)).href, S=await import(at('js/sim.js')); S.loadWeapons(JSON.parse(fs.readFileSync(path.join(root,'data/weapon-stats.json'),'utf8')));
+  if (fs.existsSync(path.join(root,'js/catalog.js'))) await (await import(at('js/catalog.js'))).needAll(); // a copy from before version 129 has everything from the start
   const { MOBS }=await import(at('js/mobs.js')), { BOSSES }=await import(at('js/bosses.js')), { Bot, PRESETS }=await import(at('js/bot.js')), { LANDS }=await import(at('js/lands.js')), { drills }=await import(at('js/drills.js')), { pack, thought, NEUTRAL }=S, jobs=[], out={};
   // Somebody who fights like a person in a hurry: goes for the enemy most of the time and does something else every fifth of a second.
   const hands=seed => { const r=seeded(seed); let now={}, n=0; return () => { if (n--<=0) { n=8+r()*28|0; const w=r(); now={ forward:r()<.75?1:r()<.5?-1:0, side:r()<.3?r()*2-1:0, attack:w<.42, block:w>=.42&&w<.60, roll:w>=.60&&w<.67, dash:w>=.67&&w<.73, jump:w>=.73&&w<.80, sprint:w>=.80&&w<.86 }; } else if (now.attack&&n<14&&n>10) return { ...now, attack:false }; return now; }; };

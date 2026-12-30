@@ -2,6 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
 import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8')));
 const ONE=['Scoutmaster']; // has a single phase, as Clarence chose
 const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];

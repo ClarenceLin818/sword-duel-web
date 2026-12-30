@@ -57,6 +57,7 @@ export function height(x, z) {
 // Worked out the first time someone needs it, because it takes a moment.
 const S=1.45, X0=-14, Z0=-24, NX=Math.ceil((212-X0)/S), NZ=Math.ceil((98-Z0)/S), I=(i,j) => j*(NX+1)+i;
 export const V=[], TRI=[]; const CELL=[];
+export const forget=() => { for (const list of [V,TRI,CELL]) list.length=0; }; // the triangles are worked out again when somebody needs them
 export function survey() { if (V.length) return;
   for (let j=0;j<=NZ;j++) for (let i=0;i<=NX;i++) { const x=X0+(i+(hash(i,j*1.7)-.5)*.62)*S, z=Z0+(j+(hash(i*2.3,j)-.5)*.62)*S; V.push([x,height(x,z),z]); }
   for (let j=0;j<NZ;j++) for (let i=0;i<NX;i++) { const a=I(i,j), b=I(i+1,j), c=I(i+1,j+1), d=I(i,j+1), n=TRI.length; if (hash(i+.5,j+.5)<.5) TRI.push([a,c,b],[a,d,c]); else TRI.push([a,d,b],[b,d,c]); CELL.push([n,n+1]); } }

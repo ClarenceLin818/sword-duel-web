@@ -3,6 +3,7 @@ import { loadWeapons, pack, WEAPON_IDS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js';
 import { KingdomSim } from '../js/kingdom.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const TOP=14, SCOUTMASTER=13, game=(god, opts={}) => { const g=new IslandSim({ seed:4, god, ...opts }); g.begin([0]); return g; }, still=pack({ loose:true });
 const put=(g, x, z) => Object.assign(g.p,{ x, z, lx:x, lz:z });

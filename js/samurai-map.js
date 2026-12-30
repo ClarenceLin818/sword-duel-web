@@ -70,6 +70,7 @@ export function height(x, z) { let k=1, h=0; for (const Z of ZONES) { const g=zo
 const S=1.15, X0=-24, Z0=-136, NX=Math.ceil((376-X0)/S), NZ=Math.ceil((52-Z0)/S), I=(i, j) => j*(NX+1)+i;
 export const V=[], TRI=[]; const CELL=[];
 // The triangles are cut along the edges of the floors and the feet of the castle walls, so that both are straight clean lines.
+export const forget=() => { for (const list of [V,TRI,CELL]) list.length=0; }; // the triangles are worked out again when somebody needs them
 export function survey() { if (V.length) return;
   const P=[]; for (let j=0;j<=NZ;j++) for (let i=0;i<=NX;i++) P.push([X0+(i+(hash(i,j*1.7)-.5)*.45)*S,Z0+(j+(hash(i*2.3,j)-.5)*.45)*S]);
   const inland=P.map(([x,z]) => shore(x,z)>-4), lines=[{ f:(x,z) => floorAt(x,z).d, to:0 },...ROUNDS.map(([a,b,q]) => ({ f:(x,z) => Math.hypot(x-a,z-b)-q, to:0 })),{ f:(x,z) => Math.abs(z)<13&&Math.abs(x-103)<6?x-103:9, to:0 },...ZONES.flatMap(Z => FOOT.map(to => ({ f:(x,z) => zoned(x,z,Z), to })))];

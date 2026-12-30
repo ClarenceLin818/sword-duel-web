@@ -6,6 +6,7 @@ import { SCOUT } from './scout.js';
 import { MobSim, Throws, Blinks, FLYING, BLINKING, vanished } from './blocks.js';
 import { WIZARD, FIRE } from './wizard.js';
 import { GRAND_MOVES as M, GRAND_CLIPS, STORM, BLINK, STREAM, CAST, BODY, SCALE, bossPose, bossBones, bossSticks } from './grandwizard-moves.js';
+import { joins } from './registry.js';
 
 // A Mini-boss (TYPES in numbers.js): so many basic hits and parries beat him, whatever the weapon.
 export const GRAND={ ...built('grandwizard',WIZARD), name:'Grand Wizard',
@@ -71,3 +72,4 @@ export class GrandWizardSim extends Blinks(Throws(MobSim)) {
     if (f.move==='stream') { const n=Math.floor((f.t-STREAM.from)/STREAM.every+1e-6); if (!flows(f)||n<=f.hitN||!this.scorched(f,foe)) return false; f.hitN=n; return true; }
     return this.spotted(f,foe,STORM.ring,i => STORM.calls[i]+STORM.falls); }
 }
+joins('grandwizard',{ name:'Grand Wizard', Sim:GrandWizardSim, kit:GRANDSTAFF, throws:true, taste:{ far:true }, wide:.44, tall:1.15 });

@@ -4,7 +4,8 @@
 import { ARMS } from './sim.js';
 import { BOSS, built, enlist } from './boss.js';
 import { MobSim, Grabs, Charges, RUNNING, charging } from './blocks.js';
-import { SUMO_MOVES as M, SUMO_CLIPS, SUMO_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried, squashed } from './sumo-moves.js';
+import { SUMO_MOVES as M, SUMO_CLIPS, SUMO_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './sumo-moves.js';
+import { joins } from './registry.js';
 
 // A Tank (TYPES in numbers.js).
 export const SUMO={ ...built('sumo'), name:'Sumo',
@@ -25,8 +26,8 @@ const STRINGS=[ { id:'palm', moves:['palm'], near:0, far:2.6, w:1 }, { id:'palms
   { id:'hug', moves:['grab'], near:0, far:3.0, w:9, wait:'leapAt', guarded:2 }, { id:'charge', moves:['tackle'], near:CHARGE.near, far:CHARGE.far, w:2.5, wait:'rushAt' } ];
 const OWN={ ...RUNNING, from:1 };
 export const PALMS=enlist({ id:'sumo', spec:SUMO, M, clips:SUMO_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'palms', strings:STRINGS, spin:'', wakes:{ leapAt:SUMO.firsts.leapAt, rushAt:SUMO.firsts.rushAt*.5 }, fresh:OWN, own:OWN, unparryable:SUMO_UNPARRYABLE, steady:['hold','skid'],
+  hugs:true, // his hold squeezes three times, so the picture shakes less at each
   grabs:{ by:'grab', hold:'hold', release:HOLD.release, ahead:(t,from) => carried(t,from)[0], then:'tackle', lies:[FLOORED,FLOORED-.1,'floored'], slides:[.45,.2] }, charge:{ by:'tackle', stop:'skid', ...CHARGE },
-  grip:{ carried, looks:squashed, hurts:HOLD.squeezes[0] }, // grip: what is drawn of someone in his arms, see view.js
   sounds:{ hold:HOLD.squeezes.map((t,i) => ['crush'+(i===2?2:1),t-.10]), tackle:[['stomp',.66],['sumocall',M.tackle.run-.10]] } });
 ARMS.palms.sounds={ hit:'palm', block:'palmblock' };
 
@@ -35,3 +36,4 @@ export { charging };
 export const reddens=(f, t) => charging(f)?1:0;
 
 export class SumoSim extends Charges(Grabs(MobSim)) { get kit() { return PALMS; } }
+joins('sumo',{ name:'Sumo', Sim:SumoSim, kit:PALMS, wide:.66, tall:1.5 });

@@ -4,8 +4,10 @@ import { RULES, STEP, ARMS, height } from './sim.js';
 import { BossSim, BOSS, HELD, built, enlist } from './boss.js';
 import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, WITCH_UNPARRYABLE, THROWS, FLIT, SCUTTLE, RUN, HOLDS, FEED, MAUL, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks, along, carried } from './witch-moves.js';
 import { POISON, healthy, cure, dose, wears } from './poison.js';
+import { joins, lord } from './registry.js';
+import { arenaNo } from './catalog.js';
 
-export const WITCH={ ...built('witch'), name:'Mountain Witch', map:1, start:[-6,5],
+export const WITCH={ ...built('witch'), name:'Mountain Witch', map:arenaNo('meadow'), start:[-6,5],
   radius:.52, kneel:2.6, critical:2.0, struck:WITCH_CLIPS.struck.total, ignite:WITCH_CLIPS.ignite.total,
   turn:5.4, aim:6.0, walk:STRIDE.speed, accel:16, hot:.55, haste:1.15,
   step:2.4, follow:40, front:.55, quiet:true,
@@ -152,3 +154,4 @@ export class WitchSim extends BossSim {
     this.anyone(p => { if (p.state==='dead') { cure(p); return false; } const damage=wears(p,STEP,this.most(p)); if (!damage||p.health<=0) return false; if (this.god||this.opts.endless) return false;
       p.health=Math.max(0,p.health-damage); this.emit('ail',0,{ damage }); if (p.health<=0&&p.state!=='held') { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); cure(p); } return false; }); }
 }
+joins('witch',lord(NAILS,WitchSim,{ tall:1.5, mini:true }));

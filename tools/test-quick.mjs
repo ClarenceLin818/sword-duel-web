@@ -21,7 +21,7 @@ if (!picked.length) { console.log('No test file matches.'); process.exit(1); }
 let pass=0, fail=0; const began=Date.now(), failed=[];
 const stream=run({ files:picked.map(f => path.join(dir,f)), concurrency:true });
 stream.on('test:pass',e => { if (e.details?.type!=='suite') pass++; });
-stream.on('test:fail',e => { if (e.nesting===0&&failed.some(x => x.file===e.file)) return; // the file's own line, after its tests
+stream.on('test:fail',e => { if (e.name===e.file&&failed.some(x => x.file===e.file)) return; // the file's own line, after its tests
   fail++; const why=e.details?.error?.cause?.message||e.details?.error?.message||''; failed.push({ file:e.file, text:`FAIL ${path.basename(e.file||'')}: ${e.name}\n     ${String(why).split('\n').slice(0,6).join('\n     ')}` }); });
 stream.on('end',() => { for (const f of failed) console.log(f.text); console.log(`${pass} passed, ${fail} failed, ${picked.length} file(s), ${Math.round((Date.now()-began)/1000)} s`); process.exit(fail?1:0); });
 stream.resume();

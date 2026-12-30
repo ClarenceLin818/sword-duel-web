@@ -9,7 +9,7 @@ export class Stamps {
   ring(x, z, n, v, size) { for (let i=0;i<n;i++) { const a=i/n*2*Math.PI; this.puff(x+Math.cos(a)*.2,z+Math.sin(a)*.2,Math.cos(a)*v,Math.sin(a)*v,size); } }
   foot(at, f, side) { const b=this.giant.bones['foot_'+side].matrix.elements, s=Math.sin(f.face), c=Math.cos(f.face), x=b[12], z=b[14]; return [at.x+x*c+z*s,at.z-x*s+z*c]; }
   happened(e) { if (e.kind==='drop') this.fell=true; }
-  tint() { const V=this.view; if (this.map!==V.map) { this.map=V.map; this.m.color.set(V.land?V.world.floor:Object.values(V.data.maps[V.map].materials)[0].hex).lerp(new T.Color('#fff'),.3); } }
+  tint() { const V=this.view; if (this.map!==V.map) { this.map=V.map; this.m.color.set(V.soil).lerp(new T.Color('#fff'),.3); } }
   draw(f, at, t, dt) {
     const V=this.view; this.tint(); this.t+=dt; const g=this.giant, id=g.id, now=id==='victory'?this.id===id?this.was+dt:0:t;
     if (dt>0) {

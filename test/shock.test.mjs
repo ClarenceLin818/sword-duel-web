@@ -5,6 +5,7 @@ import { BOSS, SHOCKWAVE, shocks, flares } from '../js/boss.js';
 import { BOSSES } from '../js/bosses.js';
 import { LANDS } from '../js/lands.js';
 import { drills } from '../js/drills.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const S=BOSS.shock, idle=n => Array(n).fill(NEUTRAL);
 // A boss who has just dropped to half his health, with players at these distances round him.

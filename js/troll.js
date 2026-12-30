@@ -3,6 +3,7 @@
 import { BOSS, built, enlist } from './boss.js';
 import { MobSim, Throws, FLYING } from './blocks.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './troll-moves.js';
+import { joins } from './registry.js';
 
 // One and a half times the Scout's health, posture and damage (see numbers.js). Like the Scout he loses the same to every basic hit, whatever the weapon: the fifth one beats him, and the second parry breaks his posture.
 export const TROLL={ ...built('troll'), name:'Troll',
@@ -25,3 +26,4 @@ export const SPEARS=enlist({ id:'troll', spec:TROLL, M, clips:TROLL_CLIPS, pose:
 export const armed=(f, t=f.t) => !(f.state==='attack'&&f.move==='javelin'&&t>=THROWN.out-1e-6&&t<THROWN.next);
 
 export class TrollSim extends Throws(MobSim) { get kit() { return SPEARS; } }
+joins('troll',{ name:'Troll', Sim:TrollSim, kit:SPEARS, throws:true, wide:.52, tall:1.25 });

@@ -9,7 +9,9 @@ const S=.01, D=Math.PI/180;
 const v3=([x,y,z]) => new T.Vector3(x*S,z*S,y*S), d3=([x,y,z]) => new T.Vector3(x,z,y);
 const noise=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296));
 
-export function lights(J) {
+// The light is the same everywhere, that of The Saltworks: above which N dot L a surface is lit, half lit or in the shade, how bright that is, and which way the sun shines, in degrees. test/files.test.mjs compares it with data/saltworks.json.
+export const LIGHT={ toon:{ bandsByNdotL:[{ above:.35, linearBrightness:1 },{ above:-.05, linearBrightness:.8 },{ above:-1, linearBrightness:.58 }], shadeTint:'#E3E6FF' }, sun:{ rotation:{ pitch:-52, yaw:90 } } };
+export function lights(J=LIGHT) {
   const [lit,half,dark]=J.toon.bandsByNdotL, shade=dark.linearBrightness, mid=(half.linearBrightness-shade)/(1-shade), n=200, g=new Uint8Array(n*4);
   for (let i=0;i<n;i++) { const ndl=(i+.5)/n*2-1, f=ndl>lit.above?1:ndl>half.above?mid:0; g.set([f*255,f*255,f*255,255],i*4); }
   const ramp=new T.DataTexture(g,n,1); ramp.minFilter=ramp.magFilter=T.NearestFilter; ramp.needsUpdate=true;

@@ -1,5 +1,5 @@
 // Where everybody and everything stands in Orc Canyon. This is the file to change when somebody or something is added, moved or taken away; the shape of the land is in canyon-map.js, and what the scenery looks like in canyon-world.js.
-// kind: a name from js/cast.js. at: his place. face: the place he looks at. patrol: he walks to and fro between these two. The boss comes last. Places are [x, z] in metres.
+// kind: an id from the cards, js/catalog.js. at: his place. face: the place he looks at. patrol: he walks to and fro between these two. The boss comes last. Places are [x, z] in metres.
 // holds: what is in a chest: 'spin' (the spin attack), 'gun' (the shotgun), 'pot' (a fourth healing pot) or 'souls' (as many as purse says). size: wide, deep, high, in metres. A level can have one or two chests, a lever and gates; the rules for them are in js/island.js.
 // After changing something that stands in the way run the level's tool (tools/canyon-objects.mjs) and tools/barriers.mjs.
 export const SPAWN={ at:[6,0] };

@@ -4,6 +4,7 @@ import { RULES, STEP, Sim } from './sim.js';
 import { BOSS, built, enlist } from './boss.js';
 import { MobSim } from './blocks.js';
 import { MOUNTED_MOVES as M, MOUNTED_CLIPS, MOUNTED_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
+import { joins } from './registry.js';
 
 // A Tank (TYPES in numbers.js): so many basic hits and parries beat him, or fewer and some hits.
 export const MOUNTED={ ...built('mounted'), name:'Mounted Knight',
@@ -115,3 +116,4 @@ export class MountedSim extends MobSim {
     if (f.move==='ridedown') { const C=CHARGE; return runs(f)&&f.gait>3&&(Math.abs(right)<=C.side&&ahead>=C.reach[0]&&ahead<=C.reach[1]||right>=C.sword[0]&&right<=C.sword[1]&&ahead>=0&&ahead<=C.sword[2]); }
     if (super.strikes(f,foe,m,n)) return true; const h=m.hits[n].arc, a=Math.atan2(right,ahead)*180/Math.PI; return !!h&&Math.hypot(x,z)<=h[0]&&a>=h[1]&&a<=h[2]; }
 }
+joins('mounted',{ name:'Mounted Knight', Sim:MountedSim, kit:SABRE, wide:.75, tall:1.45, turns:2.6 });

@@ -3,7 +3,7 @@
 // what they last did, and when their real input arrives and differs, the last few ticks are replayed with it.
 // Player 0 is the host. He has a line to everyone and passes the buttons on; the others only have a line to him.
 // No network code here: send(message, player) goes out, receive(message, player) comes in.
-import { ARMS, TICK, NEUTRAL, unknown, BITS, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, SPIN, FLOORS, STRUCK, copyState } from './sim.js';
+import { ARMS, TICK, NEUTRAL, unknown, tidied, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, SPIN, FLOORS, STRUCK, copyState } from './sim.js';
 import { NUMBERS } from './levels.js';
 const KEEP=240, SYNC=60, PIECE=11000; // PIECE: how many letters of the host's state go in one message. PeerJS refuses more than 16300 bytes, and Scout Island's state is about 20000
 
@@ -29,11 +29,11 @@ export class Session {
   get slow() { for (const [p,l] of this.lines) if (this.clock()-l.heard>700) return p; if (this.sim.s.tick-this.ready<this.ahead) return -1; return this.others.reduce((a,p) => this.upTo(p)<this.upTo(a)?p:a); }
   input(p, t) { if (this.gone[p]!=null&&t>=this.gone[p]) return null; const q=this.inputs[p]; return t<q.length?q[t]:q.length?q.at(-1):this.idle==null?NEUTRAL:unknown(this.idle); }
   receive(m, from=this.me?0:1) {
-    const now=this.clock(), l=this.lines.get(from); if (!l||(m.n|0)!==this.id) return;
+    const now=this.clock(), l=this.lines.get(from); if (!l||(m.n|0)!==this.id) return; if (m.t==='w') { l.heard=now; return; } // still loading the map
     if (m.t==='i' && Array.isArray(m.q) && Array.isArray(m.a)) {
       l.heard=now; l.met=true;
       for (const e of m.q) { if (!Array.isArray(e)) continue; const [p,f,list]=e; if (!Array.isArray(list)||!Number.isInteger(f)||p===this.me||(this.me?!this.inputs[p]:p!==from)) continue; const q=this.inputs[p];
-        list.forEach((x,n) => { const at=f+n; if (at!==q.length||!Number.isInteger(x)||this.gone[p]!=null&&at>=this.gone[p]) return; q.push(x&BITS); if (at<this.sim.s.tick&&this.used[p][at]!==q[at]) this.dirty=Math.min(this.dirty,at); }); }
+        list.forEach((x,n) => { const at=f+n; if (at!==q.length||!Number.isInteger(x)||this.gone[p]!=null&&at>=this.gone[p]) return; q.push(tidied(x)); if (at<this.sim.s.tick&&this.used[p][at]!==q[at]) this.dirty=Math.min(this.dirty,at); }); }
       if (this.me&&Array.isArray(m.x)) for (const e of m.x) if (Array.isArray(e)&&e[0]!==this.me&&this.inputs[e[0]]&&this.gone[e[0]]==null&&Number.isInteger(e[1])&&e[1]>=this.inputs[e[0]].length) this.leave(e[0],e[1]);
       m.a.forEach((n,p) => { if (this.inputs[p]) l.acked[p]=Math.max(l.acked[p],Math.min(n|0,this.inputs[p].length)); }); l.stamp=[m.c,now];
       if (m.e!=null) { const r=now-m.e-m.h; if (r>=0&&r<5000) l.rtt=l.rtt?l.rtt*.9+r*.1:r; }
@@ -73,7 +73,7 @@ export class Session {
     const L=[...this.lines.values()], lead=L.length?L.reduce((a,l) => a+l.lead,0)/L.length:0; this.acc=Math.min(this.acc+dt*(1-Math.max(-.05,Math.min(.05,lead*.02))),.25); let sent=false;
     while (this.acc>=TICK) {
       if (this.sim.s.tick-this.ready>=this.ahead) { this.stats.stalls++; this.acc=0; break; }
-      this.acc-=TICK; this.inputs[this.me].push(read()&BITS); this.advance(); sent=true;
+      this.acc-=TICK; this.inputs[this.me].push(tidied(read())); this.advance(); sent=true;
     }
     this.odd=!this.odd; if (sent&&(this.count<3||this.odd)||dt===0||this.clock()-(this.last||0)>50) this.flush(); // with more players the host has more to send, so every second time is enough
     if (this.me===0) { const t=this.known; if (t-this.synced>=SYNC) { const s=t===this.sim.s.tick?this.sim.s:this.snaps.get(t); if (s) { this.synced=t; this.refer(s); } } }

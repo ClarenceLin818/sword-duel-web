@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS, BACKSTAB, copyState } from '../js/sim.js'; import { EXTRA } from '../js/moves.js'; import { BrawlSim } from '../js/brawl.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { IslandSim } from '../js/island.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const N=NEUTRAL, away=yaw => pack({ loose:true, yaw }), start=(S=Sim, opts={}, w=0) => { const g=new S({ seed:3, ...opts }); g.begin([w,0],0); g.s.phase='fight'; return g; };
 // Fighter 0 stands d metres from 1, turn away from straight behind them. 1 looks along z and doesn't move.

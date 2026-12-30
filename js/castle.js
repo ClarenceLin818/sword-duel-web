@@ -7,17 +7,22 @@ import { SHOGUN } from './shogun.js';
 import { healthy, cure } from './poison.js';
 import { OBJECTS } from './samurai-objects.js';
 import * as LAND from './samurai-map.js';
+import { opens } from './registry.js';
+// Whoever stands here, besides the boss.
+import './peasant.js'; import './samurai.js'; import './hatamoto.js'; import './archer.js'; import './sumo.js'; import './witch.js';
+import { arenaNo } from './catalog.js';
+import { PUSH } from './push.js';
 const { MOBS, BOSS, GATES, GATE, DOOR, ground }=LAND, TOP=MOBS.length, HAG=MOBS.findIndex(m => m.kind==='witch')+1; // TOP: the Shogun's number. HAG: the witch's
 
 export const CASTLE={
   gate:{ opens:.8 },             // how many seconds after the witch has fallen one can go through the gate behind her hut
-  // The great gate. from: from here on, and wide: this far from the middle, one can push it. comes: seconds until the hands are on it. lets: the player lets go this long after the last shove. reach: how far in front of the player the hands are. shuts: seconds it takes to fall shut. room: nobody may be this near to its line then.
-  doors:{ from:266.6, wide:3.4, comes:.9, lets:.55, reach:.60, shuts:1.6, room:3.9 },
+  // The great gate. from: from here on, and wide: this far from the middle, one can push it. lets: the player lets go this long after the last shove. reach: how far in front of the player the hands are. shuts: seconds it takes to fall shut. room: nobody may be this near to its line then.
+  doors:{ from:266.6, wide:3.4, lets:.55, ...PUSH, shuts:1.6, room:3.9 },
   ring:13.5, porch:273.4, wing:2.2, // where the Shogun can go: ring metres round the middle, and wing to each side of the way in, as far as porch
   inside:BOSS.at[0]-13.4,        // whoever is past this x is in the arena
 };
 const OPEN=DOOR.strain+DOOR.push+DOOR.swing; // so many seconds after somebody laid hands on it the gate stands open
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:7, tier:3, far:DOOR.x+1, boss:SHOGUN,
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:arenaNo('shogun'), tier:3, far:DOOR.x+1, boss:SHOGUN,
   keeps:{ heave:-1, hx:0, hy:0, hz:0 } }); // heave: seconds since they began to push the gate, or -1. hx, hz, hy: from where, and which way they looked
 // The gate behind the hut and the great one as something nobody can look through, while they are shut.
 let bars; const barred=() => bars??=[sidesOf(GATES.map(({ at:[x,z], dir:[u,w] }) => [0,1,x,ground(x,z)+GATE[2]/2,z,0,Math.atan2(w,u)*180/Math.PI,0,...GATE])),sidesOf([[0,1,DOOR.x,BOSS.up+DOOR.high/2,0,0,0,0,DOOR.thick,2*DOOR.half,DOOR.high]])], some=[[],[],[],[]];
@@ -100,3 +105,4 @@ export class CastleSim extends ROAD.Sim {
   sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz','venom','venomAt','ill','sick'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;
+opens('castle',{ Sim:CastleSim, seat });

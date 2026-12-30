@@ -3,6 +3,10 @@
 import * as T from 'three';
 import { buildArena } from './arena.js';
 import * as L from './kingdom-map.js';
+import { FORGET, WORLDS } from './registry.js';
+import './kingdom-barriers.js';
+import './kingdom-sound.js';
+import { Court } from './throne-view.js';
 const { ground, noise, floorAt }=L, D=Math.PI/180, lerp=(a,b,k) => a+(b-a)*k;
 const C={ road:'#B79B6C', meadow:'#86AE52', cobble:['#A39B89','#99907F','#A89F8C'], sand:['#D3B87F','#CDB178'], slab:'#8B8C92', dirt:'#A58C62', wood:'#6A4C35', wood2:'#5C412D', grass:['#6F9A45','#79A54B','#668F3F'], stone:['#7D7B78','#6E6D70','#8A8680','#64636A'], field:'#C9A94E', low:'#6E9C48', low2:'#7DAA50', street:'#6F6A63', hall:'#6B6A74', hall2:'#5E5D68', water:'#3F8FBF' };
 let s0=23; const R=() => { s0=Math.imul(s0^s0>>>15,1|s0)+0x6D2B79F5|0; return ((s0^s0>>>14)>>>0)/4294967296; }, rr=(a,b) => a+(b-a)*R(), pick=a => a[R()*a.length|0];
@@ -325,3 +329,7 @@ export function buildKingdom(square, ramp) { L.survey(); s0=23;
 
 // Everything of an arena file but its sky, which stays round the camera.
 function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogDensity:0 } },ramp,over); return g.children.filter(m => m.renderOrder!==-1); }
+
+// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it. play: what is drawn of the scenes that only this level has, see throne-view.js.
+FORGET.kingdom=L.forget;
+WORLDS.kingdom=(M, ramp) => ({ ...buildKingdom(M.kingdom,ramp), play:Court });

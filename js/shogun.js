@@ -3,8 +3,10 @@
 import { STEP, RULES } from './sim.js';
 import { BossSim, BOSS, HELD, built, enlist } from './boss.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, SHOGUN_UNPARRYABLE, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
+import { joins, lord } from './registry.js';
+import { arenaNo } from './catalog.js';
 
-export const SHOGUN={ ...built('shogun'), name:'The Shogun', map:7, start:[-5,5],
+export const SHOGUN={ ...built('shogun'), name:'The Shogun', map:arenaNo('shogun'), start:[-5,5],
   pair:{ ...built('shogun').pair, apart:2.4 },
   radius:.62, kneel:3.0, critical:2.4, struck:SHOGUN_CLIPS.struck.total, ignite:SHOGUN_CLIPS.ignite.total,
   turn:7, aim:5.5, walk:STRIDE.speed, run:7, accel:20, haste:1.12, // run: metres a second when the player is further than far
@@ -80,3 +82,4 @@ export class ShogunSim extends BossSim {
     if (move==='seize') { if (f.move!=='seize'||this.caught) return 'miss'; f.from=this.span(); this.set(p,'held',HELD); this.emit('grab',0,{ move }); f.moves=''; this.begins(f,p,'cast'); return 'grab'; }
     const damage=this.god?0:this.blow(f,'cast').damage; if (!this.opts.endless) p.health=Math.max(0,p.health-damage); if (!this.god) { p.flash=0; s.freeze=Math.max(s.freeze,RULES.hitPause); } p.calmAt=s.now; this.emit('hit',0,{ move, damage, heavy:true, dist:this.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(this.god&&{ god:true }) }); return 'hit'; }
 }
+joins('shogun',lord(DAISHO,ShogunSim));

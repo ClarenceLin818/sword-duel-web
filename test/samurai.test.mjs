@@ -2,6 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES } from '../js/sim.js';
 import { SCOUT, scoutBot } from '../js/scout.js'; import { SAMURAI } from '../js/samurai.js'; import { guard, sheathed } from '../js/samurai-moves.js'; import { mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA, MOVE_SETS } from '../js/moves.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const id='samurai', seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 const fight=(w=0, gap=1.4) => { const sim=new (mobOf(id).Sim)({ practice:true, mob:id }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };

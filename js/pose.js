@@ -72,3 +72,5 @@ export function solve(q, turns={}) {
 function turnRaw(m,v) { const e=m.elements; return new V(e[0]*v.x+e[4]*v.y+e[8]*v.z, e[1]*v.x+e[5]*v.y+e[9]*v.z, e[2]*v.x+e[6]*v.y+e[10]*v.z); }
 // Where the victory finger sits, in the resting model's space (real centimetres).
 export const FINGER = (() => { const a=J.hand_l, d=dirTo(J.hand_l,J.end_l), o=a.clone().addScaledVector(d,8+4+(3+9/SC)/2).addScaledVector(FW,4); return { m:basis(d,FW).setPosition(o.multiplyScalar(SC)), size:[(3+9/SC)*SC,4.3*SC,4.3*SC] }; })();
+// Between the pose a and the pose b, k from 0 to 1.
+export const mix=(a,b,k) => { const o={}; for (const c in b) { const x=c in a?a[c]:c==='hy'?0:b[c]; o[c]=Array.isArray(b[c])?b[c].map((v,i) => x[i]+(v-x[i])*k):x+(b[c]-x)*k; } return o; };

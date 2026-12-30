@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Input, DEFAULT_KEYS, AIM, aimed } from '../js/input.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 const make=() => { const i=new Input(() => DEFAULT_KEYS); i.pad=() => i.fake||null; return i; };
 test('a double tap on a direction sprints while the key is held', () => {
   const i=make(); i.press('W',0); assert.ok(!i.read().sprint); i.release('W'); i.press('W',240); assert.ok(i.read().sprint); assert.ok(i.read().sprint); i.press('D',400); assert.ok(i.read().sprint); i.release('W'); assert.ok(!i.read().sprint);

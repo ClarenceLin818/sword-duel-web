@@ -3,6 +3,7 @@ import { loadWeapons, pack, RULES, STEP } from '../js/sim.js';
 import { IslandSim, ISLAND, clear } from '../js/island.js';
 import { OBJECTS } from '../js/island-objects.js';
 import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/island-map.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, look=yaw => pack({ loose:true, yaw });
 const put=(g, x, z) => { const p=g.p; Object.assign(p,{ x, z, lx:x, lz:z }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick([press(i)]); return g; };

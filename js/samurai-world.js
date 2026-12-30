@@ -4,6 +4,9 @@ import * as T from 'three';
 import { buildArena } from './arena.js';
 import { KINDS } from './motion.js';
 import * as L from './samurai-map.js';
+import { FORGET, WORLDS } from './registry.js';
+import './samurai-barriers.js';
+import './samurai-sound.js';
 const { ground, noise, floorAt }=L, D=Math.PI/180, lerp=(a, b, k) => a+(b-a)*k;
 let s0=7; const R=() => { s0=Math.imul(s0^s0>>>15,1|s0)+0x6D2B79F5|0; return ((s0^s0>>>14)>>>0)/4294967296; }, rr=(a, b) => a+(b-a)*R(), pick=a => a[R()*a.length|0];
 const tex=(strength, pattern='pixel', cmPerTile=800) => ({ pattern, px:128, cmPerTile, strength, world:true });
@@ -253,3 +256,7 @@ export function buildSamurai(base, ramp, arena) { L.survey(); s0=7;
   return { group:G, frame, sky, haze:LOOK.haze, pieces:P, solid }; }
 // Everything of an arena file but its sky, which stays round the camera.
 function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogDensity:0 } },ramp,over); return g.children.filter(m => m.renderOrder!==-1); }
+
+// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
+FORGET.castle=L.forget;
+WORLDS.castle=(M, ramp) => buildSamurai(M.kingdom,ramp,M.shogun);

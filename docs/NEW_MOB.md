@@ -47,15 +47,12 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 
 ## 4. Places to wire it in
 
-Find them all with `grep -il peasant js/*.js index.html tools/*.mjs test/*.mjs`. They are:
-
-1. `js/mobs.js`: import the Sim and add a line to `MOBS` (at the end: fight logs go by id, the menu by order).
-2. `js/view.js`: import the model and add the next free `LOOKS[n]`; the spec's `look` is that number.
-3. `index.html`: the three new files in the import map with the current `?v=`.
-4. `js/backstab.js`: how he falls to a backstab and to a critical strike from in front.
+1. A card for him in `enemies` of his map's card (`js/<map>-card.js`; the fields are explained in `js/catalog.js`), with the functions that fetch his `rules` and `look`. Standing in a level, his id also goes into `cast` of that level's card.
+2. At the end of `js/<id>.js`: `joins('<id>',{ name, Sim, bot })`. At the end of `js/<id>-look.js`: `wears('<id>',{ ... })`, or `appears(...)` for a big one, and `GRIPS` if he holds somebody. Copy the three lines of `js/peasant-look.js`; a big one: `js/troll-look.js`. The spec's `look` is that name, not a number.
+3. `node tools/files.mjs`, which lists the new files in `index.html`.
+4. `js/backstab.js`: how he falls to a backstab and to a critical strike from in front, if not as usual.
 5. `tools/blades.mjs`, for a mob with a weapon of his own: add its shape and spec, then run `node tools/blades.mjs` to rewrite `js/blades.js`.
-6. `js/cast.js`, if he appears in a level: one line, then he can stand in any of them.
-7. `test/leap.test.mjs`: add the id to the lists of mobs a jump attack is tested against.
+6. `test/leap.test.mjs`: add the id to the lists of mobs a jump attack is tested against.
 
 ## 5. Check and hand over
 

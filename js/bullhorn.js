@@ -5,6 +5,7 @@ import { BOSS, built, enlist } from './boss.js';
 import { MobSim } from './blocks.js';
 import { SCOUT } from './scout.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, BULLHORN_UNPARRYABLE, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
+import { joins } from './registry.js';
 
 // A Tank (TYPES in numbers.js), with twice an orc's damage.
 export const BULLHORN={ ...built('bullhorn'), name:'Bullhorn',
@@ -34,3 +35,4 @@ export class BullhornSim extends MobSim {
   guarding(f) { return !this.crushing&&super.guarding(f); }
   resolve(i, move) { this.crushing=i===1&&move==='timber'; try { return super.resolve(i,move); } finally { this.crushing=false; } }
 }
+joins('bullhorn',{ name:'Bullhorn', Sim:BullhornSim, kit:LOG, wide:.80, tall:2 });

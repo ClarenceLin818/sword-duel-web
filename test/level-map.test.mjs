@@ -3,7 +3,8 @@ import { PICTURES, MINI, places, whereIs, turned, laid, moved, ZOOM } from '../j
 import { linesOf } from '../js/barrier-lines.js';
 import { LANDS } from '../js/lands.js';
 import { DEFAULT_KEYS } from '../js/input.js';
-import { loadWeapons } from '../js/sim.js'; loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+import { loadWeapons } from '../js/sim.js';
+import { needAll } from '../js/catalog.js'; await needAll(); for (const id of ['island','canyon','kingdom','samurai']) await import(`../js/${id}-barriers.js`); loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const near=(a, b) => assert.ok(Math.abs(a-b)<1e-9,`${a} is not ${b}`), sims=LANDS.map(L => { const sim=new L.Sim({ seed:1, players:2 }); sim.begin([0,0]); return [L,sim]; });
 test('every place and everybody at the start is on the picture of the level', () => { for (const [L,sim] of sims) {
   const P=PICTURES[L.id]; assert.ok(fs.existsSync(new URL(`../img/level-${L.id}.jpg`,import.meta.url))); assert.equal(places(L,sim.land).length,3);

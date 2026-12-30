@@ -1,5 +1,6 @@
 // The camera: it is never inside anything that is drawn, and nothing solid is between it and the player, in every arena and level.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { register } from 'node:module';
+import { needAll } from '../js/catalog.js'; await needAll();
 // The page finds three.js through the import map in index.html. Node has none, so point it to the same file.
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
 const T=await import('three'), { Lens, LENS, thinPiece }=await import('../js/lens.js'), { buildArena, lights }=await import('../js/arena.js');

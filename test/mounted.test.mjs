@@ -6,6 +6,7 @@ import { MountedSim, MOUNTED, CHARGE, rides, reddens } from '../js/mounted.js';
 import { MOUNTED_MOVES as M, MOUNTED_CLIPS, BODY, bossPose, bossBones, tread, paceOf } from '../js/mounted-moves.js';
 import { PARTS } from '../js/mounted-model.js';
 import { Recorder, replay, write } from '../js/log.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const COMBO=['hew','cross','trample'];
 // He stands in the middle and looks at the player, d metres away.

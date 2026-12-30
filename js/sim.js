@@ -6,6 +6,7 @@ import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THRO
 import { BLADES } from './blades.js';
 import { BACKSTAB } from './backstab.js';
 import { BOSS_UNPARRYABLE } from './boss-moves.js';
+import { ARENAS, WEAPONS } from './catalog.js';
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
 
 export const TICK = 1/60, SUB = 2, STEP = TICK/SUB;
@@ -19,10 +20,10 @@ export const RULES = {
   run:5, walk:1.3, accel:24, radius:.42,
   count:2.4, roundEnd:3.6, wins:3,
 };
-export const WEAPON_IDS = ['quillblade','broadwing','longbill'], MAP_IDS = ['saltworks','meadow','birdcage','roost','emberisle','kingdom','orcpit','shogun'];
+export const WEAPON_IDS = WEAPONS.map(w => w.id), MAP_IDS = ARENAS.map(a => a.id);
 // The room a fighter has on each map, and how far from the middle they start. crowd: people watch, though the arena is big. walls: that many straight walls round the
 // middle, at distance arena. Without it the edge is a circle. Everything is already less the fighter's own radius.
-export const FLOORS = [{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:5.83, spawn:3, walls:8 },{ arena:5.83, spawn:3, walls:4 },{ arena:12, spawn:5 },{ arena:12, spawn:5 },{ arena:12, spawn:5, crowd:true },{ arena:13.5, spawn:5 }];
+export const FLOORS = ARENAS.map(a => a.floor); // on their cards, see catalog.js
 const Q=.7071, NORMALS = { 8:[[1,0],[Q,Q],[0,1],[-Q,Q],[-1,0],[-Q,-Q],[0,-1],[Q,-Q]], 4:[[1,0],[0,1],[-1,0],[0,-1]] }; // written out, because browsers' sines can differ in the last digit
 export const PLAIN = ['throw','punchR','punchL']; // the other things an attack can be
 export const ATTACKS = ['slash1','slash2','slash3','thrust'];
@@ -108,15 +109,23 @@ export function loadWeapons(stats) {
 
 // ---------- packed input ----------
 // loose means not locked on: yaw is then where the player's camera looks, and directions are counted from that.
-// Weapon and map share five bits (3 to 5, 30 and 31) as one number, map * weapons + weapon. That holds ten maps with three weapons. With bit 31 set the packed number is negative.
+// The number has two halves. The lower 32 bits hold what every fight needs, and are full; with bit 31 set that half counts as negative. Everything that works on bits (n & 1) sees only this half.
+// The upper half, 21 bits, is for what came later: which tool, item or emote is used, and more weapons and maps. It is 0 for as long as nobody uses any of that, and then the number is what it was before there was an upper half. All 53 bits together are as many as a number can hold exactly.
+// Weapon and map share five of the lower bits (3 to 5, 30 and 31) as one number, map * 3 + weapon, for the first three weapons and ten maps. How many times three and ten go into the rest is in the upper half.
+// tool, item, emote: 0 for none, 1 to 31. Nothing in the game uses them yet; the shotgun, the spin attack and the chests still go by the number for the map, see read in main.js.
 // soft marks an AI block that can't parry. It is the lowest bit of yaw, which means nothing while loose is off, and the AI is always locked on.
 // foe is the fighter someone is locked on to when there are several (brawl.js). It uses the next five bits of yaw, as foe + 1; 0 leaves the choice to the rules.
-const MOST_MAPS=10; // on Scout Island, where the map never changes, the numbers past the last map are buttons too
+const FEW={ weapons:3, maps:10 }, HALF=2**32;
+export const MOST={ weapons:24, maps:80, tools:31, items:31, emotes:31 }; // so many fit; of the first three one more than the highest number. On Scout Island, where the map never changes, the numbers past the last map are buttons too
 // The free camera and the reticle in the middle of the screen. side: how far the camera stands to the right of the fighter, in metres. far: attacks cross the middle of the screen this far ahead when no enemy is there.
 // least: never nearer than this. wide: an enemy this close to the line through the middle of the screen counts as aimed at, and fades out over fade more metres.
 export const SIGHT = { side:1.2, far:10, least:1.7, wide:1, fade:1 };
-export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, BITS = ~0, SOFT = 1<<21, YAWS = 512;
-const choice = i => { const c=(i.map||0)*WEAPON_IDS.length+(i.weapon||0)%WEAPON_IDS.length; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => (n>>3&7)|(n>>30&3)<<3;
+export const BTN = { attack:1, block:2, rematch:4, dash:1<<16, roll:1<<17, jump:1<<18, sprint:1<<19, loose:1<<20 }, SOFT = 1<<21, YAWS = 512;
+const choice = i => { const c=(i.map||0)%FEW.maps*FEW.weapons+(i.weapon||0)%FEW.weapons; return (c&7)<<3|(c>>3&3)<<30; }, chosen = n => Math.min(FEW.maps*FEW.weapons-1,(n>>3&7)|(n>>30&3)<<3);
+// The upper half: weapons and maps three bits each, then tool, item and emote five bits each.
+const later = i => ((i.weapon||0)/FEW.weapons&7) | ((i.map||0)/FEW.maps&7)<<3 | (i.tool&31)<<6 | (i.item&31)<<11 | (i.emote&31)<<16, upper = n => (n-(n|0))/HALF;
+// A number from outside, brought into the shape that pack gives: nothing beyond the two halves.
+export const tidied = n => Number.isSafeInteger(n)?(n|0)+(upper(n)&0x1fffff)*HALF:NEUTRAL;
 // Where a jump attack comes down, asked for by Clarence: its weapon lands on one place, chosen as it begins, and nothing steers it afterwards. Locked on, that is where the enemy stands; with the free camera it is what is under the reticle, see aimLeap in aim.js.
 // far: the longest dive, in metres, from a standing jump and from a sprint, and in between by the speed the jump began with. A run-up adds distance, chosen by Clarence. speed: the fastest, in metres a second, so the later the button is pressed, the shorter the dive. tip: how far ahead of the fighter each weapon meets the floor. waits: for how many seconds after the start the place can still come in. Online a player's buttons count a few ticks after they are read. most: the furthest the buttons can carry.
 export const PLUNGE = { far:[2.5,4.5], speed:11, tip:{ quillblade:1.6, broadwing:1.6, longbill:2.15 }, waits:.13, most:8 };
@@ -129,7 +138,8 @@ const diving = i => { const n=Math.round(Math.max(0,Math.min(PLUNGE.most,i.dive)
   DIVES=BTN.dash|BTN.roll|BTN.jump|BTN.loose;
 const axis = v => Math.round(Math.max(-1,Math.min(1,v||0))*15)+15; // 0 to 30
 const packed = i => (i.attack?1:0) | (i.block?2:0) | (i.rematch?4:0) | choice(i) | axis(i.forward)<<6 | axis(i.side)<<11 | (i.dash?BTN.dash:0) | (i.roll?BTN.roll:0) | (i.jump?BTN.jump:0) | (i.sprint?BTN.sprint:0) | (i.loose?BTN.loose|(Math.round((i.yaw||0)/(2*Math.PI)*YAWS)&YAWS-1)<<21:(i.soft?SOFT:0)|((i.foe??-1)+1&31)<<22);
-export const pack = i => packed(i.dive>=0&&i.loose?diving(i):i.dash&&i.roll&&i.jump?{ ...i, roll:false, jump:false }:i); // whoever really holds all three keys dashes, as always
+const whole = i => packed(i)+later(i)*HALF;
+export const pack = i => whole(i.dive>=0&&i.loose?diving(i):i.dash&&i.roll&&i.jump?{ ...i, roll:false, jump:false }:i); // whoever really holds all three keys dashes, as always
 export const NEUTRAL = pack({});
 // How far upwards a throw is aimed. There is no room left among the buttons, so while the weapon is drawn back the two numbers for walking, which do nothing then, carry it. most: the steepest throw, radians.
 export const LOFT = { most:1.1, least:1.4, steps:480 }; // least: the steepest throw downwards. steps: how finely each way is divided; the middle is level
@@ -140,7 +150,8 @@ export const lofted = i => { const n=((Math.round(i.forward*15)+15)*31+Math.roun
 // What a player is taken to do before any of their buttons are known: stand still. The map must stay as it is, or the fight would jump to another one and back.
 export const unknown = idle => pack({ map:unpack(idle).map });
 const unpack = n => { const i=opened(n); return (n&DIVES)===DIVES?{ ...i, dive:((n>>6&31)*31+(n>>11&31))/960*PLUNGE.most, forward:0, side:0, dash:false, roll:false, jump:false }:i; };
-const opened = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.min(MOST_MAPS-1,Math.floor(chosen(n)/WEAPON_IDS.length)), weapon:chosen(n)%WEAPON_IDS.length,
+const opened = n => ({ attack:!!(n&1), block:!!(n&2), rematch:!!(n&4), map:Math.floor(chosen(n)/FEW.weapons)+(upper(n)>>3&7)*FEW.maps, weapon:(chosen(n)%FEW.weapons+(upper(n)&7)*FEW.weapons)%WEAPON_IDS.length,
+  tool:upper(n)>>6&31, item:upper(n)>>11&31, emote:upper(n)>>16&31,
   forward:(Math.min(30,n>>6&31)-15)/15, side:(Math.min(30,n>>11&31)-15)/15, dash:!!(n&BTN.dash), roll:!!(n&BTN.roll), jump:!!(n&BTN.jump), sprint:!!(n&BTN.sprint),
   loose:!!(n&BTN.loose), yaw:(n>>21&YAWS-1)/YAWS*2*Math.PI, soft:!(n&BTN.loose)&&!!(n&SOFT), foe:n&BTN.loose?-1:(n>>22&31)-1 });
 // The AI's buttons as one number, so that a practice fight can be recorded and played again exactly.

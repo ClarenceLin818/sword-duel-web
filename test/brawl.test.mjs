@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, loadWeapons, pack, NEUTRAL, ARMS, RULES, TICK, WEAPON_IDS, MAP_IDS } from '../js/sim.js'; import { BrawlSim } from '../js/brawl.js'; import { Session } from '../js/session.js'; import { logOnline, replay, write, read } from '../js/log.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const FFA=n => ({ sides:[0,1,2,3].slice(0,n) }), TEAM=(...sides) => ({ sides, team:true }), N=NEUTRAL, tap=i => i<4?pack({ attack:1 }):N;
 const ready=(opts,places,map=0) => { const d=new BrawlSim(opts); d.begin(opts.sides.map(() => 0),map); while (d.s.phase==='count') d.tick(opts.sides.map(() => pack({ map }))); places?.forEach(([x,z],i) => { d.s.f[i].x=x; d.s.f[i].z=z; }); d.events.length=0; return d; };

@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadWeapons, pack, ARMS, SPIN, UNPARRYABLE, warning, WEAPON_IDS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim, KINGDOM } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { place } from '../js/throne.js';
 import { MOBS, CHEST, SPAWN, at } from '../js/island-map.js'; import { Session } from '../js/session.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 let held=0; // the weapon in the menu
 const N=ISLAND.spin, all=MOBS.map((_,k) => k+1).slice(0,13), move=w => ARMS[WEAPON_IDS[w]].M[SPIN.move], sum=(w, what) => ['slash1','slash2','slash3'].reduce((n,k) => n+ARMS[WEAPON_IDS[w]].M[k][what],0);

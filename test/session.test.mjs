@@ -20,6 +20,7 @@ for (const [name,o] of [['same room',{ping:4,jitter:2}],['same country',{ping:50
 test('a guest that drifts is put right by the host',()=>{ const r=play({ ping:60, jitter:10, seconds:10, breakAt:300 }); agree(r); assert.ok(r.P[1].stats.repairs>=1); });
 test('waits when the other side goes quiet, and carries on after',()=>{ const r=play({ ping:60, jitter:5, seconds:3 }), p=r.P[0], t=p.sim.s.tick; for (let i=0;i<120;i++) p.update(1/60,()=>0); assert.ok(p.sim.s.tick-t<=24); });
 import { logOnline, replay } from '../js/log.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 test('an online fight log plays again exactly',()=>{ const {P}=play({ ping:80, jitter:10, seconds:40 }); for (const p of P) { const log=logOnline(p,{weapons:[0,2],map:0}); const sim=replay(log,()=>{}), t=log.a.length; p.replay(); assert.deepEqual(sim.s,t===p.sim.s.tick?p.sim.s:p.snaps.get(t)); } });
 test('junk from the other side is ignored',()=>{ const r=play({ ping:20, jitter:0, seconds:2 }), p=r.P[1]; for (const m of [{t:'s',s:null},{t:'s',s:{tick:1,f:[{},{}]}},{t:'i',a:[],q:[[0,1e9,[1]]]},{t:'i',a:[1e9,'x'],q:[[0,p.inputs[0].length,['x',{},NaN]],[7,0,[1]],null],x:[[0,'x'],[9,9],4]},{t:'i'},{}]) p.receive(m); p.update(1/60,()=>0); });
 test('no map jumps to another one before the first buttons arrive',()=>{ for (let map=0;map<MAP_IDS.length;map++) { let now=0; const wire=[], seen=[];

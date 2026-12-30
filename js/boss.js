@@ -4,10 +4,12 @@ import { NUMBERS, harms } from './numbers.js';
 import { Sim, ARMS, tempo, UNPARRYABLE, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { drill } from './drills.js';
 import { BOSS_MOVES, BOSS_CLIPS, BOSS_UNPARRYABLE, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
+import { joins, lord } from './registry.js';
+import { arenaNo } from './catalog.js';
 
 const HIS=NUMBERS.toast; // his health, posture, damage and rests, and everybody else's, are in numbers.js
 export const BOSS = {
-  name:'Big Toast', map:4, start:[-9,7], // he and the player start this far along x from the middle
+  name:'Big Toast', map:arenaNo('emberisle'), start:[-9,7], // he and the player start this far along x from the middle
   health:HIS.size[0][0], posture:HIS.size[0][1], // when alone. Asked for by Clarence: double the player's posture, and three times his health at first, later more
   // Against more than one: size is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
   // near and hurt make the closer one and the one who hurt him most since the last pick likelier, again what is left after two strings at the same one. Never a fourth.
@@ -282,3 +284,4 @@ export class BossSim extends Sim {
 
 // How far the campfires have erupted, 0 or 1, and the seconds since (0 before). Only for show: they hurt nobody. Only Big Toast has them.
 export function erupted(f, extra=0) { const t=f.w==='sticks'&&f.hot&&f.state!=='dead'?f.state==='ignite'?f.t+extra-BOSS_CLIPS.ignite.burst:9:-1; return t<0?[0,0]:[1,t]; }
+joins('toast',lord(TOAST,BossSim));

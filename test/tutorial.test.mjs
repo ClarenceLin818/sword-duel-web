@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { Sim, loadWeapons, ARMS, pack, thought, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
 import { camera } from './aim.js'; import { Tutorial, LESSONS } from '../js/tutorial.js';
 import { IslandSim, ISLAND } from '../js/island.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const SECOND=60;
 // Starts the given lesson the way main.js does; step plays one tick and returns what the tutorial said.

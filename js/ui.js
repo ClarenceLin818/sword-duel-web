@@ -1,5 +1,6 @@
 // The fight screen and the menu. Layout, wording and rules follow the game's menu design; the title and invite pages are new.
 import { ARMS, WEAPON_IDS, RULES, THROW, roundNumber } from './sim.js';
+import { ARENAS, WEAPONS } from './catalog.js';
 import { GIFT, nearGift } from './gift.js';
 import { BOSSES } from './bosses.js';
 import { gauge } from './poison.js';
@@ -17,8 +18,7 @@ import { drills, drill } from './drills.js';
 import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
-export const MAPS=[['The Saltworks','map-saltworks.jpg',24],['The Meadow','map-meadow.jpg',24],['The Birdcage','map-birdcage.jpg',12],['The Roost','map-roost.jpg',12],
-  ['Ember Isle','map-emberisle.jpg',24],['Kingsbell Square','map-kingdom.jpg',24],['The Bonepit','map-orcpit.jpg',24],['The Shogun’s Camp','map-shogun.jpg',27]];
+export const MAPS=ARENAS.map(a => [a.name,a.picture,a.across]);
 const SIDES=['Red team','Teal team'];
 // What falling costs in a Run with friends, for the menus.
 const BACK=`Whoever falls can be brought back: throw your weapon at them where they lie, and they get up with ${ISLAND.revive.health*100}% of their health. On the first map they are also back at the start by themselves after a few seconds, on the later ones not before the next map. The Run is over when all of you are down at once.`;
@@ -27,7 +27,7 @@ const comeback=L => L===RUN?BACK:`Whoever falls can be brought back: throw your 
 const kit=L => {
   const p=geared(L.tier);
   return [`${p.upDamage} in weapon damage`,`${p.upHealth} in health`,`${p.upPosture} in posture`,...(p.upSpeed?[`${p.upSpeed} in attack speed`]:[])].join(', ')+` and ${p.souls} Souls to spend`; };
-const LINES={ quillblade:'Fast and even. The best one to start with.', broadwing:'Great axe. Slow, and crushes a block.', longbill:'Long spear. Strikes from furthest away.' };
+const LINES=Object.fromEntries(WEAPONS.map(w => [w.id,w.line]));
 export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'],
   'Block only':['block','Always holds block. Good for testing posture breaks. Attacks that flash red still hit it.'],
@@ -109,7 +109,7 @@ export class UI {
       if (G.island) {
         const n=G.sim.s.falls+(G.sim.opts.run?G.sim.crew.filter(i => G.sim.s.f[i].state==='dead').length:0), left=G.sim.left, lost=!!G.sim.opts.run&&!!G.sim.s.last;
         return { h:lost?G.run?'The Run is over':G.crew?'All of you fell':'You fell':G.run?'Run complete':this.ending(),
-          sub:lost&&!G.run?`${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}You start again ${G.land.at}, with ${G.land.tier>1?'the levels that this map begins with':'no Souls or levels'}.`:lost?`${G.crew?'All of you fell':'You fell'} ${G.run.at?`on map ${G.run.at+1} of ${RUN.maps.length}, ${G.land.name}`:`on the first map, ${G.land.name}`}. ${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}A new Run starts from the first map, without Souls or levels.`:`You made it through ${G.run?`${list(RUN.maps.map(id => landOf(id).name))}`:G.land.name} with ${wname(G.sim.s.f[me].w)}${G.mates.length?` and ${foe()}`:''}, ${n?`and ${G.crew?'you all ':''}fell ${n===1?'once':n===2?'twice':n+' times'}${G.crew?' between you':''} ${G.run?'on this last map':'on the way'}`:G.run?'and didn’t fall on this last map':'without falling once'}. ${left?`${left} of the ${G.land.others} others ${left===1?'is':'are'} still standing.`:`All ${G.land.others} enemies on the way are down.`}${G.sim.helped?' God mode was on.':''}`,
+          sub:lost&&!G.run?`${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}You start again ${G.land.at}, with ${G.land.tier>1?'the levels that this map begins with':'no Souls or levels'}.`:lost?`${G.crew?'All of you fell':'You fell'} ${G.run.at?`on map ${G.run.at+1} of ${RUN.tiers.length}, ${G.land.name}`:`on the first map, ${G.land.name}`}. ${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}A new Run starts from the first map, without Souls or levels.`:`You made it through ${G.run?`${list(G.stops)}`:G.land.name} with ${wname(G.sim.s.f[me].w)}${G.mates.length?` and ${foe()}`:''}, ${n?`and ${G.crew?'you all ':''}fell ${n===1?'once':n===2?'twice':n+' times'}${G.crew?' between you':''} ${G.run?'on this last map':'on the way'}`:G.run?'and didn’t fall on this last map':'without falling once'}. ${left?`${left} of the ${G.land.others} others ${left===1?'is':'are'} still standing.`:`All ${G.land.others} enemies on the way are down.`}${G.sim.helped?' God mode was on.':''}`,
           big:1, rows:G.mode==='net'?[...(late().length?[act(`${G.run?'Start a new Run':'Start again'} with ${list([...G.mates.map(G.nameOf),...late().map(n => n||'a friend')])}`,() => G.startParty())]:[]),
             ...(!G.run?[act(G.again?`Waiting for ${unsure()}…`:`Play again from ${G.land.start}`,() => G.rematch())]:G.net?.me?[note(`${G.room[0]?.name||'The host'} can start a new Run.`)]:late().length?[]:[act('Start a new Run',() => G.startParty())]),
             ...(G.hosting?[go('Waiting room, or another difficulty',G.trip.friends,`${G.room.length||1} of 4`)]:[]),weapon(),go('Settings','sound'),go(`Leave ${G.trip.place}`,'leave')]:[act(G.run?'Start a new Run':`Play again from ${G.land.start}`,() => G.run?G.startRun():G.rematch()),
@@ -150,7 +150,7 @@ export class UI {
           rows:[...(G.problem?[note(G.problem,1)]:[]),name,act('Make an invite link',() => G.host(boss?'boss':'')),...(boss?[which(),weapon()]:[]),
             note('Your browsers connect directly, so '+(boss?'you and each friend can see each other’s internet address.':'each can see the other’s internet address.')+' Play with people you trust.')] }; };
     // The two pages of a level: alone, and with friends.
-    const alone=L => ({ h:L.name, sub:L.short, big:1,
+    const alone=L => (G.soon({ level:L.id }),{ h:L.name, sub:L.short, big:1,
       rows:[note(L.about),act('Start '+L.at,() => G.explore(L)),...(G.mode==='title'?[go('Play with friends',L.friends)]:[]),pick('Difficulty','diff',['Easy','Normal','Hard']),
         god(),note(`God mode: nothing hurts or stops you, a grab still holds you but does no damage, ${L.gets.spin?'one hit beats anyone, and the spin attack is always ready':'and one hit beats anyone'}. ${L.walks?`The ${L.ride} opens`:`You can climb into the ${L.ride}`} even while enemies are after you. The ground shows where each enemy sees you: yellow, or red once they are after you. Purple walls show where you can’t go any further, low orange ones where it’s too steep to walk straight up. The map shows them too. Respawn in the menu takes you back to the start and leaves everything you have as it is. Only when you play alone.`),
         weapon(),note(L.foes+' They only come for you once they see you, up to 10 metres in front of them, and don’t tell each other. '+L.cover+', and you can sneak round behind them. You can lock on to those you see before they notice you. Run far enough and they give up.'),
@@ -161,7 +161,7 @@ export class UI {
     // A Run (run.js): its own page, and the waiting room of the levels.
     const heals=() => ui.dev==='touch'?'The Heal button':S().keys.Heal[ui.dev==='pad'?1:0]||'The key you set for it',
       running=() => ({ h:'Start a Run', sub:'Three maps in a row, each harder than the last.', big:1,
-        rows:[note(`First ${landOf(RUN.maps[0]).name}, then ${landOf(RUN.maps[1]).name}, then ${landOf(RUN.maps[2]).name}. Beat ${RUN.boss} at the end to complete it.`),
+        rows:[note(`First ${RUN.stops.join(', then ')}. Beat ${RUN.boss} at the end to complete it.`),
           act('Start the Run',() => G.startRun()),...(G.mode==='title'?[go('Play with friends',RUN.friends)]:[]),pick('Difficulty','diff',['Easy','Normal','Hard']),god(),weapon(),
           note('Everything you earn goes along to the next map: your Souls, your levels, the spin attack and the fourth healing pot. If you already have what is in a chest, there are Souls in it instead. Only the shotgun stays behind.'),
           note('From map to map the enemies have half as much health again and give half as many Souls again, and they hit a third harder. As many parries break them as before.'),
@@ -189,12 +189,13 @@ export class UI {
       practice:() => ({ h:'Practice against the AI', sub:'First to three rounds wins.', big:1,
         rows:[who(),note(G.rival.who),act('Start the fight',() => G.practice()),...(G.rival.bot?[pick('Difficulty','diff',['Easy','Normal','Hard'])]:[]),weapon(),map(),
           ...(G.rival.bot?[go('How the opponent fights','foe')]:[]),act('Back',back)] }),
-      boss:() => ({ h:'Fight the boss', sub:`${next().name}, ${next().who}.`, big:1,
+      boss:() => (G.soon({ boss:next().id }),{ h:'Fight the boss', sub:`${next().name}, ${next().who}.`, big:1,
         rows:[which(),note(next().size),only(),god(),
           note('God mode: nothing hurts or stops you, a grab still holds you but does no damage, and one hit beats the boss. A purple wall shows the edge of the arena. Only when you fight alone.'),
           act('Start the fight',() => G.fightBoss()),...(G.mode==='title'?[go('Fight with friends','pair')]:[]),weapon(),...next().tips.map(x => note(x)),act('Back',back)] }),
       drill:() => {
-        const b=whose(), now=G.drills[b.name]||'', all=drills(b.kit),
+        const b=whose(); if (!b.kit) return { h:'Boss’s attack', sub:b.name, big:1, rows:[note(G.soon({ boss:b.id })==='failed'?'His attacks didn’t load. Check your internet, go back and try again.':'Loading his attacks…')] };
+        const now=G.drills[b.name]||'', all=drills(b.kit),
           take=o => act(o.name,() => {
             G.drills[b.name]=o.id; G.apply(); back(); if (G.only===o.id&&o.id&&G.mode!=='title'&&!ui.over) ui.toast(G.repeats()); },o.id===now?'Chosen':o.hot?'Second phase':o.cold?'First phase':'');
         return { h:'Boss’s attack', sub:b.name, big:1,
@@ -244,7 +245,7 @@ export class UI {
       vow:() => ({ h:'', big:1, rows:[act('TAKE THE CROWN',() => G.vow(1)),act('Bend the Knee',() => G.vow(2))] }),
       room:() => tripOf(G.invited)?{ h:'Waiting room',
         sub:G.busy?'They’re on their way already. The host can start again with you.':`${G.room[0]?.name||'The host'} starts the game when everyone is here.`, big:1,
-        rows:[note(`${G.invited===RUN.id?`You’ll go on a Run together: ${list(RUN.maps.map(id => landOf(id).name))}, one after the other.`:`You’ll cross ${landOf(G.invited).name} together, from ${landOf(G.invited).start} to ${landOf(G.invited).boss}.`} Difficulty: ${wname(G.hostLevel)}.`),
+        rows:[note(`${G.invited===RUN.id?`You’ll go on a Run together: ${list(RUN.stops)}, one after the other.`:`You’ll cross ${landOf(G.invited).name} together, from ${landOf(G.invited).start} to ${landOf(G.invited).boss}.`} Difficulty: ${wname(G.hostLevel)}.`),
           ...room(),weapon(),go('How to play','how'),go('Controls','keys'),act('Leave the waiting room',() => G.cancel())] }:G.invited==='pvp'?{ h:'Waiting room',
             sub:G.busy?'A fight is on. You’re in the next one.':`${G.room[0]?.name||'The host'} starts the fight when everyone is here.`, big:1,
             rows:[note(teams()?'Teams: a round ends when one whole team is down.':'Free-for-all: the last one standing wins the round.'),...brawlers(),...swap(),weapon(),
@@ -261,7 +262,7 @@ export class UI {
         :G.tutor?{ h:'Paused', sub:G.tutor.lesson?`Lesson ${G.tutor.at+1}: ${G.tutor.lesson.title}`:'', big:1,
           rows:[act('Resume',() => ui.close()),act('Skip this lesson',() => G.skip()),act('Start this lesson again',() => G.restart()),weapon(),go('How to play','how'),
             go('Controls','keys'),go('Settings','sound'),act('Leave the tutorial',() => G.leave())] }
-        :G.island?{ h:G.mode==='net'?'Menu':'Paused', sub:G.run?`${G.land.name}, map ${G.run.at+1} of ${RUN.maps.length} of your Run`:G.land.name, big:1,
+        :G.island?{ h:G.mode==='net'?'Menu':'Paused', sub:G.run?`${G.land.name}, map ${G.run.at+1} of ${RUN.tiers.length} of your Run`:G.land.name, big:1,
           rows:[act(G.mode==='net'?'Back to the game':'Resume',() => ui.close()),
             ...(G.hosting&&G.hostKind===G.trip.id?[go('Waiting room',G.trip.friends,`${G.room.length||1} of 4`)]:[]),weapon(),
             ...(G.trial?[act('End Jump Testing',() => G.endTrial('Back in your game.'))]:G.mode==='net'||G.crew?[]:[god()]),
@@ -282,7 +283,7 @@ export class UI {
           note('Takes you to good places to try the jump. Your game waits and goes on where you left it.')] }),
       jumps:() => ({ h:'Jump Testing', sub:G.trial?`Now at: ${SPOTS[G.trial.at].name}`:'', big:1,
         rows:[...(G.trial?[act('Try it again',() => G.tryJump(G.trial.at)),act('End Jump Testing',() => G.endTrial('Back in your game.'))]:[]),
-          ...LANDS.flatMap((l,k) => [head(l.name),...SPOTS.map((s,n) => [s,n]).filter(([s]) => s.land===k).map(([s,n]) => act(s.name,() => G.tryJump(n)))]),
+          ...LANDS.flatMap(l => [head(l.name),...SPOTS.map((s,n) => [s,n]).filter(([s]) => s.land===l.id).map(([s,n]) => act(s.name,() => G.tryJump(n)))]),
           ...(ui.dev==='key'?[note('While testing, T tries the same place again and N goes to the next one.')]:[])] }),
       chart:() => mapPage(ui), level:() => levelPage(ui), bag:() => bagPage(ui,GUN_ICON,SPIN_ICON),
       wpn:() => ({ h:'Weapon', info:1, rows:WEAPON_IDS.map(k => ({ wpn:k, hand:k===inHand(), floor:!ui.over&&G.mode!=='title'&&!G.sim.s.f[G.me].armed, next:k===S().wep&&k!==inHand() })) }),
@@ -449,7 +450,7 @@ export class UI {
   events() {
     const list=$('#list');
     addEventListener('keydown',e => {
-      const typing=document.activeElement?.type==='text'; if ((e.ctrlKey||e.metaKey)&&!this.capture) return;
+      if (this.G.loading) return; const typing=document.activeElement?.type==='text'; if ((e.ctrlKey||e.metaKey)&&!this.capture) return;
       if (e.key==='Escape') { e.preventDefault(); if (this.G.justLost()) return; this.device('key'); return this.open?this.back():this.show(); }
       if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); return this.bind(nice(e)); }
       if (!typing&&nice(e)===this.S.keys.Map[0]) { e.preventDefault(); this.device('key'); if (!e.repeat) this.chart(); return; } if (!this.open) return;
@@ -467,7 +468,7 @@ export class UI {
     document.addEventListener('fullscreenchange',() => this.draw());
   }
   poll(pad) {
-    if (!pad) return;
+    if (!pad||this.G.loading) return;
     const b=pad.buttons.map(x => x.pressed), was=this.was||[], ax=pad.axes, now=performance.now(), up=b[12]||ax[1]<-.6, dn=b[13]||ax[1]>.6, lf=b[14]||ax[0]<-.6, rt=b[15]||ax[0]>.6, hit=i => b[i]&&!was[i], any=up||dn||lf||rt;
     this.was=b;
     if (b.some((x,i) => x&&!was[i])||any) this.device('pad');
@@ -604,7 +605,7 @@ export class UI {
     this.put('rnd',G.tutor?`Lesson ${Math.min(LESSONS.length,G.tutor.at+1)} of ${LESSONS.length}`:G.boss||isle?'':'Round '+roundNumber(s),t => { $('#rnd').textContent=t; $('#rnd').hidden=!t; });
     this.put('tag',G.tutor?'Tutorial':G.trial?`${SPOTS[G.trial.at].name}: ${SPOTS[G.trial.at].hint}${this.dev==='key'?'. T again, N next':''}`:isle?`${s.portal>=0?'Step through the Portal':isle.atTop?G.land.name:isle.freed?G.land.after(s):G.land.goal}${G.net?.me===0&&G.net.waiting?.length?`. ${G.net.waiting.length} waiting for you`:''}${G.god?'. God mode':''}`:G.boss&&G.mode==='ai'?(G.hosting?G.room.length>1?`Boss fight. ${G.room.length-1} waiting for you`:'Boss fight. Your invite is open':'Boss fight')+(G.god?'. God mode':''):G.mode==='ai'?(G.hosting?'Practice. Your invite is open':`Practice: ${G.mob.id==='duelist'?'':G.mob.name+(G.mob.bot?', ':'')}${G.mob.bot?`${this.S.beh}, ${this.S.diff}`:''}`):this.S.ping==='On'?`Ping ${Math.round(G.session.rtt)} ms`:'',t => { $('#tag').textContent=t; $('#tag').hidden=!t; });
     const n=Math.min(3,Math.ceil((RULES.count-s.t)/(RULES.count/3))), won=s.winner===team,
-      big=this.open?'':this.loud&&performance.now()<this.loud[1]&&(G.boss||isle)?this.loud[0]:G.tutor||G.trial?'':isle?G.crew&&s.phase==='fight'&&you.state==='dead'&&you.t>.7&&!(s.act>2)?isle.fights?'You fell|The last one standing takes the crown':isle.returns?`You fell|Back ${G.land.at}${mates.length?', while the others go on':''}`:'You fell|A friend can bring you back by throwing their weapon at you':isle.fights&&s.span<4?`${s.span<3?Math.ceil(3-s.span):'Fight'}|The last one standing takes the crown`:isle.asked===false&&s.act===1&&me!==s.reign?'The king is dead|Waiting for the others to choose':s.act===1&&me===s.reign?'You have the throne|The others choose: take the crown or bend the knee':s.phase==='end'&&s.t>.7?s.winner?isle.opts.run?`${G.run?'The Run is over':'It is over'}|${G.crew?'All of you have fallen':'You fell'}`:`You fell|Back ${G.land.at}`:isle.beams>=0?isle.kinged>=0?'':isle.beams<2.4?G.sim.opts.run.next?`${G.sim.opts.run.next}|Map ${G.run.at+2} of ${RUN.maps.length} is next`:G.run?'Run complete|Well fought':`${this.ending()}|Well fought`:'':`${this.ending()}|Well fought`:s.phase==='fight'&&isle.found?G.land.gets[isle.found](this.key(isle.found==='spin'?'Spin':'Shotgun'),isle.god,isle):s.phase==='fight'&&s.now<3.5&&!isle.chased&&!G.tutor?`${G.land.name}|${G.run?`Map ${G.run.at+1} of ${RUN.maps.length}. `:''}${G.land.goal}`:'':s.phase==='count'?`${n}|${G.brawl?this.versus():wname(you.w)+(pals.length>1?` and ${pals.length} friends`:pals.length?' and '+wname(s.f[pals[0]].w):'')+` against ${G.boss?G.sim.spec.name:G.mode==='ai'&&!G.tutor&&G.mob.id!=='duelist'?G.mob.the:wname(foe.w)}`}`+(this.S.lockUsed==='On'||view.aim.locked?'':'|'+(this.dev==='touch'||touchy()?'The Lock on button':this.S.keys.Lock[this.dev==='pad'?1:0]||'Lock on')+' locks onto your opponent'):s.phase==='end'&&s.t>.7?(s.winner<0?'Both down|This round is played again':G.boss?(won?BOSSES[G.who].won+(G.sim.helped?'|With God mode':'|Well fought'):BOSSES[G.who].lost+'|Try again'):`Round ${won?'won':'lost'}|${G.brawl?this.tally().map(([t,n]) => `${t} ${n}`).join(', '):`${left} – ${right}`}`):'';
+      big=this.open?'':this.loud&&performance.now()<this.loud[1]&&(G.boss||isle)?this.loud[0]:G.tutor||G.trial?'':isle?G.crew&&s.phase==='fight'&&you.state==='dead'&&you.t>.7&&!(s.act>2)?isle.fights?'You fell|The last one standing takes the crown':isle.returns?`You fell|Back ${G.land.at}${mates.length?', while the others go on':''}`:'You fell|A friend can bring you back by throwing their weapon at you':isle.fights&&s.span<4?`${s.span<3?Math.ceil(3-s.span):'Fight'}|The last one standing takes the crown`:isle.asked===false&&s.act===1&&me!==s.reign?'The king is dead|Waiting for the others to choose':s.act===1&&me===s.reign?'You have the throne|The others choose: take the crown or bend the knee':s.phase==='end'&&s.t>.7?s.winner?isle.opts.run?`${G.run?'The Run is over':'It is over'}|${G.crew?'All of you have fallen':'You fell'}`:`You fell|Back ${G.land.at}`:isle.beams>=0?isle.kinged>=0?'':isle.beams<2.4?G.sim.opts.run.next?`${G.sim.opts.run.next}|Map ${G.run.at+2} of ${RUN.tiers.length} is next`:G.run?'Run complete|Well fought':`${this.ending()}|Well fought`:'':`${this.ending()}|Well fought`:s.phase==='fight'&&isle.found?G.land.gets[isle.found](this.key(isle.found==='spin'?'Spin':'Shotgun'),isle.god,isle):s.phase==='fight'&&s.now<3.5&&!isle.chased&&!G.tutor?`${G.land.name}|${G.run?`Map ${G.run.at+1} of ${RUN.tiers.length}. `:''}${G.land.goal}`:'':s.phase==='count'?`${n}|${G.brawl?this.versus():wname(you.w)+(pals.length>1?` and ${pals.length} friends`:pals.length?' and '+wname(s.f[pals[0]].w):'')+` against ${G.boss?G.sim.spec.name:G.mode==='ai'&&!G.tutor&&G.mob.id!=='duelist'?G.mob.the:wname(foe.w)}`}`+(this.S.lockUsed==='On'||view.aim.locked?'':'|'+(this.dev==='touch'||touchy()?'The Lock on button':this.S.keys.Lock[this.dev==='pad'?1:0]||'Lock on')+' locks onto your opponent'):s.phase==='end'&&s.t>.7?(s.winner<0?'Both down|This round is played again':G.boss?(won?BOSSES[G.who].won+(G.sim.helped?'|With God mode':'|Well fought'):BOSSES[G.who].lost+'|Try again'):`Round ${won?'won':'lost'}|${G.brawl?this.tally().map(([t,n]) => `${t} ${n}`).join(', '):`${left} – ${right}`}`):'';
     this.put('say',big,t => { const [x,y,z]=t.split('|'); $('#say').innerHTML=t?`<b>${x}</b><span>${y}</span>`+(z?`<span class="tip">${z}</span>`:''):''; });
     const slow=G.mode==='net'&&!G.left?G.session.slow:-1; this.put('wait',slow,p => { $('#wait').hidden=p<0; $('#wait span').textContent=`Waiting for ${G.names[p]||'your friend'}…`; });
     this.put('over',this.over+'/'+G.left+'/'+G.again+'/'+(this.over&&(G.pair||G.brawl||G.crew)?s.again.join()+G.others.length+G.mates.length:''),() => {
@@ -633,7 +634,7 @@ export class UI {
         $('#pal'+(k+3)+' b').textContent=G.nameOf(i); e.append(el('b','',G.nameOf(i)),h,el('span')); return e; })); });
     for (const k of [3,4,5]) if (L[k-3]===undefined) this.put('#pal'+k+'on',false,() => { $('#pal'+k).hidden=true; });
     // Somebody has just gone down, and won't be back by themselves.
-    this.put('downs',!isle.returns&&!this.open?isle.downed(G.me).join():'',v => {
+    this.put('downs',isle&&!isle.returns&&!this.open?isle.downed(G.me).join():'',v => {
       if (v) this.toast(`${v.split(',').map(i => G.nameOf(+i)).join(' and ')} ${v.includes(',')?'are':'is'} down. Throw your weapon at them to bring them back.`); });
     L.forEach((i,k) => {
       const f=s.f[i], e=box.children[k], d=Math.hypot(f.x-you.x,f.z-you.z),

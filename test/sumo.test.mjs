@@ -12,6 +12,7 @@ import { BOSS, BossSim } from '../js/boss.js';
 import { ScoutSim, scoutBot } from '../js/scout.js';
 import { DepravedSim, depravedBot } from '../js/depraved.js';
 import { SergeantSim, sergeantBot } from '../js/sergeant.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const COMBO=['palm','palm2','palm3'];
 // He stands in the middle and looks at the player, d metres away.
@@ -46,7 +47,7 @@ test('sumo: ten basic hits beat him with every weapon', () => { for (let w=0;w<W
 test('sumo: he fights by himself with all his moves, hugs often, and wins the rounds of a duel against somebody who stands still', () => {
   const n={}, g=new SumoSim({ seed:3, endless:true }); g.begin([0,0],1); for (let i=0;i<60*120;i++) { g.tick(pack({ map:1, side:i%400<200?.4:-.4, forward:i%900<120?-1:0, sprint:i%900<120 }),NEUTRAL); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) n[e.move]=(n[e.move]||0)+1; } assert.deepEqual(Object.keys(n).sort(),Object.keys(M).sort()); assert.ok(n.grab>=10&&n.grab>n.palm,JSON.stringify(n));
   const h=new SumoSim({ seed:9 }); h.begin([0,0],0); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.deepEqual([h.s.phase,...h.s.wins],['over',0,RULES.wins]); });
-test('sumo: whoever is in his arms is drawn whole', () => { const q={ g:[0,1,0], d:[0,1,0], e:[1,0,0], l:[0,1,0], p:[0,0,0], c:[0,0,0], fr:[.1,0,0], fl:[-.1,0,0] }; for (let t=0;t<M.hold.total;t+=.05) assert.ok(Object.values(squashed(q,t,t*3)).flat().every(Number.isFinite)); assert.equal(PALMS.grip.carried,carried); });
+test('sumo: whoever is in his arms is drawn whole', () => { const q={ g:[0,1,0], d:[0,1,0], e:[1,0,0], l:[0,1,0], p:[0,0,0], c:[0,0,0], fr:[.1,0,0], fl:[-.1,0,0] }; for (let t=0;t<M.hold.total;t+=.05) assert.ok(Object.values(squashed(q,t,t*3)).flat().every(Number.isFinite)); });
 test('sumo: a saved fight log plays back the same fight and names him', () => { const g=new SumoSim({ seed:42, practice:true, mob:'sumo' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1800;i++) { const a=pack({ map:2, forward:1, attack:i%40<4, roll:i%200===0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); } const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,56); assert.match(text,/Sumo/); assert.match(text,/palm/); });
 test('sumo: in God mode he still catches the player and drops them, and neither the hug nor the charge after it costs or moves anything', () => {
   const g=face(1.9,{ map:1, god:true }), [a,b]=g.s.f; let held=0; g.begins(b,a,'grab'); for (let i=0;i<500&&b.state==='attack';i++) { const x=a.x, z=a.z; g.tick(pack(g.keys),NEUTRAL); held+=a.state==='held'; if (b.move==='tackle'&&a.state==='free') assert.ok(Math.hypot(a.x-x,a.z-z)<.02); }

@@ -7,7 +7,9 @@
 import { Sim, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BOSS, wakes } from './boss.js';
-import { CAST } from './cast.js';
+import { CAST, opens } from './registry.js';
+// Whoever stands on Scout Island. The other levels bring their own.
+import './scout.js'; import './depraved.js'; import './sergeant.js'; import './scoutmaster.js';
 import * as LAND from './island-map.js';
 import { over, rimmed } from './edges.js';
 import { LANDING, slid } from './landing.js';
@@ -18,6 +20,7 @@ import { ranked, TYPES, NUMBERS } from './numbers.js';
 import { PORTAL, TELEPORT, packed } from './run.js';
 import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
 import { GIFT, PLAIN, lays, picks } from './gift.js';
+import { arenaNo } from './catalog.js';
 
 export const ISLAND={
   // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
@@ -99,7 +102,7 @@ export const sidesOf=list => list.map(([n,top,x,y,z,pitch,yaw,roll,a,b,c]) => ({
 // Makes the rules for a level like Scout Island: { Sim, seat, playerAt, clear }. The orc level uses it too, see canyon.js.
 // What a chest can hold, see BOXES. has: the player's field for having it. says: what the prompt says once the chest is open.
 const TREASURES={ spin:{ has:'spin', says:'Learn the spin attack' }, gun:{ has:'gun', says:'Pick up the shotgun' }, pot:{ has:'more', says:'Pick up the healing pot' }, souls:{ has:'rich', says:'Pick up the Souls' } };
-// land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: mobs who aren't in cast.js, or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
+// land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: mobs who aren't in CAST (registry.js), or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first.
 // What stands in the level comes with the land: its chests (CHEST and, if there is a second one, CHEST2), the lever and gates of a shortcut (LEVER, GATES), and the mobs (MOBS), see island-places.js.
 // tier: how strong everybody in it is and what they are worth, see numbers.js.
@@ -888,6 +891,7 @@ class Trail extends Sim {
 return { Sim:Trail, seat, playerAt, clear }; };
 
 // ---------- Scout Island itself ----------
-const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:4, tier:0, far:205, boss:BOSS });
+const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:arenaNo('emberisle'), tier:0, far:205, boss:BOSS });
 export const { seat, playerAt, clear }=SCOUTS;
 export class IslandSim extends SCOUTS.Sim {}
+opens('isle',{ Sim:IslandSim, seat });

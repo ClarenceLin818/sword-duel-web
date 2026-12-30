@@ -13,7 +13,7 @@ for (const r of rows) { const b=before.get(r[0]); if (!old) continue; if (!b) { 
   for (const c of [1,2]) if (Math.abs(parseInt(r[c])-parseInt(b[c]))>=MOVED) moved.push(`${r[0]}: ${head[c]} ${b[c]} before, ${r[c]} now`);
   if (r[5]!==b[5]) moved.push(`${r[0]}: flag ${b[5]||'none'} before, ${r[5]||'none'} now`); }
 for (const name of before.keys()) if (!rows.some(r => r[0]===name)) moved.push(`${name}: gone from the list`);
-const line=r => '| '+r.join(' | ')+' |', version=fs.readFileSync(new URL('../js/net.js',import.meta.url),'utf8').match(/VERSION\s*=\s*['"]?(\d+)/)?.[1]||'?';
+const line=r => '| '+r.join(' | ')+' |', version=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/data-version="(\d+)"/)?.[1]||'?';
 fs.mkdirSync(dir,{ recursive:true });
 fs.writeFileSync(file,JSON.stringify(now,null,1)+'\n');
 fs.writeFileSync(path.join(dir,'BALANCE.md'),`# Balance, version ${version}${commit?` (${commit.slice(0,7)})`:''}, ${new Date().toISOString().slice(0,10)}\n\nTwo scripted players, ${now.fights} fights each against every enemy. This compares enemies with each other; it does not say how a person will do. See docs/PLAYTEST.md on main.\n\n## What moved\n\n${!old?'First report, nothing to compare with.':moved.length?moved.map(m => '- '+m).join('\n'):`Only small shifts, under ${MOVED} points.`}\n\n## Table\n\n${line(head)}\n${line(head.map(() => '---'))}\n${rows.map(line).join('\n')}\n`);

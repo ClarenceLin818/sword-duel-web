@@ -1,11 +1,16 @@
 // A Run, asked for by Clarence (29 Dec 2026): the maps of tier 1, 2 and 3 one after the other, with everything a player has learnt and earned. Scout Island is the tutorial and not part of it.
-// The order of the maps is data. Later there will be three maps per tier, drawn from a pool: then the list is made when a Run starts, and the rest can stay as it is.
+// Which maps: for each tier in tiers one is drawn from all levels of that tier (their cards say it, see poolOf in catalog.js), when the Run starts. A seed decides, so the same one always gives the same maps. So far there is one level per tier. The host draws, and the list goes to the friends with everything else, see runCard.
 // What a fall costs is decided in island.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
 // What a Run is for the menus reads like one of the levels in lands.js. No rules of a fight here.
+import { LEVELS as ROADS, poolOf } from './catalog.js';
 import { STATS, bought, buy, refuses, LEVELS } from './levels.js';
 
-export const RUN={ id:'run', page:'run', friends:'runroom', maps:['canyon','kingdom','castle'],
-  name:'A Run', place:'the Run', at:'in Orc Canyon', start:'Orc Canyon', boss:'the Shogun',
+const TIERS=[1,2,3], roll=(seed, n) => { let s=Math.imul((seed|0)+n*0x9E3779B1|0,0x6D2B79F5); s=Math.imul(s^s>>>15,1|s); return ((s^s>>>14)>>>0)/4294967296; };
+export const drawn=seed => TIERS.map((t,n) => { const pool=poolOf(t); return pool[Math.floor(roll(seed,n)*pool.length)]; });
+// Before the draw the menus can only name a map if its tier has no other.
+const only=t => { const pool=poolOf(t); return pool.length===1?ROADS.find(l => l.id===pool[0]):null; }, FIRST=only(TIERS[0]), LAST=only(TIERS.at(-1));
+export const RUN={ id:'run', page:'run', friends:'runroom', tiers:TIERS, stops:TIERS.map(t => only(t)?.name||`a map of tier ${t}`),
+  name:'A Run', place:'the Run', at:FIRST?'in '+FIRST.name:'on the first map', start:FIRST?.name||'the first map', boss:LAST?LAST.boss.replace(/^The /,'the '):'the last boss',
   shared:'You go through all three maps together.', loot:'and there’s something in the chests for each of you' };
 
 // ---------- what goes along to the next map ----------
@@ -23,8 +28,8 @@ export const latecomer=q => { const p=tidyPack(q), n=bought(p), { first, more }=
 export const AHEAD={ earned:[0,0,510,1430], spends:['damage','health','damage','posture','damage','health','speed'] };
 export function geared(tier) { const p={ ...tidyPack(), souls:AHEAD.earned[tier]||0 }; for (let n=0;!refuses(p,LEVELS.costs);n++) buy(p,STATS.find(s => s.id===AHEAD.spends[n%AHEAD.spends.length]),LEVELS.costs); return tidyPack(p); }
 
-// Which map it is, counted from 0, and the packs of n players, as it goes over the network.
-export const runCard=(r, n) => ({ at:Number.isInteger(r?.at)&&RUN.maps[r.at]?r.at:0, packs:Array.from({ length:n },(_,i) => tidyPack(r?.packs?.[i])) });
+// The maps that were drawn, which of them it is, counted from 0, and the packs of n players, as it goes over the network. Maps that can't be are drawn anew, from 0.
+export const runCard=(r, n) => ({ maps:Array.isArray(r?.maps)&&r.maps.length===TIERS.length&&TIERS.every((t,k) => poolOf(t).includes(r.maps[k]))?[...r.maps]:drawn(0), at:Number.isInteger(r?.at)&&TIERS[r.at]?r.at:0, packs:Array.from({ length:n },(_,i) => tidyPack(r?.packs?.[i])) });
 // What everybody starts the next map with. olds: the numbers they had on the map before, or -1 for whoever is new. packs: by those numbers.
 export const handOver=(olds, packs) => olds.map(o => packs[o]?tidyPack(packs[o]):latecomer(packs[0]));
 

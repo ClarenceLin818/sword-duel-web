@@ -43,7 +43,7 @@ export class Dust {
   kick(k, v, f, at, n=Math.abs(v)>9?3:Math.abs(v)>4.6?1:0) { const s=Math.sin(f.face), c=Math.cos(f.face), z=k>1?-.6:.4, x=k%2?-.19:.19; for (let i=0;i<n;i++) this.puff(at.x+s*z-c*x,at.z+c*z+s*x,-s*Math.sign(v||1)*1.4,-c*Math.sign(v||1)*1.4); }
   puff(x, z, vx, vz) { const m=this.bits[this.next=(this.next+1)%this.bits.length], r=(n => n-Math.floor(n))(Math.sin(this.next*127.1+this.t*31.7)*4375.5), a=r*6.283; m.userData={ t:0, life:.42+.3*r, x, z, vx:vx+Math.cos(a)*.8, vz:vz+Math.sin(a)*.8, up:1.0+1.3*r, size:.05+.075*((r*7)%1) }; }
   draw(f, at, t, dt) {
-    if (this.map!==this.view.map) { this.map=this.view.map; const V=this.view; this.m.color.set(V.land?V.world.floor:Object.values(V.data.maps[V.map].materials)[0].hex).lerp(new T.Color('#fff'),.3); } this.t+=dt; this.root.position.y=0;
+    if (this.map!==this.view.map) { this.map=this.view.map; const V=this.view; this.m.color.set(V.soil).lerp(new T.Color('#fff'),.3); } this.t+=dt; this.root.position.y=0;
     if (dt>0&&f.move==='ridedown'&&f.stopAt>=0&&f.gait>1.5) this.kick(Math.floor(this.t*60)%4,-f.gait,f,at,1); // it slides to a stop
     for (const m of this.bits) { const u=m.userData; if (u.t>u.life) { m.visible=false; continue; } u.t+=dt; const k=u.t/u.life; m.visible=k<1; m.position.set(u.x+u.vx*u.t,this.view.floor(u.x,u.z)+.04+Math.max(0,u.up*u.t-2.6*u.t*u.t),u.z+u.vz*u.t); m.scale.setScalar(Math.max(.001,u.size*(k<.2?.6+2*k:1.25*(1-k)))); m.rotation.set(u.t*5,u.x,u.t*3); }
     // the horse shuts its eyes when the two are down, and when it is struck

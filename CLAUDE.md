@@ -19,21 +19,30 @@ One rule shapes everything: **a fight is a pure function of the players' inputs.
 - No `Math.random()` or clocks in rules. Enemies use the seed in their state.
 - New state is plain numbers on a fighter or on `sim.s`, so it copies and replays.
 
+## What is in the game, and when it is loaded
+
+`js/catalog.js` is the one list: levels, arenas, enemies, bosses, weapons, tools, items, by name (id). Each map has a card, `js/<map>-card.js` (words, numbers, and functions that fetch its files). The menus, the network, the tests and a Run's draw all go by it.
+
+- Before the menu only the cards, the engine and one arena are loaded. The rules, looks and land of a fight come when it starts: `once(what, name, go)` in `main.js` (what: `{ level }`, `{ boss }`, `{ enemy, arena }`), through `stock.js` and `need` in `catalog.js`. So **never import a mob, boss or level by name from a shared file**; look it up in `js/registry.js`, where every fetched file puts itself (`joins` rules, `wears` looks, `appears` big bodies, `opens` levels, `GRIPS` holds, `WORLDS`, `LINES`, `PLANS`, `FORGET`).
+- `view.setMap` frees a map's graphics when another place is built. What a view file makes for a fight it gives back in `free()`.
+- Tests and tools that need content begin with `await needAll()` from `js/catalog.js`. `test/maps.test.mjs` checks every map by itself: a new one is covered as soon as its card is in the list.
+- The packed input has two halves (see `pack` in `sim.js`): `tool`, `item` and `emote` (1 to 31 each) and up to 24 weapons have room, and nothing uses them yet.
+
 ## Map of `js/`
 
 | Area | Files |
 | --- | --- |
 | Balance numbers | **`numbers.js`: health, posture, damage and rests of every mob and boss, side by side.** Health, posture and Souls follow from the enemy's type (`TYPES`), the map's tier (`TIERS`, `ranked`) and the number of players (`COMPANY`). Look: `docs/ROSTER.md` |
 | Rules of a fight | `sim.js` (RULES, fighters, attacks, block, parry, posture), `moves.js` (players' clips, joined by a tool from the animation files), `motion.js`, `push.js`, `backstab.js`, `shotgun.js`, `landing.js`, `edges.js`, `sight.js`, `aim.js` (a free camera throw or jump attack goes to what is under the reticle) |
-| A Run (three maps, tier 1 to 3) | `run.js` (order of the maps, what goes along, times of the teleport), `portal.js` and `bonk.js` (drawing). The rules are in `island.js`: `opts.run`, `finish`, `departs`, falling and being brought back (`returns`, `fallen`, `bonks`, `ISLAND.revive`). Online the host sends map and packs (`runCard`). A single map is a Run of one (`singleOf` in `lands.js`), on tier 2 and 3 with the levels one would have by then (`AHEAD`, `geared`); Scout Island isn't. Texts: the Run pages in `ui.js` |
+| A Run (three maps, tier 1 to 3) | `run.js` (`drawn` draws one map per tier from `poolOf(tier)` by a seed, what goes along, times of the teleport), `portal.js` and `bonk.js` (drawing). The rules are in `island.js`: `opts.run`, `finish`, `departs`, falling and being brought back (`returns`, `fallen`, `bonks`, `ISLAND.revive`). Online the host draws and sends the maps, which one it is, and the packs (`runCard`). A single map is a Run of one (`singleOf` in `lands.js`), on tier 2 and 3 with the levels one would have by then (`AHEAD`, `geared`); Scout Island isn't. Texts: the Run pages in `ui.js` |
 | Players' numbers | `data/weapon-stats.json` (damage, posture, timings per weapon), `RULES` in `sim.js`, `levels.js` (Souls, stats) |
 | AI duelist | `bot.js` (also the brain of Scout-like mobs, through `scoutBot` and friends) |
-| Mobs | `mobs.js` is the list. Each mob: `<id>.js` (spec and rules), `<id>-moves.js` (clips), `<id>-model.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones extend `MobSim`. `blocks.js` has the ready-made parts: `MobSim`, `Grabs`, `Charges`, `Throws`, `Blinks`, `Tosses`. `cast.js`: everybody who can stand in a level |
-| Bosses | `bosses.js` is the list. `boss.js` (BossSim, Big Toast), `paladin.js`, `orc.js`, `shogun.js`, `witch.js` (mini-boss, with `poison.js`), `scoutmaster.js` (mini-boss, one phase, also a mob of the practice), each with `-moves` and `-model`; `boss-view.js` draws them; `boss-gun.js`, `gift.js` (Gods' offer), `shock.js` (phase two shockwave), `music.js` |
-| Levels | `island.js` is the level engine (mobs who see, hear, chase; pots; chests; cannon). Per level: `<name>-places.js` **where everybody and everything stands**, `<name>.js` only the rules that no other level has, `<name>-map.js` land, `<name>-objects.js` (made by `tools/<name>-objects.mjs`), `<name>-world.js` drawing. Shared: `lands.js`, `barriers.js` (made by `tools/barriers.mjs`), `barrier-view.js`, `level-map.js`, `jump-spots.js`, `levels.js`. Levels are `island`, `canyon`, `kingdom`, `castle` (the samurai level; its map, objects and world files start with `samurai-`, and `samurai.js` is the Samurai mob) |
-| Arenas | `arena.js` draws from `data/<map>.json`; `MAP_IDS` and `FLOORS` in `sim.js`; `MAPS` in `ui.js`; `crowd.js` |
-| Screen | `view.js` (fighters, LOOKS, camera), `lens.js` (camera never clips), `pose.js`, `ui.js` (menus, HUD), `level-menu.js`, `inspect.js`, `audio.js` |
-| Modes and online | `main.js` (the loop and every mode), `net.js` (VERSION, PeerJS, rollback), `session.js` (up to 4), `brawl.js` (PvP for 4), `tutorial.js`, `drills.js`, `log.js` (fight logs), `input.js` |
+| Mobs | On the cards; `mobs.js` joins them with their rules. Each mob: `<id>.js` (spec and rules), `<id>-moves.js` (clips), `<id>-model.js` and `<id>-look.js` (look). Scout-like mobs extend `ScoutSim` in `scout.js`; big ones extend `MobSim`. `blocks.js` has the ready-made parts: `MobSim`, `Grabs`, `Charges`, `Throws`, `Blinks`, `Tosses` |
+| Bosses | On the cards; `bosses.js` joins them with their rules, tips and the Gods' offer. `boss.js` (BossSim, Big Toast), `paladin.js`, `orc.js`, `shogun.js`, `witch.js` (mini-boss, with `poison.js`), `scoutmaster.js` (mini-boss, one phase, also a mob of the practice), each with `-moves`, `-model` and `-look`; `boss-view.js` draws them; `boss-gun.js`, `gift.js` (Gods' offer), `shock.js` (phase two shockwave), `music.js` |
+| Levels | `island.js` is the level engine (mobs who see, hear, chase; pots; chests; cannon). Per level: `<name>-places.js` **where everybody and everything stands**, `<name>.js` only the rules that no other level has, `<name>-map.js` land, `<name>-objects.js` (made by `tools/<name>-objects.mjs`), `<name>-world.js` drawing, `<name>-barriers.js` (made by `tools/barriers.mjs`), `<name>-sound.js`. Shared: `lands.js`, `barrier-view.js`, `level-map.js`, `jump-spots.js`, `levels.js`. Levels are `island`, `canyon`, `kingdom`, `castle` (the samurai level; its map, objects and world files start with `samurai-`, and `samurai.js` is the Samurai mob) |
+| Arenas | `arena.js` draws from `data/<map>.json`; name, floor, picture and crowd are on a card; `crowd.js` |
+| Screen | `view.js` (fighters, camera, building and freeing a map), `lens.js` (camera never clips), `pose.js`, `ui.js` (menus, HUD), `level-menu.js`, `inspect.js`, `audio.js` |
+| Modes and online | `main.js` (the loop and every mode), `net.js` (PeerJS), `stock.js` (loading), `version.js`, `session.js` (up to 4), `brawl.js` (PvP for 4), `tutorial.js`, `drills.js`, `log.js` (fight logs), `input.js` |
 
 To find where one thing is wired in, grep for an example's id instead of reading: `grep -il peasant js/*.js index.html tools/*.mjs test/*.mjs`.
 
@@ -51,7 +60,7 @@ To find where one thing is wired in, grep for an example's id instead of reading
 ## Tests
 
 - `npm run test:quick` runs only the tests that read the files you changed and prints only failures. Use it while working. `node tools/test-quick.mjs sumo boss` runs named test files.
-- `npm test` runs everything the same quiet way (about 900 tests, two minutes). Run it once, right before publishing.
+- `npm test` runs everything the same quiet way (about 1,000 tests, three minutes). Run it once, right before publishing.
 - Never run `node --test` bare for a look: it prints about 200 KB. `npm run test:verbose` exists for the rare case you need it; pipe it to a file and grep.
 - Don't re-run a suite that passed if nothing changed since.
 
@@ -59,10 +68,10 @@ To find where one thing is wired in, grep for an example's id instead of reading
 
 1. Work on a branch. Hand work to another thread as a branch name, not as a patch file.
 2. `git fetch origin main` and rebase or merge right before. Never force push `main`. Never push a clone made before 27 Dec 2026 12:56 (history was rewritten then to remove a sound that must not return).
-3. If any file under `js/`, `css/`, `data/` or `index.html` changed: raise `VERSION` in `js/net.js` and every `?v=` in `index.html` to the same number (`test/files.test.mjs` checks; every `js/` file must be in the import map). Changes to `docs/`, `tools/`, `test/` and this file need no new version.
+3. If any file under `js/`, `css/`, `data/` or `index.html` changed: raise `data-version` at the top of `index.html`, the only place where the number stands. After adding or removing a file in `js/`: `node tools/files.mjs` (`test/files.test.mjs` checks). Changes to `docs/`, `tools/`, `test/` and this file need no new version.
 4. `npm run roster`, then `npm test`. All must pass.
 5. Commit as `Version N: what changed for players`, push to `main`.
-6. Don't open the live page's js files with the new `?v=` before the Pages run is done: that browser keeps the old file under the new number for ten minutes.
+6. Don't open the live page's js files with the new number before the Pages run is done: that browser keeps the old file under the new number for ten minutes.
 
 All players in a fight need the same version.
 

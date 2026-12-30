@@ -5,6 +5,7 @@ import { built, enlist } from './boss.js';
 import { SCOUT } from './scout.js';
 import { MobSim, Throws, FLYING } from './blocks.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, ARCHER_UNPARRYABLE, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
+import { joins } from './registry.js';
 
 // He is one of the Basic mobs (TYPES in numbers.js), and one parry breaks his posture, also that of an arrow.
 export const ARCHER={ ...built('archer'), name:'Archer',
@@ -36,3 +37,4 @@ export class ArcherSim extends Throws(MobSim) {
   lands(f) { return f.giant&&f.state==='attack'&&M[f.move].hits[0].by==='none'?false:super.lands(f); }
   shakes(f) { return SHOTS.some(o => o.move===f.move&&f.t<o.out-1e-6); }
 }
+joins('archer',{ name:'Archer', Sim:ArcherSim, kit:YUMI, throws:true, taste:{ far:true }, wide:.40, tall:1 });

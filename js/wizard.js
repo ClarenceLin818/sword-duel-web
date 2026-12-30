@@ -5,6 +5,7 @@ import { BOSS, built, enlist } from './boss.js';
 import { SCOUT } from './scout.js';
 import { MobSim, Throws, FLYING } from './blocks.js';
 import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './wizard-moves.js';
+import { joins } from './registry.js';
 
 // He is one of the Basic mobs (TYPES in numbers.js), and one parry of his staff breaks his posture. A bolt that is parried costs him as much.
 export const WIZARD={ ...built('wizard'), name:'Wizard',
@@ -27,3 +28,4 @@ export const STAFF=enlist({ id:'wizard', spec:WIZARD, M, clips:WIZARD_CLIPS, pos
 ARMS.wizardstaff.sounds=SCOUT.sounds; // the staff is made of wood
 
 export class WizardSim extends Throws(MobSim) { get kit() { return STAFF; } }
+joins('wizard',{ name:'Wizard', Sim:WizardSim, kit:STAFF, throws:true, taste:{ far:true }, wide:.40, tall:1 });

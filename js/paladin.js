@@ -3,6 +3,8 @@
 import { STEP } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
 import { PALADIN_MOVES as M, PALADIN_CLIPS, PALADIN_UNPARRYABLE, STRIDE, BLOWS, BODY, SCALE, bossPose, bossSticks } from './paladin-moves.js';
+import { joins, lord } from './registry.js';
+import { arenaNo } from './catalog.js';
 
 // The light. below: he calls it when free under these shares of his health, once each. apart: never sooner after the last one, seconds.
 // at: when it comes down, hurts everyone within reach and heals him by this share of his full health. From raise until then, this much
@@ -14,7 +16,7 @@ Object.assign(M.light,{ hits:[{ damage:LIGHT.damage, posture:LIGHT.posture, heav
 // often: how likely he is, once he may, when the player is further off than `far` and otherwise; if not, he thinks again `again` seconds later. reach: how close to its spot a spear hurts, measured to the middle of the player.
 export const SPEARS={ calls:M.spears.calls, count:[[5,3],[10,5]], falls:M.spears.falls, reach:M.spears.hits[0].ring, first:7, apart:[14,10], alone:6, often:[.9,.55], far:5.6, again:2 };
 
-export const PALADIN={ ...built('bright'), name:'Sir Brightmane', map:5,
+export const PALADIN={ ...built('bright'), name:'Sir Brightmane', map:arenaNo('kingdom'),
   struck:1.5, ignite:PALADIN_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#ffd23c' },
   backs:2.4, stretch:.8 }; // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the head of the hammer meets them
@@ -56,3 +58,4 @@ export class PaladinSim extends BossSim {
   shines(f, foe) { if (f.lights>=LIGHT.below.length||f.health>=f.most*LIGHT.below[f.lights]||this.s.now<f.lightAt) return false;
     f.lights++; f.lightAt=this.s.now+LIGHT.apart; f.spearsAt=Math.max(f.spearsAt,this.s.now+M.light.total+SPEARS.alone); f.moves=''; f.last='light'; this.begins(f,foe,'light'); return true; }
 }
+joins('bright',lord(HAMMER,PaladinSim));

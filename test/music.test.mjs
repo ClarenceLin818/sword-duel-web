@@ -6,6 +6,7 @@ import { BOSSES } from '../js/bosses.js';
 import { NEUTRAL, loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { CastleSim } from '../js/castle.js'; import { MOBS } from '../js/samurai-map.js'; import { KingdomSim } from '../js/kingdom.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 
 const heard=() => { const log=[]; return { log, start(p,again) { log.push(`start ${p}${again?' again':''}`); }, rage(t) { if (log.at(-1)!=='rage') log.push('rage'); this.since??=t; }, end(won) { log.push(won?'won':'lost'); }, stop() { log.push('stop'); } }; };

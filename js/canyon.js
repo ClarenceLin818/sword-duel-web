@@ -4,10 +4,14 @@ import { ISLAND, trail } from './island.js';
 import { ORC } from './orc.js';
 import { OBJECTS } from './canyon-objects.js';
 import * as LAND from './canyon-map.js';
+import { opens } from './registry.js';
+// Whoever stands here, besides the boss.
+import './orcmob.js'; import './troll.js'; import './bullhorn.js';
+import { arenaNo } from './catalog.js';
 const { MOBS, BOSS, CHEST2 }=LAND, FAR=232, PIT=12; // FAR: past this x lies The Bonepit. PIT: how far one can go from its middle
 
 export const CANYON={ lever:ISLAND.lever, purse:CHEST2.purse }; // purse: the Souls in the small chest
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:6, tier:1, far:FAR, boss:ORC });
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:arenaNo('orcpit'), tier:1, far:FAR, boss:ORC });
 
 export class CanyonSim extends ROAD.Sim {
   open(x, z) { return x>FAR?PIT-Math.hypot(x-BOSS.at[0],z-BOSS.at[1]):LAND.open(x,z,this.through)?1:-1; }
@@ -20,3 +24,4 @@ export class CanyonSim extends ROAD.Sim {
   get giant() { const p=this.p; return p.shot>=0||p.top?MOBS.length:this.s.f[p.foe]?.giant?p.foe:MOBS.length; }
 }
 export const { seat, playerAt, clear }=ROAD;
+opens('canyon',{ Sim:CanyonSim, seat });

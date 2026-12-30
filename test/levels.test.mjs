@@ -4,6 +4,7 @@ import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
 import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { MOBS as CANYON_MOBS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,CANYON_MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]];
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });

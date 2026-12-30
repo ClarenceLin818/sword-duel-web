@@ -5,10 +5,11 @@ import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, CHARGES, DASH, UNPARRYABLE,
 import { EXTRA } from './moves.js';
 import { ASIDE } from './scout-moves.js';
 import { BLADES } from './blades.js';
+import { joins } from './registry.js';
 
 export const SCOUT={
   ...NUMBERS.scout, // his health, posture and damage, see there
-  id:'scout', arm:'stick', look:8, // id: as in mobs.js. look: his place in LOOKS (view.js)
+  id:'scout', arm:'stick', look:'scout', // id: as in his card (catalog.js). look: his name in LOOKS (registry.js)
   // riposte: from how far his first blow after a parry reaches without help. lunge: how much further it may step then, more than the fighters', because the stick is short: a parry guarantees a hit.
   // His three blows. reach: the furthest distance between the two at contact, without the step of the attack. clears: as JUMP_CLEARS in sim.js.
   reach:[1.60,1.74,1.84], clears:[[.26,.48],[.24,.48],[.31,.44]],
@@ -55,3 +56,4 @@ export class ScoutSim extends Sim {
 }
 // What the player set for the AI, cut down to what he has. A staggered player gets his combo, and he always knows all of it.
 export const scoutBot=set => ({ ...set, mode:set.mode==='dodge'?'full':set.mode, attackChoice:set.attackChoice==='thrust'?'any':set.attackChoice, combo:3, thrust:0, charge:0, dodge:0, dash:0, jump:0, through:0, sprint:false, moving:0, throws:0, strike:1 });
+joins('scout',{ name:'Scout', Sim:ScoutSim, bot:scoutBot });

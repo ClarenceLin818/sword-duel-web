@@ -8,12 +8,15 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 
 ## Files
 
-- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is a name from `js/cast.js`), chests and what they hold, fires, the lever and gates of a shortcut, the boss's ground. Copy the head of `js/kingdom-places.js`, which explains the fields.
+- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is an id from the cards), chests and what they hold, fires, the lever and gates of a shortcut, the boss's ground. Copy the head of `js/kingdom-places.js`, which explains the fields.
 - `js/<name>-map.js`: the land's height and ways; it passes the places on (`export * from`).
 - `js/<name>.js`: `trail({ land, objects, map, far, boss })` and only the rules no other level has. Chests, levers, gates, pots, prompts, throwers on ledges and Souls are in the engine.
-- `tools/<name>-objects.mjs` writes `js/<name>-objects.js` (trees, rocks, props). `js/<name>-world.js` draws it.
-- Wire in: `js/lands.js`, `tools/barriers.mjs` (then run it to rewrite `js/barriers.js`), `js/level-map.js`, `js/net.js`, `js/main.js`, `js/ui.js`, `js/audio.js`, `index.html`. Find each place with `grep -il kingdom js/*.js tools/* test/*.mjs`.
-- Tests to extend: `barriers`, `fall`, `respawn`, `sight`, `levels`, `level-map`, `camera`, plus `test/<name>.test.mjs`.
+- `tools/<name>-objects.mjs` writes `js/<name>-objects.js` (trees, rocks, props). `js/<name>-world.js` draws it, imports the two files below and ends with `WORLDS.<id>=(models, ramp) => ...` and `FORGET.<id>=L.forget`.
+- `js/<name>-barriers.js` (add the land to `tools/barriers.mjs`, then run it) and `js/<name>-sound.js` (`PLANS.<id>=...`).
+- `js/<name>-card.js`: what the menus say, `tier`, `cast`, the picture's place, the arena at the end, the enemies and bosses who are new, and the functions that fetch the files. Copy `js/canyon-card.js`; the fields are explained at the top of `js/catalog.js`.
+- Wire in: import the card in `js/catalog.js` and add it to `CARDS`, then `node tools/files.mjs`. Nothing else: menus, invites, sound, map and network go by the card.
+- `img/level-<id>.jpg`: open `tools/level-maps.html`.
+- Tests: `test/maps.test.mjs` covers the new map by itself (everybody on open ground, everything reachable, card and files agree, works without the other maps). To extend: `barriers`, `fall`, `respawn`, `sight`, `levels`, `level-map`, `camera`, plus `test/<name>.test.mjs`.
 
 ## Every level must have (Clarence's standing rules) — tick each before handing over
 
@@ -34,7 +37,7 @@ Then: `npm run test:quick`, a play-through, a preview for Clarence, and a branch
 
 ## Its place in a Run
 
-- `tier` in `js/lands.js` (1 to 3, or 0 for outside Runs) decides how strong everybody there is; there is one price list for level-ups, `LEVELS.costs`.
-- `RUN.maps` in `js/run.js` is the order of the maps. `PORTAL` in `<name>-places.js` is where the way to the next map opens once the boss is beaten, unless the level ends with a scene of its own, as Kingsbell Road does (`closes` in `js/kingdom.js` calls `departs`).
+- `tier` on its card (1 to 3, or 0 for outside Runs) decides how strong everybody there is; there is one price list for level-ups, `LEVELS.costs`.
+- A Run draws one map of each tier from all levels of that tier (`drawn` in `js/run.js`), so a new level is in the draw as soon as its card has a tier. **With a second map in a tier the Run changes for players: ask Clarence first.** `PORTAL` in `<name>-places.js` is where the way to the next map opens once the boss is beaten, unless the level ends with a scene of its own, as Kingsbell Road does (`closes` in `js/kingdom.js` calls `departs`).
 - On tier 1 friends who fall are back at the start; on tier 2 and 3 only a friend's thrown weapon brings them back. `test/run.test.mjs` checks all of that for every map: add the new one to its lists.
 - Started from the menu a map follows the same rules, and everybody begins with the levels that the Souls of the maps before it buy: when enemies or prices change, correct `AHEAD.earned` in `js/run.js` (a test adds them up).

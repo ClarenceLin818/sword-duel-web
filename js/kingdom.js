@@ -8,12 +8,17 @@ import { OBJECTS } from './kingdom-objects.js';
 import * as LAND from './kingdom-map.js';
 import { THRONE, ROAR, REAP, dragged, rests, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
 import { ThroneFight, ThronePair } from './throne-fight.js';
+import { opens } from './registry.js';
+// Whoever stands here, besides the boss.
+import './knight.js'; import './wizard.js'; import './grandwizard.js'; import './mounted.js';
+import { arenaNo } from './catalog.js';
+import { PUSH } from './push.js';
 const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
 
 export const KINGDOM={
   lever:ISLAND.lever,
   bridge:{ near:3.2 },           // the same for the lever of the drawbridge, which works both ways and answers again once the bridge stands still
-  doors:{ from:367.4, wide:3.6, comes:.9, lets:.55, reach:.60 }, // from here on, and this far from the middle, one can push the castle's doors. comes: seconds until the hands are on them. lets: the player lets go this long after the last shove. reach: how far in front of the player the hands are
+  doors:{ from:367.4, wide:3.6, lets:.55, ...PUSH }, // from here on, and this far from the middle, one can push the castle's doors. lets: the player lets go this long after the last shove. The rest is in push.js, which both great gates share
   throne:{ near:2.6, most:3, arc:.35, strikes:.55, line:1 }, // near: how close to the king one gets the prompt. most: whoever attacks him from further off begins the end from this far in front of him. arc, strikes: a blow counts as one at him if he is this nearly ahead (a cosine) and at most this much further off than it reaches. A blow counts from 0.6 of the way to its hit, because without a lock a lunge can go past him. line: the same for a thrown weapon, how far it may pass from his middle, in metres
   // With friends, once the king is dead. asks: how many seconds the others have to choose, and then they bend the knee. take, kneel: the numbers for the map that mean the two answers. walk: how fast one goes to kneel. ready: seconds before the fight begins, fallen: and after it is decided.
   vow:{ asks:10, take:9, kneel:8, walk:1.9, ready:3, fallen:2.4 },
@@ -24,7 +29,7 @@ const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, hi
 // vow: 0 they haven't chosen, 1 they fight for the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
 // What happens once the king is dead: 0 nothing yet, 1 the others choose, 5 if anybody wants the crown, the challengers roar one after the other, then the first player steps down from the throne and roars too, 2 they fight, each against all others, 3 the last one standing takes the crown off the first player's body, drags the beaten ones to the platform and sits down, 4 the last shot. If nobody wants it, 4 comes right after 1. Asked for by Clarence: one who wants it is enough for a fight.
 const ACT={ choose:1, fight:2, takes:3, last:4, roar:5 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1, prize:0, hauls:0, backs:0 };
-const ROAD=trail({ land:LAND, objects:OBJECTS, map:5, tier:2, far:FAR, boss:PALADIN });
+const ROAD=trail({ land:LAND, objects:OBJECTS, map:arenaNo('kingdom'), tier:2, far:FAR, boss:PALADIN });
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), away=(x, z) => Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1]), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
 const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, loose:true }); // nobody does anything while somebody takes the throne
 const NOW={}; // the same object each time, because it is asked for very often
@@ -38,6 +43,7 @@ export class KingdomSim extends ROAD.Sim {
   settle(k) { super.settle(k); const m=this.s.f[k+1]; m.up=MOBS[k].up||0; m.tied=MOBS[k].kind==='grandwizard'; } // tied: he never leaves the roof, not even by the stairs
   // The square holds everyone as long as he stands. What is open afterwards, see `after` in kingdom-map.js.
   get arena() { return !(this.s.since>=0); }
+  get vows() { return KINGDOM.vow; } // the two answers to the question on the throne, as numbers for the map
   get freed() { const s=this.s; if (!(s.since>=0)) return null; NOW.bridge=s.bridge; NOW.lift=s.lift; NOW.doors=s.doors; return NOW; }
   get dry() { return true; }
 
@@ -243,3 +249,4 @@ export class KingdomSim extends ROAD.Sim {
   sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return super.sound(s,us)&&WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir,s.prize,s.hauls,s.backs].every(Number.isInteger)&&s.prize>=0&&s.prize<=3&&s.hauls>=0&&s.hauls<16&&s.backs>=0&&s.backs<16&&s.act>=0&&s.act<=ACT.roar&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&typeof p.out==='boolean'); }
 }
 export const { seat, playerAt, clear }=ROAD;
+opens('kingdom',{ Sim:KingdomSim, seat });

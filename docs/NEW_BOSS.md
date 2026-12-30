@@ -10,16 +10,16 @@ Name, arena, size, weapon, look. Health and posture against one player (the othe
 
 - `js/numbers.js`: an entry with `size`, `parried`, `blows`, `pause`, `first`, `waits`, `firsts`; health, posture and Souls come from `lord(type, home)`: `boss` or `mini`, and the tier his numbers are for outside a map.
 - `js/<id>.js`: a class that extends `BossSim`, its spec (`{ ...built('<id>'), name, map, ... }`) and its kit made with `enlist`. Every field of a kit is explained above `enlist` in `js/boss.js`.
-- `js/<id>-moves.js` (damage comes from `blows('<id>')`), `js/<id>-model.js`; a look in `js/boss-view.js`.
-- One line at the END of `BOSSES` in `js/bosses.js` (online and in logs a boss goes by his place), made with `boss(Sim, kit, { ... })`.
-- One line in `js/cast.js`, if he stands in a level. A mini-boss gets `mini:true` there: his name and bar then show while he is after somebody near, and the camera locks on to him like on a boss.
+- `js/<id>-moves.js` (damage comes from `blows('<id>')`), `js/<id>-model.js`; `js/<id>-look.js`, which ends with `appears(...)` (copy `js/orc-look.js`).
+- A card for him in `bosses` of his map's card, with `place` one higher than the last (his place in the menu), his `tips`, and the functions that fetch his `rules` and `look`. Online and in fight logs he goes by his id.
+- At the end of `js/<id>.js`: `joins('<id>',lord(KIT,Sim,{ ... }))`. A mini-boss in a level gets `mini:true` there: his name and bar then show while he is after somebody near, and the camera locks on to him like on a boss.
 - `hot:0` in his spec for one phase only: no shockwave, no tip about it, no phases in the attack picker (`scoutmaster.js`).
-- His arena: `data/<map>.json`, `MAP_IDS` and `FLOORS` in `js/sim.js`, `MAPS` in `js/ui.js`, the load list in `js/main.js`, the radius in `test/camera.test.mjs`.
-- `index.html` import map.
+- His arena: `data/<map>.json` and a line in `arenas` of a card (`place` one higher than the last, `floor`, `picture`), the radius in `test/camera.test.mjs`.
+- `node tools/files.mjs`, which lists the new files in `index.html`.
 
 ## What he gets without any work
 
-From `BossSim`, `enlist` and `boss(...)`: the shockwave at the change of phase, the attack picker (from his moves), God mode, the Gods' offer and the shotgun, the lock-on, one to four players and whom he goes for, the posture bar with the knee and the critical strike, the pauses between attacks, name and bars, the tips about parrying and the shockwave, and his Souls. Grabs too, if his kit has `grabs`, and a random draw between kinds of a move with `variants`.
+From `BossSim`, `enlist` and his card: the shockwave at the change of phase, the attack picker (from his moves), God mode, the Gods' offer and the shotgun, the lock-on, one to four players and whom he goes for, the posture bar with the knee and the critical strike, the pauses between attacks, name and bars, the tips about parrying and the shockwave, and his Souls. Grabs too, if his kit has `grabs`, and a random draw between kinds of a move with `variants`.
 
 `node --test test/kits.test.mjs` checks all of that for every boss in the list and says what is missing.
 
@@ -32,6 +32,6 @@ From `BossSim`, `enlist` and `boss(...)`: the shockwave at the change of phase, 
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
 - [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).
 - [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, named in the kit's `music`, after Clarence has heard and approved it.
-- [ ] One tip per special attack in his line in `BOSSES`.
+- [ ] One tip per special attack on his card (`tips`).
 
 Then: `npm run roster`, `npm run test:quick`, `node tools/balance.mjs 30 "<name>"`, a preview for Clarence, and a branch for the releaser.

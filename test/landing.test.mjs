@@ -2,6 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, TICK } from '../js/sim.js'; import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { LANDING } from '../js/landing.js'; import { samplePose } from '../js/moves.js';
 import { register } from 'node:module';
+import { needAll } from '../js/catalog.js'; await needAll();
 // The page finds three.js through the import map in index.html. Node has none, so point it to the same file.
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
 const { Vector3 }=await import('three'), { solve }=await import('../js/pose.js');

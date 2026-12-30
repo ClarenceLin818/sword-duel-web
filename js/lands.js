@@ -1,37 +1,25 @@
-// The levels with a way to a boss: Scout Island, Orc Canyon, Kingsbell Road and the Road to the Shogun. What the menus and the fight screen say about each, and what belongs to it. The rules are in island.js, canyon.js, kingdom.js and castle.js.
-// seat: which fighter player k is. id: how an invite to it begins, see net.js. page, friends: its pages in the menu. map: whose floor the boss's arena has. start, at: where one begins. ride: what takes one to the boss, or, with walks, the last thing on the way to him. others: how many mobs there are besides him.
-// goal: what there is to do on the way. after: the same once the boss is beaten, in a level that goes on then, from the state of the game.
-// empty: what the Inventory says while there is no special attack yet; a level without one leaves it out. pots: how many healing pots a player has when they are all full.
-// tier: how far into a Run it is, see TIERS in numbers.js.
-// top: what is heard in the boss's arena. What is heard on the way is in level-sound.js. gets: the big letters when something has been found, as 'what|and what about it'; key is the button for it.
-import { ISLAND, IslandSim, seat as onIsland } from './island.js';
-import { CanyonSim, seat as inCanyon } from './canyon.js';
-import { KingdomSim, seat as onRoad } from './kingdom.js';
-import { CastleSim, seat as atCastle } from './castle.js';
+// The levels with a way to a boss, as the menus and the fight screen use them: what is on their cards (catalog.js), with what they share. The rules are in island.js and in each level's own file.
+import { LEVELS, arenaNo } from './catalog.js';
+import { ROADS } from './registry.js';
+import { ISLAND } from './island.js';
 import { RUN, geared } from './run.js';
-// The big letters that every level can show.
-const ALL={ souls:(key, god, sim) => `${sim.worth} Souls|Spend them on the Level tab of the menu`, portal:(key, god, sim) => `A portal has opened|Step through ${sim.opts.run.next?'to '+sim.opts.run.next:'to finish '+(sim.opts.run.single?'the map':'the Run')}` };
-export const LANDS=[
-  { id:'isle', tier:0, page:'island', friends:'isle', name:'Scout Island', Sim:IslandSim, seat:onIsland, map:4, boss:'Big Toast', others:13, top:'scoutisland', start:'the beach', at:'on the beach', ride:'cannon', place:'the island', on:'on the island', in:'in the cannon',
-    goal:'Reach the Cannon', short:'Fight your way from the beach to Big Toast.', about:'Climb the island to the cannon at the top. It shoots you across to Big Toast’s arena. Beat him to win.', land:'You land on Scout Island',
-    foes:'Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster are in the way.', cover:'Trees, rocks and hills hide you', treasure:'Something useful is in the chest behind the Scoutmaster. It stays yours when you fall.', shared:'You climb the island together.', loot:'and there’s a spin attack in the chest for each of you to learn',
-    gets:{ ...ALL, spin:(key, god) => `Spin attack|${key||'Its button'} spins you round three times and hits everyone near you. ${god?'Always ready in God mode':`Ready again after ${ISLAND.spin.load} seconds`}`, gun:(key, god) => `Shotgun|${key||'Its button'} fires it. ${god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}` }, empty:'There is a special attack to learn on this island. Somebody big stands in front of it.', pots:() => ISLAND.pot.count },
-  { id:'canyon', tier:1, page:'canyon', friends:'canyonroom', name:'Orc Canyon', Sim:CanyonSim, seat:inCanyon, map:6, boss:'Big Chop', others:17, top:'orcpit', start:'the dry ford', at:'at the dry ford', ride:'catapult', place:'the canyon', on:'in the canyon', in:'in the catapult',
-    goal:'Reach the Catapult', short:'Fight your way up through the orcs to Big Chop.', about:'Climb the canyon to the catapult at the top. It throws you over the wall into The Bonepit, where Big Chop waits. Beat him to win.', land:'You start at the dry ford of Orc Canyon',
-    foes:'Orcs, Trolls who throw spears and two huge Bullhorns are in the way.', cover:'Rocks, huts and hills hide you', treasure:'A fourth healing pot is in a chest in the Trolls’ den, Souls are hidden on a ledge, and a lever near the war camp opens a shortcut.', shared:'You climb the canyon together.', loot:'and there’s something in both chests for each of you',
-    gets:{ ...ALL, pot:() => 'Healing pot|You carry four of them now', gates:() => 'The gates are open|The shortcut leads back to the first campfire' }, pots:p => ISLAND.pot.count+(p.more?1:0) },
-  { id:'kingdom', tier:2, page:'kingdom', friends:'kingdomroom', name:'Kingsbell Road', Sim:KingdomSim, seat:onRoad, map:5, boss:'Sir Brightmane', others:21, top:'kingdom', start:'the fields', at:'in the fields', ride:'catapult', place:'the road', on:'on the road', in:'in the catapult',
-    goal:'Reach the Catapult', after:() => 'Take the Throne', ends:'The throne is yours', short:'Fight your way through the king’s knights to Sir Brightmane.', about:'Follow the road from the fields up to the catapult. It throws you over the walls into Kingsbell Square, where Sir Brightmane waits. Once he is beaten, a drawbridge leads back and the doors of his castle can be opened. The king sits inside: take his throne to finish the level.', land:'You start in the fields below Kingsbell',
-    foes:'Knights, Wizards who shoot fire and two Mounted Knights are in the way.', cover:'Houses, walls and towers hide you', treasure:'A spin attack to learn is in the chest on the roof of the wizards’ tower, which a Grand Wizard protects, a fourth healing pot is in a hidden garden, and a lever opens a shortcut.', shared:'You climb the road together.', loot:'and there’s something in both chests for each of you',
-    gets:{ ...ALL, spin:(key, god) => `Spin attack|${key||'Its button'} spins you round three times and hits everyone near you. ${god?'Always ready in God mode':`Ready again after ${ISLAND.spin.load} seconds`}`, gun:(key, god) => `Shotgun|${key||'Its button'} fires it. ${god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}`, pot:() => 'Healing pot|You carry four of them now', gates:() => 'The gates are open|The shortcut leads back to the first bell shrine', freed:() => 'Sir Brightmane is beaten|Lower the drawbridge to go back, or push open the castle’s doors and take the throne' }, empty:'There is a special attack to learn on this road. A Grand Wizard protects it on the roof of his tower.', pots:p => ISLAND.pot.count+(p.more?1:0) },
-  { id:'castle', tier:3, page:'castle', friends:'castleroom', name:'Road to the Shogun', Sim:CastleSim, seat:atCastle, map:7, boss:'The Shogun', others:21, start:'the village', at:'before the village', ride:'great gate', walks:true, place:'the road', on:'on the road', in:'',
-    goal:'Reach the Great Gate', short:'Fight your way through the castle to the Shogun.', about:'Follow the road from the rice fields through the village and the town, up into the castle. Push the great gate at the top open: the Shogun waits behind it. Beat him to win.', land:'You start in the rice fields below the castle',
-    foes:'Peasants, Samurai, Archers, two Hatamoto and two Sumo are in the way. The Mountain Witch lives up a mountain beside the road, and her poison keeps hurting you for a while.', cover:'Houses, walls and trees hide you', treasure:'A spin attack to learn is in the chest in the Mountain Witch’s hut, and a fourth healing pot is in a hidden garden in the castle. Once the witch is beaten, a gate behind her hut opens a way straight into the castle.', shared:'You climb the road together.', loot:'and there’s something in both chests for each of you',
-    gets:{ ...ALL, spin:(key, god) => `Spin attack|${key||'Its button'} spins you round three times and hits everyone near you. ${god?'Always ready in God mode':`Ready again after ${ISLAND.spin.load} seconds`}`, gun:(key, god) => `Shotgun|${key||'Its button'} fires it. ${god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}`, pot:() => 'Healing pot|You carry four of them now', witch:() => 'The Mountain Witch is beaten|The gate behind her hut leads straight into the castle' }, empty:'There is a special attack to learn on this road. The Mountain Witch keeps it in her hut.', pots:p => ISLAND.pot.count+(p.more?1:0) } ];
+
+const ready=(god, N) => god?'Always ready in God mode':`Ready again after ${N.load} seconds`;
+// The big letters when something has been found, as 'what|and what about it'; key is the button for it. A level names what it has in finds.
+const GETS={
+  spin:(key, god) => `Spin attack|${key||'Its button'} spins you round three times and hits everyone near you. ${ready(god,ISLAND.spin)}`,
+  gun:(key, god) => `Shotgun|${key||'Its button'} fires it. ${ready(god,ISLAND.gun)}`,
+  pot:() => 'Healing pot|You carry four of them now', gates:() => 'The gates are open|The shortcut leads back to the first campfire' };
+// Those that every level can show.
+const ALL={ souls:(key, god, sim) => `${sim.worth} Souls|Spend them on the Level tab of the menu`,
+  portal:(key, god, sim) => `A portal has opened|Step through ${sim.opts.run.next?'to '+sim.opts.run.next:'to finish '+(sim.opts.run.single?'the map':'the Run')}` };
+// Sim, seat: its rules, once they are here. map: the number of the arena at its end. pots: how many healing pots a player has when they are all full.
+export const LANDS=LEVELS.map(l => ({ ...l, map:arenaNo(l.arena), gets:{ ...ALL, ...Object.fromEntries(l.finds.map(k => [k,GETS[k]])), ...l.gets }, pots:p => ISLAND.pot.count+(p.more?1:0),
+  get Sim() { return ROADS[l.id].Sim; }, get seat() { return ROADS[l.id].seat; } }));
 export const landOf=id => LANDS.find(l => l.id===id);
 // What an invite leads to: one of the levels, or a Run through several, which the menus treat like one.
 export const tripOf=id => id===RUN.id?RUN:landOf(id);
-// The map a Run is on, counted from 0, and what its game has to know about the Run: the name of the map after it, or ''.
-export const stageOf=at => landOf(RUN.maps[at]), runOf=at => ({ next:stageOf(at+1)?.name||'', returns:stageOf(at)?.tier===1 });
+// The map a Run is on, counted from 0, and what its game has to know about the Run: the name of the map after it, or ''. maps: those that were drawn for it, see run.js.
+export const stageOf=({ maps, at }) => landOf(maps[at]), runOf=({ maps, at }) => ({ next:landOf(maps[at+1])?.name||'', returns:landOf(maps[at])?.tier===1 });
 // The same for a single map: a Run of only one, with the levels that belong to its tier for each of up to four. Nothing for Scout Island.
 export const singleOf=L => L.tier?{ run:{ next:'', returns:L.tier===1, single:true }, packs:Array.from({ length:4 },() => geared(L.tier)) }:null;

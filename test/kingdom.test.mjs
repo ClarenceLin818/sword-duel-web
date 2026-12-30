@@ -5,6 +5,7 @@ import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
 import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/throne.js';
 import { OBJECTS, SOLID } from '../js/kingdom-objects.js';
 import { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHEST, CHEST2, LEVER, LEVER2, GATES, WAYS, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, at, open, ground, stand, wild, storey } from '../js/kingdom-map.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const game=(opts={}) => { const g=new KingdomSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), BRIGHT=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), MASTER=MOBS.findIndex(m => m.kind==='grandwizard')+1, [CX,CZ]=CAVE.mid;
 const put=(g, x, z, i=0, up=0) => { Object.assign(g.s.f[i],{ x, z, lx:x, lz:z, sx:x, sz:z, vx:0, vz:0, up, su:up, out:false }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick(g.seats.map((_,k) => press(i,k))); return g; };

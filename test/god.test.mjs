@@ -2,6 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { Recorder, replay, write, read } from '../js/log.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 // A fight with the boss at the middle, doing nothing of his own, and the player d metres in front of him.
 const ready=(B, god, d=2.6, opts) => { const g=new B.Sim({ seed:5, god, ...opts }); g.begin([0,0]); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [a,b]=g.s.f; b.x=b.z=b.face=0; b.wait=1e9; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
@@ -24,6 +25,6 @@ test('God mode: a parry still works, and it never counts with friends in the fig
   const B=BOSSES[0]; let at=9; does(ready(B,true),'swat',(t,g) => { if (at===9&&g.events.some(e => e.god)) at=t; return {}; }); const seen=does(ready(B,true),'swat',t => ({ block:t>at-.12&&t<at+.1 })); assert.ok(seen.some(e => e.kind==='parry'));
   const g=new B.Sim({ seed:5, players:2, god:true }); g.begin([0,0]); assert.equal(g.god,false); });
 test('God mode: switched on and off in the middle of a fight, the log still plays back exactly, and remembers it was on', () => {
-  for (const [who,B] of BOSSES.entries()) { const g=new B.Sim({ seed:7 }); g.begin([1,0]); const R=new Recorder(g,[1,0],B.kit.spec.map,7,who); let r=3; const rnd=() => (r=r*16807%2147483647)/2147483647;
+  for (const B of BOSSES) { const g=new B.Sim({ seed:7 }); g.begin([1,0]); const R=new Recorder(g,[1,0],B.kit.spec.map,7,B.id); let r=3; const rnd=() => (r=r*16807%2147483647)/2147483647;
     for (let i=0;i<1500;i++) { if (i===500) g.opts.god=true; if (i===1000) g.opts.god=false; if (i===400) assert.equal(g.helped,false); const a=pack({ attack:rnd()<.2, block:rnd()<.2, forward:1, weapon:1 }); g.tick(a,NEUTRAL); R.tick(a,NEUTRAL,[]); }
     assert.equal(g.helped,true); const text=write(R.done(),1), back=replay(read(text),() => {}); assert.deepEqual(back.s,g.s); assert.equal(back.helped,true); } });

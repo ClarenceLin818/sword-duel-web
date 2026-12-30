@@ -2,6 +2,9 @@
 import * as T from 'three';
 import { buildArena } from './arena.js';
 import * as L from './island-map.js';
+import { FORGET, WORLDS } from './registry.js';
+import './island-barriers.js';
+import './island-sound.js';
 const { K, at, ground, shore, noise }=L, D=Math.PI/180;
 const C={ sand:'#E0BC7F', sand2:'#D6AF71', wet:'#B8935F', path:'#CDAA6C', grass:'#64A23E', grass2:'#589637', hill:'#70AC45', rock:'#9C8A86', rock2:'#82727A', deep:'#6E6470', cave:'#91818F', caveFloor:'#95847A', cave2:'#7F7183' };
 let s0=7; const R=() => { s0=Math.imul(s0^s0>>>15,1|s0)+0x6D2B79F5|0; return ((s0^s0>>>14)>>>0)/4294967296; }, rr=(a,b) => a+(b-a)*R();
@@ -108,3 +111,7 @@ export function buildIsland(ember, ramp) { L.survey();
 
 // Everything of an arena but its sky, which stays round the camera here.
 const pieces=(J, ramp, over) => buildArena(J,ramp,over).children.filter(m => m.renderOrder!==-1);
+
+// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
+FORGET.isle=L.forget;
+WORLDS.isle=(M, ramp) => buildIsland(M.emberisle,ramp);

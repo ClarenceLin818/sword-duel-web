@@ -2,6 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/sim.js'; import { solve, aimThrow, under, lands } from '../js/aim.js'; import { flight } from '../js/moves.js';
 import { BrawlSim } from '../js/brawl.js'; import { LANDS } from '../js/lands.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const far=(w, draw) => THROW[w].range*(1+THROW.draw.range*draw), near=(a, b, by, what) => assert.ok(Math.abs(a-b)<=by,`${what}: ${a.toFixed(3)} instead of ${b.toFixed(3)}`);
 // A camera like view.js has it, over the right shoulder and behind, that looks at a place.

@@ -3,6 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadWeapons, pack, thought, NEUTRAL, ARMS, WEAPON_IDS } from '../js/sim.js';
 import { MOBS } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { samplePose, HEADINGS } from '../js/moves.js'; import { ASIDE } from '../js/scout-moves.js';
 import { IslandSim } from '../js/island.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const seeded=s => () => { s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 const SMALL=['scout','orcclub','orcaxe','knight','peasant','samurai','sergeant','hatamoto'], mob=id => MOBS.find(m => m.id===id);

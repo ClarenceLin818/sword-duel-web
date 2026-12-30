@@ -20,11 +20,12 @@ export class Barriers {
     const at=[], up=[], index=[]; for (const l of lines) for (let i=0;i<l.length;i+=3) { const n=at.length/3; at.push(l[i],Math.max(0,l[i+1])-.1,l[i+2],l[i],Math.max(0,l[i+1])+tall,l[i+2]); up.push(0,1); if (i) index.push(n-2,n,n-1,n-1,n,n+1); }
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(at,3)); g.setAttribute('up',new T.Float32BufferAttribute(up,1)); g.setIndex(index);
     const m=new T.Mesh(g,new T.ShaderMaterial({ vertexShader:VERTEX, fragmentShader:FRAGMENT, uniforms:{ ink:{ value:new T.Color(ink) }, me:{ value:this.me } }, transparent:true, depthWrite:false, side:T.DoubleSide })); m.frustumCulled=false; m.renderOrder=2; return m; }
-  build(sim, land) {
+  build(sim, land, id) {
     const g=new T.Group(); if (!land) { g.add(this.wall([ring(FLOORS[sim.s.map].arena)],TALL,INK.edge)); return g; }
-    const { edge, hill }=linesOf({ 4:'isle', 5:'kingdom', 6:'canyon', 7:'castle' }[sim.s.map],land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
+    const { edge, hill }=linesOf(id,land); g.add(this.wall(edge,TALL,INK.edge),this.wall(hill,LOW,INK.hill)); return g; }
   // at: where the player is drawn.
-  // off: in Jump Testing they would only be in the way.
-  frame(sim, at, off=false) {
-    const id=off||!sim.god?'':(sim.opts.island?'way':'arena')+sim.s.map; if (id&&!this.made[id]) this.scene.add(this.made[id]=this.build(sim,sim.opts.island?sim.land:null)); for (const k in this.made) this.made[k].visible=k===id; this.me.set(at.x,at.y+1,at.z); }
+  // off: in Jump Testing they would only be in the way. level: the id of the level, if it is one.
+  frame(sim, at, off, level) {
+    const id=off||!sim.god?'':(sim.opts.island?'way':'arena')+sim.s.map; if (id&&!this.made[id]) this.scene.add(this.made[id]=this.build(sim,sim.opts.island?sim.land:null,level)); for (const k in this.made) this.made[k].visible=k===id; this.me.set(at.x,at.y+1,at.z); }
+  free() { for (const k in this.made) { const g=this.made[k]; g.removeFromParent(); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } } this.made={}; }
 }

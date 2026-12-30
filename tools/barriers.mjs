@@ -1,4 +1,4 @@
-// Finds every line on the way to a boss that stops the player though nothing stands there, and writes js/barriers.js, which God mode draws. Run it again after changing the land: node tools/barriers.mjs
+// Finds every line on the way to a boss that stops the player though nothing stands there, and writes js/<level>-barriers.js, which God mode draws. Run it again after changing the land: node tools/barriers.mjs
 // It walks over the whole level from where one begins, half a metre at a time, by the same rules as keep in js/island.js. Trees, rocks and huts are left out, because everyone sees those. So are ledges, because a player walks off them.
 import fs from 'node:fs';
 import * as ISLE from '../js/island-map.js';
@@ -39,6 +39,7 @@ function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], z:[Z0,Z
 // only: which levels, if not all.
 export const found=(...only) => Object.fromEntries(Object.entries(LANDS).filter(([id]) => !only.length||only.includes(id)).map(([id,L]) => [id,trace(L)]));
 if (import.meta.url===`file://${process.argv[1]}`) {
-  const all=found(), rows=l => `[\n${l.map(x => JSON.stringify(x)).join(',\n')}]`;
-  fs.writeFileSync(new URL('../js/barriers.js',import.meta.url),`// Where the player is stopped on the way to a boss though nothing stands there. Made by tools/barriers.mjs from the land, so change it there.\n// Lines of points, x, y and z in metres one after another. edge: nobody gets past it. hill: too steep to walk up, only at a slant. Whoever walks down it slides.\nexport const BARRIERS={\n${Object.entries(all).map(([id,{ edge, hill }]) => `${id}:{ edge:${rows(edge)},\nhill:${rows(hill)} }`).join(',\n')} };\n`);
+  const all=found(), rows=l => `[\n${l.map(x => JSON.stringify(x)).join(',\n')}]`, FILES={ isle:'island', canyon:'canyon', kingdom:'kingdom', castle:'samurai' }; // the first word of each level's files
+  for (const [id,{ edge, hill }] of Object.entries(all)) { const file=new URL(`../js/${FILES[id]}-barriers.js`,import.meta.url), where=/stopped (?:in|on|along) (.*?) though/; const name=fs.existsSync(file)?where.exec(fs.readFileSync(file,'utf8'))?.[0]||`stopped in ${id} though`:`stopped in ${id} though`;
+    fs.writeFileSync(file,`// Where the player is ${name} nothing stands there. Made by tools/barriers.mjs from the land, so change it there.\n// Lines of points, x, y and z in metres one after another. edge: nobody gets past it. hill: too steep to walk up, only at a slant. Whoever walks down it slides.\nimport { LINES } from './registry.js';\nLINES.${id}={ edge:${rows(edge)},\nhill:${rows(hill)} };\n`); }
   for (const [id,l] of Object.entries(all)) console.log(id,Object.entries(l).map(([k,v]) => `${k}: ${v.length} lines, ${v.reduce((n,x) => n+x.length/3,0)} points`).join('; ')); }

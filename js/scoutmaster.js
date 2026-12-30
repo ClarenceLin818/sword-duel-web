@@ -4,9 +4,11 @@ import { RULES } from './sim.js';
 import { BOSS, BossSim, built, enlist } from './boss.js';
 import { MobSim, Brawls, Grabs } from './blocks.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, SCOUTMASTER_UNPARRYABLE, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './scoutmaster-moves.js';
+import { joins } from './registry.js';
+import { arenaNo } from './catalog.js';
 
 // Three times the Scout's posture and, at first, health; then half as much health again, all as Clarence asked. A parry costs him as much as the Scout: three of them break his posture.
-export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster', map:4, start:[-5,4], // on Ember Isle in Fight the Boss
+export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster', map:arenaNo('emberisle'), start:[-5,4], // on Ember Isle in Fight the Boss
   radius:.55, kneel:2.4, critical:1.9, struck:SCOUTMASTER_CLIPS.struck.total, ignite:SCOUTMASTER_CLIPS.ignite.total,
   turn:4.8, aim:5.5, walk:STRIDE.speed, accel:14, hot:0, haste:1, // hot 0: he never gets a second phase
   step:2.4, nag:.12,
@@ -23,3 +25,4 @@ export const LONGARMS=enlist({ id:'scoutmaster', spec:SCOUTMASTER, M, clips:SCOU
 export class ScoutmasterSim extends Grabs(MobSim) { get kit() { return LONGARMS; } }
 // The same in Fight the Boss: one fight decides it, alone or with friends.
 export class ScoutmasterBossSim extends Grabs(Brawls(BossSim)) { get kit() { return LONGARMS; } }
+joins('scoutmaster',{ name:'Scoutmaster', Sim:ScoutmasterSim, Duel:ScoutmasterBossSim, kit:LONGARMS, wide:.55, tall:1.5, mini:true });

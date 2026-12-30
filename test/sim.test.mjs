@@ -2,7 +2,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, AIR } from '../js/sim.js';
 import { Bot, PRESETS } from '../js/bot.js';
 import { Recorder, replay, write, read, logOnline } from '../js/log.js';
-import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, BITS, FLOORS, MAP_IDS, thought } from '../js/sim.js';
+import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, tidied, FLOORS, MAP_IDS, thought } from '../js/sim.js';
+import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
 const ready = (gap, opts) => { const d=new Sim(opts); while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; return d; };
 const run = (d,n,a=NEUTRAL,b=NEUTRAL) => { for (let i=0;i<n;i++) d.tick(typeof a==='function'?a(i):a, typeof b==='function'?b(i):b); return d; };
@@ -101,8 +102,8 @@ test('a guard covers the front only', () => {
 test('the first attack after a parry finds the enemy wherever the camera looks', () => {
   const d=ready(1.9); run(d,24,tap,i=>look(-Math.PI/2+1,i>=17?{block:1}:{})); while (!kinds(d).includes('parry')) d.tick(NEUTRAL,look(-Math.PI/2+1,{block:1})); run(d,45,NEUTRAL,i=>look(1,i>4&&i<9?{attack:1}:{})); assert.ok(d.events.some(e=>e.kind==='hit'&&e.by===0)); });
 test('every map number, weapon and direction survives being sent', () => {
-  for (let map=0;map<MAP_IDS.length;map++) for (const weapon of [0,1,2]) { const n=pack({map,weapon,attack:1,forward:1,side:-1,loose:1,yaw:6.2,sprint:1}); assert.equal(n&BITS,n); const d=ready(4); d.s.map=(map+1)%MAP_IDS.length; d.tick(n,NEUTRAL); assert.equal(d.s.map,map); assert.equal(d.s.f[0].w,WEAPON_IDS[weapon]); assert.ok(!thought(n).soft); }
-  assert.equal(MAP_IDS[5],'kingdom'); assert.equal(MAP_IDS[6],'orcpit'); assert.equal(MAP_IDS[7],'shogun'); assert.equal(MAP_IDS.length,FLOORS.length); assert.ok(MAP_IDS.length*WEAPON_IDS.length<=32);
+  for (let map=0;map<MAP_IDS.length;map++) for (const weapon of [0,1,2]) { const n=pack({map,weapon,attack:1,forward:1,side:-1,loose:1,yaw:6.2,sprint:1}); assert.equal(tidied(n),n); const d=ready(4); d.s.map=(map+1)%MAP_IDS.length; d.tick(n,NEUTRAL); assert.equal(d.s.map,map); assert.equal(d.s.f[0].w,WEAPON_IDS[weapon]); assert.ok(!thought(n).soft); }
+  assert.equal(MAP_IDS[5],'kingdom'); assert.equal(MAP_IDS[6],'orcpit'); assert.equal(MAP_IDS[7],'shogun'); assert.equal(MAP_IDS.length,FLOORS.length);
   assert.ok(thought(pack({soft:1,block:1})).soft); });
 test('nobody leaves the small arenas, by any move or at any corner', () => {
   for (const [map,corner] of [[2,6.31],[3,8.25]]) { const start=new Sim(); start.begin([0,1],map); assert.equal(start.dist(),6); let far=0;
