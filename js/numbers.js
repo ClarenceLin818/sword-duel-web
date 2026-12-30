@@ -64,8 +64,8 @@ export const NUMBERS={
 
   // ---------- mobs built like a boss ----------
   troll:{ ...mob('ranged',1),
-    blows:{ stab:[12,15], sweep:[12,15], plunge:[18,18], javelin:[12,12], skip:[0,0] },
-    pause:[[.45,.95],[.45,.95]], first:.5, waits:{ leapAt:2.6 }, firsts:{ spinAt:0, leapAt:1 } },
+    blows:{ stab:[12,15], sweep:[12,15], plunge:[18,18], javelin:[12,12], heave:[24,24], skip:[0,0] },
+    pause:[[.45,.95],[.45,.95]], first:.5, waits:{ leapAt:2.6, spinAt:9 }, firsts:{ spinAt:5, leapAt:1 } }, // spinAt: the charged throw
   bullhorn:{ ...mob('tank',1), // twice an orc's damage
     blows:{ reap:[16,16], reap2:[16,16], ram:[24,24], timber:[36,30] },
     pause:[[.15,.50],[.15,.50]], first:.3, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },

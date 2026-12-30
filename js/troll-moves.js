@@ -2,6 +2,7 @@
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
 export { along };
+import { heaved, heaving } from './troll-heave.js';
 import { blows } from './numbers.js';
 const HURT=blows('troll'); // damage and posture of every attack
 export const SCALE = 1.25;
@@ -71,7 +72,7 @@ const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, to
   left:[[.38,.76,-.17,.30,.30],[1.46,1.70,-.14,.19]], right:[[.42,.82,.20,-.16,.28],[1.68,1.88,.17,-.17]] } };
 // He draws the spear back over his shoulder, aims with his free hand and throws; then he reaches behind him for the next one. There always is a next one.
 // out: when it leaves his hand. next: when he has the new one in his hand.
-export const THROWN={ out:.80, next:1.26 };
+export const THROWN={ out:.80, next:1.26 }, HEAVED=heaving(THROWN); // HEAVED: the same for the charged throw
 const javelin = { name:'Thrown spear', side:'parryL', total:1.95, aim:0, ...HURT.javelin, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.46,0],[.80,.40]], tracks:{
   hand:[[.18,.36,.24,.02],[.34,.40,.50,-.14],[.52,.38,.58,-.28],[.64,.37,.60,-.30],[.72,.33,.66,-.02],[.80,.22,.62,.46],[.90,.04,.30,.60],[1.00,.02,.10,.42],[1.14,.32,.52,.10],[1.26,.20,.60,-.17],[1.38,.30,.76,-.02],[1.52,.36,.50,.16],[1.72,.29,.08,.12]],
   spear:[[.18,-4,22,10],[.36,-2,14,60],[.52,-1,9,90],[.66,-1,7,90],[.80,-1,3,90],[1.00,-2,-4,90],[1.10,10,108,90],[1.26,10,112,90],[1.38,8,96,80],[1.54,-2,50,50],[1.74,-14,16,10]], hold:[[.16,.12,.40,1],[.30,.26,.36,0],[.60,.30,.36,0],[.90,.30,.36,0],[1.05,.50,.40,0],[1.26,.50,.40,0],[1.40,.44,.40,0],[1.62,.08,.46,.7],[1.72,0,.46,1]],
@@ -84,7 +85,7 @@ const skip = { name:'Spring back', side:'parryL', calls:true, total:.85, aim:.44
   hand:[[.12,.28,.04,.06],[.28,.34,.22,.02],[.46,.36,.26,.02]], spear:[[.12,-12,16,0],[.46,-5,20,10]], body:[[.12,34,-22,0],[.26,16,-26,0],[.44,32,-32,2],[.60,26,-24,0]], hips:[[.10,0,-.24,.05],[.26,0,.02,-.02],[.44,0,-.24,-.04],[.60,0,-.13,-.02]], head:[[.12,-22,0,.2],[.30,-8,0,.6],[.46,-20,0,.2]],
   left:[[.08,.38,-.15,.22,.22]], right:[[.12,.43,.18,-.22,.20]] } };
 
-export const TROLL_MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, skip })) { const was=TROLL_MOVES[{ sweep:'stab', plunge:'sweep' }[k]];
+export const TROLL_MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, heave:heaved(javelin,THROWN,HURT.heave), skip })) { const was=TROLL_MOVES[{ sweep:'stab', plunge:'sweep' }[k]];
   TROLL_MOVES[k]=drawn({ ...m, id:k, turns:0, ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) }); }
 
 const KNEEL={ body:[38,-6,0], hips:[0,-.47,.02], hand:[.30,.26,.34], spear:[6,84,0], hold:[.10,.40,0] };

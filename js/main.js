@@ -371,7 +371,7 @@ async function start() {
     // A kit can say itself how something of his sounds: a list of [name, how].
     const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine)||heard(e,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
     const fire=!!kit?.fire, cries={ out:'firebolt', ends:'fireburst', ...kit?.cries }, shoots=kit?.shoots, burns=fire&&e.move===kit.fire&&['hit','block','parry'].includes(e.kind);
-    if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 });
+    if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',s.f[e.by]?.spBig?{ pitch:.66, loud:1.6 }:{ pitch:.85, loud:1.2 });
     if (e.kind==='stuck'&&!tells) {
       const o=rules.point, me=s.f[G.me], close=Math.max(.25,1-Math.hypot(o.x-me.x,o.z-me.z)/14);
       fire?sound.play(cries.ends,{ loud:.8*close }):shoots?sound.play('arrowstick',{ loud:close }):sound.play('woodblock',{ pitch:.75, loud:.7*close }); }

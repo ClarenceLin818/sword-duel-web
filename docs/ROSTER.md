@@ -22,7 +22,7 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | Scout Sergeant | 48 | 60 | blow 1 6, blow 2 6, blow 3 6, blow 4 6, blow 5 12 | sergeant in js/numbers.js; rules in js/sergeant.js |
 | Orc with a club | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcclub in js/numbers.js; rules in js/orcmob.js |
 | Orc with an axe | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcaxe in js/numbers.js; rules in js/orcmob.js |
-| Troll | 24 | 40 | stab 12, sweep 12, plunge 18, javelin 12 | troll in js/numbers.js; rules in js/troll.js |
+| Troll | 24 | 40 | stab 12, sweep 12, plunge 18, javelin 12, heave 24 | troll in js/numbers.js; rules in js/troll.js |
 | Bullhorn | 80 | 100 | reap 16, reap2 16, ram 24, timber 36 | bullhorn in js/numbers.js; rules in js/bullhorn.js |
 | Knight | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | knight in js/numbers.js; rules in js/knight.js |
 | Wizard | 24 | 40 | bolt 12, crook 12 | wizard in js/numbers.js; rules in js/wizard.js |
@@ -59,7 +59,7 @@ What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block 
 | Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| Troll | stab, sweep |  |  | plunge |  |  | javelin |  |  |  |  |  | skip |  |
+| Troll | stab, sweep | heave* |  | plunge |  |  | javelin |  |  |  |  |  | skip |  |
 | Bullhorn | reap, reap2 |  | ram! |  |  |  |  | timber! |  |  |  |  |  |  |
 | Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Wizard | crook |  |  |  |  |  | bolt |  |  |  |  |  | retreat |  |

@@ -1,7 +1,7 @@
 // The building blocks for mobs. A new mob takes the ones it needs and gives them numbers and clips, instead of having these rules written again:
 //   class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }
 // MobSim: a big or unusual mob who fights by the bosses' rules (boss.js), but in rounds like a duelist. His combos, waits and favourite attacks come from the list of strings in his kit.
-// A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Blinks: he vanishes and is somewhere else.
+// A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Shots: the same with a charged one as well. Blinks: he vanishes and is somewhere else.
 // Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
 // What each block reads from the kit, the spec and the clips is written above it. docs/NEW_MOB.md shows how to put a mob together.
 import { RULES, STEP, FLOORS, ATTACKS, ARMS, Sim, height } from './sim.js';
@@ -96,7 +96,7 @@ export const pointAt=(f, t, F) => { const far=F.speed*t, past=Math.max(0,far-f.s
 // flight: { speed: metres a second. size: how far beside its line it still hits, besides the player's own width. high: how high it aims at the player. lead, odds: how far ahead of someone running he aims, and how often he does.
 //   over: further above somebody's feet than this it flies past them. stays: seconds until it is gone after it ended. drop: how much it sinks for every metre at least. bend: how quickly it dips once it is past the player.
 //   edge: how far behind the edge of the floor it stops. through: the share of its damage that still reaches whoever blocks it; a parry lets nothing through }
-// A thrown thing is gone: nobody can pick it up, and he always has another. A mob with two kinds of them has a shot of his own that says which one it is, see archer.js.
+// A thrown thing is gone: nobody can pick it up, and he always has another. A mob with an ordinary and a charged one uses Shots below.
 export const Throws=Base => class extends Base {
   get shot() { return this.kit.shot; }
   blow(f, move) { return super.blow(f,f.giant&&move==='throw'?this.shot.move:move); }
@@ -142,6 +142,16 @@ export const Throws=Base => class extends Base {
     const p=this.s.f[0], damage=Math.round(this.blow(this.s.f[1],move).damage*through); if (!damage) return how; // in God mode it does none
     p.health=Math.max(0,p.health-damage); p.flash=0; p.cause='shot'; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
     return how; }
+};
+// Shots: he has two kinds of them, an ordinary and a charged one: the Archer and the Troll. kit.shots: both, each like kit.shot above. kit.own needs { ...FLYING, spBig:0 }.
+// f.spBig: whether the one in the air, or the last one, is a charged one. While he draws the next one that doesn't change yet.
+export const Shots=Base => class extends Throws(Base) {
+  get shot() { const f=this.s.f[1], S=this.kit.shots; return S[this.draws?+(f.move===S[1].move):f.spBig||0]; }
+  drawing(fn) { this.draws=true; try { return fn(); } finally { this.draws=false; } }
+  begins(f, foe, k) { this.drawing(() => super.begins(f,foe,k)); const S=this.kit.shots.find(o => o.move===k); if (S) this.aim(f,S.flight); }
+  during(f, m, quick) { const was=f.spT; this.drawing(() => super.during(f,m,quick)); if (f.spT===0&&was!==0) f.spBig=+(f.move===this.kit.shots[1].move); }
+  lands(f) { return f.giant&&f.state==='attack'&&this.kit.M[f.move].hits[0].by==='none'?false:super.lands(f); }
+  shakes(f) { return this.kit.shots.some(o => o.frail&&o.move===f.move&&f.t<o.out-1e-6)||super.shakes(f); }
 };
 
 // ---------- the teleport ----------

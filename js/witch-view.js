@@ -64,7 +64,7 @@ export class WitchThings {
   hide() { for (const m of this.all) m.visible=false; }
   draw(f, at, t, dt) {
     this.hide(); const now=this.view.time, old=aged(f,t), G=this.giant.groups, floor=(x,z) => this.view.floor(x,z), cast=f.state==='attack'?f.move:'';
-    for (const [k,on] of [['young',!old],['old',old],['nails',old],['knife',!old&&(cast==='cut'&&t<.80||cast==='knives'&&t>.22&&t<THROWS.knives.out)]]) for (const m of G[k]||[]) m.visible=on;
+    for (const [k,on] of [['young',!old],['old',old],['nails',old],['knife',!old&&(cast==='cut'&&t<.80||cast==='sleeveup'||cast==='sleeveturn'||cast==='knives'&&t>.22&&t<THROWS.knives.out)]]) for (const m of G[k]||[]) m.visible=on;
     this.young.draw(f,dt,!old); this.old.draw(f,dt,old); this.hair.draw(f,dt,!old);
     // her white hair shakes after every move of her head
     if (old) { const q=this.giant.shown, k=1-Math.exp(-dt/.10); this.sway=[q.c[0]+q.look,q.c[1],q.tilt].map((v,i) => this.sway[i]+(v-this.sway[i])*k); const d=[q.c[0]+q.look-this.sway[0],q.c[1]-this.sway[1],q.tilt-this.sway[2]].map(v => Math.max(-22,Math.min(22,v))*Math.PI/180), grow=f.state==='ignite'?ease((t-BURST)/.22)*(1+.22*Math.exp(-(t-BURST)*5)*Math.sin((t-BURST)*26)):1; const bite=MAUL.at.at(-1), bare=f.state==='attack'&&f.move==='maul'?ease((t-bite+.24)/.18)*(1-ease((t-MAUL.until)/.25)):0; /* her hair falls back while she bites, so that both faces are seen */ for (const m of G.old) if (m.parent===this.giant.bones.mane) { m.position.set(0,0,-.02*bare); m.rotation.set(-d[0]*.55*(1-bare)-.42*bare+.02*Math.sin(now*7),d[1]*.55,d[2]*.55+.02*Math.sin(now*5.3)); m.scale.set(Math.max(.05,grow)*(1+.012*Math.sin(now*9)),Math.max(.05,grow),Math.max(.05,grow)*(1+.012*Math.cos(now*8))); } }
