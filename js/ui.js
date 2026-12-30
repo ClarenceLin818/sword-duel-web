@@ -353,7 +353,7 @@ export class UI {
       box.hidden=!L.length; $('#ui').classList.toggle('crewed',!!L.length); box.replaceChildren(...L.map((i,k) => { const e=el('div'), h=el('i'); h.append(el('u')); e.style.setProperty('--c',colour(i)); $('#pal'+(k+3)).style.setProperty('--c',colour(i)); $('#pal'+(k+3)+' b').textContent=G.nameOf(i); e.append(el('b','',G.nameOf(i)),h,el('span')); return e; })); });
     for (const k of [3,4,5]) if (L[k-3]===undefined) this.put('#pal'+k+'on',false,() => { $('#pal'+k).hidden=true; });
     // Somebody has just gone down, and won't be back by themselves.
-    this.put('downs',!isle.returns&&!this.open?isle.downed(G.me).join():'',v => { if (v) this.toast(`${v.split(',').map(i => G.nameOf(+i)).join(' and ')} ${v.includes(',')?'are':'is'} down. Throw your weapon at them to bring them back.`); });
+    this.put('downs',isle&&!isle.returns&&!this.open?isle.downed(G.me).join():'',v => { if (v) this.toast(`${v.split(',').map(i => G.nameOf(+i)).join(' and ')} ${v.includes(',')?'are':'is'} down. Throw your weapon at them to bring them back.`); });
     L.forEach((i,k) => { const f=s.f[i], e=box.children[k], d=Math.hypot(f.x-you.x,f.z-you.z), at=f.state==='dead'?isle.returns?'fallen':`down, ${Math.round(d/5)*5} m away`:f.shot>=0?G.land.in:f.top!==you.top?f.top?`with ${G.land.boss}`:G.land.on:d<4?'beside you':Math.round(d/5)*5+' m away'; this.bars('#pal'+(k+3),f);
       this.put('mate'+k,Math.round(f.health/(f.most||RULES.health)*100),h => { e.children[1].firstChild.style.width=h+'%'; }); this.put('where'+k,at,t => { e.children[2].textContent=t; e.classList.toggle('down',t==='fallen'); }); }); }
   // What it says at the end of a level.
