@@ -11,10 +11,12 @@
 // hurts: true: it costs health. false: it never does by itself.
 // winds: at least so many seconds pass from its start to the moment it can hit, so that there is time to see it coming. For enemies: players can be quicker.
 // leads: a move of this other type has to follow. after: it only ever follows a move of that type.
-import { SPECIAL } from './moves.js';
+// How every yellow attack warns. Clarence, 31 Dec 2026: at least two flashes, begun sooner, and a slight glow. from: how long before the hit each flash begins; the last one is over just when a parry is due. The weapon glows from the first flash until the blow lands,
+// as strongly as glow in between. An attack too quick for all that shows the same in less time, never fewer flashes. Every yellow attack goes by this, whoever has it.
+export const YELLOW={ color:'#ffc800', from:[.66,.32], rise:.05, hold:.12, time:.24, glow:.55 };
 export const ATTACK_TYPES={
   combo:    { says:'a blow of a combo', red:false, hurts:true, winds:.15 },
-  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, get winds() { return SPECIAL.unparryable.yellow.from[0]+.15; } }, // time for both flashes
+  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, winds:YELLOW.from[0]+.15 }, // time for both flashes
   heavy:    { says:'a heavy blow', red:false, hurts:true, winds:.50 },
   jump:     { says:'a jump attack: he leaps and comes down on somebody', hurts:true, winds:.75 },
   charge:   { says:'a charge: he runs or dashes at somebody', hurts:true, winds:.70 },
