@@ -1,7 +1,7 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
-import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, sub, dot, len, unit } from './body.js';
+import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, retimed, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
@@ -91,9 +91,9 @@ const swat2 = { name:'Back swat', side:'parryR', total:1.35, aim:.38, chain:.80,
 // Both sticks from far behind his head. They stay on the ground for a moment.
 const smash = { name:'Double smash', side:'parryL', heavy:true, slam:true, total:2.00, aim:.60, ...HURT.smash, hits:[{ at:.82, end:.94, by:'both', front:4.6 }], go:[[.60,0],[.86,1.2]], swing:{
   both:[[.26,-2,98,42,44,.51],[.44,-5,128,40,60,.54],[.53,-5,133,38,62,.55],[.60,-5,126,35,60,.55],[.67,-4,101,28,52,.53],[.74,-3,63,18,38,.49],[.81,-3,18,7,22,.375],[.865,-6,-17,-3,7,.355],[.905,-7,-31,-7,1,.41],[1.02,-7,-25,-6,4,.42],[1.18,-7,-31,-7,0,.41],[1.42,-7,-30,-7,0,.41],[1.62,2,0,8,-14,.41]],
-  body:[[.26,-5,0,0],[.52,-15,0,0],[.62,-15,0,0],[.70,-8,0,0],[.80,14,0,0],[.90,33,0,0],[1.04,28,0,0],[1.20,31,0,0],[1.44,30,0,0],[1.70,16,0,0]],
+  body:[[.26,-5,0,0],[.44,-13,0,0],[.60,-20,0,0],[.70,-8,0,0],[.80,14,0,0],[.90,33,0,0],[1.04,28,0,0],[1.20,31,0,0],[1.44,30,0,0],[1.70,16,0,0]],
   hips:[[.26,0,-.07,-.03],[.50,0,.005,-.06],[.62,0,.01,-.06],[.72,0,-.03,0],[.82,0,-.11,.05],[.91,0,-.18,.06],[1.05,0,-.145,.06],[1.22,0,-.165,.05],[1.44,0,-.16,.05],[1.72,0,-.09,.01]],
-  right:[[.54,.80,.18,.26,.10],[1.44,1.66,.17,.08]], left:[[.86,1.08,-.17,-.14],[1.70,1.92,-.17,-.06]] } };
+  right:[[.61,.80,.18,.26,.10],[1.44,1.66,.17,.08]], left:[[.86,1.08,-.17,-.14],[1.70,1.92,-.17,-.06]] } };
 // Four quick knocks, right, left, right, then both: the drum solo. Every knock is a step.
 const drum = { name:'Drum solo', side:'parryL', slam:true, total:2.55, aim:1.55, ...HURT.drum, hits:[{ at:.70, end:.80, by:'r', front:4.4 },{ at:1.02, end:1.12, by:'l', side:'parryR', front:4.4 },{ at:1.34, end:1.44, by:'r', front:4.4 },{ at:1.78, end:1.88, by:'both', front:4.4, ...HURT.drum_2, heavy:true }], go:[[.45,0],[.72,.6],[1.04,1.1],[1.36,1.6],[1.60,1.6],[1.80,2.4]], swing:{
   r:[[.28,-2,92,26,34,.51],[.42,-5,112,20,46,.53],[.50,-5,112,19,45,.53],[.57,-5,94,17,38,.52],[.64,-6,48,15,20,.50],[.70,-6,2,13,0,.47],[.75,-6,-27,11,-13,.45],[.82,-6,-16,14,-10,.44],[.94,-4,34,27,16,.45],[1.07,-5,82,32,40,.50],[1.14,-5,88,30,42,.51],[1.21,-5,74,24,34,.51],[1.28,-6,36,17,16,.49],[1.34,-6,0,13,0,.47],[1.39,-6,-27,11,-13,.45],[1.45,-6,-14,14,-8,.45],[1.54,-6,44,24,22,.49],[1.61,-6,72,26,38,.51],[1.66,-6,72,24,38,.51],[1.72,-6,42,14,28,.48],[1.78,-6,0,2,14,.43],[1.83,-6,-27,-7,7,.40],[1.94,-6,-21,-5,9,.41],[2.10,-6,-26,-7,6,.40],[2.28,6,8,12,-16,.41]],
@@ -109,7 +109,7 @@ const poke = { name:'Toasting poke', side:'parryL', total:1.65, aim:.62, ...HURT
   hips:[[.32,.02,-.08,-.06],[.54,.03,-.11,-.09],[.66,.01,-.11,-.05],[.80,0,-.14,.07],[.92,0,-.155,.10],[1.16,0,-.14,.08],[1.42,0,-.08,.02]],
   right:[[.12,.34,.19,-.14],[.60,.80,.17,.34,.08],[1.16,1.38,.17,.08]], left:[[.64,.88,-.17,-.20,.08],[1.38,1.58,-.17,-.06]] } };
 const clap = { name:'Sandwich', side:'parryL', heavy:true, total:1.75, aim:.58, ...HURT.clap, hits:[{ at:.72, end:.88, by:'both', front:4.4 }], go:[[.52,0],[.80,.9]], swing:{
-  both:[[.26,82,24,66,-4,.53],[.44,110,25,80,4,.55],[.52,111,22,80,4,.55],[.60,96,4,74,-3,.55],[.66,74,-12,64,-9,.55],[.72,46,-21,48,-13,.54],[.79,14,-25,18,-11,.49],[.86,-7,-25,-5,-9,.47],[.95,-2,-19,2,-8,.47],[1.06,-7,-24,-5,-9,.47],[1.20,-7,-23,-4,-10,.47],[1.42,6,6,14,-22,.44]],
+  both:[[.26,82,24,66,-4,.53],[.44,110,25,80,4,.55],[.52,111,22,80,4,.55],[.60,96,4,74,-3,.55],[.66,74,-12,64,-9,.55],[.72,46,-21,48,-13,.54],[.79,14,-25,18,-11,.49],[.86,-9,-25,-6.6,-9,.47],[.95,-8.4,-22,-6,-9,.47],[1.06,-8.6,-24,-6.4,-9,.47],[1.20,-8.6,-23,-6,-10,.47],[1.42,6,6,14,-22,.44]],
   body:[[.26,-5,0,0],[.48,-12,0,0],[.57,-9,0,0],[.66,1,0,0],[.75,12,0,0],[.87,21,0,0],[.98,18,0,0],[1.20,19,0,0],[1.45,12,0,0]],
   hips:[[.26,0,-.05,-.03],[.50,0,-.015,-.06],[.60,0,-.04,-.03],[.74,0,-.10,.03],[.87,0,-.135,.06],[1.00,0,-.115,.05],[1.20,0,-.12,.05],[1.45,0,-.07,.01]],
   right:[[.46,.72,.17,.22,.08],[1.18,1.38,.17,.08]], left:[[.80,1.02,-.17,-.12],[1.44,1.62,-.17,-.06,.04]] } };
@@ -139,7 +139,8 @@ const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:
 const ready = {}, drawn = ({ swing, ...m }, mirrored) => { if (m.id==='swat2') { const p=ready.swat.pose(swat.chain); swing={ ...swing, after:{ tracks:ready.swat.tracks, chain:swat.chain, pose:{ right:p.fr, left:p.fl } } }; }
   const f=ready[m.id]=flow(m,swing); return mirrored?other({ ...m, keys:f.keys }):{ ...m, keys:f.keys }; };
 
-export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash, drum, poke, clap, behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
+// Clarence, 30 Dec 2026: "Hold the double smash for longer and make it a yellow attack". It lands after 1.44 s instead of .82; meanwhile he leans further and further back.
+export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash:retimed(smash,[[.44,.52],[.60,1.22],[.82,1.44]]), drum, poke, clap, behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.35; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
 

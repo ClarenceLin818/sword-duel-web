@@ -28,6 +28,7 @@ From `BossSim`, `enlist` and his card: the shockwave at the change of phase, the
 - [ ] Clips for walking, reeling, the critical strike (`struck`; one of the player's own on him: `critical_<id>` and the like, and deaths by cause, see `js/ends.js`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
 - [ ] Every attack has its type in the kit's `attacks`, and those that can't be blocked or parried are named in `red` (area attacks, shockwaves and grabs always are): that makes them flash red. Those in which a big enemy hits with his whole body go into `body` and flash red too. A regular attack that is held for longer is of the type `charged` and flashes yellow. The rules of each type: [MOB_RULES.md](MOB_RULES.md).
 - [ ] A grab needs `grabs` and `holds` in the kit (top of `js/grabs.js`) and nothing else: red for as long as it can catch, the camera, holding and letting go come with it.
+- [ ] Does he block or parry? Ask Clarence, boss by boss (`docs/MOB_RULES.md`). If so: `Wards` round his class, `wards` in his kit and in `js/numbers.js`, explained at the top of `js/wards.js`, and his row in `test/roles.test.mjs`.
 - [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.
 - [ ] The camera never clips in his arena (`lens.js`, `test/camera.test.mjs`).

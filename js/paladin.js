@@ -3,6 +3,7 @@
 import { STEP } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
 import { PALADIN_MOVES as M, PALADIN_CLIPS, STRIDE, BLOWS, BODY, SCALE, bossPose, bossSticks } from './paladin-moves.js';
+import { Wards } from './wards.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -29,13 +30,13 @@ const STRINGS=[
 
 // When he calls spear number i.
 export const called=(f,i) => SPEARS.calls[0]+i*f.every;
-export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears' }, red:'whirl', blows:BLOWS, patient:true, steady:['light','spears'],
+export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears', ward:'shaftup shaftheld' }, wards:{ raise:['shaftup','shaftup'], blocks:['shaftheld','shaftheld'], then:[['butt','swing'],['butt,uppercut','swing,backswing']] }, red:'whirl', blows:BLOWS, patient:true, steady:['light','spears'],
   own:{ lights:0, lightAt:0, dented:0, spearsAt:SPEARS.first, spears:0, every:1, marks:[] }, wakes:{ spearsAt:SPEARS.first }, check:b => Array.isArray(b.marks)&&b.marks.length<=75&&b.spears<=25&&b.marks.length%3===0&&b.marks.every(Number.isFinite), sounds:{ light:[['gather',1.35],['light',LIGHT.at-.02]], ignite:'gather' } });
 
 const turnTo=(f,foe) => { const a=Math.atan2(foe.x-f.x,foe.z-f.z)-f.face; return Math.atan2(Math.sin(a),Math.cos(a)); };
 // f.spearsAt: no spears sooner than this. f.marks: the spots they are falling on, as [number of the spear, x, z] one after the other. f.spears: how many come this time. f.every: seconds between two of them. A new list each time, because copies of the state share it.
 // f.lights: how many he has called. f.lightAt: no sooner than this. f.dented: how much he has been hurt during this one.
-export class PaladinSim extends BossSim {
+export class PaladinSim extends Wards(BossSim) {
   get kit() { return HAMMER; }
   spoilt(f, was, damage, broke) { if (was!=='attack'||f.move!=='light'||f.t<LIGHT.raise||f.t>=LIGHT.at) return false; f.dented+=damage; return broke||f.dented>=LIGHT.breaks[this.team.filter(p => !p.gone).length-1]; }
   standing() { return this.team.filter(p => p.state!=='dead'); }

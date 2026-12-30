@@ -1,6 +1,6 @@
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
 import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
@@ -20,8 +20,11 @@ test('types: a red or yellow attack shows it before it can hit, and nothing else
 // A parry just before the blow, by the rules alone: what it does to this attack.
 const parries=(g, k) => { const [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:g.s.now, window:1 }); f.hitN=0; return g.resolve(1,k); };
 test('types, charged: a regular attack that is held for longer flashes yellow, whoever does it: a parry stops it and a block doesn’t', () => {
-  const all=of('charged'), names=[...new Set(all.map(o => o.w.name))]; assert.ok(['Hatamoto','Archer'].every(n => names.includes(n)),names.join()); for (const { w, k, what } of all) { assert.equal(parries(begins(w,k,1.2),k),'parry',what); const g=begins(w,k,1.2), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; assert.equal(g.resolve(1,k),'hit',what); }
+  const all=of('charged'), names=[...new Set(all.map(o => o.w.name))]; assert.ok(['Hatamoto','Archer','Troll'].every(n => names.includes(n)),names.join()); for (const { w, k, what } of all) { assert.equal(parries(begins(w,k,1.2),k),'parry',what); const g=begins(w,k,1.2), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; assert.equal(g.resolve(1,k),'hit',what); }
   for (const w of WEAPON_IDS) for (const k of CHARGES) assert.ok(ARMS[w].M[k].yellow&&!ARMS[w].M[k].red,`${w} ${k}`); for (const w of WHO) for (const [k,m] of moves(w)) assert.equal(m.yellow,m.kind==='charged',`${w.name}: ${k}`); });
+test('types, charged: it takes at least one and a half times the posture of the hardest basic blow of the same fighter, also for the players', () => { const most=(M, H, kind) => Math.max(0,...Object.keys(M).filter(k => M[k].kind===kind&&k!=='punch').flatMap(k => H(k).map(h => h.posture||0))); let n=0;
+  for (const w of WHO) { const H=k => hits(w,k), c=moves(w).filter(([,m]) => m.kind==='charged'); for (const [k] of c) { n++; assert.ok(Math.max(...H(k).map(h => h.posture))>=CHARGED*most(w.arms.M,H,'combo'),`${w.name}: ${k}`); } }
+  for (const w of WEAPON_IDS) for (const k of CHARGES) assert.ok(ARMS[w].M[k].posture>=CHARGED*most(ARMS[w].M,q => [ARMS[w].M[q]],'combo'),`${w} ${k}`); assert.ok(n>=8,`${n}`); });
 // "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged"
 const bodies=WHO.flatMap(w => moves(w).filter(([,m]) => m.body).map(([k,m]) => ({ w, k, m, what:`${w.name}: ${k}` })));
 test('types, whole body: a big enemy who hits with all of himself flashes red, and neither a block nor a parry helps', () => {
@@ -47,3 +50,7 @@ test('types, grab: if something stops him he lets go, and in God mode it costs n
 test('types: a hold only follows a grab, and every kit says how it goes', () => { for (const { w, k, what } of of('hold')) { if (!w.kit) continue; const by=Object.values(w.kit.grabs||{}).filter(G => G.hold===k); assert.ok(by.length,what); const H=w.kit.holds[k]; assert.ok(H.release>0&&H.release<=w.kit.M[k].total&&H.lost&&Number.isFinite(H.ahead(.5,1)),what); }
   for (const { w, k, what } of grabs) if (w.kit) assert.ok(w.kit.grabs[k].reach.length>=2,what); });
 test('types: a wrong list is noticed at once', () => { assert.throws(() => mark({},'x','hug')); assert.throws(() => mark({},'x','combo',{ red:true })); assert.throws(() => sorted({ combo:'a b', heavy:'b' })); });
+// Clarence, 30 Dec 2026: "attacks should be unique, having the same attack combo but with the final strike delayed will make the game feel inconsistent and frustrating"
+test('types, unique attacks: no big enemy has the same attack with two different waits, and no combo of his is another one with a last blow that waits', () => { for (const w of WHO) if (w.kit) { const M=w.kit.M, S=w.kit.strings.map(o => o.moves);
+  for (const k in M) if (ARMS[w.kit.arms].M[k].yellow) assert.ok(!Object.keys(M).some(q => q!==k&&M[q].name===M[k].name),`${w.name}: ${k} has a twin`);
+  for (const a of S) for (const b of S) if (a!==b&&a.length===b.length&&a.length>1&&a.slice(0,-1).join()===b.slice(0,-1).join()) assert.ok(!(M[a.at(-1)].yellow||ARMS[w.kit.arms].M[a.at(-1)].yellow),`${w.name}: ${a} and ${b} differ only in a last blow that waits`); } });

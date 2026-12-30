@@ -3,7 +3,7 @@
 import { ARMS } from './sim.js';
 import { built, enlist } from './boss.js';
 import { SCOUT } from './scout.js';
-import { MobSim, Throws, FLYING } from './blocks.js';
+import { MobSim, Shots, FLYING } from './blocks.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
 import { joins } from './registry.js';
 
@@ -19,22 +19,12 @@ const FLIGHT={ size:.10, high:1.12, drop:.02, edge:.05, over:2.2, stays:.45 };
 export const ARROWS=[{ ...FLIGHT, speed:22, lead:.85, odds:.5, bend:.010 },{ ...FLIGHT, speed:30, lead:.90, odds:.75, bend:.006 }];
 const STRINGS=[ { id:'swing', moves:['bowswipe'], near:0, far:2.6, w:2.5 }, { id:'swings', moves:['bowswipe','bowreturn'], near:0, far:2.6, w:3.5 }, { id:'spring', moves:['hopback'], near:0, far:3.6, w:2.5, wait:'leapAt' },
   { id:'throw', moves:['arrow'], near:2.8, far:30, w:5, wait:'leapAt' }, { id:'twice', moves:['arrow','arrow'], near:4, far:14, w:2.5, wait:'leapAt' }, { id:'charged', moves:['longdraw'], near:4, far:30, w:4, wait:'spinAt', holds:{ leapAt:2.2-M.longdraw.total } } ];
+// An arrow starts at his left fist, just before the point.
+const shot=(move, out, flight, still) => { const at=bossBones(bossPose(M[move],out)).bow.at; return { move, back:'hopback', out, flight, still, from:[at[0],at[1]+.03,at[2]+.12], reach:0, near:at[2], frail:true }; };
+export const SHOTS=[shot('arrow',THROWN.out,ARROWS[0],.04),shot('longdraw',HEAVY.out,ARROWS[1],.16)];
 export const YUMI=enlist({ id:'archer', spec:ARCHER, M, clips:ARCHER_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick, arms:'yumi', strings:STRINGS, spin:'', wakes:{ leapAt:.6, spinAt:4 }, own:{ ...FLYING, spBig:0 }, bare:['free','attack','recoil'], attacks:{ combo:'bowswipe bowreturn', shot:'arrow', charged:'longdraw', step:'hopback' },
   lobs:['charged','throw'], shoots:{ arrow:'bowshot', longdraw:'bowheavy' }, // what is heard when each arrow leaves the string, see main.js
-  sounds:{ arrow:[['bowdraw',.30]], longdraw:[['bowstrain',.42]] } });
+  shots:SHOTS, sounds:{ arrow:[['bowdraw',.30]], longdraw:[['bowstrain',.42]] } });
 ARMS.yumi.sounds=SCOUT.sounds; // the bow is made of wood
-// An arrow starts at his left fist, just before the point.
-const shot=(move, out, flight, still) => { const at=bossBones(bossPose(M[move],out)).bow.at; return { move, back:'hopback', out, flight, still, from:[at[0],at[1]+.03,at[2]+.12], reach:0, near:at[2] }; };
-export const SHOTS=[shot('arrow',THROWN.out,ARROWS[0],.04),shot('longdraw',HEAVY.out,ARROWS[1],.16)];
-
-// f.spBig: whether the arrow in the air, or the last one, is a charged one. While he draws the next one that doesn't change yet.
-export class ArcherSim extends Throws(MobSim) {
-  get kit() { return YUMI; }
-  get shot() { const f=this.s.f[1]; return SHOTS[this.draws?+(f.move==='longdraw'):f.spBig||0]; }
-  drawing(fn) { this.draws=true; try { return fn(); } finally { this.draws=false; } }
-  begins(f, foe, k) { this.drawing(() => super.begins(f,foe,k)); const S=SHOTS.find(o => o.move===k); if (S) this.aim(f,S.flight); }
-  during(f, m, quick) { const was=f.spT; this.drawing(() => super.during(f,m,quick)); if (f.spT===0&&was!==0) f.spBig=+(f.move==='longdraw'); }
-  lands(f) { return f.giant&&f.state==='attack'&&M[f.move].hits[0].by==='none'?false:super.lands(f); }
-  shakes(f) { return SHOTS.some(o => o.move===f.move&&f.t<o.out-1e-6); }
-}
+export class ArcherSim extends Shots(MobSim) { get kit() { return YUMI; } }
 joins('archer',{ name:'Archer', Sim:ArcherSim, kit:YUMI, throws:true, taste:{ far:true }, wide:.40, tall:1 });

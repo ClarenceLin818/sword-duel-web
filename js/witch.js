@@ -4,6 +4,7 @@ import { RULES, STEP, ARMS, height } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
 import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, THROWS, FLIT, SCUTTLE, RUN, HOLDS, FEED, MAUL, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks, along, carried } from './witch-moves.js';
 import { healthy, cure } from './effects.js';
+import { Wards } from './wards.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
@@ -39,7 +40,7 @@ const STRINGS=[
   { id:'hunt', moves:['sprint'], near:3.6, far:40, w:0, hot:9, wait:'spinAt' }, { id:'spider', moves:['skitter','sprint'], near:0, far:7, w:0, hot:4.5, wait:'spinAt' }, { id:'dodge', moves:['skitter','claw3'], near:0, far:4, w:0, hot:1.5, wait:'flitAt' } ];
 const PART={ knife:9, cloud:4 }, OWN={ kn:0, knives:[], clouds:[], way:1, wayAt:0, veer:0, lead:0, flT:-1, flX:0, flY:0, flZ:0, flA:0, flV:0, flUp:0, flFor:1, flEnd:-1, flHow:0 };
 export const HOW={ flies:0, ground:1, struck:2, parried:3, edge:4, blocked:5 };
-export const NAILS=enlist({ id:'witch', music:'witch', spec:WITCH, M, clips:WITCH_CLIPS, wild:WITCH_WILD, pose:bossPose, sticks:bossSticks, drills:{ skip:['feed','maul','flit','skitter'], far:{ pounce:8.4 }, hot:['pounce'], names:{ knives:'Throw knives', knives2:'Throw knives, other hand', potion:'Throw a potion', cut:'Sleeve cut', bite:'Pull in and bite', flit:'Dash', claw1:'Wide slash', claw2:'Wide slash back', claw3:'Slash with both hands', skitter:'Scuttle', sprint:'Sprint on all fours and jump', pounce:'Jumping grab' } }, thick:BODY.thick*SCALE, arms:'witchnails', strings:STRINGS, spin:'potion', grabs:{ bite:{ hold:'feed', reach:WITCH.reach.bite }, pounce:{ hold:'maul', reach:WITCH.reach.pounce } }, attacks:{ combo:'cut claw1 claw2', heavy:'claw3', shot:'knives knives2 potion', grab:'bite pounce', hold:'feed maul', step:'flit skitter sprint' }, steady:['feed','maul'], streaks:['maul'], holds:{ feed:{ ...FEED, ahead:(t,from) => carried(t,from,FEED)[0], lies:DROPPED, slides:1.1, lost:LOST, stares:true, calm:true, pause:() => BEAT }, maul:{ ...MAUL, ahead:(t,from) => carried(t,from,MAUL)[0], lies:DROPPED, slides:0, lost:LOST, stares:true, calm:true, pause:t => t<MAUL.at.at(-1)-.05?BEAT/2:BEAT } }, pitch:1,
+export const NAILS=enlist({ id:'witch', music:'witch', spec:WITCH, M, clips:WITCH_CLIPS, wild:WITCH_WILD, pose:bossPose, sticks:bossSticks, drills:{ skip:['feed','maul','flit','skitter'], far:{ pounce:8.4 }, hot:['pounce'], names:{ knives:'Throw knives', knives2:'Throw knives, other hand', potion:'Throw a potion', cut:'Sleeve cut', bite:'Pull in and bite', flit:'Dash', claw1:'Wide slash', claw2:'Wide slash back', claw3:'Slash with both hands', skitter:'Scuttle', sprint:'Sprint on all fours and jump', pounce:'Jumping grab' } }, thick:BODY.thick*SCALE, arms:'witchnails', strings:STRINGS, spin:'potion', grabs:{ bite:{ hold:'feed', reach:WITCH.reach.bite }, pounce:{ hold:'maul', reach:WITCH.reach.pounce } }, attacks:{ combo:'cut claw1 claw2', heavy:'claw3', shot:'knives knives2 potion', grab:'bite pounce', hold:'feed maul', step:'flit skitter sprint', ward:'sleeveup sleeveturn' }, wards:{ raise:['sleeveup',''], parries:['sleeveturn',''], then:[['cut','cut,knives'],['']] }, steady:['feed','maul'], streaks:['maul'], holds:{ feed:{ ...FEED, ahead:(t,from) => carried(t,from,FEED)[0], lies:DROPPED, slides:1.1, lost:LOST, stares:true, calm:true, pause:() => BEAT }, maul:{ ...MAUL, ahead:(t,from) => carried(t,from,MAUL)[0], lies:DROPPED, slides:0, lost:LOST, stares:true, calm:true, pause:t => t<MAUL.at.at(-1)-.05?BEAT/2:BEAT } }, pitch:1,
   sounds:{ potion:[['uncork',.34]], flit:[['glide',0]], skitter:[['hagsnarl',0]], sprint:[['hagsnarl',0]], pounce:[['hagleap',.34]], maul:MAUL.at.slice(0,-1).map(t => ['swing',t-.06]), ignite:'hagshriek' },
   // How what she throws and her poison sound, see main.js. near: it happens to this player.
   tells(e, f, me, near) {
@@ -59,7 +60,7 @@ export const flaskAt=(f, t=f.flEnd>=0?f.flEnd:f.flT) => ({ x:f.flX+Math.sin(f.fl
 export const spreads=age => FLASK.cloud.reach*Math.min(1,.45+.55*age/FLASK.cloud.soft);
 
 // f.way: which way round the player she drifts, 1 or -1, until wayAt. f.veer: where a dash takes her. f.kn: how many times she has thrown knives. f.clouds: [x, z, height of the ground, age] one after the other.
-export class WitchSim extends BossSim {
+export class WitchSim extends Wards(BossSim) {
   get kit() { return NAILS; }
   place(weapons) { super.place(weapons); for (const p of this.team) Object.assign(p,healthy()); }
 

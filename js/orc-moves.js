@@ -1,6 +1,6 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, retimed, facing, mixedTurn, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('chop'); // damage and posture of every attack
@@ -177,7 +177,8 @@ const halt = { name:'slide to a stop', side:'parryL', heavy:true, calls:true, to
   left:[[.00,.12,-.22,.32,.04],[.62,.84,-.23,.16]], right:[[.02,.16,.22,.12,.05],[.92,1.12,.21,-.06]] } };
 
 const ready = {}; const build = (id, m) => { const f=flow(m,m.swing); ready[id]={ ...f, chain:m.chain, at:t => ({ ...bossPose({ keys:f.keys },t), roll:f.roll(t) }) }; return f.keys; };
-const order = { chop, chop2, cleave, hook, charge, short, behind, behindL, rush, stomp, whirl, shoulder, halt };
+// Clarence, 30 Dec 2026: "Make his 3rd blow faster". It lands .30 s sooner than it was drawn; the axe stays in the ground as long as before.
+const order = { chop, chop2, cleave:retimed(cleave,[[.98,.68]]), hook, charge, short, behind, behindL, rush, stomp, whirl, shoulder, halt };
 export const BOSS_MOVES = Object.fromEntries(Object.entries(order).map(([k,{ swing,...m }]) => { const was=k==='chop2'?'chop':k==='halt'&&'shoulder'; if (was) { const from=ready[was], p=from.at(from.chain); swing.after={ ...from, pose:{ roll:p.roll, right:p.fr, left:p.fl } }; }
   return [k,{ ...m, id:k, keys:build(k,{ ...m, swing }), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:3.2, ...h })), turns:m.turns||0 }]; }));
 

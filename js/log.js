@@ -38,7 +38,7 @@ export function describe(e, who) {
     case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${half}${e.steady?', but the attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes yellow or red.':''}`;
     case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture${half}.${press}`;
     case 'burn': return `${e.move==='stream'?'The stream of lightning burns':e.move==='zap'?'The lightning still shocks':'The fire still burns'} ${D==='You'?'you':D}: ${e.damage} damage.`;
-    case 'parry': return `${D} ${verb(D,'parry')} ${mv}, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed). ${A} ${verb(A,'take')} ${e.posture} posture.`;
+    case 'parry': return `${D} ${verb(D,'parry')} ${mv}${e.window?`, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed)`:''}. ${A} ${verb(A,'take')} ${e.posture} posture.`;
     case 'break': return `${own(D)} posture breaks.`;
     case 'release': return `${D} ${verb(D,'throw')} ${D==='You'?'your':'their'} weapon.`; case 'pickup': return `${D} ${verb(D,'pick')} up ${D==='You'?'your':'their'} weapon.`;
     case 'miss': return e.move==='throw'&&!e.through?`${D} ${verb(D,'miss')} with the throw.`:e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':e.through==='critical'?'by a critical strike, which nothing can touch':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;

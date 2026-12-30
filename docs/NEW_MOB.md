@@ -26,7 +26,8 @@ Take what he needs: `class SumoSim extends Charges(MobSim) { get kit() { return 
 | --- | --- | --- | --- |
 | `MobSim` | Combos (`strings`), rounds, backstabs, giving way when hit | `strings`, `basic`, `dent`, `flinch`, `bare` | `bullhorn.js` |
 | `Charges` | Runs at somebody and through them, then skids | `kit.charge` | `sumo.js` |
-| `Throws` | A spear, arrow, fire bolt or anything else that flies | `kit.shot`, the flight's numbers | `troll.js`, `archer.js` |
+| `Throws` | A spear, arrow, fire bolt or anything else that flies | `kit.shot`, the flight's numbers | `wizard.js` |
+| `Shots` | The same with an ordinary and a charged one | `kit.shots`, `spBig:0` in `own` | `troll.js`, `archer.js` |
 | `Blinks` | Vanishes and stands somewhere else | `kit.blink`, `spec.blink` | `grandwizard.js` |
 
 Block and parry come with the Scout-like kind. Only something no other enemy does needs rules of its own.

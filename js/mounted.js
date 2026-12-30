@@ -34,7 +34,7 @@ export const reddens=(f, t) => f.state==='attack'&&f.move==='ridedown'&&runs(f)?
 // f.gait: his speed forwards. f.offT: seconds left of riding away, or 0, and offA: which way. f.round: 1 while he turns round for a charge. f.stopAt: when he began to brake after one, or -1. f.past: how far he has gone since he passed the player, or -1.
 export class MountedSim extends MobSim {
   get kit() { return SABRE; }
-  covered(foe) { return rides(foe); } // nobody strikes him from behind at a gallop
+  covered(foe) { return rides(foe)||super.covered(foe); } // nobody strikes him from behind at a gallop
   seize(foe) { super.seize(foe); if (foe.giant) this.calms(foe); }
   calms(f) { f.gait=0; f.offT=0; f.round=0; f.stopAt=-1; f.past=-1; }
   breaks(i) { super.breaks(i); if (i) this.calms(this.s.f[1]); }

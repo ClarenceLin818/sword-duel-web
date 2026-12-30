@@ -26,6 +26,7 @@ export const ATTACK_TYPES={
   skid:     { says:'the end of a charge: he slides to a stop', after:'charge' },
   teleport: { says:'he vanishes and is somewhere else', red:false, hurts:false },
   step:     { says:'he moves and hurts nobody: a leap back or a dash', red:false, hurts:false },
+  ward:     { says:'he holds his weapon in the way of a blow, see wards.js', red:false, hurts:false },
   critical: { says:'the sure strike against somebody on their knees or from behind', red:false, hurts:true } };
 
 // Blows that players and enemies have in common, by the kind of weapon, asked for by Clarence, 30 Dec 2026: a change here changes them for everybody who has them. Everyone draws his own clip, because their bodies differ, and paced brings it to these times.

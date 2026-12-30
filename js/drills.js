@@ -6,7 +6,7 @@ const phase=(all, kit) => !kit.spec.hot?{ hot:false, cold:false }:({ hot:all.len
 
 export function drills(kit) {
   if (kit.drilled) return kit.drilled; const { skip=[], far={}, hot=[], cold=[], names={} }=kit.drills||{}, name=k => names[k]||kit.M[k].name, seen=new Set(), out=[];
-  for (const k in kit.M) { const n=name(k); if (skip.includes(k)||!n||seen.has(n)) continue; seen.add(n); // a move drawn twice, for his left and his right, is one attack
+  for (const k in kit.M) { const n=name(k); if (skip.includes(k)||kit.M[k].wards||kit.M[k].warded||!n||seen.has(n)) continue; seen.add(n); // a move drawn twice, for his left and his right, is one attack
     const all=kit.strings.filter(o => o.moves.includes(k)), first=all.filter(o => o.moves[0]===k), p=phase(all,kit); out.push({ id:k, name:n, moves:[k], far:far[k]??(Math.max(0,...(first.length?first:all).map(o => o.far))||FAR), hot:p.hot||hot.includes(k), cold:p.cold||cold.includes(k), back:k==='behind' }); }
   for (const o of kit.strings) if (o.moves.length>1) out.push({ id:o.moves.join('+'), name:o.moves.map(name).join(', '), moves:o.moves, far:o.far, ...phase([o],kit), back:false });
   return kit.drilled=out; }
