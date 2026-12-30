@@ -193,7 +193,7 @@ export const Tosses=Base => class extends Base {
   resolve(i, move) {
     if (i!==1||move!=='grab'&&move!=='hold') return super.resolve(i,move); const [p,f]=this.s.f; f.landed=true;
     if (move==='grab') { f.way=this.toward(p,f); catches(this,p,f,move); this.start(f,'hold'); f.homing=false; f.grips=true; return 'grab'; }
-    if (p.state!=='held') return ''; this.emit('drop',0,{ move }); squeezes(this,p,move,{ damage:this.blow(f,move).damage, pause:RULES.hitPause }); /* the last event, for God mode (island.js), in which he throws them too, but without any damage */ if (p.health<=0) { f.grips=false; this.set(p,'dead',{ block:false }); p.t=this.spec.grab.down; } return 'hit'; }
+    if (p.state!=='held') return ''; this.emit('drop',0,{ move }); squeezes(this,p,move,{ damage:this.blow(f,move).damage, pause:RULES.hitPause }); /* the last event, for God mode (island.js), in which he throws them too, but without any damage */ if (p.health<=0) { f.grips=false; this.set(p,'dead',{ block:false }); p.t=this.spec.grab.down; } return this.infects(1,move,'hit'); }
   advance(f, foe, i, idle) { super.advance(f,foe,i,idle); if (f.mob&&f.grips) this.carries(f,foe); }
   // Whoever he throws goes where his clip says, and is on their feet again before he can strike.
   carries(f, p) {

@@ -3,7 +3,7 @@ import { loadWeapons, copyState, pack, NEUTRAL, RULES, STEP, UNPARRYABLE, FLOORS
 import { MOBS } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
 import { WITCH, NAILS, VENOM, FLASK, KNIFE, HOW, flaskAt } from '../js/witch.js';
-import { POISON, healthy, dose, wears, gauge } from '../js/poison.js';
+import { POISON, healthy, dose, wears, gauge } from '../js/effects.js';
 import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, FEED, MAUL, SCALE, bossPose, bossBones, bossStretch, bossSticks, bossWalk, robe } from '../js/witch-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, replay, write, read, describe } from '../js/log.js';
@@ -40,9 +40,9 @@ test('poison: the bar empties two seconds after the last dose, a full one poison
   const p=healthy(); let lost=0; assert.equal(dose(p,50),false); for (let t=0;t<POISON.wait-.05;t+=STEP) wears(p,STEP,100); assert.equal(p.venom,50); for (let t=0;t<1.05;t+=STEP) wears(p,STEP,100); assert.ok(p.venom<32&&p.venom>28); assert.equal(dose(p,80),true); assert.equal(gauge(p),1);
   for (let t=0;t<POISON.lasts+.1;t+=STEP) { dose(p,50); lost+=wears(p,STEP,100); if (t>POISON.lasts-.1) break; } assert.ok(Math.abs(lost-POISON.share*100*(POISON.lasts))<=2.01,String(lost)); assert.equal(p.sick,1); while (p.ill>0) wears(p,STEP,100); assert.equal(p.venom,0); });
 test('poison: it hurts without stopping anybody or costing posture, can kill, and ends with the witch', () => {
-  const g=face(9), [a,b]=g.s.f; g.doses(a,100); assert.equal(of(g,'poisoned').length,1); let i=0; while (a.ill>0&&i++<900) { b.wait=1e9; b.x=b.z=0; a.x=0; a.z=9; g.tick(pack({ forward:.2 }),NEUTRAL); assert.equal(a.state,'free'); assert.equal(a.posture,0); assert.ok(a.flash>1); assert.equal(g.s.freeze,0); } assert.ok(Math.abs(a.health-(RULES.health-POISON.lasts*POISON.share*100))<1e-6,String(a.health));
-  const h=face(9), c=h.s.f[0]; c.health=3; h.doses(c,100); for (let j=0;j<200&&h.s.phase==='fight';j++) { h.s.f[1].wait=1e9; h.tick(NEUTRAL,NEUTRAL); } assert.equal(c.state,'dead'); assert.equal(h.s.winner,1);
-  const k=face(2,{ old:true }), d=k.s.f[0]; k.doses(d,100); k.s.f[1].health=1; k.resolve(0,'slash1'); for (let j=0;j<20;j++) k.tick(NEUTRAL,NEUTRAL); assert.equal(d.ill,0); assert.equal(k.s.f[1].clouds.length,0); });
+  const g=face(9), [a,b]=g.s.f; g.affects(0,'poison',100); assert.equal(of(g,'poisoned').length,1); let i=0; while (a.ill>0&&i++<900) { b.wait=1e9; b.x=b.z=0; a.x=0; a.z=9; g.tick(pack({ forward:.2 }),NEUTRAL); assert.equal(a.state,'free'); assert.equal(a.posture,0); assert.ok(a.flash>1); assert.equal(g.s.freeze,0); } assert.ok(Math.abs(a.health-(RULES.health-POISON.lasts*POISON.share*100))<1e-6,String(a.health));
+  const h=face(9), c=h.s.f[0]; c.health=3; h.affects(0,'poison',100); for (let j=0;j<200&&h.s.phase==='fight';j++) { h.s.f[1].wait=1e9; h.tick(NEUTRAL,NEUTRAL); } assert.equal(c.state,'dead'); assert.equal(h.s.winner,1);
+  const k=face(2,{ old:true }), d=k.s.f[0]; k.affects(0,'poison',100); k.s.f[1].health=1; k.resolve(0,'slash1'); for (let j=0;j<20;j++) k.tick(NEUTRAL,NEUTRAL); assert.equal(d.ill,0); assert.equal(k.s.f[1].clouds.length,0); });
 
 test('bite: neither a block nor a parry helps, she draws them in, bites three times and lets go; whoever rolls or steps aside is not caught', () => {
   assert.ok(UNPARRYABLE.includes('bite')); for (const press of [() => ({}),() => ({ block:true })]) { const g=run(face(4),'bite',press), a=g.s.f[0]; assert.equal(of(g,'grab').length,1); assert.equal(of(g,'hit').length,FEED.at.length); assert.equal(of(g,'drop').length,1); assert.equal(a.health,RULES.health-M.feed.damage*FEED.at.length); assert.notEqual(a.state,'held'); assert.equal(a.venom,0); }

@@ -1,5 +1,6 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
+import { heard } from './effects.js';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
@@ -367,7 +368,7 @@ async function start() {
     // The Troll's spear: when it leaves his hand, and when it strikes the ground or the edge of the floor.
     // The Archer's bow has sounds of its own. The Wizard's bolt of fire instead roars when it leaves the staff, and bursts wherever it ends.
     // A kit can say itself how something of his sounds: a list of [name, how].
-    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
+    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine)||heard(e,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
     const fire=!!kit?.fire, cries={ out:'firebolt', ends:'fireburst', ...kit?.cries }, shoots=kit?.shoots, burns=fire&&e.move===kit.fire&&['hit','block','parry'].includes(e.kind);
     if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',{ pitch:.85, loud:1.2 });
     if (e.kind==='stuck'&&!tells) {

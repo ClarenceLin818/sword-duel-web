@@ -162,7 +162,9 @@ class Boss extends Sim {
     else if (sure) { if (!foe.backed) foe.posture=0; this.set(foe,'hit',{ hitFor:this.spec.struck, from:'struck' }); }
     else if (spoilt) { this.emit('spoilt',1,{ move:foe.move }); this.breaks(1); }
     else if (broke) this.breaks(1);
-    return 'hit'; }
+    return this.infects(0,move,'hit'); }
+  unharmed(i) { return i===0&&this.god; }
+  gives(f, move) { return super.gives(f,move)||f.giant&&this.kit.M[move]?.gives; } // for one blow of a string, or for all of it
   // The shockwave throws a player back, away from him. Their speed does the rest, so walls and ledges stop them as always.
   repels(p) { const S=this.spec.shock, a=this.toward(this.s.f[1],p); p.slide=0; p.vx=Math.sin(a)*S.push; p.vz=Math.cos(a)*S.push; if (p.state==='hit') [p.hitFor,p.hitGuard]=S.stun; }
   spoilt() { return false; } // whether this hit breaks what he is doing
@@ -180,6 +182,7 @@ class Boss extends Sim {
   as(i, fn) { const s=this.s, F=s.f, p=F[i]; if (!this.opts.pair||i===1||this.all) return fn(); const f=F[1], was=f.hitN; this.all=F; this.who=i; s.f=[p,f]; s.freeze=p.pause; f.hitN=p.took;
     try { return fn(); } finally { p.pause=s.freeze; p.took=f.hitN; f.hitN=was; s.freeze=0; s.f=F; this.all=null; } }
   // by 0 means the player in question. who: the player on the other side of a hit on him, so that two at once count as two.
+  ails() { if (this.s.phase!=='fight') return; for (const i of this.seats) if (!this.s.f[i].gone) this.as(i,() => this.sickens(0)); this.sickens(1); }
   emit(kind, by, data) { if (this.all) { if (by===0) by=this.who; if (by!==1||kind==='hit'||kind==='break') data={ ...data, who:this.who }; } super.emit(kind,by,data); }
   owner(i) { return i===1?-1:i&&i-1; }
   look(i) { return i===1?7:i&&i-1; } // his own place needs a figure too, which is never seen

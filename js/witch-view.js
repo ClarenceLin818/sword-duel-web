@@ -1,4 +1,4 @@
-// What bends, flies and smokes about the Mountain Witch: her kimono and long hair, the smoke she changes in, her knives, the flask and its clouds, and the bubbles over whoever is poisoned.
+// What bends, flies and smokes about the Mountain Witch: her kimono and long hair, the smoke she changes in, her knives, the flask and its clouds.
 // Only for show: where everything is comes from the rules (witch.js), the shape of the kimono from witch-moves.js.
 import * as T from 'three';
 import { BODY, ROBE, MAUL, SCALE, THROWS, WITCH_CLIPS, robe, bossBones } from './witch-moves.js';
@@ -59,8 +59,8 @@ export class WitchThings {
     const puff=new T.SphereGeometry(1,9,6), PUFFS=[plain('#8fd65a',.34),plain('#5fae38',.34),plain('#c4ee8a',.30)], flat=turned([[0,0],[1,0]],40), rim=turned([[.955,0],[1,0]],56);
     this.clouds=Array.from({ length:FLASK.cloud.most },() => { const g=new T.Group(); g.fill=new T.Mesh(flat,plain('#6cc23a',.30,{ side:T.DoubleSide })); g.rim=new T.Mesh(rim,plain('#e9ffc0',.95,{ side:T.DoubleSide })); g.ink=new T.Mesh(rim,plain('#21401a',.9,{ side:T.DoubleSide })); g.ink.scale.setScalar(1.035); g.fill.position.y=.030; g.ink.position.y=.034; g.rim.position.y=.040; g.add(g.fill,g.ink,g.rim); g.puffs=Array.from({ length:18 },(_,i) => { const m=new T.Mesh(puff,PUFFS[i%3]); m.renderOrder=3; g.add(m); return m; }); g.bubbles=Array.from({ length:8 },() => { const m=new T.Mesh(new T.SphereGeometry(.05,7,5),plain('#d8ff9a',.85)); g.add(m); return m; }); return add(g); });
     this.smoke=Array.from({ length:36 },(_,i) => ({ m:add(new T.Mesh(puff,plain(['#2a2233','#43305f','#5b4a72','#1d1826'][i%4],.92))), i }));
-    this.drips=Array.from({ length:8 },(_,i) => ({ m:add(new T.Mesh(new T.SphereGeometry(.022,6,4),poisoned)), i })); this.sick=Array.from({ length:4 },() => Array.from({ length:7 },(_,i) => ({ m:add(new T.Mesh(new T.SphereGeometry(.055,7,5),plain(i%2?GREEN:'#b7ee7a',.9))), i })));
-    this.all=[...this.knives,this.flask,...this.clouds,...[...this.drops,...this.smoke,...this.drips,...this.sick.flat()].map(o => o.m)]; }
+    this.drips=Array.from({ length:8 },(_,i) => ({ m:add(new T.Mesh(new T.SphereGeometry(.022,6,4),poisoned)), i }));
+    this.all=[...this.knives,this.flask,...this.clouds,...[...this.drops,...this.smoke,...this.drips].map(o => o.m)]; }
   hide() { for (const m of this.all) m.visible=false; }
   draw(f, at, t, dt) {
     this.hide(); const now=this.view.time, old=aged(f,t), G=this.giant.groups, floor=(x,z) => this.view.floor(x,z), cast=f.state==='attack'?f.move:'';
@@ -68,7 +68,7 @@ export class WitchThings {
     this.young.draw(f,dt,!old); this.old.draw(f,dt,old); this.hair.draw(f,dt,!old);
     // her white hair shakes after every move of her head
     if (old) { const q=this.giant.shown, k=1-Math.exp(-dt/.10); this.sway=[q.c[0]+q.look,q.c[1],q.tilt].map((v,i) => this.sway[i]+(v-this.sway[i])*k); const d=[q.c[0]+q.look-this.sway[0],q.c[1]-this.sway[1],q.tilt-this.sway[2]].map(v => Math.max(-22,Math.min(22,v))*Math.PI/180), grow=f.state==='ignite'?ease((t-BURST)/.22)*(1+.22*Math.exp(-(t-BURST)*5)*Math.sin((t-BURST)*26)):1; const bite=MAUL.at.at(-1), bare=f.state==='attack'&&f.move==='maul'?ease((t-bite+.24)/.18)*(1-ease((t-MAUL.until)/.25)):0; /* her hair falls back while she bites, so that both faces are seen */ for (const m of G.old) if (m.parent===this.giant.bones.mane) { m.position.set(0,0,-.02*bare); m.rotation.set(-d[0]*.55*(1-bare)-.42*bare+.02*Math.sin(now*7),d[1]*.55,d[2]*.55+.02*Math.sin(now*5.3)); m.scale.set(Math.max(.05,grow)*(1+.012*Math.sin(now*9)),Math.max(.05,grow),Math.max(.05,grow)*(1+.012*Math.cos(now*8))); } }
-    this.changes(f,at,t); this.flies(f,t,floor,cast); this.fumes(f,now); this.oozes(f,t,old,now); this.ill(now); }
+    this.changes(f,at,t); this.flies(f,t,floor,cast); this.fumes(f,now); this.oozes(f,t,old,now); }
   // Smoke wells up from the hem, closes over her, and is blown apart when she shrieks.
   changes(f, at, t) {
     if (f.state!=='ignite'||t<.35) return; const gather=ease((t-.40)/.75), gone=clamp((t-BURST-.04)/.85); if (gone>=1) return; const y=at.y||0, lean=.55*gather*(1-gone); // she bends forward in it
@@ -89,6 +89,4 @@ export class WitchThings {
       g.bubbles.forEach((m,j) => { const u=((now*.7+j*.137)%1), a=j*2.1+Math.floor(now*.7+j*.137)*1.7, d=r*(.2+.65*((j*.37)%1)); m.position.set(Math.sin(a)*d,.15+1.15*u,Math.cos(a)*d); m.scale.setScalar(k*(1-u*u)*(.7+.6*((j*.61)%1))+.001); }); }); }
   // Poison drips from the old one's nails.
   oozes(f, t, old, now) { if (!old||f.state==='dead') return; for (const { m, i } of this.drips) { const s=i%2?'l':'r', u=((now*(.8+.07*i)+i*.31)%1); this.look.set((i%2?1:-1)*.02,BODY.hand+.16,(((i>>1)%4)-1.5)*.035).applyMatrix4(this.giant.bones['hand_'+s].matrixWorld); m.visible=true; m.position.copy(this.look); m.position.y-=.9*u*u; m.scale.setScalar(1.5*(1-u*.7)); if (m.position.y<this.view.floor(m.position.x,m.position.z)+.02) m.visible=false; } }
-  // Bubbles rise from everybody who is poisoned, so that friends see it too.
-  ill(now) { const sim=this.giant.sim; if (!sim) return; const F=sim.s.f; let n=0; F.forEach((p,i) => { if (p.giant||p.gone||!(p.ill>0)||p.state==='dead'||n>=4) return; const v=this.view.F[i], at=v?.root.position; if (!at) return; for (const { m, i:j } of this.sick[n]) { const u=((now*.62+j/7)%1), a=j*2.39996+now*.8; m.visible=v.root.visible; m.position.set(at.x+Math.sin(a)*(.30+.12*u),at.y+.85+1.05*u,at.z+Math.cos(a)*(.30+.12*u)); m.scale.setScalar(ease(u/.15)*(1-ease((u-.75)/.25))*(.8+.5*((j*.61)%1))); } n++; }); }
 }

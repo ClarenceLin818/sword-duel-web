@@ -1,4 +1,5 @@
 // Draws a boss: his body, his face, the trails of his weapon and what burns or shines on him. It only reads the state.
+import { tinted, tints } from './effects-view.js';
 import * as T from 'three';
 import { Shock } from './shock.js';
 import { KITS, kitOf, pace, flares } from './boss.js';
@@ -31,7 +32,7 @@ const swing=t => t<=0||t>.6?0:t<.04?Math.sin(t/.04*Math.PI/2):Math.exp(-(t-.04)/
 export class Giant {
   // view lends its toon paint, outline and scene
   constructor(view, arms) {
-    this.view=view; this.arms=arms; const L=this.is=GIANTS[arms]; const skin=view.toon({ vertexColors:true },this.hit={ value:0 },L.glow&&(this.shine={ value:0 })), weapon=view.toon({ vertexColors:true },this.warn={ value:0 },L.blaze&&(this.blaze={ value:0 })), glove=view.toon({ vertexColors:true },this.glove={ value:0 }), glow=new T.MeshBasicMaterial({ vertexColors:true });
+    this.view=view; this.arms=arms; const L=this.is=GIANTS[arms]; const skin=view.toon({ vertexColors:true },this.hit={ value:0, ill:tinted() },L.glow&&(this.shine={ value:0 })), weapon=view.toon({ vertexColors:true },this.warn={ value:0 },L.blaze&&(this.blaze={ value:0 })), glove=view.toon({ vertexColors:true },this.glove={ value:0 }), glow=new T.MeshBasicMaterial({ vertexColors:true });
     this.root=new T.Group(); this.bones={}; this.groups={}; this.phase=0; this.now=null; this.from=null; this.blend=1; this.id=''; this.head=new T.Vector3(); this.pull=0; this.paints=[]; this.fury=0;
     this.halo=L.glow?[[.045,.50],[.10,.28]].map(([fat,a]) => ({ fat, a, m:new T.MeshBasicMaterial({ color:L.glow.color, side:T.BackSide, transparent:true, opacity:0, depthWrite:false }), all:[] })):[];
     this.flare=L.blaze?[[.05,.75],[.12,.42],[.21,.22]].map(([fat,a]) => ({ fat, a, m:new T.MeshBasicMaterial({ color:L.blaze.color, side:T.BackSide, transparent:true, opacity:0, depthWrite:false }), all:[] })):[];
@@ -84,7 +85,7 @@ export class Giant {
     if (q.hips) o.hips=[q.hips[0],q.hips[1]+turn]; else o.turn=q.turn+turn;
     return o; }
   draw(sim, f, at, dt, extra, flashSize) {
-    const quick=pace(f), { bossBones, SCALE, BODY }=this.is.moves, L=this.is, clips=kitOf(f).clips; extra*=quick; this.sim=sim;
+    const quick=pace(f), { bossBones, SCALE, BODY }=this.is.moves, L=this.is, clips=kitOf(f).clips; extra*=quick; this.sim=sim; tints(this.hit.ill,f,this.view.time,dt);
     this.gait?.start(f,at,dt); const stance=this.shown=this.pose(sim,f,dt,extra), q=this.gait?this.gait.treads(stance,dt):stance, B=bossBones(q), R=this.root, s=sim.s; R.visible=true;
     const shake=(sim.opts.pair||s.freeze>0)&&f.flash<.14?Math.sin(this.view.time*190)*.03:0; R.position.set(at.x+shake,at.y||0,at.z); this.yaw=f.face; R.rotation.y=f.face; const set=(g,b) => { const k=SCALE; g.matrix.fromArray([b.x[0]*k,-b.x[1]*k,-b.x[2]*k,0,-b.y[0]*k,b.y[1]*k,b.y[2]*k,0,-b.z[0]*k,b.z[1]*k,b.z[2]*k,0,-b.at[0]*k,b.at[1]*k,b.at[2]*k,1]); g.matrixWorldNeedsUpdate=true; };
     for (const k in this.bones) { let b=B[k]; if (!b&&k.startsWith('flame')) { const a=B['stick_'+k.slice(-1)]; b={ at:a.at.map((v,i) => v+a.y[i]*BODY.mallow), x:[1,0,0], y:[0,1,0], z:[0,0,1] }; } set(this.bones[k],b); }

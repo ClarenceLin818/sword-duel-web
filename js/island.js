@@ -5,6 +5,7 @@
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
 import { mark } from './attack-types.js';
+import { cure, touched } from './effects.js';
 import { Sim, typeOf, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BOSS, wakes } from './boss.js';
@@ -614,8 +615,13 @@ class Trail extends Sim {
   carried() { this.shoot(); } // one step of whoever is carried, see rides
   // Whatever flies that isn't a player's weapon. Each spear, arrow or bolt strikes the first player in its way, whomever it was meant for.
   missiles() {
-    this.clocks(); const F=this.s.f; this.J.forEach((J,k) => { const f=F[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (F[i].x-f.spX)*Math.sin(f.spA)+(F[i].z-f.spZ)*Math.cos(f.spA);
+    this.clocks(); this.sickness(); const F=this.s.f; this.J.forEach((J,k) => { const f=F[k+1]; if (!(f.spT>=0)) return; const q=J.glide(); if (!q) return; const at=i => (F[i].x-f.spX)*Math.sin(f.spA)+(F[i].z-f.spZ)*Math.cos(f.spA);
       if (!this.crew.filter(i => this.fair(i)&&this.shares(F[i],f)).sort((a,b) => at(a)-at(b)).some(i => this.as(i,() => J.pierces(q)))) J.comes(q); }); }
+  // Status effects, see effects.js: of the players, and of every mob. Here they come with everything else that goes on by itself, so ails has nothing to do.
+  ails() {}
+  sickness() {
+    for (const i of this.crew) if (touched(this.s.f[i])) this.as(i,() => { if (this.god) return cure(this.p); this.J[Math.max(0,this.p.hitBy-1)].sickens(0); });
+    this.J.forEach((J,k) => { const m=this.s.f[k+1]; if (m.state!=='dead'&&touched(m)) { J.sickens(1); if (m.state==='dead') this.beaten(k); } }); }
   clocks() { const s=this.s; for (const k of ['lever','small']) if (s[k]>=0&&s[k]<9) s[k]+=STEP; } // what else goes on by itself in the level
   sound(s, us) {
     return Number.isFinite(s.portal)&&Number.isInteger(s.through)&&s.through>=0&&s.through<=s.f.length&&us.every(p => Number.isInteger(p.had)&&Number.isInteger(p.paid))&&(!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])&&typeof p[b.has]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js

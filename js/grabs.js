@@ -40,7 +40,7 @@ export const Grabs=Base => class extends Base {
   resolve(i, move) {
     const G=i===1&&this.grabs(move), H=i===1&&this.kit.holds?.[move]; if (!G&&!H) return super.resolve(i,move); const [p,f]=this.s.f;
     if (f.move!==move) return ''; // he has just caught somebody else: he has only two hands
-    if (H) return squeezes(this,p,move,{ damage:this.blow(f,move).damage, calm:H.calm, pause:H.pause?.(f.t) });
+    if (H) return this.infects(1,move,squeezes(this,p,move,{ damage:this.blow(f,move).damage, calm:H.calm, pause:H.pause?.(f.t) }));
     if (this.all) f.target=this.who; f.moves=''; catches(this,p,f,move); this.begins(f,p,G.hold); f.moves=this.kit.holds[G.hold].then||''; return 'grab'; }
   // Whoever he holds goes where his hands go.
   during(f, m, quick) {

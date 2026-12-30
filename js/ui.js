@@ -3,7 +3,7 @@ import { ARMS, WEAPON_IDS, RULES, THROW, roundNumber } from './sim.js';
 import { ARENAS, WEAPONS } from './catalog.js';
 import { GIFT, nearGift } from './gift.js';
 import { BOSSES } from './bosses.js';
-import { gauge } from './poison.js';
+import { gauge } from './effects.js';
 import { MOBS, mobCalled } from './mobs.js';
 import { LESSONS } from './tutorial.js';
 import { PRESETS } from './bot.js';
@@ -486,7 +486,7 @@ export class UI {
     if (!q('.face')) return; this.put('face',FACE[face],n => { q('.face').style.backgroundPosition=`${n%4*100/3}% ${(n>>2)*100/3}%`; });
     this.put('name',name,n => { q('b').textContent=n; }); this.put('wins',wins,w => [...e.querySelectorAll('.pips i')].forEach((p,i) => { p.className=i<w?'on':''; }));
   }
-  // Poison (poison.js): the bar beside your name fills with every dose. Once you are poisoned it shows how much longer that lasts.
+  // Poison (effects.js): the bar beside your name fills with every dose. Once you are poisoned it shows how much longer that lasts.
   poison(you) {
     const ill=you.ill>0, k=Math.round(gauge(you)*200)/2;
     this.put('ven',ill?2:k>0?k>=70?1:0:-1,v => { const e=$('#you .ven'); e.hidden=v<0; e.classList.toggle('hot',v===1); e.classList.toggle('ill',v===2); $('#ui').classList.toggle('ill',v===2); });

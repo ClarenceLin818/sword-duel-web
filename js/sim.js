@@ -6,6 +6,7 @@ import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, SPECIAL, THRO
 import { BLADES } from './blades.js';
 import { BACKSTAB } from './backstab.js';
 import { mark, sorted, UNPARRYABLE } from './attack-types.js';
+import { EFFECTS, dose, wears, cure, touched } from './effects.js';
 import { ARENAS, WEAPONS } from './catalog.js';
 export { UNPARRYABLE };
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
@@ -231,7 +232,7 @@ export class Sim {
     const map=Math.min(MAP_IDS.length-1,input[0].map); if (!this.fixed && map!==s.map) { s.map=map; this.match(input); this.emit('map',0); return; }
     if (s.phase==='over') { s.again=s.again.map((x,i) => x||input[i].rematch); if (this.agreed(s.again)) { this.match(input); return; } }
     if (this.opts.practice) s.f.forEach((f,i) => { const n=this.owner(i); if (n<0) return; const w=WEAPON_IDS[input[n].weapon]; if (f.w!==w && f.state==='free') { f.w=w; f.queued=-9; this.rearm(f); } });
-    for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } this.step(input); }
+    for (let k=0;k<SUB;k++) { if (think) { Object.assign(input[1],think()); s.f[1].asked=false; } const still=!this.opts.pair&&s.freeze>0; this.step(input); if (!still) this.ails(); }
     s.t+=TICK;
     if (s.phase==='count' && s.t>=RULES.count) { s.phase='fight'; s.t=0; this.emit('go',0); }
     else if (s.phase==='end' && s.t>=this.pausing) { if (s.wins.some(w => w>=this.goal)) { s.phase='over'; s.t=0; s.again=this.none(); this.emit('over',s.last); } else this.round(input); }
@@ -519,7 +520,8 @@ export class Sim {
   dodged(f, m) { const foe=this.s.f[1-this.s.f.indexOf(f)], safe=MOBILE[foe.state]?.safe; if (this.immune(foe)) return true; if (safe) return foe.t>=safe[0]-1e-6 && foe.t<=safe[1]+1e-6;
     if (foe.move==='jumpAttack') return foe.air>=0 && !!m.clears && height(foe)>=jumpArc(m.clears[1]-JUMP.leave+m.end-m.hit).h; // in a dive only while the feet are as high as the latest jump that clears it
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit))/tempo(f); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
-  resolve(i, move) {
+  resolve(i, move) { return this.infects(i,move,this.outcome(i,move)); }
+  outcome(i, move) {
     const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near,
       pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window,
       guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=!!m.red, apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
@@ -557,6 +559,20 @@ export class Sim {
     foe.slide=m.turns&&!m.heavy?SPIN.push:(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy];
     this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
+  // ---------- status effects, see effects.js ----------
+  most(f) { return f.most||RULES.health; } // full health
+  unharmed(i) { return false; } // whether nothing can harm this fighter, as in God mode
+  // What this attack leaves behind besides its damage, such as { poison:35 }. A block lets a part of it through, a parry nothing.
+  gives(f, move) { return this.blow(f,move).gives; }
+  infects(i, move, how) { const G=(how==='hit'||how==='block')&&this.gives(this.s.f[i],move); for (const id in G||{}) this.affects(1-i,id,G[id]*(how==='block'?EFFECTS[id].blocked:1)); return how; }
+  affects(i, id, much) { const f=this.s.f[i]; if (!much||this.unharmed(i)||f.state==='dead'||f.health<=0||!dose(f,much,id)) return false; this.emit(EFFECTS[id].tells.on,i); return true; }
+  // What it does to fighter i in one step.
+  sickens(i) {
+    const f=this.s.f[i]; if (!touched(f)) return; if (f.state==='dead') return cure(f);
+    for (const id in EFFECTS) {
+      const damage=wears(f,STEP,this.most(f),id); if (!damage||f.health<=0||this.unharmed(i)||this.opts.endless) continue;
+      f.health=Math.max(0,f.health-damage); this.emit(EFFECTS[id].tells.tick,i,{ damage }); if (f.health<=0&&f.state!=='held') { f.slide=0; f.vx=f.vz=0; this.set(f,'dead',{ block:false }); return cure(f); } } }
+  ails() { if (this.s.phase==='fight') this.s.f.forEach((f,i) => { if (!f.gone) this.sickens(i); }); }
   breaks(i) { const f=this.s.f[i]; f.posture=this.full(f); f.slide=.2; this.set(f,'stagger'); f.block=f.backed=false; this.emit('break',i); }
   get pausing() { return RULES.roundEnd; } // seconds between the end of a round and what follows
   finish() {
