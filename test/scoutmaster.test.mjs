@@ -15,9 +15,9 @@ test('scoutmaster: he can be chosen in practice, is half as tall again as a play
   const m=mobOf('scoutmaster'); assert.equal(m.Sim,ScoutmasterSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='scoutmaster').length,1); assert.equal(SCALE,1.5);
   const f=face(3).s.f[1]; assert.equal(f.most,143); assert.equal(f.brim,3*SCOUT.posture); assert.equal(f.health,f.most); });
 test('scoutmaster: his arms never come apart or go through the floor in an attack', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(SCOUTMASTER_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.02,`${k} ${t}`); if (M[k]) for (const h of ['r','l']) assert.ok(bossSticks(q)[h][1][1]>-.06,`${k} ${t}`); } });
-test('scoutmaster: every blow of the combo hits near and far, can be blocked and parried, and follows the one before', () => {
+test('scoutmaster: every blow of the combo hits near and far, can be parried, the first two also blocked, and follows the one before', () => {
   for (const k of ['swipe','swipe2','slam']) { for (const d of [1,1.8,2.8]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at;
-    assert.equal(of(run(face(1.8),k,() => ({ block:true })),'block').length,1); const g=run(face(1.8),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'recoil'); assert.equal(g.s.f[1].posture,SCOUT.parried); }
+    assert.equal(of(run(face(1.8),k,() => ({ block:true })),'block').length,+(k!=='slam'),k); const g=run(face(1.8),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'recoil'); assert.equal(g.s.f[1].posture,SCOUT.parried); }
   assert.ok(LONGARMS.strings.some(o => o.moves.join()==='swipe,swipe2,slam')); });
 test('scoutmaster: the hug can’t be blocked, parried or jumped, takes half of full health, and is escaped by a roll, a dash or a few steps back or aside', () => {
   assert.ok(UNPARRYABLE.includes('grab')); const at=M.grab.hits[0].at, caught=g => kinds(g).includes('grab');

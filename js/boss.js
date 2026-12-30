@@ -62,7 +62,7 @@ export const STRINGS=[
 // own: what else his state holds and what it is at first: numbers, or lists of numbers, which are never changed but replaced, because copies of the state share them. The numbers are checked online by themselves, a list needs a check.
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
 // attacks: of which type each of his moves is, see attack-types.js. red: which of them flash red, where the type doesn't say. body: in which of them he hits with his whole body: those always flash red. enlist makes the list unparryable of all that do.
-// variants: moves that come in several kinds, one of which is drawn by lot. grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see wards.js. music: his piece in music.js.
+// grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see wards.js. music: his piece in music.js.
 // Optional. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player. patient: a hit's near and front only count at its end.
 // steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
@@ -70,7 +70,7 @@ export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caug
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', attacks:{ combo:'swat swat2 drum poke behind behindL', heavy:'smash clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
+export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
@@ -240,7 +240,7 @@ class Boss extends Sim {
     if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||now&&h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
     const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall),this.kit.thick)[0]<=this.spec.body[2]); }
-  begins(f, foe, k) { const v=this.kit.variants?.[k]; if (v) k=v[Math.min(v.length-1,this.random(f)*v.length|0)]; const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
+  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;

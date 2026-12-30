@@ -53,6 +53,12 @@ export function smooth(t, a, b, c, d, get) {
 // The same for a track, a list of [time, values...].
 export const track=(K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const key=k => k&&{ t:k[0], k }, [a,b,c,d]=[K[i-2],K[i-1],K[i],K[i+1]].map(key); return K[0].slice(1).map((_,j) => smooth(t,a,b,c,d,q => q.k[j+1])); };
 // Along a list of [time, value], every stretch gently: for how far somebody has gone.
+// The same attack with another rhythm: a wind-up that is held for longer, or a blow that comes sooner, without drawing it again.
+// moments: [[when something happens in the move as it is drawn, when it shall happen], ...]; after the last one everything keeps its pace. Knows how all the big enemies are drawn: keys, or rows of numbers in swing or tracks.
+export function retimed(m, moments) {
+  const M=[[0,0],...moments], at=t => { for (let i=1;i<M.length;i++) if (t<=M[i][0]) { const [a,x]=M[i-1], [b,y]=M[i]; return +(x+(y-x)*(t-a)/(b-a)).toFixed(4); } return +(M.at(-1)[1]+t-M.at(-1)[0]).toFixed(4); };
+  const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
+  for (const k of ['total','aim','chain']) if (m[k]) o[k]=at(m[k]); for (const k of ['swing','tracks']) if (m[k]) o[k]=rows(m[k]); if (m.keys) o.keys=m.keys.map(k => ({ ...k, t:at(k.t) })); if (m.steps) o.steps=m.steps.map(([f,a,b,...z]) => [f,at(a),at(b),...z]); if (m.stops) o.stops=m.stops.map(at); return o; }
 export const along=(go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
 // Between two poses, k from 0 to 1. of: a pose with the parts that count.
 export const mixed=(a, b, k, of=b) => { const o={}; for (const c in of) o[c]=Array.isArray(b[c])?b[c].map((v,j) => a[c][j]+(v-a[c][j])*k):a[c]+(b[c]-a[c])*k; return o; };

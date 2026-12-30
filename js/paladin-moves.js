@@ -1,7 +1,7 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, retimed, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('bright'); // damage and posture of every attack
@@ -87,7 +87,8 @@ const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in
 const ACROSS={ c:[7,6,0], h:[24,-6,.46], w:[72,16], s:.16, p:[0,-.09,-.03], look:0 };
 const shaftup = { name:'Raised shaft', side:'parryL', calls:true, total:1.10, aim:.74, wards:[.10,.76], ...HURT.shaftup, hits:[{ at:.76, end:.77, by:'none' }], go:[[0,0],[1,0]], steps:[], keys:[{ t:0, ...G }, { t:.12, ...ACROSS }, { t:.76, ...ACROSS, c:[7,8,0] }, { t:1.10, ...G }] };
 const shaftheld = { name:'Blocked', side:'parryL', calls:true, warded:true, total:.95, aim:.50, chain:.62, ...HURT.shaftheld, hits:[{ at:.46, end:.47, by:'none' }], go:[[0,0],[1,0]], steps:[], keys:[{ t:0, ...G, ...ACROSS }, { t:.09, ...ACROSS, c:[-3,8,0], h:[24,-2,.38], p:[0,-.13,-.08], look:-4 }, { t:.26, ...ACROSS, c:[15,2,0], h:[24,-5,.54], p:[0,-.12,.05], look:2 }, { t:.50, ...G }, { t:.95, ...G }] };
-export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead, uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light, spears, shaftup, shaftheld }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
+// Clarence, 30 Dec 2026: "Make his 3rd blow faster". It lands .30 s sooner than it was drawn.
+export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead:retimed(overhead,[[.98,.68]]), uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light, spears, shaftup, shaftheld }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
 
 // Kneeling, leaning on the hammer with its head on the floor.
 const KNEEL = [['l',.05,.33,-.17,-.30,.03],['r',.24,.42,.18,.22]], K1 = { p:[0,-.30,.02], h:[20,-4,.52], w:[4,-23], s:0, g:0, l:[-.24,.50,.34], ld:[0,-.5,.86] };

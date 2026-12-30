@@ -20,7 +20,7 @@ export const SCOUTMASTER={ ...built('scoutmaster'), name:'Scoutmaster', map:aren
 const STRINGS=[ { id:'swipe', moves:['swipe'], near:0, far:3.0, w:1.5 }, { id:'swipes', moves:['swipe','swipe2'], near:0, far:3.0, w:2 }, { id:'combo', moves:['swipe','swipe2','slam'], near:0, far:3.0, w:4 }, { id:'hug', moves:['grab'], near:0, far:3.3, w:6, wait:'leapAt', guarded:2.5 } ];
 const DROPPED=[RULES.heavy[0]+.25,RULES.heavy[1]+.2,'hitH'];
 export const LONGARMS=enlist({ id:'scoutmaster', spec:SCOUTMASTER, M, clips:SCOUTMASTER_CLIPS, drills:{ skip:['hold'] }, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'longarms', strings:STRINGS, spin:'', wakes:{ leapAt:SCOUTMASTER.firsts.leapAt },
-  grabs:{ grab:{ hold:'hold', reach:SCOUTMASTER.hug } }, holds:{ hold:{ release:HOLD.release, ahead:(t,from) => carried(t,from)[0], lies:DROPPED, slides:.9, lost:{ lies:DROPPED, slides:.2 } } }, attacks:{ combo:'swipe swipe2', heavy:'slam', grab:'grab', hold:'hold' }, steady:['hold'],
+  grabs:{ grab:{ hold:'hold', reach:SCOUTMASTER.hug } }, holds:{ hold:{ release:HOLD.release, ahead:(t,from) => carried(t,from)[0], lies:DROPPED, slides:.9, lost:{ lies:DROPPED, slides:.2 } } }, attacks:{ combo:'swipe swipe2', charged:'slam', grab:'grab', hold:'hold' }, steady:['hold'],
   sounds:{ hold:[['scream',HOLD.scream[0]-.04]] } });
 
 export class ScoutmasterSim extends MobSim { get kit() { return LONGARMS; } }

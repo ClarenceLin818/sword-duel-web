@@ -1,7 +1,7 @@
 // The Scoutmaster: a tall, thin opponent who fights with nothing but his very long arms. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, aimed, frame, put, pointing, bend, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
+import { R, add, aimed, frame, put, pointing, bend, trunkOf, shoulderOf, legs, ease, track, along, retimed, mixed, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('scoutmaster'); // damage and posture of every attack
@@ -69,9 +69,9 @@ const swipe2 = { name:'Other hand', side:'parryR', total:1.40, aim:.34, chain:.8
   body:[[.14,12,50,-7],[.32,4,50,-7],[.44,6,40,-5],[.54,13,14,-1],[.64,18,-16,3],[.76,19,-40,6],[.90,18,-42,6],[1.16,16,-16,2]], hips:[[.28,-.04,-.07,-.05],[.56,0,-.11,.03],[.78,.03,-.10,.05],[1.14,0,-.06,.01]], head:[[.32,-12,-8,.2],[.56,-10,4,.5],[.86,-10,6,.2]],
   right:[[.24,.54,.15,.22,.09],[1.12,1.32,.13,.05]], left:[[.66,.92,-.13,-.05]] } };
 const slam = { name:'Both arms down', side:'parryL', heavy:true, slam:true, total:2.00, aim:.60, ...HURT.slam, hits:[{ at:.84, end:.93, by:'both', tall:1.5, front:2.45 }], go:[[.52,0],[.84,1.0]], tracks:{
-  both:[[.18,34,-30,.70,0,.4],[.34,30,40,.80,-6,.7],[.50,16,112,.90,-20,.8],[.60,12,126,.93,-26,.8],[.68,11,112,.95,-26,.7],[.74,9,76,.95,-16,.5],[.81,8,34,.95,-6,.4],[.88,7,2,.95,-14,.3],[.94,7,-7,.93,-22,.3],[1.08,8,-4,.91,-20,.3],[1.40,9,-7,.92,-20,.2],[1.66,18,-44,.84,0,.1]],
-  body:[[.20,18,0,0],[.50,-10,0,0],[.62,-14,0,0],[.71,-6,0,0],[.80,18,0,0],[.89,46,0,0],[1.02,42,0,0],[1.38,45,0,0],[1.66,26,0,0]], hips:[[.20,0,-.10,-.02],[.54,0,.03,-.04],[.70,0,.01,.0],[.82,0,-.09,.05],[.91,0,-.19,.03],[1.04,0,-.16,.02],[1.38,0,-.18,.02],[1.70,0,-.08,0]], head:[[.50,-16,0,.5],[.82,-14,0,.8],[1.10,-26,0,.2],[1.40,-22,6,0]],
-  right:[[.40,.72,.15,.20,.10],[1.44,1.70,.13,.05]], left:[[.80,1.02,-.15,-.10]] } };
+  both:[[.18,34,-30,.70,0,.4],[.34,30,40,.80,-6,.7],[.44,20,92,.87,-14,.8],[.50,15,122,.90,-24,.9],[.60,11,140,.93,-30,.9],[.68,11,112,.95,-26,.7],[.74,9,76,.95,-16,.5],[.81,8,34,.95,-6,.4],[.88,7,2,.95,-14,.3],[.94,7,-7,.93,-22,.3],[1.08,8,-4,.91,-20,.3],[1.40,9,-7,.92,-20,.2],[1.66,18,-44,.84,0,.1]],
+  body:[[.20,18,0,0],[.44,-9,0,0],[.60,-19,0,0],[.71,-6,0,0],[.80,18,0,0],[.89,46,0,0],[1.02,42,0,0],[1.38,45,0,0],[1.66,26,0,0]], hips:[[.20,0,-.10,-.02],[.44,0,-.06,-.04],[.60,0,-.08,-.07],[.70,0,-.03,.0],[.82,0,-.09,.05],[.91,0,-.19,.03],[1.04,0,-.16,.02],[1.38,0,-.18,.02],[1.70,0,-.08,0]], head:[[.50,-16,0,.5],[.82,-14,0,.8],[1.10,-26,0,.2],[1.40,-22,6,0]],
+  right:[[.60,.75,.15,.20,.10],[1.44,1.70,.13,.05]], left:[[.80,1.02,-.15,-.10]] } };
 // Can't be blocked or parried. Both arms spread as wide as they go and turn red, then they close.
 const grab = { name:'Scoutmaster’s hug', side:'parryL', heavy:true, total:2.65, aim:1.02, ...HURT.grab, hits:[{ at:1.20, end:1.34, by:'both', front:2.05 }], go:[[.92,0],[1.24,1.35]], tracks:{
   both:[[.20,46,-44,.80,6,.2],[.44,80,-4,.92,-8,.4],[.62,94,14,.95,-16,.5],[.84,100,20,.95,-22,.5],[1.00,106,22,.95,-26,.5],[1.10,96,14,.95,-24,.5],[1.18,62,0,.93,-6,.5],[1.26,18,-10,.82,24,.5],[1.34,-14,-13,.66,48,.5],[1.46,-26,-14,.58,56,.4],[1.70,-24,-17,.58,54,.4],[1.94,-20,-20,.60,48,.3],[2.24,14,-48,.74,24,.2]],
@@ -84,7 +84,8 @@ const hold = { name:'scream', side:'parryL', heavy:true, holds:true, calls:true,
   head:[[.40,-8,0,.1],[.66,-2,16,0],[.80,-2,18,0],[.94,-12,0,.25],[1.03,5,0,1],[1.50,6,0,.92],[1.96,5,0,1],[2.12,0,0,.5],[2.30,-14,0,.1],[2.70,-10,8,0]],
   left:[[2.12,2.30,-.16,.16],[2.76,2.98,-.13,-.05]], right:[[2.50,2.72,.13,.05]] } };
 
-export const SCOUTMASTER_MOVES={}; for (const [k,m] of Object.entries({ swipe, swipe2, slam, grab, hold })) { const from={ swipe2:'swipe', slam:'swipe2' }[k], was=SCOUTMASTER_MOVES[from];
+// Clarence, 30 Dec 2026: "Make the scoutmaster charge his yellow attack for twice the time". It lands after 1.68 s instead of .84; most of that he stands there with both arms behind his head.
+export const SCOUTMASTER_MOVES={}; for (const [k,m] of Object.entries({ swipe, swipe2, slam:retimed(slam,[[.44,.70],[.60,1.44],[.84,1.68]]), grab, hold })) { const from={ swipe2:'swipe', slam:'swipe2' }[k], was=SCOUTMASTER_MOVES[from];
   SCOUTMASTER_MOVES[k]=drawn({ ...m, id:k, turns:0, ...(was?{ after:{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) } }:{}), hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.9, ...h })) }); }
 
 const KNEEL={ body:[34,0,0], hips:[0,-.33,.02] };

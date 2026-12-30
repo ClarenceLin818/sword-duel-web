@@ -85,12 +85,12 @@ export const NUMBERS={
     blows:{ palm:[10,13], palm2:[10,13], palm3:[16,18], grab:[0,0], hold:[8,0], tackle:[24,22], skid:[0,0] }, squeezes:[8,9,13], // of his hug, one after the other
     pause:[[.20,.60],[.20,.60]], first:.5, waits:{ leapAt:2.8, rushAt:9 }, firsts:{ spinAt:0, leapAt:1.2, rushAt:3 } },
   scoutmaster:{ ...lord('mini',0,{ parries:3, parried:PARRY }), // a mini-boss
-    blows:{ swipe:[12,15], swipe2:[12,15], slam:[18,18], grab:[0,0], hold:[50,0] },
+    blows:{ swipe:[12,15], swipe2:[12,15], slam:[18,24], grab:[0,0], hold:[50,0] },
     pause:[[.10,.45],[.10,.45]], first:.4, waits:{ leapAt:5 }, firsts:{ spinAt:0, leapAt:2 } },
 
   // ---------- bosses ----------
   toast:{ ...lord('boss',0,{ parries:5 }),
-    blows:{ swat:[12,12], swat2:[12,12], smash:[22,20], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
+    blows:{ swat:[12,12], swat2:[12,12], smash:[22,26], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
     shock:[20,20], // the shockwave at half health, the same for every boss
     pause:[[.70,1.30],[.25,.55]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } },
   bright:{ ...lord('boss',1),
