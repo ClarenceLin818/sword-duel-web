@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/sim.js';
 import { BOSS, erupted, seat } from '../js/boss.js';
 import { BOSSES } from '../js/bosses.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along } from '../js/boss-moves.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along, BODY, SCALE } from '../js/boss-moves.js';
 import { Session } from '../js/session.js';
 import { Recorder, logOnline, replay, write, read } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
@@ -107,3 +107,5 @@ test('many: when lines go dead the rest agree on when each player left, and figh
   for (const s of left) { assert.deepEqual(s.snaps.get(t),left[0].snaps.get(t)); assert.deepEqual(s.gone,left[0].gone); assert.equal(s.stats.repairs,0); }
   const o=write({ ...logOnline(left[1],{ weapons:[0,2,1,0], map:BOSS.map, boss:5, players:4 }) },33); assert.deepEqual(replay(read(o),() => {}).s.f.map(f => f.gone),g.f.map(f => f.gone)); } });
 test('many: the host corrects a friend who drifts', () => { const n=4, { all }=party(n,{ frames:300 }); const s=all[2]; assert.equal(s.stats.repairs,0); const y=JSON.parse(JSON.stringify(s.snaps.get(200))); y.f[1].x+=.3; s.receive({ t:'s', n:7, s:y },0); s.replay(); assert.equal(s.stats.repairs,1); s.receive({ t:'s', n:6, s:y },0); assert.equal(s.sync,null); });
+test('sandwich: the two marshmallows meet, and whoever stands between them is hit at that moment', () => { const C=M.clap, apart=t => { const o=bossSticks(bossPose(C,t)); return Math.hypot(...o.r[1].map((v,j) => v-o.l[1][j])); }, wide=2*BODY.thick*SCALE;
+  for (let t=.87;t<=1.2;t+=.03) assert.ok(apart(t)<=wide*1.03&&apart(t)>wide*.85,`${t.toFixed(2)} ${apart(t)}`); let at=0; const g=face(3.4); against(g,'clap',t => { if (!at&&mine(g,'hit').length) at=t; return {}; }); assert.ok(at>=C.hits[0].closes,`${at}`); assert.ok(apart(C.hits[0].closes)<wide+2*RULES.radius); });
