@@ -1,6 +1,8 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
+import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
 export const SCALE = 3;
@@ -17,24 +19,15 @@ const other = m => ({ ...m, side:m.side==='parryL'?'parryR':'parryL', keys:m.key
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and sticks: from the joint outwards), z forwards.
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], R=Math.PI/180;
-// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to his right
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p, y, r) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-const put = (b, v) => add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]);
-const pointing = (at, dir, front) => { const y=unit(dir), z=unit(sub(front,y.map(q => q*dot(front,y)))); return { at, y, z, x:cross(y,z) }; };
-const bend = (a, b, l1, l2, pole) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=unit(sub(pole,y.map(q => q*dot(pole,y)))); return [add(add(a,y,x),n,h),b]; };
 export function bossBones(q) {
   const B={}, [pitch,yaw,roll]=q.c, S=BODY, whole=frame([0,q.up,0],0,q.spin,0), W=v => put(whole,v), D=v => sub(put(whole,v),whole.at);
   const local={}, L=local; L.pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4);
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=put(L.chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z); L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
-    const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.25,0,1]);
-    L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8,0); }
+    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
+    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
+  legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the sticks are, in real metres: [fist, middle of the marshmallow] for each hand. This is what hits.
 export function bossSticks(q) { const B=bossBones(q), o={}; for (const s of ['r','l']) { const b=B['stick_'+s]; o[s]=[b.at,add(b.at,b.y,BODY.mallow)].map(v => v.map(x => x*SCALE)); } return o; }
@@ -42,18 +35,12 @@ export function bossSticks(q) { const B=bossBones(q), o={}; for (const s of ['r'
 export const bossStretch = q => { const B=bossBones(q); return Math.max(...['r','l'].map(s => len(sub(B['stick_'+s].at,put(frame([0,q.up,0],0,q.spin,0),q[s]))))); };
 
 // ---------- sampling ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x);
-// Smooth through the keys without overshooting (a monotone cubic).
-function smooth(t, a, b, c, d, get) {
-  const h=c.t-b.t, u=(t-b.t)/h, y0=get(b), y1=get(c), s=(y1-y0)/h, sl=(p,q,r) => { const m0=(get(q)-get(p))/(q.t-p.t), m1=(get(r)-get(q))/(r.t-q.t); return m0*m1<=0?0:2*m0*m1/(m0+m1); };
-  const m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0, u2=u*u, u3=u2*u; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }
 export function bossPose(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);
   o.rd=unit(o.rd); o.ld=unit(o.ld); return o; }
 const copy = k => { const o={}; for (const c in G) o[c]=Array.isArray(k[c])?[...k[c]]:k[c]; o.rd=unit(o.rd); o.ld=unit(o.ld); return o; };
 export const mixPose = (a, b, k) => { const o={}; for (const c in G) o[c]=Array.isArray(G[c])?G[c].map((_,j) => a[c][j]+(b[c][j]-a[c][j])*k):a[c]+(b[c]-a[c])*k; o.rd=unit(o.rd); o.ld=unit(o.ld); return o; };
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
 // Heavy steps. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right.
 export const STRIDE = { cycle:1.30, speed:2.6 };
 export function bossWalk(phase, f, s, k) {
@@ -68,8 +55,6 @@ export function bossWalk(phase, f, s, k) {
 // right, left: steps as [foot leaves, foot lands, x, z, height] seen from his middle when it lands: in between it stays where it is on the floor, whatever go and spin do.
 // air: true: these are plain [time, right, up, forward] keys instead. after: the move this one comes out of, with its speed.
 const LEAD=.09, HIPS=.55, FPS=60, S1=ease;
-const track = (K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const key=k => k&&{ t:k[0], k }, [a,b,c,d]=[K[i-2],K[i-1],K[i],K[i+1]].map(key); return K[0].slice(1).map((_,j) => smooth(t,a,b,c,d,q => q.k[j+1])); };
-const aimed = (side, up) => [Math.sin(side*R)*Math.cos(up*R),Math.sin(up*R),Math.cos(side*R)*Math.cos(up*R)];
 const shoulder = (q, k) => { const [pitch,yaw,roll]=q.c, S=BODY, pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4), chest=frame(put(pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll); return { ...chest, at:put(chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]) }; };
 const STAND = (() => { const sh=shoulder(G,1), d=sub(G.r,sh.at), n=len(d), v=[dot(d,sh.x),dot(d,sh.y),dot(d,sh.z)], y=unit(G.rd); return [Math.atan2(y[0],y[2])/R,Math.asin(y[1])/R,Math.atan2(v[0],v[2])/R,Math.asin(v[1]/n)/R,n]; })();
 const swap = ([side,up,out,high,far]) => [-side,up,-out,high,far];

@@ -1,10 +1,9 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
-import { tools, along, mixPose } from './wizard-moves.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
-export { along, mixPose };
-const { add, sub, dot, len, unit, cross, frame, put, pointing, bend, ease, track, aimed, flat }=tools;
+export { along, mixed as mixPose };
 export const SCALE = 1;
 export const BODY = { hip:.742, hipX:.106, hipY:-.042, spine:.86, shoulder:[.2226,.338,0], neck:.454, upper:.307, fore:.286, fist:.085, thigh:.298, shin:.286, ankle:.117, tip:1.02, butt:.62, mallow:.9, thick:.09 };
 // upper, fore: arm lengths, the second up to the wrist, and the middle of the fist is that much further. tip: how much of the bow hits, from his left fist to its upper end.
@@ -12,7 +11,7 @@ export const BODY = { hip:.742, hipX:.106, hipY:-.042, spine:.86, shoulder:[.222
 export const BOW = { up:1.12, low:.62, brace:.17, arrow:1.10 };
 
 // ---------- skeleton ----------
-const trunk = q => { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],pitch*.30,q.turn,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll) }; };
+const trunk=q => trunkOf(BODY,q,.30);
 const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1],0]), REACH=BODY.upper+BODY.fore+BODY.fist-.006;
 const within = (v, at) => { const d=sub(v,at), n=len(d); return n>REACH?add(at,d,REACH/n):v; };
 // Neither end of the bow goes into the ground: it turns level instead.

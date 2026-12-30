@@ -1,9 +1,9 @@
 // The Archer's body as flat triangles, one group per bone, laid out like wizard-model.js. His armor is made for the fighters' skeleton and turned here into the bones of archer-moves.js. The bow and the arrows are in archer-bow.js, because they bend and fly.
 import { BODY as S } from './archer-moves.js';
-import { tools } from './wizard-moves.js';
+import { pointing, frame, sub, dot } from './body.js';
 import { soldier, PAINT as ARMY, HEAD, on } from './samurai-armor.js';
 import { kit } from './scout-model.js';
-const { pointing, frame, sub, dot }=tools, F=[0,0,1];
+const F=[0,0,1];
 // The Samurai's armor in moss green with rust-coloured trousers, and arrows with white and red feathers.
 export const PAINT={ ...ARMY, plate:'#4C7350', plate2:'#3B5C41', rib:'#6B9168', lace:'#EFE3C2', lace2:'#4C7350', cloth:'#8A5638', cloth2:'#6E422B', sash:'#D9A93B', guard:'#34322F', guard2:'#494640', hat:'#2E2A31', hat2:'#3B3640', quiver:'#5A3A2A', quiver2:'#432A20', shaft:'#D9B277', feather:'#FFFDF6', feather2:'#C8352E' }, FURY={};
 

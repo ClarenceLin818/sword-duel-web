@@ -1,5 +1,7 @@
 // The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('wizard'); // damage and posture of every attack
 export const SCALE = 1;
@@ -9,31 +11,18 @@ export const BODY = { hip:.86, spine:.97, shoulder:[.185,1.27,0], neck:1.32, hea
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and the staff: from the joint outwards), z forwards.
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], R=Math.PI/180;
-// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to his right
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p, y, r) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-const put = (b, v) => add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]);
-const pointing = (at, dir, front) => { const y=unit(dir), z=unit(sub(front,y.map(q => q*dot(front,y)))); return { at, y, z, x:cross(y,z) }; };
-const bend = (a, b, l1, l2, pole) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=unit(sub(pole,y.map(q => q*dot(pole,y)))); return [add(add(a,y,x),n,h),b]; };
-const trunk = q => { const [pitch,yaw,roll]=q.c, S=BODY, pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.30,q.turn,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll) }; };
-const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1]-BODY.spine,0]);
+const trunk=q => trunkOf(BODY,q,.30);
+const shoulder=(chest, k) => shoulderOf(BODY,chest,k);
 // Where the staff and both fists really are. A pose that asks for more than his arms can reach moves the whole staff closer, so that a fist never leaves it.
-function grip(q, chest) {
-  const far=BODY.upper+BODY.fore-.006, R1=shoulder(chest,1), L1=shoulder(chest,-1), near=(v,at) => { const d=sub(v,at), n=len(d); return n>far?add(at,d,far/n):v; }, dir=unit(q.rd), [slide,gap,two]=q.hold;
-  let r=near(add(put(chest,q.hand),q.r),R1); if (two>0) for (let i=0;i<30;i++) { const l=add(r,dir,gap), d=sub(near(l,L1),l); r=near(add(r,d,two),R1); }
-  const on=add(r,dir,gap), free=near(add(put(chest,q.off),q.l),L1), l=near(free.map((v,i) => v+(on[i]-v)*two),L1); return { r, l, at:add(r,dir,-slide), dir }; }
 // hand: his right fist, on his chest. rd: where the staff points; wd: which way its two prongs are. hold: [how far up the shaft from its usual place the right fist is, how far in front of it the left one is, how much the left one holds on, 0 to 1]. off: the left fist when it is free. r, l: how far each fist is moved from there, for his breathing.
 export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
-  const g=grip(q,L.chest), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.staff={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
+  const g=shafted(S,q,L.chest), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.staff={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
   for (const [s,k] of [['r',1],['l',-1]]) {
     const sh=shoulder(L.chest,k), pole=add(add(L.chest.x.map(v => v*k*.75),[0,1,0],-.75),L.chest.z,-.45), [el,hand]=bend(sh,g[s],S.upper,S.fore,pole), y=unit(sub(hand,el)); L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z);
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
-    const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z);
-    const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.30,0,1]);
-    L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*12,0); }
+    const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
+  legs(L,S,q,.30,-12);
   L.crest=frame(put(L.head,[0,.33,-.16]),pitch*.25+q.look-2.2*(q.late||0),yaw*.25,roll*.5+q.tilt); return L; }
 // The staff in real metres: [fist, point]. This is what hits.
 export function bossSticks(q, size=SCALE) { const b=bossBones(q).staff; return { staff:[b.at,add(b.at,b.y,BODY.tip)].map(v => v.map(x => x*size)) }; }
@@ -41,14 +30,7 @@ export function bossSticks(q, size=SCALE) { const b=bossBones(q).staff; return {
 export const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k].at,B['fore_'+k].y,BODY.fore), on=x => add(B.staff.at,B.staff.y,q.hold[0]+x); return Math.max(len(sub(at('r'),on(0))),q.hold[2]>.99?len(sub(at('l'),on(q.hold[1]))):0); };
 
 // ---------- poses out of tracks ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x);
-// Smooth through the keys without overshooting (a monotone cubic).
-const track = (K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], h=c[0]-b[0], u=(t-b[0])/h, u2=u*u, u3=u2*u;
-  return b.slice(1).map((_,j) => { j++; const y0=b[j], y1=c[j], s=(y1-y0)/h, sl=(p,q,r) => { const m0=(q[j]-p[j])/(q[0]-p[0]), m1=(r[j]-q[j])/(r[0]-q[0]); return m0*m1<=0?0:2*m0*m1/(m0+m1); }, m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }); };
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
-const aimed = (side, up) => [Math.sin(side*R)*Math.cos(up*R),Math.sin(up*R),Math.cos(side*R)*Math.cos(up*R)];
 // The way the prongs are apart: roll 0 level, 90 upright.
-const flat = (side, up, roll) => { const x=[Math.cos(side*R),0,-Math.sin(side*R)], z=cross(x,aimed(side,up)); return add(x.map(v => v*Math.cos(roll*R)),z,Math.sin(roll*R)); };
 // How he stands when he is ready: upright, the left foot in front, the staff in both hands across him with its crystal towards the player.
 // Every part of him has a track of its own, a list of [time, values...]:
 // hand: the right fist on his chest [right, up, forward]. staff: where it points [degrees to the right of straight ahead, degrees up, roll], whichever way he is turned. hold, off: as above.
@@ -69,7 +51,7 @@ export function bossPose(clip, t) {
   const q={ p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:1.2*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (clip.props) stands(q);
   return q; }
-export const mixPose = (a, b, k) => { const o={}; for (const c in b) o[c]=Array.isArray(b[c])?b[c].map((v,j) => a[c][j]+(v-a[c][j])*k):a[c]+(b[c]-a[c])*k; return o; };
+export const mixPose=mixed;
 
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in boss-moves.js.
@@ -156,5 +138,3 @@ export function robe(B, lag=[0,0]) {
     const on=k => { const b=B[(low?'shin_':'thigh_')+k]; return add(b.at,b.y,u*(low?BODY.shin:BODY.thigh)); }, r=on('r'), l=on('l'), c=add(add(r,l).map(v => v/2),[lag[0],0,lag[1]],((i-1)/(ROBE.rows.length-2))**2*(i>1)), leg=low?'shin_':'thigh_';
     let y=unit(add(B[leg+'r'].y,B[leg+'l'].y)); if (dot(y,B.pelvis.y)>-.05) y=unit(add(y,B.pelvis.y,-.6)); const up=ease((-y[1]-.45)/.4); y=unit(add(y.map(v => v*(1-up)),[0,-1,0],up)); const x=unit(add(X,y,-dot(X,y))), z=cross(y,x), half=sub(r,l).map(v => v/2);
     return Array.from({ length:N },(_,k) => { const a=ROBE.ways[k], d=add(x.map(v => v*Math.cos(a)),z,Math.sin(a)), far=Math.abs(dot(half,d))+1/Math.hypot(Math.cos(a)/wide,Math.sin(a)/deep)+(i>1&&k>4?ROBE.fold*(k%2?1:-1):0), p=add(c,d,far); return [p[0],Math.max(.012,p[1]),p[2]]; }); }); }
-// What poses are made with, for others who are drawn like him but hold something else (archer-moves.js).
-export const tools={ add, sub, dot, len, unit, cross, frame, put, pointing, bend, ease, track, aimed, flat };

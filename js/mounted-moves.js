@@ -1,5 +1,7 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
+import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('mounted'); // damage and posture of every attack
 export const SCALE = 1;
@@ -19,19 +21,9 @@ export const SNIFF = { ...G, n:[-32,64,0], tl:[2,0], c:[26,2,8], look:26, r:[.45
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }. y points along the part, from the joint outwards; for the horse's head and the hooves z points to the front.
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], R=Math.PI/180, mirror=([x,y,z],k) => [x*k,y,z];
-// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to the right
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p=0, y=0, r=0) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-const dir = (b, v) => add(add(b.x.map(q => q*v[0]),b.y,v[1]),b.z,v[2]), put = (b, v) => add(b.at,dir(b,v));
+const mirror=([x,y,z],k) => [x*k,y,z];
+const dir = (b, v) => add(add(b.x.map(q => q*v[0]),b.y,v[1]),b.z,v[2]);
 const within = (b, f) => ({ at:put(b,f.at), x:dir(b,f.x), y:dir(b,f.y), z:dir(b,f.z) }); // a frame that is given inside another
-const pointing = (at, d, front) => { const y=unit(d), z=unit(sub(front,y.map(q => q*dot(front,y)))); return { at, y, z, x:cross(y,z) }; };
-// Two bones from a to b. pole: where the joint in the middle points.
-const bend = (a, b, l1, l2, pole) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=typeof pole==='function'?pole(y):unit(sub(pole,y.map(q => q*dot(pole,y)))); return [add(add(a,y,x),n,h),b]; };
-// An elbow is carried along from the arm held out to the front, so that it never snaps round.
-const FRONT = unit([0,-.3,1]);
-const elbow = (chest, k, turn) => y => { const v=[dot(y,chest.x),dot(y,chest.y),dot(y,chest.z)], n0=[.53*k,-.81,-.243], n=add(n0,add(FRONT,v),-dot(n0,v)/Math.max(.02,1+dot(FRONT,v))), l=unit(sub(n,v.map(q => q*dot(n,v)))); return dir(chest,add(l.map(q => q*Math.cos(turn*k*R)),cross(v,l),Math.sin(turn*k*R))); };
 export function bossBones(q) {
   const S=BODY, L={}, whole=frame([q.p[0],S.height+S.hip[1]+q.p[1],S.hip[2]+q.p[2]],-q.rear,q.turn,q.lean); L.body={ ...whole, at:put(whole,S.hip.map(v => -v)) };
   // neck and head keep half of how far the horse rears
@@ -57,24 +49,14 @@ export function bossBones(q) {
 export function bossSticks(q) { const B=bossBones(q), b=B.sword, h=[0,1,2].map(i => (B.hoof_fr.at[i]+B.hoof_fl.at[i])/2); return { sword:[0,BODY.blade].map(y => add(b.at,b.y,y)), hoof:[add(h,[0,.35,0]),add(h,[0,-BODY.hoof,0])] }; }
 
 // ---------- sampling ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
-// Smooth through the keys without overshooting (a monotone cubic).
-function smooth(t, a, b, c, d, get) {
-  const h=c.t-b.t, u=(t-b.t)/h, y0=get(b), y1=get(c), s=(y1-y0)/h, sl=(p,q,r) => { const m0=(get(q)-get(p))/(q.t-p.t), m1=(get(r)-get(q))/(r.t-q.t); return m0*m1<=0?0:2*m0*m1/(m0+m1); };
-  const m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0, u2=u*u, u3=u2*u; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }
+const clamp=(x,a,b) => Math.min(b,Math.max(a,x));
 export function bossPose(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);
   [o.rd,o.ed]=facing(b,c,q => smooth(t,a&&q(a),q(b),q(c),d&&q(d),x => x.v)); return o; }
 // The sword turns as one piece, always the short way round.
-const turnOf = k => { const y=unit(k.rd), e=k.ed.map((v,j) => v-y[j]*dot(k.ed,y)), z=len(e)>.02?unit(e):unit(cross([1,0,0],y)), x=cross(y,z), w=[1+x[0]+y[1]+z[2],1+x[0]-y[1]-z[2],1-x[0]+y[1]-z[2],1-x[0]-y[1]+z[2]], m=w.indexOf(Math.max(...w)), s=.5/Math.sqrt(w[m]), p=y[2]-z[1], q=z[0]-x[2], r=x[1]-y[0];
-  return [[w[0],p,q,r],[p,w[1],x[1]+y[0],x[2]+z[0]],[q,x[1]+y[0],w[2],y[2]+z[1]],[r,x[2]+z[0],y[2]+z[1],w[3]]][m].map(v => v*s); };
-const near4 = (q, to) => q.reduce((a,v,j) => a+v*to[j],0)<0?q.map(v => -v):q;
-const axes = q => { const l=Math.hypot(...q), [w,x,y,z]=q.map(v => v/l); return [[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]]; };
-const facing = (b, c, mix) => { const qb=turnOf(b), of=new Map(), get=k => { if (!of.has(k)) of.set(k,k===b?qb:near4(turnOf(k),qb)); return of.get(k); }; get(c); return axes([0,1,2,3].map(j => mix(k => ({ t:k.t, v:get(k)[j] })))); };
 const copy = k => { const o={}; for (const c in G) o[c]=Array.isArray(k[c])?[...k[c]]:k[c]; o.rd=unit(o.rd); o.ed=unit(o.ed); return o; };
-export const mixPose = (a, b, k) => { const o={}; for (const c in G) o[c]=Array.isArray(G[c])?G[c].map((_,j) => a[c][j]+(b[c][j]-a[c][j])*k):a[c]+(b[c]-a[c])*k; const qa=turnOf(a), qb=near4(turnOf(b),qa); [o.rd,o.ed]=axes(qa.map((v,j) => v+(qb[j]-v)*k)); return o; };
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
+export const mixPose=(a, b, k) => mixedTurn(a,b,k,G);
 
 // ---------- the gaits ----------
 // By speed in metres a second: walk, trot, canter, gallop. cycle: seconds for one step with every hoof; down: for how much of it a hoof is on the floor; lift: how high it goes; at: when each comes down (front right, front left, hind right, hind left).
@@ -96,7 +78,6 @@ export function bossWalk(phase, f, s, k) { const o=copy(G), T=tread(phase,STRIDE
 // ---------- attacks ----------
 // Drawn as tracks, not as poses (see animations/heavy-weapon-guide.md): each part has its own keys, so that the horse starts a blow, then the rider's chest, his fist, and the point of the blade comes last.
 // Tracks are lists of [time, value...]. sword: where it points [to the right of straight ahead, up] in degrees; more than 90 up is behind his head. The others are named as in a pose. after: the move this one comes out of, with its speed. over: the sword goes on over his other side, so its angles are counted from there.
-const track = (K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const key=k => k&&{ t:k[0], k }, [a,b,c,d]=[K[i-2],K[i-1],K[i],K[i+1]].map(key); return K[0].slice(1).map((_,j) => smooth(t,a,b,c,d,q => q.k[j+1])); };
 const FPS=60, points = ([side,up]) => { const a=side*R, h=up*R; return [Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h)]; };
 const angles = v => { const y=unit(v); return [Math.atan2(y[0],y[2])/R,Math.asin(y[1])/R]; };
 // The edge goes the way the blade cuts, and comes back to how he holds it at rest.

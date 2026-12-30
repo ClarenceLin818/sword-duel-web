@@ -1,5 +1,7 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
+import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('bullhorn'); // damage and posture of every attack
 export const SCALE = 2;
@@ -15,34 +17,14 @@ const G = { p:[0,-.05,0], c:[9,-6,0], r:[.27,.97,.50], rd:[.44,.66,-.61], ed:[0,
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and the log: from the joint outwards), z forwards.
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], R=Math.PI/180;
-// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to his right
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p, y, r) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-const put = (b, v) => add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]);
-const pointing = (at, dir, front) => { const y=unit(dir), z=unit(sub(front,y.map(q => q*dot(front,y)))); return { at, y, z, x:cross(y,z) }; };
-// Two bones from a to b. rest: where the joint in the middle points; for an arm it is carried along from the arm held out to the front, so that an elbow never snaps round.
-const bend = (a, b, l1, l2, rest) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=rest(y); return [add(add(a,y,x),n,h),b]; };
-const knee = pole => y => unit(sub(pole,y.map(q => q*dot(pole,y))));
-const FRONT = unit([0,-.3,1]);
-const elbow = (chest, k, turn) => y => { const v=[dot(y,chest.x),dot(y,chest.y),dot(y,chest.z)], n0=[.53*k,-.81,-.243], n=add(n0,add(FRONT,v),-dot(n0,v)/Math.max(.02,1+dot(FRONT,v))), l=unit(sub(n,v.map(q => q*dot(n,v)))), m=add(l.map(q => q*Math.cos(turn*k*R)),cross(v,l),Math.sin(turn*k*R));
-  return add(add(chest.x.map(q => q*m[0]),chest.y,m[1]),chest.z,m[2]); };
-// Where both fists really are: a pose that asks for more than his arms can reach moves the whole log closer, so that he never lets go of it.
-function grip(q, chest) {
-  const S=BODY, far=S.upper+S.fore-.006, sh=k => put(chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), R=sh(1), L=sh(-1), near=(v,at) => { const d=sub(v,at), n=len(d); return n>far?add(at,d,far/n):v; };
-  const dir=unit(q.rd); let edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
-  let r=[...q.r]; if (q.two>0) for (let i=0;i<24;i++) { const l=add(r,dir,-GRIP), d=sub(near(l,L),l); r=add(near(add(add(r,d,q.two),dir,q.sl),R),dir,-q.sl); } r=add(near(add(r,dir,q.sl),R),dir,-q.sl);
-  const on=add(r,dir,-GRIP), l=near(q.l.map((v,i) => v+(on[i]-v)*q.two),L); return { hands:{ r:add(r,dir,q.sl), l }, at:r, dir, edge }; }
 export function bossBones(q) {
   const [pitch,yaw,roll]=q.c, S=BODY, L={}; L.pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4);
   L.chest=frame(put(L.pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const {hands,at,dir,edge}=grip(q,L.chest); L.log={ at, y:dir, z:edge, x:cross(dir,edge) };
+  const {hands,at,dir,edge}=heaved(S,q,L.chest,GRIP); L.log={ at, y:dir, z:edge, x:cross(dir,edge) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=put(L.chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), [el,hand]=bend(sh,hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]));
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z);
-    const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [kneeAt,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,knee([k*.25,0,1]));
-    L['thigh_'+s]=pointing(hip,sub(kneeAt,hip),[0,0,1]); L['shin_'+s]=pointing(kneeAt,sub(ankle,kneeAt),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8,0); }
+    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]));
+    arm(L,s,sh,el,hand); }
+  legs(L,S,q,.25,-8);
   return L; }
 // The log in real metres, from his fist to its end. This is what hits.
 export function bossSticks(q) { const b=bossBones(q).log; return { log:[0,BODY.log].map(y => add(b.at,b.y,y).map(v => v*SCALE)) }; }
@@ -50,24 +32,13 @@ export function bossSticks(q) { const b=bossBones(q).log; return { log:[0,BODY.l
 export const bossStretch = q => { if (q.two<.99) return 0; const B=bossBones(q); return len(sub(add(B.fore_l.at,B.fore_l.y,BODY.fore),add(B.log.at,B.log.y,-GRIP))); };
 
 // ---------- sampling ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x);
-// Smooth through the keys without overshooting (a monotone cubic).
-function smooth(t, a, b, c, d, get) {
-  const h=c.t-b.t, u=(t-b.t)/h, y0=get(b), y1=get(c), s=(y1-y0)/h, sl=(p,q,r) => { const m0=(get(q)-get(p))/(q.t-p.t), m1=(get(r)-get(q))/(r.t-q.t); return m0*m1<=0?0:2*m0*m1/(m0+m1); };
-  const m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0, u2=u*u, u3=u2*u; return isFinite(s)?y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2):y1; }
 export function bossPose(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);
   [o.rd,o.ed]=facing(b,c,q => smooth(t,a&&q(a),q(b),q(c),d&&q(d),x => x.v)); return o; }
 // The log turns as one piece, always the short way round.
-const turnOf = k => { const y=unit(k.rd), e=k.ed.map((v,j) => v-y[j]*dot(k.ed,y)), z=len(e)>.02?unit(e):unit(cross([1,0,0],y)), x=cross(y,z), w=[1+x[0]+y[1]+z[2],1+x[0]-y[1]-z[2],1-x[0]+y[1]-z[2],1-x[0]-y[1]+z[2]], m=w.indexOf(Math.max(...w)), s=.5/Math.sqrt(w[m]), p=y[2]-z[1], q=z[0]-x[2], r=x[1]-y[0];
-  return [[w[0],p,q,r],[p,w[1],x[1]+y[0],x[2]+z[0]],[q,x[1]+y[0],w[2],y[2]+z[1]],[r,x[2]+z[0],y[2]+z[1],w[3]]][m].map(v => v*s); };
-const near4 = (q, to) => q.reduce((a,v,j) => a+v*to[j],0)<0?q.map(v => -v):q;
-const axes = q => { const l=Math.hypot(...q), [w,x,y,z]=q.map(v => v/l); return [[2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]]; };
-const facing = (b, c, mix) => { const qb=turnOf(b), of=new Map(), get=k => { if (!of.has(k)) of.set(k,k===b?qb:near4(turnOf(k),qb)); return of.get(k); }; get(c); return axes([0,1,2,3].map(j => mix(k => ({ t:k.t, v:get(k)[j] })))); };
 const copy = k => { const o={}; for (const c in G) o[c]=Array.isArray(k[c])?[...k[c]]:k[c]; o.rd=unit(o.rd); o.ed=unit(o.ed); return o; };
-export const mixPose = (a, b, k) => { const o={}; for (const c in G) o[c]=Array.isArray(G[c])?G[c].map((_,j) => a[c][j]+(b[c][j]-a[c][j])*k):a[c]+(b[c]-a[c])*k; const qa=turnOf(a), qb=near4(turnOf(b),qa); [o.rd,o.ed]=axes(qa.map((v,j) => v+(qb[j]-v)*k)); return o; };
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
+export const mixPose=(a, b, k) => mixedTurn(a,b,k,G);
 // Heavy steps, the log bouncing a little on his shoulder. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right.
 export const STRIDE = { cycle:1.05, speed:2.6 };
 export function bossWalk(phase, f, s, k) {
@@ -80,11 +51,10 @@ export function bossWalk(phase, f, s, k) {
 // Tracks, each a list of [time, value...]. log: where it points [to the right of straight ahead, up] in degrees; more than 90 up is behind his head. body: chest [bend, turn, lean]; the hips follow its turn
 // LEAD seconds earlier. hips: [right, up, forward]; slide: the right fist up the log; push: both fists along the way the log points. right, left: steps as [foot leaves, foot lands, x, z, height] seen from his
 // middle when it lands: in between it stays where it is on the floor. after: the move this one comes out of, with its speed.
-const track = (K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const key=k => k&&{ t:k[0], k }, [a,b,c,d]=[K[i-2],K[i-1],K[i],K[i+1]].map(key); return K[0].slice(1).map((_,j) => smooth(t,a,b,c,d,q => q.k[j+1])); };
 const LEAD=.09, FPS=60;
 // The right fist from the middle of his chest, for a log that points this far to the side of his chest and this far up.
 const reach = (side, up) => { const a=Math.max(-100,Math.min(100,side))*R, s=Math.sin(a), high=ease(up/135); return [.29*s+.06,(up<0?.004*up:0)+.09+.68*high,.66-.22*Math.abs(s)-.27*high]; };
-const chestOf = q => { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4); return frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll); };
+const chestOf=q => trunkOf(BODY,q,.35).chest;
 const inChest = (q, v) => { const c=chestOf(q), d=sub(v,c.at); return [dot(d,c.x),dot(d,c.y),dot(d,c.z)]; };
 const points = ([side,up]) => { const a=side*R, h=up*R; return [Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h)]; };
 const STAND = (() => { const y=unit(G.rd), at=[Math.atan2(y[0],y[2])/R,Math.asin(y[1])/R]; return { log:at, hand:sub(inChest(G,G.r),reach(at[0]-G.c[1],at[1])) }; })();

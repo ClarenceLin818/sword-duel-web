@@ -2,6 +2,8 @@
 // From half her health on an old one, bent double, who runs on hands and feet and slashes with her long nails. Her size, moves, skeleton and the shape of her kimono.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+import { R, add, cross, aimed, frame, put, pointing, bend, trunkOf, shoulderOf, legs, ease, track, along, sub, dot, len, unit } from './body.js';
+export { along };
 import { blows } from './numbers.js';
 const HURT=blows('witch'); // damage and posture of every attack
 export const SCALE = 1.5;
@@ -11,24 +13,15 @@ export const BODY = { hip:.86, spine:.97, shoulder:[.160,1.27,0], neck:1.32, upp
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from her own middle on the floor.
 // x points right, y up along the part (for arms and legs: from the joint outwards), z forwards.
-const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
-const cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], R=Math.PI/180;
-// yaw: right shoulder forwards; pitch: bending forwards; roll: leaning to her right
-const turned = (v, pitch, yaw, roll) => { let [x,y,z]=v, c=Math.cos(roll*R), s=Math.sin(roll*R); [x,y]=[x*c+y*s,y*c-x*s]; c=Math.cos(pitch*R); s=Math.sin(pitch*R); [y,z]=[y*c-z*s,z*c+y*s]; c=Math.cos(yaw*R); s=Math.sin(yaw*R); return [x*c-z*s,y,z*c+x*s]; };
-const frame = (at, p, y, r) => ({ at, x:turned([1,0,0],p,y,r), y:turned([0,1,0],p,y,r), z:turned([0,0,1],p,y,r) });
-const put = (b, v) => add(add(add(b.at,b.x,v[0]),b.y,v[1]),b.z,v[2]);
-const pointing = (at, dir, front) => { const y=unit(dir), z=unit(sub(front,y.map(q => q*dot(front,y)))); return { at, y, z, x:cross(y,z) }; };
-const bend = (a, b, l1, l2, pole) => { let d=sub(b,a), L=len(d), far=l1+l2-.004; const y=unit(d); if (L>far) { b=add(a,y,far); L=far; } L=Math.max(L,Math.abs(l1-l2)+.01); const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(0,l1*l1-x*x)), n=unit(sub(pole,y.map(q => q*dot(pole,y)))); return [add(add(a,y,x),n,h),b]; };
-const trunk = q => { const [pitch,yaw,roll]=q.c, S=BODY, pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*(.35+.35*q.low),q.turn,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll) }; };
+const trunk=q => trunkOf(BODY,q,.35+.35*q.low);
 // r, l: the palms. rc, lc: how far the fingers bend towards her middle, degrees. re, le: how high the elbows are held, 0 to 1. low: 1 while she runs on hands and feet, 0 when upright. old: which of her two shapes.
 export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.3+q.look,yaw*.25+(q.aside||0),roll*.5+q.tilt);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=put(L.chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), e=q[s+'e'], [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8+1.6*e,-.3])), y=unit(sub(hand,el)), a=q[s+'c']*R;
+    const sh=shoulderOf(S,L.chest,k), e=q[s+'e'], [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8+1.6*e,-.3])), y=unit(sub(hand,el)), a=q[s+'c']*R;
     const inner=unit(sub(add(L.chest.x.map(v => -v*k),L.chest.z,.35),y.map(v => v*dot(add(L.chest.x.map(v => -v*k),L.chest.z,.35),y)))), palm=add(inner.map(v => v*Math.cos(a)),y,-Math.sin(a)); // the palms face each other
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z); L['hand_'+s]=pointing(hand,add(y.map(v => v*Math.cos(a)),inner,Math.sin(a)),palm);
-    const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*(.12+.5*q.low),0,1]);
-    L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*6,0); }
+    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z); L['hand_'+s]=pointing(hand,add(y.map(v => v*Math.cos(a)),inner,Math.sin(a)),palm); }
+  legs(L,S,q,.12+.5*q.low,-6);
   L.mane={ ...L.head }; return L; }
 // Where her arms are, in real metres: [elbow, tip of the nails or the knife] for each. This is what hits.
 export function bossSticks(q) { const B=bossBones(q), o={}, S=BODY; for (const s of ['r','l']) { const h=B['hand_'+s]; o[s]=[B['fore_'+s].at,add(h.at,h.y,S.hand+(q.old>.5?S.nails:s==='r'?S.knife:0))].map(v => v.map(x => x*SCALE)); } return o; }
@@ -36,12 +29,7 @@ export function bossSticks(q) { const B=bossBones(q), o={}, S=BODY; for (const s
 export const bossStretch = q => { const B=bossBones(q); return Math.max(...['r','l'].map(s => len(sub(B['hand_'+s].at,q[s])))); };
 
 // ---------- poses out of tracks ----------
-const ease = x => x<=0?0:x>=1?1:x*x*(3-2*x), mix=(a,b,k) => Array.isArray(a)?a.map((v,j) => v+(b[j]-v)*k):a+(b-a)*k;
-// Smooth through the keys without overshooting (a monotone cubic).
-const track = (K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K[0].slice(1); if (t>=K[n-1][0]) return K[n-1].slice(1); let i=1; while (K[i][0]<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], h=c[0]-b[0], u=(t-b[0])/h, u2=u*u, u3=u2*u;
-  return b.slice(1).map((_,j) => { j++; const y0=b[j], y1=c[j], s=(y1-y0)/h, sl=(p,q,r) => { const m0=(q[j]-p[j])/(q[0]-p[0]), m1=(r[j]-q[j])/(r[0]-q[0]); return m0*m1<=0?0:2*m0*m1/(m0+m1); }, m0=a?sl(a,b,c):0, m1=d?sl(b,c,d):0; return y0*(2*u3-3*u2+1)+h*m0*(u3-2*u2+u)+y1*(3*u2-2*u3)+h*m1*(u3-u2); }); };
-export const along = (go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
-const aimed = (side, up) => [Math.sin(side*R)*Math.cos(up*R),Math.sin(up*R),Math.cos(side*R)*Math.cos(up*R)];
+const mix=(a,b,k) => Array.isArray(a)?a.map((v,j) => v+(b[j]-v)*k):a+(b-a)*k;
 // Every part of her has a track of its own, a list of [time, values...]:
 // r, l, or both: an arm: where the palm is from the shoulder, as the chest is turned: [degrees outwards from straight ahead, degrees up (more than 90 is behind her head), how far, bend of the fingers inwards, how high the elbow is].
 // body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open]. low: [on hands and feet].
