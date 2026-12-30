@@ -1,7 +1,7 @@
 // The Troll: an opponent for practice, a quarter taller than a fighter, with spears. He has a combo of three blows and throws his spears, now and then a charged one that flashes yellow, and he never blocks or parries.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. A thrown spear is gone: nobody can pick it up, and he always has another.
 import { built, enlist } from './boss.js';
-import { MobSim, Shots, FLYING } from './blocks.js';
+import { MobSim, Shots, Spaced, FLYING } from './blocks.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, HEAVED, STRIDE, BODY, SCALE, BLOWS, bossPose, bossBones, bossSticks } from './troll-moves.js';
 import { joins } from './registry.js';
 
@@ -28,5 +28,5 @@ export const SPEARS=enlist({ id:'troll', spec:TROLL, M, clips:TROLL_CLIPS, pose:
 // Does he hold a spear now?
 export const armed=(f, t=f.t) => { const T=f.state==='attack'&&{ javelin:THROWN, heave:HEAVED }[f.move]; return !T||t<T.out-1e-6||t>=T.next; };
 
-export class TrollSim extends Shots(MobSim) { get kit() { return SPEARS; } }
+export class TrollSim extends Spaced(Shots(MobSim)) { get kit() { return SPEARS; } }
 joins('troll',{ name:'Troll', Sim:TrollSim, kit:SPEARS, throws:true, wide:.52, tall:1.25 });

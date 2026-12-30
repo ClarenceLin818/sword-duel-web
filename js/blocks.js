@@ -4,7 +4,8 @@
 // A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Shots: the same with a charged one as well. Blinks: he vanishes and is somewhere else.
 // Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
 // What each block reads from the kit, the spec and the clips is written above it. docs/NEW_MOB.md shows how to put a mob together.
-import { RULES, STEP, FLOORS, ATTACKS, ARMS, Sim, height } from './sim.js';
+import { RULES, STEP, FLOORS, ATTACKS, ARMS, MOBILE, Sim, height } from './sim.js';
+import { goes } from './body.js';
 import { BossSim, kitOf } from './boss.js';
 import { catches, squeezes } from './grabs.js';
 import { leapt } from './scout.js';
@@ -36,6 +37,11 @@ export const Brawls=Base => class extends Base {
     if (this.spec.flinch&&i===0&&how==='hit'&&(was==='free'&&f.state==='free'||was==='attack'&&f.state==='attack'&&this.shakes(f))) { f.vx=f.vz=0; f.moves=''; this.set(f,'recoil',{ lockFor:this.spec.flinch, lockUntil:this.s.now+this.spec.flinch }); }
     return how; }
 };
+// While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where the part that strikes will come past, with the steps he still has to take. A dash, a roll or a jump still gets in. The same as ScoutSim has for the small ones. Needs blows in his kit.
+export const Spaced=Base => class extends Base {
+  apart() { const [p,f]=this.s.f, b=f.state==='attack'&&!f.landed&&this.kit.blows?.[f.move];
+    if (b&&f.t<=b.t&&!MOBILE[p.state]&&p.state!=='dead'&&p.air<0) { const m=this.kit.M[f.move], d=this.span()||.001, x=(p.x-f.x)/d, z=(p.z-f.z)/d, over=Math.min(b.reach+Math.max(0,goes(m,b.t,f.far)-f.goWas)-d,-(p.vx*x+p.vz*z)*STEP); if (over>0) { p.x+=x*over; p.z+=z*over; } }
+    super.apart(); } };
 export class MobSim extends Brawls(BossSim) {
   get goal() { return RULES.wins; }
   get fixed() { return false; } // the player chooses the map
