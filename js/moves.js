@@ -1,7 +1,8 @@
 // Move data for every weapon: poses, timings, walking and running. Joined from the game's animation files
 // (moves.js, moves-axe.js, moves-spear.js, weapon-moves.js) by hand; edit those first if a move changes.
 import { each } from './weapons.js';
-import { STRIKES, YELLOW, paced } from './attack-types.js';
+import { YELLOW } from './attack-types.js';
+import { CLASSES, timed } from './weapon-classes.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -66,6 +67,11 @@ const MOVES = {
       { t:1.18, root:2.30, p:[0,-.24,.04], c:[16,37,0], g:[.02,1.07,.61], d:[-.02,0,1], e:[0,-1,0], lw:0, l:[-.36,.94,-.2], fr:[.13,0,2.55], fl:[-.15,.08,1.89] },
       guard(1.55,2.30) ] },
 };
+
+// The basic moves of each weapon class as they were drawn for the players' weapons, before momentum is added, at the class's times (weapon-classes.js). Whoever else has a weapon of the class plays these clips with his own stance, see wield in scout-moves.js.
+const BASICS = {};
+const basics = (id, attacks) => { for (const k in attacks) { attacks[k] = timed(attacks[k], CLASSES[id].moves[k]); attacks[k].side ??= CLASSES[id].moves[k].side; } BASICS[id] = Object.fromEntries(Object.entries(attacks).map(([k,m]) => [k,{ ...m, keys:m.keys.map(q => ({ ...q })) }])); };
+basics('sword', MOVES);
 
 // Defence. Every clip starts and ends in the guard stance or the block hold, so they join up in any order.
 const HOLD = { p:[0,-.10,-.04], c:[2,-6,0], g:[.04,.98,.38], d:[-.42,.88,.2], e:[.1,-.2,1], lw:1, l:[-.1,1.1,.42] };
@@ -499,7 +505,7 @@ return { name:'Spear', fits:['longbill'],
   attacks: {
     slash1: attack('First thrust','Straight, chest high',[.45,.55,.60,.75,1.05],spear1,L),
     slash2: attack('Second thrust','Straight, a little higher',[.35,.45,.52,.65,.95],spear2,L),
-    slash3: (at => attack('Wide sweep','Level, from far left to far right',[.50,.70,null,1.05,1.25].map(t => t&&at(t)),spear3.map(k => ({ ...k, t:at(k.t) })),R,{ heavy:true, ahead:at(.55) }))(paced(STRIKES.spear.sweep,.50,.70)), // drawn at its first times, played at those that all spears share
+    slash3: attack('Wide sweep','Level, from far left to far right',[.50,.70,null,1.05,1.25],spear3,R,{ heavy:true, ahead:.55 }), // drawn slower than it plays, see basics
     thrust: attack('Charged lunge','Long straight lunge',[.90,1.00,null,1.40,1.65],spearC,L,{ heavy:true, glint:.60 }) },
   // Changes to the shared defence, reaction and round-end clips, by clip and time in seconds.
   patch: {
@@ -1215,7 +1221,7 @@ const chargeIn = (type, attacks) => { for (const id of ['charge2','charge3']) {
   const { keys, ch, ...facts } = late;
   attacks[id] = { ...facts, name:late.name+(id==='charge2' ? ', second' : ', third'), next:null, keys:[...start, ...[...by, ...keys.filter(k => k.t>=join-1e-6)].map(k => { const far=Math.max(0,start[18].root-(k.root??0)), on=v => v&&[v[0],v[1],v[2]+far]; return k.root==null||!far ? k : { ...k, root:k.root+far, ...(k.fr&&{ fr:on(k.fr) }), ...(k.fl&&{ fl:on(k.fl) }) }; })] }; // the step already taken is not taken back
 } };
-['axe','spear'].forEach((type,i) => { WEAPONS[type] = sets[i]({ ready, from, free, attack, L:'parryL', R:'parryR' }); });
+['axe','spear'].forEach((type,i) => { WEAPONS[type] = sets[i]({ ready, from, free, attack, L:'parryL', R:'parryR' }); basics(type, WEAPONS[type].attacks); });
 // Everything else is the sword's clip with this weapon's guard and block put in, plus the weapon's own patch keys.
 const same = (a, b) => a && b && a.every((v,i) => v === b[i]);
 const refit = (clip, type, id) => {
@@ -1310,4 +1316,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum, mobility, TUCK };
+export { G, HOLD, EXTRA, BASICS, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum, mobility, TUCK };

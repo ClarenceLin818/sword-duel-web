@@ -82,10 +82,27 @@ Which heavy blows count as charged, Clarence, 30 Dec 2026, from clips of ten: th
 
 **Grabs**, Clarence, 30 Dec 2026: common to all, whoever does it, are "a wind up, flashing red to communicate cannot be blocked or parried, grabbing the player causing a camera change and the player being unable to move and higher damage than a regular attack". All of it is in `js/grabs.js` and the view, and comes with the type; the test checks each point for every grab. An enemy only brings his numbers (reach, damage, how long) and his clips.
 
+## Weapon classes
+
+Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … a Large Sword or Katana will be variants of a Sword … shared across all characters". So far there are the Sword, the Axe and the Spear, in `js/weapon-classes.js`. Who carries what, with the times: `docs/ROSTER.md`.
+
+| Layer | What it says |
+| --- | --- |
+| Class | The basic moves: rhythm, side they are parried from, sound, how they hurt |
+| Variant (a weapon) | How fast the whole weapon is, its weight, one hand or two, and at most one or two moves with a shape of their own, in the same time |
+| Whoever carries it | Damage and posture, body, which moves in which strings, signature attacks |
+| Look | A model, nothing else |
+
+- **Timing is strict, for bosses too** (Clarence, 31 Dec 2026). Nobody gets a single blow that comes earlier or later than his weapon says: the same combo with a delayed last blow feels unfair. A variant has one speed for all its moves. Enemies may be slower than a player as a whole, by role: `TEMPO`.
+- A signature attack is its owner's alone and keeps its own times: the Troll Chieftain's Frenzy and Rain of spears, the Hatamoto's charged sweep and grab.
+- No two enemies on one map have the same weapon and the same strings.
+- A mob on the fighters' skeleton plays the class's own clips: `wield` in `js/scout-moves.js` draws them from his stance, `carrying` in `js/scout.js` gives his spec reach, weight and sound. A big enemy keeps his own poses, and a move with `shares` takes its moments from the class (`hunter-moves.js`).
+- `test/weapon-classes.test.mjs` checks all of it for everybody, also for new ones.
+
 ## Changing something
 
 - For all attacks of a type: `ATTACK_TYPES` in `js/attack-types.js`.
-- For a blow that players and enemies share, such as the wide sweep of every spear (player, Troll, Troll Chieftain): `STRIKES` in `js/attack-types.js` has its times once, and everybody's clip is fitted to them.
+- For a basic blow of a sword, axe or spear, such as the wide sweep of every spear (player, Troll, Troll Chieftain): its class in `js/weapon-classes.js` has its times once, and everybody's clip is fitted to them.
 - To let an attack flash red from its first moment instead of just before the blow: `long:true, alarm:` in its clip, as the Chieftain's leap has.
 - For one enemy: `attacks`, `red` and `body` in his kit (a Scout-like one gets his types by himself, `armWith` in `js/scout.js`), his numbers in `js/numbers.js`.
 - To give an enemy a type he doesn't have yet: a clip, its name under the type in `attacks`, and for a grab the entries `grabs` and `holds`. Nothing else in the code names enemies.

@@ -46,6 +46,7 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 - `js/numbers.js`: his entry: health, posture, damage, rests, Souls. The head of the file explains every field. Balance numbers only there.
 - `js/<id>.js`: the spec (reach, look, sounds) and the Sim class.
 - `js/<id>-moves.js`: clips. A big mob's moves take their damage from `blows('<id>')`. Poses are keyframes in metres, seconds and degrees, `[right, up, forward]`.
+  With a sword, axe or spear he gets a variant from `js/weapon-classes.js` (an old one, or a new line there) and no times of his own: `carrying` in his spec and `wield` in his moves, as in `js/samurai.js` and `js/samurai-moves.js`; a big one gives his kit `variant` and his moves `shares`, as the Troll.
 - `js/<id>-model.js`: `PARTS`, `PAINT`, the weapon's shape, moods.
 - `test/<id>.test.mjs` for anything the shared tests don't cover. Scout-like mobs with the Scout's numbers join the list in `test/orcmob.test.mjs`.
 

@@ -1,7 +1,8 @@
 // The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his stance put in.
 // Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are none here.
-import { G, HOLD, DEFENCE, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum, mobility, TUCK } from './moves.js';
+import { BASICS, G, HOLD, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum, mobility, TUCK } from './moves.js';
 import { behind } from './backstab.js';
+import { VARIANTS, beat, timed } from './weapon-classes.js';
 
 export const free={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20];
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
@@ -11,6 +12,15 @@ export const at=(pose, t, root) => ({ t, root, ...pose, ...free, fr:[FR[0],0,FR[
 const ready=(t, root) => at(guard,t,root), held=(t, root) => at(hold,t,root);
 export const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 export const swing=(name, cut, [hit,end,chain,guardAt,total], keys, side, more) => ({ name, cut, hit, end, chain, guard:guardAt, total, side, next:null, ...more, keys });
+
+// The combo of somebody with a weapon of a class (weapon-classes.js): the players' own clips with his stance put in at both ends, in the time of his variant and role.
+// own: the moves that have a shape of their own, as { slash2:swing(…) } drawn in any time; the pose they begin with is put in here. hand: changes every key, for somebody who holds the weapon with one hand.
+export const wield=(type, variant, role, { guard, own={}, hand=k => k, fr=FR, fl=FL }) => { const out={}, C=BASICS[VARIANTS[variant].of]; let was=null;
+  for (const mv of ['slash1','slash2','slash3']) { const { glint, ...m }=own[mv]||C[mv], end=m.keys.at(-1), root=end.root;
+    const keys=m.keys.slice(1,-1).filter((k,i) => own[mv]||was||i).map(k => hand({ ...k })); // without the key that a player's first blow shares with his charged one
+    const first=was?from(was.keys,was.chain):{ t:0, root:0, ...free, ...guard, fr, fl }, last={ t:m.total, root, ...free, ...guard, fr:[fr[0],0,fr[2]+root], fl:[fl[0],0,fl[2]+root] };
+    was={ ...m, keys:[first,...keys,last] }; out[mv]={ ...timed(was,beat(variant,mv,role)), side:beat(variant,mv).side, next:mv==='slash3'?null:`${type}_slash${+mv.at(-1)+1}` }; }
+  return out; };
 
 const swat=[ ready(0,0),
   { t:.15, root:0, p:[.03,-.10,-.06], c:[1,-30,2], g:[.29,1.17,.18], d:[.22,.90,-.40], e:[0,.40,.91], ...free, hs:.17 },

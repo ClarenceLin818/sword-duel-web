@@ -5,7 +5,8 @@ import { Sim, ARMS, RULES, RIPOSTE, IMPACT, ATTACKS, CHARGES, DASH, fighter } fr
 import { mark } from './attack-types.js';
 import { EXTRA } from './moves.js';
 import { ASIDE } from './scout-moves.js';
-import { BLADES } from './blades.js';
+import { BLADES, CLEARS } from './blades.js';
+import { VARIANTS, classOf } from './weapon-classes.js';
 import { joins } from './registry.js';
 
 export const SCOUT={
@@ -19,8 +20,12 @@ export const SCOUT={
 // Makes a weapon that has only a combo out of a spec like the one above: slash1, slash2 and so on, as many as the spec has damages for. Its clips are called after it, as in stick_slash1.
 // blow: the kind of weapon whose reactions it causes. as: for a clip that isn't one of the usual three blows, the one of them it hurts like.
 // charge: { damage, cost, reach, clears } if holding attack charges it, with a clip for each of CHARGES. grab: see Tosses in blocks.js, with the clips grab and hold; lunge: how far he steps for it.
+// Somebody like the Scout with a weapon of a class, see weapon-classes.js: its weight, sound and how it hurts come from there. How far each blow reaches, which jumps clear it and from how far his answer to a parry lands are worked out from his clips and the length of his weapon (tools/blades.mjs), not written down.
+const BODY=.35, ARRIVES=.05; // metres from the middle of whoever is hit to where the weapon meets them; how much nearer than its full reach a blow after a parry has to bring him
+export const carrying=(variant, spec) => { const C=classOf(variant), of=BLADES[spec.arm]||{}, reach=spec.damage.map((_,i) => +(Math.max(0,...(of['slash'+(i+1)]||[]).map(r => r[3]))/100+BODY).toFixed(2));
+  return { ...spec, variant, weight:VARIANTS[variant].weight, sounds:C.sounds||undefined, blow:C.hurts, reach, clears:spec.damage.map((_,i) => CLEARS[spec.arm]?.['slash'+(i+1)]??null), riposte:+(reach[0]+EXTRA[spec.arm+'_slash1'].ch.root.at(-1)[1]-ARRIVES).toFixed(2) }; };
 export const armWith=spec => { const id=spec.arm; RIPOSTE.reach[id]=spec.riposte; for (const k in spec.weight) IMPACT.weight[k][id]=spec.weight[k];
-  const A=ARMS[id]={ id, type:id, blow:'sword', speed:1, parried:spec.parried, sounds:spec.sounds, M:Object.fromEntries(spec.damage.map((_,i) => { const mv='slash'+(i+1), c=EXTRA[id+'_'+mv], blade=BLADES[id]?.[mv]||null, edge=Math.asin(RULES.radius/spec.reach[i]), at=blade?blade.map(r => Math.atan2(r[2],r[3])):[0];
+  const A=ARMS[id]={ id, type:id, blow:spec.blow||'sword', speed:1, parried:spec.parried, sounds:spec.sounds, M:Object.fromEntries(spec.damage.map((_,i) => { const mv='slash'+(i+1), c=EXTRA[id+'_'+mv], blade=BLADES[id]?.[mv]||null, edge=Math.asin(RULES.radius/spec.reach[i]), at=blade?blade.map(r => Math.atan2(r[2],r[3])):[0];
   return [mv,{ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:c.chain, guard:c.guard, total:c.total, next:i<spec.damage.length-1?'slash'+(i+2):null, as:c.as, damage:spec.damage[i], posture:spec.cost[i], reach:spec.reach[i], near:0, travel:spec.reach[i]+c.ch.root.at(-1)[1],
     parry:c.side, heavy:!!c.heavy, clears:spec.clears[i], root:c.ch.root, blade, arc:[Math.min(...at)-edge,Math.max(...at)+edge] }]; })) };
   const special=(mv, more) => { const c=EXTRA[id+'_'+mv]; return A.M[mv]={ clip:id+'_'+mv, speed:1, hit:c.hit, end:c.end, chain:null, guard:c.guard, total:c.total, glint:c.glint, next:null, near:0, parry:c.side, heavy:true, clears:null, root:c.ch.root, blade:null, arc:[-.35,.35], ...more }; }, { charge, grab }=spec;

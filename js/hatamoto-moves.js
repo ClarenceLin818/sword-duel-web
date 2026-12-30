@@ -2,50 +2,20 @@
 // fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get hatamoto_ in front.
 // At the end: how somebody he throws goes over his shoulder, and how they get up again.
 import { EXTRA, MOVE_SETS, samplePose, G, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
-import { free, swing, enlist } from './scout-moves.js';
+import { free, from, enlist, wield } from './scout-moves.js';
+import { rise } from './samurai-moves.js';
 import { ENDS } from './backstab.js';
 
 const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), FR=[.13,0,.20], FL=[-.15,0,-.20], hs=.20;
 const at=(pose, t, root, more) => ({ t, root, ...pose, ...free, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
-const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 const one=(g, d, e, l) => ({ g, d, e, lw:0, l }); // the sword in the right hand alone, the left one at l
 
 // Ready: the sword upright beside his right shoulder. The block brings it down in front of him.
 export const guard={ p:[0,-.09,0], c:[4,-20,0], g:[.31,1.09,.27], d:[.20,.95,-.10], e:[0,.10,.99], hs };
 export const hold={ p:[0,-.13,-.03], c:[3,-6,0], g:[.20,1.10,.46], d:[-.42,.86,.22], e:[-.2,-.34,.92], hs };
 
-// ---------- the combo ----------
-const cut=[ at(guard,0,0),
-  { t:.15, root:0, p:[.03,-.10,-.06], c:[0,-34,3], g:[.33,1.24,.12], d:[.28,.84,-.46], e:[0,.48,.87], ...free, hs },
-  { t:.31, root:0, p:[.05,-.12,-.10], c:[-5,-50,5], g:[.36,1.38,-.04], d:[.36,.60,-.70], e:[0,.76,.65], hs, fr:[.13,.06,.26], fl:[-.15,0,-.20] },
-  { t:.38, root:.08, p:[.05,-.12,-.08], c:[-6,-52,5], g:[.37,1.39,-.06], d:[.38,.54,-.75], e:[0,.81,.58], fr:[.14,.12,.46], fl:[-.15,0,-.20] },
-  { t:.43, root:.34, c:[4,-18,1], g:[.27,1.34,.33], d:[.30,.74,.60], e:[-.3,-.5,.8] },
-  { t:.46, root:.48, p:[0,-.17,.05], c:[12,8,-3], g:[.08,1.13,.56], d:[.24,.14,.96], e:[-.75,-.6,.3], fr:[.13,0,.74], fl:[-.15,.07,.10] },
-  { t:.50, root:.52, c:[17,28,-6], g:[-.10,1.00,.52], d:[-.28,-.14,.95], e:[-.8,-.55,-.24] },
-  { t:.56, root:.52, p:[-.02,-.20,.06], c:[19,41,-7], g:[-.26,.86,.30], d:[-.80,-.38,.46], e:[-.42,-.3,-.85], fr:[.13,0,.74], fl:[-.15,.07,.16] },
-  { t:.63, root:.52, p:[-.02,-.20,.06], c:[18,44,-7], g:[-.28,.86,.26], d:[-.88,-.32,.34], e:[-.3,-.3,-.9], fr:[.13,0,.74], fl:[-.15,.07,.16], ...free, hs },
-  { t:.78, root:.52, c:[16,40,-6], g:[-.27,.87,.28], d:[-.86,-.30,.42], e:[-.3,-.4,-.85], fr:[.13,0,.74], fl:[-.15,.07,.16] }, at(guard,1.14,.52) ];
-// The edge turns over at his left knee and comes up again across the body.
-const rise=[ from(cut,.63),
-  { t:.12, root:.02, p:[-.04,-.23,.03], c:[17,54,-7], g:[-.31,.82,.16], d:[-.80,-.42,-.42], e:[-.5,.86,.1], hs, fl:[-.17,.07,-.18] },
-  { t:.24, root:.08, p:[-.04,-.23,.02], c:[14,58,-5], g:[-.31,.83,.12], d:[-.70,-.46,-.54], e:[-.5,.86,-.1], fr:[.13,0,.22], fl:[-.17,.10,.10] },
-  { t:.31, root:.28, c:[12,28,0], g:[-.18,.92,.44], d:[-.60,-.36,.71], e:[.2,.8,.56] },
-  { t:.35, root:.35, p:[0,-.16,.06], c:[8,6,1], g:[.02,1.06,.56], d:[-.08,.06,.99], e:[.62,.78,0], fr:[.13,0,.22], fl:[-.16,0,.54] },
-  { t:.39, root:.36, c:[3,-16,3], g:[.22,1.24,.46], d:[.46,.50,.73], e:[.6,.5,-.6] },
-  { t:.45, root:.36, p:[.02,-.10,.02], c:[-3,-32,5], g:[.35,1.40,.22], d:[.62,.77,.12], e:[.5,-.25,-.8], fr:[.13,0,.22], fl:[-.16,0,.54] },
-  { t:.53, root:.36, p:[.02,-.09,.01], c:[-4,-35,5], g:[.35,1.43,.16], d:[.56,.82,-.08], e:[.3,-.12,-.95], fr:[.13,0,.22], fl:[-.16,0,.54], ...free, hs },
-  { t:.68, root:.36, c:[-2,-32,4], g:[.34,1.40,.18], d:[.52,.85,-.06], e:[.3,-.12,-.95], fr:[.13,0,.22], fl:[-.16,0,.54] }, { t:.86, fr:[.13,.05,.44], fl:[-.16,0,.44] }, at(guard,1.04,.36) ];
-// From high over his right shoulder straight down, with a stamp.
-const fall=[ from(rise,.53),
-  { t:.18, root:0, p:[0,-.06,-.02], c:[-6,-18,2], g:[.17,1.50,.24], d:[.40,.78,-.48], e:[.1,.5,.86], hs, fr:[.13,.04,-.04], fl:[-.16,0,.18] },
-  { t:.36, root:.03, p:[0,-.01,-.06], c:[-11,-6,0], g:[.08,1.56,.18], d:[.26,.60,-.76], e:[.1,.77,.63], fr:[.14,.14,.12], fl:[-.16,0,.18] },
-  { t:.48, root:.08, p:[0,.01,-.06], c:[-13,-5,0], g:[.07,1.57,.14], d:[.24,.54,-.81], e:[.1,.81,.57], fr:[.14,.22,.30], fl:[-.16,0,.18] },
-  { t:.54, root:.42, c:[2,0,0], g:[.03,1.50,.46], d:[.02,.88,.48], e:[0,-.48,.88], fr:[.13,.06,.68] },
-  { t:.57, root:.56, p:[0,-.18,.05], c:[15,4,0], g:[0,1.13,.58], d:[0,.24,.97], e:[0,-.97,.24], fr:[.13,0,.82], fl:[-.16,.08,.24] },
-  { t:.61, root:.60, c:[27,6,0], g:[0,.92,.58], d:[0,-.30,.95], e:[0,-.95,-.30] },
-  { t:.67, root:.60, p:[0,-.25,.04], c:[33,6,0], g:[0,.80,.50], d:[0,-.48,.88], e:[0,-.88,-.48], fr:[.13,0,.82], fl:[-.16,.08,.30] },
-  { t:.80, root:.60, p:[0,-.25,.04], c:[32,6,0], g:[0,.80,.50], d:[0,-.46,.89], e:[0,-.89,-.46] },
-  { t:1.02, root:.60, p:[0,-.24,.03], c:[29,4,0], g:[.02,.82,.50], d:[.04,-.38,.92], e:[0,-.92,-.38], fr:[.13,0,.82], fl:[-.16,.07,.30], ...free, hs }, at(guard,1.44,.60) ];
+// ---------- the combo: the cuts of every sword, with the Samurai's rising cut in the middle ----------
+const attacks=wield('hatamoto','longsword','inter',{ guard, own:{ slash2:rise } }), left=mv => from(attacks[mv].keys,attacks[mv].chain); // left: the pose in which the next one begins
 
 // ---------- the charged sweep ----------
 // He sinks down with the sword drawn back over his left hip, as if out of its scabbard, waits, and goes through the enemy with one long level cut. On his left the player's own fighter
@@ -63,12 +33,10 @@ const sweep=[ coil(.46,0,{ root:-.02, fr:[.17,0,.14], fl:[-.17,0,-.30] }), coil(
   { t:1.72, root:1.67, c:[7,-28,1], g:[.36,1.11,.22], d:[.34,.92,-.18], e:[-.1,.2,.97], look:0 }, at(guard,CHARGE.total,1.67,{ look:0 }) ];
 const charged=(name, keys) => ({ name, cut:'Level, from his left hip to the right', hit:CHARGE.hit, end:CHARGE.end, chain:null, guard:CHARGE.back, total:CHARGE.total, glint:CHARGE.hit-.30, side:'parryR', heavy:true, next:null, keys:[...keys,...sweep] });
 
-const attacks={ slash1:swing('Shoulder cut','High right to low left',[.46,.56,.63,.78,1.14],cut,'parryL'), slash2:swing('Rising cut','Low left to high right',[.35,.45,.53,.68,1.04],rise,'parryR'), slash3:swing('Straight cut','Straight down from overhead',[.57,.67,null,1.12,1.44],fall,'parryL',{ heavy:true }) };
-attacks.slash1.next='hatamoto_slash2'; attacks.slash2.next='hatamoto_slash3';
 // Their first keys are put in further down.
 const across={ t:.31, root:0, p:[0,-.15,0], c:[6,12,0], g:[.06,1.08,.42], d:[-.42,.84,.34], e:[-.2,-.3,.9], hs, look:0, fr:[.15,.04,.10], fl:[-.16,0,-.10] };
 const others={
-  thrust:charged('Charged sweep',[ at(guard,0,0,{ look:0 }), across ]), charge2:charged('Charged sweep, out of the shoulder cut',[ { ...from(cut,.63), look:0 } ]), charge3:charged('Charged sweep, out of the rising cut',[ { ...from(rise,.53), look:0 }, across ]) };
+  thrust:charged('Charged sweep',[ at(guard,0,0,{ look:0 }), across ]), charge2:charged('Charged sweep, out of the shoulder cut',[ { ...left('slash1'), look:0 } ]), charge3:charged('Charged sweep, out of the rising cut',[ { ...left('slash2'), look:0 }, across ]) };
 
 // ---------- the grab ----------
 // The sword goes down behind his right side, the open left hand comes back beside his ear, and then he lunges for the collar. A miss leaves him stretched out.

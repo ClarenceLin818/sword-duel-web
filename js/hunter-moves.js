@@ -1,16 +1,18 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
-import { blows } from './numbers.js';
-import { STRIKES, paced } from './attack-types.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, retimed } from './body.js';
+import { NUMBERS, blows } from './numbers.js';
+import { beat } from './weapon-classes.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
-// A clip of theirs at the times of a blow that all spears share, see STRIKES in attack-types.js. It is drawn as if it hit from .56 to .72.
-const swung=(m, S=STRIKES.spear.sweep) => { const at=paced(S,.56,.72), first=r => [at(r[0]),...r.slice(1)]; return { ...m, total:at(m.total), aim:at(m.aim), ...(m.chain&&{ chain:at(m.chain) }), hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(first), tracks:Object.fromEntries(Object.entries(m.tracks).map(([k,v]) => [k,v.map(k==='left'||k==='right'?r => [at(r[0]),at(r[1]),...r.slice(2)]:first)])) }; };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees straighter he keeps his back than the Troll.
-// names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that gets the Troll's moves and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
-export function hunter({ id, SCALE, BODY, stoop=0, names={}, more=() => ({}) }) {
+// variant: which spear he has, see weapon-classes.js. His basic blows are drawn for his own body and come at the times of that spear.
+// names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that gets the Troll's moves (thrust: his stab as it was drawn, slower) and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
+export function hunter({ id, variant, SCALE, BODY, stoop=0, names={}, more=() => ({}) }) {
   const old=Object.fromEntries(Object.entries(names).map(([k,v]) => [v,k])), named=k => names[k]||k, HURT=Object.fromEntries(Object.entries(blows(id)).map(([k,v]) => [old[k]||k,v])); // damage and posture of every attack
+
+  // A blow of his, drawn in its own time, in the time of the move that everybody with a spear has.
+  const shared=(m, move) => { const b=beat(variant,move,NUMBERS[id].type), h=m.hits[0]; return { ...retimed(m,[[h.at,b.hit],[h.end,b.end],[m.chain,b.chain],[m.total,b.total]]), shares:move }; };
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
@@ -56,21 +58,22 @@ function bossPose(clip, t) {
 
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in boss-moves.js.
-const stab = { name:'Long stab', side:'parryL', total:1.45, aim:.46, chain:.80, ...HURT.stab, hits:[{ at:.56, end:.66, by:'spear', front:1.5 }], go:[[.30,0],[.60,.95]], tracks:{
+const thrust = { name:'Long stab', side:'parryL', total:1.45, aim:.46, chain:.80, ...HURT.stab, hits:[{ at:.56, end:.66, by:'spear', front:1.5 }], go:[[.30,0],[.60,.95]], tracks:{
   hand:[[.18,.31,.08,-.06],[.36,.34,.13,-.27],[.44,.33,.14,-.29],[.52,.22,.17,.18],[.58,.16,.21,.56],[.66,.14,.21,.60],[.82,.12,.17,.48],[1.10,.26,.06,.12]],
   spear:[[.20,-10,7,0],[.36,-7,3,30],[.46,-6,2,50],[.56,-3,0,90],[.68,2,-1,96],[.86,-6,3,80],[1.12,-14,11,20]], hold:[[.36,0,.52,1],[.48,0,.46,1],[.58,0,.17,1],[.70,0,.15,1],[.92,0,.30,1],[1.15,0,.46,1]],
   body:[[.20,24,-32,2],[.40,16,-50,4],[.48,20,-40,3],[.58,33,24,-2],[.68,36,36,-3],[.86,33,28,-2],[1.14,27,-12,0]], hips:[[.36,.02,-.13,-.11],[.52,0,-.17,.05],[.64,-.01,-.20,.12],[.86,0,-.17,.08],[1.16,0,-.12,0]], head:[[.36,-12,-6,.2],[.56,-20,0,.8],[.80,-18,0,.3]],
   left:[[.30,.54,-.15,.36,.11],[1.02,1.24,-.14,.19]], right:[[.10,.28,.19,-.24,.05],[1.20,1.40,.17,-.17]] } };
+const stab = shared(thrust,'slash1');
 // The point swings on past his left side and comes back level, from left to right.
 const REACHED={
   hand:[[.16,.10,.20,.34],[.34,.02,.22,.32],[.44,.04,.21,.36],[.56,.14,.18,.44],[.68,.26,.14,.42],[.80,.33,.12,.30],[.96,.35,.10,.18],[1.20,.29,.05,.12]],
   spear:[[.14,-48,14,40],[.28,-108,22,8],[.38,-128,20,0],[.46,-114,10,-4],[.56,-62,1,0],[.64,-4,-3,0],[.72,46,0,0],[.84,86,8,4],[.96,92,12,6],[1.20,30,20,2]], hold:[[.20,0,.36,1],[.56,0,.40,1],[.90,0,.40,1],[1.20,0,.46,1]],
   body:[[.16,26,46,-4],[.32,18,58,-6],[.44,20,46,-4],[.56,28,12,0],[.68,32,-26,4],[.80,30,-46,5],[.98,27,-50,5],[1.24,26,-28,1]], hips:[[.32,-.04,-.13,-.02],[.56,0,-.19,.06],[.76,.03,-.18,.06],[1.24,0,-.12,0]], head:[[.32,-12,6,.2],[.56,-16,0,.7],[.86,-14,-6,.2]] };
-const sweep = swung({ name:'Wide sweep', side:'parryR', total:1.50, aim:.38, chain:.90, ...HURT.sweep, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.60]], tracks:{ ...REACHED,
-  left:[[.04,.24,-.20,.14],[1.20,1.42,-.14,.19]], right:[[.28,.52,.22,.10,.10],[.98,1.18,.17,-.17]] } });
+const sweep = shared({ name:'Wide sweep', side:'parryR', total:1.50, aim:.38, chain:.90, ...HURT.sweep, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.60]], tracks:{ ...REACHED,
+  left:[[.04,.24,-.20,.14],[1.20,1.42,-.14,.19]], right:[[.28,.52,.22,.10,.10],[.98,1.18,.17,-.17]] } },'slash3');
 // The same swing the other way round, from right to left, for whoever goes on after the sweep.
 const BACK=rows => rows.filter(r => r[0]>.30&&r[0]<1.0).map(r => [+(1.28-r[0]).toFixed(2),...r.slice(1)]).reverse();
-const backhand = (hurt, more) => swung({ name:'Backhand sweep', side:'parryL', total:1.50, aim:.38, chain:.90, ...hurt, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.80]], ...more, tracks:{ ...Object.fromEntries(Object.entries(REACHED).map(([k,v]) => [k,BACK(v)])), left:[[.26,.50,-.16,.26,.10],[1.20,1.42,-.14,.19]], right:[[.98,1.18,.17,-.17]] } },STRIKES.spear.backhand);
+const backhand = (hurt, more) => shared({ name:'Backhand sweep', side:'parryL', total:1.50, aim:.38, chain:.90, ...hurt, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.80]], ...more, tracks:{ ...Object.fromEntries(Object.entries(REACHED).map(([k,v]) => [k,BACK(v)])), left:[[.26,.50,-.16,.26,.10],[1.20,1.42,-.14,.19]], right:[[.98,1.18,.17,-.17]] } },'backhand');
 // He springs up with the spear over his head and drives it down into the ground.
 const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, total:2.00, aim:.56, ...HURT.plunge, hits:[{ at:.78, end:.88, by:'spear', front:2.1, tall:2.0 }], go:[[.40,0],[.78,1.50]], tracks:{
   hand:[[.16,.30,.14,.02],[.34,.30,.52,-.02],[.50,.26,.76,-.06],[.62,.25,.80,-.08],[.70,.22,.74,.10],[.78,.18,.52,.40],[.86,.14,.32,.52],[1.02,.14,.29,.50],[1.24,.16,.31,.44],[1.40,.22,.16,.30],[1.70,.27,.04,.12]],
@@ -91,7 +94,7 @@ const skip = { name:'Spring back', side:'parryL', calls:true, total:.85, aim:.44
   hand:[[.12,.28,.04,.06],[.28,.34,.22,.02],[.46,.36,.26,.02]], spear:[[.12,-12,16,0],[.46,-5,20,10]], body:[[.12,34,-22,0],[.26,16,-26,0],[.44,32,-32,2],[.60,26,-24,0]], hips:[[.10,0,-.24,.05],[.26,0,.02,-.02],[.44,0,-.24,-.04],[.60,0,-.13,-.02]], head:[[.12,-22,0,.2],[.30,-8,0,.6],[.46,-20,0,.2]],
   left:[[.08,.38,-.15,.22,.22]], right:[[.12,.43,.18,-.22,.20]] } };
 
-const MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, skip, ...more({ stab, sweep, plunge, javelin, skip, backhand },HURT) })) { const was=MOVES[named(m.after||{ sweep:'stab', plunge:'sweep' }[k])], n=named(k);
+const MOVES={}; for (const [k,m] of Object.entries({ stab, sweep, plunge, javelin, skip, ...more({ stab, sweep, plunge, javelin, skip, backhand, thrust },HURT) })) { const was=MOVES[named(m.after||{ sweep:'stab', plunge:'sweep' }[k])], n=named(k);
   MOVES[n]=drawn({ ...m, id:n, turns:0, after:was&&{ lines:was.lines, chain:was.chain, feet:was.footing.map(f => f(was.chain)) }, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8, ...h })) }); }
 
 const KNEEL={ body:[38,-6,0], hips:[0,-.47,.02], hand:[.30,.26,.34], spear:[6,84,0], hold:[.10,.40,0] };

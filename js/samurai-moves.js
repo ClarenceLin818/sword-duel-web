@@ -1,8 +1,8 @@
-// The Samurai's clips with his katana: a cut from the shoulder, a rising cut back and a straight one from overhead, a block and two parries, and the fighters' own reactions with
+// The Samurai's clips with his katana: the cuts of every sword with a rising one of his own in the middle, a block and two parries, and the fighters' own reactions with
 // his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get samurai_ in front. While nobody is about, the sword is in its scabbard.
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
-import { swing, enlist } from './scout-moves.js';
-import { at, from, defence, joined } from './orcmob-moves.js';
+import { swing, enlist, wield } from './scout-moves.js';
+import { at, defence } from './orcmob-moves.js';
 import { SAYA } from './samurai-armor.js';
 
 const two={ lw:1, l:[-.1,1.1,.42], hs:.18 }, FL=[-.16,0,-.20];
@@ -18,19 +18,9 @@ export const sheathed=(q, out=0) => { const a=(q.c[1]*.45+(q.hy||0))*Math.PI/180
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), blend=(a, b, k) => { const o={}; for (const c of ['g','d','e','l']) o[c]=mix(a[c],b[c],k); o.lw=a.lw+(b.lw-a.lw)*k; o.hs=.18; return o; };
 const SWEEP={ g:[.10,1.12,.50], d:[-.84,.34,.40], e:[.38,-.10,.92], lw:0, l:[-.20,.95,.22], hs:.18 }; // the point has just left the scabbard and comes round in front of him
 
-// ---------- the combo ----------
-const kesa=[ at(guard,0,0),
-  { t:.13, root:0, p:[.03,-.10,-.05], c:[0,-32,3], g:[.31,1.27,.14], d:[.18,.88,-.44], e:[0,.44,.90], ...two },
-  { t:.27, root:0, p:[.04,-.12,-.09], c:[-3,-47,4], g:[.36,1.38,.00], d:[.30,.64,-.71], e:[0,.71,.70], fr:[.14,.05,.24], fl:FL },
-  { t:.345, root:.07, p:[.04,-.11,-.08], c:[-5,-50,5], g:[.37,1.40,-.03], d:[.32,.55,-.77], e:[0,.77,.60], fr:[.14,.11,.42], fl:FL },
-  { t:.39, root:.29, c:[4,-18,0], g:[.27,1.34,.33], d:[.30,.76,.58], e:[-.3,-.47,.82] },
-  { t:.42, root:.43, p:[0,-.16,.05], c:[11,8,-3], g:[.09,1.11,.55], d:[.12,.20,.97], e:[-.62,-.76,.22], fr:[.14,0,.66], fl:[-.16,.07,.08] },
-  { t:.46, root:.47, c:[15,28,-5], g:[-.12,.96,.50], d:[-.48,-.26,.84], e:[-.72,-.64,-.28] },
-  { t:.51, root:.47, p:[-.02,-.18,.06], c:[17,40,-6], g:[-.25,.86,.31], d:[-.81,-.43,.40], e:[-.45,-.35,-.82], fr:[.14,0,.66], fl:[-.16,.07,.12] },
-  { t:.58, root:.47, p:[-.02,-.18,.06], c:[17,44,-6], g:[-.28,.85,.24], d:[-.88,-.42,.22], e:[-.3,-.3,-.9], fr:[.14,0,.66], fl:[-.16,.07,.13], ...two },
-  { t:.71, root:.47, c:[16,41,-5], g:[-.27,.86,.26], d:[-.86,-.40,.32], e:[-.3,-.35,-.88], fr:[.14,0,.66], fl:[-.16,.06,.12] }, at(guard,1.04,.47) ];
+// ---------- the combo: the cuts of every sword, but the second one is his own ----------
 // The way back up: from beside his left knee to over his right shoulder.
-const rise=[ from(kesa,.58),
+export const rise=swing('Rising cut','Low left to high right',[.34,.43,.50,.64,1.00],[ {},
   { t:.12, root:.02, p:[-.03,-.19,.03], c:[15,54,-6], g:[-.32,.86,.12], d:[-.80,-.40,-.44], e:[-.58,.24,.78], ...two, fl:[-.18,.10,-.10] },
   { t:.23, root:.08, p:[-.03,-.19,.03], c:[13,60,-5], g:[-.33,.86,.07], d:[-.66,-.42,-.62], e:[-.68,.52,.52], fl:[-.18,.11,.10] },
   { t:.30, root:.27, c:[10,28,-1], g:[-.20,.93,.41], d:[-.66,-.30,.69], e:[.40,.62,.67] },
@@ -38,18 +28,8 @@ const rise=[ from(kesa,.58),
   { t:.385, root:.37, c:[1,-15,3], g:[.21,1.23,.46], d:[.48,.42,.77], e:[.62,.46,-.63] },
   { t:.43, root:.37, p:[.02,-.08,.03], c:[-3,-31,4], g:[.34,1.36,.26], d:[.68,.70,.20], e:[.45,-.2,-.87], fr:[.14,0,.20], fl:[-.17,0,.52] },
   { t:.50, root:.37, p:[.02,-.07,.03], c:[-4,-35,4], g:[.36,1.40,.18], d:[.60,.80,-.02], e:[.3,-.25,-.92], fr:[.14,0,.20], fl:[-.17,0,.52], ...two },
-  { t:.64, root:.37, c:[-3,-33,4], g:[.35,1.38,.19], d:[.56,.83,.02], e:[.3,-.2,-.93], fr:[.14,0,.20], fl:[-.17,0,.52] }, { t:.82, fr:[.14,.05,.40], fl:[-.17,0,.42] }, at(guard,1.00,.37) ];
-// Both hands over his head, one long step, and straight down. He stays low behind the point for a moment.
-const split=[ from(rise,.50),
-  { t:.17, root:0, p:[0,-.07,-.01], c:[-5,-18,1], g:[.18,1.50,.29], d:[.34,.82,-.46], e:[0,.46,.89], ...two, fr:[.14,.04,-.06], fl:[-.17,0,.15] },
-  { t:.34, root:.03, p:[0,-.02,-.05], c:[-10,-3,0], g:[.03,1.56,.21], d:[.02,.40,-.92], e:[0,.92,.40], fr:[.14,.13,.10], fl:[-.17,0,.15] },
-  { t:.46, root:.09, p:[0,-.01,-.05], c:[-13,-2,0], g:[.02,1.57,.16], d:[.01,.26,-.97], e:[0,.97,.26], fr:[.14,.20,.30], fl:[-.17,0,.15] },
-  { t:.52, root:.38, c:[2,2,0], g:[.02,1.51,.47], d:[0,.88,.48], e:[0,-.48,.88], fr:[.14,.06,.62] },
-  { t:.55, root:.51, p:[0,-.18,.05], c:[14,6,0], g:[0,1.12,.57], d:[0,.25,.97], e:[0,-.97,.25], fr:[.14,0,.77], fl:[-.17,.08,.20] },
-  { t:.60, root:.55, c:[25,8,0], g:[0,.89,.59], d:[0,-.34,.94], e:[0,-.94,-.34] },
-  { t:.65, root:.55, p:[0,-.26,.04], c:[28,8,0], g:[0,.82,.54], d:[0,-.46,.89], e:[0,-.89,-.46], fr:[.14,0,.77], fl:[-.17,.08,.24] },
-  { t:1.00, root:.55, p:[0,-.25,.04], c:[25,6,0], g:[.01,.84,.54], d:[0,-.36,.93], e:[0,-.93,-.36], fr:[.14,0,.77], fl:[-.17,.08,.24], ...two }, at(guard,1.42,.55) ];
-export const attacks=joined('samurai',{ slash1:swing('Shoulder cut','High right to low left',[.42,.51,.58,.71,1.04],kesa,'parryL'), slash2:swing('Rising cut','Low left to high right',[.34,.43,.50,.64,1.00],rise,'parryR'), slash3:swing('Straight cut','Straight down from overhead',[.55,.65,null,1.08,1.42],split,'parryL',{ heavy:true }) });
+  { t:.64, root:.37, c:[-3,-33,4], g:[.35,1.38,.19], d:[.56,.83,.02], e:[.3,-.2,-.93], fr:[.14,0,.20], fl:[-.17,0,.52] }, { t:.82, fr:[.14,.05,.40], fl:[-.17,0,.42] }, at(guard,1.00,.37) ],'parryR');
+export const attacks=wield('samurai','katana','basic',{ guard, own:{ slash2:rise }, fr:[.14,0,.20], fl:FL });
 addMomentum('sword',attacks,{ curve, prepare });
 
 // ---------- when he has won: he flicks the blade clean, puts it away and bows ----------
