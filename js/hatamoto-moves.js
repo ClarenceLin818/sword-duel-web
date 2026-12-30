@@ -49,7 +49,7 @@ const fall=[ from(rise,.53),
 
 // ---------- the charged sweep ----------
 // He sinks down with the sword drawn back over his left hip, as if out of its scabbard, waits, and goes through the enemy with one long level cut. On his left the player's own fighter
-// doesn't cover the red flash. It is the same blow out of every attack of the combo.
+// doesn't cover the flash. It is the same blow out of every attack of the combo.
 const CHARGE={ hit:1.06, end:1.17, back:1.62, total:1.95 };
 const coil=(t, k=0, more) => ({ t, p:[-.05,-.23-.03*k,-.06-.03*k], c:[13+3*k,54+6*k,-5], g:[-.30,.86-.02*k,.12-.04*k], d:[-.82,-.08,-.56], e:[-.56,.1,.82], ...free, hs, look:-8, ...more });
 const sweep=[ coil(.46,0,{ root:-.02, fr:[.17,0,.14], fl:[-.17,0,-.30] }), coil(.70,.6,{ root:-.03, fr:[.17,0,.14], fl:[-.17,0,-.30] }), coil(.90,1,{ root:-.03, fr:[.17,.05,.20], fl:[-.17,0,-.30] }),

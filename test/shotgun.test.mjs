@@ -3,11 +3,12 @@ import { loadWeapons, pack, RULES, ARMS } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { SERGEANT } from '../js/sergeant.js';
 import { MOBS, CHEST, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/island-map.js';
+import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const N=ISLAND.gun, SERG=10, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13);
 const put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), hits=g => kinds(g,'hit').filter(e => e.move==='shotgun').map(e => e.by).sort((a,b) => a-b);
-const game=(w=0) => { const g=new IslandSim({ seed:4 }); g.begin([w]); g.p.gun=true; return g; }, beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
+const game=(w=0) => { const g=new IslandSim({ seed:seedFor('spin') }); g.begin([w]); g.p.gun=true; return g; }, beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
 const OPEN=ISLAND.box.button, go=(yaw, o={}) => pack({ loose:true, yaw, ...o }), pull=(yaw, o) => go(yaw,{ map:1, ...o }), run=(g, n, press=() => go(0)) => { for (let i=0;i<n;i++) g.tick([press(i)]); return g; };
 // The player alone on the flat ground by the first campfire, looking along z, with the mobs in list put at [angle, distance] and standing still.
 const range=(list, w) => { const g=game(w), p=g.p; beat(g,...all.filter(i => !list.some(l => l[0]===i))); put(p,57,34); p.face=0; for (const [i,a,d] of list) { const m=g.s.f[i]; put(m,57+Math.sin(a)*d,34+Math.cos(a)*d); m.home=[m.x,m.z]; m.face=m.eyes=a; } return g; }; // they look away from the player

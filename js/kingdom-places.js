@@ -1,6 +1,6 @@
 // Where everybody and everything stands along Kingsbell Road. This is the file to change when somebody or something is added, moved or taken away; the shape of the land is in kingdom-map.js, and what the scenery looks like in kingdom-world.js.
 // kind: an id from the cards, js/catalog.js. at: his place. face: the place he looks at. patrol: he walks to and fro between these two. The boss comes last. Places are [x, z] in metres. up: the storey of the Wizards' tower.
-// holds: what is in a chest: 'spin' (the spin attack), 'gun' (the shotgun), 'pot' (a fourth healing pot) or 'souls' (as many as purse says). size: wide, deep, high, in metres. A level can have one or two chests, a lever and gates; the rules for them are in js/island.js.
+// tier: of a chest: 1 on the way, 2 behind the boss. What is in it is drawn for every game, see js/chests.js. size: wide, deep, high, in metres. A level can have one or two chests, a lever and gates; the rules for them are in js/island.js.
 // After changing something that stands in the way run the level's tool (tools/kingdom-objects.mjs) and tools/barriers.mjs.
 const D=Math.PI/180;
 
@@ -19,7 +19,7 @@ export const ROOF={ floor:28.5, r:12.9, home:round(85,5.5), chest:round(85,11), 
 
 // ---------- who stands where, and the chests ----------
 // The large chest is on the tower's roof, the small one in the hidden garden.
-export const CHEST={ holds:'spin', at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
+export const CHEST={ tier:1, at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ tier:1, at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
 // up: the storey of the tower.
 const TOWER=[{ kind:'wizard', at:round(180,5.5), face:round(0,12), up:0 }, { kind:'knight', at:round(300,6.5), face:round(236,11), up:1 }, { kind:'wizard', at:round(20,5), face:round(236,11), up:1 }, { kind:'wizard', at:round(125,6), face:round(70,11), up:2 }, { kind:'wizard', at:round(205,6.5), face:round(180,11), up:2 }, { kind:'grandwizard', at:ROOF.home, face:round(265,11), up:LAST }];
 export const MOBS=[

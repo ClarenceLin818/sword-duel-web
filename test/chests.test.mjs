@@ -1,0 +1,12 @@
+// What is in the chests: drawn anew for each game, by the tier of the chest. js/chests.js
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { loadWeapons } from '../js/sim.js'; import { needAll } from '../js/catalog.js'; await needAll(); loadWeapons();
+import { POOLS, PURSES, dealt, purseOf } from '../js/chests.js'; import { TREASURES } from '../js/island.js'; import { readFileSync } from 'node:fs';
+import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
+const LEVELS=[IslandSim,CanyonSim,KingdomSim,CastleSim], SEEDS=Array.from({ length:300 },(_,i) => i*7919+1);
+test('chests: on every map each chest of tier 1 holds sometimes a healing pot, sometimes Souls and sometimes the spin attack, about equally often', () => {
+  assert.deepEqual([...POOLS[1]].sort(),['pot','souls','spin']); for (const Sim of LEVELS) { const seen=SEEDS.map(seed => new Sim({ seed }).stock); for (const [n,b] of seen[0].entries()) { const t=b.box.tier, count={}; for (const s of seen) count[s[n].holds]=(count[s[n].holds]||0)+1; assert.deepEqual(Object.keys(count).sort(),[...POOLS[t]].sort(),`${Sim.name} ${n}`); if (t===1) for (const k in count) assert.ok(count[k]>60&&count[k]<140,`${Sim.name} ${n} ${k}: ${count[k]}`); } } });
+test('chests: two of tier 1 on the same map never hold the same, and how many Souls the one behind the boss gives is left to chance', () => {
+  for (const seed of SEEDS) { const [a,b,c]=dealt(seed,[{ tier:1 },{ tier:1 },{ tier:2 }],1); assert.notEqual(a.holds,b.holds); assert.ok(PURSES[2].includes(c.purse/purseOf(1))); assert.ok(c.purse>a.purse); } assert.equal(new Set(SEEDS.map(s => dealt(s,[{ tier:2 }],1)[0].purse)).size,PURSES[2].length); });
+test('chests: no chest holds the shotgun, and everything that can be in one can be drawn and picked up', () => { const drawing=readFileSync(new URL('../js/shotgun.js',import.meta.url),'utf8').split('const TREASURE=')[1].split('\n};')[0]; for (const k of new Set(Object.values(POOLS).flat())) { assert.notEqual(k,'gun'); assert.ok(TREASURES[k],k); assert.ok(new RegExp(`[{ ]${k}:`).test(drawing),`${k} has a drawing`); } });
+test('chests: everybody who plays together finds the same in them, and so does a replay', () => { for (const Sim of LEVELS) for (const seed of SEEDS.slice(0,20)) assert.deepEqual(new Sim({ seed, players:4 }).stock.map(b => [b.holds,b.purse]),new Sim({ seed }).stock.map(b => [b.holds,b.purse])); });

@@ -24,7 +24,7 @@ An area is a piece of a map that is made once and can stand anywhere: turned, fl
 
 ## Limits of the engine
 
-- Three chests per map (Clarence, 30 Dec 2026): one hidden or behind a group of mobs, one guarded by the mini-boss (both `tier:1`), and one in the Endzone (`tier:2, after:true`). `faults` says when that isn't so. One lever per map; it opens all gates, and a gate may not be a shortcut.
+- Three chests per map (Clarence, 30 Dec 2026): one hidden or behind a group of mobs, one guarded by the mini-boss (both `tier:1`), and one in the Endzone (`tier:2, after:true`). What is in a chest is drawn anew for each game from the pool of its tier (`js/chests.js`; Clarence, 30 Dec 2026: "All chests should have randomized contents"), so a place only says the tier. `faults` says when that isn't so. One lever per map; it opens all gates, and a gate may not be a shortcut.
 - **Endzone**: what lies behind the boss. An area with `beyond:true`, behind the arena, with the third chest and the `portal`. The way there opens by itself once the boss is beaten. Each map has its own; Orc Canyon's is the fortress in `canyon-places.js`.
 - Wherever there are heights, a player should be able to jump attack somebody below from a ledge (last tests in `test/canyon.test.mjs`).
 - The boss's ground lies past `far` in x, and what throws one there throws along x, so that area can't be turned.

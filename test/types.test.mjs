@@ -1,6 +1,6 @@
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, UNPARRYABLE, WEAPON_IDS, warning, warns, typeOf } from '../js/sim.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, warns, yellows, typeOf } from '../js/sim.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
 import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
@@ -11,11 +11,26 @@ const of=type => WHO.flatMap(w => moves(w).filter(([,m]) => m.kind===type).map((
 const begins=(w, k, d, opts) => { const g=w.make(opts), [p,f]=g.s.f; Object.assign(f,{ x:0, z:0, face:0 }); Object.assign(p,{ x:0, z:d, face:Math.PI }); if (w.kit) g.begins(f,p,k); else g.start(f,k); return g; }, step=(g, b={ block:true }) => g.tick(pack(b),NEUTRAL,() => thought(NEUTRAL));
 
 test('types: all 21 enemies are here, and every attack of theirs and of the players has a type and the marks of it', () => {
-  assert.ok(WHO.length>=21,`${WHO.length}`); for (const [w,a] of Object.entries(ARMS)) for (const [k,m] of Object.entries(a.M)) { const T=ATTACK_TYPES[m.kind]; assert.ok(T,`${w} ${k}`); if (T.red!==undefined) assert.equal(m.red,T.red,`${w} ${k}`); assert.equal(!!m.catches,!!T.long); if (m.red) assert.ok(UNPARRYABLE.includes(k)); } });
+  assert.ok(WHO.length>=21,`${WHO.length}`); for (const [w,a] of Object.entries(ARMS)) for (const [k,m] of Object.entries(a.M)) { const T=ATTACK_TYPES[m.kind]; assert.ok(T,`${w} ${k}`); if (T.red!==undefined&&!m.body) assert.equal(m.red,T.red,`${w} ${k}`); assert.equal(m.yellow,!m.body&&!!T.yellow,`${w} ${k}`); assert.ok(!(m.red&&m.yellow)); if (m.body) assert.ok(m.red); assert.equal(!!m.catches,!!(T.long||m.long)); if (m.red) assert.ok(UNPARRYABLE.includes(k)); } });
 test('types: what always hurts takes health, what never does takes none, and there is time to see each attack coming', () => { for (const w of WHO) for (const [k,m] of moves(w)) { const T=ATTACK_TYPES[m.kind], what=`${w.name}: ${k}`; if (T.hurts===true) assert.ok(cost(w,k)>0,what); if (T.hurts===false) assert.equal(cost(w,k),0,what); if (T.winds) assert.ok(hits(w,k)[0].at===undefined?m.hit>=T.winds:hits(w,k)[0].at>=T.winds-1e-6,`${what} after ${m.hit}`); } });
-test('types: a block stops what doesn’t flash red, and nothing that does', () => { let red=0, plain=0; for (const w of WHO) for (const [k,m] of moves(w)) {
-  if (!ATTACK_TYPES[m.kind].hurts||m.kind==='hold') continue; const g=begins(w,k,1.2,{ endless:true }), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; const how=g.resolve(1,k); assert.equal(how==='burn'?'hit':how,m.red||hits(w,k)[0].unblockable?'hit':'block',`${w.name}: ${k}`); m.red?red++:plain++; } assert.ok(red>15&&plain>50,`${red} ${plain}`); });
-test('types: a red attack shows it before it can hit, and nothing else does', () => { for (const w of WHO) for (const [k,m] of moves(w)) { const f={ state:'attack', w:w.arms.id, move:k, begun:m.hit }; assert.equal(warns(f),!!m.red); const most=Math.max(...Array.from({ length:40 },(_,i) => warning(f,(m.alarm??m.hit)-i*.01))); if (m.red&&m.kind!=='hold'&&m.kind!=='jump') assert.ok(most>.9,`${w.name}: ${k} ${most}`); if (!m.red) assert.equal(most,0,`${w.name}: ${k}`); } });
+test('types: a block stops what doesn’t flash, and nothing that does', () => { let red=0, plain=0; for (const w of WHO) for (const [k,m] of moves(w)) {
+  if (!ATTACK_TYPES[m.kind].hurts||m.kind==='hold') continue; const g=begins(w,k,1.2,{ endless:true }), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; const how=g.resolve(1,k); assert.equal(how==='burn'?'hit':how,m.red||m.yellow?'hit':'block',`${w.name}: ${k}`); m.red?red++:plain++; } assert.ok(red>15&&plain>50,`${red} ${plain}`); });
+test('types: a red or yellow attack shows it before it can hit, and nothing else does', () => { for (const w of WHO) for (const [k,m] of moves(w)) { const f={ state:'attack', w:w.arms.id, move:k, begun:m.hit }; const flashes=m.red||m.yellow; assert.equal(warns(f),flashes); assert.equal(yellows(f),m.yellow); const most=Math.max(...Array.from({ length:40 },(_,i) => warning(f,(m.alarm??m.hit)-i*.01))); if (flashes&&m.kind!=='hold'&&m.kind!=='jump') assert.ok(most>.9,`${w.name}: ${k} ${most}`); if (!flashes) assert.equal(most,0,`${w.name}: ${k}`); } });
+
+// A parry just before the blow, by the rules alone: what it does to this attack.
+const parries=(g, k) => { const [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:g.s.now, window:1 }); f.hitN=0; return g.resolve(1,k); };
+test('types, charged: a regular attack that is held for longer flashes yellow, whoever does it: a parry stops it and a block doesn’t', () => {
+  const all=of('charged'), names=[...new Set(all.map(o => o.w.name))]; assert.ok(['Hatamoto','Archer'].every(n => names.includes(n)),names.join()); for (const { w, k, what } of all) { assert.equal(parries(begins(w,k,1.2),k),'parry',what); const g=begins(w,k,1.2), [p,f]=g.s.f; Object.assign(p,{ block:true, blockAt:-9, window:0 }); f.hitN=0; assert.equal(g.resolve(1,k),'hit',what); }
+  for (const w of WEAPON_IDS) for (const k of CHARGES) assert.ok(ARMS[w].M[k].yellow&&!ARMS[w].M[k].red,`${w} ${k}`); for (const w of WHO) for (const [k,m] of moves(w)) assert.equal(m.yellow,m.kind==='charged',`${w.name}: ${k}`); });
+// "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged"
+const bodies=WHO.flatMap(w => moves(w).filter(([,m]) => m.body).map(([k,m]) => ({ w, k, m, what:`${w.name}: ${k}` })));
+test('types, whole body: a big enemy who hits with all of himself flashes red, and neither a block nor a parry helps', () => {
+  assert.ok(bodies.some(b => b.w.name==='Bullhorn'&&b.k==='ram')&&bodies.length>=7); for (const { w, k, m, what } of bodies) { assert.ok(m.red&&!m.yellow,what); const how=parries(begins(w,k,1.2),k); assert.ok(how!=='parry'&&how!=='block',`${what} ${how}`); }
+  for (const w of WHO) if (w.kit) for (const [k,m] of moves(w)) if (m.kind!=='skid'&&hits(w,k).some(h => h.by==='body'||h.by==='hoof')) assert.ok(m.body,`${w.name}: ${k} hits with the body, so it belongs into body in his kit`); });
+// Late: a charge from further away arrives later, so there the later roll is the right one.
+test('types, whole body: whoever sees the flash has more than a quarter of a second to begin a roll that gets away', () => { for (const { w, k, what } of bodies) for (const d of [1.4,2.2,3.2,4.5]) {
+  const safe=(late, to) => { const g=begins(w,k,d), f=g.s.f[1]; let seen=-1; for (let i=0;i<420&&f.state==='attack'&&f.move===k;i++) { if (seen<0&&warning(f,f.t)>.05) seen=g.s.now; const on=g.s.now-seen; g.tick(pack(seen>=0&&on>=late&&on<late+.06?{ ...to, roll:true }:{}),NEUTRAL); } assert.ok(seen>=0,what); return g.s.f[0].health===100; };
+  assert.ok([.27,.42].some(late => [{ side:-1 },{ side:1 }].some(to => safe(late,to))),`${what} from ${d} m`); } });
 
 // What Clarence asked for on 30 Dec 2026, for whoever does it.
 const grabs=of('grab');
@@ -31,4 +46,4 @@ test('types, grab: if something stops him he lets go, and in God mode it costs n
   if (!w.kit) continue; const h=begins(w,k,1.4,{ god:true }), q=h.s.f[0], health=q.health; for (let i=0;i<600;i++) step(h); assert.equal(q.health,health,what); } });
 test('types: a hold only follows a grab, and every kit says how it goes', () => { for (const { w, k, what } of of('hold')) { if (!w.kit) continue; const by=Object.values(w.kit.grabs||{}).filter(G => G.hold===k); assert.ok(by.length,what); const H=w.kit.holds[k]; assert.ok(H.release>0&&H.release<=w.kit.M[k].total&&H.lost&&Number.isFinite(H.ahead(.5,1)),what); }
   for (const { w, k, what } of grabs) if (w.kit) assert.ok(w.kit.grabs[k].reach.length>=2,what); });
-test('types: a wrong list is noticed at once', () => { assert.throws(() => mark({},'x','hug')); assert.throws(() => mark({},'x','combo',true)); assert.throws(() => sorted({ combo:'a b', heavy:'b' })); });
+test('types: a wrong list is noticed at once', () => { assert.throws(() => mark({},'x','hug')); assert.throws(() => mark({},'x','combo',{ red:true })); assert.throws(() => sorted({ combo:'a b', heavy:'b' })); });

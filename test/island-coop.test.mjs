@@ -5,6 +5,8 @@ import { IslandSim, ISLAND, seat, playerAt } from '../js/island.js';
 import { MOBS, CANNON, CHEST, SHOT, SPAWN, at, open } from '../js/island-map.js';
 import { Session } from '../js/session.js';
 import { codeIn, kindOf, newCode } from '../js/net.js';
+import { seedFor } from './sample/chests.js';
+import { TYPES } from '../js/numbers.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const TOAST=14, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=pack({ loose:true });
@@ -29,7 +31,7 @@ test('together: whoever falls is back on the beach alone after a few seconds wit
   const g=game(), [a,b]=us(g); beat(g,1,2,3); put(b,...at(...CANNON.at).map(v => v-6)); a.pots=0; a.gun=true; a.x+=8; kill(g,0); const was=b.x; run(g,60*ISLAND.again-10); assert.equal(g.s.f[0].state,'dead'); assert.equal(g.s.phase,'fight'); run(g,15);
   const p=g.s.f[0]; assert.equal(p.health,100); assert.equal(p.pots,3); assert.ok(p.gun); assert.equal(p.falls,1); assert.ok(Math.hypot(p.x-at(...SPAWN.at)[0],p.z-at(...SPAWN.at)[1])<1); assert.equal(g.s.falls,1); assert.equal(b.x,was); assert.equal(g.s.f[15],b); assert.equal(g.left,10); assert.deepEqual(kinds(g,'round').map(e => e.by),[0]); });
 test('together: the pots, the spin attack and its wait are everyone’s own, and the chest has one for each', () => {
-  const g=game(), [a,b]=us(g); beat(g,...all); a.health=b.health=20; run(g,70,i => [go(0,{ rematch:!i })]); assert.deepEqual([a.pots,b.pots,a.health,b.health],[2,3,70,20]);
+  const g=game(2,{ seed:seedFor('spin') }), [a,b]=us(g); beat(g,...all); a.health=b.health=20; run(g,70,i => [go(0,{ rematch:!i })]); assert.deepEqual([a.pots,b.pots,a.health,b.health],[2,3,70,20]);
   const [x,z]=at(...CHEST.at), [fx,fz]=at(...CHEST.face), d=Math.hypot(fx-x,fz-z), sx=x+(fx-x)/d*1.6, sz=z+(fz-z)/d*1.6; put(a,sx,sz); run(g,90,() => [go(0,{ map:6 }),go(0,{ map:6 })]); assert.ok(!a.spin&&!b.spin&&g.s.chest>0); run(g,5); run(g,60,() => [go(0,{ map:6 }),go(0,{ map:6 })]); assert.ok(a.spin&&!b.spin); put(a,57,34); put(b,sx,sz); run(g,60,() => [go(0),go(0,{ map:6 })]); assert.ok(b.spin,'open already, so one press is enough'); assert.equal(kinds(g,'open').length,1); assert.deepEqual(kinds(g,'found').map(e => e.by),[0,15]);
   put(b,57,30); a.face=0; run(g,20,i => [go(0,{ map:i?0:ISLAND.spin.button })]); assert.ok(a.spinReady>g.s.now+8); assert.ok(b.spinReady<=g.s.now); });
 test('together: only one critical strike for each time an enemy kneels', () => {
@@ -65,14 +67,14 @@ test('together: a state from the host that makes no sense is not taken over', ()
   assert.ok(send(() => {})); assert.ok(send(x => { Object.assign(x.f[15],{ state:'rise', fresh:true, top:true }); })); for (const bad of [x => { x.f[15].fresh=1; },x => { x.f.pop(); },x => { x.f[3].x=null; },x => { x.f[3].w='sticks'; },x => { x.f[3].hunts=7; },x => { x.f[3].state='grab'; },x => { x.f[15].mark=16; },x => { x.f[0].top=1; },x => { x.f[0].used=1; },x => { x.minds=null; },x => { x.f[14].move='nope'; },x => { delete x.f[13].leapAt; }]) assert.ok(!send(bad),String(bad)); });
 test('together: every chest in both levels has the whole item for each of four players, also for one who comes much later or fell', async () => {
   const { CanyonSim, CANYON }=await import('../js/canyon.js'), { LAND:canyon }=await import('../js/canyon-map.js'), use=go(0,{ map:ISLAND.box.button });
-  for (const [Kind,map,spot,k,got] of [[IslandSim,{ at },CHEST,0,p => [p.spin]],[CanyonSim,canyon,canyon.CHEST,0,p => [p.more,p.pots===ISLAND.pot.count+1]],[CanyonSim,canyon,canyon.CHEST2,1,p => [p.rich,p.souls===canyon.CHEST2.purse]]]) {
-    const g=new Kind({ seed:4, players:4 }); g.begin([0,0,0,0]); for (const i of g.mobs.slice(0,-1)) beat(g,i); const [x,z]=map.at(...spot.at), [fx,fz]=map.at(...spot.face), d=Math.hypot(fx-x,fz-z), P=() => us(g), box=() => g.boxes[k], press=n => run(g,60,i => P().map((_,j) => i<3&&j===n?use:idle)), away=P().map(p => [p.x,p.z]);
+  for (const [Kind,map,spot,k,got,...holds] of [[IslandSim,{ at },CHEST,0,p => [p.spin],'spin'],[CanyonSim,canyon,canyon.CHEST,0,p => [p.more,p.pots===ISLAND.pot.count+1],'pot','souls'],[CanyonSim,canyon,canyon.CHEST2,1,p => [p.rich2,p.souls===TYPES.tank.souls[1]],'pot','souls']]) {
+    const g=new Kind({ seed:seedFor(...holds), players:4 }); g.begin([0,0,0,0]); for (const i of g.mobs.slice(0,-1)) beat(g,i); const [x,z]=map.at(...spot.at), [fx,fz]=map.at(...spot.face), d=Math.hypot(fx-x,fz-z), P=() => us(g), box=() => g.boxes[k], press=n => run(g,60,i => P().map((_,j) => i<3&&j===n?use:idle)), away=P().map(p => [p.x,p.z]);
     const has=() => P().map(p => got(p).every(Boolean)), comes=n => P().forEach((p,j) => put(p,...(j===n?[x+(fx-x)/d*1.4,z+(fz-z)/d*1.4]:away[j])));
     comes(2); press(2); assert.ok(box().open>0); assert.deepEqual(has(),[false,false,false,false]); press(2); assert.deepEqual(has(),[false,false,true,false]); assert.deepEqual(P().map(p => box().has(p)),has(),'what the others see is still there');
     comes(0); press(0); assert.deepEqual(has(),[true,false,true,false]); run(g,60*12); comes(3); press(3); assert.deepEqual(has(),[true,false,true,true]);
     kill(g,g.seats[1]); run(g,60*(ISLAND.again+1)); comes(1); g.be(g.seats[1]); assert.match(g.offer,/^(Pick up|Learn)/); press(1); assert.deepEqual(has(),[true,true,true,true]); for (let n=0;n<4;n++) { comes(n); press(n); } assert.deepEqual(has(),[true,true,true,true],'and only one each'); assert.equal(kinds(g,'open').length,1); assert.equal(kinds(g,'found').length,4); } });
 test('together: over a poor connection the chest opens once, and everybody learns the spin attack by their own second press', () => {
-  const N=3, [x,z]=at(...CHEST.at), [fx,fz]=at(...CHEST.face), d=Math.hypot(fx-x,fz-z), stage=eye => { const g=game(N,{ eye }); beat(g,...all); us(g).forEach((p,k) => put(p,x+(fx-x)/d*(1.2+k*.1)+(k-1)*.5*(fz-z)/d,z+(fz-z)/d*(1.2+k*.1)-(k-1)*.5*(fx-x)/d)); return g; };
+  const N=3, [x,z]=at(...CHEST.at), [fx,fz]=at(...CHEST.face), d=Math.hypot(fx-x,fz-z), stage=eye => { const g=game(N,{ eye, seed:seedFor('spin') }); beat(g,...all); us(g).forEach((p,k) => put(p,x+(fx-x)/d*(1.2+k*.1)+(k-1)*.5*(fz-z)/d,z+(fz-z)/d*(1.2+k*.1)-(k-1)*.5*(fx-x)/d)); return g; };
   let r=5, now=0; const rnd=() => (r=r*16807%2147483647)/2147483647, mail=[], ss=[...Array(N).keys()].map(me => new Session(stage(seat(me)),me,2,idle,(m,to) => { if (rnd()>.05) mail.push([now+40+rnd()*80,me,to??(me?0:1),JSON.stringify(m)]); },() => now,N,1));
   const post=() => { for (let k=mail.length-1;k>=0;k--) if (mail[k][0]<=now) { const [,from,to,d]=mail.splice(k,1)[0]; ss[to].receive(JSON.parse(d),from); } }, play=(n,press) => { for (let i=0;i<n;i++) { now+=1000/60; post(); ss.forEach((s,k) => s.update(1/60,() => press(k,i))); } }, use=go(0,{ map:ISLAND.box.button });
   const same=() => { const t=Math.min(...ss.map(s => s.known))-2, [a,...rest]=ss.map(s => JSON.stringify(s.snaps.get(t))); for (const b of rest) assert.equal(b,a); return JSON.parse(a); };

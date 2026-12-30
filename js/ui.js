@@ -31,7 +31,7 @@ const kit=L => {
 const LINES=Object.fromEntries(WEAPONS.map(w => [w.id,w.line]));
 export const wname=id => id[0].toUpperCase()+id.slice(1);
 const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'],
-  'Block only':['block','Always holds block. Good for testing posture breaks. Attacks that flash red still hit it.'],
+  'Block only':['block','Always holds block. Good for testing posture breaks. Attacks that flash yellow or red still hit it.'],
   'Parry only':['parry','Tries to parry every attack that can be parried, at the chance set below.'],
   'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'],
   'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
@@ -211,10 +211,10 @@ export class UI {
           const n=G.saveLog();
           ui.toast(n?`Saved ${n} to your downloads.`:'There’s nothing to save yet.'); }),note('A file with every button press and hit of this duel, to send to whoever is testing. It holds no names, invite links or internet addresses.')]:[note('Start a duel, then come back here to save its fight log.')]),act('Back',back)] }),
       how:() => ({ h:'How to play', big:1,
-        rows:[note('Attack: tap up to three times in a row. Hold any of the three for a slower charged attack that hits much harder and can’t be blocked or parried. It ends the combo.'),
+        rows:[note('Attack: tap up to three times in a row. Hold any of the three for a slower charged attack that hits much harder and can’t be blocked, only parried. It ends the combo.'),
           note('Lock on to an enemy and you always face them. Only with bosses the camera does that by itself. Without the lock you look around freely: attacks and blocks go where you look, shown by the small ring.'),
-          note('Block: hold it to stop attacks, except those that flash red. Each one quickly fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),
-          note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back, fills their posture bar and leaves them open: attack at once and your first hit is sure to land. A weapon that flashes red is about to land an attack you can’t block or parry: dodge it or get away.'),
+          note('Block: hold it to stop attacks, except those that flash yellow or red. Each one quickly fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),
+          note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back, fills their posture bar and leaves them open: attack at once and your first hit is sure to land. A weapon that flashes yellow is about to land a charged attack: it goes through a block, but you can parry it. One that flashes red is about to land an attack you can’t block or parry: dodge it or get away.'),
           note('Critical strike: a full posture bar puts a fighter on one knee. Walk up and attack at once. It does the most damage of all, can’t miss, and nothing can hurt or stop you until it’s over.'),
           note('Backstab: attack from close behind an enemy who isn’t dodging, and it becomes a critical strike too. It doesn’t work on bosses, except the Scoutmaster. A red circle on an enemy means that attack would be a critical strike right now.'),
           note('Crouch, on Scout Island and in Orc Canyon: you’re slower, but your footsteps make no sound. Enemies hear any other step within '+ISLAND.ears.near+' metres, even behind them, and turn round a moment later. Attacking, blocking, dodging, jumping or sprinting makes you stand up.'),

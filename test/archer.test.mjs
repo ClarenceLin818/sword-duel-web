@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS, warning } from '../js/sim.js';
+import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
 import { SCOUT } from '../js/scout.js';
@@ -15,7 +15,7 @@ const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.sp
 const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=b => b.spT>=0&&b.spEnd<0;
 
 test('archer: he can be chosen in practice, is as tall as a player, and his moves have names of their own', () => {
-  const m=mobOf('archer'), f=face(3).s.f[1]; assert.equal(m.Sim,ArcherSim); assert.equal(m.bot,false); assert.equal(SCALE,1); assert.equal(f.health,32); assert.equal(f.brim,SCOUT.posture);
+  const m=mobOf('archer'), f=face(3).s.f[1]; assert.equal(m.Sim,ArcherSim); assert.equal(m.bot,false); assert.equal(SCALE,1); assert.equal(f.health,24); assert.equal(f.brim,SCOUT.posture);
   const others=[...BOSSES,...MOBS.filter(x => x.kit&&x.id!=='archer')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
 test('archer: his hand sits on the string, the bow stays out of the ground, and his feet on it', () => {
   const poses=[...[...Object.entries(M),...Object.entries(ARCHER_CLIPS)].flatMap(([k,m]) => Array.from({ length:Math.floor(m.total*30)+1 },(_,i) => [k+' '+i,bossPose(m,i/30)])),...[0,1].flatMap(calm => [0,1].flatMap(stoop => Array.from({ length:20 },(_,i) => ['walk '+i,bossWalk(i/20,1,0,i%2,calm,stoop)])))];
@@ -24,16 +24,16 @@ test('archer: his hand sits on the string, the bow stays out of the ground, and 
 test('archer: the bow bends when he draws it, further for a charged arrow, and he has no arrow until he has taken the next', () => {
   const back=(k,t) => { const q=bossPose(M[k],t), B=bossBones(q); return B.bow.at[2]-bent(q,B).points.at(-1)[2]; }; assert.ok(back('arrow',.9)>back('arrow',THROWN.out+.1)+.1); assert.ok(back('longdraw',HEAVY.out-.05)>back('arrow',.9));
   const has=(k,t) => { const q=bossPose(M[k],t); return !!arrowOf(q,bossBones(q)); }; for (const [k,o] of [['arrow',THROWN.out],['longdraw',HEAVY.out]]) { assert.ok(has(k,o-.05)); assert.ok(!has(k,o+.05)); assert.ok(has(k,M[k].chain)); } assert.ok(BOW.up>BOW.low&&BODY.tip<=BOW.up); });
-test('archer: four basic hits beat him with every weapon', () => { for (const w of [0,1,2]) { const g=face(1.4,{ w }), [,b]=g.s.f; for (const m of ['slash1','slash2','slash3']) { g.resolve(0,m); assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); } g.resolve(0,'slash1'); assert.equal(b.state,'dead'); } });
+test('archer: three basic hits beat him with every weapon', () => { for (const w of [0,1,2]) { const g=face(1.4,{ w }), [,b]=g.s.f; for (const m of ['slash1','slash2']) { g.resolve(0,m); assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); } g.resolve(0,'slash3'); assert.equal(b.state,'dead'); } });
 test('archer: his arrows hit from near and far, the charged one with twice the damage', () => {
   for (const [k,damage] of [['arrow',10],['longdraw',20]]) for (const d of [.9,2.5,6,14]) { const g=run(face(d),k), hits=of(g,'hit'); assert.equal(hits.length,1,`${k} at ${d}`); assert.equal(hits[0].move,k); assert.equal(hits[0].damage,damage); } });
 test('archer: an arrow can be blocked, parried and rolled through; one parry breaks his posture', () => {
   let g=run(face(7),'arrow',() => ({ block:true })); assert.equal(of(g,'block').length,1); assert.equal(g.s.f[0].health,RULES.health);
   g=run(face(7),'arrow',(t,b) => ({ block:flying(b)&&b.spT>.14 })); assert.equal(of(g,'parry').length,1); assert.equal(g.s.f[1].spHow,HOW.parried); assert.ok(g.events.some(e => e.kind==='break'&&e.by===1));
   g=run(face(7),'arrow',(t,b) => ({ roll:flying(b)&&b.spT>.10, side:1 })); assert.equal(of(g,'hit').length,0); });
-test('archer: a charged arrow goes through a block and a parry, warns in red, and can be rolled through or left behind', () => {
-  assert.ok(UNPARRYABLE.includes('longdraw')&&!UNPARRYABLE.includes('arrow')); let g=run(face(7),'longdraw',() => ({ block:true })); assert.equal(of(g,'hit').length,1); assert.equal(of(g,'block').length,0);
-  g=run(face(7),'longdraw',(t,b) => ({ block:flying(b)&&b.spT>.08 })); assert.equal(of(g,'parry').length,0); assert.equal(of(g,'hit').length,1);
+test('archer: a charged arrow goes through a block but not through a parry, warns in yellow, and can be rolled through or left behind', () => {
+  assert.ok(ARMS.yumi.M.longdraw.yellow&&!ARMS.yumi.M.longdraw.red&&!ARMS.yumi.M.arrow.yellow); let g=run(face(7),'longdraw',() => ({ block:true })); assert.equal(of(g,'hit').length,1); assert.equal(of(g,'block').length,0);
+  g=run(face(7),'longdraw',(t,b) => ({ block:flying(b)&&b.spT>.08 })); assert.equal(of(g,'parry').length,1); assert.equal(of(g,'hit').length,0);
   g=face(7); const [a,b]=g.s.f; g.begins(b,a,'longdraw'); b.t=HEAVY.out-.3; assert.ok(warning(b,b.t)>.5); b.t=.5; assert.equal(warning(b,b.t),0);
   g=run(face(7),'longdraw',(t,b) => ({ roll:t>HEAVY.out-.10, side:1 })); assert.equal(of(g,'hit').length,0); });
 test('archer: the next arrow does not change the flight of the one in the air', () => {

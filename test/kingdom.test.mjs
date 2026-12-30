@@ -5,6 +5,7 @@ import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
 import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/throne.js';
 import { OBJECTS, SOLID } from '../js/kingdom-objects.js';
 import { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHEST, CHEST2, LEVER, LEVER2, GATES, WAYS, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, at, open, ground, stand, wild, storey } from '../js/kingdom-map.js';
+import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const game=(opts={}) => { const g=new KingdomSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), BRIGHT=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), MASTER=MOBS.findIndex(m => m.kind==='grandwizard')+1, [CX,CZ]=CAVE.mid;
@@ -24,7 +25,7 @@ test('kingdom: the lever opens both gates, once and for everybody', () => {
   const g=game({ players:2 }); beat(g,...all); put(g,...before({ at:LEVER.at, face:LEVER.face||[LEVER.at[0]-1,LEVER.at[1]-1] })); assert.equal(g.offer,'Pull the lever'); run(g,1,(i,k) => k?look(0):USE); assert.equal(kinds(g,'lever').length,1); assert.equal(g.spot,''); assert.ok(!g.through);
   run(g,Math.ceil(KINGDOM.lever.opens*120)+2); assert.ok(g.through); assert.equal(g.shut.length,0); for (const G of GATES) assert.ok(g.open(...G.at,g.p)>0); assert.equal(g.found,'gates'); });
 test('kingdom: the large chest on the roof holds the spin attack and the small one a healing pot, for each player, and both stay after a fall', () => {
-  const g=game({ players:2 }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
+  const g=game({ players:2, seed:seedFor('spin','pot') }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
   for (const i of g.seats) { put(g,...before(CHEST),i,0); g.be(i); assert.notEqual(g.spot,'chest','not from the floor below'); put(g,...before(CHEST),i,LAST); g.be(i); if (!i) { assert.equal(g.offer,'Open the chest'); press(i); assert.ok(!g.p.spin); } assert.equal(g.offer,'Learn the spin attack'); press(i); assert.ok(g.s.f[i].spin); }
   for (const i of g.seats) { put(g,...before(CHEST2),i); g.be(i); if (!i) press(i); assert.equal(g.offer,'Pick up the healing pot'); press(i); assert.ok(g.s.f[i].more); assert.equal(g.s.f[i].pots,4); g.be(i); assert.equal(g.spot,''); }
   assert.equal(kinds(g,'open').length,2); g.be(0); g.arrive(0,0); assert.ok(g.s.f[0].spin&&g.s.f[0].more); assert.equal(g.s.f[0].pots,4); });

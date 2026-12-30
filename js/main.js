@@ -2,7 +2,7 @@
 import { TextureLoader } from 'three';
 import { heard } from './effects.js';
 import { TOOL } from './tools.js';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, UNPARRYABLE, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
 import { drill } from './drills.js';
@@ -346,7 +346,7 @@ async function start() {
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
     if (e.kind==='swing'&&his) {
       for (const h of his.calls?[]:his.hits.slice(1).filter(h => !solo(kit,e.move,h.at))) later('swing',h.at/pace(at)-.1,{ pitch:kit.pitch||.62 });
-      if (UNPARRYABLE.includes(e.move)) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 });
+      if (m(e.by,e.move)?.red||m(e.by,e.move)?.yellow) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 });
       for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
     // The shockwave of his rage, louder and harder the nearer he is.

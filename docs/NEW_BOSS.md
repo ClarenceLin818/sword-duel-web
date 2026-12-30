@@ -4,7 +4,7 @@ Copy from the boss nearest in kind and open only that one: `boss.js` (Big Toast,
 
 ## Card to fill in first
 
-Name, arena, size, weapon, look. Health and posture against one player (the others scale: see `pair.size` in the spec). Attack list with damage and posture, which flash red, what changes in phase two. Music brief. What the fight teaches.
+Name, arena, size, weapon, look. Health and posture against one player (the others scale: see `pair.size` in the spec). Attack list with damage and posture, which flash red or yellow, what changes in phase two. Music brief. What the fight teaches.
 
 ## Files
 
@@ -26,7 +26,7 @@ From `BossSim`, `enlist` and his card: the shockwave at the change of phase, the
 ## Still yours, tick each before handing over (Clarence's standing rules)
 
 - [ ] Clips for walking, reeling, the critical strike (`struck`; one of the player's own on him: `critical_<id>` and the like, and deaths by cause, see `js/ends.js`), the rage (`ignite`, with `burst`: when the shockwave leaves) and his fall.
-- [ ] Every attack has its type in the kit's `attacks`, and those that can't be blocked or parried are named in `red` (area attacks, shockwaves and grabs always are): that makes them flash red. The rules of each type: [MOB_RULES.md](MOB_RULES.md).
+- [ ] Every attack has its type in the kit's `attacks`, and those that can't be blocked or parried are named in `red` (area attacks, shockwaves and grabs always are): that makes them flash red. Those in which a big enemy hits with his whole body go into `body` and flash red too. A regular attack that is held for longer is of the type `charged` and flashes yellow. The rules of each type: [MOB_RULES.md](MOB_RULES.md).
 - [ ] A grab needs `grabs` and `holds` in the kit (top of `js/grabs.js`) and nothing else: red for as long as it can catch, the camera, holding and letting go come with it.
 - [ ] Phase two at half health (`hot`) changes something: `hot` weights in the strings, shorter rests.
 - [ ] `drills`: from how far away the picked attack starts, if the usual distance doesn't suit it.

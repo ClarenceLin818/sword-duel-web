@@ -9,7 +9,7 @@ const contact = m => m.ahead ?? m.hit;
 // The thrown weapon is still in the air. flyFor keeps its last value while the weapon lies on the floor.
 const flying = f => f.flyFor>=0 && f.restAt<0;
 const STRIKE = CRITICAL; // from how far away a critical strike can start, in metres, and how far into the stagger, in seconds
-// Attacks that flash red can't be blocked or parried, so part of its skill at blocking goes into getting out of the way, with all of its skill at parrying.
+// No block helps against an attack that flashes, so part of its skill at blocking goes into getting out of the way. So does all of its skill at parrying if the flash is red; a yellow one it parries as often as any other blow.
 const GUARD = .6;
 const PAST = .6; // how often it dashes through an attack instead of rolling past it, when it means to hit back
 const AGAIN = .15, WARIEST = .75; // see aside
@@ -141,8 +141,8 @@ class Bot {
     o[g.key]=true; o.forward=g.forward; o.side=g.side; g.done=true; this.thought={ jump:'Jumping over it', roll:'Rolling through it', dash:'Dashing through it' }[g.key];
     if (g.reply||g.key==='jump') { this.readyAt=now; this.reply=true; this.next=null; if (g.leap||this.rnd()<this.set.moving) this.press={ from:g.key, at:now+(g.key==='jump'?.3:SPECIAL.from[g.key]-.06) }; }
   }
-  // Its chance to get out of the way of an attack that flashes red.
-  evades(me, leap, now) { const s=this.set; return s.dodge>0 ? 1-(1-s.dodge)*(1-this.parries(me))*(1-s.block*GUARD)*(1-s.learn)**this.habit(leap?this.jumps:this.charges,now) : 0; }
+  // Its chance to get out of the way of an attack that flashes. yellow: it has just decided not to parry it, so that chance is used up.
+  evades(me, leap, now, yellow=false) { const s=this.set; return s.dodge>0 ? 1-(1-s.dodge)*(yellow?1:1-this.parries(me))*(1-s.block*GUARD)*(1-s.learn)**this.habit(leap?this.jumps:this.charges,now) : 0; }
   // Its parry chance right now: higher after hits it has just blocked, and for a wary one when its posture is high.
   parries(me) { const s=this.set, high=me.posture>=60;
     return s.mode==='full' ? Math.max(s.parry, Math.min(.95, s.parry+s.sharpen*this.blocks+(high?s.wary:0))) : s.parry; }
@@ -154,16 +154,17 @@ class Bot {
     const lands=move=>move==='throw'?this.arrival(duel,me,foe,now,w):w.start+contact(arm(foe).M[move])/rate(foe,move);
     if (now<w.at) return;
     if (this.string) { if (me.state!=='attack'||!duel.free(me)) return; this.string=null; this.wait(now); } // from here its own attack can be left for a block
-    const leap=w.move==='jumpAttack', spin=w.move===SPIN.move, heavy=leap||spin||(w.thrustAt && now>=w.thrustAt), known=thrown||heavy, only=s.mode==='dodge', move=heavy&&!leap&&!spin?'thrust':w.move;
-    if (heavy) this.lockedTill=Math.min(this.lockedTill,leap?w.start:lands(move)-SPECIAL.unparryable.flash.before); // whoever was parried is free again once the winner's weapon flashes red
-    // Only a charged attack it has recognised is dodged. Dodge only tries it on every swing.
+    const leap=w.move==='jumpAttack', spin=w.move===SPIN.move, heavy=leap||spin||(w.thrustAt && now>=w.thrustAt), known=thrown||heavy, only=s.mode==='dodge', move=heavy&&!leap&&!spin?'thrust':w.move, yellow=heavy&&!!arm(foe).M[move].yellow;
+    if (heavy) this.lockedTill=Math.min(this.lockedTill,leap?w.start:lands(move)-SPECIAL.unparryable.flash.before); // whoever was parried is free again once the winner's weapon flashes
+    // A charged attack is only answered as one once it has recognised it. Dodge only tries it on every swing.
     // The wind-up of a charged attack is slow enough to be hit out of it, up close. Nothing stops a spin attack.
     if (heavy&&!leap&&!spin&&!w.asked&&!w.jabbed) { w.jabbed=true; const m=arm(me).M.slash1; if (s.mode==='full'&&me.armed&&duel.free(me)&&me.state!=='attack'&&duel.dist()<=m.travel-.15&&now+m.hit+.05<lands('thrust')&&this.rnd()<s.counter*JAB) {
       this.next=null; this.reply=false; this.string={ slashes:1, begun:false, until:now+.1 }; w.asked=true; w.roll='miss'; this.thought='Striking into the wind-up'; return; } }
     if (leap&&me.mob&&!w.asked) { w.asked=true; if (s.mode==='full'&&this.rnd()<Math.min(WARIEST,s.aside+AGAIN*this.habit(this.jumps,now))) this.stepAside(o,duel,me,foe,now); if (o.dash) { w.stepped=true; return; } }
     if (w.stepped) return;
+    if (yellow&&!w.asked&&s.mode==='full') { w.roll=me.armed&&this.rnd()<this.parries(me)?'parry':'miss'; w.lead=this.rnd(); if (w.roll==='parry') { w.asked=true; this.thought='Going for the parry'; } }
     if ((known&&!w.asked)||((only||!me.armed)&&!w.dodge&&!w.tried)) { if (known) w.asked=true; else w.tried=true;
-      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(heavy?this.evades(me,leap,now):me.armed?s.dodge:Math.max(s.dodge,s.parry)))) { w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); if (w.dodge&&leap) w.dodge.leap=true; if (!w.dodge&&heavy&&!only) w.dodge={ key:'walk', late:true }; } }
+      if (only||(s.mode==='full'&&s.dodge>0&&this.rnd()<(heavy?this.evades(me,leap,now,yellow):me.armed?s.dodge:Math.max(s.dodge,s.parry)))) { w.dodge=this.planDodge(duel,me,foe,now,lands(move),move); if (w.dodge&&leap) w.dodge.leap=true; if (!w.dodge&&heavy&&!only) w.dodge={ key:'walk', late:true }; } }
     // A throw drawn far back comes faster. It sees the arm go back, and then rather gets out of the way, with the same chance as from a red attack. It can only react to the letting go once it has seen that.
     if (thrown&&!far&&foe.t<=THROW.draw.at+1e-6) w.loose=now+s.reaction*.5; const eyes=foe.draw>0?w.loose??now:now;
     if (thrown&&!far&&foe.draw>=.5&&!w.drawn) { w.drawn=true; if (!w.dodge&&s.mode==='full'&&s.dodge>0&&this.rnd()<this.evades(me,false,now)) w.dodge=this.planDodge(duel,me,foe,now,lands('throw'),'throw'); }
@@ -176,8 +177,8 @@ class Bot {
       w.lead=this.rnd();
       this.thought={ parry:'Going for the parry', block:'Blocking', miss:'Caught off guard' }[w.roll];
     }
-    // No guard helps against a red attack. Only the setting that does nothing but parry still tries.
-    if (heavy&&s.mode==='full') { if (w.roll!=='miss') this.thought='Caught off guard'; w.roll='miss'; }
+    // No guard helps against a red attack, and only a parry against a yellow one. The setting that does nothing but parry tries it with all of them.
+    if (heavy&&s.mode==='full'&&!(yellow&&w.roll==='parry')) { if (w.roll!=='miss') this.thought='Caught off guard'; w.roll='miss'; }
     if (heavy&&!w.late) { w.late=true; w.pressAt=null; }
     if (w.roll==='miss') return;
     if (w.roll==='block') { o.block=o.soft=true; return; }
@@ -232,7 +233,7 @@ class Bot {
   habit(seen, now) { return Math.max(0,Math.min(4,seen.filter(t=>now-t<10).length-1)); }
   // They have attacked out of a jump, or out of two dashes, in the last 6 s. Such a move avoids a slash and hits right after it.
   jumped(now) { return this.jumps.length>0&&now-this.jumps[0]<6; }
-  // They have used an attack that flashes red in the last 6 s. Only a dodge helps against the next one, so it doesn't waste its dash or throw its weapon.
+  // They have used an attack that flashes in the last 6 s. No block helps against the next one, so it doesn't waste its dash or throw its weapon.
   reds(now) { return this.jumped(now)||(this.charges.length>0&&now-this.charges[0]<6); }
   evasive(now) { return this.jumped(now)||(this.dashes.length>1&&now-this.dashes[1]<6); }
   // Someone who keeps jumping or dashing can't do it again before a slash started now has landed.

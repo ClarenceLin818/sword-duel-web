@@ -5,7 +5,7 @@
 import { LEVELS as ROADS, poolOf } from './catalog.js';
 import { STATS, bought, buy, refuses, LEVELS } from './levels.js';
 
-const TIERS=[1,2,3], roll=(seed, n) => { let s=Math.imul((seed|0)+n*0x9E3779B1|0,0x6D2B79F5); s=Math.imul(s^s>>>15,1|s); return ((s^s>>>14)>>>0)/4294967296; };
+const TIERS=[1,2,3]; export const roll=(seed, n) => { let s=Math.imul((seed|0)+n*0x9E3779B1|0,0x6D2B79F5); s=Math.imul(s^s>>>15,1|s); return ((s^s>>>14)>>>0)/4294967296; };
 export const drawn=seed => TIERS.map((t,n) => { const pool=poolOf(t); return pool[Math.floor(roll(seed,n)*pool.length)]; });
 // Before the draw the menus can only name a map if its tier has no other.
 const only=t => { const pool=poolOf(t); return pool.length===1?ROADS.find(l => l.id===pool[0]):null; }, FIRST=only(TIERS[0]), LAST=only(TIERS.at(-1));

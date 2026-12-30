@@ -10,13 +10,13 @@ Read [MOB_RULES.md](MOB_RULES.md) for the rules of his role and of each type of 
 | Scout-like with one extra move | As above plus a charged attack or a grab that ends in a throw | `hatamoto.js` | The spec with `charge` and/or `grab`, `class X extends Tosses(ScoutSim)` for the grab, and a bot wrapper like `hatamotoBot` |
 | Big or unusual | Larger than a player, ranged, mounted, grabs, teleports | the example in the table of parts below | A spec that starts with `built('<id>')`, moves with `hits`, and a kit made with `enlist` from `boss.js`; it thinks for itself |
 
-Every attack gets a type: `attacks:{ combo:'stab sweep', shot:'javelin' }` in the kit of a big one, and `red:'…'` names those that flash red where the type leaves that open. A move without a type stops the game with an error. The blows, charged attacks and grab of a Scout-like one get theirs by themselves. With the type comes everything its attacks have in common, such as the red flash of a grab for as long as it can catch somebody.
+Every attack gets a type: `attacks:{ combo:'stab sweep', shot:'javelin' }` in the kit of a big one, and `red:'…'` names those that flash red where the type leaves that open. `body:'ram'` names those in which a big enemy hits with his whole body: always red. A move without a type stops the game with an error. The blows, charged attacks and grab of a Scout-like one get theirs by themselves. With the type comes everything its attacks have in common, such as the red flash of a grab for as long as it can catch somebody.
 
 Every big enemy, mob or boss, has `BossSim` below him, and with it grabs: `grabs` and `holds` in the kit, explained at the top of `js/grabs.js`. His bones and the way they are posed come from `js/body.js`.
 
 Deaths and critical strikes: `felled`, `slain`, `defeat`, and if you like one per cause, such as `defeat_poison`. The names and what they fall back to: `js/ends.js`. A status effect: `gives:{ poison:35 }` on the attack, see `js/effects.js`. A mob with `side:0` in his level's places is on the players' side: nobody there hurts the other; he doesn't fight for them yet.
 
-A Scout-like mob gets block, parry, posture, the red flash rule, backstab, critical strike, target choice in levels, sight and hearing for free.
+A Scout-like mob gets block, parry, posture, the rules of the red and yellow flash, backstab, critical strike, target choice in levels, sight and hearing for free.
 
 ### Parts for a big or unusual mob (`js/blocks.js`)
 
@@ -35,7 +35,7 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 
 - Name, size against the player, weapon, one line on the look.
 - Health and posture, as "like the Scout", "2x the Knight" or numbers. Damage per blow.
-- Attacks: how many in the combo; any special one and whether it flashes red (then it can't be blocked or parried).
+- Attacks: how many in the combo; any special one and whether it flashes red (it can't be blocked or parried) or yellow (a charged attack: it can only be parried).
 - Blocks? Parries? Runs or only walks?
 - The one thing this enemy teaches the player.
 - Where it goes: Practice only, or which level and where.

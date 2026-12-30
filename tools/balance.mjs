@@ -3,17 +3,17 @@
 //   node tools/balance.mjs 50 sumo    50 fights each, only the Sumo (names as in js/mobs.js or the boss's name)
 //   add --json                      the same table as data, for tools/balance-night.mjs
 // The players are simple on purpose, so the numbers compare enemies with each other; they don't say how a person does.
-//   Masher: walks in and keeps attacking.   Guard: blocks every blow he can, rolls away from red ones, and attacks in the gaps.
+//   Masher: walks in and keeps attacking.   Guard: blocks every blow he can, rolls away from those that flash, red or yellow, and attacks in the gaps.
 // Read it like this: an enemy the Masher beats nearly always is a pushover; one the Guard hardly ever beats is a wall. Flags mark both.
 const here=f => new URL('../'+f,import.meta.url);
-const { loadWeapons, pack, thought, NEUTRAL, UNPARRYABLE, WEAPON_IDS, TICK }=await import(here('js/sim.js')); loadWeapons();
+const { loadWeapons, pack, thought, NEUTRAL, ARMS, WEAPON_IDS, TICK }=await import(here('js/sim.js')); loadWeapons();
 await (await import(here('js/catalog.js'))).needAll();
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js')), { Bot, PRESETS }=await import(here('js/bot.js'));
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 const json=process.argv.includes('--json'), args=process.argv.slice(2).filter(a => a!=='--json'), N=+args.find(a => /^\d+$/.test(a))||20, only=args.filter(a => !/^\d+$/.test(a)).map(a => a.toLowerCase()), LIMIT=120; // seconds a fight may take
 const PLAYERS={
   Masher:(sim, i) => ({ attack:i%12<4, forward:1 }),
-  Guard:(sim, i) => { const [me,foe]=sim.s.f, dx=foe.x-me.x, dz=foe.z-me.z, far=Math.hypot(dx,dz), swings=foe.state==='attack', red=swings&&(UNPARRYABLE.includes(foe.move)||sim.kit?.unparryable?.includes(foe.move));
+  Guard:(sim, i) => { const [me,foe]=sim.s.f, dx=foe.x-me.x, dz=foe.z-me.z, far=Math.hypot(dx,dz), swings=foe.state==='attack', m=swings&&ARMS[foe.w].M[foe.move], red=m&&(m.red||m.yellow);
     if (red&&far<5) return { roll:i%20===0, forward:-1 }; if (swings&&far<4) return { block:true }; return { attack:i%12<4, forward:far>1.6?1:0 }; } };
 function fight(make, play, weapon, seed) {
   const { sim, think }=make(seed); let i=0;

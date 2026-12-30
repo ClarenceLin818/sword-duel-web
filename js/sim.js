@@ -54,7 +54,8 @@ export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.lan
 // The weapon's red flash before an attack that can't be blocked or parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
 // A grab (catches, see attack-types.js) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
 export const typeOf = f => f.state==='attack' ? ARMS[f.w].M[f.move]?.kind||'' : ''; // which type of attack somebody is in, see attack-types.js
-export const warns = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.red;
+export const yellows = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.yellow; // his weapon flashes yellow in this attack: only a parry or a dodge helps
+export const warns = f => yellows(f) || f.state==='attack' && !!ARMS[f.w].M[f.move]?.red; // it flashes, red or yellow
 // How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
@@ -73,7 +74,7 @@ export const soar=(f, air=f.air) => { const free=t => t<=TOP?jumpArc(t).h:falls(
 export const height = (f, air=f.air) => air<0?0:Math.max(0,soar(f,air)+(f.sink||0));
 
 // Of which type each attack of a player is, see attack-types.js.
-const OURS=sorted({ combo:'slash1 slash2 slash3 punchR punchL', heavy:'thrust charge2 charge3', charge:'sprintAttack dashAttack rollAttack', jump:'jumpAttack', shot:'throw', whirl:SPIN.move, critical:'critical' });
+const OURS=sorted({ combo:'slash1 slash2 slash3 punchR punchL', charged:'thrust charge2 charge3', charge:'sprintAttack dashAttack rollAttack', jump:'jumpAttack', shot:'throw', whirl:SPIN.move, critical:'critical' });
 export function loadWeapons() {
   for (const id of WEAPON_IDS) {
     const w = WEAPON[id], s = { ...w, ...w.slashes }, type = s.set, a = { id, type, speed:s.speed, parried:s.parried, M:{} };
@@ -101,7 +102,7 @@ export function loadWeapons() {
     a.M[SPIN.move] = { clip:(type==='sword' ? '' : type+'_')+SPIN.move, speed:s.speed, hit:q(o.hit), end:q(o.end), turns:o.turns, turn:q(o.turn), chain:null, guard:q(o.guard),
       total:q(o.total), next:null, damage:s.damage[0], posture:s.posture[0], pause:SPIN.pause, reach:s.reach[0], near:0, travel:s.reach[0], parry:o.side, heavy:false, root:[[0,0]] };
     a.M[SPIN.move].hits = [0,1,2].map(i => ({ damage:s.damage[i], posture:s.posture[i], heavy:i===2 }));
-    for (const mv in a.M) mark(a.M[mv],mv,OURS[mv],SPECIAL.unparryable.moves.includes(mv)||mv===SPIN.move);
+    for (const mv in a.M) mark(a.M[mv],mv,OURS[mv],{ red:SPECIAL.unparryable.moves.includes(mv)||mv===SPIN.move });
     a.M.punch = a.M.punchR; // for the AI
     for (const mv in a.M) {
       const m = a.M[mv], rows = m.blade = BLADES[id][mv]||null, tips = m.turns&&rows ? Math.max(...rows.flatMap(r => [0,2].map(i => Math.hypot(r[i],r[i+1]))))/100+RULES.radius : 0;
@@ -298,7 +299,7 @@ export class Sim {
   waive(f) { if (this.s.now>=f.riposteTill) return; f.riposteTill=-9; const q=this.prey(f); if (q) q.guardLock=-9; }
   // Whom this fighter parried last.
   prey(f) { return this.s.f[1-this.s.f.indexOf(f)]; }
-  // A guard is no help against a red attack, so from its flash on whoever was parried can move again, in time to dodge it.
+  // A block is no help against an attack that flashes, so from its flash on whoever was parried can move again, in time to dodge it, or to parry a yellow one.
   spares(f) { const m=this.move(f); if (!warns(f)||f.landed||f.move!=='jumpAttack'&&f.t<m.hit-SPECIAL.unparryable.flash.before*tempo(f)-1e-6) return;
     const q=this.prey(f); if (q&&!q.giant&&q.state==='recoil'&&this.locked(q)) q.lockUntil=q.guardLock=this.s.now; }
   strides(f) { return RULES.run; } // how fast f goes without sprinting, in metres a second
@@ -529,7 +530,7 @@ export class Sim {
       guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=!!m.red, apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
     if (!far) f.landed=true; // apart: whoever did it is out of reach of the one who parries
     const head=far&&f.head, damage=head?Math.round(m.damage*THROW.head):shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
-    if (guards && !red && (parry||!m.unblockable)) { // unblockable: only a parry helps
+    if (guards && !red && (parry||!m.yellow)) { // yellow: only a parry helps
       foe.calmAt=foe.quietAt=s.now; if (!apart&&(parry||!m.turns)) { f.stopped=true; f.vx=f.vz=0; }
       if (parry) {
         foe.lastBlockAt=-9; f.calmAt=s.now; f.posture+=toll; s.freeze=Math.max(s.freeze,RULES.parryPause);

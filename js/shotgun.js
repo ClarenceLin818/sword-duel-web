@@ -75,8 +75,8 @@ export class Boon {
 
 // ---------- the chest ----------
 // It faces its front to z, in metres. The lid turns about its back edge, and what is in it comes up out of it and goes to the player.
-// land: where it stands. spot: { at, face, size, holds }, see boxes in island.js.
-// Whatever is in it stands for the spin attack: three curved blades round a golden core. It turns flat, a little tilted, the way the attack goes.
+// land: where it stands. spot: { at, face, size }, see boxes in island.js.
+// What stands for the spin attack: three curved blades round a golden core. It turns flat, a little tilted, the way the attack goes.
 const PINWHEEL=view => { const g=new T.Group(), mats=['#FFE9A8','#E9B44C','#D8483A'].map(c => view.toon({ color:c, side:T.DoubleSide })), core=new T.Mesh(new T.OctahedronGeometry(.10,0),mats[1]); core.castShadow=true; g.add(core);
   for (let k=0;k<3;k++) { const arm=new T.Group(), n=7, rings=[...Array(n)].map((_,i) => { const u=i/(n-1), a=u*1.75, r=.10+.33*u, w=.085*Math.sin(Math.PI*Math.min(1,.18+u*.82))+.004, h=.030*(1-u)+.004, x=Math.cos(a), z=-Math.sin(a); return [[r-w,0],[r,h],[r+w,0],[r,-h]].map(([q,y]) => [x*q,y,z*q]); });
     const m=new T.Mesh(piece(rings),mats[k?0:2]); m.castShadow=true; arm.add(m); arm.rotation.y=k*2*Math.PI/3; g.add(arm); } return g; };
@@ -95,13 +95,13 @@ export class Chest {
     const arch=(w, r, hex, x=0) => { const m=new T.Mesh(piece([-w/2,w/2].map(x => [0,1,2,3,4].map(i => [x,Math.sin(i*Math.PI/4)*r*.86,-Math.cos(i*Math.PI/4)*r]))),mats[hex]??=view.toon({ color:hex })); m.position.set(x,0,D/2); m.castShadow=m.receiveShadow=true; lid.add(m); };
     arch(W,D/2,wood); for (const x of [-.44,.44]) arch(.13,D/2+.035,iron,x); box(lid,.24,.26,.09,0,-.02,D+.02,brass); box(lid,.07,.1,.03,0,-.03,D+.07,'#2b2636');
     const gold=this.gold=new T.Mesh(piece([round(.18,-.55,8),round(.42,.55,8)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide })); gold.position.set(0,1.0,0); root.add(gold);
-    this.gun=new T.Group(); this.gun.add(this.own=TREASURE[spot.holds](view)); this.gun.visible=false; root.add(this.gun);
-    const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.upright=spot.holds!=='gun'; this.flat=spot.holds==='spin'; this.wood=Object.values(mats); for (const m of this.wood) m.emissive?.set(GLOW.color); root.position.set(x,land.ground(x,z,spot.up||0),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
+    this.gun=new T.Group(); this.things={}; this.gun.visible=false; root.add(this.gun);
+    const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.wood=Object.values(mats); for (const m of this.wood) m.emissive?.set(GLOW.color); root.position.set(x,land.ground(x,z,spot.up||0),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
   // t: seconds since it was opened, or -1. near: is it worth drawing. waits: what is in it is still there for this player. take: seconds since somebody picked it up, or -1. you: where they stand.
-  // souls: it holds Souls for this player, because they have what is in it already, see twice in island.js.
-  frame(t, near, waits, take, you, dt, souls=false) {
-    this.root.visible=near; if (!near) return; if (souls&&!this.coins) this.gun.add(this.coins=TREASURE.souls(this.view)); this.own.visible=!souls; if (this.coins) this.coins.visible=souls; for (const m of this.wood) m.emissiveIntensity=waits?GLOW.from+(GLOW.to-GLOW.from)*(.5+.5*Math.sin((this.clock||0)*2*Math.PI/GLOW.every)):0; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);
+  // holds: what is in it for this player, which another game on the same map can change.
+  frame(t, near, waits, take, you, dt, holds) {
+    this.root.visible=near; if (!near) return; if (!this.things[holds]) this.gun.add(this.things[holds]=TREASURE[holds](this.view)); for (const k in this.things) this.things[k].visible=k===holds; const upright=holds!=='gun', flat=holds==='spin'; for (const m of this.wood) m.emissiveIntensity=waits?GLOW.from+(GLOW.to-GLOW.from)*(.5+.5*Math.sin((this.clock||0)*2*Math.PI/GLOW.every)):0; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);
     // It comes up out of the chest and hovers there in a faint light until it is picked up. Then it goes to whoever did that.
     const up=t<0?0:ease((t-.12)/(N.shows-.12)), here=t>.12&&(waits||take>=0)&&take<N.gives; this.gold.material.opacity=Math.max(t<0||t>1.6?0:.3*ease((t-.1)/.3)*(1-ease((t-1.0)/.6)),here&&take<0?.11*up:0); this.gold.rotation.y=this.clock=(this.clock||0)+dt;
-    const g=this.gun; g.visible=here; if (!here) return; const go=take<0?0:ease(take/N.gives), c=this.root.worldToLocal(new T.Vector3(you.x,you.y+1.1,you.z)); g.position.set(c.x*go,.35+up*(.85+.04*Math.sin(this.clock*2.4))+(c.y-1.2)*go,c.z*go); g.rotation.set(this.flat?.55:0,this.clock*(this.flat?4:1.6),this.upright?0:-Math.PI/2+.35); g.scale.setScalar(1-.6*go); }
+    const g=this.gun; g.visible=here; if (!here) return; const go=take<0?0:ease(take/N.gives), c=this.root.worldToLocal(new T.Vector3(you.x,you.y+1.1,you.z)); g.position.set(c.x*go,.35+up*(.85+.04*Math.sin(this.clock*2.4))+(c.y-1.2)*go,c.z*go); g.rotation.set(flat?.55:0,this.clock*(flat?4:1.6),upright?0:-Math.PI/2+.35); g.scale.setScalar(1-.6*go); }
 }

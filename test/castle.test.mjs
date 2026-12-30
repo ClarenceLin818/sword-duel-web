@@ -6,6 +6,7 @@ import { CastleSim, CASTLE, clear } from '../js/castle.js';
 import { WITCH } from '../js/witch.js'; import { SHOGUN } from '../js/shogun.js';
 import { OBJECTS, SOLID } from '../js/samurai-objects.js';
 import { MOBS, SPAWN, BOSS, CHEST, CHEST2, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/samurai-map.js';
+import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const game=(opts={}) => { const g=new CastleSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), LORD=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), HAG=MOBS.findIndex(m => m.kind==='witch')+1, who=kind => MOBS.map((m,k) => m.kind===kind?k+1:0).filter(Boolean);
@@ -25,8 +26,8 @@ test('castle: what stands in the way and what hides a player are what is drawn',
 test('castle: the gate behind the hut opens once the witch is beaten, for everybody, and stays open', () => {
   const [G]=GATES, [x,z]=G.at, [u,w]=G.dir, g=game(); beat(g,...others); put(g,x-u*2,z-w*2); g.s.f[HAG].home=[0,0]; Object.assign(g.s.f[HAG],{ x:0, z:-20, lx:0, lz:-20 }); assert.ok(!walk(g,x+u*2,z+w*2,.8,300)); const eyes=[[x-u*2,ground(x,z)+1.6,z-w*2],[x+u*2,ground(x,z)+1.6,z+w*2]]; assert.ok(!clear(...eyes,g.shut));
   beat(g,HAG); run(g,Math.ceil(CASTLE.gate.opens*120)+3); assert.ok(g.through); assert.ok(walk(g,x+u*2,z+w*2,.8,300)); assert.ok(clear(...eyes,g.shut)); run(g,120); assert.equal(g.found,'witch'); g.round([{ weapon:0 }]); assert.ok(g.through); });
-test('castle: the witch keeps the spin attack and the hidden garden a healing pot, for each player, and both stay after a fall', () => {
-  const g=game({ players:2 }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
+test('castle: the witch keeps one chest and the hidden garden another, for each player, and what was in them stays after a fall', () => {
+  const g=game({ players:2, seed:seedFor('spin','pot') }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
   for (const i of g.seats) { put(g,...before(CHEST),i); g.be(i); if (!i) { assert.equal(g.offer,'Open the chest'); press(i); assert.ok(!g.p.spin); } assert.equal(g.offer,'Learn the spin attack'); press(i); assert.ok(g.s.f[i].spin&&!g.s.f[i].gun); }
   for (const i of g.seats) { put(g,...before(CHEST2),i); g.be(i); if (!i) press(i); assert.equal(g.offer,'Pick up the healing pot'); press(i); assert.ok(g.s.f[i].more); assert.equal(g.s.f[i].pots,4); g.be(i); assert.equal(g.spot,''); }
   g.be(0); g.arrive(0,0); assert.ok(g.s.f[0].spin&&g.s.f[0].more); assert.equal(g.s.f[0].pots,4); });

@@ -7,7 +7,7 @@ import { MobSim, Throws, FLYING } from './blocks.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
 import { joins } from './registry.js';
 
-// He is one of the Basic mobs (TYPES in numbers.js), and one parry breaks his posture, also that of an arrow.
+// He is a Basic Ranged mob (TYPES in numbers.js), and one parry breaks his posture, also that of an arrow.
 export const ARCHER={ ...built('archer'), name:'Archer',
   radius:.40, kneel:2.4, critical:1.9, struck:ARCHER_CLIPS.struck.total, ignite:ARCHER_CLIPS.ignite.total,
   turn:5.2, aim:5.6, walk:STRIDE.speed, accel:16, hot:0, haste:1, step:1.6, nag:.08,
@@ -19,7 +19,7 @@ const FLIGHT={ size:.10, high:1.12, drop:.02, edge:.05, over:2.2, stays:.45 };
 export const ARROWS=[{ ...FLIGHT, speed:22, lead:.85, odds:.5, bend:.010 },{ ...FLIGHT, speed:30, lead:.90, odds:.75, bend:.006 }];
 const STRINGS=[ { id:'swing', moves:['bowswipe'], near:0, far:2.6, w:2.5 }, { id:'swings', moves:['bowswipe','bowreturn'], near:0, far:2.6, w:3.5 }, { id:'spring', moves:['hopback'], near:0, far:3.6, w:2.5, wait:'leapAt' },
   { id:'throw', moves:['arrow'], near:2.8, far:30, w:5, wait:'leapAt' }, { id:'twice', moves:['arrow','arrow'], near:4, far:14, w:2.5, wait:'leapAt' }, { id:'charged', moves:['longdraw'], near:4, far:30, w:4, wait:'spinAt', holds:{ leapAt:2.2-M.longdraw.total } } ];
-export const YUMI=enlist({ id:'archer', spec:ARCHER, M, clips:ARCHER_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick, arms:'yumi', strings:STRINGS, spin:'', wakes:{ leapAt:.6, spinAt:4 }, own:{ ...FLYING, spBig:0 }, bare:['free','attack','recoil'], attacks:{ combo:'bowswipe bowreturn', shot:'arrow longdraw', step:'hopback' }, red:'longdraw',
+export const YUMI=enlist({ id:'archer', spec:ARCHER, M, clips:ARCHER_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick, arms:'yumi', strings:STRINGS, spin:'', wakes:{ leapAt:.6, spinAt:4 }, own:{ ...FLYING, spBig:0 }, bare:['free','attack','recoil'], attacks:{ combo:'bowswipe bowreturn', shot:'arrow', charged:'longdraw', step:'hopback' },
   lobs:['charged','throw'], shoots:{ arrow:'bowshot', longdraw:'bowheavy' }, // what is heard when each arrow leaves the string, see main.js
   sounds:{ arrow:[['bowdraw',.30]], longdraw:[['bowstrain',.42]] } });
 ARMS.yumi.sounds=SCOUT.sounds; // the bow is made of wood

@@ -2,8 +2,8 @@
 export default {
   level:{ id:'isle', tier:0, page:'island', friends:'isle', name:'Scout Island', arena:'emberisle', boss:'Big Toast', others:13, top:'scoutisland', crowd:{ seconds:24 }, start:'the beach', at:'on the beach', ride:'cannon', place:'the island', on:'on the island', in:'in the cannon',
     goal:'Reach the Cannon', short:'Fight your way from the beach to Big Toast.', about:'Climb the island to the cannon at the top. It shoots you across to Big Toast’s arena. Beat him to win.', land:'You land on Scout Island',
-    foes:'Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster are in the way.', cover:'Trees, rocks and hills hide you', treasure:'Something useful is in the chest behind the Scoutmaster. It stays yours when you fall.', shared:'You climb the island together.', loot:'and there’s a spin attack in the chest for each of you to learn',
-    finds:['spin','gun'], empty:'There is a special attack to learn on this island. Somebody big stands in front of it.',
+    foes:'Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster are in the way.', cover:'Trees, rocks and hills hide you', treasure:'Something useful is in the chest behind the Scoutmaster, and it’s different every time. It stays yours when you fall.', shared:'You climb the island together.', loot:'and there’s something in the chest for each of you',
+    finds:['gun'], empty:'There may be a special attack to learn in the chest on this island. Somebody big stands in front of it.',
     // cast: everybody who stands there, by his id, the boss last; test/maps.test.mjs compares it with the level's list of places. data: the arenas whose models it is drawn from.
     cast:['scout','depraved','sergeant','scoutmaster','toast'], data:['emberisle'],
     // picture: the part of the level that its picture (img/level-isle.jpg) shows, in metres: its corner, how wide and how high; sea: the colour beyond it.

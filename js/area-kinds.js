@@ -49,7 +49,7 @@ made('ledge',{ name:'Ledge round the back', may:{ wide:{ of:['narrow','wide'], b
 made('lair',{ name:'Lair with a chest', may:{ size:{ least:90, most:115, base:100 }, crew:{ least:1, most:3, base:2 }, props:PROPS }, free:{ place:true }, keeps:[['a chest stands in it',P => P.chests.length===1],['somebody guards it',P => P.spots.length>0]],
   build:({ size, crew }) => { const k=size/100; return { ways:[{ kind:'side', w:1.9, p:[[-7*k,8.9*k,0],[-4.8*k,6*k,0]] }], caves:[{ mid:[0,0], wide:15.2*k, deep:11.4*k, floor:0, wall:3, high:7.2, top:10, door:{ a:128.2, half:11.5/k, high:4.4 }, shelf:(x, z) => .9*ease((x*.64-z*.77+.4)/3) }], doors:{ in:{ at:[-7.2*k,9.2*k], out:128, w:1.9 } },
     spots:crewOf(crew,[{ id:'before the chest', at:[3*k,-3*k], kind:'troll' },{ id:'beside the chest', at:[8*k,0], kind:'troll' },{ id:'at the door', at:[1,3.4*k], kind:'troll' }].map(s => ({ ...s, face:[-7.5,9.5], fits:['big','thrower','mini'] }))),
-    chests:[{ holds:'pot', tier:1, at:[6.6*k,-4.6*k], face:[0,2], r:.55, size:[1.25,.78,.86] }],
+    chests:[{ tier:1, at:[6.6*k,-4.6*k], face:[0,2], r:.55, size:[1.25,.78,.86] }],
     dress:(t,v) => { const a=128.2, c=Math.cos(a*D), s=Math.sin(a*D), e=13.2*k; for (const q of [-1,1]) { t.pike(c*e-s*q*2.7,s*e+c*q*2.7,a,3.4,.9); const b=a*D+q*.42; t.torch(Math.cos(b)*8.6*k,Math.sin(b)*8.6*k,2); }
       for (const [x,z,w,h] of [[-3.6,2.6,1.3,2.6],[.6,4.4,1.4,3],[-3.4,-2.6,1.3,2.8],[1.4,.8,1.1,2.4]]) if (Math.hypot(x-1,z-3.4*k)>1.8||crew<3) t.stone(x*k,z*k,w,h); for (const [x,z,h] of [[-6,1,1.8],[3,3,2],[5,-4,1.5],[-1.5,-4.5,1.7],[9,2,1.4]]) t.icicle(x*k,z*k,h,7.2*Math.sqrt(Math.max(0,1-(Math.hypot(x/12,z/8.4)*.8)**4)));
       t.torch(10.4*k,-2.2*k,1.9); t.torch(1.6*k,-6.6*k,1.9); small(t,v,[['bones',-2,0],['bones',4.5*k,2.4*k],['bones',6*k,-1.6*k]]); } }; } });
@@ -76,7 +76,7 @@ made('warcamp',{ name:'Great camp', may:{ size:{ least:12, most:15, base:13 }, c
 
 // A small place nobody sees from the way, with a chest. (Secret ledge)
 made('hideaway',{ name:'Hidden chest', may:{ size:{ least:4, most:6, base:4 }, props:PROPS }, free:{ place:true, many:true, skip:true }, keeps:[['a chest stands there',P => P.chests.length===1],['nobody guards it',P => !P.spots]],
-  build:({ size:r }) => ({ pads:[[0,0,r]], flats:[[-9,-1.5,5.5]], views:[[-8.5,-1.5,7]], wall:6, doors:{ in:{ at:[-.5*r,.8*r], out:122, w:1.3 } }, chests:[{ holds:'souls', purse:30, tier:1, small:true, at:[1.1,-1.4], face:[-3.5,4], r:.45, size:[.9,.6,.62] }],
+  build:({ size:r }) => ({ pads:[[0,0,r]], flats:[[-9,-1.5,5.5]], views:[[-8.5,-1.5,7]], wall:6, doors:{ in:{ at:[-.5*r,.8*r], out:122, w:1.3 } }, chests:[{ tier:1, small:true, at:[1.1,-1.4], face:[-3.5,4], r:.45, size:[.9,.6,.62] }],
     dress:(t,v) => { t.pike(2.5,1.6,150,2.6,.7); if (v.props>1) small(t,v,[['bones',-1,-2.6]]); } }) });
 
 // A wide straight stair under three gates: the last climb. (Tusk Stair)

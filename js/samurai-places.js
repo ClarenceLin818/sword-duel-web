@@ -1,6 +1,6 @@
 // Where everybody and everything stands on the Road to the Shogun. This is the file to change when somebody or something is added, moved or taken away; the shape of the land is in samurai-map.js, and what the scenery looks like in samurai-world.js.
 // kind: an id from the cards, js/catalog.js. at: his place. face: the place he looks at. patrol: he walks to and fro between these two. The boss comes last. Places are [x, z] in metres.
-// holds: what is in a chest: 'spin' (the spin attack), 'gun' (the shotgun), 'pot' (a fourth healing pot) or 'souls' (as many as purse says). size: wide, deep, high, in metres. A level can have one or two chests, a lever and gates; the rules for them are in js/island.js.
+// tier: of a chest: 1 on the way, 2 behind the boss. What is in it is drawn for every game, see js/chests.js. size: wide, deep, high, in metres. A level can have one or two chests, a lever and gates; the rules for them are in js/island.js.
 // After changing something that stands in the way run the level's tool (tools/samurai-objects.mjs) and tools/barriers.mjs.
 export const SPAWN={ at:[6,0] };
 export const FIRES=[{ at:[52,3], name:'Village' },{ at:[206,0], name:'Castle court' }];
@@ -9,7 +9,7 @@ export const RING={ at:[150,0], r:5.2, up:.32 }; // the sumo ring
 export const HUT={ at:[111,-104], half:[6.6,4.6], floor:26.25, wall:.4, door:1.5, high:3.3 }; // the witch's hut; its door looks south
 // The portal at the end of a Run, once the Shogun is beaten, at the back of his arena. looks: which way it faces, in degrees.
 export const PORTAL={ at:[298.5,0], looks:-90 };
-export const CHEST={ holds:'spin', at:[111,-107], face:[111,-100], r:.55, size:[1.25,.78,.86] }, CHEST2={ holds:'pot', at:[196.5,22], face:[204,21], r:.45, size:[.9,.6,.62] };
+export const CHEST={ tier:1, at:[111,-107], face:[111,-100], r:.55, size:[1.25,.78,.86] }, CHEST2={ tier:1, at:[196.5,22], face:[204,21], r:.45, size:[.9,.6,.62] };
 export const MOBS=[
   { kind:'peasant', at:[31,-3.5], patrol:[[31,-3.5],[31,6.5]] },
   { kind:'peasant', at:[25,14.2], face:[25,18] }, { kind:'peasant', at:[29.5,13], face:[33,13] },

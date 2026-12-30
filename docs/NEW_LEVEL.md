@@ -6,11 +6,11 @@ New maps will be put together from areas: see `docs/AREAS.md`. What follows is h
 
 ## Card to fill in first
 
-Theme and look. Start, way and end on a sketch or a list. Mobs and where each stands, patrols or faces. Mini-boss and boss. Chests and what they hold. Shortcuts. Clarence approves a map preview before the level is built.
+Theme and look. Start, way and end on a sketch or a list. Mobs and where each stands, patrols or faces. Mini-boss and boss. Chests. Clarence approves a map preview before the level is built.
 
 ## Files
 
-- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is an id from the cards), chests and what they hold, fires, the lever and gates of a shortcut, the boss's ground. Copy the head of `js/kingdom-places.js`, which explains the fields.
+- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is an id from the cards), chests and their tier, fires, the lever and gates of a shortcut, the boss's ground. Copy the head of `js/kingdom-places.js`, which explains the fields.
 - `js/<name>-map.js`: the land's height and ways; it passes the places on (`export * from`).
 - `js/<name>.js`: `trail({ land, objects, map, far, boss })` and only the rules no other level has. Chests, levers, gates, pots, prompts, throwers on ledges and Souls are in the engine.
 - `tools/<name>-objects.mjs` writes `js/<name>-objects.js` (trees, rocks, props). `js/<name>-world.js` draws it, imports the two files below and ends with `WORLDS.<id>=(models, ramp) => ...` and `FORGET.<id>=L.forget`.
@@ -28,7 +28,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] Mobs notice a player only when they see them (cone, 10 m, anything in the way blocks sight) or hear footsteps within 5 m; crouching is silent. Each mob notices for himself.
 - [ ] Lock-on works on enemies who haven't noticed the player, within 18 m, and doesn't alert them. No automatic lock-on except for bosses.
 - [ ] Three healing pots (F), each half of full health.
-- [ ] Three chests, all pulsing slightly golden: one hidden or behind a group of mobs, one guarded by the mini-boss, one in the Endzone behind the boss. The first two (tier 1) hold Souls, a healing pot or a special attack such as the spin; the last (tier 2) a secondary weapon once there are any, Souls until then. The shotgun is never in a chest. No shortcuts. See [AREAS.md](AREAS.md).
+- [ ] Three chests, all pulsing slightly golden: one hidden or behind a group of mobs, one guarded by the mini-boss, one in the Endzone behind the boss. What is in them is drawn for each game (`js/chests.js`). The first two (tier 1) hold Souls, a healing pot or a special attack such as the spin; the last (tier 2) a secondary weapon once there are any, Souls until then. The shotgun is never in a chest. No shortcuts. See [AREAS.md](AREAS.md).
 - [ ] Map on M and the minimap.
 - [ ] Works alone and for up to four online; mobs weigh whom to go for.
 - [ ] God mode and Respawn in the menu when alone.

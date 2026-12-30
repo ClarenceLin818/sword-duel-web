@@ -25,8 +25,8 @@ export function roster() {
   for (const b of BOSSES) { const per=[1,2,3,4].map(p => new b.Sim({ players:p }).s.f[1]);
     out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${b.kit.spec.hot?n(b.kit.spec.hot*100)+'% health':'none'} | ${moves(b.kit.M)} | ${where(b.kit.id,b)} |`); }
   // who has attacks of which type, see js/attack-types.js
-  const all=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))], of=m => { const M=ARMS[new m.Sim({ practice:true }).s.f[1].w].M, by={}; for (const k in M) if (k!=='punch') (by[M[k].kind]??=[]).push(k+(M[k].red?'!':'')); return by; }, has=all.map(of), types=Object.keys(ATTACK_TYPES).filter(t => has.some(h => h[t]));
-  out.push('','## Types of attack','','What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps.','',`| Enemy | ${types.join(' | ')} |`,`| --- |${types.map(() => ' --- |').join('')}`); all.forEach((m,i) => out.push(`| ${m.name} | ${types.map(t => (has[i][t]||[]).join(', ')).join(' | ')} |`));
+  const all=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))], of=m => { const M=ARMS[new m.Sim({ practice:true }).s.f[1].w].M, by={}; for (const k in M) if (k!=='punch') (by[M[k].kind]??=[]).push(k+(M[k].red?'!':M[k].yellow?'*':'')); return by; }, has=all.map(of), types=Object.keys(ATTACK_TYPES).filter(t => has.some(h => h[t]));
+  out.push('','## Types of attack','','What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps. * flashes yellow: a parry helps, a block doesn’t.','',`| Enemy | ${types.join(' | ')} |`,`| --- |${types.map(() => ' --- |').join('')}`); all.forEach((m,i) => out.push(`| ${m.name} | ${types.map(t => (has[i][t]||[]).join(', ')).join(' | ')} |`));
   return out.join('\n')+'\n';
 }
 if (process.argv[1]&&import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) { fs.mkdirSync(here('docs/'),{ recursive:true }); fs.writeFileSync(here('docs/ROSTER.md'),roster()); console.log('docs/ROSTER.md written'); }

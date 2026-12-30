@@ -19,8 +19,9 @@ import { LANDING, slid } from './landing.js';
 import { OBJECTS } from './island-objects.js';
 import { THROW, flight as soars } from './moves.js';
 import { worldPolys } from './geom.js';
-import { ranked, TYPES, NUMBERS } from './numbers.js';
+import { ranked, NUMBERS } from './numbers.js';
 import { PORTAL, TELEPORT, packed } from './run.js';
+import { dealt, purseOf } from './chests.js';
 import { LEVELS, STATS, outfit, buy, harder } from './levels.js';
 import { GIFT, PLAIN, lays, picks } from './gift.js';
 import { arenaNo } from './catalog.js';
@@ -98,7 +99,7 @@ export const sidesOf=list => list.map(([n,top,x,y,z,pitch,yaw,roll,a,b,c]) => ({
 // ---------- one way to a boss ----------
 // Makes the rules for a level like Scout Island: { Sim, seat, playerAt, clear }. The orc level uses it too, see canyon.js.
 // What a chest can hold, see BOXES. has: the player's field for having it. says: what the prompt says once the chest is open.
-const TREASURES={ spin:{ has:'spin', says:'Learn the spin attack' }, gun:{ has:'gun', says:'Pick up the shotgun' }, pot:{ has:'more', says:'Pick up the healing pot' }, souls:{ has:'rich', says:'Pick up the Souls' } };
+export const TREASURES={ spin:{ has:'spin', says:'Learn the spin attack' }, gun:{ has:'gun', says:'Pick up the shotgun' }, pot:{ has:'more', says:'Pick up the healing pot' }, souls:{ has:'rich', says:'Pick up the Souls' } }, PILES=['rich','rich2','rich3']; // PILES: Souls in the first, second and third chest are three things to have
 // land: where everything stands and how high the ground is, see island-map.js. objects: what hides a player, see island-objects.js. kinds: mobs who aren't in CAST (registry.js), or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first.
 // What stands in the level comes with the land: its chests (CHEST, and CHEST2 and CHEST3 if there are more), the lever and gates of a shortcut (LEVER, GATES), and the mobs (MOBS), see island-places.js.
@@ -109,13 +110,12 @@ const { MOBS, SPAWN, CANNON, BOSS:ARENA, SHOT, at, ground, rock, flight, bars, D
 const seat=k => k?TOP+1+k:0, playerAt=i => i?i>TOP+1?i-TOP-1:-1:0;
 // What stays with a player who falls, and what it is at first.
 const HEATS=['heat0','heat1','heat2','heat3'], KINDS={ ...CAST, ...kinds }, PAIR=boss.pair, kindOf=k => KINDS[MOBS[k].kind], RANKS=[1,2,3,4].map(n => MOBS.map(m => ranked(m.kind,tier,n))); // RANKS: by how many players are in the game
-// The chests, the small one second. id: what the prompt calls it. holds: what is in it, has: the player's field for having that. take: the player's field for seconds since they picked it up, or -1. lid: the state's field for seconds since it was opened, or -1.
-// The third one is the reward behind the boss (after: it can only be used once he is beaten). Two chests with Souls are two things to have.
-const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small'],['reward',land.CHEST3,'take3','reward']].filter(b => b[1]).map(([id,box,take,lid],n,all) => {
-  const holds=box.holds||'spin', T=TREASURES[holds]; return { id, n, box, take, lid, holds, has:holds==='souls'&&all.slice(0,n).some(b => b[1].holds==='souls')?'rich2':T.has, says:T.says }; });
+// The chests, the small one second. What is in them is drawn for every game, see stock and chests.js. id: what the prompt calls it. take: the player's field for seconds since they picked it up, or -1. lid: the state's field for seconds since it was opened, or -1.
+// The third one is the reward behind the boss (after: it can only be used once he is beaten).
+const BOXES=[['chest',land.CHEST,'take','chest'],['small',land.CHEST2,'take2','small'],['reward',land.CHEST3,'take3','reward']].filter(b => b[1]).map(([id,box,take,lid],n) => ({ id, n, box, take, lid }));
 // In a Run a player can come with what a chest holds. had, paid: a bit for each such chest, and for those that have been emptied. It holds Souls for them instead, as many as a Tank here is worth.
-const twice=(p, b) => !!(p.had>>b.n&1), owns=(p, b) => twice(p,b)?!!(p.paid>>b.n&1):p[b.has], PURSE=TYPES.tank.souls[tier];
-const FIRST={ had:0, paid:0, gun:false, spin:false, take:-1, falls:0, ...PLAIN, ...Object.fromEntries(BOXES.flatMap(b => [[b.has,false],[b.take,-1]])), ...keeps };
+const twice=(p, b) => !!(p.had>>b.n&1), owns=(p, b) => twice(p,b)?!!(p.paid>>b.n&1):p[b.has], PURSE=purseOf(tier), OWNED=['spin','more',...PILES]; // OWNED: every field for having something out of a chest
+const FIRST={ had:0, paid:0, gun:false, spin:false, take:-1, falls:0, ...PLAIN, ...Object.fromEntries([...OWNED.map(k => [k,false]),...BOXES.map(b => [b.take,-1])]), ...keeps };
 // A level can have floors above each other: then its land says how high the ground is for a fighter (stand) and which storey a place is on for someone who comes from another (storey), and fighters have a number up. See kingdom-map.js.
 const stand=land.stand||((f,x=f.x,z=f.z) => ground(x,z)), storey=land.storey||(() => 0);
 // The gates of the shortcut as something nobody can look through, while they are shut.
@@ -198,7 +198,7 @@ class Trail extends Sim {
       pots:this.fills(kept), sip:-1, thirst:-9, asks:false, healed:false, ...toolkit(s.now), low:false, stoops:false, darts:false, used:false, duck:0, ...kept });
       outfit(p,old); p.lx=p.x; p.lz=p.z; s.f[i]=p; if (i===this.me) this.be(i); }
   // What player k has when the map begins.
-  brings(k) { const q=this.opts.packs?.[k]; return q?{ ...q, had:BOXES.reduce((a,b) => q[b.has]?a|1<<b.n:a,0) }:{}; }
+  brings(k) { const q=this.opts.packs?.[k]; return q?{ ...q, had:this.stock.reduce((a,b) => q[b.has]?a|1<<b.n:a,0) }:{}; }
   get packs() { return this.seats.map(i => packed(this.s.f[i])); } // what they take along to the next one
   // Mob k fresh in his place, with a judge of his own.
   // hunts: which player he is after. hitBy and prey: who hit him last, and whom he parried last. struck: whom this swing has hit, a bit for each player. luck: what his chances are drawn from.
@@ -619,7 +619,7 @@ class Trail extends Sim {
     this.J.forEach((J,k) => { const m=this.s.f[k+1]; if (m.state!=='dead'&&touched(m)) { J.sickens(1); if (m.state==='dead') this.beaten(k); } }); }
   clocks() { const s=this.s; for (const k of ['lever','small','reward']) if (s[k]>=0&&s[k]<9) s[k]+=STEP; } // what else goes on by itself in the level
   sound(s, us) {
-    return Number.isFinite(s.portal)&&Number.isInteger(s.through)&&s.through>=0&&s.through<=s.f.length&&us.every(p => Number.isInteger(p.had)&&Number.isInteger(p.paid))&&(!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])&&typeof p[b.has]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js
+    return Number.isFinite(s.portal)&&Number.isInteger(s.through)&&s.through>=0&&s.through<=s.f.length&&us.every(p => Number.isInteger(p.had)&&Number.isInteger(p.paid))&&(!land.LEVER||Number.isFinite(s.lever))&&BOXES.every(b => Number.isFinite(s[b.lid])&&us.every(p => Number.isFinite(p[b.take])))&&us.every(p => OWNED.every(k => typeof p[k]==='boolean')); } // whether a state that comes over the network holds what only this level has, see session.js
   // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
   whom(k) { const by=this.finisher(k+1); return by<0?this.s.f[k+1].hunts:by; }
   // Whom the player is up against now, by the lock or by where the camera looks.
@@ -741,13 +741,14 @@ class Trail extends Sim {
     const face=this.points({ loose:!locked, yaw }); return this.coned(face).length>0; }
   poised(f) { return !busy(f)&&super.poised(f); } // no attack comes out before the arm is free again
   // The chest opens at the press of a button, and a second press picks up what is in it, both asked for by Clarence. Then it is theirs for good. There is one in it for everybody.
-  get prize() { return BOXES[0].holds; } // what is in the large chest
+  // What is in the chests of this game: holds, and purse, how many Souls if it is Souls. has: the player's field for having it.
+  get stock() { const seed=this.opts.seed|0; return this.deal?.seed===seed?this.deal.all:(this.deal={ seed, all:dealt(seed,BOXES.map(b => b.box),tier).map((d,n) => ({ ...BOXES[n], ...d, has:d.holds==='souls'?PILES[n]:TREASURES[d.holds].has, says:TREASURES[d.holds].says })) }).all; }
   // It has reached the player.
   gains(b) {
-    const { holds, has, box }=b, p=this.p;
+    const { holds, has, purse }=b, p=this.p;
     if (twice(p,b)) { p.paid|=1<<b.n; p.souls+=PURSE; this.say('found',{ what:'souls' }); return this.say('souls',{ amount:PURSE }); } p[has]=true;
-    if (TOOL[holds]) given(p,holds,this.s.now); if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=box.purse;
-    this.say('found',{ what:holds }); if (holds==='souls') this.say('souls',{ amount:box.purse }); }
+    if (TOOL[holds]) given(p,holds,this.s.now); if (holds==='pot') p.pots++; if (holds==='souls') p.souls+=purse;
+    this.say('found',{ what:holds }); if (holds==='souls') this.say('souls',{ amount:purse }); }
   // Can the player use anything at all now?
   get usable() { const p=this.p; return p.state!=='dead'&&!this.rides(p)&&this.s.phase==='fight'; }
   // What the button would do where the player stands: '' for nothing. A level with more to use adds other for where, prompts for what the prompt says and uses for what happens.
@@ -755,22 +756,22 @@ class Trail extends Sim {
     if (!this.usable) return '';
     const p=this.p, up=p.up||0, near=({ at:q }, d) => { const [x,z]=at(...q); return Math.hypot(p.x-x,p.z-z)<=d; };
     if (this.s.portal>=PORTAL.opens&&near(land.PORTAL,PORTAL.near)) return 'portal';
-    for (const b of BOXES) if (!owns(p,b)&&p[b.take]<0&&(!b.box.after||this.won)&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
+    for (const b of this.stock) if (!owns(p,b)&&p[b.take]<0&&(!b.box.after||this.won)&&up===(b.box.up||0)&&near(b.box,ISLAND.box.near)) return b.id;
     return land.LEVER&&!up&&this.s.lever<0&&near(land.LEVER,ISLAND.lever.near)?'lever':this.other; }
   get other() { return ''; }
   get prompts() { return {}; }
   uses(what) {}
   get offers() { return !!this.spot; } // then the prompt shows
   get offer() {
-    const what=this.spot, b=BOXES.find(o => o.id===what);
+    const what=this.spot, b=this.stock.find(o => o.id===what);
     return b?this.s[b.lid]<0?'Open the chest':twice(this.p,b)?TREASURES.souls.says:b.says:what==='portal'?this.opts.run.next?`Step through to ${this.opts.run.next}`:`Step through and finish the ${this.opts.run.single?'map':'Run'}`:what==='lever'?'Pull the lever':this.prompts[what]||''; } // what the prompt says
   // Every chest, for the view: where it stands, what it holds, seconds since it was opened, does this player have what is in it, and seconds since he picked it up while it is on its way to him.
-  get boxes() { return BOXES.map(b => ({ ...b.box, holds:b.holds, open:this.s[b.lid], has:p => owns(p,b), take:p => owns(p,b)?-1:p[b.take], twice:p => twice(p,b) })); }
+  get boxes() { return this.stock.map(b => ({ ...b.box, holds:b.holds, purse:b.purse, open:this.s[b.lid], has:p => owns(p,b), take:p => owns(p,b)?-1:p[b.take], twice:p => twice(p,b) })); }
   // What the player has just got, or what has just happened, for the big letters. news: more of that in a level.
   get found() {
-    const p=this.p, t=this.s.lever, b=BOXES.find(o => { const u=p[o.take]-ISLAND.box.gives; return owns(p,o)&&u>=0&&u<3.2; }), w=this.s.portal;
+    const p=this.p, t=this.s.lever, b=this.stock.find(o => { const u=p[o.take]-ISLAND.box.gives; return owns(p,o)&&u>=0&&u<3.2; }), w=this.s.portal;
     return b?twice(p,b)?'souls':b.holds:w>=.8&&w<3.8?'portal':t>=0&&t<3.2?'gates':this.news; }
-  get worth() { const p=this.p, b=BOXES.find(o => p[o.take]>=ISLAND.box.gives&&p[o.take]<9); return !b?0:twice(p,b)?PURSE:b.box.purse||0; } // the Souls in that chest
+  get worth() { const p=this.p, b=this.stock.find(o => p[o.take]>=ISLAND.box.gives&&p[o.take]<9); return !b?0:twice(p,b)?PURSE:b.holds==='souls'?b.purse:0; } // the Souls in that chest
   get news() { return ''; }
   // Does the button do something now? Once for each press, however long it is held.
   presses(i) { const p=this.p; if (i.map!==ISLAND.box.button) return p.used=false; return !p.used&&this.offers&&p.state==='free'&&(p.used=true); }
@@ -779,7 +780,7 @@ class Trail extends Sim {
     if (b) { if (s[b.lid]<0) { s[b.lid]=0; this.say('open'); } else this.p[b.take]=0; } else if (what==='lever') { s.lever=0; this.say('lever'); } else if (what==='portal') s.through=this.me+1; else this.uses(what); }
   lid() {
     const s=this.s, p=this.p, N=ISLAND.box;
-    for (const b of BOXES) { if (p[b.take]>=0&&p[b.take]<9&&s[b.lid]>=N.shows) p[b.take]+=STEP; if (!owns(p,b)&&p[b.take]>=N.gives) this.gains(b); } } // a press while it is still coming up counts once it has
+    for (const b of this.stock) { if (p[b.take]>=0&&p[b.take]<9&&s[b.lid]>=N.shows) p[b.take]+=STEP; if (!owns(p,b)&&p[b.take]>=N.gives) this.gains(b); } } // a press while it is still coming up counts once it has
   say(kind, data) { this.events.push({ kind, by:this.me, vs:this.me, ...data, tick:this.s.tick }); }
   // ---------- falling in a Run, asked for by Clarence ----------
   // Whoever falls is back at the start soon, but on the later maps of a Run nobody is: there only a friend can bring them back, or the next map. Who is beaten stays beaten.

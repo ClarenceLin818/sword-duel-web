@@ -12,6 +12,6 @@ const cap=(x, z) => { const u=(x-6)/240; if (u<.05||u>1) return 99; const side=M
 // Where the rock ends, and how far inside that line a place is.
 const EDGE=[[-13,-20],[-4,-26],[10,-32],[40,-36],[75,-33],[92,-38],[104,-49],[122,-52],[137,-46],[150,-36],[176,-35],[196,-34],[212,-20],[220,-12],[221.5,0],[220,12],[214,21],[196,27],[165,26],[140,28],[110,26],[80,28],[40,26],[10,22],[-6,17],[-14,8]];
 const coast=(x, z) => { let best=1e9, inside=false; for (let i=0,j=EDGE.length-1;i<EDGE.length;j=i++) { const [ax,az]=EDGE[j], [bx,bz]=EDGE[i], dx=bx-ax, dz=bz-az, t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1); best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t)); if ((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax) inside=!inside; } return inside?best:-best; };
-export const RECIPE={ id:'canyon', seed:11, look:LOOK, far:FAR, wall, cap, coast, low:-12, box:[-26,-62,384,48], areas:AREAS, roads:ROADS };
+export const RECIPE={ id:'canyon', seed:11, look:LOOK, far:FAR, wall, cap, coast, low:-12, box:[-26,-62,396,48], areas:AREAS, roads:ROADS };
 export const CANYON=mapOf(RECIPE);
 export const LAND=CANYON.land, OBJECTS=CANYON.objects;

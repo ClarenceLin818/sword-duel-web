@@ -10,7 +10,7 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | --- | --- | --- | --- | --- |
 | quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | js/weapons.js |
 | broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 30 | 0.6 / 0.5 / 0.7 / 1.1 | js/weapons.js |
-| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.5 / 0.9 | js/weapons.js |
+| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.4 / 0.9 | js/weapons.js |
 
 ## Mobs
 
@@ -22,14 +22,14 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | Scout Sergeant | 48 | 60 | blow 1 6, blow 2 6, blow 3 6, blow 4 6, blow 5 12 | sergeant in js/numbers.js; rules in js/sergeant.js |
 | Orc with a club | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcclub in js/numbers.js; rules in js/orcmob.js |
 | Orc with an axe | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | orcaxe in js/numbers.js; rules in js/orcmob.js |
-| Troll | 32 | 40 | stab 12, sweep 12, plunge 18, javelin 12 | troll in js/numbers.js; rules in js/troll.js |
-| Troll Chieftain | 191 | 160 | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 26 | chieftain in js/numbers.js; rules in js/chieftain.js |
+| Troll | 24 | 40 | stab 12, sweep 12, plunge 18, javelin 12 | troll in js/numbers.js; rules in js/troll.js |
+| Troll Chieftain | 191 | 160 | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 16, gore2 16, crash2 22, rain 14 | chieftain in js/numbers.js; rules in js/chieftain.js |
 | Bullhorn | 80 | 100 | reap 16, reap2 16, ram 24, timber 36 | bullhorn in js/numbers.js; rules in js/bullhorn.js |
 | Knight | 32 | 40 | blow 1 8, blow 2 8, blow 3 12 | knight in js/numbers.js; rules in js/knight.js |
-| Wizard | 32 | 40 | bolt 12, crook 12 | wizard in js/numbers.js; rules in js/wizard.js |
+| Wizard | 24 | 40 | bolt 12, crook 12 | wizard in js/numbers.js; rules in js/wizard.js |
 | Mounted Knight | 80 | 100 | hew 12, cross 12, trample 18, ridedown 27 | mounted in js/numbers.js; rules in js/mounted.js |
 | Grand Wizard | 160 | 140 | zap 18, scepter 18, storm 24, stream 6 | grandwizard in js/numbers.js; rules in js/grandwizard.js |
-| Archer | 32 | 40 | arrow 10, longdraw 20, bowswipe 8, bowreturn 8 | archer in js/numbers.js; rules in js/archer.js |
+| Archer | 24 | 40 | arrow 10, longdraw 20, bowswipe 8, bowreturn 8 | archer in js/numbers.js; rules in js/archer.js |
 | Hatamoto | 64 | 60 | blow 1 12, blow 2 12, blow 3 18 | hatamoto in js/numbers.js; rules in js/hatamoto.js |
 | Samurai | 32 | 60 | blow 1 10, blow 2 10, blow 3 14 | samurai in js/numbers.js; rules in js/samurai.js |
 | Peasant | 24 | 40 | blow 1 8, blow 2 8, blow 3 12 | peasant in js/numbers.js; rules in js/peasant.js |
@@ -47,34 +47,34 @@ Health and posture against 1 / 2 / 3 / 4 players.
 | The Shogun | 481 / 962 / 1443 / 1924 | 240 / 280 / 320 / 360 | 50% health | kesa 12, kesa2 12, rise 11, fall 16, still 18, still2 18, still3 18, level 13, lunge 13, dashcut 16, gale 7, iai1 26, cast 14, press 13, sidecut 12, needle 12, flow 9, scissor 19, scissor2 19, twinrush 14, twingale 7, lance 15, tides 9 | shogun in js/numbers.js; rules in js/shogun.js |
 | Mountain Witch | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | 55% health | knives 8, knives2 8, potion 6, cut 9, feed 10, claw1 12, claw2 12, claw3 16, maul 7 | witch in js/numbers.js; rules in js/witch.js |
 | Scoutmaster | 143 / 286 / 429 / 572 | 120 / 160 / 200 / 240 | none | swipe 12, swipe2 12, slam 18, hold 50 | scoutmaster in js/numbers.js; rules in js/scoutmaster.js |
-| Troll Chieftain | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | none | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 26 | chieftain in js/numbers.js; rules in js/chieftain.js |
+| Troll Chieftain | 191 / 382 / 573 / 764 | 160 / 200 / 240 / 280 | none | gore 16, scythe 16, crash 22, fling1 14, fling2 14, fling3 14, skyfall 30, reaper 16, gore2 16, crash2 22, rain 14 | chieftain in js/numbers.js; rules in js/chieftain.js |
 
 ## Types of attack
 
-What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps.
+What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps. * flashes yellow: a parry helps, a block doesn’t.
 
-| Enemy | combo | heavy | jump | charge | whirl | shot | area | grab | hold | skid | teleport | step |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Scout | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Depraved Scout | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
-| Scoutmaster | swipe, swipe2 | slam |  |  |  |  |  | grab! | hold |  |  |  |
-| Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |
-| Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Troll | stab, sweep |  | plunge |  |  | javelin |  |  |  |  |  | skip |
-| Troll Chieftain | gore, scythe | reaper! | crash, skyfall! |  |  | fling1, fling2, fling3 |  |  |  |  |  | leapback, warcry |
-| Bullhorn | reap, reap2 | ram |  |  |  |  | timber! |  |  |  |  |  |
-| Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Wizard | crook |  |  |  |  | bolt |  |  |  |  |  | retreat |
-| Mounted Knight | hew, cross | trample |  | ridedown! |  |  |  |  |  |  |  |  |
-| Grand Wizard | scepter |  |  |  |  | zap | storm!, stream! |  |  |  | blink |  |
-| Archer | bowswipe, bowreturn |  |  |  |  | arrow, longdraw! |  |  |  |  |  | hopback |
-| Hatamoto | slash1, slash2, slash3 | thrust!, charge2!, charge3! |  |  |  |  |  | grab! | hold |  |  |  |
-| Samurai | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Peasant | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |
-| Sumo | palm, palm2 | palm3 |  | tackle! |  |  |  | grab! | hold | skid |  |  |
-| Big Toast | swat, swat2, drum, poke, behind, behindL | smash, clap | flop! |  | spin! |  |  |  |  |  |  |  |
-| Sir Brightmane | swing, backswing, butt, behind, behindL | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  |
-| Big Chop | chop, chop2, hook, short, behind, behindL | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |
-| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still, still2, still3, iai1, scissor, scissor2 |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  |
-| Mountain Witch | cut, claw1, claw2 | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint |
+| Enemy | combo | charged | heavy | jump | charge | whirl | shot | area | grab | hold | skid | teleport | step |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scout | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Depraved Scout | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Scoutmaster | swipe, swipe2 |  | slam |  |  |  |  |  | grab! | hold |  |  |  |
+| Scout Sergeant | slash1, slash2, slash3, slash4, slash5 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with a club | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Orc with an axe | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Troll | stab, sweep |  |  | plunge |  |  | javelin |  |  |  |  |  | skip |
+| Troll Chieftain | gore, scythe, reaper, gore2 |  |  | crash, skyfall!, crash2 |  |  | fling1, fling2, fling3, rain |  |  |  |  |  | leapback, warcry |
+| Bullhorn | reap, reap2 |  | ram! |  |  |  |  | timber! |  |  |  |  |  |
+| Knight | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Wizard | crook |  |  |  |  |  | bolt |  |  |  |  |  | retreat |
+| Mounted Knight | hew, cross |  | trample! |  | ridedown! |  |  |  |  |  |  |  |  |
+| Grand Wizard | scepter |  |  |  |  |  | zap | storm!, stream! |  |  |  | blink |  |
+| Archer | bowswipe, bowreturn | longdraw* |  |  |  |  | arrow |  |  |  |  |  | hopback |
+| Hatamoto | slash1, slash2, slash3 | thrust*, charge2*, charge3* |  |  |  |  |  |  | grab! | hold |  |  |  |
+| Samurai | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Peasant | slash1, slash2, slash3 |  |  |  |  |  |  |  |  |  |  |  |  |
+| Sumo | palm, palm2 |  | palm3 |  | tackle! |  |  |  | grab! | hold | skid |  |  |
+| Big Toast | swat, swat2, drum, poke, behind, behindL |  | smash, clap | flop! |  | spin! |  |  |  |  |  |  |  |
+| Sir Brightmane | swing, backswing, butt, behind, behindL |  | overhead, uppercut |  | charge | whirl! |  | quake!, light!, spears! |  |  |  |  |  |
+| Big Chop | chop, chop2, hook, short, behind, behindL |  | cleave | stomp! | charge, rush, shoulder! | whirl! | hurl!, skim! |  |  |  | halt |  |  |
+| The Shogun | kesa, kesa2, rise, fall, level, lunge, press, sidecut, needle, flow | still*, still2*, still3*, iai1* | scissor, scissor2 |  | dashcut, twinrush | gale, twingale | lance, tides |  | seize! | cast! |  |  |  |
+| Mountain Witch | cut, claw1, claw2 |  | claw3 |  |  |  | knives, knives2, potion |  | bite!, pounce! | feed, maul |  |  | flit, skitter, sprint |

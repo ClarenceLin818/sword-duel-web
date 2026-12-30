@@ -4,6 +4,7 @@ import { loadWeapons, pack, copyState, loft, STEP, TICK } from '../js/sim.js'; i
 import { RUN, PORTAL, TELEPORT, packed, tidyPack, latecomer, handOver, runCard, drawn, beamed, AHEAD, geared } from '../js/run.js'; import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../js/lands.js'; import { codeIn, kindOf, newCode, Net } from '../js/net.js';
 import { CanyonSim } from '../js/canyon.js'; import { WAY } from '../js/area-level.js'; import { CastleSim } from '../js/castle.js'; import { KingdomSim } from '../js/kingdom.js'; import { THRONE, SPOTS, place } from '../js/throne.js';
 import { LAND as CANYON } from '../js/canyon-map.js'; import * as CASTLE from '../js/samurai-map.js'; import * as KINGDOM from '../js/kingdom-map.js';
+import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const DRAWN=drawn(1), at=n => ({ maps:DRAWN, at:n }); // the maps of a Run
@@ -25,7 +26,7 @@ test('run: what comes over the network is checked, and a friend who joins in the
   assert.deepEqual(tidyPack({ souls:-4, upHealth:'x', upDamage:1e9, spin:1, more:true, health:9 }),{ souls:0, upHealth:0, upPosture:0, upDamage:999, upSpeed:0, spin:false, more:true }); assert.equal(runCard({ at:7 },2).at,0); assert.equal(runCard({ at:'__proto__' },2).at,0); assert.equal(runCard(null,3).packs.length,3);
   const { first, more }=LEVELS.costs, q=latecomer({ souls:5, upHealth:2, spin:true }); assert.deepEqual(q,{ ...tidyPack({}), souls:5+2*first+more }); assert.deepEqual(handOver([0,2,-1],[FULL,tidyPack({}),tidyPack({ souls:3 })]).map(p => p.souls),[77,3,latecomer(FULL).souls]); });
 test('run: a chest with something one has already holds Souls instead, once, as many as a Tank there is worth; for a friend without it, it holds the thing', () => {
-  for (const [id,Sim,land,tier] of [...MAPS.map(m => m.slice(0,4)),['kingdom',KingdomSim,KINGDOM,2]]) { const g=game(Sim,0,{ players:2, packs:[FULL] }), B=[land.CHEST,land.CHEST2].find(c => c.holds==='pot'); beat(g,land); const [x,z]=B.at, [X,Z]=B.face, d=Math.hypot(X-x,Z-z);
+  for (const [id,Sim,land,tier] of [...MAPS.map(m => m.slice(0,4)),['kingdom',KingdomSim,KINGDOM,2]]) { const g=game(Sim,0,{ players:2, packs:[FULL], seed:seedFor('spin','pot') }), B=land.CHEST2; beat(g,land); const [x,z]=B.at, [X,Z]=B.face, d=Math.hypot(X-x,Z-z);
     const stand=() => { for (const [n,i] of g.seats.entries()) { put(g,x+(X-x)/d*1.4+(n-.5)*.4*(Z-z)/d,z+(Z-z)/d*1.4-(n-.5)*.4*(X-x)/d,i); Object.assign(g.s.f[i],{ up:B.up||0, su:B.up||0, out:false, top:false }); } }; stand(); const mine=() => g.boxes.find(b => b.holds==='pot'), other=g.seats[1]; assert.ok(!mine().has(g.p)); assert.ok(mine().twice(g.p)&&!mine().twice(g.s.f[other]));
     for (let n=0;n<2;n++) { stand(); run(g,1,() => USE); run(g,150); } const pay=TYPES.tank.souls[tier]; assert.equal(g.s.f[0].souls,77+pay,id); assert.equal(g.s.f[0].pots,4); assert.equal(g.worth,pay); assert.equal(g.found,'souls'); assert.ok(g.s.f[other].more); assert.equal(g.s.f[other].souls,0); stand(); run(g,1,() => USE); run(g,20); assert.equal(g.s.f[0].souls,77+pay); assert.ok(LANDS.every(l => l.gets.souls('',false,g).startsWith(pay+' Souls'))); } });
 
