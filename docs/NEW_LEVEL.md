@@ -2,6 +2,8 @@
 
 `js/island.js` is the engine for every level: mobs who see, hear, chase and weigh their targets, healing pots, chests, the cannon or catapult, Souls, up to four players. A new level only says where things stand and what is different. Copy from `kingdom.js` (the newest and fullest); don't read the other levels.
 
+New maps will be put together from areas: see `docs/AREAS.md`. What follows is how the four maps of today are made.
+
 ## Card to fill in first
 
 Theme and look. Start, way and end on a sketch or a list. Mobs and where each stands, patrols or faces. Mini-boss and boss. Chests and what they hold. Shortcuts. Clarence approves a map preview before the level is built.

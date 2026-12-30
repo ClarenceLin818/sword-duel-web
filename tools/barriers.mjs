@@ -11,7 +11,7 @@ const LANDS={ isle:{ land:ISLE, bars:ISLE.bars, ground:ISLE.ground, open:(x,z) =
   kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] },
   castle:{ land:CASTLE, bars:(x,z,y) => CASTLE.bars(x,z,y,true,99), ground:CASTLE.ground, open:(x,z) => CASTLE.open(x,z,true,true,99), from:CASTLE.at(...CASTLE.SPAWN.at), x:[-16,350], z:[-130,40] } }; // walled: a wall stands along every way, so nobody falls off one
 
-function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], z:[Z0,Z1] }) {
+export function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], z:[Z0,Z1] }) {
   const open=(x,z) => bare(x,z)||!walled&&rimmed(land,bare,bars,x,z,2), W=(X1-X0)/H+1, D=(Z1-Z0)/H+1, N=W*D, px=i => X0+i*H, pz=j => Z0+j*H, rises=(x,z,a) => Math.abs(ground(x+Math.sin(a)*.45,z+Math.cos(a)*.45)-ground(x,z))>.75, steep=(x,z) => [...Array(8)].some((_,k) => rises(x,z,k*Math.PI/4));
   // How far one gets from x, z towards a, up to d metres.
   const walk=(x, z, a, d) => { const n=Math.ceil(d/.05-1e-9), s=Math.sin(a), c=Math.cos(a); let y=ground(x,z); for (let m=1;m<=n;m++) { const X=x+s*d*m/n, Z=z+c*d*m/n; if (!open(X,Z)||rises(X,Z,a)||Math.abs(ground(X,Z)-y)>=.4) return d*(m-.5)/n; y=ground(X,Z); } return d; };
