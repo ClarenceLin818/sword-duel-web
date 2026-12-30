@@ -599,7 +599,7 @@ class Trail extends Sim {
     each(p => { if (!this.rides(p)) this.judge(p.mark).missed(p,0); }); for (const k of this.close) { this.be(s.f[k+1].hunts); this.J[k].missed(s.f[k+1],1); }
     each((p,k) => { if (this.rides(p)) return; this.fires(own[k]); if (!this.bonks()) this.judge(p.mark).fly(0); }); this.missiles(); this.finish(); if (s.phase!=='fight') return;
     each(p => { this.lid(); if (!this.rides(p)) this.board(); if (this.many&&this.returns&&p.state==='dead'&&p.t>=ISLAND.again) this.back(p.w); });
-    lidsOn(s,BOXES); if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
+    lidsOn(s); if (s.portal>=0&&s.portal<99) s.portal+=STEP; }
   carried() { this.shoot(); } // one step of whoever is carried, see rides
   // Whatever flies that isn't a player's weapon. Each spear, arrow or bolt strikes the first player in its way, whomever it was meant for.
   missiles() {

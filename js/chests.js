@@ -67,8 +67,7 @@ export class Chest {
 }
 // What a player has of n chests before they touch any, and how the chests stand then. One step of their lids.
 export const untouched=n => ({ takes:Array(n).fill(-1), emptied:0, had:0 }), shut=n => Array(n).fill(-1);
-// A spot can say pace: 2, and its lid opens twice as fast.
-export const lidsOn=(s, spots) => { if (s.lids.some(t => t>=0&&t<9)) s.lids=s.lids.map((t,n) => t>=0&&t<9?t+STEP*(spots[n].pace||1):t); };
+export const lidsOn=s => { if (s.lids.some(t => t>=0&&t<9)) s.lids=s.lids.map(t => t>=0&&t<9?t+STEP:t); };
 // Which chests hold what somebody has already who comes with this bag.
 export const known=(chests, bag) => chests.reduce((n,c) => c.holds!=='souls'&&full({ bag },c.holds)?n|c.bit:n,0);
 // Whether these fields make sense when they come over the network: n chests.
