@@ -1,6 +1,6 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, goes, blowsOf, retimed, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, facing, mixedTurn, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('chop'); // damage and posture of every attack
@@ -85,16 +85,8 @@ function flow(m, w) {
   const headAt=t => { const a=track(tracks.axe,t), c=track(tracks.body,t), q={ p:track(tracks.hips,t), c, turn:track(tracks.body,t+LEAD)[1]*.58 }, h=add(put(chestOf(q),reach(a[0]+c[1],a[1])),haft(a)[0],BODY.blade+track(tracks.slide,t)[0]), f=turnBack(h,turned0(t),1); f[2]+=go(t); return f; };
   const leadAt=t => { const v=turnBack(sub(headAt(t+.01),headAt(t-.01)),turned0(t),-1), at=track(tracks.axe,t), y=haft(at)[0]; return rollOf(at,sub(v,y.map(x => x*dot(v,y)))); };
   const blade=m.hits.filter(h => h.by==='axe'), A=blade[0]?.at, E=blade.at(-1)?.end, set=[[0,start?start.roll:STAND.roll],...(w.lead?.map(([t,off=0]) => [t,leadAt(t)+off])||w.edge||(blade.length?(E-A>.5?[A,E]:[A,(A+E)/2,E]).map(t => [t,way(t)]):[])),...(w.over||[]).map(([t,v]) => [t,way(E)+v]),[total,STAND.roll]], roll=rolls(at,ts,set,!!w.after);
-  const feet=['right','left'].map((name,i) => { const rest=i?G.fl:G.fr; if (w.air) { const K=ends(name,rest); return t => track(K,t); }
-    return pacing(i,t => go(t)); });
-  // The way of one foot, i 0 or 1 for the right and the left one. gone: how far he has gone at a time, in his own measure. steps: other ones than those that are drawn.
-  function pacing(i, gone, steps=w[i?'left':'right']||[]) { const name=i?'left':'right', floor=(v, t) => { const f=turnBack(v,turned0(t),1); f[2]+=gone(t); return f; }, way=steps.map(([a,b,x,z,h=.07]) => ({ a, b, h, to:floor([x,0,z],b) })), first=start?floor(start[name],0):i?G.fl:G.fr;
-    return t => { let at=first; for (const s of way) { if (t>=s.b) { at=s.to; continue; } if (t>s.a) { const u=(t-s.a)/(s.b-s.a), e=S1((u-.14)/.72); at=at.map((v,j) => v+(s.to[j]-v)*e); at[1]+=s.h*Math.sin(u*Math.PI)**.6; } break; } return turnBack([at[0],at[1],at[2]-gone(t)],turned0(t),-1); }; }
-  // His feet when he goes further, less far or backwards than drawn. Backwards he takes as many quick steps as the way needs, about a metre each, one foot after the other; the last of each foot lands where it is drawn to stand for the blow.
-  const treads=far => { const side=Math.abs(turns)===180?-1:1, gone=t => goes(m,t,far)*side/SCALE, drawn=[w.right||[],w.left||[]]; if (far>=0||!m.backs) return [0,1].map(i => pacing(i,gone));
-    const [from,to]=m.backs, wide=Math.abs(gone(to)-gone(from)), n=Math.max(2,Math.ceil(wide/.42)), long=Math.min(.24,1.7*(to-from)/n), every=(to-from-long)/(n-1), late=drawn.map(D => D.filter(s => s[0]>=to-.06)), was=drawn.map((D,i) => D.filter(s => s[0]<to-.06).at(-1)||[0,0,...(i?[G.fl[0],G.fl[2]]:[G.fr[0],G.fr[2]])]), last=was[0][0]>was[1][0]?0:1, out=[[],[]];
-    for (let k=0;k<n;k++) { const i=(n-1-k)%2?1-last:last, a=from+k*every, end=k>=n-2; out[i].push([a,a+long,end?was[i][2]:was[i][2]*.9,end?was[i][3]:(i?G.fl:G.fr)[2],.09]); }
-    return [0,1].map(i => pacing(i,gone,[...out[i],...late[i]])); };
+  const { pacing, treads }=feetOf({ m, turns, steps:[w.right||[],w.left||[]], rest:[G.fr,G.fl], first:start?[start.right,start.left]:[G.fr,G.fl], turned:turned0, scale:SCALE, high:.07, quick:.6 });
+  const feet=['right','left'].map((name,i) => { if (w.air) { const K=ends(name,i?G.fl:G.fr); return t => track(K,t); } return pacing(i); });
   const firstKey=w.axe[0][0], last=w.axe.at(-1)[0];
   const pose=(t, i) => { const a=at[i], hipsAt=track(tracks.body,t+LEAD)[1]*.58, k0=start?1:S1(t/.12), q={ ...G, t:+t.toFixed(4), p:track(tracks.hips,t), c:track(tracks.body,t), sl:track(tracks.slide,t)[0], turn:G.turn+(hipsAt-G.turn)*k0, look:track(look,t)[0], spin:turned0(t), up:track(up,t)[0], fr:feet[0](t), fl:feet[1](t) };
     const k=(start&&t<last?0:1-S1(t/firstKey))+S1((t-last)/(total-last)), v=reach(a[0]+q.c[1],a[1]).map((x,j) => x+STAND.hand[j]*k); q.rd=haft(a)[0]; q.ed=edgeOf(a,roll[i]); q.r=put(chestOf(q),v); return q; };

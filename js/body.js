@@ -66,6 +66,20 @@ export const goes=(m, t, far) => far<0&&m.backs?far*m.backs[2]*ease((t-m.backs[0
 export const blowsOf=(moves, head) => Object.fromEntries(moves.map(([k,m]) => { const h=m.hits[0], back=Math.abs(m.turns)===180?-1:1; let best=null;
   for (let t=h.at;t<=h.end;t+=1/120) { const p=head(m,t), off=Math.abs(p[0])+4*Math.max(0,p[1]-1.7)+(p[2]*back<0?9:0); if (!best||off<best.off-.02) best={ off, t, reach:Math.abs(p[2]) }; }
   return [k,{ t:best.t, reach:best.reach, share:Math.max(along(m.go,best.t),.6*m.go.at(-1)[1])||1 }]; }));
+// The feet of a big enemy while he goes further, less far or backwards than drawn.
+// m, turns: the move, and how far round he turns in it. steps: [the right foot's, the left foot's], each [leaves, lands, x, z, height] seen from his middle when it lands. rest: where the two stand at ease, first: where they are as the move begins.
+// turned: how far round he is at a time. scale: metres to one of his own measure. high: how high a step is that doesn't say, quick: under 1 the foot is up sooner and down later.
+export function feetOf({ m, turns=0, steps, rest, first=rest, turned, scale, high, quick=1 }) {
+  const drawn=t => m.go&&!m.leap?along(m.go,t)/scale:0, round=(v, s, k) => { const c=Math.cos(s*R), n=Math.sin(s*R)*k; return [v[0]*c-v[2]*n,v[1],v[2]*c+v[0]*n]; };
+  // The way of one foot, i 0 or 1 for the right and the left one. gone: how far he has gone at a time. way: other steps than those that are drawn.
+  const pacing=(i, gone=drawn, way=steps[i]) => { const floor=(v, t) => { const f=round(v,turned(t),1); f[2]+=gone(t); return f; }, S=way.map(([a,b,x,z,h=high]) => ({ a, b, h, to:floor([x,0,z],b) }));
+    return t => { let at=first[i]; for (const s of S) { if (t>=s.b) { at=s.to; continue; } if (t>s.a) { const u=(t-s.a)/(s.b-s.a), e=ease((u-.14)/.72); at=at.map((v,j) => v+(s.to[j]-v)*e); at[1]+=s.h*Math.sin(u*Math.PI)**quick; } break; } return round([at[0],at[1],at[2]-gone(t)],turned(t),-1); }; };
+  // Backwards he takes as many quick steps as the way needs, about a metre each, one foot after the other; the last of each foot lands where it is drawn to stand for the blow.
+  const treads=far => { const side=Math.abs(turns)===180?-1:1, gone=t => goes(m,t,far)*side/scale; if (far>=0||!m.backs) return [0,1].map(i => pacing(i,gone));
+    const [from,to]=m.backs, wide=Math.abs(gone(to)-gone(from)), n=Math.max(2,Math.ceil(wide/.42)), long=Math.min(.24,1.7*(to-from)/n), every=(to-from-long)/(n-1), late=steps.map(D => D.filter(s => s[0]>=to-.06)), was=steps.map((D,i) => D.filter(s => s[0]<to-.06).at(-1)||[0,0,rest[i][0],rest[i][2]]), last=was[0][0]>was[1][0]?0:1, out=[[],[]];
+    for (let k=0;k<n;k++) { const i=(n-1-k)%2?1-last:last, a=from+k*every, end=k>=n-2; out[i].push([a,a+long,end?was[i][2]:was[i][2]*.9,end?was[i][3]:rest[i][2],.09]); }
+    return [0,1].map(i => pacing(i,gone,[...out[i],...late[i]])); };
+  return { pacing, treads }; }
 export const along=(go, t) => { if (t<=go[0][0]) return go[0][1]; for (let i=1;i<go.length;i++) if (t<=go[i][0]) return go[i-1][1]+(go[i][1]-go[i-1][1])*ease((t-go[i-1][0])/(go[i][0]-go[i-1][0])); return go.at(-1)[1]; };
 // Between two poses, k from 0 to 1. of: a pose with the parts that count.
 export const mixed=(a, b, k, of=b) => { const o={}; for (const c in of) o[c]=Array.isArray(b[c])?b[c].map((v,j) => a[c][j]+(v-a[c][j])*k):a[c]+(b[c]-a[c])*k; return o; };
