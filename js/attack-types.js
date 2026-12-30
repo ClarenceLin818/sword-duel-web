@@ -11,9 +11,12 @@
 // hurts: true: it costs health. false: it never does by itself.
 // winds: at least so many seconds pass from its start to the moment it can hit, so that there is time to see it coming. For enemies: players can be quicker.
 // leads: a move of this other type has to follow. after: it only ever follows a move of that type.
+// How every yellow attack warns. Clarence, 31 Dec 2026: at least two flashes, begun sooner, and a slight glow. from: how long before the hit each flash begins; the last one is over just when a parry is due. The weapon glows from the first flash until the blow lands,
+// as strongly as glow in between. An attack too quick for all that shows the same in less time, never fewer flashes. Every yellow attack goes by this, whoever has it.
+export const YELLOW={ color:'#ffc800', from:[.66,.32], rise:.05, hold:.12, time:.24, glow:.55 };
 export const ATTACK_TYPES={
   combo:    { says:'a blow of a combo', red:false, hurts:true, winds:.15 },
-  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, winds:.50 },
+  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, winds:YELLOW.from[0]+.15 }, // time for both flashes
   heavy:    { says:'a heavy blow', red:false, hurts:true, winds:.50 },
   jump:     { says:'a jump attack: he leaps and comes down on somebody', hurts:true, winds:.75 },
   charge:   { says:'a charge: he runs or dashes at somebody', hurts:true, winds:.70 },
@@ -31,8 +34,8 @@ export const ATTACK_TYPES={
 
 // Blows that players and enemies have in common, by the kind of weapon, asked for by Clarence, 30 Dec 2026: a change here changes them for everybody who has them. Everyone draws his own clip, because their bodies differ, and paced brings it to these times.
 // hit: seconds from the start of the blow until it can hit. lasts: how long it can. The way back to the guard stays as long as each clip has it.
-//   sweep of a spear: the third blow of the players' spear, the second of the Trolls', and the backhand of the Troll Chieftain.
-export const STRIKES={ spear:{ sweep:{ hit:.40, lasts:.13 } } };
+//   sweep of a spear: the third blow of the players' spear, the second of the Trolls'. backhand: the way back after a sweep, faster because the spear is already on that side (Clarence, 31 Dec 2026). The Troll Chieftain has it in his frenzy.
+export const STRIKES={ spear:{ sweep:{ hit:.40, lasts:.13 }, backhand:{ hit:.26, lasts:.10 } } };
 // Gives back the function that turns a second of the clip as it was drawn, which hits from hit to end, into a second of the clip at these times.
 export const paced=(S, hit, end) => t => +(t<=hit?t*S.hit/hit:t<=end?S.hit+(t-hit)*S.lasts/(end-hit):t-end+S.hit+S.lasts).toFixed(4);
 

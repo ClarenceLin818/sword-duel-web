@@ -1,7 +1,7 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, retimed, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sub, dot, len, unit } from './body.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('bright'); // damage and posture of every attack
@@ -83,10 +83,10 @@ const spears = { name:'Sunspears', side:'parryL', heavy:false, total:4.80, aim:.
   { t:3.90, ...CALL, c:[-9,-24,0] }, { t:4.24, c:[8,-14,0], h:[22,-10,.45], w:[34,48], s:.10, p:[0,-.10,.01], g:.6, look:2 }, { t:4.80, ...G } ] };
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };
-// Blocking, see wards.js. up: he holds the shaft across his body, a hand on either side, for as long as wards says. held: a blow has met it, and he shoves back.
+// Blocking, see wards.js. up: he holds the shaft across his body, a hand on either side, for as long as wards says. held: a blow has met it and pushes him back a little; he stays on guard and lowers it only when no further blow comes.
 const ACROSS={ c:[7,6,0], h:[24,-6,.46], w:[72,16], s:.16, p:[0,-.09,-.03], look:0 };
 const shaftup = { name:'Raised shaft', side:'parryL', calls:true, total:1.10, aim:.74, wards:[.10,.76], ...HURT.shaftup, hits:[{ at:.76, end:.77, by:'none' }], go:[[0,0],[1,0]], steps:[], keys:[{ t:0, ...G }, { t:.12, ...ACROSS }, { t:.76, ...ACROSS, c:[7,8,0] }, { t:1.10, ...G }] };
-const shaftheld = { name:'Blocked', side:'parryL', calls:true, warded:true, total:.95, aim:.50, chain:.62, ...HURT.shaftheld, hits:[{ at:.46, end:.47, by:'none' }], go:[[0,0],[1,0]], steps:[], keys:[{ t:0, ...G, ...ACROSS }, { t:.09, ...ACROSS, c:[-3,8,0], h:[24,-2,.38], p:[0,-.13,-.08], look:-4 }, { t:.26, ...ACROSS, c:[15,2,0], h:[24,-5,.54], p:[0,-.12,.05], look:2 }, { t:.50, ...G }, { t:.95, ...G }] };
+const shaftheld = { name:'Blocked', side:'parryL', calls:true, warded:true, total:.95, aim:.45, wards:[0,.45], ...HURT.shaftheld, hits:[{ at:.45, end:.46, by:'none' }], go:[[0,0],[1,0]], steps:[], keys:[{ t:0, ...G, ...ACROSS }, { t:.09, ...ACROSS, c:[-3,8,0], h:[24,-2,.38], p:[0,-.13,-.08], look:-4 }, { t:.26, ...ACROSS }, { t:.47, ...ACROSS }, { t:.95, ...G }] };
 // Clarence, 30 Dec 2026: "Make his 3rd blow faster". It lands .30 s sooner than it was drawn.
 export const PALADIN_MOVES = Object.fromEntries(Object.entries({ swing, backswing, overhead:retimed(overhead,[[.98,.68]]), uppercut, butt, charge, behind, behindL:other(behind), quake, whirl, light, spears, shaftup, shaftheld }).map(([k,m]) => [k,fill({ ...m, id:k, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:2.9, ...h })), turns:k==='behindL'?180:m.turns||0 })]));
 
@@ -196,10 +196,7 @@ export function bossBones(q) {
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the sticks are, in real metres: [fist, middle of the marshmallow] for each hand. This is what hits.
 export function bossSticks(q) { const B=bossBones(q), a=B.hammer; return { r:[B.stick_r.at,add(a.at,a.y,BODY.mallow)].map(v => v.map(x => x*SCALE)) }; }
-// For every blow that swings the head at someone: how far in front of him the head is as it comes past, and by what share of go he has travelled then.
-// reach is where the middle of the player should be: he steps up, or back, until that is so.
-export const BLOWS = Object.fromEntries(Object.entries(PALADIN_MOVES).filter(([,m]) => !m.hits[0].ring&&m.hits[0].by!=='none').map(([k,m]) => { const h=m.hits[0], back=Math.abs(m.turns)===180?-1:1; let best=null;
-  for (let t=h.at;t<=h.end;t+=TURN) { const [,p]=bossSticks(bossPose(m,t)).r, off=Math.abs(p[0])+4*Math.max(0,p[1]-1.7)+(p[2]*back<0?9:0); if (!best||off<best.off-.02) best={ off, t, reach:Math.abs(p[2]) }; }
-  return [k,{ t:best.t, reach:best.reach, share:Math.max(along(m.go,best.t),.6*m.go.at(-1)[1]) }]; }));
+// Where the head of the hammer meets the player, see blowsOf.
+export const BLOWS = blowsOf(Object.entries(PALADIN_MOVES).filter(([,m]) => !m.hits[0].ring&&m.hits[0].by!=='none'),(m,t) => bossSticks(bossPose(m,t)).r[1]);
 // How far the left fist is from its place on the shaft, for poses with both hands on it. Should stay near zero.
 export const bossStretch = q => { if (q.g<.99) return 0; const B=bossBones(q), r=B.stick_r; return len(sub(B.stick_l.at,add(r.at,r.y,-GRIP-q.s))); };

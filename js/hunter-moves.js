@@ -6,7 +6,7 @@ import { STRIKES, paced } from './attack-types.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
 // A clip of theirs at the times of a blow that all spears share, see STRIKES in attack-types.js. It is drawn as if it hit from .56 to .72.
-const swung=m => { const at=paced(STRIKES.spear.sweep,.56,.72), first=r => [at(r[0]),...r.slice(1)]; return { ...m, total:at(m.total), aim:at(m.aim), ...(m.chain&&{ chain:at(m.chain) }), hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(first), tracks:Object.fromEntries(Object.entries(m.tracks).map(([k,v]) => [k,v.map(k==='left'||k==='right'?r => [at(r[0]),at(r[1]),...r.slice(2)]:first)])) }; };
+const swung=(m, S=STRIKES.spear.sweep) => { const at=paced(S,.56,.72), first=r => [at(r[0]),...r.slice(1)]; return { ...m, total:at(m.total), aim:at(m.aim), ...(m.chain&&{ chain:at(m.chain) }), hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(first), tracks:Object.fromEntries(Object.entries(m.tracks).map(([k,v]) => [k,v.map(k==='left'||k==='right'?r => [at(r[0]),at(r[1]),...r.slice(2)]:first)])) }; };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees straighter he keeps his back than the Troll.
 // names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that gets the Troll's moves and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
 export function hunter({ id, SCALE, BODY, stoop=0, names={}, more=() => ({}) }) {
@@ -70,7 +70,7 @@ const sweep = swung({ name:'Wide sweep', side:'parryR', total:1.50, aim:.38, cha
   left:[[.04,.24,-.20,.14],[1.20,1.42,-.14,.19]], right:[[.28,.52,.22,.10,.10],[.98,1.18,.17,-.17]] } });
 // The same swing the other way round, from right to left, for whoever goes on after the sweep.
 const BACK=rows => rows.filter(r => r[0]>.30&&r[0]<1.0).map(r => [+(1.28-r[0]).toFixed(2),...r.slice(1)]).reverse();
-const backhand = (hurt, more) => swung({ name:'Backhand sweep', side:'parryL', total:1.50, aim:.38, chain:.90, ...hurt, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.80]], ...more, tracks:{ ...Object.fromEntries(Object.entries(REACHED).map(([k,v]) => [k,BACK(v)])), left:[[.26,.50,-.16,.26,.10],[1.20,1.42,-.14,.19]], right:[[.98,1.18,.17,-.17]] } });
+const backhand = (hurt, more) => swung({ name:'Backhand sweep', side:'parryL', total:1.50, aim:.38, chain:.90, ...hurt, hits:[{ at:.56, end:.72, by:'spear', front:1.6 }], go:[[.26,0],[.60,.80]], ...more, tracks:{ ...Object.fromEntries(Object.entries(REACHED).map(([k,v]) => [k,BACK(v)])), left:[[.26,.50,-.16,.26,.10],[1.20,1.42,-.14,.19]], right:[[.98,1.18,.17,-.17]] } },STRIKES.spear.backhand);
 // He springs up with the spear over his head and drives it down into the ground.
 const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, total:2.00, aim:.56, ...HURT.plunge, hits:[{ at:.78, end:.88, by:'spear', front:2.1, tall:2.0 }], go:[[.40,0],[.78,1.50]], tracks:{
   hand:[[.16,.30,.14,.02],[.34,.30,.52,-.02],[.50,.26,.76,-.06],[.62,.25,.80,-.08],[.70,.22,.74,.10],[.78,.18,.52,.40],[.86,.14,.32,.52],[1.02,.14,.29,.50],[1.24,.16,.31,.44],[1.40,.22,.16,.30],[1.70,.27,.04,.12]],

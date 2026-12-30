@@ -16,14 +16,16 @@ export const CHIEFTAIN={ ...built('chieftain'), name:'Troll Chieftain', map:aren
 
 // The flight of a spear, see Throws in blocks.js. Only one flies at a time: the one before is down when the next leaves his hand.
 export const FLIGHT={ speed:19, size:.15, high:1.10, lead:.85, odds:.5, stays:1.1, drop:.06, bend:.035, edge:.10, over:2.2 };
+// FALLING: that of the three out of the leap. They have further to go and still have to be down before the next one leaves his hand, so they are faster. f.spBig: whether the one in the air, or the last one, is one of these.
+export const FALLING={ ...FLIGHT, speed:27 }, flightOf=f => f.spBig?FALLING:FLIGHT;
 const LEADS={ fling1:0, fling2:.9 }; // the first spear goes to where the player is, the second to where they are running, the third to either
 const STRINGS=[ { id:'stabs', moves:['gore','scythe'], near:0, far:4.3, w:2 }, { id:'combo', moves:['gore','scythe','crash'], near:0, far:4.3, w:4.5, calm:true }, { id:'reaped', moves:['gore','scythe','reaper','gore2','crash2'], near:0, far:4.3, w:6.5, wild:true },
   { id:'volley', moves:['fling1','fling2','fling3'], near:4.2, far:30, w:6, wait:'leapAt' }, { id:'spring', moves:['leapback'], near:0, far:3.3, w:1.4, wait:'leapAt' }, { id:'skyfall', moves:['skyfall'], near:3.6, far:9, w:5, wait:'diveAt' },
-  { id:'rain', moves:['rain'], near:0, far:7, w:6, wild:true, wait:'rainAt' } ];
+  { id:'rain', moves:['rain'], near:0, far:5, w:6, wild:true, wait:'rainAt' } ];
 const from=(k, t) => bossBones(bossPose(M[k],t)).spear.at.map(v => v*SCALE), FROM=from('fling1',FLINGS.fling1.out), REACH=BODY.tip*SCALE;
 const SHOTS=Object.fromEntries(Object.keys(FLINGS).map(k => [k,{ move:k, back:'leapback', out:FLINGS[k].out, flight:FLIGHT, from:FROM, reach:REACH, near:REACH }]));
-const DROPS=RAIN.outs.map(out => ({ ...SHOTS.fling1, move:'rain', out, from:from('rain',out) })); // each of the three leaves his hand somewhere else, high over the ground
-export const WARSPEAR=enlist({ id:'chieftain', spec:CHIEFTAIN, M, clips:CHIEFTAIN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'warspear', strings:STRINGS, spin:'', wakes:{ leapAt:.6, diveAt:3, rainAt:0 }, own:{ ...FLYING, wild:0 }, check:b => [0,1].includes(b.wild), bare:['free','attack','recoil'],
+const DROPS=RAIN.outs.map(out => ({ ...SHOTS.fling1, move:'rain', out, flight:FALLING, from:from('rain',out) })); // each of the three leaves his hand somewhere else, high over the ground
+export const WARSPEAR=enlist({ id:'chieftain', spec:CHIEFTAIN, M, clips:CHIEFTAIN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'warspear', strings:STRINGS, spin:'', wakes:{ leapAt:.6, diveAt:3, rainAt:0 }, own:{ ...FLYING, spBig:0, wild:0 }, check:b => [0,1].includes(b.wild), bare:['free','attack','recoil'],
   attacks:{ combo:'gore scythe reaper gore2', jump:'crash crash2 skyfall', shot:'fling1 fling2 fling3 rain', step:'leapback warcry' }, red:'skyfall', drills:{ skip:['warcry'] }, sounds:{ warcry:[['roar',CRY.roars-.12],['roar',CRY.roars+.72]] }, shot:SHOTS.fling1, lobs:['volley'] });
 // Does he hold a spear now?
 export const armed=(f, t=f.t) => { if (f.state==='attack'&&f.move==='rain') { const last=RAIN.outs.findLast(o => t>=o-1e-6); return last===undefined||t>=(last===RAIN.outs.at(-1)?RAIN.again:last+RAIN.next); } const F=f.state==='attack'&&FLINGS[f.move]; return !F||t>=F.from&&t<F.out-1e-6||t>=F.next; };
@@ -31,13 +33,16 @@ export const armed=(f, t=f.t) => { if (f.state==='attack'&&f.move==='rain') { co
 const crying=f => f.state==='attack'&&f.move==='warcry'&&!f.wild;
 const Chief=Base => class extends Throws(Base) {
   get kit() { return WARSPEAR; }
-  get shot() { const f=this.s.f[1]; if (f.state==='attack'&&f.move==='rain') return DROPS.find(o => f.t<=o.out+STEP+1e-6)||DROPS.at(-1); return f.state==='attack'&&SHOTS[f.move]||SHOTS.fling1; }
+  get shot() {
+    const f=this.s.f[1], S=f.state==='attack'&&f.move==='rain'?DROPS.find(o => f.t<=o.out+STEP+1e-6)||DROPS.at(-1):f.state==='attack'&&SHOTS[f.move]||SHOTS.fling1;
+    return this.draws?S:{ ...S, flight:flightOf(f) }; } // draws: he is about to throw, so it is about the next spear and not about the one in the air
   aim(f, F) { const lead=LEADS[f.move]; if (lead===undefined) super.aim(f,F); else f.spLead=lead; }
   may(o, f, foe, d) { return super.may(o,f,foe,d)&&(!o.wild||!!f.wild)&&(!o.calm||!f.wild); }
   special(f, foe) {
     if (f.wild||f.health>f.most*this.spec.frenzy||this.s.now<f.cryAt) return super.special(f,foe);
     f.moves=''; f.last='warcry'; this.begins(f,foe,'warcry'); return true; }
-  during(f, m, quick) {
+  during(f, m, quick) { const was=f.spT; this.draws=true; try { this.acts(f,m,quick); } finally { this.draws=false; } if (f.spT===0&&was!==0) f.spBig=+(f.move==='rain'); }
+  acts(f, m, quick) {
     const foe=this.s.f[0]; if (f.move==='warcry') { if (this.passes(f,CRY.out,quick)) f.wild=1; return; }
     if (f.move==='rain') { super.during(f,m,quick); if (this.passes(f,RAIN.outs[0],quick)) f.spLead=FLIGHT.lead; if (this.passes(f,RAIN.outs[1],quick)) f.spLead=0; return; } // the second goes to where the player is running
     const next=f.moves.split(',')[0]; if (FLINGS[f.move]&&FLINGS[next]&&f.t>=m.chain) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); return; } // however far away the player is

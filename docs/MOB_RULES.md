@@ -41,7 +41,7 @@ Every attack of everybody is of one of these types (`js/attack-types.js`). What 
 | Type | What it is | Flashes | Least time to see it coming | More |
 | --- | --- | --- | --- | --- |
 | `combo` | A blow of a combo | never | 0.15 s | |
-| `charged` | A regular attack that is held for longer | always yellow | 0.50 s | see below |
+| `charged` | A regular attack that is held for longer | always yellow, at least twice | 0.81 s | see below |
 | `heavy` | A heavy blow | never | 0.50 s | |
 | `jump` | He leaps and comes down on somebody | red, if he says so | 0.75 s | |
 | `charge` | He runs or dashes at somebody | red, if he says so | 0.70 s | may end in a `skid` |
@@ -62,6 +62,8 @@ Which heavy blows count as charged, Clarence, 30 Dec 2026, from clips of ten: th
 
 **No attack in two lengths**, Clarence: "attacks should be unique, having the same attack combo but with the final strike delayed will make the game feel inconsistent and frustrating". So nobody has the same attack with different waits, and no combo that is another one with a delayed last blow. The Shogun's longer Crossed fall is gone, and his Held cut always waits equally long and comes on its own.
 
+**How a yellow attack looks**, Clarence, 31 Dec 2026: "at least 2 flashes" for all of them, begun sooner, and a slight glow so that it can be seen from the player's side. The first flash begins 0.66 s before the blow and the second 0.32 s before it, so the second is the moment to get ready for the parry; the weapon glows from the first flash until the blow lands, through whatever stands in front of it. An attack that is over sooner, such as a player's at a high attack speed, shows both in less time. It is one rhythm for everybody: the numbers are `YELLOW` in `js/attack-types.js`, the times come from `warning` and `gleam` (`js/sim.js`), the drawing from `js/flash-view.js`. No enemy has a flash or light of its own; one whose weapon isn't what should glow, such as the Archer with his arrow, names it in `gleams` in his look. The test checks two flashes for every yellow attack there is, at three speeds.
+
 **Whole-body attacks**, Clarence, 30 Dec 2026: "Attacks such as the Bullhorn's ram where a big enemy uses their whole body should be a red attack, it should not be possible to block or parry these, these should be dodged". They are named in `body` in the enemy's kit and flash red whatever their type. What counts is what does the hitting. Where it is a weapon or a hand, the attack stays like a basic one, also when he runs up to it and his body ends up close. Clarence, about Big Chop's charging chop and dragging uppercut and Sir Brightmane's running blow: they "are both weapon attacks so they can remain similar to basic attacks, both blockable and parryable". Every one of them has to leave time to roll away more than a quarter of a second after the flash begins, which the test checks from four distances.
 
 | Enemy | Whole-body attacks | Before 30 Dec 2026 |
@@ -72,7 +74,9 @@ Which heavy blows count as charged, Clarence, 30 Dec 2026, from clips of ten: th
 | Big Toast | cannonball | red |
 | Big Chop | leap that cracks the ground; shoulder charge | red |
 
-**Blocking and parrying bosses**, Clarence, 30 Dec 2026: it "should occur rarely and is meant to disturb the player's rhythm". Only while he rests between two attacks can he answer the start of a swing by raising his weapon, about one to three times in a minute of steady attacking, and then he strikes back at once. For him holds what holds for the players: only from the front, a red attack goes through, a yellow one can only be parried, a block fills his posture, a parry fills yours. Rules: `js/wards.js`. How often: `wards` in `js/numbers.js`.
+**Blocking and parrying bosses**, Clarence, 30 Dec 2026: it "should occur rarely and is meant to disturb the player's rhythm". Only while he rests between two attacks can he answer the start of a swing by raising his weapon, about once or twice in a minute of steady attacking. Clarence, 31 Dec 2026: "block the full combo and not retaliate, he should block the combo then proceed with his next attack, retaliating immediately punishes the player for attempting to attack which is incorrect". So whoever blocks stays on guard until the player's combo is over, rests as after any attack of his own and goes on with whatever comes next, never with a counter. Parries are "meant to be a sudden shock": about one in seven of the Shogun's answers, and for the Witch about one every two minutes; after a parry he does strike at once. The Shogun does both only in his first phase, because the second is about "offensive pressure". For him holds what holds for the players: only from the front, a red attack goes through, a yellow one can only be parried, a block fills his posture, a parry fills yours. Rules: `js/wards.js`. How often: `wards` in `js/numbers.js`.
+
+**The blade does the hitting**, Clarence, 31 Dec 2026, about Big Chop: "make it so all hits are aimed with the edge of his axe". A boss with a long weapon steps up, or back from somebody who stands under his arms, so that the edge or head of the weapon comes past where the player is. `blows` in his kit says how far each blow reaches (`blowsOf` in `js/body.js` works it out from the drawing), `backs` and `stretch` in his spec how far he steps. Big Chop and Sir Brightmane have it; `test/orc.test.mjs` checks every blow with the axe from five distances, and within combos.
 
 **Nothing interrupts a Tank**, Clarence: his "tackling and grabbing attacks … cannot be interrupted". From the start of a red attack until its last blow, and while he holds somebody, no hit, no full posture bar and no strike from behind stops him. Only death does.
 

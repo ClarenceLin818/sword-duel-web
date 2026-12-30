@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning } from '../js/sim.js';
+import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning, gleam, lead, tempo } from '../js/sim.js';
 import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
@@ -47,9 +47,9 @@ test('levels: a faster attack lands sooner and goes as far, in every weapon', ()
 test('levels: with seven levels in attack speed, more than any level of the game pays for, every attack of every weapon still lands', () => {
   for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3','thrust','sprintAttack','dashAttack','rollAttack','spinAttack']) { const lands=n => { const g=new Sim({ seed:4 }); g.begin([w,w],0); g.s.phase='fight'; const [p,foe]=g.s.f; learn(p,0,0,0,n); put(p,0,0); put(foe,1.4,0); p.face=Math.PI/2; foe.face=-Math.PI/2; foe.health=1e4; if (move==='dashAttack'||move==='rollAttack') Object.assign(p,{ state:move.slice(0,4), t:.2, heading:p.face }); g.start(p,move); let seen=0; for (let i=0;i<400&&p.state==='attack';i++) { g.tick([pack({}),pack({})]); seen+=g.events.filter(e => e.kind==='hit'&&e.by===1).length; g.events.length=0; } return seen; };
     assert.ok(lands(0)>0,`${WEAPON_IDS[w]} ${move} at normal speed`); assert.equal(lands(7),lands(0),`${WEAPON_IDS[w]} ${move}`); } });
-test('levels: holding for the charged attack takes as long as before, and the red flash warns as long', () => {
+test('levels: holding for the charged attack takes as long as before, and the yellow warning is as long', () => {
   for (const n of [0,2]) { const g=quiet(game()), p=learn(g.p,0,0,0,n); for (let i=0;i<20&&p.move!=='thrust';i++) g.tick([press({ attack:true })]); assert.equal(p.move,'thrust'); const c=kinds(g,'charge')[0].tick-kinds(g,'swing')[0].tick; assert.ok(Math.abs(c-9)<=1,`${c} ticks`);
-    const t=g.p.t; let on=0; for (let i=0;i<200&&p.state==='attack';i++) { g.tick([press({ attack:true })]); if (warning(p,p.t)>0) on++; } assert.ok(Math.abs(on/60-.32)<.018,`${on/60} s`); } });
+    const t=g.p.t, due=lead(ARMS[p.w].M.thrust,tempo(p)).begins; let on=0; for (let i=0;i<200&&p.state==='attack';i++) { g.tick([press({ attack:true })]); if (gleam(p,p.t)>0&&p.t<ARMS[p.w].M.thrust.hit) on++; } assert.ok(Math.abs(on/60-due)<.03,`${on/60} s`); } });
 test('levels: jump attacks, throws, fists and critical strikes keep their time', () => { const f={ fast:1.15, state:'attack' }; for (const m of ['jumpAttack','throw','punchR','critical','shotgun']) assert.equal(rate(f,m),1); for (const m of ['slash1','slash3','thrust','charge2','sprintAttack','dashAttack','rollAttack']) { assert.equal(rate(f,m),1.15); assert.equal(pace({ ...f, move:m }),1.15); } assert.equal(rate({ state:'attack' },'slash1'),1); });
 test('levels: falling costs nothing, neither Souls nor levels, however often', () => {
   for (const players of [1,2]) { const g=quiet(game({ players })), all=() => g.tick(g.seats.map(() => press())); learn(g.p,2); g.p.souls=300;

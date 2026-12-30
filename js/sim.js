@@ -51,7 +51,7 @@ const PARRY = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parry
 
 // A jump attack that hit nobody stays down longer: its clip stands still in the landing pose, f.still counts for how long.
 export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.landed && f.t>=IMPACT.jumpAttack.missed.at-1e-6 && f.still<RULES.missHold-1e-6;
-// The weapon's red flash before an attack that can't be blocked or parried, 0 to 1 at t on the attack's clip. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
+// The flash of the weapon before an attack that can't be blocked, 0 to 1 at t on the attack's clip: once in red, at least twice in yellow. A faster attack warns for as many seconds as before. It ends when the blow lands or is stopped.
 // A grab (catches, see attack-types.js) stays red for as long as it can still catch somebody, asked for by Clarence, and only fades after that. quick: how much faster than its clip a boss's attack runs, whose t is already stretched for that.
 export const typeOf = f => f.state==='attack' ? ARMS[f.w].M[f.move]?.kind||'' : ''; // which type of attack somebody is in, see attack-types.js
 export const yellows = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.yellow; // his weapon flashes yellow in this attack: only a parry or a dodge helps
@@ -59,8 +59,16 @@ export const warns = f => yellows(f) || f.state==='attack' && !!ARMS[f.w].M[f.mo
 // How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
+// The rhythm of a yellow attack: how long before the hit its warning begins, in seconds, and how much shorter than usual all of it is, 1 or less. quick: how fast the attack runs. Nobody can tell a charged attack from an ordinary one before tapHold.
+export const lead = (m, quick=1) => { const [first]=SPECIAL.unparryable.yellow.from, k=Math.min(1,((m.alarm??m.hit)/quick-RULES.tapHold)/first); return { k, begins:first*k }; };
+// How far the blow of a yellow attack still is, in seconds, and that rhythm; null if there is nothing to show.
+const due=(f, t, quick) => { if (!yellows(f)||f.landed||f.stopped) return null; const m=ARMS[f.w].M[f.move], fast=tempo(f)*quick; return { left:((m.alarm??m.hit)-t)/tempo(f), ...lead(m,fast) }; };
+// The steady glow of the weapon in a yellow attack, 0 to 1: it comes with the first flash, is strongest in each flash, and stays until the blow lands.
+export function gleam(f, t, quick=1) { const d=due(f,t,quick), Y=SPECIAL.unparryable.yellow; if (!d||d.left>d.begins||d.left<-Y.rise) return 0; return Math.min(1,(d.begins-d.left)/Y.rise,(d.left+Y.rise)/Y.rise)*(Y.glow+(1-Y.glow)*warning(f,t,quick)); }
 export function warning(f, t, quick=1) {
-  if (!warns(f)||f.landed||f.stopped) return 0; const { before, rise, hold, time }=SPECIAL.unparryable.flash, m=ARMS[f.w].M[f.move], from=m.alarm??m.hit, u=f.move==='jumpAttack'?t-f.begun:(t-from)/tempo(f)+before; // alarm: a move with a long run-up warns before this moment instead of the blow
+  if (!warns(f)||f.landed||f.stopped) return 0;
+  if (yellows(f)) { const { left, k }=due(f,t,quick), { from:begins, rise, hold, time }=SPECIAL.unparryable.yellow; return Math.max(0,...begins.map(b => { const u=b-left/k; return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); })); }
+  const { before, rise, hold, time }=SPECIAL.unparryable.flash, m=ARMS[f.w].M[f.move], from=m.alarm??m.hit, u=f.move==='jumpAttack'?t-f.begun:(t-from)/tempo(f)+before; // alarm: a move with a long run-up warns before this moment instead of the blow
   const fade=time-hold, over=m.catches?before+(m.end-from)/(m.alarm!=null?1:quick)+fade:time; return u<0||u>=over?0:Math.min(1,u/rise,(over-u)/fade); }
 // Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
 // keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.

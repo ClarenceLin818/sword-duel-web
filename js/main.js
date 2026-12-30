@@ -3,7 +3,7 @@ import { TextureLoader } from 'three';
 import { heard } from './effects.js';
 import { has, sent } from './items.js';
 import { lookOf } from './chests.js';
-import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height } from './sim.js';
+import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height, lead } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
 import { drill } from './drills.js';
@@ -347,7 +347,7 @@ async function start() {
     const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
     if (e.kind==='swing'&&his) {
       for (const h of his.calls?[]:his.hits.slice(1).filter(h => !solo(kit,e.move,h.at))) later('swing',h.at/pace(at)-.1,{ pitch:kit.pitch||.62 });
-      if (m(e.by,e.move)?.red||m(e.by,e.move)?.yellow) later('charged',(his.alarm??his.hits[0].at)/pace(at)-.4,{ pitch:.8 });
+      { const w=m(e.by,e.move); if (w?.red||w?.yellow) later('charged',(his.alarm??his.hits[0].at)/pace(at)-(w.yellow?lead(w,pace(at)).begins:.4),{ pitch:.8 }); }
       for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
     if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
     // The shockwave of his rage, louder and harder the nearer he is.
@@ -380,7 +380,7 @@ async function start() {
     if (e.kind==='burn'&&kit&&e.move!==kit.fire) { sound.play(cries.ends,{ pitch:1.35, loud:.35 }); if (other===G.me||mine) view.bump(.35); } // a stream that hurts again and again
     if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(kit?.hugs?.55:1.1);
     if (e.kind==='swing'&&(e.move==='jumpAttack'||e.move==='spinAttack')) sound.play('charged'); if (e.kind==='swing'&&!big&&e.move==='grab') later('charged',m(e.by,'grab').glint/pace(at)-e.since);
-    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.glint/pace(at)-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
+    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.hit/pace(at)-lead(w,pace(at)).begins-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
     if (e.kind==='release') {
       const spins=THROW[at.w]?.spin; sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush();

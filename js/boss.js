@@ -5,6 +5,7 @@ import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON
 import { drill } from './drills.js';
 import { mark, sorted } from './attack-types.js';
 import { Grabs } from './grabs.js';
+import { goes } from './body.js';
 import { BOSS_MOVES, BOSS_CLIPS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
@@ -266,8 +267,8 @@ class Boss extends Sim {
       this.during(f,m,quick);
       if (f.t<m.aim) this.turn(f,to,this.spec.aim*(m.leap?1.5:1)*quick*STEP);
       // until he sets off he judges how far to step
-      const b=this.kit.blows?.[f.move]; if (b&&f.t<=m.go[0][0]) f.far=Math.max(-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
-      const go=along(m.go,f.t)*f.far, step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius)-.25; this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
+      const b=this.kit.blows?.[f.move]; if (b&&f.t<=Math.max(m.go[0][0],m.backs?.[0]??0)&&(f.far>=0||f.t<=(m.backs?.[0]??9))) f.far=Math.max(m.backs&&f.t>m.backs[0]?0:-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
+      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius)-.25; this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
       if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }

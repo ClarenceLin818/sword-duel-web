@@ -1,7 +1,7 @@
 // Move data for every weapon: poses, timings, walking and running. Joined from the game's animation files
 // (moves.js, moves-axe.js, moves-spear.js, weapon-moves.js) by hand; edit those first if a move changes.
 import { each } from './weapons.js';
-import { STRIKES, paced } from './attack-types.js';
+import { STRIKES, YELLOW, paced } from './attack-types.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -547,8 +547,9 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // flash: the attacker's whole weapon turns red as a warning, the body keeps its colour. On a charged attack it starts before seconds ahead of the hit, on a
   // jump attack with the attack itself. It is full after rise, starts to fade at hold and is gone at time, or when the blow lands.
   // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
-  // at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin attack. yellow: the colour of both flashes for a charged attack, which a parry stops, see attack-types.js.
-  unparryable:{ moves:['jumpAttack'], yellow:'#ffc800', flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
+  // at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin attack. 
+  // yellow: the same for a charged attack, which a parry stops, see YELLOW in attack-types.js.
+  unparryable:{ moves:['jumpAttack'], yellow:YELLOW, flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
     glint:{ color:'#ff1026', size:1.5, time:.20 } } };
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
 const IMPACT = {
