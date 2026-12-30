@@ -1,6 +1,7 @@
 // The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
 import { ARMS } from './sim.js';
-import { ISLAND } from './island.js';
+import { ITEM, IDS, KIND, count, has, mostOf, keyOf } from './items.js';
+import { TOOL } from './tools.js';
 import { PICTURES, handle, whereIs } from './level-map.js';
 import { STATS, points, level, price, worth, refuses, harder } from './levels.js';
 
@@ -33,16 +34,19 @@ function weaponInfo(p) {
 export function mapPage(ui) {
   const G=ui.G; return { h:G.land.name, sub:G.sim.freed?G.land.after(G.sim.s):G.sim.atTop?`Beat ${G.land.boss}`:G.land.goal, wide:1, rows:[{ make:() => { const e=el('canvas','chart'); e.setAttribute('role','img'); e.setAttribute('aria-label',`Map of ${G.land.name}`+(G.mates.length?', with you and your friends':', with you')); handle(e,PICTURES[G.land.id],() => whereIs(G.sim.land,G.sim.p),() => ui.look,to => { ui.look=to; }); return e; } }] }; }
 
-// Everything the player carries. It is a list to read: pointing at something explains it.
-export function bagPage(ui, gun, whirl) {
-  const G=ui.G, p=G.sim.p, N=ISLAND.pot, heals=Math.round(p.most*N.heals), W=p.w, say=t => { document.querySelector('#info').innerHTML=''; document.querySelector('#info').append(el('p','',t)); }, name=W[0].toUpperCase()+W.slice(1);
-  const item=(pic, title, sub, key, text, off) => ({ make:() => { const e=el('button','row bag'+(off?' off':'')), t=el('span','',title); e.type='button'; t.append(el('small','',sub)); e.append(pic,t); if (key) e.append(el('kbd','',key)); e.onclick=e.onfocus=e.onmouseenter=() => say(text); return e; } });
-  const most=G.land.pots(p), pot=`Gives back half of your health. Being hit or dodging stops you, and then the pot stays full. All ${most} are refilled when you start again ${G.land.at}.`;
+// Everything the player carries, one row for each item with a button, in the order of the kinds (items.js), and the weapon last. It is a list to read: pointing at something explains it. pics: the pictures of the items.
+const ROWS=['used','special','secondary','weapon'];
+export function bagPage(ui, pics) {
+  const G=ui.G, sim=G.sim, p=sim.p, W=p.w, say=t => { document.querySelector('#info').innerHTML=''; document.querySelector('#info').append(el('p','',t)); }, name=W[0].toUpperCase()+W.slice(1), all={ pot:POT, ...pics };
+  const row=(pic, title, sub, key, text, off) => ({ make:() => { const e=el('button','row bag'+(off?' off':'')), t=el('span','',title); e.type='button'; t.append(el('small','',sub)); e.append(pic,t); if (key) e.append(el('kbd','',key)); e.onclick=e.onfocus=e.onmouseenter=() => say(text); return e; } });
+  // The words of an item, from its record.
+  const words=id => { const N=TOOL[id]||ITEM[id], o={ N, god:sim.god, sim, key:keyOf(id,a => ui.key(a)), n:count(p,id), most:mostOf(p,id), heals:Math.round(p.most*(N.heals||0)), at:G.land.at }; return { ...o, sub:ITEM[id].sub(o), about:ITEM[id].about(o) }; };
+  const listed=ROWS.flatMap(k => {
+    const mine=IDS.filter(id => ITEM[id].kind===k&&ITEM[id].no), rows=mine.filter(id => has(p,id)||ITEM[id].begins).map(id => { const w=words(id); return row(drawn('pic',all[id]),ITEM[id].name,w.sub,w.key,w.about,!w.n); }); // what one starts with is listed even when it is used up
+    if (!rows.length&&KIND[k].empty&&G.land.empty) rows.push(row(drawn('pic',all[mine[0]]),'Empty',KIND[k].empty,'',G.land.empty,true)); return rows.length?[{ head:KIND[k].head },...rows]:[]; });
   const img=el('span','pic wide'), i=el('img'); i.src=`img/l-${W}.png`; i.alt=''; img.append(i);
-  return { h:'Inventory', info:() => say(pot), rows:[{ head:'Healing' },item(drawn('pic',POT),'Healing pot',`${p.pots} of ${most} left. Heals ${heals}`,ui.key('Heal'),pot,!p.pots),
-    ...(p.spin||G.land.empty?[{ head:'Special attack' },p.spin?item(drawn('pic',whirl),'Spin attack','Three times round, three hits',ui.key('Spin'),`Spins you round three times with your weapon and hits everyone near you each time, on every side. It can’t be blocked or parried. Blows hurt you but don’t interrupt it, only a grab does. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.spin.load} seconds.`}`):item(drawn('pic',whirl),'Empty','Not learned yet','',G.land.empty,true)]:[]),
-    ...(p.gun?[{ head:'Secondary weapon' },item(drawn('pic',gun),'Shotgun','Never runs out',ui.key('Shotgun'),`Hits everyone up to ${ISLAND.gun.far} metres in front of you, even if they block. ${G.sim.god?'Always ready in God mode.':`Ready again after ${ISLAND.gun.load} seconds.`} Levels don’t change it.`)]:[]),
-    { head:'Weapon' },item(img,name,p.armed?'In your hand':'On the floor',ui.key('Attack'),p.armed?`Your main weapon. The Level tab makes it stronger and faster, and the Menu tab changes it.`:'Walk over it to pick it up.')] }; }
+  return { h:'Inventory', info:() => say(words('pot').about), rows:[...listed,
+    { head:'Weapon' },row(img,name,p.armed?'In your hand':'On the floor',ui.key('Attack'),p.armed?`Your main weapon. The Level tab makes it stronger and faster, and the Menu tab changes it.`:'Walk over it to pick it up.')] }; }
 
 // The Souls at the top right of the fight screen. New amounts count up.
 export function soulsBar(ui, dt) {

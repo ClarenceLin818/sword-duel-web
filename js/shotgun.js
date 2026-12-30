@@ -1,7 +1,6 @@
-// The shotgun on Scout Island: how it looks, the arm that fires it, the shot itself, and the chest it lies in. Our own design. The rules are in island.js.
+// The shotgun on Scout Island: how it looks, the arm that fires it, and the shot itself. Our own design. The rules are in island.js and tools.js.
 import * as T from 'three';
 import { ISLAND } from './island.js';
-import { FLASK } from './flask.js';
 import { kit } from './scout-model.js';
 const { part, loft, limb, disc, drawn }=kit, N=ISLAND.gun;
 const PAINT={ steel:'#5A566B', dark:'#3E3B4C', bore:'#17141E', brass:'#E9B44C', wood:'#9A5B31', wood2:'#7A4426', band:'#D8483A' };
@@ -16,11 +15,11 @@ const [GUN]=drawn(() => {
   for (const s of [-1,1]) { limb([HIGH,13,s*4.4],[HIGH,MUZZLE,s*4.4],[[0,4.9],[1,4.7]],'steel',8); limb([HIGH,MUZZLE-6,s*4.4],[HIGH,MUZZLE,s*4.4],[[0,5.6],[1,5.9]],'brass',8); limb([HIGH,MUZZLE-.5,s*4.4],[HIGH,MUZZLE+.4,s*4.4],[[0,3.7],[1,3.7]],'bore',8); }
   slab([[24,1.5,12.6,10],[27.5,1.5,12.6,10]],'band'); limb([13,42,0],[15.5,42,0],[[0,1.5],[1,1]],'brass',6); for (const s of [-1.6,1.8]) limb([11,3,s],[15,.5,s],[[0,1.5],[1,1.7]],'brass',6); // a red band, the bead and the hammers
   limb([-2.5,3,0],[-2.5,9,0],[[0,1.1],[1,1.1]],'brass',5); });
-const make=view => { const pal={}; return view.mesh(GUN.v,GUN.c.map(c => pal[c]??=new T.Color(PAINT[c])),null,view.toon({ vertexColors:true }),1); };
+export const make=view => { const pal={}; return view.mesh(GUN.v,GUN.c.map(c => pal[c]??=new T.Color(PAINT[c])),null,view.toon({ vertexColors:true }),1); };
 
 // Any convex piece from its rings of points, flat shaded. round: a ring about the y axis.
-const piece=rings => { const [P]=drawn(() => { part('piece'); loft(rings,''); }), g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P.v,3)); g.computeVertexNormals(); return g; };
-const round=(r, y, n) => Array.from({ length:n },(_,i) => [Math.cos((i+.5)/n*2*Math.PI)*r,y,Math.sin((i+.5)/n*2*Math.PI)*r]);
+export const piece=rings => { const [P]=drawn(() => { part('piece'); loft(rings,''); }), g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P.v,3)); g.computeVertexNormals(); return g; };
+export const round=(r, y, n) => Array.from({ length:n },(_,i) => [Math.cos((i+.5)/n*2*Math.PI)*r,y,Math.sin((i+.5)/n*2*Math.PI)*r]);
 
 // ---------- the arm ----------
 const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mid=(a,b,k) => a.map((x,j) => x+(b[j]-x)*k);
@@ -71,37 +70,4 @@ export class Boon {
   frame(on, x, y, z, dt) {
     if (!on) { this.root.visible=false; this.t=0; return; } this.t=(this.root.visible?this.t:0)+dt; this.root.visible=true; this.root.position.set(x,y,z);
     const u=Math.min(1,this.t/.45); this.spin.position.y=.75+6*(1-u*u)+.06*Math.sin(this.t*2.4)*u; this.spin.rotation.y=this.t*1.5; for (const [k,m] of this.rays.entries()) m.material.opacity=(k?.26:.16)*(1+.25*Math.sin(this.t*3+k)); }
-}
-
-// ---------- the chest ----------
-// It faces its front to z, in metres. The lid turns about its back edge, and what is in it comes up out of it and goes to the player.
-// land: where it stands. spot: { at, face, size }, see boxes in island.js.
-// What stands for the spin attack: three curved blades round a golden core. It turns flat, a little tilted, the way the attack goes.
-const PINWHEEL=view => { const g=new T.Group(), mats=['#FFE9A8','#E9B44C','#D8483A'].map(c => view.toon({ color:c, side:T.DoubleSide })), core=new T.Mesh(new T.OctahedronGeometry(.10,0),mats[1]); core.castShadow=true; g.add(core);
-  for (let k=0;k<3;k++) { const arm=new T.Group(), n=7, rings=[...Array(n)].map((_,i) => { const u=i/(n-1), a=u*1.75, r=.10+.33*u, w=.085*Math.sin(Math.PI*Math.min(1,.18+u*.82))+.004, h=.030*(1-u)+.004, x=Math.cos(a), z=-Math.sin(a); return [[r-w,0],[r,h],[r+w,0],[r,-h]].map(([q,y]) => [x*q,y,z*q]); });
-    const m=new T.Mesh(piece(rings),mats[k?0:2]); m.castShadow=true; arm.add(m); arm.rotation.y=k*2*Math.PI/3; g.add(arm); } return g; };
-const TREASURE={ spin:PINWHEEL, gun:view => { const g=make(view); g.scale.setScalar(.0135); g.position.y=-.2; return g; }, pot:view => { const m=view.mesh(FLASK.tris,FLASK.cols,null,view.toon({ vertexColors:true })); m.scale.setScalar(.022); m.rotation.x=-Math.PI/2; return m; },
-  souls:view => { const g=new T.Group(); [[0,0,1],[.16,-.14,.7],[-.15,-.12,.75],[.04,.2,.6]].forEach(([x,y,k],i) => { const m=new T.Mesh(new T.OctahedronGeometry(.13*k,0),view.toon({ color:i%2?'#fff1c2':'#ffc93c' })); m.position.set(x,y,(i%2)*.06); m.castShadow=true; g.add(m); }); return g; } };
-// Every chest on every map pulses slightly golden for as long as something in it waits for this player, asked for by Clarence. every: seconds from one pulse to the next. from, to: how strong it is.
-const GLOW={ color:'#ffb52e', every:2.2, from:.05, to:.34 };
-export class Chest {
-  constructor(view, group, land, spot) {
-    this.view=view; const root=this.root=new T.Group(), mats={}, box=(to, w, h, d, x, y, z, hex) => { const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats[hex]??=view.toon({ color:hex })); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; to.add(m); return m; };
-    const W=1.25, D=.78, H=.52, wood='#9A5B31', wood2='#7F4727', iron='#4A4658', brass='#E9B44C';
-    box(root,W,.09,D,0,.045,0,wood2); for (const s of [-1,1]) { box(root,W,H,.09,0,H/2,s*(D/2-.045),s>0?wood:wood2); box(root,.09,H,D-.18,s*(W/2-.045),H/2,0,wood2); }
-    for (const x of [-.44,.44]) { box(root,.13,H+.02,D+.05,x,H/2,0,iron).scale.z=1; } box(root,W-.2,.02,D-.2,0,.40,0,'#2b2030'); // iron bands, and the dark inside
-    box(root,W+.04,.07,.05,0,H-.03,D/2+.01,iron); box(root,W+.04,.07,.05,0,H-.03,-D/2-.01,iron);
-    const lid=this.lid=new T.Group(); lid.position.set(0,H,-D/2); root.add(lid); // half of an eight-cornered barrel
-    const arch=(w, r, hex, x=0) => { const m=new T.Mesh(piece([-w/2,w/2].map(x => [0,1,2,3,4].map(i => [x,Math.sin(i*Math.PI/4)*r*.86,-Math.cos(i*Math.PI/4)*r]))),mats[hex]??=view.toon({ color:hex })); m.position.set(x,0,D/2); m.castShadow=m.receiveShadow=true; lid.add(m); };
-    arch(W,D/2,wood); for (const x of [-.44,.44]) arch(.13,D/2+.035,iron,x); box(lid,.24,.26,.09,0,-.02,D+.02,brass); box(lid,.07,.1,.03,0,-.03,D+.07,'#2b2636');
-    const gold=this.gold=new T.Mesh(piece([round(.18,-.55,8),round(.42,.55,8)]),new T.MeshBasicMaterial({ color:'#ffe08a', transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide })); gold.position.set(0,1.0,0); root.add(gold);
-    this.gun=new T.Group(); this.things={}; this.gun.visible=false; root.add(this.gun);
-    const [x,z]=land.at(...spot.at), [fx,fz]=land.at(...spot.face); root.scale.setScalar(spot.size[0]/W); this.wood=Object.values(mats); for (const m of this.wood) m.emissive?.set(GLOW.color); root.position.set(x,land.ground(x,z,spot.up||0),z); root.rotation.y=Math.atan2(fx-x,fz-z); group.add(root); }
-  // t: seconds since it was opened, or -1. near: is it worth drawing. waits: what is in it is still there for this player. take: seconds since somebody picked it up, or -1. you: where they stand.
-  // holds: what is in it for this player, which another game on the same map can change.
-  frame(t, near, waits, take, you, dt, holds) {
-    this.root.visible=near; if (!near) return; if (!this.things[holds]) this.gun.add(this.things[holds]=TREASURE[holds](this.view)); for (const k in this.things) this.things[k].visible=k===holds; const upright=holds!=='gun', flat=holds==='spin'; for (const m of this.wood) m.emissiveIntensity=waits?GLOW.from+(GLOW.to-GLOW.from)*(.5+.5*Math.sin((this.clock||0)*2*Math.PI/GLOW.every)):0; const o=t<0?0:ease(t/.45), over=t<0?0:Math.sin(Math.min(1,Math.max(0,(t-.35)/.35))*Math.PI)*.10, N=ISLAND.box; this.lid.rotation.x=-(1.95*o-over);
-    // It comes up out of the chest and hovers there in a faint light until it is picked up. Then it goes to whoever did that.
-    const up=t<0?0:ease((t-.12)/(N.shows-.12)), here=t>.12&&(waits||take>=0)&&take<N.gives; this.gold.material.opacity=Math.max(t<0||t>1.6?0:.3*ease((t-.1)/.3)*(1-ease((t-1.0)/.6)),here&&take<0?.11*up:0); this.gold.rotation.y=this.clock=(this.clock||0)+dt;
-    const g=this.gun; g.visible=here; if (!here) return; const go=take<0?0:ease(take/N.gives), c=this.root.worldToLocal(new T.Vector3(you.x,you.y+1.1,you.z)); g.position.set(c.x*go,.35+up*(.85+.04*Math.sin(this.clock*2.4))+(c.y-1.2)*go,c.z*go); g.rotation.set(flat?.55:0,this.clock*(flat?4:1.6),upright?0:-Math.PI/2+.35); g.scale.setScalar(1-.6*go); }
 }

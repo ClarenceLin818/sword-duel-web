@@ -117,7 +117,7 @@ export function loadWeapons() {
 // The number has two halves. The lower 32 bits hold what every fight needs, and are full; with bit 31 set that half counts as negative. Everything that works on bits (n & 1) sees only this half.
 // The upper half, 21 bits, is for what came later: which tool, item or emote is used, and more weapons and maps. It is 0 for as long as nobody uses any of that, and then the number is what it was before there was an upper half. All 53 bits together are as many as a number can hold exactly.
 // Weapon and map share five of the lower bits (3 to 5, 30 and 31) as one number, map * 3 + weapon, for the first three weapons and ten maps. How many times three and ten go into the rest is in the upper half.
-// tool, item, emote: 0 for none, 1 to 31. Nothing in the game uses them yet; the shotgun, the spin attack and the chests still go by the number for the map, see read in main.js.
+// tool, item, emote: 0 for none, 1 to 31. tool and item: which of a player's items they use, by its number in items.js. Nothing uses emote yet. Chests, levers and the like go by the number for the map, see read in main.js.
 // soft marks an AI block that can't parry. It is the lowest bit of yaw, which means nothing while loose is off, and the AI is always locked on.
 // foe is the fighter someone is locked on to when there are several (brawl.js). It uses the next five bits of yaw, as foe + 1; 0 leaves the choice to the rules.
 const FEW={ weapons:3, maps:10 }, HALF=2**32;

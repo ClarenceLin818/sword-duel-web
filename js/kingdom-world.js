@@ -188,7 +188,7 @@ export function buildKingdom(square, ramp) { L.survey(); s0=23;
   { // the balcony: a star in the paving, two braziers, and the chest on a low step
     const y=TOP; for (let i=0;i<8;i++) { const a=da+i*45; add('box',around(a,3.4,y+.02),[0,a,0],[5.6,i%2?.5:.9,.06],i%2?'gold':'banner',{ ...TRIM, floor:true }); } add('cylinder',[cx,y+.03,cz],[0,0,0],[2.6,2.6,.08],'gold',{ sides:10, ...TRIM, floor:true }); for (const a of [63,107]) { const [x,,z]=spot(3,a,r0+1); add('cylinder',[x,y+.45,z],[0,0,0],[1,1,.9],'stoneDark',{ sides:8 }); add('cylinder',[x,y+1,z],[0,0,0],[1.3,1.3,.25],'iron',{ sides:8, ...TRIM }); flames([x,y+1.05,z],.85); block(x,z,.55); up=0; }
     const [x,,z]=around(da+85,11); add('cylinder',[x,y+.02,z],[0,da+85,0],[3.4,3.4,.12],'stoneLight',{ sides:10, floor:true, ...TRIM }); for (const e of [-1,1]) { const p=around(da+85+e*9,12.2,y); flag(p[0],p[2],da+85+180,3.6,y,false); } }
-  for (const { at:[x,z], r, up:q } of [L.CHEST,L.CHEST2]) { up=q||0; block(x,z,r); up=0; } // the chests themselves open, so they are drawn in shotgun.js
+  for (const { at:[x,z], r, up:q } of L.CHESTS) { up=q||0; block(x,z,r); up=0; } // the chests themselves open, so they are drawn in chest-view.js
   // ---- 10 the overlook ----
   flag(...beside(119.4,-2,0,-1,.7),0,4.8,undefined,false); { const t=thing(on(118.6,3),0); t('box',[0,.45,0],[0,0,0],[1.7,.5,.12],'plank',TRIM); for (const e of [-1,1]) t('box',[e*.65,.2,0],[0,0,0],[.12,.45,.45],'stoneDark',TRIM); wallOff(118.6,3,.85,.25,0); }
   // ---- 11 the lists: a yard for riding, everything at its rim ----

@@ -29,10 +29,10 @@ test('threat: the nearer of two who did nothing to him only takes over when they
   { const { g, m, a, b }=scene(); m.bides=0; put(a,58.3,37); put(b,57,38.6); run(g,300); assert.equal(m.hunts,15); }
   { const { g, m, a, b }=scene(); m.bides=0; put(a,58.3,37); put(b,57,45.5); let n=0; for (;n<600&&m.hunts;n++) run(g,1); assert.equal(m.hunts,0); } });
 test('threat: he takes an opening: somebody within reach who drinks, is staggered, or attacks another enemy with their back to him', () => {
-  { const { g, m, a }=scene(); g.wake(3,15); g.turnTo(3,15); m.bides=0; a.health=20; run(g,40,i => [go(-Math.PI/2,{ rematch:!i })]); assert.ok(a.sip>=0||a.healed||a.pots===2); assert.equal(m.hunts,0); }
+  { const { g, m, a }=scene(); g.wake(3,15); g.turnTo(3,15); m.bides=0; a.health=20; run(g,40,i => [go(-Math.PI/2,{ item:+!i })]); assert.ok(a.sip>=0||a.healed||a.pots===2); assert.equal(m.hunts,0); }
   { const { g, m, a }=scene(); m.bides=0; g.set(a,'stagger'); run(g,35); assert.equal(m.hunts,0); }
   { const { g, m, a }=scene(); m.bides=0; a.mark=5; g.set(a,'attack',{ move:'slash1' }); a.face=Math.PI/2; run(g,2); assert.equal(m.hunts,0); }
-  { const { g, m, a }=scene(); m.bides=0; put(a,57+T.reach+2,37); a.health=20; run(g,40,i => [go(-Math.PI/2,{ rematch:!i })]); assert.equal(m.hunts,15,'not from out of reach'); } });
+  { const { g, m, a }=scene(); m.bides=0; put(a,57+T.reach+2,37); a.health=20; run(g,40,i => [go(-Math.PI/2,{ item:+!i })]); assert.equal(m.hunts,15,'not from out of reach'); } });
 test('threat: a group spreads over the players instead of all going for the same one', () => {
   const g=game(); beat(g,...all.filter(i => ![4,5,6].includes(i))); const [a,b]=us(g), M=[4,5,6].map((i,n) => one(g,i,55.5+n*1.5)); put(a,56.2,39); put(b,57.8,39); a.face=b.face=Math.PI;
   assert.deepEqual(M.map(m => m.hunts),[15,15,15]); run(g,150); const on=i => M.filter(m => m.hunts===i).length; assert.ok(on(0)>=1&&on(15)>=1,`${on(0)} and ${on(15)}`); });

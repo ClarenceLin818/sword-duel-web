@@ -19,7 +19,7 @@ export const ROOF={ floor:28.5, r:12.9, home:round(85,5.5), chest:round(85,11), 
 
 // ---------- who stands where, and the chests ----------
 // The large chest is on the tower's roof, the small one in the hidden garden.
-export const CHEST={ tier:1, at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, CHEST2={ tier:1, at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62] };
+export const CHESTS=[{ tier:1, at:ROOF.chest, face:[126,31], up:LAST, r:.55, size:[1.25,.78,.86] }, { tier:1, at:[220.6,24.4], face:[216,18], r:.45, size:[.9,.6,.62], pace:2 }]; // pace: this one has opened twice as fast since it exists, by mistake. Take it out if Clarence wants it like the others
 // up: the storey of the tower.
 const TOWER=[{ kind:'wizard', at:round(180,5.5), face:round(0,12), up:0 }, { kind:'knight', at:round(300,6.5), face:round(236,11), up:1 }, { kind:'wizard', at:round(20,5), face:round(236,11), up:1 }, { kind:'wizard', at:round(125,6), face:round(70,11), up:2 }, { kind:'wizard', at:round(205,6.5), face:round(180,11), up:2 }, { kind:'grandwizard', at:ROOF.home, face:round(265,11), up:LAST }];
 export const MOBS=[

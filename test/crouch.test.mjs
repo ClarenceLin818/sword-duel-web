@@ -3,6 +3,7 @@ import { loadWeapons, pack, copyState } from '../js/sim.js';
 import { IslandSim, ISLAND, seat } from '../js/island.js';
 import { Input, DEFAULT_KEYS } from '../js/input.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { gives } from '../js/items.js';
 loadWeapons();
 const N=ISLAND.low, E=ISLAND.ears, C={ map:N.button }, go=(yaw,o={}) => pack({ loose:true, yaw, ...o }), speed=p => Math.hypot(p.vx,p.vz), kinds=(g,k) => g.events.filter(e => e.kind===k);
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), run=(g, n, press) => { for (let i=0;i<n;i++) g.tick([press(i)]); };
@@ -15,7 +16,7 @@ test('crouch: one press goes down and slows the player, the next one stands up a
   const { g, p }=behind(12); run(g,40,() => go(Math.PI,{ forward:1 })); assert.ok(Math.abs(speed(p)-5)<.05); run(g,30,() => go(0,{ forward:1, ...C })); assert.ok(p.low); assert.ok(Math.abs(speed(p)-5*N.pace)<.05);
   run(g,20,() => go(Math.PI,{ forward:1, side:1 })); assert.ok(p.low); assert.ok(Math.abs(speed(p)-5*N.pace)<.05,'no faster diagonally'); run(g,1,() => go(0,C)); assert.ok(!p.low); });
 test('crouch: attacking, blocking, dodging, jumping, a new sprint, a hit and the shotgun end it, a sprint already on does not', () => {
-  for (const o of [{ attack:true },{ block:true },{ dash:true },{ roll:true },{ jump:true },{ sprint:true, forward:1 },{ map:1 }]) { const { g, p }=behind(12); p.gun=true; run(g,1,() => go(0,C)); assert.ok(p.low); run(g,5,() => go(0)); run(g,6,() => go(0,o)); assert.ok(!p.low,JSON.stringify(o)); }
+  for (const o of [{ attack:true },{ block:true },{ dash:true },{ roll:true },{ jump:true },{ sprint:true, forward:1 },{ tool:1 }]) { const { g, p }=behind(12); gives(p,'gun'); run(g,1,() => go(0,C)); assert.ok(p.low); run(g,5,() => go(0)); run(g,6,() => go(0,o)); assert.ok(!p.low,JSON.stringify(o)); }
   const { g, p }=behind(12); run(g,20,() => go(Math.PI,{ forward:1, sprint:true })); run(g,1,() => go(0,{ forward:1, sprint:true, ...C })); run(g,20,() => go(0,{ forward:1, sprint:true })); assert.ok(p.low&&!p.sprint);
   g.set(p,'hit',{ from:'hitL', hitFor:.3 }); run(g,2,() => go(0)); assert.ok(!p.low); });
 test('crouch: a press during a roll counts once the roll is over', () => { const { g, p }=behind(12); run(g,2,() => go(0,{ roll:true })); run(g,30,() => go(0)); assert.equal(p.state,'roll'); run(g,1,() => go(0,C)); run(g,25,() => go(0)); assert.ok(p.low); });

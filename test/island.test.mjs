@@ -4,6 +4,7 @@ import { IslandSim, ISLAND, clear } from '../js/island.js';
 import { OBJECTS } from '../js/island-objects.js';
 import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/island-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { count } from '../js/items.js';
 loadWeapons();
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, look=yaw => pack({ loose:true, yaw });
 const put=(g, x, z) => { const p=g.p; Object.assign(p,{ x, z, lx:x, lz:z }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick([press(i)]); return g; };
@@ -49,18 +50,18 @@ test('island: one swing hits everyone it touches, and a blow only reaches those 
 test('island: a parry breaks a Scout’s posture, and the critical strike goes to whoever kneels', () => {
   const g=game(), m=g.s.f[1]; beat(g,2,3); put(g,m.x-1.5,m.z); g.wake(0); let kneeled=false, struck=false; for (let i=0;i<60*40&&!struck;i++) { const t=m.state==='attack'?.32-m.t:9; if (m.state==='stagger') kneeled=true; g.p.health=100; g.tick([pack({ foe:1, block:m.state==='attack'&&m.t>.05&&i%30<20, attack:m.state==='stagger'&&i%8<3, forward:Math.hypot(m.x-g.p.x,m.z-g.p.z)>1.8?1:0 })]); struck=g.events.some(e => e.kind==='swing'&&e.by===0&&e.move==='critical'); if (!g.stands(1)) break; }
   assert.ok(kinds(g,'parry').length||kinds(g,'block').length); assert.ok(kneeled); assert.ok(struck); });
-const F=pack({ loose:true, yaw:0, rematch:true });
+const F=pack({ loose:true, yaw:0, item:ISLAND.pot.no });
 test('island: a healing pot gives back half the health, there are three of them, and one press drinks one', () => {
-  const g=game(), p=g.p, press=() => { run(g,1,() => F); run(g,80); }; beat(g,...all); run(g,3,() => F); assert.equal(g.p.pots,3); assert.equal(kinds(g,'dry').length,1); run(g,30); // nothing to heal
-  p.health=20; run(g,1,() => F); run(g,40); assert.equal(p.health,20); run(g,15); assert.equal(p.health,70); assert.equal(g.p.pots,2); run(g,40); assert.equal(g.p.sip,-1); assert.equal(p.health,70);
-  press(); assert.equal(p.health,100); assert.equal(g.p.pots,1); p.health=10; run(g,200,() => F); assert.equal(p.health,60); assert.equal(g.p.pots,0); run(g,2); press(); assert.equal(p.health,60); assert.equal(kinds(g,'dry').length,2); });
+  const g=game(), p=g.p, press=() => { run(g,1,() => F); run(g,80); }; beat(g,...all); run(g,3,() => F); assert.equal(count(g.p,'pot'),3); assert.equal(kinds(g,'dry').length,1); run(g,30); // nothing to heal
+  p.health=20; run(g,1,() => F); run(g,40); assert.equal(p.health,20); run(g,15); assert.equal(p.health,70); assert.equal(count(g.p,'pot'),2); run(g,40); assert.equal(g.p.sip,-1); assert.equal(p.health,70);
+  press(); assert.equal(p.health,100); assert.equal(count(g.p,'pot'),1); p.health=10; run(g,200,() => F); assert.equal(p.health,60); assert.equal(count(g.p,'pot'),0); run(g,2); press(); assert.equal(p.health,60); assert.equal(kinds(g,'dry').length,2); });
 test('island: whoever drinks walks slowly and can’t attack or block, and a hit or a roll before it works leaves the pot full', () => {
-  const g=game(), p=g.p, go=o => pack({ loose:true, yaw:Math.PI/2, forward:1, ...o }); beat(g,...all); p.health=20; run(g,30,() => go()); const v=Math.hypot(p.vx,p.vz); run(g,20,i => go({ rematch:!i, attack:true, block:true, sprint:true })); assert.equal(p.state,'free'); assert.ok(!p.block); assert.ok(Math.hypot(p.vx,p.vz)<v*.6);
-  run(g,2,() => go({ roll:true })); assert.equal(p.state,'roll'); assert.equal(g.p.sip,-1); run(g,90); assert.equal(g.p.pots,3); assert.equal(p.health,20);
-  run(g,1,() => F); run(g,20); g.set(p,'hit',{ from:'hitL', hitFor:.3 }); run(g,60); assert.equal(g.p.pots,3); assert.equal(p.health,20); assert.equal(kinds(g,'spare').length,2); });
+  const g=game(), p=g.p, go=o => pack({ loose:true, yaw:Math.PI/2, forward:1, ...o }); beat(g,...all); p.health=20; run(g,30,() => go()); const v=Math.hypot(p.vx,p.vz); run(g,20,i => go({ item:+!i, attack:true, block:true, sprint:true })); assert.equal(p.state,'free'); assert.ok(!p.block); assert.ok(Math.hypot(p.vx,p.vz)<v*.6);
+  run(g,2,() => go({ roll:true })); assert.equal(p.state,'roll'); assert.equal(g.p.sip,-1); run(g,90); assert.equal(count(g.p,'pot'),3); assert.equal(p.health,20);
+  run(g,1,() => F); run(g,20); g.set(p,'hit',{ from:'hitL', hitFor:.3 }); run(g,60); assert.equal(count(g.p,'pot'),3); assert.equal(p.health,20); assert.equal(kinds(g,'spare').length,2); });
 test('island: campfires do nothing, and whoever falls starts on the beach with three pots, also from Big Toast; who is beaten stays beaten', () => {
   const g=game(), [x,z]=at(...FIRES[0].at), [sx,sz]=at(...SPAWN.at); beat(g,1,4,5,6); put(g,x-1.5,z-1.2); g.p.health=40; run(g,120); assert.equal(g.p.health,40);
-  for (const top of [false,true]) { if (top) { g.p.top=true; put(g,SHOT.to[0],SHOT.to[2]); g.wake(13); } g.p.pots=1; g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'fight'); assert.equal(g.p.health,100); assert.equal(g.p.pots,3); assert.ok(!g.atTop); assert.ok(Math.hypot(g.p.x-sx,g.p.z-sz)<1); assert.equal(g.left,9); assert.equal(g.s.f[14].mood,'home'); }
+  for (const top of [false,true]) { if (top) { g.p.top=true; put(g,SHOT.to[0],SHOT.to[2]); g.wake(13); } g.p.bag={ ...g.p.bag, pot:1 }; g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'fight'); assert.equal(g.p.health,100); assert.equal(count(g.p,'pot'),3); assert.ok(!g.atTop); assert.ok(Math.hypot(g.p.x-sx,g.p.z-sz)<1); assert.equal(g.left,9); assert.equal(g.s.f[14].mood,'home'); }
   assert.equal(g.s.falls,2); });
 test('island: the player can walk, sprint, dash, roll and jump up to the cannon from every side, and back down', () => {
   const [cx,cz]=at(...CANNON.at); for (const how of ['walk','sprint','dash','roll','jump']) for (let k=0;k<24;k++) { const g=game(), p=g.p, a=k*Math.PI/12; for (let n=1;n<=13;n++) beat(g,n); put(g,cx+Math.sin(a)*8.5,cz+Math.cos(a)*8.5); if (!open(p.x,p.z)) continue;
@@ -73,7 +74,7 @@ test('island: the cannon waits until nobody is after the player, then shoots the
   const b=g.s.f[14]; b.health=4; let n=0; while (g.s.phase==='fight'&&n++<3000) { g.p.health=100; g.p.posture=0; g.tick([pack({ foe:14, forward:g.dist()>1.5?1:0, attack:n%20<3 })]); const [cx,cz]=at(...BOSS.at); assert.ok(Math.hypot(g.p.x-cx,g.p.z-cz)<12.01); }
   assert.equal(g.s.winner,0); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'over'); g.tick([pack({ rematch:true })]); assert.equal(g.s.phase,'fight'); assert.equal(g.left,13); });
 test('island: with any buttons nobody leaves the land, and the same seed and buttons give the same game', () => {
-  const play=seed => { const g=game({ seed }); let r=seed; const rnd=() => (r=r*16807%2147483647)/2147483647; let b={}; for (let i=0;i<60*90;i++) { if (i%15===0) b={ loose:rnd()<.5, yaw:rnd()*6.28, forward:rnd()*2-.6, side:rnd()*2-1, attack:rnd()<.3, block:rnd()<.3, roll:rnd()<.1, dash:rnd()<.1, jump:rnd()<.1, sprint:rnd()<.3, rematch:rnd()<.1, foe:Math.floor(rnd()*15)-1 }; if (i%600===0) put(g,...at(...[SPAWN,FIRES[0],FIRES[1],...MOBS.slice(0,13)][i/600|0].at).map(v => v+1.6)); g.tick([pack(b)]);
+  const play=seed => { const g=game({ seed }); let r=seed; const rnd=() => (r=r*16807%2147483647)/2147483647; let b={}; for (let i=0;i<60*90;i++) { if (i%15===0) b={ loose:rnd()<.5, yaw:rnd()*6.28, forward:rnd()*2-.6, side:rnd()*2-1, attack:rnd()<.3, block:rnd()<.3, roll:rnd()<.1, dash:rnd()<.1, jump:rnd()<.1, sprint:rnd()<.3, item:+(rnd()<.1), foe:Math.floor(rnd()*15)-1 }; if (i%600===0) put(g,...at(...[SPAWN,FIRES[0],FIRES[1],...MOBS.slice(0,13)][i/600|0].at).map(v => v+1.6)); g.tick([pack(b)]);
       if (g.p.shot<0) for (const f of g.s.f) assert.ok(open(f.x,f.z)||f.state==='dead',`${f.w} at ${f.x}, ${f.z}`); } return g; };
   for (const s of [3,8]) assert.deepEqual(play(s).s,play(s).s); });
 test('island: the buttons can name any of the fourteen as the one to lock on to', () => { const g=game(); for (let i=1;i<=14;i++) { let got; const s=g.step; g.step=([x]) => { got=x.foe; }; g.tick([pack({ foe:i })]); assert.equal(got,i); g.step=s; } });

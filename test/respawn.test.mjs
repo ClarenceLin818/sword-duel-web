@@ -3,12 +3,13 @@ import { loadWeapons, pack } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { count } from '../js/items.js';
 loadWeapons();
 const recovers=.5; // posture goes down by less than this in one tick anyway
 const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','spin','falls','upHealth','upDamage','most','force','w'];
 const game=(Sim, god=true, opts={}) => { const g=new Sim({ seed:4, god, ...opts }); g.begin([1]); return g; }, start=g => g.land.at(...g.land.SPAWN.at), away=g => { const [x,z]=start(g); return Math.hypot(g.p.x-x,g.p.z-z); };
 // In the middle of the way, hurt, with one mob beaten, the next one after the player, and things they have found.
-const onTheWay=Sim => { const g=game(Sim), m=g.s.f[3]; Object.assign(g.s.f[2],{ state:'dead', health:0, t:9 }); Object.assign(g.p,{ x:m.x+1.5, z:m.z, lx:m.x+1.5, lz:m.z, health:40, posture:30, pots:1, souls:777, gun:Sim===IslandSim, spin:Sim===IslandSim, upHealth:1, most:125 }); m.health-=5; g.wake(2); g.tick([still]); return g; };
+const onTheWay=Sim => { const g=game(Sim), m=g.s.f[3]; Object.assign(g.s.f[2],{ state:'dead', health:0, t:9 }); Object.assign(g.p,{ x:m.x+1.5, z:m.z, lx:m.x+1.5, lz:m.z, health:40, posture:30, bag:{ pot:1, ...(Sim===IslandSim?{ gun:1, spin:1 }:{}) }, souls:777, upHealth:1, most:125 }); m.health-=5; g.wake(2); g.tick([still]); return g; };
 
 for (const Sim of [IslandSim,CanyonSim,KingdomSim,CastleSim]) {
   test(`respawn, ${Sim.name}: back at the start with everything, and everyone beaten stays beaten`, () => {
@@ -17,9 +18,9 @@ for (const Sim of [IslandSim,CanyonSim,KingdomSim,CastleSim]) {
     assert.ok(!g.chased); const m=g.s.f[3], [x,z]=g.land.at(...g.land.MOBS[2].at); assert.equal(m.mood,'home'); assert.ok(Math.hypot(m.x-x,m.z-z)<.1); assert.equal(m.health,m.most); for (let n=0;n<120;n++) g.tick([still]); assert.ok(away(g)<.1&&g.p.state==='free'); });
   test(`respawn, ${Sim.name}: from the cannon, the air, the boss's arena, an attack and a drink`, () => {
     const TOP=g => g.land.MOBS.length, from={ load:g => { g.p.shot=.3; g.p.bx=g.p.x; g.p.bz=g.p.z; g.set(g.p,'shot'); }, flight:g => { g.p.shot=2.5; g.set(g.p,'shot'); }, arena:g => { const [x,z]=g.land.at(...g.land.BOSS.at); Object.assign(g.p,{ x:x-5, z, lx:x-5, lz:z, top:true }); g.wake(TOP(g)-1); g.s.f[TOP(g)].health-=50; },
-      attack:g => { g.tick([pack({ attack:true, loose:true })]); }, drink:g => { g.p.health=50; g.tick([pack({ rematch:true, loose:true })]); assert.ok(g.p.sip>=0); }, disarmed:g => { g.p.armed=false; g.p.restAt=0; } };
+      attack:g => { g.tick([pack({ attack:true, loose:true })]); }, drink:g => { g.p.health=50; g.tick([pack({ item:1, loose:true })]); assert.ok(g.p.sip>=0); }, disarmed:g => { g.p.armed=false; g.p.restAt=0; } };
     for (const [name,go] of Object.entries(from)) { if (Sim===CastleSim&&(name==='load'||name==='flight')) continue; // one walks in there
-      const g=game(Sim); go(g); for (let n=0;n<10;n++) g.tick([still]); const pots=g.p.pots; g.tick([asks]); assert.ok(away(g)<.1,name); assert.equal(g.p.pots,pots,name); assert.ok(!g.p.top&&g.p.shot<0&&g.p.sip<0&&g.p.armed,name);
+      const g=game(Sim); go(g); for (let n=0;n<10;n++) g.tick([still]); const pots=count(g.p,'pot'); g.tick([asks]); assert.ok(away(g)<.1,name); assert.equal(count(g.p,'pot'),pots,name); assert.ok(!g.p.top&&g.p.shot<0&&g.p.sip<0&&g.p.armed,name);
       const b=g.s.f[TOP(g)]; assert.equal(b.mood,'home',name); assert.equal(b.health,b.most,name); for (let n=0;n<300;n++) g.tick([still]); assert.ok(away(g)<.1&&g.p.state==='free',name); } });
   test(`respawn, ${Sim.name}: only in God mode, and never with friends`, () => {
     for (const [god,opts,all] of [[false,{},[asks]],[true,{ players:2 },[asks,still]]]) { const g=game(Sim,god,opts), m=g.s.f[1]; Object.assign(g.p,{ x:m.x-14, z:m.z, lx:m.x-14, lz:m.z }); const x=g.p.x; for (let n=0;n<5;n++) g.tick(all); assert.equal(g.p.x,x); }
