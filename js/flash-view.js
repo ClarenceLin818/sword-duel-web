@@ -8,7 +8,7 @@ export const warner=() => ({ value:0, tone:{ value:RED } });
 export function tones(warn, f) { warn.tone.value=yellows(f)?YELLOW:RED; }
 
 // The glow round a weapon in a yellow attack: soft light along it that always faces the camera, with a burst at its tip in each flash. Nothing hides it, neither his own body nor the player who stands in front, because it has to be seen in time.
-const SIZE={ wide:.13, more:.05, burst:2.4 }; // how far the light reaches from the weapon, how much further for each metre of its length, and the burst against that
+const SIZE={ wide:.20, more:.06, burst:2.6 }; // how far the light reaches from the weapon, how much further for each metre of its length, and the burst against that
 export class Gleam {
   constructor(parent) {
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute([0,-1,0, 1,-1,0, 1,1,0, 0,-1,0, 1,1,0, 0,1,0],3));
@@ -19,7 +19,7 @@ export class Gleam {
           at=vec2(mix(-r,len+r,position.x),position.y*r); vec4 m=mix(p,q,clamp(at.x/len,0.,1.)); m.xy=p.xy+d*at.x+vec2(-d.y,d.x)*at.y; gl_Position=projectionMatrix*m; }`,
       fragmentShader:`uniform vec3 tone; uniform float wide; uniform float k; uniform float burst; varying vec2 at; varying float len;
         void main() { float near=max(0.,1.-length(vec2(at.x-clamp(at.x,0.,len),at.y))/wide), tip=max(0.,1.-length(at-vec2(len,0.))/(wide*${SIZE.burst.toFixed(1)}));
-          float all=max(near*near*.85*k,tip*tip*burst); if (all<.004) discard; gl_FragColor=vec4(mix(tone,vec3(1.,.93,.62),smoothstep(.45,1.,all)),min(1.,all)); 
+          float all=max(pow(near,1.5)*.9*k,tip*tip*burst); if (all<.004) discard; gl_FragColor=vec4(mix(tone,vec3(1.,.93,.62),smoothstep(.55,1.,all)),min(1.,all)); 
           #include <colorspace_fragment>
         }` }));
     this.mesh.frustumCulled=false; this.mesh.renderOrder=6; this.mesh.visible=false; parent.add(this.mesh); }
