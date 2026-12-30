@@ -14,7 +14,7 @@
 import { SPECIAL } from './moves.js';
 export const ATTACK_TYPES={
   combo:    { says:'a blow of a combo', red:false, hurts:true, winds:.15 },
-  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, winds:SPECIAL.unparryable.yellow.from[0]+.15 }, // time for both flashes
+  charged:  { says:'a charged attack: a regular one that is held for longer', red:false, yellow:true, hurts:true, get winds() { return SPECIAL.unparryable.yellow.from[0]+.15; } }, // time for both flashes
   heavy:    { says:'a heavy blow', red:false, hurts:true, winds:.50 },
   jump:     { says:'a jump attack: he leaps and comes down on somebody', hurts:true, winds:.75 },
   charge:   { says:'a charge: he runs or dashes at somebody', hurts:true, winds:.70 },
