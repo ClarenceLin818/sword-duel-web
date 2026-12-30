@@ -1,8 +1,8 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 import { SPOTS, place } from '../js/jump-spots.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const alone=(Sim, opts={}, keep=[]) => { const g=new Sim({ seed:4, ...opts }); g.begin([0]); for (let i=1;i<g.s.f.length-1;i++) if (!keep.includes(i)) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9 }); return g; };

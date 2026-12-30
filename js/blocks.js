@@ -136,7 +136,7 @@ export const Throws=Base => class extends Base {
     let how; this.flung=i===1&&move==='throw'; try { how=super.resolve(i,move); } finally { this.flung=false; }
     const through=this.shot.flight.through; if (!through||i!==1||move!=='throw'||how!=='block'||this.opts.endless) return how;
     const p=this.s.f[0], damage=Math.round(this.blow(this.s.f[1],move).damage*through); if (!damage) return how; // in God mode it does none
-    p.health=Math.max(0,p.health-damage); p.flash=0; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
+    p.health=Math.max(0,p.health-damage); p.flash=0; p.cause='shot'; this.emit('burn',0,{ move:this.shot.move, damage }); if (p.health<=0) { p.slide=0; this.set(p,'dead',{ block:false }); }
     return how; }
 };
 

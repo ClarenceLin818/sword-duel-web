@@ -1,9 +1,9 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 // A fight with the boss at the middle, doing nothing of his own, and the player d metres in front of him.
 const ready=(B, god, d=2.6, opts) => { const g=new B.Sim({ seed:5, god, ...opts }); g.begin([0,0]); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [a,b]=g.s.f; b.x=b.z=b.face=0; b.wait=1e9; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const does=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&b.state==='attack';i++) g.tick(pack(press(b.t,g)),NEUTRAL); return g.events.filter(e => e.by===0); };

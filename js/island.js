@@ -177,7 +177,7 @@ class Trail extends Sim {
   as(i, fn) { const was=this.me; if (i===was) return fn(); this.be(i); try { return fn(); } finally { this.be(was); } }
   get fixed() { return true; }
   get goal() { return 1; }
-  get left() { return this.s.f.slice(1,TOP+1).filter(f => f.state!=='dead').length; } // mobs still standing, without Big Toast
+  get left() { return this.s.f.slice(1,TOP+1).filter(f => f.state!=='dead'&&f.side).length; } // mobs still standing, without Big Toast
   get atTop() { return this.p.top; } // on Big Toast's island
   name(i) { return playerAt(i)<0?kindOf(i-1).name:i===this.opts.eye?'You':'Friend'; }
   judge(i) { return this.J[i-1]; }
@@ -217,7 +217,7 @@ class Trail extends Sim {
     const M=MOBS[k], K=kindOf(k), s=this.s, seed=(this.opts.seed|0)+k*101+s.falls*7919|0, luck=s.f[k+1]?.luck??seed; let J=this.J[k]; const fresh=!J;
     if (fresh) { J=this.J[k]=new K.Sim({ seed }); this.bind(J,k); }
     J.opts.seed=seed; J.asleep=true; Object.getPrototypeOf(J).begin.call(J,[0,0],s.map); J.asleep=false; const m=J.s.f[1], [x,z]=at(...M.at); m.health=m.most=this.might(k)[0]; const to=at(...(M.face||M.patrol[1]));
-    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0,
+    Object.assign(m,{ x, z, lx:x, lz:z, face:Math.atan2(to[0]-x,to[1]-z), pause:0, side:M.side??1, mood:'home', home:[x,z], leg:1, rest:0, hunts:0, hitBy:0, prey:0, struck:0, luck, eyes:0,
       ear:-1, hx:x, hz:z, gaze:0, known:MOBS.reduce((a,_,n) => n!==k&&s.f[n+1]?.state==='dead'?a|1<<n:a,0), task:0, clock:0, bx:x, bz:z, gx:x, gz:z, best:1e6, idle:0, bends:0, wx:x,
       wz:z, round:false, left:0, ahead:0, lead:0, heed:0, shock:-1, spied:0, cut:false, bar:-1, eyed:0, dawns:0, eyesOn:-1, heat0:0, heat1:0, heat2:0, heat3:0, rap0:-9, rap1:-9,
       rap2:-9, rap3:-9, veers:-1, bides:0, peeks:0, sworn:0, onset:0 });
@@ -254,7 +254,7 @@ class Trail extends Sim {
       start:(f,move) => { f.struck=0; if (!me(f)) return up('start',f,move); const to=isle.bound>0?isle.bound:k+1; isle.bound=-1; f.mark=to; const q=isle.judge(to); Object.getPrototypeOf(q).start.call(q,f,move); },
       // One swing can hit several, each once.
       lands:f => {
-        const p=isle.p, m=J.s.f[1], mine=me(f), bit=mine?1<<k:1<<playerAt(isle.me); if (!mine&&(isle.rides(p)||p.state==='rise'||p.state==='held'&&(!holds(m)||p.hitBy!==k+1))) return false;
+        if (!isle.hostile(isle.me,k+1)) return false; const p=isle.p, m=J.s.f[1], mine=me(f), bit=mine?1<<k:1<<playerAt(isle.me); if (!mine&&(isle.rides(p)||p.state==='rise'||p.state==='held'&&(!holds(m)||p.hitBy!==k+1))) return false;
         if (f.giant) { if (!isle.many) return up('lands',f)&&isle.level(p,m); const n=took(), was=f.hitN; f.hitN=f[n]; try { return up('lands',f)&&isle.level(p,m); } finally { f[n]=f.hitN; f.hitN=was; } }
         if (f.stopped||f.struck&bit||f.move==='critical'&&f.mark!==k+1) return false; const was=f.landed; f.landed=false; try { return up('lands',f)&&isle.level(p,m); } finally { f.landed=was; } },
       resolve:(i,move) => {
@@ -274,7 +274,7 @@ class Trail extends Sim {
           if (isle.after(k+1)) isle.pressed(k,how,(had-m.health)/isle.most(m),stood); else { isle.wake(k); isle.pressed(k,how,(had-m.health)/isle.most(m),stood); }
           if (m.state==='dead') isle.beaten(k); }
         return how; },
-      meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&isle.shares(isle.p,isle.s.f[n+1])&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
+      meets:(i,was,now) => i===0&&isle.close.some(n => isle.stands(n+1)&&isle.hostile(isle.me,n+1)&&isle.shares(isle.p,isle.s.f[n+1])&&Object.getPrototypeOf(isle.J[n]).meets.call(isle.J[n],0,was,now)),
       drops:(f,along) => { while (along>.3&&!isle.passes(f.flyX+Math.sin(f.flyA)*along,f.flyZ+Math.cos(f.flyA)*along,f)) along-=.2; up('drops',f,along); } });
     if (!KINDS[MOBS[k].kind].bot) Object.assign(J,{
       anew:f => { for (let n=0;n<4;n++) f['took'+n]=-1; up('anew',f); },
@@ -304,7 +304,7 @@ class Trail extends Sim {
   passes(x, z, f) { return this.open(x,z,f)>0; }
   liesAt(f, x, z) { return stand(f,x,z); }
   airy(f, x, z) { return this.passes(x,z,f); }
-  quarry(i) { const p=this.s.f[i]; return this.close.map(k => k+1).filter(j => this.stands(j)&&this.shares(p,this.s.f[j])&&!this.judge(j).immune(this.s.f[j])); }
+  quarry(i) { const p=this.s.f[i]; return this.close.map(k => k+1).filter(j => this.stands(j)&&this.hostile(i,j)&&this.shares(p,this.s.f[j])&&!this.judge(j).immune(this.s.f[j])); }
   bulk(j) { const J=this.judge(j), m=this.s.f[j]; return { wide:J.wide(m), tall:J.tall(m) }; }
   get dry() { return false; } // there is no water round this level
   get arena() { return true; } // the boss's arena still holds whoever is in it
@@ -378,7 +378,6 @@ class Trail extends Sim {
 
   // ---------- what the view and the screen ask ----------
   facing(i) { return playerAt(i)<0?this.s.f[i].hunts:this.s.f[i].foe; }
-  side(i) { return playerAt(i)<0?1:0; }
   owner(i) { return playerAt(i); }
   look(i) { return playerAt(i)<0?this.s.f[i].giant?7:this.judge(i).look(1):playerAt(i); }
   still(i) { return this.s.f[i].pause>0; }
@@ -404,13 +403,13 @@ class Trail extends Sim {
   get mobs() { return MOBS.map((_,k) => k+1); }
   get chased() { return this.mobs.some(i => this.after(i)&&this.s.f[i].hunts===this.me); }
   // Whom the player can be locked on to: everyone near enough, whether he has noticed anybody or not. Asked for by Clarence. Being locked on to tells him nothing.
-  targets() { const p=this.p; return this.mobs.filter(i => this.stands(i)&&this.shares(p,this.s.f[i])&&(i===TOP+1?p.top:far(p,this.s.f[i])<ISLAND.lock)); }
+  targets() { const p=this.p; return this.mobs.filter(i => this.stands(i)&&this.hostile(this.me,i)&&this.shares(p,this.s.f[i])&&(i===TOP+1?p.top:far(p,this.s.f[i])<ISLAND.lock)); }
   // Can the player see mob i? Whoever is after somebody can be locked on to through a hill, the others can't.
   inView(i) { const p=this.p, m=this.s.f[i], y=stand(p)+ISLAND.eyes, b=stand(m); return ISLAND.seen.some(([,up]) => clear([p.x,y,p.z],[m.x,b+up,m.z],this.shut)); }
   // Once everybody is beaten, it stays the boss. It has to be somebody.
   closest(list) { const p=this.p; let best=TOP+1, d=1e9; for (const i of list) { const e=far(p,this.s.f[i]); if (e<d) { d=e; best=i; } } return best; }
   victim(f, ang) { return this.kneeler(ang); }
-  kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&this.kneels(p,s.f[i],ang))??-1; }
+  kneeler(ang) { const s=this.s, p=this.p; return [p.foe,...this.close.map(k => k+1)].find(i => this.stands(i)&&this.hostile(this.me,i)&&this.kneels(p,s.f[i],ang))??-1; }
 
   // ---------- events ----------
   // Something between the player and mob k: by is 0 for the player and 1 for him, as in a duel. Here everyone has their own number, and vs is the other one.
@@ -433,7 +432,7 @@ class Trail extends Sim {
   fair(i) { const p=this.s.f[i]; return p.state!=='dead'&&p.state!=='rise'&&!this.rides(p)&&!p.gone; }
   wake(k, i=this.me) {
     const s=this.s, m=s.f[k+1], B=this.B[k];
-    if (m.mood==='after'||m.state==='dead') return; m.mood='after'; m.bar=-1; m.cut=false; m.ear=m.shock=-1; m.task=0; m.lead=m.eyed=0; m.eyesOn=-1; this.sets(m); m.hunts=i;
+    if (m.mood==='after'||m.state==='dead'||!this.hostile(i,k+1)) return; m.mood='after'; m.bar=-1; m.cut=false; m.ear=m.shock=-1; m.task=0; m.lead=m.eyed=0; m.eyesOn=-1; this.sets(m); m.hunts=i;
     m.veers=-1; m.onset=s.now; m.bides=s.now+ISLAND.threat.first; m.peeks=0; if (m.giant) m.run=0; this.events.push({ kind:'notice', by:k+1, vs:i, tick:s.tick });
     if (B) { B.reset(); B.next=null; B.readyAt=s.now+.2+.6*B.rnd(); } else { m.wait=this.J[k].spec.first; m.leapAt=s.now+3; m.spinAt=s.now; wakes(this.J[k].kit,m,s.now); } }
   // He goes for another player from now on, and forgets what the last one was doing.
@@ -477,8 +476,9 @@ class Trail extends Sim {
     const list=up.filter(i => i===m.hunts||can(i)&&this.knows(m,i)); if (list.length<2) return; const taste=kindOf(k).taste||{}; let best=m.hunts, most=-1e9;
     for (const i of list) { const v=this.weigh(k,i,taste); if (v>most) { most=v; best=i; } } this.turnTo(k,best); }
   watch() {
-    const s=this.s, on=s.phase==='fight', up=on?this.crew.filter(i => this.fair(i)):[];
-    MOBS.forEach((_,k) => { const m=s.f[k+1]; if (m.state==='dead') return; if (this.many) for (const n of HEATS) if (m[n]) m[n]=m[n]<.001?0:m[n]*ISLAND.threat.cools; if (k===TOP) return this.guard(m,up);
+    const s=this.s, on=s.phase==='fight', all=on?this.crew.filter(i => this.fair(i)):[];
+    MOBS.forEach((_,k) => { const m=s.f[k+1], up=m.side?all:[]; if (m.state==='dead') return; // whoever is on the players' side goes after none of them
+      if (this.many) for (const n of HEATS) if (m[n]) m[n]=m[n]<.001?0:m[n]*ISLAND.threat.cools; if (k===TOP) return this.guard(m,up);
       if (m.mood==='after') { if (up.includes(m.hunts)&&this.within(m,s.f[m.hunts])) { if (this.many&&kindOf(k).bot) this.weighs(k,up); return; } if (holds(m)) return;
         const to=this.many?this.sights(m,up):-1; if (to<0) { m.mood='back'; this.sets(m); m.eyesOn=this.follows(m,m.hunts)?m.hunts:-1; } else if (m.state==='free') this.turnTo(k,to); return; }
       if (m.eyesOn>=0&&(!up.includes(m.eyesOn)||(s.tick+k)%ISLAND.alarm.every===0&&!this.follows(m,m.eyesOn))) m.eyesOn=-1;
@@ -496,7 +496,7 @@ class Trail extends Sim {
     if (m.ear<0) { m.ear=0; this.events.push({ kind:'heard', by:k+1, vs:who, tick:this.s.tick }); } m.hx=F[who].x; m.hz=F[who].z; m.gaze=0; }
   // ---------- dead allies ----------
   // Mob k looks out for allies: first for one who is after a player, then for a body. While he follows somebody nothing else matters to him.
-  notices(k) { const m=this.s.f[k+1]; for (const i of this.mobs) if (m.heed&1<<i-1&&!this.after(i)) m.heed&=~(1<<i-1); if (m.state!=='free'||m.lead) return; if (!this.joins(k)) this.discover(k); }
+  notices(k) { const m=this.s.f[k+1]; if (!m.side) return; for (const i of this.mobs) if (m.heed&1<<i-1&&!this.after(i)) m.heed&=~(1<<i-1); if (m.state!=='free'||m.lead) return; if (!this.joins(k)) this.discover(k); }
   // Does he see an ally who is after a player? The nearest one makes him follow, once for each time that one gets angry.
   joins(k) {
     const F=this.s.f, m=F[k+1], now=this.s.now, [a,b]=ISLAND.follow.takes; if (m.eyed&&(!this.after(m.eyed)||!this.within(m,F[m.eyed]))) m.eyed=0; if (m.eyed&&now<m.dawns-1e-6) return false;
@@ -623,7 +623,7 @@ class Trail extends Sim {
   whom(k) { const by=this.finisher(k+1); return by<0?this.s.f[k+1].hunts:by; }
   // Whom the player is up against now, by the lock or by where the camera looks.
   choose(i) {
-    const s=this.s, p=this.p, all=this.mobs.filter(n => this.stands(n)), near=all.filter(n => far(p,s.f[n])<ISLAND.near&&this.shares(p,s.f[n])), can=this.targets();
+    const s=this.s, p=this.p, all=this.mobs.filter(n => this.stands(n)&&this.hostile(this.me,n)), near=all.filter(n => far(p,s.f[n])<ISLAND.near&&this.shares(p,s.f[n])), can=this.targets();
     if (!i.loose) { if (can.includes(i.foe)) p.foe=i.foe; else if (!can.includes(p.foe)) { const hot=can.filter(n => this.after(n)); p.foe=this.closest(hot.length?hot:can); } }
     else if (near.length) {
       let best=1e9;
@@ -728,7 +728,7 @@ class Trail extends Sim {
     const p=this.p;
     return p.spin&&p.armed&&this.loads(p,'spin')<=1e-6&&p.state!=='dead'&&p.shot<0&&this.s.phase==='fight'&&this.targets().some(i => this.dist(i)<=ARMS[p.w].M[SPIN.move].reach&&this.level(p,this.s.f[i])); }
   // Whom a shot in this direction hits, and what it does to them.
-  coned(face) { return MOBS.map((_,k) => k).filter(k => this.inCone(k,face)); }
+  coned(face) { return MOBS.map((_,k) => k).filter(k => this.hostile(this.me,k+1)&&this.inCone(k,face)); }
   pellets(k) { const m=this.s.f[k+1]; this.J[k].resolve(0,'shotgun'); if (!m.giant) m.slide=ISLAND.gun.throws; }
   // Is mob k in front of the barrels, near enough, with nothing but air in between?
   inCone(k, face=this.p.face) {

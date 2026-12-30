@@ -9,6 +9,7 @@
 //   place: where in the menu. Fights keep the arena as its number in ARENAS, so a new one goes to the end.
 // enemies. the: his name in a sentence. who: what the practice menu says. weapon: what he holds, for the log. bot: he fights with buttons, like a player, through the AI. basic: he has three blows, a block, a parry and nothing else. full, lacks, adds: see mobs.js.
 // bosses. place: where in the menu. her: she. calm: no second phase. parry, tips, shock: see bosses.js.
+import { WEAPON } from './weapons.js';
 import first from './first-card.js';
 import isle from './isle-card.js';
 import canyon from './canyon-card.js';
@@ -20,11 +21,8 @@ const placed=(a, b) => a.place-b.place;
 export const LEVELS=CARDS.flatMap(c => c.level||[]), ARENAS=CARDS.flatMap(c => c.arenas||[]).sort(placed), ENEMIES=CARDS.flatMap(c => c.enemies||[]), CHIEFS=CARDS.flatMap(c => c.bosses||[]).sort(placed);
 export const arenaNo=id => ARENAS.findIndex(a => a.id===id);
 
-// The players' weapons. line: what the menu says. Their numbers: data/weapon-stats.json; their clips: moves.js; their models: data/weapons.json. How many the buttons have room for: MOST in sim.js.
-export const WEAPONS=[
-  { id:'quillblade', line:'Fast and even. The best one to start with.' },
-  { id:'broadwing', line:'Great axe. Slow, and crushes a block.' },
-  { id:'longbill', line:'Long spear. Strikes from furthest away.' } ];
+// The players' weapons, see weapons.js. line: what the menu says.
+export const WEAPONS=Object.entries(WEAPON).map(([id,{ line }]) => ({ id, line }));
 // What a player can learn or carry besides the weapon. key: its button in input.js. mark: the class on the page while they have it. Their numbers and rules: tools.js.
 export const TOOLS=[{ id:'spin', name:'Spin attack', key:'Spin', mark:'armed3' },{ id:'gun', name:'Shotgun', key:'Shotgun', mark:'armed2' }];
 export const ITEMS=[{ id:'pot', name:'Healing pot', key:'Heal', field:'pots' }];

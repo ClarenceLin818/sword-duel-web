@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { ORC, AXE, THROWN, RAM } from '../js/orc.js';
@@ -7,7 +7,7 @@ import { Session } from '../js/session.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const OrcSim=BOSSES.find(b => b.kit.id==='orc').Sim; // as the game has him, with the shotgun for whoever is given it
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const who='chop', first=k => M[k].hits[0].at;
 const face=(d, angle=0, players=1) => { const g=new OrcSim({ seed:5, players }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const F=g.s.f, b=F[1]; b.wait=1e9; b.x=b.z=b.face=0; F.forEach((a,i) => { if (i!==1) { const w=angle+(i?i-1:0)*2*Math.PI/players; a.x=Math.sin(w)*d; a.z=Math.cos(w)*d; } }); g.events.length=0; return g; };
 const against=(g, k, press=() => ({})) => { const b=g.s.f[1]; g.begins(b,g.s.f[0],k); for (let i=0;i<M[k].total*60+2&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(g.seats.map(() => pack(press(b.t,g)))); return g; };

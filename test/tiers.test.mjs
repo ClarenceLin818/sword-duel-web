@@ -1,10 +1,10 @@
 // The tiers of the maps: how many hits and parries every enemy takes, what they are worth and how hard they strike, on every map, in the level's own game.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons } from '../js/sim.js'; import { NUMBERS, TYPES, TIERS, COMPANY, ranked } from '../js/numbers.js'; import { STATS } from '../js/levels.js'; import { BossSim } from '../js/boss.js';
 import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { MOBS as ISLE } from '../js/island-map.js'; import { MOBS as CANYON } from '../js/canyon-map.js'; import { MOBS as KINGDOM } from '../js/kingdom-map.js'; import { MOBS as CASTLE } from '../js/samurai-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const MAPS=[[IslandSim,ISLE],[CanyonSim,CANYON],[KingdomSim,KINGDOM],[CastleSim,CASTLE]], COMBO=['slash1','slash2','slash3'];
 const each=fn => MAPS.forEach(([Sim,mobs],tier) => mobs.forEach((m,k) => { if (mobs.findIndex(o => o.kind===m.kind)===k) fn(Sim,m,k,tier); }));
 const game=(Sim, weapon=0) => { const g=new Sim({ seed:3 }); g.begin([weapon]); return g; };

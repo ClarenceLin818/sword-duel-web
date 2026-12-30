@@ -1,9 +1,9 @@
 // The Scout: little health, little posture, three blows, a block and a parry.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES, Sim } from '../js/sim.js';
 import { ScoutSim, SCOUT, scoutBot } from '../js/scout.js'; import { MOBS, mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 const fight=(w=0, gap=1.4) => { const sim=new ScoutSim({ practice:true, mob:'scout' }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
 const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=move; f.landed=false; sim.s.freeze=0; return sim.resolve(i,move); };

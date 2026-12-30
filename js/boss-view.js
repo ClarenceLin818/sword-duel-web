@@ -1,4 +1,5 @@
 // Draws a boss: his body, his face, the trails of his weapon and what burns or shines on him. It only reads the state.
+import { deathOf, struckDead, dying } from './ends.js';
 import { tinted, tints } from './effects-view.js';
 import * as T from 'three';
 import { Shock } from './shock.js';
@@ -22,7 +23,6 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 // made with (scene, view, giant) and with draw(f, at, t, dt) every frame, after his own body, hide(), and if they want it happened(event), which gets every event of the fight.
 // Red hands before a grab, from and until these seconds, with a slow beat.
 export const reddish=([from,to], t) => t<from||t>to?0:Math.min(1,(t-from)/.05,(to-t)/.14)*(.86+.14*Math.cos((t-from)*14));
-const FATAL=['felled','slain']; // the clips of a critical strike that kills
 // How long the weapon of a critical strike stays in him after the pause.
 const HAULED=.35;
 // How hard he shudders: a light hit, more for every point of damage, and the most.
@@ -54,7 +54,7 @@ export class Giant {
     const foot=Math.floor(this.phase*2); this.phase=(this.phase+dt/STRIDE.cycle*Math.min(1.4,sp/STRIDE.speed+Math.min(.5,sp)))%1; if (Math.floor(this.phase*2)!==foot&&sp>.5&&f.state==='free'&&!this.gait) this.onStep?.();
     if (f.state==='attack') { q=this.gait?.attack(f,t)||bossPose(K.M[f.move],t,f.far); id=f.move; }
     else if (f.state==='dead') { // a critical strike that kills looks different from in front and from behind
-      if (this.id!=='defeat'&&!FATAL.includes(this.id)) { const by=sim.team.some(p => p.move==='critical'&&sim.executes(p)); this.end=f.backed&&C.felled?'felled':by&&C.slain?'slain':'defeat'; } id=this.end; q=bossPose(C[id],Math.min(C[id].total,t)); }
+      if (!dying(this.id)) { const p=sim.team.find(p => p.move==='critical'&&sim.executes(p)); this.end=deathOf({ behind:f.backed, by:p?ARMS[p.w].type:'', cause:f.cause },n => !!C[n]); } id=this.end; q=bossPose(C[id],Math.min(C[id].total,t)); }
     else if (f.state==='recoil') q=bossPose(C.recoil,t*C.recoil.total/f.lockFor);
     else if (f.state==='stagger'&&f.backed&&C.seized) { id='seized'; q=bossPose(C.seized,Math.min(C.seized.total,t)); }
     else if (f.state==='stagger') q=bossPose(C.stagger,Math.min(t,sim.team.some(p => sim.executes(p))?2.5:9)*C.stagger.total/K.spec.kneel);
@@ -62,10 +62,10 @@ export class Giant {
     else if (won) { const since=s.phase==='over'?9:s.t+extra-.4; id=since>0?'victory':'free'; q=bossPose(since>0?C.victory:C.guard,Math.max(0,since)); }
     else if (this.gait) q=this.gait.rides(f,dt);
     else q=bossWalk(this.phase,sp>.05?(f.vx*n+f.vz*c)/sp:0,0,Math.min(1,sp/1.2),ease(this.calm),ease(this.stoop),f.w==='witchnails'?+f.hot:f), q.p[1]+=.008*Math.sin(this.view.time*2.2), q.r[1]+=.012*Math.sin(this.view.time*2.2), q.l[1]+=.012*Math.sin(this.view.time*2.2+.5);
-    if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'||id==='seized'||FATAL.includes(id)?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
+    if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'||id==='seized'||struckDead(id)?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
     this.blend+=dt; let was=this.from; if (was&&this.on&&this.blend<this.fade) { const o=this.on, spin=was.spin; was=bossPose(o.clip,Math.min(o.clip.total,o.t+this.blend),o.far); was.spin=spin; }
     if (was&&this.blend<this.fade) q=mixPose(was,q,ease(this.blend/this.fade)); this.now=q;
-    return f.state==='hit'||FATAL.includes(id)?this.hauled(sim,f,q,t):this.shaken(sim,f,q); }
+    return f.state==='hit'||struckDead(id)?this.hauled(sim,f,q,t):this.shaken(sim,f,q); }
   // A critical strike: as long as the weapon is in him it drags his hips along, by the way that weapon goes (HAUL in moves.js), and lets go of them when it is torn out.
   hauled(sim, f, q, t) {
     const p=sim.team.find(p => p.move==='critical'&&p.state==='attack'); if (!p||t<=0||t>HAULED+.20) return q;

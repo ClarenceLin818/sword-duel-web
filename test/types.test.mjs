@@ -1,8 +1,8 @@
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, thought, ARMS, UNPARRYABLE, WEAPON_IDS, warning, warns, typeOf } from '../js/sim.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
 import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8')));
+loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
 const WHO=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))].map(m => { const make=opts => { const g=new m.Sim({ practice:true, seed:3, ...opts }); g.begin([0,0],0); g.s.phase='fight'; return g; }, f=make().s.f[1]; return { name:m.name, make, arms:ARMS[f.w], kit:kitOf(f) }; });
 const moves=w => Object.entries(w.arms.M).filter(([k]) => k!=='punch'), hits=(w, k) => w.kit?w.kit.M[k].hits:[w.arms.M[k]], cost=(w, k) => hits(w,k).reduce((a,h) => a+(h.damage||0),0);

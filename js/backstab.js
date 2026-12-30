@@ -1,8 +1,9 @@
 // The backstab: attack pressed close behind someone becomes the critical strike. Asked for by Clarence. The rule itself is backs() in sim.js; here are its numbers and what it looks like for whoever is struck.
+import { each } from './weapons.js';
 import { EXTRA, REACT, MOVE_SETS, G, HAUL, prepare, hurt } from './moves.js';
 
 export const BACKSTAB={
-  from:{ quillblade:1.9, broadwing:2.0, longbill:2.5 }, // how near, in metres between the two. A little less than for someone on one knee
+  from:each(w => w.backstab), // how near, in metres between the two
   behind:Math.PI/3,           // how far to either side of straight behind them the attacker may stand
   turn:12, back:.50, mob:.85, // once they are free of the weapon they turn round, from back seconds after the pause, this many radians a second. mob: the same for a mob, who gets over it first. The bigger ones keep their back turned until they are over it
 };

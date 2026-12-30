@@ -1,9 +1,9 @@
 // The Hatamoto: a stronger Samurai with a charged sweep and a grab that throws the player over his shoulder.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, WEAPON_IDS, NEUTRAL, ARMS, RULES, CHARGES, UNPARRYABLE, FLOORS } from '../js/sim.js';
 import { SCOUT } from '../js/scout.js'; import { SAMURAI } from '../js/samurai.js'; import { HATAMOTO, HatamotoSim, hatamotoBot } from '../js/hatamoto.js'; import { TOSS, tossed, thrownPose } from '../js/hatamoto-moves.js'; import { MOBS } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA, walkPose } from '../js/moves.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url)))); const M=ARMS.hatamoto.M;
+loadWeapons(); const M=ARMS.hatamoto.M;
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296, brain=(rnd, more) => new Bot(hatamotoBot({ ...PRESETS.normal, mode:'full', attackChoice:'any', hold:false, ...more }),rnd);
 const fight=(w=0, gap=1.4) => { const g=new HatamotoSim({ practice:true, mob:'hatamoto' }); g.begin([w,0],0); g.s.phase='fight'; g.s.now=5; const [a,b]=g.s.f; a.x=0; a.z=0; a.face=0; b.x=0; b.z=gap; b.face=Math.PI; g.events.length=0; return g; };
 const land=(g, move, i=0) => { const f=g.s.f[i]; f.state='attack'; f.move=move; f.landed=false; g.s.freeze=0; return g.resolve(i,move); };

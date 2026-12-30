@@ -1,11 +1,11 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { LINES as BARRIERS } from '../js/registry.js'; for (const id of ['island','canyon','kingdom','samurai']) await import(`../js/${id}-barriers.js`);
 import { found } from '../tools/barriers.mjs';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const game=Sim => { const g=new Sim({ seed:4, god:true }); g.begin([0]); if (g.s.lever!==undefined) g.s.lever=9; return g; };
 const pieces=lines => lines.flatMap(l => { const all=[]; for (let i=3;i<l.length;i+=3) all.push([l[i-3],l[i-1],l[i],l[i+2]]); return all; });
 const crosses=([ax,az,bx,bz], x, z, X, Z) => { const s=(px,pz,qx,qz,rx,rz) => (qx-px)*(rz-pz)-(qz-pz)*(rx-px); return s(ax,az,bx,bz,x,z)*s(ax,az,bx,bz,X,Z)<0&&s(x,z,X,Z,ax,az)*s(x,z,X,Z,bx,bz)<0; };

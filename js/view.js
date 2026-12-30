@@ -20,6 +20,7 @@ import { Mood } from './crowd.js';
 import { Giant } from './boss-view.js';
 import { ailing } from './effects.js';
 import { tinted, tints, Bubbles } from './effects-view.js';
+import { deathOf, strikeOn } from './ends.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from './registry.js';
 import { ARENAS } from './catalog.js';
 import { MODELS, modelsOf, ready, bring, drawn } from './stock.js';
@@ -252,12 +253,14 @@ export class View {
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
     if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',EXTRA[w.clip]?.as||w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
     return id||''; }
-  // The clip for fighter i, who is dead: a critical strike that kills has its own, by the weapon and from which side it came. '' for any other death. Only mobs have one for a strike from in front.
+  // The clip for fighter i, who is dead, see ends.js. '' for the one everybody has.
   fatal(sim, i, pre) {
     const s=sim.s, f=s.f[i], v=this.F[i]; if (v.end&&v.end.since<=f.t+.02) { v.end.since=f.t; return v.end.id; }
     const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3), by=blowOf(g?g.w:'quillblade'),
-      id=f.backed?[`felled_${by}`,'felled'].find(id => EXTRA[pre+id]):g&&EXTRA[pre+'slain_'+by]?'slain_'+by:'';
-    v.end={ since:f.t, id }; return id; }
+      id=deathOf({ behind:f.backed, by:f.backed||g?by:'', cause:f.cause },id => !!EXTRA[pre+id]);
+    v.end={ since:f.t, id:id==='defeat'?'':id }; return id; }
+  // The clip of a critical strike on this one, see ends.js.
+  strike(clip, foe) { return strikeOn(clip,{ giant:foe.giant, id:foe.giant?kitOf(foe).id:'' },id => !!EXTRA[id]); }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {
     const s=sim.s, f=s.f[i], v=this.F[i], type=f.armed||f.state==='pickup'?ARMS[f.w].type:'bare', pre=type==='sword'?'':type+'_', clip=(id,t) => samplePose(pre+id,t),
@@ -275,7 +278,7 @@ export class View {
     if (won&&f.state==='free') { const since=s.phase==='over'?9:s.t+extra-.5; if (since>0) { q=clip('victory',Math.min(.9,since)); id='victory'; v.point=since>.4; } }
     if (!q) { v.point=false;
       if (f.state==='attack') {
-        const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'&&prey.giant?m.clip+'Big':m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move;
+        const m=ARMS[f.w].M[f.move]; q=samplePose(f.move==='critical'?this.strike(m.clip,prey):m.clip,t*m.speed); if (q.go&&!m.falls) q.go=[0,0,0]; id=f.move;
         v.swing={ clip:m.clip, at:t*m.speed, type:ARMS[f.w].type, blow:blowOf(f.w), span:-1 }; }
       else if (f.state==='pickup') q=clip('pickup',t);
       else if (f.state==='hit'&&f.from==='floored') { id='floored'; q=clip('landing',floored(t/f.hitFor)); } // dropped, and getting up again
@@ -507,7 +510,7 @@ export class View {
     if (deep&&t1-t0<.002) { tr.visible=false; return; }
 
     const clip=EXTRA[m.clip], hands=clip?.both?['w','w2']:clip?.left?['w2']:['w']; tr.geometry.setDrawRange(0,hands.length*N*6); // the hands whose weapons strike
-    const root=x => samplePose(deep&&(sim.s.f[f.mark>0?f.mark:1]||sim.s.f[1]).giant?m.clip+'Big':m.clip,x*m.speed), now=root(t), z0=now.root||0;
+    const root=x => samplePose(deep?this.strike(m.clip,sim.s.f[f.mark>0?f.mark:1]||sim.s.f[1]):m.clip,x*m.speed), now=root(t), z0=now.root||0;
     for (const hand of hands) {
       last=null;
       for (let j=0;j<=N;j++) {

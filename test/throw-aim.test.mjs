@@ -1,9 +1,9 @@
 // Throws with the free camera go to what is under the reticle, and a throw that kills stays in the body. Asked for by Clarence.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/sim.js'; import { solve, aimThrow, under, lands } from '../js/aim.js'; import { flight } from '../js/moves.js';
 import { BrawlSim } from '../js/brawl.js'; import { LANDS } from '../js/lands.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const far=(w, draw) => THROW[w].range*(1+THROW.draw.range*draw), near=(a, b, by, what) => assert.ok(Math.abs(a-b)<=by,`${what}: ${a.toFixed(3)} instead of ${b.toFixed(3)}`);
 // A camera like view.js has it, over the right shoulder and behind, that looks at a place.
 const camera=(f, [x,y,z], side=SIGHT.side, high=1.65) => { let yaw=Math.atan2(x-f.x,z-f.z), tip=0, eye; for (let n=0;n<40;n++) { const sn=Math.sin(yaw), cs=Math.cos(yaw), h=Math.cos(tip); eye=[f.x-sn*h*4-cs*side,high-Math.sin(tip)*4,f.z-cs*h*4+sn*side]; yaw=Math.atan2(x-eye[0],z-eye[2]); tip=Math.atan2(y-eye[1],Math.hypot(x-eye[0],z-eye[2])); } return [...eye,yaw,tip]; };

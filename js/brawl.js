@@ -17,13 +17,13 @@ export class BrawlSim extends Sim {
   constructor(opts={}) { const sides=opts.sides||[0,1,2]; super({ ...opts, sides, team:!!opts.team, brawl:true }); }
   get sides() { return this.opts.sides; }
   get everyone() { return this.sides.map((_,i) => i); }
-  side(i) { return this.sides[i]; }
+  side(i) { return this.sides[i]; } // also while only two of them are looked at, see duel
   look(i) { return this.opts.team?[WARM,COOL][this.sides[i]][this.sides.slice(0,i).filter(s => s===this.sides[i]).length]:i; }
   begin(weapons, map) { super.begin(weapons,map); const s=this.s; s.wins=Array(this.opts.team?2:this.sides.length).fill(0); s.again=this.none(); s.f=this.lineup(weapons); }
   // Free-for-all: evenly round a circle, looking at its middle. Teams: two rows facing each other.
   lineup(weapons) {
     const s=this.s, n=this.sides.length, r=FLOORS[s.map].spawn, old=s.f, F=this.everyone.map(i => {
-      const f=fighter(0,WEAPON_IDS[(weapons[i]||0)%WEAPON_IDS.length],s.map), mates=this.everyone.filter(j => this.sides[j]===this.sides[i]);
+      const f=fighter(0,WEAPON_IDS[(weapons[i]||0)%WEAPON_IDS.length],s.map), mates=this.everyone.filter(j => this.sides[j]===this.sides[i]); f.side=this.sides[i];
       if (this.opts.team) { const dir=this.sides[i]?1:-1; f.x=dir*r; f.z=(mates.indexOf(i)-(mates.length-1)/2)*BRAWL.apart; f.face=-dir*Math.PI/2; }
       else { const a=i*2*Math.PI/n-Math.PI/2; f.x=tidy(r*Math.sin(a)); f.z=tidy(r*Math.cos(a)); f.face=Math.atan2(-f.x,-f.z); }
       // foe: whom this fighter is locked on to or aims at. mark: whom an attack that can't miss goes for. prey: whom they parried last. from: who hit them last, for the slide. struck: whom this swing has hit, a bit for each.
@@ -46,7 +46,7 @@ export class BrawlSim extends Sim {
   none() { return this.sides.map(() => false); }
   agreed(again) { return !this.settled()&&again.every((x,i) => x||this.F[i].gone); }
   standing(j) { return this.F[j].state!=='dead'; }
-  rivals(i) { return this.everyone.filter(j => this.sides[j]!==this.sides[i]&&this.standing(j)); }
+  rivals(i) { return this.everyone.filter(j => this.hostile(i,j)&&this.standing(j)); }
   quarry(i) { return this.rivals(i).filter(j => !this.immune(this.F[j])); }
   // Whom fighter i can be locked on to. Whoever is down can watch anyone still standing.
   targets(i) { return this.standing(i)?this.rivals(i):this.everyone.filter(j => j!==i&&this.standing(j)); }

@@ -1,5 +1,6 @@
 // Move data for every weapon: poses, timings, walking and running. Joined from the game's animation files
 // (moves.js, moves-axe.js, moves-spear.js, weapon-moves.js) by hand; edit those first if a move changes.
+import { each } from './weapons.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -254,7 +255,7 @@ const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
 // A parry guarantees a hit. The parried fighter can do nothing until the winner's first attack has had time to land, even
 // if it starts window seconds after the parry freeze. An attack started within the lock also steps up to step metres
 // further than usual, just enough to reach. reach = how far apart two fighters can stand for the first attack to land.
-const RIPOSTE = { window:.40, step:.70, spare:.05, reach:{ quillblade:2.28, broadwing:2.46, longbill:2.94 } };
+const RIPOSTE = { window:.40, step:.70, spare:.05, reach:each(w => w.riposte) };
 const lockAfterParry = firstHit => firstHit+RIPOSTE.window; // firstHit = the winner's first attack, press to hit, at its own speed
 const riposteStep = (weapon, gap) => Math.min(RIPOSTE.step, Math.max(0, gap-RIPOSTE.reach[weapon]+RIPOSTE.spare));
 const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR', charge2:'recoilR', charge3:'recoilR' };
@@ -547,33 +548,28 @@ const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ das
   // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
   // at the clip's glint time, as before, but in red. size is against the old one.
   unparryable:{ moves:['thrust','charge2','charge3','jumpAttack'], flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
-    glint:{ color:'#ff1026', size:1.5, time:.20 } },
-  // [damage, posture] in the order sprint, dash, roll, jump. The posture is before the doubling for blocked hits.
-  hits:{ quillblade:[[12,16],[6,9],[8,12],[23,16]], broadwing:[[21,28],[11,15],[15,21],[30,12]], longbill:[[16,16],[9,9],[12,12],[24,12]] },
-  // Furthest distance between the fighters at contact, as reach in weapon-stats.json: without the attack's own travel.
-  reach:{ quillblade:[1.96,2.05,1.96,2.02], broadwing:[1.96,1.91,1.88,1.99], longbill:[2.58,2.57,2.53,2.54] } };
+    glint:{ color:'#ff1026', size:1.5, time:.20 } } };
 // How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
 const IMPACT = {
   // Every other attack: seconds both fighters freeze on a clean hit, by the attacker's weapon. strong is added for heavy ones
   // (third, charged and sprint attacks). block is the pause when it is blocked. push: metres the one who was hit slides back, [normal, heavy].
-  weight:{ hit:{ quillblade:.08, broadwing:.14, longbill:.10, bare:.08 }, strong:.02, block:{ quillblade:.03, broadwing:.05, longbill:.03, bare:0 },
-    push:{ quillblade:[.20,.30], broadwing:[.30,.40], longbill:[.20,.30], bare:[.20,.20] } },
+  weight:{ hit:{ ...each(w => w.weight.hit), bare:.08 }, strong:.02, block:{ ...each(w => w.weight.block), bare:0 },
+    push:{ ...each(w => w.weight.push), bare:[.20,.20] } },
   // jumpAttack: seconds both fighters freeze when it hits. The slam is when the weapon meets the floor.
   // One that hits nobody holds its landing pose: the clip stands still at missed.at for missed.time seconds, then goes on.
-  jumpAttack:{ pause:{ quillblade:.16, broadwing:.20, longbill:.16 }, slam:.70, hurt:'hitS', missed:{ at:.90, time:.20 } },
-  critical:{ pause:.25, hurt:{ quillblade:'struck', broadwing:'struckDown', longbill:'struck' } },
+  jumpAttack:{ pause:each(w => w.jump.pause), slam:.70, hurt:'hitS', missed:{ at:.90, time:.20 } },
+  critical:{ pause:.25, hurt:each(w => w.critical.hurt) },
   // Camera. shake is the strength both games already use; dip is a single nod downwards in degrees that is over after about
   // 0.35 s: dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
   shake:{ jumpHit:[2.4,2.0], slam:[.9,.5], critical:[2.8,2.4], pull:[.8,.8] },
   dip:{ jumpHit:[1.2,1.6], slam:[.5,.25], critical:[1.4,1.8], pull:[0,0] }, slamRange:5,
   // Dust: chunks thrown out from the floor, and a flat ring. out and up are metres, life seconds.
-  dust:{ chunks:10, size:[.05,.11], out:[.45,1.05], up:.42, life:.50, ring:[.15,1.15], ringLife:.28, scale:{ quillblade:1, broadwing:1.35, longbill:.9 } } };
+  dust:{ chunks:10, size:[.05,.11], out:[.45,1.05], up:.42, life:.50, ring:[.15,1.15], ringLife:.28, scale:each(w => w.dust) } };
 // Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the
 // contact distance is added or taken off, spread from .03 s after the start to .05 s before the hit.
-const CRITICAL = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30, contact:{ quillblade:1.30, broadwing:1.40, longbill:1.85 }, push:1.0, angle:60,
+const CRITICAL = { from:each(w => w.critical.from), until:1.30, contact:each(w => w.critical.contact), push:1.0, angle:60,
   // The pale streak behind the blade: this long before the hit it starts (the axe is already fast by then), and in the hit pause it runs out in fade seconds.
-  streak:{ from:{ quillblade:.06, broadwing:.15, longbill:.06 }, fade:.09 },
-  damage:{ quillblade:45, broadwing:54, longbill:40 } }; // no posture damage: the strike ends the stagger
+  streak:{ from:each(w => w.critical.streak), fade:.09 } };
 // weapon: its name, or bare. heavy as in the attack's data. A thrown weapon counts as a normal hit.
 const hitPause = (weapon, heavy) => +(IMPACT.weight.hit[weapon]+(heavy ? IMPACT.weight.strong : 0)).toFixed(3);
 const criticalStep = (weapon, gap, travel) => gap-CRITICAL.contact[weapon]-travel;
@@ -812,10 +808,7 @@ const THROW = {
   // How it sticks in the floor: tilt, how steeply it points down, in degrees; deep, how far its tip is in, in metres; in, seconds from touching the floor until it stands; and how it trembles then, in radians.
   stick:{ tilt:{ sword:62, axe:50, spear:52 }, deep:.14, in:.10, shakes:.11 },
   rest:{ hit:-.90, block:-1.10, parry:2.50, lie:.06 }, // where it lies then, metres beyond the defender as seen from the thrower
-  // It leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor.
-  // spin: turns per second at the start, slowing down with it (0 flies point first)
-  quillblade:{ speed:22, fast:6, slow:6, range:15, spin:3.9, damage:20, posture:20 },
-  broadwing:{ speed:18, fast:4.5, slow:5, range:12, spin:3, damage:30, posture:33 }, longbill:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:28, posture:24 } };
+  ...each(w => w.throw) }; // how each weapon flies
 // How long the flight takes to cover some metres, counted from the release, and the whole flight without them.
 // power: how far it was drawn back, 0 to 1.
 const thrown = (weapon, power=0) => { const w=THROW[weapon], D=THROW.draw, k=1+D.range*power; return power>0 ? { ...w, speed:w.speed*(1+D.speed*power), fast:w.fast*k, range:w.range*k } : w; };

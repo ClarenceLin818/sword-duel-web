@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { camera } from './aim.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, AIR } from '../js/sim.js';
 import { Bot, PRESETS } from '../js/bot.js';
 import { Recorder, replay, write, read, logOnline } from '../js/log.js';
 import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, tidied, FLOORS, MAP_IDS, thought } from '../js/sim.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const ready = (gap, opts) => { const d=new Sim(opts); while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-gap/2; d.s.f[1].x=gap/2; return d; };
 const run = (d,n,a=NEUTRAL,b=NEUTRAL) => { for (let i=0;i<n;i++) d.tick(typeof a==='function'?a(i):a, typeof b==='function'?b(i):b); return d; };
 const tap=i=>i<4?pack({attack:1}):NEUTRAL, kinds=d=>d.events.map(e=>e.kind);

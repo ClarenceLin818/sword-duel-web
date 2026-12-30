@@ -55,7 +55,7 @@ export class GrandWizardSim extends Blinks(Throws(MobSim)) {
   // It hurts again and again but holds nobody fast: whoever is in it can still walk out.
   resolve(i, move) {
     if (i!==1||move!=='stream') return super.resolve(i,move); const [p,f]=this.s.f, damage=this.opts.endless?0:this.blow(f,move).damage; p.flash=0; if (this.god||!damage) { this.emit('burn',0,{ move, damage:0 }); return 'burn'; }
-    p.health=Math.max(0,p.health-damage); this.emit('burn',0,{ move, damage }); if (p.health<=0) { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); } return 'burn'; }
+    p.health=Math.max(0,p.health-damage); this.emit('burn',0,{ move, damage }); if (p.health<=0) { p.slide=0; p.vx=p.vz=0; this.set(p,'dead',{ block:false }); } return this.infects(1,move,'burn'); }
   begins(f, foe, k) { f.beam=0; if (f.marks.length) f.marks=[]; super.begins(f,foe,k); }
   during(f, m, quick) {
     const foe=this.s.f[0], now=t => this.passes(f,t,quick);

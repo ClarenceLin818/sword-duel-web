@@ -1,7 +1,7 @@
 // The players' tools (tools.js): every one of them keeps the common rules, whatever it does.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, ARMS } from '../js/sim.js'; import { TOOLS, needAll } from '../js/catalog.js'; import { TOOL, busy } from '../js/tools.js';
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url),'utf8'))); await needAll();
+loadWeapons(); await needAll();
 const { LANDS }=await import('../js/lands.js'), IDS=Object.keys(TOOL);
 const game=(opts={}) => { const g=new LANDS[0].Sim({ seed:1, ...opts }); g.begin([0]); for (const id of IDS) g.p[TOOL[id].has]=true; return g; }, press=id => pack(TOOL[id].button?{ map:TOOL[id].button }:{ tool:TOOL[id].slot }), run=(g, n, i=pack({})) => { for (let k=0;k<n;k++) g.tick([i]); return g; };
 const works=(g, id) => TOOL[id].kind==='arm'?g.p.trig>=0&&g.p.using===id:g.p.state==='attack'&&g.p.move===TOOL[id].move, waits=(g, id) => g.loads(g.p,id), clicks=g => g.events.filter(e => e.kind==='click').length;

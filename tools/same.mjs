@@ -10,7 +10,7 @@ const NAMES=Object.fromEntries((process.env.SAME_NAMES||'').split(',').filter(Bo
 const plain=x => Array.isArray(x)?x.map(plain):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).map(k => [NAMES[k]||k,x[k]]).filter(([k]) => !BUT.includes(k)).sort(([a],[b]) => a<b?-1:1).map(([k,v]) => [k,plain(v)])):x; // the order of the fields doesn't matter
 
 async function play(root, part, parts, only) {
-  const at=f => pathToFileURL(path.join(root,f)).href, S=await import(at('js/sim.js')); S.loadWeapons(JSON.parse(fs.readFileSync(path.join(root,'data/weapon-stats.json'),'utf8')));
+  const at=f => pathToFileURL(path.join(root,f)).href, S=await import(at('js/sim.js')); { const old=path.join(root,'data/weapon-stats.json'); S.loadWeapons(fs.existsSync(old)?JSON.parse(fs.readFileSync(old,'utf8')):undefined); } // a copy from before version 130 has the weapons in a file
   if (fs.existsSync(path.join(root,'js/catalog.js'))) await (await import(at('js/catalog.js'))).needAll(); // a copy from before version 129 has everything from the start
   const { MOBS }=await import(at('js/mobs.js')), { BOSSES }=await import(at('js/bosses.js')), { Bot, PRESETS }=await import(at('js/bot.js')), { LANDS }=await import(at('js/lands.js')), { drills }=await import(at('js/drills.js')), { pack, thought, NEUTRAL }=S, jobs=[], out={};
   // Somebody who fights like a person in a hurry: goes for the enemy most of the time and does something else every fifth of a second.

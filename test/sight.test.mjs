@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { RAYS, RINGS, reach, side, along, watches } from '../js/sight.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const game=(Sim, god=true) => { const g=new Sim({ seed:4, god }); g.begin([0]); return g; }, still=pack({ loose:true });
 
 test('cones of vision: a mob notices the player exactly where his cone is drawn', () => {

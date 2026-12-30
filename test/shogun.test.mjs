@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js'; import { pace } from '../js/boss.js';
 import { SHOGUN, DAISHO, bloody, wave } from '../js/shogun.js';
@@ -7,7 +7,7 @@ import { Session } from '../js/session.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const ShogunSim=BOSSES.find(b => b.kit.id==='shogun').Sim; // as the game has him, with the shotgun for whoever is given it
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const who='shogun', RED=['seize','cast'];
 const face=(d, { players=1, hot=false, god=false }={}) => { const g=new ShogunSim({ seed:5, players, god }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const F=g.s.f, b=F[1]; b.wait=1e9; b.hot=hot; b.x=b.z=b.face=0; F.forEach((a,i) => { if (i!==1) { const w=(i?i-1:0)*2*Math.PI/players; a.x=Math.sin(w)*d; a.z=Math.cos(w)*d; } }); g.events.length=0; return g; };
 // One attack against players who press what press says, t seconds into it. The variants of a move are drawn by lot, so the one asked for is put in.

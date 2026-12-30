@@ -1,12 +1,12 @@
 // The shockwave every boss sends out when his second phase begins.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState, NEUTRAL, RULES } from '../js/sim.js';
 import { BOSS, SHOCKWAVE, shocks, flares } from '../js/boss.js';
 import { BOSSES } from '../js/bosses.js';
 import { LANDS } from '../js/lands.js';
 import { drills } from '../js/drills.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const S=BOSS.shock, idle=n => Array(n).fill(NEUTRAL);
 // A boss who has just dropped to half his health, with players at these distances round him.
 const angry=(B, far, opts={}) => { const n=far.length, g=new B.Sim({ seed:5, players:n, ...opts }); while (g.s.phase==='count') g.tick(idle(n)); const b=g.s.f[1]; b.x=b.z=0; b.wait=1e9; b.health=b.most/2; g.team.forEach((p,k) => { const a=k*2*Math.PI/n; p.x=Math.sin(a)*far[k]; p.z=Math.cos(a)*far[k]; p.vx=p.vz=0; }); g.events.length=0; return g; };

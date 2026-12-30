@@ -2,14 +2,13 @@
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
 import { ASIDE } from './scout-moves.js';
 import { ARMS, rate, tempo, ATTACKS, RULES, RIPOSTE, SPRINT, SPECIAL, THROW, DASH, ROLL, JUMP, MOBILE, JUMP_CLEARS, SPIN, dives, tipOf } from './sim.js';
-import { flightTime } from './moves.js';
+import { flightTime, CRITICAL } from './moves.js';
 const arm = f => ARMS[f.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = m => m.ahead ?? m.hit;
 // The thrown weapon is still in the air. flyFor keeps its last value while the weapon lies on the floor.
 const flying = f => f.flyFor>=0 && f.restAt<0;
-// From how far away a critical strike can start, in metres, and how far into the stagger, in seconds (CRITICAL in moves-special.js).
-const STRIKE = { from:{ quillblade:2.4, broadwing:2.5, longbill:3.0 }, until:1.30 };
+const STRIKE = CRITICAL; // from how far away a critical strike can start, in metres, and how far into the stagger, in seconds
 // Attacks that flash red can't be blocked or parried, so part of its skill at blocking goes into getting out of the way, with all of its skill at parrying.
 const GUARD = .6;
 const PAST = .6; // how often it dashes through an attack instead of rolling past it, when it means to hit back

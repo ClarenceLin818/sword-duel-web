@@ -1,12 +1,12 @@
 // The hard landing after the cannon and the catapult: the player gets up slowly, nothing hurts them meanwhile, and the boss waits until they move.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, TICK } from '../js/sim.js'; import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { LANDING } from '../js/landing.js'; import { samplePose } from '../js/moves.js';
 import { register } from 'node:module';
 import { needAll } from '../js/catalog.js'; await needAll();
 // The page finds three.js through the import map in index.html. Node has none, so point it to the same file.
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
 const { Vector3 }=await import('three'), { solve }=await import('../js/pose.js');
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const TOP=g => g.land.MOBS.length, land=(Sim, o={}) => { const g=new Sim({ seed:4, ...o }); g.begin(g.seats.map(() => 0)); const p=g.p; for (let i=1;i<TOP(g);i++) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9 }); g.set(p,'shot'); p.shot=g.land.SHOT.load+g.land.SHOT.fly-.05; while (p.shot>=0) g.tick(g.seats.map(() => NEUTRAL)); return g; };
 const run=(g, n, i=NEUTRAL) => { for (let k=0;k<n;k++) g.tick([typeof i==='function'?i(k):i]); }, up=g => { run(g,Math.ceil(LANDING.total/TICK)+2); return g; };
 for (const Sim of [IslandSim,CanyonSim]) {

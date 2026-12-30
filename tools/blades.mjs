@@ -5,7 +5,7 @@ const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here
 // js/pose.js names three.js the way browsers find it, so Node gets a copy with full paths
 const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replace("'./moves.js'",`'${here('js/moves.js')}'`));
 const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
-loadWeapons(JSON.parse(read('data/weapon-stats.json'))); const shapes=JSON.parse(read('data/weapons.json')).weapons;
+loadWeapons(); const shapes=JSON.parse(read('data/weapons.json')).weapons;
 const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it
   const clip=EXTRA[m.clip], B=solve(q), [from,tip,out]=shapes[id].hit, p=(hand,x,y) => { const v=new Vector3(x,y,0).applyMatrix4(B[hand]); return [Math.round(v.x),Math.round(-v.y)]; };

@@ -1,9 +1,9 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { ISLAND } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const heal=pack({ rematch:true });
 const fight=(B, opts={}) => { const g=new B.Sim({ seed:1, ...opts }), n=opts.players||1; g.begin(Array(n).fill('quillblade')); const all=a => n>1?g.tick([a,...Array(n-1).fill(NEUTRAL)]):g.tick(a,NEUTRAL); while (g.s.phase!=='fight') all(NEUTRAL); g.s.f[1].wait=1e9; return [g,all]; };
 for (const B of BOSSES) test(`${B.name}: three healing pots, each for half the health, and three again at the next try`, () => {

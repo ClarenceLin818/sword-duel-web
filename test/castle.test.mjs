@@ -7,7 +7,7 @@ import { WITCH } from '../js/witch.js'; import { SHOGUN } from '../js/shogun.js'
 import { OBJECTS, SOLID } from '../js/samurai-objects.js';
 import { MOBS, SPAWN, BOSS, CHEST, CHEST2, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/samurai-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const game=(opts={}) => { const g=new CastleSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), LORD=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), HAG=MOBS.findIndex(m => m.kind==='witch')+1, who=kind => MOBS.map((m,k) => m.kind===kind?k+1:0).filter(Boolean);
 const put=(g, x, z, i=0) => { Object.assign(g.s.f[i],{ x, z, lx:x, lz:z, sx:x, sz:z, vx:0, vz:0 }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick(g.seats.map((_,k) => press(i,k))); return g; };
 const beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); }, kinds=(g, k) => g.events.filter(e => e.kind===k), USE=pack({ loose:true, map:ISLAND.box.button }), to=(p, x, z) => Math.atan2(x-p.x,z-p.z);

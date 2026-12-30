@@ -1,11 +1,11 @@
 // A Run: what goes along from map to map, the chests that hold something one already has, the portal after the boss, and everybody being taken away to the next map.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState, loft, STEP, TICK } from '../js/sim.js'; import { aimThrow, lands } from '../js/aim.js'; import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { STATS, LEVELS, points } from '../js/levels.js'; import { TYPES } from '../js/numbers.js';
 import { RUN, PORTAL, TELEPORT, packed, tidyPack, latecomer, handOver, runCard, drawn, beamed, AHEAD, geared } from '../js/run.js'; import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../js/lands.js'; import { codeIn, kindOf, newCode, Net } from '../js/net.js';
 import { CanyonSim } from '../js/canyon.js'; import { CastleSim } from '../js/castle.js'; import { KingdomSim } from '../js/kingdom.js'; import { THRONE, SPOTS, place } from '../js/throne.js';
 import * as CANYON from '../js/canyon-map.js'; import * as CASTLE from '../js/samurai-map.js'; import * as KINGDOM from '../js/kingdom-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const DRAWN=drawn(1), at=n => ({ maps:DRAWN, at:n }); // the maps of a Run
 const MAPS=[['canyon',CanyonSim,CANYON,1,0],['castle',CastleSim,CASTLE,3,2]], USE=pack({ loose:true, map:ISLAND.box.button }), look=(more={}) => pack({ loose:true, yaw:Math.PI/2, ...more });
 const game=(Sim, stage, { players=1, ...opts }={}) => { const g=new Sim({ seed:4, players, run:runOf(at(stage)), ...opts }); g.begin(Array(players).fill(0)); return g; };

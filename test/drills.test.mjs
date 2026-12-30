@@ -1,13 +1,13 @@
 // The attack the player chooses for a boss to repeat (js/drills.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+
 import { loadWeapons, NEUTRAL } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js';
 import { drills, drill } from '../js/drills.js';
 import { Recorder, replay, write, read } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 
 const fight=(b, opts) => { const sim=new b.Sim({ seed:5, god:true, ...opts }); sim.begin([0,0],b.kit.spec.map); return sim; };
 const swings=(sim, seconds) => { const out=[]; for (let i=0;i<seconds*60;i++) { sim.tick(NEUTRAL); for (const e of sim.events.splice(0)) if (e.kind==='swing'&&e.by===1) out.push(e.move); } return out; };

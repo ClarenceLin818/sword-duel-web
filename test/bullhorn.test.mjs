@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, ARMS, WEAPON_IDS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { SCOUT } from '../js/scout.js';
@@ -6,7 +6,7 @@ import { BullhornSim, BULLHORN, LOG } from '../js/bullhorn.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, SCALE, bossPose, bossStretch, bossSticks } from '../js/bullhorn-moves.js';
 import { Recorder, replay, write } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const COMBO=['reap','reap2','ram'];
 const face=(d, opts={}, weapon=0) => { const map=opts.map||0, g=new BullhornSim({ seed:5, ...opts }); g.begin([weapon,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; g.keys={ map, weapon }; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack({ ...g.keys, ...press(b.t,b.move) }),NEUTRAL); return g; };

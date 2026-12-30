@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, copyState, pack, NEUTRAL, RULES, STEP, UNPARRYABLE, FLOORS } from '../js/sim.js';
 import { MOBS } from '../js/mobs.js';
 import { BOSSES } from '../js/bosses.js';
@@ -9,7 +9,7 @@ import { Session } from '../js/session.js';
 import { Recorder, replay, write, read, describe } from '../js/log.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 const WitchSim=BOSSES.find(b => b.kit.id==='witch').Sim; // as the game has her, with the shotgun for whoever is given it
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const calm=(opts) => { const g=new WitchSim({ seed:5, ...opts }), n=g.opts.players; g.begin([0,1,2,0].slice(0,n)); while (g.s.phase==='count') g.tick(Array(Math.max(2,n)).fill(NEUTRAL)); const f=g.s.f[1]; f.wait=f.flitAt=1e9; g.events.length=0; return g; };
 const face=(d, opts={}) => { const g=calm(opts), [a,b]=g.s.f; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; if (opts.old) { b.hot=true; b.health=100; } return g; };
 const run=(g, k, press=() => ({}), more=0) => { const [a,b]=g.s.f; g.begins(b,a,k); b.lead=0; let rest=more; for (let i=0;i<900&&(b.state==='attack'||g.s.freeze>0||rest-->0);i++) { b.wait=1e9; g.tick(pack(press(b.t,b,i)),NEUTRAL); } return g; };

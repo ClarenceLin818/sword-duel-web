@@ -1,7 +1,7 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/sim.js'; import { BrawlSim } from '../js/brawl.js'; import { BOSSES } from '../js/bosses.js'; import { ScoutmasterSim } from '../js/scoutmaster.js'; import { IslandSim } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();
-loadWeapons(JSON.parse(fs.readFileSync(new URL('../data/weapon-stats.json',import.meta.url))));
+loadWeapons();
 const N=NEUTRAL, same=(p, was, x) => { for (const k of ['health','state','move','slide']) assert.equal(p[k],was[k],x+' '+k); assert.ok(p.posture<=was.posture,x+' posture'); };
 // Three in a free-for-all: 0 strikes the kneeling 1, and 2 does something to 0 in the middle of it.
 const three=(w, does, at=[0,1.5]) => { const d=new BrawlSim({ sides:[0,1,2] }); d.begin([w,0,0],0); while (d.s.phase==='count') d.tick([pack({ weapon:w }),N,N]); const F=d.s.f; [[0,0],[1.6,0],at].forEach(([x,z],i) => { F[i].x=x; F[i].z=z; }); F[1].posture=100; d.breaks(1); d.events.length=0;

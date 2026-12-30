@@ -8,9 +8,9 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 
 | Weapon | Damage of slash 1, 2, 3, thrust | Posture cost | Time to hit (s) | Where |
 | --- | --- | --- | --- | --- |
-| quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | data/weapon-stats.json |
-| broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 30 | 0.6 / 0.5 / 0.7 / 1.1 | data/weapon-stats.json |
-| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.5 / 0.9 | data/weapon-stats.json |
+| quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | js/weapons.js |
+| broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 30 | 0.6 / 0.5 / 0.7 / 1.1 | js/weapons.js |
+| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 22 | 0.45 / 0.35 / 0.5 / 0.9 | js/weapons.js |
 
 ## Mobs
 
