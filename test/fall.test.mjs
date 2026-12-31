@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
@@ -45,13 +45,12 @@ test('fall: a jump attack off a ledge lands its blow when the feet are down, and
 test('fall: a jump can go up on to a ledge of a metre, but not through a rock wall, a rope or a shut gate', () => {
   const g=alone(KingdomSim), L=g.land; assert.ok(L.GATES.length); for (const { at:[x,z], dir:[u,w] } of L.GATES) for (const s of [1,-1]) { const a=Math.atan2(u*s,w*s), X=x-u*s*5, Z=z-w*s*5; if (!L.open(X,Z,false)) continue; leap(g,[X,Z,a]); assert.ok(((g.p.x-x)*u+(g.p.z-z)*w)*s<0,'through the gate'); }
   const C=alone(CanyonSim).land; for (const l of C.ROPES) for (let i=1;i<l.length;i++) { const [ax,az]=l[i-1], [bx,bz]=l[i], x=(ax+bx)/2, z=(az+bz)/2; assert.ok(C.bars(x,z,C.ground(x,z)+1.3,true)); } });
-test('fall: from every edge of both levels one lands where one can go on, or is put back', () => {
-  for (const [Sim,x0,x1,z0,z1] of [[IslandSim,-8,200,-20,90],[CanyonSim,-4,220,-46,34],[CastleSim,0,264,-112,30]]) { const g=alone(Sim,{ god:true }), L=g.land; let seed=11, n=0, down=0; const rnd=() => (seed=(seed*16807)%2147483647)/2147483647;
+for (const [id,Sim,x0,x1,z0,z1] of [['isle',IslandSim,-8,200,-20,90],['canyon',CanyonSim,-4,220,-46,34],['castle',CastleSim,0,264,-112,30]]) test(`fall, ${id}: from every edge one lands where one can go on, or is put back`,due(id,'edges'),() => { const g=alone(Sim,{ god:true }), L=g.land; let seed=11, n=0, down=0; const rnd=() => (seed=(seed*16807)%2147483647)/2147483647;
     for (let i=0;i<200000&&n<240;i++) { const x=x0+rnd()*(x1-x0), z=z0+rnd()*(z1-z0), a=rnd()*2*Math.PI, at=r => [x+Math.sin(a)*r,z+Math.cos(a)*r]; if (g.open(x,z)<=0||L.ground(x,z)-L.ground(...at(2.5))<1.5) continue; n++;
       const p=g.p; Object.assign(p,{ state:'free', move:'', t:0, air:-1, dive:-1, aloft:false, sunk:-1, sprint:true, keys:0, want:'' }); put(g,x,z); p.vx=Math.sin(a)*9; p.vz=Math.cos(a)*9; for (let k=0;k<400&&(k<12||p.state!=='free');k++) g.tick([pack({ loose:true, yaw:a, forward:1, sprint:true, jump:k<3 })]);
       if (p.top) { p.top=false; continue; } // he came down in front of the cannon
       assert.equal(p.state,'free',`stuck in the air from ${x}, ${z}`); assert.ok(!p.aloft&&p.air<0); assert.ok(g.bears(p.x,p.z),`nobody can be at ${p.x}, ${p.z}`); assert.ok(p.x<(L.CANNON?L.CANNON.at[0]*L.K+15:L.DOOR.x)); if (L.ground(x,z)-L.ground(p.x,p.z)>1.5) down++; const X=p.x, Z=p.z; let most=0; for (let k=0;k<8;k++) { put(g,X,Z); for (let j=0;j<20;j++) g.tick([pack({ loose:true, yaw:k*Math.PI/4, forward:1 })]); most=Math.max(most,Math.hypot(p.x-X,p.z-Z)); if (p.shot>=0) { p.shot=-1; p.state='free'; } } assert.ok(most>.8,`cannot leave ${X}, ${Z}`); }
-    assert.ok(n>200,`${n} jumps`); assert.ok(down>n*(Sim===CastleSim?.08:.2),`${down} of ${n} went down`); } }); // on the road to the Shogun walls and fences stand on most edges
+    assert.ok(n>200,`${n} jumps`); assert.ok(down>n*(Sim===CastleSim?.08:.2),`${down} of ${n} went down`); }); // on the road to the Shogun walls and fences stand on most edges
 test('fall: a jump in the boss’s arena or into the cannon is as before', () => {
   const g=alone(IslandSim,{ god:true }), p=g.p, [cx,cz]=g.land.at(...g.land.BOSS.at); p.top=true; put(g,cx+10,cz); for (let i=0;i<200;i++) { g.tick([pack({ loose:true, yaw:Math.PI/2, forward:1, jump:i%50<3 })]); assert.ok(Math.hypot(p.x-cx,p.z-cz)<12.01); assert.ok(p.sunk<0); }
   const h=alone(IslandSim), [x,z]=h.land.at(...h.land.CANNON.at); put(h,x-5,z); let n=0; while (h.p.shot<0&&n++<200) h.tick([pack({ loose:true, yaw:Math.PI/2, forward:1, jump:n%30<3 })]); assert.ok(h.p.shot>=0); while (h.p.shot>=0&&n++<900) h.tick([pack({})]); assert.ok(h.p.top); assert.ok(!h.p.aloft); });

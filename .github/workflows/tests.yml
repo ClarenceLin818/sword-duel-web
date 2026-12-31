@@ -1,0 +1,25 @@
+# Every test and the browser check at each push to any branch, so that nobody has to run the whole suite in a thread. CLAUDE.md says how to read the result.
+name: Tests
+on:
+  push: { branches-ignore: [balance] } # only the nightly report is there
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'tests-${{ github.ref }}', cancel-in-progress: true } # a newer push to the same branch ends the run of the older one
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock playwright-core@1.63.0 # it uses the Chrome that is already there
+      - run: npm run smoke
