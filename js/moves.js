@@ -7,7 +7,7 @@ import { CLASSES, timed } from './weapon-classes.js';
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
 //   g right-hand grip | d blade direction | e cutting edge | fr/fl feet | l free left-hand position | lw left hand on grip (1) or free (0)
-const G = { p:[0,-.06,0], c:[4,8,0], g:[.04,.97,.42], d:[-.02,.45,.89], e:[0,-.89,.45], lw:1, l:[-.1,1.1,.42] };
+const G = { ...CLASSES.sword.rest.guard, lw:1, l:[-.1,1.1,.42] };
 const guard = (t, root) => ({ t, root, ...G, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
 const gather = { t:.15, root:0, p:[.02,-.1,-.05], c:[2,-14,0], g:[.15,1.13,.3], d:[.14,.9,.41], e:[0,-.4,.9], lw:1, l:[-.1,1.1,.42] };
 
@@ -74,7 +74,7 @@ const basics = (id, attacks) => { for (const k in attacks) { attacks[k] = timed(
 basics('sword', MOVES);
 
 // Defence. Every clip starts and ends in the guard stance or the block hold, so they join up in any order.
-const HOLD = { p:[0,-.10,-.04], c:[2,-6,0], g:[.04,.98,.38], d:[-.42,.88,.2], e:[.1,-.2,1], lw:1, l:[-.1,1.1,.42] };
+const HOLD = { ...CLASSES.sword.rest.block, lw:1, l:[-.1,1.1,.42] };
 const hold = (t, root) => ({ t, root, ...HOLD, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
 const DEFENCE = {
   block: { name:'Block, raise', total:.08, keys:[ guard(0,0), hold(.08,0) ] },
@@ -368,7 +368,7 @@ function samplePose(id, t) {
 
 // Axe moves. See weapon-moves.js for the format; it loads this file and joins everything up.
 const AXE = ({ ready, from, free, attack, L, R }) => {
-const guard = { p:[0,-.08,0], c:[5,10,0], g:[.09,.98,.46], d:[-.12,.84,.53], e:[-.2,-.53,.82], hs:.18 };
+const guard = CLASSES.axe.rest.guard;
 const AG = { t:.15, root:0, p:[.02,-.12,-.05], c:[3,-14,0], g:[.20,1.14,.32], d:[.14,.94,.30], e:[-.2,-.3,.9], ...free, hs:.18 };
 // The left hand slides along the shaft: together for the swing, apart for control.
 const axe1 = [ ready(guard,0,0), AG,
@@ -429,7 +429,7 @@ const axeC = [ ready(guard,0,0), AG,
 return { name:'Axe', fits:['broadwing'],
   guard,
     tuck:{ g:[.13,.12,.32], d:[1,.02,0], e:[0,.3,1], hs:.18 },
-    hold:{ g:[.05,.99,.40], d:[-.42,.88,.22], e:[.1,-.2,1], hs:.18 },
+    hold:CLASSES.axe.rest.block,
     carry:{ d:[.10,-.12,.99], e:[.2,-.97,-.12] }, runCarry:{ d:[.14,-.10,.98], e:[.2,-.97,-.10] },
   attacks: {
     slash1: attack('Side chop','Right to left',[.60,.70,.78,.92,1.30],axe1,L),
@@ -447,7 +447,7 @@ return { name:'Axe', fits:['broadwing'],
 
 // Spear moves. See weapon-moves.js for the format; it loads this file and joins everything up.
 const SPEAR = ({ ready, from, free, attack, L, R }) => {
-const guard = { p:[0,-.08,0], c:[4,42,0], g:[-.20,.95,.39], d:[.16,.20,.96], e:[0,-.96,.20], hs:.42 };
+const guard = CLASSES.spear.rest.guard;
 // The spear is held with the right hand leading and the shaft past the left hip, so the body stays turned.
 const SG = { t:.15, root:0, p:[-.01,-.11,-.06], c:[4,38,0], g:[-.24,1.00,.27], d:[.14,.11,.98], e:[0,-.98,.11], ...free, hs:.42 };
 const spear1 = [ ready(guard,0,0), SG,
@@ -500,7 +500,7 @@ const spearC = [ ready(guard,0,0), SG,
 return { name:'Spear', fits:['longbill'],
   guard,
     tuck:{ g:[.18,.12,.32], d:[1,.02,0], e:[0,.3,-1], hs:.36 },
-    hold:{ c:[2,10,0], g:[.08,1.10,.42], d:[.46,.87,.14], e:[0,-.14,.98], hs:.42 },
+    hold:CLASSES.spear.rest.block,
     carry:{ d:[.08,.06,.99], e:[0,-.99,.06] }, runCarry:{ d:[.10,.02,.99], e:[0,-.99,.02] },
   attacks: {
     slash1: attack('First thrust','Straight, chest high',[.45,.55,.60,.75,1.05],spear1,L),
@@ -903,19 +903,14 @@ const MOMENTUM = {
   // the floor lets it. Only then is it gathered in. body: how much of that turn the chest goes along with, .35 if not given.
   // plant: the step is over this much sooner, so that the feet stand when a heavy blade arrives.
   // hips: metres carried [forward, down] after a blow, thrust: the same for thrusts, home: over by this long after the end.
-  // lead: the hips are this far ahead of the chest. trail: the tip lags the hands by this at the start. lag: order in the blow.
+  // hold: how the hands go, from the class (weapon-classes.js). lead: the hips are this far ahead of the chest. trail: the tip lags the hands by this at the start. lag: order in the blow.
   // settle: degrees past the guard on the way back.
   sword:{ run:.12, turn:25, past:24, at:.07, back:.22, hips:[.03,.02], thrust:[.05,.01], home:.18, lead:.04, trail:.02, lag:.25, settle:3,
-    hold:{ arms:.90, low:.12, lift:.5, down:.20, ahead:35, most:.46, away:.05, upright:8, floor:.10, line:.10, widen:28 } },
+    hold:CLASSES.sword.hold },
   axe:{ run:.18, turn:20, past:100, at:.17, back:.34, stay:.21, drop:42, body:.42, plant:.06, hips:[.08,.05], thrust:[.05,.01], home:.30, lead:.06, trail:.04, lag:.4, settle:6,
-    // The hands circle the shoulders on long arms, in front of the chest, and never pass the neck (heavy-weapon-guide.md, rules 2 and 5).
-    // arms: how straight, 1 is stretched. low: metres under the shoulders in a level swing, and at the end of a chop. ahead: most degrees
-    // the hands run ahead of the chest or trail it. So that the reach stays, the body stays back in the blow: away metres, upright degrees.
-    // lift: how much of the hands' own rise and fall a level swing keeps. line: a thrust runs this far under the shoulders, a little
-    // upwards. widen: degrees that a level swing is wound up further than its keys. floor: how low the head of the weapon may come.
-    hold:{ arms:.92, low:.17, lift:.35, down:.20, ahead:38, most:.47, away:.05, upright:8, floor:.22, line:.10, widen:0 } },
+    hold:CLASSES.axe.hold },
   spear:{ run:.12, turn:25, past:26, at:.09, back:.26, hips:[.04,.02], thrust:[.05,.01], home:.20, lead:.04, trail:.02, lag:.25, settle:3,
-    hold:{ arms:.92, low:.17, lift:.35, down:.20, ahead:35, most:.46, away:.08, upright:8, floor:.10, line:.22, widen:45 } },
+    hold:CLASSES.spear.hold },
   bare:{ run:.10, turn:99, past:0, at:.05, back:.12, hips:[.02,.01], thrust:[.02,.01], home:.12, lead:.03, trail:0, lag:.2, settle:0 },
   tip:{ sword:1.03, axe:1.07, spear:1.53, bare:.1 } };
 const addMomentum = (type, clips, { curve, prepare }) => {

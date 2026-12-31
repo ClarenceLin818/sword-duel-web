@@ -8,7 +8,7 @@
 // edge: it lands with the part that strikes (an axe's edge, a spear's point, the blade of a sword, the head of a club). shaft: another part of the weapon is on the body and that part is past it. air: nothing of it touches the body, by so many centimetres. close: his fist is inside the body.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'edge-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replace("'./moves.js'",`'${here('js/moves.js')}'`));
+const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'edge-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replaceAll(/'\.\/([\w-]+\.js)'/g,(_,f) => `'${here('js/'+f)}'`));
 const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), S=await import(here('js/sim.js')), { height, ARMS, WEAPON_IDS, NEUTRAL, pack, thought, loadWeapons }=S;
 const { needAll }=await import(here('js/catalog.js')); loadWeapons(); await needAll();
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js')), { Bot, PRESETS }=await import(here('js/bot.js')), { kitOf }=await import(here('js/boss.js'));

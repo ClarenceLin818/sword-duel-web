@@ -3,6 +3,7 @@
 // centimetres divided by SC, z up, facing -y, left is +x.
 import { Vector3 as V, Matrix4 as M } from 'three';
 import { PIVOT } from './moves.js';
+import { clear, stretch } from './handling.js';
 export const SC = 1.06;
 const D2 = Math.PI/180, P = (l,f,u) => new V(l,-f,u), cm = 100/SC;
 const S = Math.sin(48*D2), C = Math.cos(48*D2), UP = 29, FO = 27, HA = 13;
@@ -10,6 +11,7 @@ const J = { pelvis:P(0,0,70), spine_01:P(0,0,76), spine_02:P(0,0,84), spine_03:P
 for (const [s,k] of [['l',1],['r',-1]]) { const sh=P(21*k,0,113), d=new V(S*k,0,-C), at=n => sh.clone().addScaledVector(d,n);
   Object.assign(J,{ ['clavicle_'+s]:P(5*k,0,114), ['upperarm_'+s]:sh, ['lowerarm_'+s]:at(UP), ['hand_'+s]:at(UP+FO), ['end_'+s]:at(UP+FO+HA), ['thigh_'+s]:P(10*k,0,66), ['calf_'+s]:P(11*k,1,38), ['foot_'+s]:P(12*k,0,11) }); }
 J.weapon_r = J.hand_r.clone().add(new V(-S,0,-C).multiplyScalar(8));
+export const NECK = J.neck_01.clone().multiplyScalar(SC).toArray(); // the base of the neck in the resting model (real centimetres), for the test of the hands
 const HC = P(0,1,142), FW = P(0,1,0), ZU = new V(0,0,1);
 const sub = (a,b) => a.clone().sub(b), add = (a,b) => a.clone().add(b), dirTo = (a,b) => sub(b,a).normalize();
 const flatTo = (a,n) => a.clone().addScaledVector(n,-a.dot(n)).normalize(); // a without its part along n
@@ -23,9 +25,11 @@ export const stowed = (B,w) => B.spine_05.clone().multiply(w==='sword'?STOWED.sw
 const rigid = (R,src,dst) => R.clone().setPosition(dst.clone().sub(src.clone().applyMatrix4(R)));
 const Rz = a => new M().makeRotationZ(a*D2), Rx = a => new M().makeRotationX(a*D2), zx = (z,x) => Rz(z).multiply(Rx(x));
 const at = (m,v) => v.clone().applyMatrix4(m);
-const ik = (a,t,l1,l2,pole) => { const d=sub(t,a), L=Math.min(Math.max(d.length(),Math.abs(l1-l2)+.5),l1+l2-.05); d.normalize();
+const ik = (a,t,l1,l2,pole,most=Infinity) => { const d=sub(t,a), L=Math.min(Math.max(d.length(),Math.abs(l1-l2)+.5),l1+l2-.05,most); d.normalize();
   const x=(l1*l1-l2*l2+L*L)/(2*L), h=Math.sqrt(Math.max(l1*l1-x*x,0)), n=flatTo(pole,d); return [a.clone().addScaledVector(d,x).addScaledVector(n,h), a.clone().addScaledVector(d,L)]; };
 const REST = basis(dirTo(J.hand_r,J.end_r),FW).setPosition(J.weapon_r);
+// A fist out of the neck's zone, by the rule of handling.js that the big enemies go by too.
+const cleared = (v, neck) => { const a=v.toArray(), b=clear(a,neck,UP+FO); return b===a?v:new V(...b); };
 const W = v => new V(-v[0]*cm, -v[2]*cm, v[1]*cm); // [right, up, forward] in metres
 
 // q must have its forward travel taken out (root 0). gaze: how far the head alone is turned, in degrees. With ld and le, the left hand holds a weapon of its own at l, pointing along ld with its edge to le, and B.w2 is where that is; both elbows then stay close to the body. turns: extra { crest, tail } degrees.
@@ -40,17 +44,19 @@ export function solve(q, turns={}) {
   B.neck_02=rigid(Rh,J.neck_02,at(B.neck_01,J.neck_02)); B.head=rigid(Rh,J.head,at(B.neck_02,J.head));
   const tj=add(J.pelvis,P(0,-12,4));
   B.crest_01=B.head.clone().multiply(rigid(Rx(turns.crest||0),HC,HC)); B.tail_01=B.pelvis.clone().multiply(rigid(Rx(turns.tail||0),tj,tj));
-  const chest=B.spine_05, g=W(q.g), d=W(q.d).normalize(), e=flatTo(W(q.e),d), span=q.hs!=null?q.hs*cm:17;
+  const chest=B.spine_05, neck=at(chest,J.neck_01).toArray(), g=cleared(W(q.g),neck), d=W(q.d).normalize(), e=flatTo(W(q.e),d), span=q.hs!=null?q.hs*cm:17;
+  // The left fist on the same weapon has to be clear of the neck too, so it takes the whole weapon with it.
+  if (!q.ld) for (let i=0;i<4;i++) { const l=g.clone().addScaledVector(d,-span), to=cleared(l,neck); if (to===l) break; g.addScaledVector(sub(to,l),lw); g.copy(cleared(g,neck)); }
   for (const [s,k] of [['l',1],['r',-1]]) {
     const n=b => b+'_'+s, own=s==='l'&&!!q.ld, free=s==='l'&&lw<.5&&!own, D=own?W(q.ld).normalize():d, E=own?flatTo(W(q.le),D):e;
-    const grip=s==='r'?g:own?W(q.l):g.clone().addScaledVector(d,-span).multiplyScalar(lw).addScaledVector(q.l?W(q.l):new V(),1-lw);
+    const grip=s==='r'?g:own?cleared(W(q.l),neck):g.clone().addScaledVector(d,-span).multiplyScalar(lw).addScaledVector(q.l?cleared(W(q.l),neck):new V(),1-lw);
     const A=dirTo(J[n('hand')],J[n('end')]), sh0=at(chest,J[n('upperarm')]), cl=at(chest,J[n('clavicle')]), reach=sub(grip,sh0), push=Math.max(0,Math.min(7,reach.length()-48));
     let sh=sh0.clone().addScaledVector(reach.normalize(),push); // shoulders follow a long reach
     B[n('clavicle')]=rigid(rot(sub(J[n('upperarm')],J[n('clavicle')]),ZU,sub(sh,cl),ZU),J[n('clavicle')],cl); sh=at(B[n('clavicle')],J[n('upperarm')]);
     let kn=s==='r'||own?E.clone():flatTo(sub(grip,sh),d), dl;
     if (s==='l'&&!own&&kn.dot(e)<-.2) kn=flatTo(kn.addScaledVector(e,1.2),d);
     if (free) { kn=sub(grip,sh).normalize(); dl=flatTo(Math.abs(kn.y)<.8?FW:ZU,kn); }
-    const wrist=grip.clone().addScaledVector(kn,-8), pole=turnRaw(chest,q.ld?new V(k*.15,.25,-1):new V(k*.9,.35,-.8)), [el,w2]=ik(sh,wrist,UP,FO,pole);
+    const wrist=grip.clone().addScaledVector(kn,-8), pole=turnRaw(chest,q.ld?new V(k*.15,.25,-1):new V(k*.9,.35,-.8)), [el,w2]=ik(sh,wrist,UP,FO,pole,stretch(UP+FO,Infinity));
     B[n('upperarm')]=rigid(rot(A,FW,sub(el,sh),add(turnRaw(chest,FW),new V(0,0,.6))),J[n('upperarm')],sh);
     B[n('lowerarm')]=rigid(rot(A,FW,sub(w2,el),add(D,new V(0,0,.01))),J[n('lowerarm')],el);
     if (free) { kn=sub(w2,el).normalize(); dl=flatTo(dl,kn); }

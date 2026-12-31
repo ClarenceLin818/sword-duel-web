@@ -6,8 +6,8 @@ import { CLASSES, VARIANTS, beat, blowsWith, timed } from './weapon-classes.js';
 
 export const free={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20];
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
-export const guard={ p:[0,-.07,0], c:[4,-14,0], g:[.20,1.07,.30], d:[.14,.94,-.30], e:[0,.30,.95], hs:.17 };
-export const hold={ p:[0,-.10,-.03], c:[2,-4,0], g:[.17,1.24,.40], d:[.74,.65,.17], e:[-.1,-.15,1], hs:.42 };
+export const guard=CLASSES.club.rest.guard;
+export const hold=CLASSES.club.rest.block;
 export const at=(pose, t, root) => ({ t, root, ...pose, ...free, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root] });
 const ready=(t, root) => at(guard,t,root), held=(t, root) => at(hold,t,root);
 export const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };

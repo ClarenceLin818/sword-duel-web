@@ -1,6 +1,7 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('chop'); // damage and posture of every attack
@@ -9,7 +10,7 @@ export const BODY = { hip:.56, spine:.66, shoulder:[.36,1.06,0], neck:1.10, head
 // axe, butt: how far the haft stands out above and below the right fist. blade: the middle of the blade up the haft; edge: how far its edge is from the haft; half: half the length of the edge.
 
 // r: right fist, high on the haft; rd: from it towards the axe head; ed: where the edge points; l: the left hand when it is free; two: 1 while it holds the haft too. sl: how far the right fist has slid up the haft from there, towards the head; turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
-export const GRIP = .26; // how far below the right fist the left one holds the haft
+export const GRIP = VARIANTS.greataxe.grip; // how far below the right fist the left one holds the haft
 const G = { p:[0,-.05,0], c:[12,8,0], r:[.10,.755,.55], rd:[.61,.725,.31], ed:[-.3,-.2,.9], l:[-.50,.62,.26], two:1, sl:0, turn:4.6, er:34, el:50, fr:[.21,0,-.06], fl:[-.21,0,.12], look:-6, spin:0, up:0 };
 
 // ---------- skeleton ----------
@@ -20,10 +21,9 @@ export function bossBones(q) {
   const local={}, L=local; L.pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4);
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const {hands,at,dir,edge}=heaved(S,q,L.chest,GRIP); L.axe={ at, y:dir, z:edge, x:cross(dir,edge) };
+  const {hands,at,dir,edge}=heaved(S,q,L,GRIP); L.axe={ at, y:dir, z:edge, x:cross(dir,edge) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]));
-    arm(L,s,sh,el,hand); }
+    arm(L,s,shoulderOf(S,L.chest,k),hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]),true); }
   legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the axe is, in real metres: [grip, middle of the blade] and [low corner, high corner] of its edge. This is what hits.

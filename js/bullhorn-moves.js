@@ -1,6 +1,7 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('bullhorn'); // damage and posture of every attack
@@ -10,7 +11,7 @@ export const BODY = { hip:.64, spine:.80, shoulder:[.39,1.23,0], neck:1.22, head
 
 // r: right fist; rd: from it towards the thick end; ed: which side of the log is up, so that it doesn't spin in his hands; l: the left hand when it is free; two: 1 while it holds the log too. sl: how far the right fist has slid up the log from there;
 // turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
-export const GRIP = .27; // how far below the right fist the left one holds the log
+export const GRIP = VARIANTS.treelog.grip; // how far below the right fist the left one holds the log
 // He stands with the log over his right shoulder.
 const G = { p:[0,-.05,0], c:[9,-6,0], r:[.27,.97,.50], rd:[.44,.66,-.61], ed:[0,.68,.73], l:[-.56,.66,.24], two:1, sl:0, turn:-3.5, er:26, el:30, fr:[.21,0,-.08], fl:[-.21,0,.12], look:-5, spin:0, up:0 };
 
@@ -20,10 +21,9 @@ const G = { p:[0,-.05,0], c:[9,-6,0], r:[.27,.97,.50], rd:[.44,.66,-.61], ed:[0,
 export function bossBones(q) {
   const [pitch,yaw,roll]=q.c, S=BODY, L={}; L.pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4);
   L.chest=frame(put(L.pelvis,[0,S.spine-S.hip,0]),pitch,yaw,roll); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const {hands,at,dir,edge}=heaved(S,q,L.chest,GRIP); L.log={ at, y:dir, z:edge, x:cross(dir,edge) };
+  const {hands,at,dir,edge}=heaved(S,q,L,GRIP); L.log={ at, y:dir, z:edge, x:cross(dir,edge) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]));
-    arm(L,s,sh,el,hand); }
+    arm(L,s,shoulderOf(S,L.chest,k),hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]),true); }
   legs(L,S,q,.25,-8);
   return L; }
 // The log in real metres, from his fist to its end. This is what hits.

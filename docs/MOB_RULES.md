@@ -105,6 +105,12 @@ Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … 
 - A mob on the fighters' skeleton plays the class's own clips: `wield` in `js/scout-moves.js` draws them from his stance (`attuned` instead keeps blows drawn only for him, as the Sergeant's two sticks, and gives them the class's times), `carrying` in `js/scout.js` gives his spec reach, weight and sound. A big enemy keeps his own poses, and a move with `shares` takes its moments from the class (`sharing` in `js/body.js`).
 - `test/weapon-classes.test.mjs` checks all of it for everybody, also for new ones.
 
+## Hands and arms
+
+- One record for everybody, `js/handling.js`: how near a fist may come to the neck, how straight an arm may get, in shares of his own arm. The players and small enemies pass it in `solve` (`js/pose.js`), the big ones in `arm`, `heaved`, `shafted` and `hilted` (`js/body.js`), where the whole weapon moves along, so that no fist lets go.
+- Every rule is off (`on:false`) until Clarence has seen clips of it. After switching one on: `node tools/blades.mjs`, `edge.mjs`, `floor.mjs`, because the weapon moves too.
+- What belongs to a kind of weapon is in its class in `js/weapon-classes.js`: `rest` (standing ready, holding a block), `hold` (how the hands go in a player's blows), and for a variant `grip` (how far apart the hands are on a big enemy's weapon).
+
 ## Changing something
 
 - For all attacks of a type: `ATTACK_TYPES` in `js/attack-types.js`.

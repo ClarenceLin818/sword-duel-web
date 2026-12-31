@@ -1,7 +1,7 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
-import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit } from './body.js';
+import { R, add, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit, outwards } from './body.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
@@ -25,8 +25,8 @@ export function bossBones(q) {
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
-    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
+    const sh=shoulderOf(S,L.chest,k), {hand}=arm(L,s,sh,q[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3));
+    L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
   legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the sticks are, in real metres: [fist, middle of the marshmallow] for each hand. This is what hits.

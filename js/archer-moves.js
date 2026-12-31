@@ -1,6 +1,6 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
-import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit, arm, hanging, fitted } from './body.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
 export { along, mixed as mixPose };
@@ -12,20 +12,20 @@ export const BOW = { up:1.12, low:.62, brace:.17, arrow:1.10 };
 
 // ---------- skeleton ----------
 const trunk=q => trunkOf(BODY,q,.30);
-const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1],0]), REACH=BODY.upper+BODY.fore+BODY.fist-.006;
-const within = (v, at) => { const d=sub(v,at), n=len(d); return n>REACH?add(at,d,REACH/n):v; };
+const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1],0]), LONG=BODY.upper+BODY.fore+BODY.fist, REACH=LONG-.006;
 // Neither end of the bow goes into the ground: it turns level instead.
 const level = (at, y) => { const up=Math.max(Math.min(1,(.03-at[1])/BOW.up),Math.min(y[1],Math.max(0,at[1]-.03)/BOW.low)); if (Math.abs(up-y[1])<1e-6) return y; const l=Math.hypot(y[0],y[2])||1, k=Math.sqrt(Math.max(0,1-up*up))/l; return [y[0]*k||(l===1&&!y[2]?k:0),up,y[2]*k]; };
 // Where the bow and both fists really are. nocked, from 0 to 1: how far his right hand is on the string, where it sits exactly, draw metres behind its place at rest.
-function grip(q, chest) {
+function grip(q, { chest, head }) {
+  const within=(v, sh) => fitted(v,sh,head.at,LONG,REACH);
   const l=within(add(put(chest,q.hand),q.l),shoulder(chest,-1)), y=level(l,unit(q.rd)), z=unit(sub(q.wd,y.map(v => v*dot(q.wd,y)))), [nocked,draw]=q.string, on=add(add(l,z,-(BOW.brace+draw)),y,.03), free=add(put(chest,q.off),q.r), r=within(free.map((v,i) => v+(on[i]-v)*nocked),shoulder(chest,1));
   return { l, r, bow:{ at:l, y, z, x:cross(y,z) } }; }
 // hand: his left fist with the bow, on his chest. rd: where the upper end points; wd: which way the bow's front is. off: his right fist when it is free. string: see grip. arrow: where an arrow in his right hand points when it isn't on the string. elbow: 1 with the right elbow up. r, l: his breathing.
 export function bossBones(q) {
-  const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck,0]),pitch*.25+q.look,yaw*.14,roll*.5+q.tilt); const g=grip(q,L.chest); L.bow=g.bow;
+  const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck,0]),pitch*.25+q.look,yaw*.14,roll*.5+q.tilt); const g=grip(q,L); L.bow=g.bow;
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulder(L.chest,k), up=s==='r'?q.elbow:0, pole=add(add(L.chest.x.map(v => v*k*.75),[0,1,0],-.75+1.0*up),L.chest.z,-.45), [el,hand]=bend(sh,g[s],S.upper,S.fore+S.fist,pole), y=unit(sub(hand,el)), wrist=add(hand,y,-S.fist);
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z); L['hand_'+s]=pointing(wrist,y,s==='l'?g.bow.y:L.chest.z); L['fist_'+s]={ ...L['hand_'+s], at:hand };
+    const sh=shoulder(L.chest,k), up=s==='r'?q.elbow:0, {hand,y}=arm(L,s,sh,g[s],S.upper,S.fore+S.fist,hanging(L.chest,k,-.75+1.0*up),true), wrist=add(hand,y,-S.fist);
+    L['hand_'+s]=pointing(wrist,y,s==='l'?g.bow.y:L.chest.z); L['fist_'+s]={ ...L['hand_'+s], at:hand };
     const f=q['f'+s], toe=-k*12+(s==='r'?q.turn*.7:q.turn*.25), foot=frame([f[0],f[1]+S.ankle,f[2]],Math.min(50,f[1]*160)+(q.lie||0)*70,toe,0), hip=put(L.pelvis,[S.hipX*k,S.hipY,0]), [knee,ankle]=bend(hip,foot.at,S.thigh,S.shin,add([Math.sin(-toe*Math.PI/180),0,Math.cos(toe*Math.PI/180)],L.pelvis.x,k*.2));
     L['thigh_'+s]=pointing(hip,sub(knee,hip),foot.z); L['shin_'+s]=pointing(knee,sub(ankle,knee),foot.z); L['foot_'+s]={ ...foot, at:ankle }; }
   return L; }

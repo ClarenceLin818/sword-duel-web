@@ -1,7 +1,8 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('bright'); // damage and posture of every attack
@@ -9,7 +10,7 @@ export const SCALE = 2.4;
 export const BODY = { hip:.56, spine:.66, shoulder:[.29,1.05,0], neck:1.13, head:1.43, upper:.30, fore:.32, thigh:.27, shin:.25, hipX:.13, ankle:.06, stick:1.20, mallow:1.02, thick:.20 };
 // The hammer sits in the right fist (bone stick_r) and points along rd. stick: how far the shaft stands out of the fist; mallow: the middle of the hammer's head; thick: its radius.
 // g: 1 = the left hand holds the shaft too, GRIP metres below the right one; 0 = the left hand goes to l and points along ld.
-export const GRIP=.34, END=.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
+export const GRIP=VARIANTS.warhammer.grip, END=.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
 // The guard. p: his hips. c: chest: [bent forward, right shoulder forward, leaning right]. h, w, s: see the moves. l, ld: the left hand while it is off the shaft (g 0). fr, fl: feet.
 const G = { p:[0,-.04,0], c:[5,-8,0], h:[21,-17,.44], w:[48,54], s:.08, l:[-.42,.78,.24], ld:[-.2,-.6,.75], fr:[.18,0,-.04], fl:[-.17,0,.12], look:0, spin:0, g:1 };
 const flip = v => [-v[0],v[1],v[2]];
@@ -175,22 +176,16 @@ export function bossWalk(phase, f, s, k) {
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and sticks: from the joint outwards), z forwards.
 // Both hands on one shaft: moves the hammer as little as needed for both arms to reach it.
-function hold(q, chest) {
-  const S=BODY, rd=unit(q.rd), far=S.upper+S.fore-.01, near=Math.abs(S.upper-S.fore)+.12, sh=k => put(chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), R=sh(1), L=sh(-1); let r=q.r, l=q.l;
-  const pull=(h,s) => { const d=sub(h,s), n=len(d)||1, m=Math.max(near,Math.min(far,n)); return add(s,d,m/n); };
-  for (let i=0;i<24;i++) { r=pull(r,R); const on=add(r,rd,-GRIP-q.s), to=pull(on,L); r=add(r,sub(to,on),q.g*.7); }
-  r=pull(r,R); l=pull(add(q.l,sub(add(r,rd,-GRIP-q.s),q.l),q.g),L);
-  return { r, l, rd, ld:unit(add(q.ld,sub(rd,q.ld),q.g)) }; }
+function hold(q, L) { const S=BODY, H=hilted(S,q,L,GRIP+q.s,Math.abs(S.upper-S.fore)+.12,24); return { ...H, ld:unit(add(q.ld,sub(H.rd,q.ld),q.g)) }; }
 // Hips and chest of a pose, before he is lifted or turned.
 function trunk(q) { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],...q.hips,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll) }; }
 export function bossBones(q) {
   const B={}, [pitch,yaw,roll]=q.c, S=BODY, whole=frame([0,q.up,0],0,q.spin,0), W=v => put(whole,v), D=v => sub(put(whole,v),whole.at);
   const L=trunk(q);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const H=hold(q,L.chest);
+  const H=hold(q,L);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,H[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
-    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
+    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.25,0,1]);
     L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8+(q.toes?q.toes[k>0?0:1]:0),0); }
   const [a,b,c]=q.trail||[0,0,0]; L.cape=frame(put(L.chest,[0,.24,-.21]),pitch+Math.max(-4,a)*.8-Math.abs(b)*.25,yaw+b*.6,roll-b*.35+c); L.hair=frame(put(L.head,[0,.30,-.12]),pitch*.35+q.look+Math.max(-3,a)*.6-Math.abs(b)*.18,yaw*.25+b*.35,roll*.5-b*.4+c); // hang loose
