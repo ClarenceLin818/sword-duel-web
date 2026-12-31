@@ -23,7 +23,7 @@ export function catches(sim, p, f, move) { f.caught=sim.span(); sim.set(p,'held'
 // One blow to somebody in his hands. In God mode it is seen and heard, and nothing else.
 export function squeezes(sim, p, move, { damage, calm, pause=0 }) {
   const { god }=sim, s=sim.s; if (!sim.opts.endless) p.health=Math.max(0,p.health-damage); if (!god) { p.flash=0; p.calmAt=s.now; if (pause) s.freeze=Math.max(s.freeze,pause); }
-  sim.emit('hit',0,{ move, damage, heavy:!calm, dist:sim.dist(), shaft:false, was:'held', steady:false, posture:0, broke:false, ...(god&&{ god:true }) }); return 'hit'; }
+  sim.emit('hit',0,{ move, damage, heavy:!calm, dist:sim.dist(), was:'held', steady:false, posture:0, broke:false, ...(god&&{ god:true }) }); return 'hit'; }
 // He lets go of p. Someone he has killed falls just the same.
 export function frees(sim, p, move, { lies, slides=0 }) {
   p.block=false; if (p.health<=0) sim.set(p,'dead'); else if (!lies) sim.set(p,'free',{ queued:-9 }); else { const [hitFor,hitGuard,from]=lies; sim.set(p,'hit',{ hitFor, hitGuard, from, queued:-9 }); p.slide=slides; } sim.emit('drop',0,{ move }); }

@@ -534,11 +534,11 @@ export class Sim {
     const clear=this.leaping(foe)&&m.clears, press=foe.t-(f.t-(m.ahead??m.hit))/tempo(f); return !!clear && press>=clear[0]-1e-6 && press<=clear[1]+1e-6; }
   resolve(i, move) { return this.infects(i,move,this.outcome(i,move)); }
   outcome(i, move) {
-    const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(), shaft=dist<m.near,
+    const s=this.s, f=s.f[i], foe=s.f[1-i], m=this.blow(f,move), far=move==='throw', dist=far?Math.hypot(foe.x-f.flyX,foe.z-f.flyZ):this.dist(),
       pressed=s.now-foe.blockAt, window=foe.window, was=foe.state, jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', parry=pressed<=window,
       guards=this.guarding(foe)&&this.off(foe,far?{ x:f.flyX, z:f.flyZ }:f)<=RULES.guardArc, red=!!m.red, apart=far||!!m.ranged, toll=m.parried??ARMS[f.w].parried;
     if (!far) f.landed=true; // apart: whoever did it is out of reach of the one who parries
-    const head=far&&f.head, damage=head?Math.round(m.damage*THROW.head):shaft?Math.round(m.damage/2):m.damage, cost=shaft?Math.round(m.posture/2):m.posture, posture=cost*RULES.blockCost; // inside a spear's point only the shaft hits
+    const head=far&&f.head, damage=head?Math.round(m.damage*THROW.head):m.damage, cost=m.posture, posture=cost*RULES.blockCost;
     if (guards && !red && (parry||!m.yellow)) { // yellow: only a parry helps
       foe.calmAt=foe.quietAt=s.now; if (!apart&&(parry||!m.turns)) { f.stopped=true; f.vx=f.vz=0; }
       if (parry) {
@@ -548,7 +548,7 @@ export class Sim {
         if (broke) this.breaks(i); else if (!apart) {
           const lock=lockAfterParry(ARMS[foe.w].M.slash1.hit), till=s.now+lock; this.set(f,'recoil',{ from:m.parry, lockFor:lock, lockUntil:till, guardLock:till }); foe.riposteTill=till; } }
       else { foe.posture+=posture; foe.clip='jolt'; s.freeze=Math.max(s.freeze,this.weight(f,m,true)); foe.clipT=0; foe.slide=m.turns?SPIN.push:.15; const broke=foe.posture>=this.full(foe);
-        this.emit('block',1-i,{ move, broke, dist, shaft, pressed, window, posture }); if (broke) this.breaks(1-i); }
+        this.emit('block',1-i,{ move, broke, dist, pressed, window, posture }); if (broke) this.breaks(1-i); }
       return parry?'parry':'block'; }
     if (!this.opts.endless) foe.health=Math.max(0,foe.health-damage);
     s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:whirling(foe)?SPIN.pause:this.steady(foe)?SPECIAL.steady.jumpAttack.pause:this.weight(f,m));
@@ -558,7 +558,7 @@ export class Sim {
     // A clean hit costs posture too, but not in a stagger. In a jump attack that goes on, the bar stops just short of full.
     const before=foe.posture; if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(before+cost*RULES.hitCost,steady?Math.max(before,this.full(foe)-1):Infinity); }
     const broke=foe.posture>=this.full(foe)&&foe.state!=='stagger'&&foe.health>0;
-    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, shaft, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(guards&&{ guard:true }), ...(sure&&foe.backed&&{ back:true }), ...(head&&{ head:true }) });
+    this.emit('hit',1-i,{ move, damage, heavy:m.heavy, dist, was, steady:steady&&foe.health>0, posture:foe.posture-before, broke, ...(guards&&{ guard:true }), ...(sure&&foe.backed&&{ back:true }), ...(head&&{ head:true }) });
     if (steady&&foe.health>0) return 'hit'; // it costs health, and the jump attack goes on
     foe.guardLock=-9; foe.vx=foe.vz=0;
     if (foe.health<=0) { foe.slide=0; this.set(foe,'dead',{ block:false }); return 'hit'; }

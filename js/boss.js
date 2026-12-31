@@ -156,11 +156,11 @@ class Boss extends Sim {
     if (i===1) { const p=this.s.f[0], { slide, flash }=p, { freeze }=this.s, firm=this.steady(p), how=super.resolve(1,move); if (move===SHOCKWAVE&&how==='hit'&&!firm) this.repels(p); if (!this.god) return how;
       p.slide=slide; if (how==='hit') { p.flash=flash; this.s.freeze=freeze; this.events.at(-1).god=true; } return how; } // God mode: it is seen and heard, and nothing else
     const s=this.s, f=s.f[0], foe=s.f[1], m=this.blow(f,move), far=move==='throw', jump=move==='jumpAttack'&&IMPACT.jumpAttack, sure=move==='critical', dist=this.dist(), was=foe.state; if (!far) f.landed=true;
-    const damage=this.god?foe.health:m.damage, cost=m.posture, before=foe.posture; // a spear does its full damage from close by too: he is too big to be inside its point, and hits don't push him back out
+    const damage=this.god?foe.health:m.damage, cost=m.posture, before=foe.posture;
     foe.health=this.opts.endless?foe.health:Math.max(0,foe.health-damage); foe.flash=0; s.freeze=Math.max(s.freeze,sure?IMPACT.critical.pause:jump?jump.pause[f.w]:this.weight(f,m)); if (m.special) f.vx=f.vz=0;
     if (!sure&&foe.state!=='stagger'&&foe.health>0) { foe.calmAt=s.now; foe.posture=Math.min(this.unbroken(foe)?Math.max(before,foe.brim-1):foe.brim,before+cost*RULES.hitCost); }
     if (this.opts.pair) f.dealt+=damage; const broke=foe.posture>=foe.brim&&foe.state!=='stagger'&&foe.health>0;
-    this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, shaft:false, was, steady:false, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
+    this.emit('hit',1,{ move, damage, heavy:m.heavy, dist, was, steady:false, posture:foe.posture-before, broke, ...(sure&&foe.backed&&{ back:true }) });
     if (foe.state==='free') foe.wait-=this.spec.nag;
     const spoilt=this.spoilt(foe,was,damage,broke);
     if (foe.health<=0) { foe.slide=0; foe.vx=foe.vz=0; this.set(foe,'dead',{ block:false }); }

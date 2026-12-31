@@ -3,7 +3,7 @@
 // What all weapons have in common stays where it is used: SPECIAL, IMPACT, CRITICAL, RIPOSTE and THROW in moves.js, RULES in sim.js, BACKSTAB in backstab.js. They read their numbers per weapon from here, with each.
 //
 // line: what the menu says. Its class, its speed and its weight are those of the variant of the same name in weapon-classes.js: set (whose clips it uses), speed and weight are put in from there.
-// slashes: the three blows of a combo and the charged one. damage. posture: before the doubling for a blocked one. reach: the furthest distance between the fighters at contact, without the attack's own step. near: the nearest that the step still brings them. clears: how long before contact a jump has to begin to clear it, in seconds [latest, earliest], or null where none does.
+// slashes: the three blows of a combo and the charged one. damage. posture: before the doubling for a blocked one. reach: the furthest distance between the fighters at contact, without the attack's own step. near: how close the AI lets somebody come before it steps back; it changes no damage (Clarence, 31 Dec 2026: "the spear should always have full damage, the drawback of the spear is that it has lower damage for all attacks in exchange for its increased range"). clears: how long before contact a jump has to begin to clear it, in seconds [latest, earliest], or null where none does.
 // parried: the posture that a parry costs whoever uses it.
 // sprint, dash, roll, jump: the attacks out of these, with the same things. jump: pause: how long both freeze when it hits. tip: how far in front the weapon comes down, in metres.
 // critical: from: how near a critical strike can start. contact: how far apart the two are when it lands. hurt: how the other one takes it (REACT in moves.js). streak: this long before the hit the pale streak behind the blade starts. slams: it goes on into the floor. A critical strike costs no posture: it ends the stagger.
@@ -25,12 +25,13 @@ export const WEAPON={
     critical:{ damage:54, from:2.5, contact:1.40, hurt:'struckDown', streak:.15, slams:true }, backstab:2.0, riposte:2.46,
     dust:1.35,
     throw:{ speed:18, fast:4.5, slow:5, range:12, spin:3, damage:30, posture:33 } },
+  // Every attack of the spear does less than the same one of the other weapons: the price of its reach.
   longbill:{ line:'Long spear. Strikes from furthest away.',
-    slashes:{ damage:[9,12,17,35], posture:[12,14,17,26], reach:[2.58,2.55,2.41,2.58], near:[1.45,1.45,1.32,1.48], clears:[[.24,.40],[.27,.37],[.18,.41],[.24,.40]] }, parried:18,
-    sprint:{ damage:16, posture:16, reach:2.58, clears:[.24,.42] }, dash:{ damage:9, posture:9, reach:2.57, clears:[.23,.44] }, roll:{ damage:12, posture:12, reach:2.53, clears:[.30,.36] }, jump:{ damage:24, posture:12, reach:2.54, pause:.16, tip:2.15 },
+    slashes:{ damage:[8,7,11,22], posture:[12,14,17,26], reach:[2.58,2.55,2.41,2.58], near:[1.45,1.45,1.32,1.48], clears:[[.24,.40],[.27,.37],[.18,.41],[.24,.40]] }, parried:18,
+    sprint:{ damage:11, posture:16, reach:2.58, clears:[.24,.42] }, dash:{ damage:5, posture:9, reach:2.57, clears:[.23,.44] }, roll:{ damage:7, posture:12, reach:2.53, clears:[.30,.36] }, jump:{ damage:21, posture:12, reach:2.54, pause:.16, tip:2.15 },
     critical:{ damage:40, from:3.0, contact:1.85, hurt:'struck', streak:.06 }, backstab:2.5, riposte:2.94,
     dust:.9,
-    throw:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:28, posture:24 } } };
+    throw:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:18, posture:24 } } };
 for (const [id,w] of Object.entries(WEAPON)) { const V=VARIANTS[id]; Object.assign(w,{ set:V.of, speed:V.speed, weight:V.weight }); }
 // One thing of every weapon, as { id:… }.
 export const each=of => Object.fromEntries(Object.entries(WEAPON).map(([id,w]) => [id,of(w)]));

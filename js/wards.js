@@ -31,7 +31,7 @@ export const Wards=Base => class extends Base {
     if (i!==0) return super.resolve(i,move); const s=this.s, [p,f]=s.f, m=this.blow(p,move);
     if (move==='throw'||move==='critical'||m.red||m.ranged||!this.guarding(f)||this.off(f,p)>RULES.guardArc) return super.resolve(i,move);
     const W=this.kit.wards, hot=+!!f.hot, parry=f.move===W.raise[hot]&&!!W.parries?.[hot]&&(!W.blocks?.[hot]||this.random(f)<this.spec.wards.parry); if (m.yellow&&!parry) return super.resolve(i,move);
-    p.landed=p.stopped=true; p.vx=p.vz=0; f.calmAt=s.now; const dist=this.dist(), say=(kind, broke, posture) => this.emit(kind,1,{ move, broke, dist, shaft:false, pressed:0, window:0, posture });
+    p.landed=p.stopped=true; p.vx=p.vz=0; f.calmAt=s.now; const dist=this.dist(), say=(kind, broke, posture) => this.emit(kind,1,{ move, broke, dist, pressed:0, window:0, posture });
     if (parry) {
       const toll=ARMS[p.w].parried; s.freeze=Math.max(s.freeze,RULES.parryPause); p.calmAt=s.now; p.posture+=toll; p.slide=.25; const broke=p.posture>=this.full(p); say('parry',broke,toll);
       if (broke) this.breaks(0); else { const till=s.now+this.spec.wards.lock; this.set(p,'recoil',{ from:m.parry, lockFor:this.spec.wards.lock, lockUntil:till, guardLock:till }); } }

@@ -23,7 +23,8 @@ test('posture does not recover while block is held, and does after letting go', 
   const d=ready(6); d.s.f[1].posture=50; run(d,180,NEUTRAL,pack({block:1})); assert.equal(d.s.f[1].posture,50); run(d,180); assert.ok(d.s.f[1].posture<50); });
 test('a posture break staggers and costs no health', () => {
   const d=ready(1.9); d.s.f[1].posture=95; run(d,40,tap,pack({block:1})); assert.ok(kinds(d).includes('break')); assert.equal(d.s.f[1].state,'stagger'); assert.equal(d.s.f[1].health,100); assert.equal(d.s.phase,'fight'); });
-test('inside a spear\'s point the shaft does half', () => { const d=ready(1.3); d.s.f[0].w='longbill'; d.s.f[0].x=-.5; d.s.f[1].x=.5; run(d,35,tap); assert.equal(d.s.f[1].health,100-Math.round(ARMS.longbill.M.slash1.damage/2)); });
+test('a spear does its full damage from close by too, and every attack of it does less than that of the other weapons', () => { const d=ready(1.3); d.s.f[0].w='longbill'; d.s.f[0].x=-.5; d.s.f[1].x=.5; run(d,35,tap); assert.equal(d.s.f[1].health,100-ARMS.longbill.M.slash1.damage);
+  for (const w of ['quillblade','broadwing']) for (const mv of [...ATTACKS,'sprintAttack','dashAttack','rollAttack','jumpAttack','critical','throw']) assert.ok(ARMS.longbill.M[mv].damage<ARMS[w].M[mv].damage,w+' '+mv); });
 test('first to three wins, then a rematch needs both', () => {
   const d=ready(1.9); for (let r=0;r<3;r++) { while (d.s.phase==='count') d.tick(NEUTRAL,NEUTRAL); d.s.f[0].x=-.95; d.s.f[1].x=.95; d.s.f[1].health=1; run(d,40,tap); while (d.s.phase==='end') d.tick(NEUTRAL,NEUTRAL); }
   assert.equal(d.s.phase,'over'); assert.deepEqual(d.s.wins,[3,0]); run(d,10,pack({rematch:1})); assert.equal(d.s.phase,'over'); run(d,1,NEUTRAL,pack({rematch:1})); assert.equal(d.s.phase,'count'); assert.deepEqual(d.s.wins,[0,0]); });
@@ -119,7 +120,7 @@ test('an attack turns to an enemy near the aim and nowhere else, and a throw nev
 test('the edge of every floor stops a charged leap', () => {
   for (const map of [0,1,2,3]) for (const w of WEAPON_IDS) { const d=new Sim(), n=pack({map}); d.begin([0,0],map); d.s.phase='fight'; const [f,q]=d.s.f; let z=0; while (d.open(0,z)>1) z+=.05; Object.assign(f,{ w, x:0, z, face:0, state:'attack', move:'thrust', t:.35, loose:true }); q.x=0; q.z=z-4;
     for (let i=0;i<120;i++) { d.tick(n,n); assert.ok(d.open(f.x,f.z)>-1e-6,w+' on map '+map); } assert.ok(d.open(f.x,f.z)<.01); } });
-test('a charged weapon stops where its point or edge meets the enemy, and only a spear from closer than that hits with the shaft', () => {
-  for (const mv of ['thrust','charge2','charge3']) for (const [w,gap,half] of [['longbill',1.2,true],['longbill',1.5,false],['longbill',2,false],['longbill',3,false],['longbill',4.8,false],['quillblade',1.5,false],['broadwing',1.5,false]]) {
+test('a charged weapon stops where its point or edge meets the enemy, and does its full damage from closer than that too', () => {
+  for (const mv of ['thrust','charge2','charge3']) for (const [w,gap] of [['longbill',1.2],['longbill',1.5],['longbill',2],['longbill',3],['longbill',4.8],['quillblade',1.5],['broadwing',1.5]]) {
     const d=ready(gap), [f,q]=d.s.f, x=q.x; Object.assign(f,{ w, state:'attack', move:mv, t:0 }); let near=9; for (let i=0;i<120&&!d.events.some(e=>e.kind==='hit');i++) { d.tick(NEUTRAL,NEUTRAL); near=Math.min(near,d.dist()); }
-    const h=d.events.find(e=>e.kind==='hit'); assert.ok(h,w+mv+gap); assert.equal(h.shaft,half,w+mv+gap); assert.equal(q.x,x); const at=ARMS[w].M[mv].meets; assert.ok(near>=Math.min(gap,at)-.001&&near<=Math.max(Math.min(gap,at),gap-ARMS[w].M[mv].root.at(-1)[1])+.12,`${w} ${mv} from ${gap} came to ${near}`); } });
+    const h=d.events.find(e=>e.kind==='hit'); assert.ok(h,w+mv+gap); assert.equal(h.damage,ARMS[w].M[mv].damage,w+mv+gap); assert.equal(q.x,x); const at=ARMS[w].M[mv].meets; assert.ok(near>=Math.min(gap,at)-.001&&near<=Math.max(Math.min(gap,at),gap-ARMS[w].M[mv].root.at(-1)[1])+.12,`${w} ${mv} from ${gap} came to ${near}`); } });

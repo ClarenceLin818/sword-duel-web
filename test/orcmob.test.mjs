@@ -14,7 +14,7 @@ const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=mo
 for (const [w,arm] of WEAPON_IDS.entries()) test(`${id}, ${arm}: ${id==='peasant'?'three':'four'} basic hits beat him and one less doesn't`, () => {
   for (const a of ['slash1','slash2','slash3']) for (const b of ['slash1','slash2','slash3']) for (const c of ['slash1','slash2','slash3']) for (const gap of [1,1.7]) { const sim=fight(w,gap), s=sim.s.f[1]; if (id!=='peasant') land(sim,c);
     land(sim,a); land(sim,b); assert.ok(s.health>0,`${a} ${b}`); assert.notEqual(s.state,'stagger'); land(sim,c); assert.equal(s.health,0); assert.equal(s.state,'dead'); }
-  for (const m of ['thrust','sprintAttack','dashAttack','rollAttack','jumpAttack','throw','critical']) { const sim=fight(w,1.7); land(sim,m); const took=spec.health-sim.s.f[1].health; assert.ok(took>=Math.min(spec.health,m==='dashAttack'?5:8),`${m} ${took}`); } });
+  for (const m of ['thrust','sprintAttack','dashAttack','rollAttack','jumpAttack','throw','critical']) { const sim=fight(w,1.7); land(sim,m); const took=spec.health-sim.s.f[1].health; assert.ok(took>=Math.min(spec.health,m==='dashAttack'?5:m==='rollAttack'?7:8),`${m} ${took}`); } });
 
 test(`${id}: one parry breaks his posture, whichever blow and whatever he had, and he leaves the player an ordinary fighter`, () => {
   for (const mv of ['slash1','slash2','slash3']) { const sim=fight(), [you,s]=sim.s.f; you.block=true; you.blockAt=sim.s.now-.05; assert.equal(land(sim,mv,1),'parry'); assert.equal(s.state,'stagger'); assert.equal(s.posture,s.brim); assert.equal(you.posture,0); assert.equal(sim.full(you),RULES.posture); }

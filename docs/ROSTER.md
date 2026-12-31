@@ -10,7 +10,7 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 | --- | --- | --- | --- | --- |
 | quillblade | 9 / 8 / 12 / 25 | 12 / 12 / 12 / 24 | 0.4 / 0.3 / 0.45 / 0.8 | js/weapons.js |
 | broadwing | 16 / 16 / 24 / 36 | 19 / 19 / 25 / 38 | 0.6 / 0.5 / 0.7 / 1.1 | js/weapons.js |
-| longbill | 9 / 12 / 17 / 35 | 12 / 14 / 17 / 26 | 0.45 / 0.35 / 0.4 / 0.9 | js/weapons.js |
+| longbill | 8 / 7 / 11 / 22 | 12 / 14 / 17 / 26 | 0.45 / 0.35 / 0.4 / 0.9 | js/weapons.js |
 
 ## Weapon classes
 

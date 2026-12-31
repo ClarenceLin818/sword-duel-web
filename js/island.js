@@ -246,7 +246,7 @@ class Trail extends Sim {
       prey:f => isle.s.f[f.prey],
       full:f => me(f)?isle.full(f):up('full',f), weak:f => me(f)?f.health<isle.most(f)*RULES.hurtBelow/100:up('weak',f), blow:(f,move) => {
         const m=up('blow',f,move), god=isle.god, R=isle.rank(k); if (!me(f)) return god?{ ...m, damage:0, posture:0 }:R.damage>1?{ ...m, damage:Math.round(m.damage*R.damage) }:m;
-        const b=harder(f,R.dent&&BASICS.includes(move)?{ ...m, posture:Math.min(m.posture,R.dent) }:m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough also with the shaft of a spear, which does half
+        const b=harder(f,R.dent&&BASICS.includes(move)?{ ...m, posture:Math.min(m.posture,R.dent) }:m,move); return god?{ ...b, damage:2*J.s.f[1].most }:b; }, // what the player's levels change, and God mode on top: enough
       steady:f => me(f)&&isle.god&&!['stagger','dead'].includes(f.state)||up('steady',f),
       guarding:f => !isle.blasting&&!isle.felling&&up('guarding',f), // nobody blocks a shotgun, or any blow in God mode
       kneels:(f,foe,ang) => me(f)?isle.kneeler(ang)>=0:up('kneels',f,foe,ang),

@@ -315,7 +315,7 @@ class Bot {
         if (end>=1&&end<=M.slash1.reach) { if (duel.canMove(me,'dash')) { this.next=null; o.dash=true; o.forward=1; this.press={ from:'dash', at:now+.05 }; } return; }
         if (end>1) { o.forward=1; return; }
         if (this.room(duel,me,foe,Math.PI,1)&&now<(next.back??=now+2)) { o.forward=-1; return; } }
-      // A spear steps back when crowded. Someone who keeps running after it is hit with the shaft instead.
+      // A spear steps back when crowded.
       if (chase||M.slash1.near<=1||d>=M.slash1.near+.45) next.crowded=null; else if (now-(next.crowded??=now)<.6) { o.forward=-1; return; }
       if (d<=(lead??next.reach)) { this.next=null; this.string={ ...next, begun:false, until:now+.1 };
         this.thought=next.thrust?'Charging a thrust':`Attacking, ${next.slashes} slash${next.slashes>1?'es':''}`; o.attack=true; return; }
