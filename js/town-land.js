@@ -3,10 +3,12 @@
 // What it takes besides what area-land.js does:
 // tower: { mid, floor, door, floors }, see area-tower.js; one at most. houses: [the middle of the front x, z, which way it looks, how wide and deep, how high the door is (null: as high as the hill there), how high the eaves are over that, how high the roof, whether its gable looks ahead, how far the roof reaches over the side walls].
 // brooks: { back: from the world to the brook's own metres, where it runs along z, water: how high it is }. grounds: { is, holds(x, z, q) }: what the floor is made of there: meadow, cobble, sand, dirt or slab; the first that holds counts, otherwise what groundAt(x, z) says. styles: the same for what stands along the edge: field, cobble, parapet, town, yard, castle; otherwise what edgeAt(x, z) says.
-// lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-castle.js: { from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z) }.
+// lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-castle.js: { from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z), names: what else the land has of it }.
 import { soar } from './sim.js';
-import { noise, seg } from './area-land.js';
+import { noise } from './area-land.js';
 import { towerOf, TOWER, RIM } from './area-tower.js';
+// As seg in area-land.js: how far x, z is from the line from a to b, and how high it is there.
+const seg=(x,z,a,b) => { const dx=b[0]-a[0], dz=b[1]-a[1], l=dx*dx+dz*dz, u=l?((x-a[0])*dx+(z-a[1])*dz)/l:0, t=u<0?0:u>1?1:u, p=x-a[0]-dx*t, q=z-a[1]-dz*t; return [Math.sqrt(p*p+q*q),a[2]+(b[2]-a[2])*t]; };
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); }, hash=(x, y) => { const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); };
 // The edge of where one can walk runs along the sides of triangles, and so do the foot and the top of the bank, LIP and EDGE metres further out. The wall that stands on the edge covers the ground up to LIP, which stays as flat as the floor, so that the bank rises behind the wall and never through it.
 export const LIP=.6, EDGE=1.25;
@@ -20,8 +22,8 @@ export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], 
   // ---------- where one can walk ----------
   // d: metres to the edge of where one can walk, less than 0 inside. h: how high the floor is there. kind: whose floor it is.
   function floorAt(x, z) { let d=1e9, h=0, n=0, kind='';
-    const take=(e, y, k) => { if (e<d) { d=e; kind=k; } const w=1/(Math.max(0,e)+.12)**4; h+=y*w; n+=w; };
-    for (const [a,b,r,y] of PADS) take(Math.hypot(x-a,z-b)-r,y,'pad');
+    const take=(e, y, k) => { if (e<d) { d=e; kind=k; } let w=e>0?e+.12:.12; w*=w; w=1/(w*w); h+=y*w; n+=w; };
+    for (const [a,b,r,y] of PADS) take(Math.sqrt((x-a)*(x-a)+(z-b)*(z-b))-r,y,'pad');
     for (const W of WAYS) { let e=1e9, y=0; for (let i=1;i<W.p.length;i++) { const s=seg(x,z,W.p[i-1],W.p[i]); if (s[0]<e) [e,y]=s; } take(e-W.w,y,W.kind); }
     const r=away(x,z); if (r<19) take(r-TOWER.r+TOWER.wall,CAVE.floor,'hall');
     return { d, h:h/n, kind }; }
@@ -130,6 +132,6 @@ export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], 
       let from=line[0], n0=0; const off=n => { const [ax,az]=from, dx=line[n][0]-ax, dz=line[n][1]-az, l=Math.hypot(dx,dz)||1; let w=0; for (let k=n0+1;k<n;k++) w=Math.max(w,Math.abs((line[k][0]-ax)*dz-(line[k][1]-az)*dx)/l); return w; }; // a wall leaves the edge by no more than .13 m
       for (let i=1;i<line.length;i++) { const l=Math.hypot(line[i][0]-from[0],line[i][1]-from[1]); if (l<long&&i<line.length-1&&!(l>.45&&off(i+1)>.13)) continue; if (l<.1) continue; const to=line[i], x=(from[0]+to[0])/2, z=(from[1]+to[1])/2, dx=(to[0]-from[0])/l, dz=(to[1]-from[1])/l, e=floorAt(x-dz*.4,z+dx*.4).d>floorAt(x+dz*.4,z-dx*.4).d?1:-1, q=floorAt(x-dz*e*-.3,z+dx*e*-.3); out.push({ a:from, b:to, x, z, ox:-dz*e, oz:dx*e, l, h:q.h, ha:floorAt(...from).h, hb:floorAt(...to).h, style:styleAt(x,z,q.kind) }); from=to; n0=i; } }
     return out; }
-  return { K:1, at:(x, z) => [x,z], LIP, EDGE, PADS, WAYS, CAVES:[], DECKS:decks, RIMS:[], ROPES:[], HOUSES, DOORWAYS, SOLID, WILD, LOW, DEEP, TALL, BOX:[X0,Z0,X1,Z1], FAR:far, TOWER:tw, BROOKS:brooks, water, floorAt, shore, rough, seen, ravine, height, V, TRI, OF, survey, forget, land, ground, open, bars, rock, more:!!end, end, stand, storey:tw?tw.storey:() => 0, paving, doorway, styleAt, edges, lost, beside, wild, over, bank:wall,
+  return { ...end?.names, K:1, at:(x, z) => [x,z], LIP, EDGE, PADS, WAYS, CAVES:[], DECKS:decks, RIMS:[], ROPES:[], HOUSES, DOORWAYS, SOLID, WILD, LOW, DEEP, TALL, BOX:[X0,Z0,X1,Z1], FAR:far, TOWER:tw, BROOKS:brooks, water, floorAt, shore, rough, seen, ravine, height, V, TRI, OF, survey, forget, land, ground, open, bars, rock, more:!!end, end, stand, storey:tw?tw.storey:() => 0, paving, doorway, styleAt, edges, lost, beside, wild, over, bank:wall,
     beyond:(x, z) => !!end&&x>end.from&&end.open(x,z,{ bridge:99, doors:99 },floorAt)&&!inside(x,z,BODY,0), // everywhere one gets to once the boss is beaten and everything is open
     light:list => { FIRES=list; }, ...(tw?{ CAVE, STAIRS:tw.STAIRS, LAST, ROOF:tw.ROOF, RIM, MERLON:tw.MERLON, deck:tw.deck, lintel:tw.lintel, round:tw.round, caveAt:(x, z) => ({ a:Math.atan2(z-CAVE.mid[1],x-CAVE.mid[0]), r:away(x,z), edge:TOWER.r }) }:{}) }; }

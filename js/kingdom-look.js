@@ -3,8 +3,9 @@
 import { townFrom } from './town-land.js';
 import { town, PAINT, TRIM } from './town-props.js';
 import { walls, tower } from './town-build.js';
+import { castle } from './castle-build.js';
 import { along } from './area-props.js';
-const SMALL=['crate','barrel','hay'], small=(t, v, list) => { for (const [what,x,z,...more] of list) { const k=SMALL.indexOf(what), w=k>=0?SMALL[(k+v.props-1)%3]:what; if (w==='hay') t.hay(x,z,20,false); else t[w](x,z,...(w===what?more:[])); } }; // the small things of a place, by the value of props
+const D=Math.PI/180, SMALL=['crate','barrel','hay'], small=(t, v, list) => { for (const [what,x,z,...more] of list) { const k=SMALL.indexOf(what), w=k>=0?SMALL[(k+v.props-1)%3]:what; if (w==='hay') t.hay(x,z,20,false); else t[w](x,z,...(w===what?more:[])); } }; // the small things of a place, by the value of props
 const EAVES=[.65,.25]; // how far a roof reaches over the side walls: in the village, and in the street
 const rise=(L, u) => 5.4*(u-4)/L;
 const AREAS={
@@ -37,10 +38,10 @@ const AREAS={
   hideaway:{ parts:() => ({ ground:'cobble', edge:'castle', wall:3, views:[[1,-4.5,6.5],[6,-.5,4.5]], sound:{ phrase:'garden', loops:{ bees:{ seconds:16, loud:.18, at:[[-1.6,2.5,3,9]] } }, singles:[{ files:['dove1','dove2'], every:[9,22], loud:.28 }] } }),
     dress:(t, v) => { t.stone(-1.6,-2.5,1.5,.7); { const g=t.thing(-1.6,-2.5); g('cylinder',[0,1.3,0],[0,0,0],[.4,.4,1.6],'log',{ sides:6 }); g('cylinder',[0,2.6,0],[0,0,0],[2,1.9,1.4],'hedge2',{ sides:7, top:.7 }); } for (const [x,z] of [[-4.6,4.9],[-2.4,4],[-2.2,1.7]]) t.bed(x,z); if (v.props>1) small(t,v,[['crate',2,2,.7]]); } }, // flowers lead there
   stair:{ parts:() => ({ ground:'cobble', edge:'parapet', wall:.8 }), dress:(t, v) => { const L=v.long; t.steps(1.2,L+.8,7.8); for (const u of [.1,.45,.8]) for (const e of [-1,1]) { const x=1+L*u, g=t.thing(x,e*4.5,0,t.frame.up(v.up*u)-t.ground(x,e*4.5)); g('box',[0,1.1,0],[0,0,0],[1,1,3.6],'stoneLight'); g('box',[0,3,0],[0,0,0],[1.25,1.25,.25],'stoneDark',TRIM); t.flag(x,e*4.5,180,5.4,t.frame.up(v.up*u+3),false); } } },
-  launch:{ parts:() => ({ ground:'cobble', edge:'parapet', wall:0, views:[[15,7,5]], sound:{ phrase:'vow', singles:[{ files:['banner1','banner2'], every:[7,16], loud:.30 },{ files:['dove1','dove2'], every:[9,22], loud:.28 }] } }), dress:(t, v) => { const e=v.size-14; t.tent(-5,-10.4-e,60,1.9); t.rack(6.4,-9.4-e,130); small(t,v,[['crate',-7.4,8.8+e,1,15],['crate',-7.8,10+e,.8],['barrel',3.4,11.2+e]]); t.flinger(8.4,0,0); t.heap(7.6,-5.3); } },
-  castle:{ parts:() => ({ sound:{ singles:[] } }) } };
+  launch:{ parts:(v, P) => ({ launch:{ ...P.launch, fly:3.4 }, ground:'cobble', edge:'parapet', wall:0, views:[[15,7,5]], sound:{ phrase:'vow', singles:[{ files:['banner1','banner2'], every:[7,16], loud:.30 },{ files:['dove1','dove2'], every:[9,22], loud:.28 }] } }), dress:(t, v) => { const e=v.size-14; t.tent(-5,-10.4-e,60,1.9); t.rack(6.4,-9.4-e,130); small(t,v,[['crate',-7.4,8.8+e,1,15],['crate',-7.8,10+e,.8],['barrel',3.4,11.2+e]]); t.flinger(8.4,0,0); t.heap(7.6,-5.3); } },
+  castle:{ dress:t => { castle(t.world,t.world.land); } } };
 
-export const LOOK={ land:townFrom, things:[town], paint:PAINT, areas:AREAS, sea:'#6d9a4e', haze:['#7FB2D8',70,640], floor:'#B79B6C', dust:['#D8D2C2'],
+export const LOOK={ land:townFrom, things:[town], paint:PAINT, areas:AREAS, sea:'#6d9a4e', river:[[-400,150],[-160,120],[-60,70],[40,62],[130,80],[215,66],[262,48],[268,0],[266,-45],[215,-70],[120,-95],[20,-150],[-60,-330]], haze:['#7FB2D8',70,640], floor:'#B79B6C', dust:['#D8D2C2'],
   road:(t, { p }, r) => { for (const u of r.torches||[]) t.pair(...along(p,u)); },
   // What stands all over the map: the walls and the houses first, then fields, trees and stones on the hill, and what grows in the paving and the meadows.
   scatter:(t, { land:L, box:[x0,z0,,z1], solid, wilds, start }) => { const { rr, R, pick, add, ground }=t, far=L.FAR-38, floorAt=L.floorAt; walls(t,L,false); L.HOUSES.forEach((_,n) => t.house(n));
@@ -52,4 +53,10 @@ export const LOOK={ land:townFrom, things:[town], paint:PAINT, areas:AREAS, sea:
     drop(26,2.6,(x,z) => t.tree(x,z,rr(.7,1.05)),50,far); drop(10,3,(x,z) => t.tree(x,z,rr(.7,1)),-10,50); drop(26,1.8,(x,z) => t.rock(x,z,rr(.6,1.6))); drop(60,1.5,(x,z) => { for (let i=0;i<3;i++) add('box',[x+rr(-.4,.4),ground(x,z)+.15,z+rr(-.4,.4)],[0,rr(0,90),0],[.17,.17,.4],pick(['flower','flower2','white']),TRIM); });
     // cobbles that stand out of the paving, and tufts in the meadow
     const plank=(x, z) => L.DECKS.some(P => Math.hypot(x-P.at[0],z-P.at[1])<P.long/2+P.ramp+.6); for (let i=0;i<620;i++) { const x=rr(x0+26,L.FAR-13), z=rr(z0+32,z1-34), f=floorAt(x,z); if (f.d>-.35||f.kind==='hall'||L.doorway(x,z)<1.3||L.TOWER?.away(x,z)<19||plank(x,z)) continue; const on=L.paving(x,z,f); if (on==='sand'||solid.some(([a,b,r,q]) => Math.hypot(x-a,z-b)<Math.max(r,q||0)+.5)) continue; const y=ground(x,z);
-      if (on!=='meadow'&&on!=='dirt') add('box',[x,y,z],[0,rr(0,90),0],[rr(.4,.8),rr(.35,.6),.09],pick(['cobbleA','cobbleB','stoneWarm']),TRIM); else if (on==='meadow') for (let k=0;k<3;k++) add('cone',[x+rr(-.15,.15),y+.12,z+rr(-.15,.15)],[rr(-18,18),rr(0,360),0],[.12,.12,.34],'hedge2',{ sides:4, ...TRIM }); } } };
+      if (on!=='meadow'&&on!=='dirt') add('box',[x,y,z],[0,rr(0,90),0],[rr(.4,.8),rr(.35,.6),.09],pick(['cobbleA','cobbleB','stoneWarm']),TRIM); else if (on==='meadow') for (let k=0;k<3;k++) add('cone',[x+rr(-.15,.15),y+.12,z+rr(-.15,.15)],[rr(-18,18),rr(0,360),0],[.12,.12,.34],'hedge2',{ sides:4, ...TRIM }); } },
+  // Far away: the trees on the town's hill and on the plain, hills and clouds.
+  far:({ add, tree, R, rr, land:L }) => { const [bx,bz]=L.BOSS.at, town=(x, z) => Math.hypot((x-337)/(x>337?86:57),z/48)*50;
+  for (let i=0,t=0;i<54&&t<2000;t++) { const a=rr(0,360)*D, k=rr(.8,.95), x=337+Math.cos(a)*57*k, z=Math.sin(a)*48*k; if (Math.hypot(x-bx,z-bz)<40||x>bx+44&&Math.abs(z)<24||x<300&&Math.abs(z)<6) continue; tree(x,z,rr(.9,1.4)); i++; }
+  for (let i=0,t=0;i<150&&t<4000;t++) { const a=rr(0,360)*D, r=rr(70,330), x=170+Math.cos(a)*r*1.25, z=Math.sin(a)*r; if (L.shore(x,z)>-9||town(x,z)<64||x>-40&&x<300&&Math.abs(Math.abs(z)-72)<22||x>255&&x<285) continue; const k=rr(1.4,2.6); add('cone',[x,L.LOW+2.4*k,z],[0,rr(0,60),0],[2.8*k,2.8*k,5*k],R()<.5?'pine':'leaves',{ sides:7, castShadow:false, trim:true }); i++; }
+  for (const [x,z,r,h,m] of [[60,-300,70,40,'far'],[210,-360,95,58,'far2'],[430,-230,80,46,'far'],[560,60,90,64,'far2'],[400,300,85,44,'far'],[120,330,90,52,'far2'],[-160,240,70,40,'far'],[-240,-60,80,56,'far2'],[-90,-240,60,34,'far']]) { add('cone',[x,L.LOW+h*.45,z],[0,x%50,0],[r*2.6,r*2.4,h],m,{ sides:8, castShadow:false }); add('cone',[x+r*.9,L.LOW+h*.3,z+r*.3],[0,x%70,0],[r*1.8,r*1.7,h*.66],m,{ sides:7, castShadow:false }); }
+  for (const [x,z,y,k] of [[80,-260,105,1],[260,-300,130,1.3],[470,-120,120,1.2],[480,140,140,1.4],[300,290,110,1.1],[60,280,125,1.2],[-170,150,110,1],[-190,-130,130,1.3],[420,-10,170,1]]) for (let i=0;i<5;i++) add('box',[x+(i-2)*13*k,y+(i%2)*4*k,z+rr(-6,6)],[0,rr(-8,8),0],[rr(18,26)*k,rr(12,18)*k,rr(5,9)*k],i%2?'cloud':'cloud2',{ castShadow:false }); } };

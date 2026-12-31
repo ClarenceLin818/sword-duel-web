@@ -3,7 +3,7 @@
 // Here is what happens when: where the player and the king are, how they hold themselves and where the camera is. The rules around it are in kingdom.js, the king's body in king-model.js, his drawing in king-view.js.
 // Everything is measured from the middle of the throne on its dais: f metres in front of it, z metres to its side as on the map, up metres above the dais. t: seconds since it began.
 import { EXTRA, prepare, samplePose } from './moves.js';
-import { THRONES } from './kingdom-map.js';
+import { THRONES } from './kingdom-castle.js';
 
 const [X,Z]=THRONES[0], clamp=(x, a=0, b=1) => Math.min(b,Math.max(a,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, lerp=(a, b, k) => a+(b-a)*k, over=(t, a, b) => ease((t-a)/(b-a));
 // comes: the player stands before the king. stab: the weapon hits. takes: the crown comes off his head. grab: a fist on his collar. flings: he is let go of. falls: he hits the floor. crowns: the crown sits on the player's head. sits: the player is on the seat. total: then the result shows.

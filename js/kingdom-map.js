@@ -3,7 +3,6 @@
 import { mapOf } from './area.js';
 import { AREAS, ROADS, FAR } from './kingdom-places.js';
 import { LOOK } from './kingdom-look.js';
-import * as CASTLE from './kingdom-castle.js';
 const clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k;
 // How high the bank over the floor is, along the level.
 const BANKS=[[-20,1.5],[50,1.6],[66,1.8],[90,2.4],[100,3.2],[118,2.8],[130,2.9],[178,3],[190,3.2],[216,3],[225,1.4],[232,0]];
@@ -15,5 +14,4 @@ const EDGE=[[-15,-15],[-5,-24],[12,-27],[36,-25],[60,-27],[80,-29],[104,-30],[14
 const coast=(x, z) => { let best=1e9, inside=false; for (let i=0,j=EDGE.length-1;i<EDGE.length;j=i++) { const [ax,az]=EDGE[j], [bx,bz]=EDGE[i], dx=bx-ax, dz=bz-az, t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1); best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t)); if ((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax) inside=!inside; } return inside?best:-best; };
 export const RECIPE={ id:'kingdom', seed:23, look:LOOK, far:FAR, wall, cap, coast, low:-14, box:[-28,-58,434,60], areas:AREAS, roads:ROADS };
 export const KINGDOM_MAP=mapOf(RECIPE);
-const { ROAD, BOXES, HALL, DOOR, PILLARS, THRONES, TABLES, BRIDGE, LEVER2, doorAt, handAt, bridgeAt, bridgeNow, bridgeStill }=CASTLE;
-export const LAND=Object.assign(KINGDOM_MAP.land,{ ROAD, BOXES, HALL, DOOR, PILLARS, THRONES, TABLES, BRIDGE, LEVER2, doorAt, handAt, bridgeAt, bridgeNow, bridgeStill }), OBJECTS=KINGDOM_MAP.objects;
+export const LAND=KINGDOM_MAP.land, OBJECTS=KINGDOM_MAP.objects;

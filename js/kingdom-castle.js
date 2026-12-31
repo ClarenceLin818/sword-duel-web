@@ -1,5 +1,5 @@
 // What only Kingsbell Road has: Kingsbell Square, where Sir Brightmane stands, and the Endzone behind it: the drawbridge back to the terrace, the road to the castle, its doors, its hall with the throne, and the third chest. The shape of it and its two kinds of areas; what it looks like: kingdom-world.js, the rules: kingdom.js. No drawing here.
-// Its places are in the metres of the whole map, because this area never moves (Clarence, 31 Dec 2026). The names of its parts go on to the map's land, see kingdom-map.js.
+// Its places are in the metres of the whole map, because this area never moves (Clarence, 31 Dec 2026). The names of its parts go on to the map's land, see END.
 import { made } from './area.js';
 import { seg } from './area-land.js';
 const clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
@@ -26,8 +26,9 @@ function opened(x, z, after, floorAt) { if (x<BRIDGE.mouth-.3&&floorAt(x,z).d<=-
   return !PILLARS.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+.35)&&![...THRONES,...TABLES].some(([a,b,u,v]) => Math.abs(x-a)<u+.35&&Math.abs(z-b)<v+.35); }
 // The castle's walls and its roof, for sight and the camera.
 const stone=(x, y, z) => { if (x<=369.6) return false; return x<411&&Math.abs(z)<17&&y<UP+14&&(x<HALL.x[0]?!(Math.abs(z)<DOOR.half&&y<UP+DOOR.high):Math.abs(z)>HALL.half-.15||y>UP+HALL.high-.2||x>HALL.x[1]-.15); };
-// For town-land.js. mouth: where the terrace reaches into the arch of the drawbridge.
-const END={ from:252, floor, open:opened, rock:stone, mouth:(x, z) => x>252&&x<BRIDGE.mouth-.4&&Math.abs(z-BRIDGE.z)<BRIDGE.w-.1 };
+// For town-land.js. names: what the land has of it, for the rules and the drawing. mouth: where the terrace reaches into the arch of the drawbridge.
+const END={ from:252, floor, open:opened, rock:stone, mouth:(x, z) => x>252&&x<BRIDGE.mouth-.4&&Math.abs(z-BRIDGE.z)<BRIDGE.w-.1,
+  names:{ ROAD, BOXES, HALL, DOOR, PILLARS, THRONES, TABLES, BRIDGE, LEVER2, doorAt, handAt, bridgeAt, bridgeNow, bridgeStill } };
 
 // ---------- the two areas ----------
 // Kingsbell Square: the boss's ground. Nothing in it may change.
