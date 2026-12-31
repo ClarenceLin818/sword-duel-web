@@ -3,7 +3,7 @@
 import { NUMBERS, harms } from './numbers.js';
 import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { drill } from './drills.js';
-import { mark, sorted } from './attack-types.js';
+import { mark, sorted, seen } from './attack-types.js';
 import { Grabs } from './grabs.js';
 import { goes } from './body.js';
 import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
@@ -70,6 +70,7 @@ export const STRINGS=[
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
+  for (const [n,m] of Object.entries(k.M)) seen(k.id,n,type[n],m,{ red:red.includes(n), body:body.includes(n) });
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
 export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });

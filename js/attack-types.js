@@ -39,5 +39,13 @@ export const UNPARRYABLE=[];
 export function mark(m, id, type, { red=false, body=false }={}) {
   const T=ATTACK_TYPES[type]; if (!T) throw new Error(`${id}: there is no type of attack called ${type}`); if (red&&T.red===false) throw new Error(`${id}: ${T.says} never flashes red`);
   m.kind=type; m.body=body; m.red=body||(T.red??red); m.yellow=!body&&!!T.yellow; m.catches=!!(T.long||m.long); if (m.red&&!UNPARRYABLE.includes(id)) UNPARRYABLE.push(id); return m; }
+// A blow with a weapon hits where the weapon is seen and nowhere else (the plan "Fair hits for every attack", Clarence, 31 Dec 2026). front, near and ring hit where nothing need be seen, so only shocks on the ground,
+// attacks with the whole body and grabs may carry them. These blows carried a narrow front strip before this check came and still do; they are Clarence's to judge. Take one out when it loses its strip; none is ever added.
+export const STRIPS={ shogun:'kesa kesa2 rise fall still level lunge dashcut gale iai1 press sidecut needle flow scissor twinrush twingale', scoutmaster:'slam', wizard:'crook', grandwizard:'scepter', archer:'bowswipe bowreturn', sumo:'palm palm2 palm3' };
+const UNSEEN=['area','shockwave','grab','hold','shot','step','ward','teleport','skid'];
+// who: the kit's id; move: its name; type: of the attack; m: the move as its moves file has it.
+export function seen(who, move, type, m, { red=false, body=false }={}) {
+  if (UNSEEN.includes(type)||body||red&&m.slam||STRIPS[who]?.split(' ').includes(move)) return;
+  for (const h of m.hits) for (const k of ['front','near','ring']) if (h[k]&&!['body','none'].includes(h.by)) throw new Error(`${who} ${move}: a blow with a weapon may not carry ${k}, it hits where nothing is seen`); }
 // The types of somebody's moves, written as { combo:'swat swat2', grab:'seize' }, turned round: { swat:'combo', ... }.
 export const sorted=types => { const out={}; for (const [type,list] of Object.entries(types)) for (const id of list.split(' ')) { if (out[id]) throw new Error(`${id} is of two types: ${out[id]} and ${type}`); out[id]=type; } return out; };

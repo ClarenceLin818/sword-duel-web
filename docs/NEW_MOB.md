@@ -62,5 +62,6 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 ## 5. Check and hand over
 
 - `npm run roster` (he appears in `docs/ROSTER.md`), `npm run test:quick`, `node tools/balance.mjs 30 <id>`.
+- **The census.** `node tools/census.mjs <id>` (how he holds his weapon, whether it lands with edge or point, and for a big one how it moves) must name nothing: a new enemy has no limit in `test/census.test.mjs`, so he starts at 0. Never add him there. No blow with a weapon carries `front`, `near` or `ring`: the game stops on load.
 - Make a preview for Clarence before it goes live.
 - Hand over a branch. The releaser raises the version.

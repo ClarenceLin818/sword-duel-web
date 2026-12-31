@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { census, counts } from '../tools/census.mjs'; import { seen, STRIPS } from '../js/attack-types.js';
+// The census of weapon handling and hits (step 2c-1, approved by Clarence, 31 Dec 2026): for each rule and each character, how many of his attacks miss it today. A limit may only ever go down.
+// Who isn't listed has 0, so a new character starts clean. `npm run census` says which attacks they are, `node tools/census.mjs --limits` prints this table. Floor hits have their limits in fair.test.mjs.
+// npm run test:quick picks this file when one of these changes: js/pose.js js/moves.js js/body.js js/sim.js js/boss.js js/weapon-classes.js js/weapons.js js/boss-moves.js js/paladin-moves.js js/orc-moves.js js/shogun-moves.js
+// js/witch-moves.js js/scoutmaster-moves.js js/chieftain-moves.js js/troll-moves.js js/hunter-moves.js js/bullhorn-moves.js js/wizard-moves.js js/grandwizard-moves.js js/mounted-moves.js js/archer-moves.js js/sumo-moves.js
+const LIMITS={
+  neck:{depraved:4,longbill:4,hatamoto:3,broadwing:10,quillblade:6,orcclub:1,orcaxe:1,troll:4,chieftain:9,peasant:3,bullhorn:1,grandwizard:2,knight:1,scout:1,sergeant:2,wizard:1,samurai:1},
+  bent:{chieftain:7,grandwizard:3,archer:3,mounted:4,troll:3,scoutmaster:1,longbill:1,toast:5,broadwing:1,depraved:2,paladin:4,witch:4,wizard:2,sergeant:4,sumo:1,orcaxe:1,quillblade:1,knight:1,orc:1},
+  locked:{sumo:2,chieftain:5,troll:2,archer:2,wizard:1,grandwizard:2,scoutmaster:3,witch:6,shogun:19,paladin:6},
+  elbow:{troll:4,chieftain:2,witch:5,longbill:6,wizard:1,grandwizard:1},
+  wrist:{broadwing:12,hatamoto:6,sergeant:3,quillblade:12,samurai:3,orc:4,orcclub:3,longbill:11,orcaxe:2,knight:4,wizard:1,grandwizard:1,scout:3,shogun:7,bullhorn:6,peasant:3,depraved:7,chieftain:3,troll:2,paladin:2,mounted:1},
+  edge:{grandwizard:1,archer:1,witch:2,wizard:1,scoutmaster:1,shogun:8,sumo:3,longbill:10,orc:7,toast:5,chieftain:4,broadwing:6,paladin:4,mounted:1,troll:1},
+  heavy:{shogun:24,chieftain:12,witch:14,mounted:4,toast:9,orc:10,scoutmaster:5,troll:5,archer:4,sumo:7,paladin:12,wizard:2,grandwizard:3,bullhorn:4}, };
+const found=counts(await census());
+for (const [rule,c] of Object.entries(found)) test(`census, ${rule}: nobody has more attacks that miss it than before`, () => {
+  for (const [who,n] of Object.entries(c)) assert.ok(n<=(LIMITS[rule]?.[who]||0),`${who}: ${n} attacks miss "${rule}", his limit is ${LIMITS[rule]?.[who]||0}. See: node tools/census.mjs ${who}`); });
+
+test('a new weapon blow cannot hit where nothing is seen', () => {
+  const blow=k => ({ hits:[{ by:'r', [k]:2 }] });
+  for (const k of ['front','near','ring']) assert.throws(() => seen('nobody','swing','combo',blow(k)),/nothing is seen/);
+  assert.throws(() => seen('shogun','new','combo',blow('front')),/nothing is seen/);
+  seen('nobody','quake','area',blow('ring')); seen('nobody','ram','heavy',blow('front'),{ body:true }); seen('nobody','stomp','jump',{ hits:[{ by:'body', ring:4 }] }); seen('shogun',STRIPS.shogun.split(' ')[0],'combo',blow('front'));
+});
