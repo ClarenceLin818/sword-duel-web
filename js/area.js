@@ -13,14 +13,19 @@
 //   beyond: true: this area lies behind the boss's ground, and one gets there once he is beaten. portal: { at, looks }: where the way to the next map opens.
 //   launch: what takes one to the boss: { at, r, mouth:[x, up, z], load, fly, pull, swing, ride }. arena: the boss's ground: { at, r, up, boss: the spot, exit:{ half, from }: how wide the stands open along x once he is beaten, in metres to each side, and how far from the middle they begin }. smoke: [[x, z, size]], seen from far away until one is with the boss.
 //   features, for what comes later: anchors (a hook holds there) [{ id, at, up }], npcs [{ id, at, face }], scenes [{ id, at, face }], duel: { at, r }, a ground for a fight apart from everybody.
+//   back: true: this area holds the way back to the section before the boss, open only once he is beaten. Every map has one (Clarence, 31 Dec 2026). enter: a place inside, for an area behind the boss without ways of its own.
+//   tower: { mid:[x, z], floor, door: which way it looks, floors: how many }: a round tower with floors above each other, see area-tower.js. Its places say the storey they are on with up: in spots and chests. An area with one can be turned, but not flipped, because its stairs go one way round (sided on the kind).
+//   for a look whose land is town-land.js: houses, brooks: [{ at, turn, y }], grounds and styles: [{ is, x:[from, to], z:[from, to], kinds, first }], a box in the area's own metres, ground, edge: the same for all of the area and what lies nearest to it, lows; end: what opens behind the boss.
 //   sound: { phrase, loops, singles } as in level-sound.js, heard in this area.
-//   dress(t, v): what stands there, with the things of the map's look, see inside() in area-props.js. moves(t, v): what moves by itself, see area-world.js.
+//   A look can add to the parts of a kind, or take their place, and dress it in its own way: look.areas[kind]={ parts(v, P), dress(t, v, P) }.
+//   dress(t, v, P): what stands there, with the things of the map's look, see inside() in area-props.js. moves(t, v): what moves by itself, see area-world.js.
 //
 // A map, mapOf({ ... }): id, seed, look (see orc-look in the tests, or a map's own), far: the arena lies past this x.
-//   areas: [{ id, is: the kind, at:[x, z, height], turn: in degrees, flip: left and right the other way round, v: values other than base, who: { spot: enemy, or '' for nobody }, apart: no road leads there }].
+//   areas: [{ id, is: the kind, at:[x, z, height], turn: in degrees, flip: left and right the other way round, v: values other than base, who: { spot: enemy, or '' for nobody }, apart: no road leads there, fire: what the place it gathers round is called }].
 //   roads: [{ from:'area.door', to:'area.door', via:[[x, z, height]], w, kind, plain: nothing along it, torches, pikes: how far along it they stand, from 0 to 1 }]. A height that isn't said lies on the line between the two ends.
 //   wall, cap, coast, low, views: for the whole map, as in area-land.js.
 import { landFrom, round, ropeAlong } from './area-land.js';
+import { TOWER } from './area-tower.js';
 import { props, inside, chance, seedOf } from './area-props.js';
 const D=Math.PI/180;
 export const KINDS={}, made=(id, kind) => (KINDS[id]={ id, may:{}, keeps:[], ...kind });
@@ -38,22 +43,25 @@ export function valuesOf(kind, v={}) {
 export const endsOf=kind => { const M=Object.entries(kind.may), all=pick => Object.fromEntries(M.map(([k,m]) => [k,pick(m)])), list=[all(m => m.base),all(m => m.of?m.of[0]:m.least),all(m => m.of?m.of.at(-1):m.most),...M.flatMap(([k,m]) => (m.of||[]).map(x => ({ ...all(m => m.base), [k]:x })))]; return [...new Map(list.map(v => [JSON.stringify(v),v])).values()]; };
 
 // The parts of one area, still in its own metres.
-export const partsOf=(a, seed=0) => { const kind=KINDS[a.is]; if (!kind) throw Error(`no kind of area called ${a.is}`); const v=valuesOf(kind,a.v); return { v, kind, ...kind.build(v,chance(seedOf(`${seed}:${a.id}:build`))) }; };
+export const partsOf=(a, seed=0, look) => { const kind=KINDS[a.is]; if (!kind) throw Error(`no kind of area called ${a.is}`); if (kind.sided&&a.flip) throw Error(`${a.is} can't be flipped`); const v=valuesOf(kind,a.v), P={ v, kind, ...kind.build(v,chance(seedOf(`${seed}:${a.id}:build`))) }, own=look?.areas?.[a.is]; return { ...P, ...own?.parts?.(v,P), ...(own?.dress?{ dress:own.dress }:{}) }; };
 
 export function mapOf(M) {
-  const areas=M.areas.map(a => { const F=frameOf(a), P=partsOf(a,M.seed); return { ...a, F, P }; }), by=Object.fromEntries(areas.map(a => [a.id,a])); if (areas.length>Object.keys(by).length) throw Error('two areas with one name');
-  const S={ pads:[], ways:[], caves:[], decks:[], rims:[], flats:[], gates:[], views:[...(M.views||[])] }, edges=[], ropes=[], doors={}, one={}, only=(what, x) => { if (one[what]) throw Error(`two areas with ${what}`); one[what]=x; };
+  const areas=M.areas.map(a => { const F=frameOf(a), P=partsOf(a,M.seed,M.look); return { ...a, F, P }; }), by=Object.fromEntries(areas.map(a => [a.id,a])); if (areas.length>Object.keys(by).length) throw Error('two areas with one name');
+  const S={ pads:[], ways:[], caves:[], decks:[], rims:[], flats:[], gates:[], views:[...(M.views||[])], houses:[], brooks:[], grounds:[], styles:[], lows:[] }, edges=[], ropes=[], doors={}, one={}, only=(what, x) => { if (one[what]) throw Error(`two areas with ${what}`); one[what]=x; };
   const MOBS=[], FIRES=[], chests=[], smoke=[], features={ anchors:[], npcs:[], scenes:[], duels:[] };
-  for (const { id, is, F, P, who={} } of areas) {
+  for (const { id, is, F, P, fire, who={} } of areas) {
     if (P.kind.of&&P.kind.of!==M.id) throw Error(`${is} belongs to the map ${P.kind.of}`); const p3=([x,z,y=0]) => [...F.put(x,z),F.up(y)], at=p => F.put(...p), pads=(P.pads||[]).map(([x,z,r,y=0]) => [...F.put(x,z),r,F.up(y)]), arc=(a, b) => F.flip?[F.yaw(b),F.yaw(a)]:[F.yaw(a),F.yaw(b)];
     S.pads.push(...pads); const ways=(P.ways||[]).map(w => ({ ...w, p:w.p.map(p3) })); S.ways.push(...ways); S.flats.push(...(P.flats||[]).map(([x,z,r,y=0]) => [...F.put(x,z),r,F.up(y)])); S.views.push(...(P.views||[]).map(([x,z,r]) => [...F.put(x,z),r]));
     for (const c of P.caves||[]) { const [u,w]=F.way(Math.cos(c.door.a*D),Math.sin(c.door.a*D)), low=c.floor||0; S.caves.push({ ...c, ...(c.shelf?{ shelf:(x, z) => { const [a,b]=F.back(x,z); return c.shelf(a-c.mid[0],b-c.mid[1]); } }:{}), area:id, mid:at(c.mid), line:round(at(c.mid),c.wide,c.deep,F.turn), floor:F.up(low), top:F.up(low+(c.top??c.high+3)), door:{ a:Math.atan2(w,u), half:c.door.half*D, high:c.door.high } }); }
+    for (const h of P.houses||[]) S.houses.push([...F.put(h[0],h[1]),F.yaw(h[2]),h[3],h[4],h[5]==null?null:F.up(h[5]),...h.slice(6)]); for (const b of P.brooks||[]) { const B=frameOf({ at:at(b.at), turn:F.yaw(b.turn||0), flip:F.flip }); S.brooks.push({ back:B.back, put:B.put, water:F.up(b.y) }); }
+    for (const what of ['grounds','styles']) for (const { is, x=[-1e9,1e9], z=[-1e9,1e9], kinds, first } of P[what]||[]) S[what].push({ is, first, holds:(X, Z, q) => { if (kinds&&!kinds.includes(q.kind)) return false; const [u,w]=F.back(X,Z); return u>=x[0]&&u<=x[1]&&w>=z[0]&&w<=z[1]; } }); for (const l of P.lows||[]) S.lows.push(l.map(at));
+    if (P.tower) only('a tower',{ ...P.tower, mid:at(P.tower.mid), floor:F.up(P.tower.floor||0), door:F.yaw(P.tower.door||0) }); if (P.end) only('an end',P.end);
     for (const d of P.decks||[]) S.decks.push({ ...d, at:at(d.at), turn:F.yaw(d.turn||0), base:F.up(d.base||0) });
     for (const [n,from,to,high] of P.rims||[]) S.rims.push([pads[n],...arc(from,to),high]); for (const n of P.edges||[]) edges.push([id,pads[n]]); for (const [n,o={}] of P.ropes||[]) ropes.push([ways[n].p,{ ...o, skip:(x, z) => (o.gaps||[]).some(([a,b,r]) => { const [u,w]=F.put(a,b); return Math.hypot(x-u,z-w)<r; }), side:(o.side||1)*(F.flip?-1:1) }]);
     for (const [name,d] of Object.entries(P.doors||{})) doors[`${id}.${name}`]={ area:id, at:at(d.at), y:F.up(d.y||0), out:F.yaw(d.out||0), w:d.w||3 };
     const spots=new Set((P.spots||[]).map(s => s.id)); for (const k in who) if (!spots.has(k)) throw Error(`${id} has no place called ${k}`);
-    for (const s of P.spots||[]) { const kind=who[s.id]??s.kind; if (!kind) continue; const m={ kind, at:at(s.patrol?.[0]||s.at), area:id, spot:s.id }; if (s.patrol) m.patrol=s.patrol.map(at); if (s.face) m.face=at(s.face); if (s.id===P.arena?.boss) only('a boss',m); else MOBS.push(m); }
-    for (const f of P.fires||[]) FIRES.push({ ...f, at:at(f.at) }); for (const c of P.chests||[]) chests.push({ ...c, at:at(c.at), face:at(c.face), area:id });
+    for (const s of P.spots||[]) { const kind=who[s.id]??s.kind; if (!kind) continue; const m={ kind, at:at(s.patrol?.[0]||s.at), area:id, spot:s.id }; if (s.patrol) m.patrol=s.patrol.map(at); if (s.face) m.face=at(s.face); if (s.up) m.up=s.up; if (s.id===P.arena?.boss) only('a boss',m); else MOBS.push(m); }
+    for (const f of P.fires||[]) FIRES.push({ ...f, name:fire||f.name, at:at(f.at) }); for (const c of P.chests||[]) chests.push({ ...c, at:at(c.at), face:at(c.face), area:id });
     if (P.start) only('a start',{ at:at(P.start) }); if (P.lever) only('a lever',{ at:at(P.lever.at) }); for (const g of P.gates||[]) S.gates.push({ at:at(g.at), dir:F.way(...g.dir) });
     if (P.portal) only('a portal',{ at:at(P.portal.at), looks:P.portal.looks+(F.flip?180:0)-F.turn }); for (const [x,z,k] of P.smoke||[]) smoke.push([...at([x,z]),k]);
     if (P.launch) only('a launch',{ ...P.launch, F, at:at(P.launch.at) }); if (P.arena) only('an arena',{ ...P.arena, F, at:at(P.arena.at), up:F.up(P.arena.up||0) });
@@ -65,25 +73,26 @@ export function mapOf(M) {
     return { ...r, way:{ kind:r.kind||'main', w:r.w||Math.min(a.w,b.w), p } }; }); S.ways.push(...roads.map(r => r.way));
 
   // Whose ground a place is, or what lies nearest to it.
-  const parts=areas.flatMap(({ id, F, P }) => [...(P.pads||[]).map(([x,z,r]) => [id,...F.put(x,z),r]),...(P.caves||[]).map(c => [id,...F.put(...c.mid),Math.max(c.wide,c.deep)]),...(P.ways||[]).flatMap(w => w.p.map(([x,z]) => [id,...F.put(x,z),w.w])),...(P.arena?[[id,...F.put(...P.arena.at),P.arena.r]]:[])]);
+  const parts=areas.flatMap(({ id, F, P }) => [...(P.pads||[]).map(([x,z,r]) => [id,...F.put(x,z),r]),...(P.caves||[]).map(c => [id,...F.put(...c.mid),Math.max(c.wide,c.deep)]),...(P.ways||[]).flatMap(w => w.p.map(([x,z]) => [id,...F.put(x,z),w.w])),...(P.arena?[[id,...F.put(...P.arena.at),P.arena.r]]:[]),...(P.tower?[[id,...F.put(...P.tower.mid),TOWER.r]]:[])]);
   const areaAt=(x, z) => { let best=1e9, id=''; for (const [n,a,b,r] of parts) { const d=Math.hypot(x-a,z-b)-r; if (d<best) { best=d; id=n; } } return { id, d:best }; };
   const wallOf=M.wall||5, tall=areas.map(a => [...a.F.put(0,0),a.P.wall??(typeof wallOf==='number'?wallOf:5)]), wall=typeof wallOf==='function'?wallOf:(x, z) => { let h=0, n=0; for (const [a,b,y] of tall) { const w=1/(Math.hypot(x-a,z-b)+4)**3; h+=y*w; n+=w; } return h/n; };
   const isle=one['an arena'], far=M.far??Infinity, all=[...S.pads.map(([x,z,r]) => [x,z,r]),...S.ways.flatMap(w => w.p.map(([x,z]) => [x,z,w.w])),...S.caves.map(c => [...c.mid,Math.max(c.wide,c.deep)]),...(isle?[[...isle.at,isle.r]]:[])], M_=26, box=M.box||[0,1].map(k => Math.floor(Math.min(...all.map(p => p[k]-p[2]))-M_)).concat([0,1].map(k => Math.ceil(Math.max(...all.map(p => p[k]+p[2]))+M_)));
-  const spec={ ...S, wall, box, far, cap:M.cap, coast:M.coast, low:M.low??-12, isle:isle&&{ at:isle.at, r:isle.r, up:isle.up } };
-  if (ropes.length) { const bare=landFrom(spec); spec.ropes=ropes.flatMap(([p,o]) => ropeAlong(p,bare.floorAt,o)); }
-  const land=landFrom({ ...spec, solid:[] });
+  const spec={ ...S, wall, box, far, cap:M.cap, coast:M.coast, low:M.low??-12, isle:isle&&{ at:isle.at, r:isle.r, up:isle.up, town:isle.town&&((x, z) => isle.town(...isle.F.back(x,z))) }, tower:one['a tower'], end:one['an end'], groundAt:(x, z) => by[areaAt(x,z).id]?.P.ground, edgeAt:(x, z) => by[areaAt(x,z).id]?.P.edge }, build=M.look.land||landFrom;
+  if (ropes.length) { const bare=build(spec); spec.ropes=ropes.flatMap(([p,o]) => ropeAlong(p,bare.floorAt,o)); }
+  const land=build({ ...spec, solid:[] }); land.light?.(FIRES);
 
   // ---------- what stands there ----------
-  const look=M.look, pieces=[], solid=[], use=(word, F) => { const t=props(land,seedOf(`${M.seed}:${word}`),...look.things), own=F?inside(t,F):t; own.done=() => { pieces.push(...t.pieces); solid.push(...t.solid); }; return own; };
-  for (const { id, F, P } of areas) { const t=use(id,F), world=use(id+':fence'); land.RIMS.forEach(r => { if (areaAt(r[0][0],r[0][1]).id===id) world.rim?.(...r); }); for (const [who,pad] of edges) if (who===id) world.edge?.(pad); world.done(); P.dress?.(t,P.v); t.done(); }
+  const look=M.look, pieces=[], solid=[], wilds=[], use=(word, F) => { const t=props(land,seedOf(`${M.seed}:${word}`),...look.things), own=F?inside(t,F):t; own.done=() => { pieces.push(...t.pieces); solid.push(...t.solid); wilds.push(...t.wilds||[]); }; return own; };
+  for (const { id, F, P } of areas) { const t=use(id,F), world=use(id+':fence'); land.RIMS.forEach(r => { if (areaAt(r[0][0],r[0][1]).id===id) world.rim?.(...r); }); for (const [who,pad] of edges) if (who===id) world.edge?.(pad); world.done(); P.dress?.(t,P.v,P); t.done(); }
   { const t=use('ropes'); for (const l of land.ROPES) t.rope?.(l); t.done(); }
   { const t=use('roads'); for (const r of roads) if (!r.plain) look.road?.(t,r.way,r); t.done(); }
   { const t=use('shut'); S.gates.forEach(g => t.jambs?.(t.on(...g.at),Math.atan2(g.dir[1],g.dir[0])/D,GATE)); if (one['a lever']) t.leverBase?.(...one['a lever'].at); t.done(); }
-  for (const c of chests) solid.push([...c.at,c.r,c.size[2]]); { const t=use('loose'); look.scatter?.(t,{ land, box, areaAt }); t.done(); }
+  for (const c of chests) solid.push(land.WILD?[...c.at,c.r,null,0,c.up||0]:[...c.at,c.r,c.size[2]]); { const t=use('loose'); look.scatter?.(t,{ land, box, areaAt, solid, wilds, start:one['a start']?.at }); t.done(); }
   const near=v => Math.round(v*100)/100+0, tenth=v => Math.round(v*10)/10+0, big=p => Math.max(p.size.x,p.size.y,p.size.z), thin=new Set(look.thin||[]);
-  land.SOLID.push(...solid.filter(([x,z,w]) => land.floorAt(x,z).d<w+3).map(([x,z,w]) => [near(x),near(z),near(w)]));
+  if (land.WILD) { land.SOLID.push(...solid.map(s => s.map(v => v===null?null:near(v)))); land.WILD.push(...wilds.filter(([x,z]) => x<far-8&&land.shore(x,z)>0).map(w => w.map(near))); } // town-land.js: square things and storeys too, and what stands on the hill
+  else land.SOLID.push(...solid.filter(([x,z,w]) => land.floorAt(x,z).d<w+3).map(([x,z,w]) => [near(x),near(z),near(w)]));
   // What a mob can't look through, as in island-objects.js.
-  const objects=pieces.filter(p => p.motion?.kind!=='flame'&&!thin.has(p.material)&&big(p)>50&&p.location.x/100<far&&land.floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200)).map(p => [p.shape==='box'?0:p.shape==='cone'?-p.sides:p.sides,p.top??1,near(p.location.x/100),near(p.location.z/100),near(p.location.y/100),tenth(p.rotation.pitch),tenth(p.rotation.yaw),tenth(p.rotation.roll),near(p.size.x/100),near(p.size.y/100),near(p.size.z/100)]);
+  const objects=pieces.filter(p => p.motion?.kind!=='flame'&&!p.trim&&!p.over&&!thin.has(p.material)&&big(p)>50&&p.location.x/100<far&&land.floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200)).map(p => [p.shape==='box'?0:p.shape==='cone'?-p.sides:p.sides,p.top??1,near(p.location.x/100),near(p.location.z/100),near(p.location.y/100),tenth(p.rotation.pitch),tenth(p.rotation.yaw),tenth(p.rotation.roll),near(p.size.x/100),near(p.size.y/100),near(p.size.z/100)]);
 
   // ---------- by the names that the rules of a level know ----------
   const own=chests.filter(c => !c.after), first=own.find(c => !c.small), L=one['a launch'], extra={ MOBS, FIRES, SPAWN:one['a start'] }; extra.CHESTS=[first,...own.filter(c => c!==first),...chests.filter(c => c.after)].filter(Boolean); // the large one first, and last what stands behind the boss
