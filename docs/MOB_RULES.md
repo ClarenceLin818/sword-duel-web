@@ -88,7 +88,7 @@ Which heavy blows count as charged, Clarence, 30 Dec 2026, from clips of ten: th
 
 ## Weapon classes
 
-Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … a Large Sword or Katana will be variants of a Sword … shared across all characters". There are the Sword, the Axe, the Spear and the Club (everything blunt), in `js/weapon-classes.js`. Who carries what, with the times: `docs/ROSTER.md`.
+Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … a Large Sword or Katana will be variants of a Sword … shared across all characters". There are the Sword, the Axe, the Spear and, since Clarence sorted the blunt weapons on 31 Dec 2026, the Stick, the Club, the Hoe, the Log and the Hammer, in `js/weapon-classes.js`. Who carries what, with the times: `docs/ROSTER.md`.
 
 | Layer | What it says |
 | --- | --- |
@@ -97,8 +97,20 @@ Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … 
 | Whoever carries it | Damage and posture, body, which moves in which strings, signature attacks |
 | Look | A model, nothing else |
 
-- **Timing is strict, for bosses too** (Clarence, 31 Dec 2026). Nobody gets a single blow that comes earlier or later than his weapon says: the same combo with a delayed last blow feels unfair. A variant has one speed for all its moves. Enemies may be slower than a player as a whole, by role: `TEMPO`.
+- **Timing is strict, for bosses too** (Clarence, 31 Dec 2026). Nobody gets a single blow that comes earlier or later than his weapon says: the same combo with a delayed last blow feels unfair. A variant has one speed for all its moves. Enemies may be slower than a player as a whole, by role: `TEMPO`. Whoever swings a weapon faster or slower than his role has a `pace` in `js/numbers.js`: the Depraved Scout 1.4, the Peasant .8, Sir Brightmane 1.15. It counts for all his basic blows at once.
 - **Bosses' basic blows** go by the class too: Big Toast's two swats, Big Chop's two chops, Sir Brightmane's two swings, the Shogun's three cuts, the Mounted Knight's two and Bullhorn's two. The kit names the weapon (`variant`) and lists under `alone` every other blow of the type `combo` as his own; a test asks for one or the other. Heavy, charged and red attacks are always his own. In his moves file `share(…,'slash1')` gives a blow drawn in any time the class's times.
+- **Weight** is light, medium or heavy (`LIGHT`, `MEDIUM`, `HEAVY`): how long both freeze when it hits or is blocked, and how far the one hit slides back. It is the variant's, so it is felt in bosses' basic blows too.
+- The blunt ones:
+
+| Class | Who | Weight | Speed | Damage |
+| --- | --- | --- | --- | --- |
+| Stick | Scout, Depraved Scout; two of them: Sergeant; two heavy ones with marshmallows: Big Toast | light, Big Toast's heavy | fast, Big Toast's medium | least, Big Toast's high |
+| Club | Orc, and any mob to come | medium | medium | medium |
+| Hoe | Peasant | medium | medium, slow in his hands | medium, but below the Samurai's |
+| Log | Bullhorn | heavy | slow | high |
+| Hammer | Sir Brightmane | heavy | slow, medium in a boss's hands | high |
+
+- A heavy blow that comes sooner must not look light: `sharing(variant, who, swings)` keeps the last `swings` seconds before the hit at the pace they are drawn in, and shortens only the wind-up. Check with `npm run census` and `node tools/edge.mjs`.
 - Whoever has more than three blows (`blows` of the variant) uses the class's follow-ups in between: the arm is already wound up, so they come sooner.
 - A signature attack is its owner's alone and keeps its own times: the Troll Chieftain's backhand and Rain of spears, the Hatamoto's charged sweep and grab. The stabs in the Chieftain's Frenzy go by the class (Clarence, 31 Dec 2026).
 - **He hits with the part that strikes** (Clarence, 31 Dec 2026, about the Orc with an axe: "too close to the player and the strikes not landing with the edge of the axe"). A class with `meets` says how far away the player should stand as the blow lands. An enemy of a player's size judges it while he winds up and steps up or back for it, and nobody can walk in under his weapon meanwhile; a dash, a roll or a jump still can (`SPACING` in `js/scout.js`). Every class has it. A player's lunge, dash or roll into a blow ends at that distance too, but nobody moves a player back: whoever starts too near still hits with the shaft. For big enemies it is `blows` and `backs`, see above; the Troll and the Chieftain have them from `hunter-moves.js`, and `Spaced` in `js/blocks.js` keeps people from walking in under the point.

@@ -98,7 +98,7 @@ How fast enemies use a weapon beside a player, by role: weak 0.9, basic 0.9, int
 | Archer | 24 | 40 | arrow 10, longdraw 20, bowswipe 8, bowreturn 8 | archer in js/numbers.js; rules in js/archer.js |
 | Hatamoto | 64 | 60 | blow 1 12, blow 2 12, blow 3 18 | hatamoto in js/numbers.js; rules in js/hatamoto.js |
 | Samurai | 32 | 60 | blow 1 10, blow 2 10, blow 3 14 | samurai in js/numbers.js; rules in js/samurai.js |
-| Peasant | 24 | 40 | blow 1 11, blow 2 11, blow 3 16 | peasant in js/numbers.js; rules in js/peasant.js |
+| Peasant | 24 | 40 | blow 1 9, blow 2 9, blow 3 13 | peasant in js/numbers.js; rules in js/peasant.js |
 | Sumo | 80 | 100 | palm 10, palm2 10, palm3 16, hold 8, tackle 24 | sumo in js/numbers.js; rules in js/sumo.js |
 
 ## Bosses
