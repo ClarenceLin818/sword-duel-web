@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, ARMS, WEAPON_IDS } from '../js/sim.js';
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, WEAPON_IDS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { SCOUT } from '../js/scout.js';
 import { BullhornSim, BULLHORN, LOG } from '../js/bullhorn.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, SCALE, bossPose, bossStretch, bossSticks } from '../js/bullhorn-moves.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const COMBO=['reap','reap2','ram'];
@@ -26,11 +26,3 @@ test('bullhorn: the slam goes through a block and a parry, with every weapon, an
 test('bullhorn: a roll, a dash or a few steps to the side get away from the slam', () => { const at=M.timber.hits[0].at;
   for (const press of [t => ({ roll:t>at-.15&&t<at-.05 }),t => ({ dash:t>at-.15&&t<at-.05 }),t => ({ side:t>.8?1:0 })]) for (const d of [2,3]) assert.equal(of(run(face(d),'timber',press),'hit').length,0,`${press} ${d}`); });
 test('bullhorn: nobody is left standing in the log after the slam', () => { for (const x of [-.4,0,.3]) { const g=face(2.6), [a,b]=g.s.f; a.x=x; g.begins(b,a,'timber'); while (b.t<1.9) g.tick(NEUTRAL,NEUTRAL); const right=(a.z-b.z)*Math.sin(b.face)-(a.x-b.x)*Math.cos(b.face); assert.ok(Math.abs(right)>=BULLHORN.front-.02,`${x} ${right}`); } });
-test('bullhorn: ten basic hits beat him with every weapon, and three parries break his posture', () => {
-  for (let w=0;w<WEAPON_IDS.length;w++) { const g=face(1.6,{},w), [a,b]=g.s.f; for (let i=1;i<=10;i++) { assert.ok(b.health>0); b.posture=0; g.resolve(0,['slash1','slash2','slash3'][i%3]); } assert.equal(b.health,0,WEAPON_IDS[w]); }
-  const g=face(2.4), p=k => run(g,k,t => ({ block:t>M[k].hits[0].at-.08&&t<M[k].hits[0].at+.3 })); g.s.f[1].calmAt=1e9; p('reap'); assert.notEqual(g.s.f[1].state,'stagger'); g.s.f[1].posture=2*SCOUT.parried; Object.assign(g.s.f[1],{ x:0, z:0, face:0 }); Object.assign(g.s.f[0],{ x:0, z:2.4, face:Math.PI }); g.set(g.s.f[1],'free',{ wait:1e9 }); g.set(g.s.f[0],'free'); g.s.f[0].lastBlockAt=-9; for (let i=0;i<40;i++) g.tick(NEUTRAL,NEUTRAL); p('reap'); assert.ok(g.events.some(e => e.kind==='break'&&e.by===1)); });
-test('bullhorn: he fights by himself with all his moves, stays on every map, and in the rounds of a duel', () => {
-  for (let map=0;map<FLOORS.length;map++) { const used=new Set(), g=new BullhornSim({ seed:3+map, endless:true }); g.begin([0,0],map); assert.equal(g.goal,RULES.wins); for (let i=0;i<60*70;i++) { g.tick(pack({ map, side:i%200<100?1:-1, forward:i%90<30?1:0 }),NEUTRAL); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) used.add(e.move); const f=g.s.f[1]; assert.ok(g.open(f.x,f.z)>-.01); } assert.deepEqual([...used].sort(),Object.keys(M).sort()); }
-  const h=new BullhornSim({ seed:9 }); h.begin([0,0],0); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.equal(h.s.phase,'over'); assert.equal(h.s.wins[1],RULES.wins); });
-test('bullhorn: a saved fight log plays back the same fight and names him', () => { const g=new BullhornSim({ seed:42, practice:true, mob:'bullhorn' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, attack:i%50<4, block:i%130>90, side:i%200<60?1:0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); assert.match(write(L,68),/Bullhorn/); });

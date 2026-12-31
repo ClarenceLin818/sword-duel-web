@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
 import { LINES as BARRIERS } from '../js/registry.js'; for (const id of ['island','canyon','kingdom','samurai']) await import(`../js/${id}-barriers.js`);
 import { found } from '../tools/barriers.mjs';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll, LEVELS } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const game=Sim => { const g=new Sim({ seed:4, god:true }); g.begin([0]); if (g.s.lever!==undefined) g.s.lever=9; return g; };
 const pieces=lines => lines.flatMap(l => { const all=[]; for (let i=3;i<l.length;i+=3) all.push([l[i-3],l[i-1],l[i],l[i+2]]); return all; });
@@ -13,8 +13,8 @@ const away=([ax,az,bx,bz], x, z) => { const dx=bx-ax, dz=bz-az, t=Math.min(1,Mat
 // One step of the player, as the rules move them.
 const step=(g, a, d, own=false) => { const p=g.p; p.onward=own; p.vx=own?Math.sin(a)*5:0; p.vz=own?Math.cos(a)*5:0; p.x+=Math.sin(a)*d; p.z+=Math.cos(a)*d; g.keep(p); };
 
-test('barriers: the drawn lines are those of the land as it is now', () => { for (const [id,l] of Object.entries(found())) assert.equal(JSON.stringify(l),JSON.stringify(BARRIERS[id]),id); });
-for (const [id,Sim] of [['isle',IslandSim],['canyon',CanyonSim],['kingdom',KingdomSim],['castle',CastleSim]]) test(`barriers, ${id}: nobody gets past a purple wall, and there is a wall wherever someone is stopped and nothing stands there`, () => {
+for (const id of LEVELS.map(l => l.id)) test(`barriers, ${id}: the drawn lines are those of the land as it is now`,due(id,'barriers','edges'),() => { const now=found(id)[id]; assert.ok(now.edge.length); assert.equal(JSON.stringify(now),JSON.stringify(BARRIERS[id])); });
+for (const [id,Sim] of [['isle',IslandSim],['canyon',CanyonSim],['kingdom',KingdomSim],['castle',CastleSim]]) test(`barriers, ${id}: nobody gets past a purple wall, and there is a wall wherever someone is stopped and nothing stands there`,due(id,'barrier-lines','edges'),() => {
   const g=game(Sim), p=g.p, edge=pieces(BARRIERS[id].edge), hill=pieces(BARRIERS[id].hill), gaps=BARRIERS[id].edge.filter(l => Math.hypot(l[0]-l.at(-3),l[2]-l.at(-1))>.01).flatMap(l => [[l[0],l[2]],[l.at(-3),l.at(-1)]]), // where a ledge begins, a line ends
      from=g.land.MOBS.slice(0,-1).map(m => g.land.at(...m.at)), open=(x,z,bare) => id==='isle'?g.land.open(x,z,bare):g.land.open(x,z,true,bare); let seed=7, met=0, past=0; const rnd=() => (seed=(seed*16807)%2147483647)/2147483647, none=[];
   for (let n=0;n<(id==='isle'?400:160);n++) { const [x,z]=from[n%from.length]; Object.assign(p,{ x, z, lx:x, lz:z }); const a=rnd()*2*Math.PI, near=l => l.filter(w => away(w,x,z)<32), E=near(edge), all=[...E,...near(hill)]; let out=false;
@@ -34,6 +34,6 @@ test('barriers: in Orc Canyon nothing but the rock, a fence or a drop stops the 
 test('barriers: while the gates are shut nobody gets round them into the shortcut', () => {
   const { ground, open }=game(CanyonSim).land, H=.25, seen=new Set(), key=(i,j) => i*1000+j, todo=[[24,0]]; while (todo.length) { const [i,j]=todo.pop(); for (let u=-1;u<2;u++) for (let v=-1;v<2;v++) { const k=key(i+u,j+v), x=(i+u)*H, z=(j+v)*H; if (seen.has(k)||!open(x,z,false,true)||Math.abs(ground(x,z)-ground(i*H,j*H))>.6) continue; seen.add(k); todo.push([i+u,j+v]); } }
   for (const [x,z] of [[95,-13.5],[118,-31],[205,0],[184,-20]]) assert.ok(seen.has(key(Math.round(x/H),Math.round(z/H))),`${x}, ${z}`); assert.ok(!seen.has(key(110/H,24.5/H))); assert.ok(!seen.has(key(140/H,26.5/H))); });
-test('barriers: over the strips in front of the ledges nobody gets past the shut gates either', () => {
+test('barriers: over the strips in front of the ledges nobody gets past the shut gates either',due('canyon'), () => {
   const g=new CanyonSim({ seed:4 }); g.begin([0]); const { ground }=g.land, H=.5, seen=new Set(), key=(i,j) => i*1000+j, todo=[[12,0]]; while (todo.length) { const [i,j]=todo.pop(); for (let u=-1;u<2;u++) for (let v=-1;v<2;v++) { const k=key(i+u,j+v), x=(i+u)*H, z=(j+v)*H; if (seen.has(k)||x>228||!g.bears(x,z)||!g.bears(x-u*H/2,z-v*H/2)||Math.abs(ground(x,z)-ground(i*H,j*H))>1) continue; seen.add(k); todo.push([i+u,j+v]); } }
   assert.ok(seen.has(key(410,0)),'the way itself is open'); assert.ok(!seen.has(key(220,49))); assert.ok(!seen.has(key(280,53))); });

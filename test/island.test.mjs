@@ -5,6 +5,7 @@ import { OBJECTS } from '../js/island-objects.js';
 import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/island-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
+import { due } from './due.js';
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, look=yaw => pack({ loose:true, yaw });
 const put=(g, x, z) => { const p=g.p; Object.assign(p,{ x, z, lx:x, lz:z }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick([press(i)]); return g; };
 const beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); }, all=[1,2,3,4,5,6,7,8,9,10,11,12,13], kinds=(g,k) => g.events.filter(e => e.kind===k);
@@ -62,7 +63,7 @@ test('island: campfires do nothing, and whoever falls starts on the beach with t
   const g=game(), [x,z]=at(...FIRES[0].at), [sx,sz]=at(...SPAWN.at); beat(g,1,4,5,6); put(g,x-1.5,z-1.2); g.p.health=40; run(g,120); assert.equal(g.p.health,40);
   for (const top of [false,true]) { if (top) { g.p.top=true; put(g,SHOT.to[0],SHOT.to[2]); g.wake(13); } g.p.pots=1; g.p.health=0; g.set(g.p,'dead'); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'fight'); assert.equal(g.p.health,100); assert.equal(g.p.pots,3); assert.ok(!g.atTop); assert.ok(Math.hypot(g.p.x-sx,g.p.z-sz)<1); assert.equal(g.left,9); assert.equal(g.s.f[14].mood,'home'); }
   assert.equal(g.s.falls,2); });
-test('island: the player can walk, sprint, dash, roll and jump up to the cannon from every side, and back down', () => {
+test('island: the player can walk, sprint, dash, roll and jump up to the cannon from every side, and back down',due('isle'), () => {
   const [cx,cz]=at(...CANNON.at); for (const how of ['walk','sprint','dash','roll','jump']) for (let k=0;k<24;k++) { const g=game(), p=g.p, a=k*Math.PI/12; for (let n=1;n<=13;n++) beat(g,n); put(g,cx+Math.sin(a)*8.5,cz+Math.cos(a)*8.5); if (!open(p.x,p.z)) continue;
     let chased=true; Object.defineProperty(g,'chased',{ get:() => chased }); let t=0; const go=(yaw,n) => run(g,n,() => pack({ loose:true, yaw, forward:1, [how]:how==='sprint'||t++%70===12 })); // while somebody is after him he can't climb in
     let near=99; for (let n=0;n<24;n++) { go(Math.atan2(cx-p.x,cz-p.z),10); near=Math.min(near,g.atCannon); } assert.ok(near<ISLAND.board-.2,`${how} from ${k*15} degrees stopped ${near.toFixed(2)} m away`); go(a,240); assert.ok(g.atCannon>6.5,`${how} back to ${k*15} degrees`);
@@ -72,7 +73,7 @@ test('island: the cannon waits until nobody is after the player, then shoots the
   run(g,Math.ceil((SHOT.load+SHOT.fly)*60)+3); assert.equal(g.p.shot,-1); assert.ok(g.atTop); assert.equal(g.p.foe,14); assert.deepEqual(g.targets(),[14]); assert.ok(Math.hypot(g.p.x-SHOT.to[0],g.p.z-SHOT.to[2])<.5);
   const b=g.s.f[14]; b.health=4; let n=0; while (g.s.phase==='fight'&&n++<3000) { g.p.health=100; g.p.posture=0; g.tick([pack({ foe:14, forward:g.dist()>1.5?1:0, attack:n%20<3 })]); const [cx,cz]=at(...BOSS.at); assert.ok(Math.hypot(g.p.x-cx,g.p.z-cz)<12.01); }
   assert.equal(g.s.winner,0); run(g,60*RULES.roundEnd+5); assert.equal(g.s.phase,'over'); g.tick([pack({ rematch:true })]); assert.equal(g.s.phase,'fight'); assert.equal(g.left,13); });
-test('island: with any buttons nobody leaves the land, and the same seed and buttons give the same game', () => {
+test('island: with any buttons nobody leaves the land, and the same seed and buttons give the same game',due('isle'), () => {
   const play=seed => { const g=game({ seed }); let r=seed; const rnd=() => (r=r*16807%2147483647)/2147483647; let b={}; for (let i=0;i<60*90;i++) { if (i%15===0) b={ loose:rnd()<.5, yaw:rnd()*6.28, forward:rnd()*2-.6, side:rnd()*2-1, attack:rnd()<.3, block:rnd()<.3, roll:rnd()<.1, dash:rnd()<.1, jump:rnd()<.1, sprint:rnd()<.3, rematch:rnd()<.1, foe:Math.floor(rnd()*15)-1 }; if (i%600===0) put(g,...at(...[SPAWN,FIRES[0],FIRES[1],...MOBS.slice(0,13)][i/600|0].at).map(v => v+1.6)); g.tick([pack(b)]);
       if (g.p.shot<0) for (const f of g.s.f) assert.ok(open(f.x,f.z)||f.state==='dead',`${f.w} at ${f.x}, ${f.z}`); } return g; };
   for (const s of [3,8]) assert.deepEqual(play(s).s,play(s).s); });

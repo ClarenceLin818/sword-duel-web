@@ -1,15 +1,15 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
-import { BOSSES } from '../js/bosses.js';
+
 import { HOW } from '../js/blocks.js';
 import { WIZARD } from '../js/wizard.js';
 import { WIZARD_MOVES } from '../js/wizard-moves.js';
 import { GrandWizardSim, GRAND, GRANDSTAFF, vanished, streamAt } from '../js/grandwizard.js';
-import { GRAND_MOVES as M, GRAND_CLIPS, STORM, STREAM, BLINK, CAST, SCALE, ROBE, robe, bossPose, bossBones, bossStretch, bossSticks } from '../js/grandwizard-moves.js';
+import { GRAND_MOVES as M, GRAND_CLIPS, STREAM, BLINK, CAST, SCALE, ROBE, robe, bossPose, bossBones, bossStretch, bossSticks } from '../js/grandwizard-moves.js';
 import { PARTS, PAINT } from '../js/grandwizard-model.js';
 import { PARTS as PLAIN } from '../js/wizard-model.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new GrandWizardSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=b.blinkAt=b.stormAt=b.streamAt=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
@@ -19,11 +19,9 @@ const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=b => b.spT>
 test('grand wizard: he can be chosen in practice, and has more health and does more damage than the Wizard', () => {
   assert.equal(mobOf('grandwizard').Sim,GrandWizardSim); assert.equal(MOBS.filter(m => m.id==='grandwizard').length,1); assert.ok(GRAND.health>WIZARD.health*4); assert.ok(GRAND.posture>WIZARD.posture); assert.ok(SCALE>1);
   assert.equal(M.zap.hits[0].damage,WIZARD_MOVES.bolt.hits[0].damage*1.5); assert.equal(M.scepter.hits[0].damage,WIZARD_MOVES.crook.hits[0].damage*1.5); assert.ok(M.storm.hits.every(h => h.damage>M.zap.hits[0].damage)); });
-test('grand wizard: his moves have names that no other opponent uses', () => { const others=[...BOSSES,...MOBS.filter(m => m.kit&&m.id!=='grandwizard')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
 test('grand wizard: his fists never leave the staff, it stays out of the ground, and his robe covers his legs', () => {
   for (const [k,m] of [...Object.entries(M),...Object.entries(GRAND_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t), B=bossBones(q), n=`${k} ${t.toFixed(2)}`; assert.ok(bossStretch(q)<.02,n); for (const b in B) assert.ok(B[b].at.every(Number.isFinite),n); assert.ok(bossSticks(q).staff[1][1]>-.03,n); assert.ok(B.staff.at[1]-B.staff.y[1]*.8>-.05,`${n} foot of the staff`); const R=robe(B); assert.equal(R.length,ROBE.rows.length); for (const r of R) for (const p of r) assert.ok(p.every(Number.isFinite)&&p[1]>=0,n); }
   for (const p of PARTS) { for (const c of p.c) assert.ok(PAINT[c],c); assert.ok(p.v.every(Number.isFinite)); } assert.ok(PARTS.length>PLAIN.length); });
-test('grand wizard: twenty basic hits beat him with every weapon', () => { for (const w of [0,1,2]) { const g=face(1.4,{ w }), b=g.s.f[1]; for (let i=0;i<20;i++) { assert.notEqual(b.state,'dead'); b.posture=0; g.resolve(0,'slash1'); } assert.equal(b.state,'dead'); } });
 test('grand wizard: his bolt hits near and far, a block lets two thirds through, a parry nothing, and four parries break his posture', () => {
   for (const d of [1.2,3,7,14]) { const g=run(face(d),'zap'); assert.equal(of(g,'hit').length,1,`at ${d}`); assert.equal(of(g,'hit')[0].damage,18); }
   let g=run(face(7),'zap',() => ({ block:true })); assert.equal(of(g,'block').length,1); assert.equal(g.s.f[0].health,RULES.health-12); assert.equal(of(g,'burn')[0].move,'zap');
@@ -48,9 +46,6 @@ test('grand wizard: a blow while he is gone passes through, and he doesn’t tel
   const h=face(1.3), [p,q]=h.s.f; q.blinkAt=0; h.breaks(1); for (let i=0;i<9&&p.state!=='attack';i++) h.start(p,'critical'); while (p.state==='attack') { h.tick(NEUTRAL,NEUTRAL); assert.notEqual(q.move,'blink'); } assert.ok(q.health<GRAND.health); });
 test('grand wizard: he uses every move, and never leaves the floor', () => { const seen=new Set(); for (let seed=1;seed<=6;seed++) { const g=face(6,{ seed }), [a,b]=g.s.f; b.wait=.2; b.blinkAt=0; b.stormAt=3; b.streamAt=6; for (let i=0;i<60*30;i++) { a.health=RULES.health; a.posture=0; g.tick(pack({ forward:i%500<250?1:0 }),NEUTRAL); if (b.state==='attack') seen.add(b.move); assert.ok(g.open(b.x,b.z)>0); assert.ok(!b.block); } } assert.deepEqual([...seen].sort(),['blink','scepter','storm','stream','zap']); });
 test('grand wizard: a second bolt never starts while the first is still flying', () => { for (const d of [5,9,14]) { const g=face(d), [a,b]=g.s.f; g.string(b,a,'twice'); b.spLead=0; for (let i=0;i<260;i++) { if (flying(b)) a.x=3; const was=b.spT, fly=flying(b); g.tick(NEUTRAL,NEUTRAL); if (b.spT>=0&&b.spT<was) assert.ok(!fly,`at ${d}`); } } });
-test('grand wizard: a saved fight log plays back the same fight and names him and his moves', () => {
-  const g=new GrandWizardSim({ practice:true, seed:9, mob:'grandwizard' }), log=new Recorder(g,[0,0],2,9); g.begin([0,0],2); for (let i=0;i<1800;i++) { const a=pack({ map:2, forward:i%90<50?1:0, attack:i%47<4 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,94); assert.match(text,/Grand Wizard/); assert.match(text,/teleport/i); });
 test('grand wizard: his state can be sent and his sounds are there', () => { const b=face(5).s.f[1]; for (const k of GRANDSTAFF.numbers) assert.ok(Number.isFinite(b[k]),k); assert.ok(GRANDSTAFF.check(b)); for (const f of ['zapgather1','zapbolt1','zapburst1','zapburst2','zapmark1','zapstream1','zapstream2','thunder1','thunder2','blinkout1','blinkin1']) assert.ok(fs.existsSync(new URL(`../sounds/${f}.flac`,import.meta.url)),f); assert.equal(ARMS.grandstaff.sounds.block,'woodblock'); assert.ok(BLINK.out<BLINK.moves&&BLINK.moves<BLINK.back); });
 test('grand wizard: the stream burns whoever stands in it again and again, blocking or not, but holds nobody fast, and beats nobody who is at full health', () => {
   assert.ok(UNPARRYABLE.includes('stream')); for (const block of [false,true]) { const g=run(face(8),'stream',() => ({ block })), n=of(g,'burn').length; assert.ok(n>=9&&n<=10,`${n}`); assert.equal(g.s.f[0].health,RULES.health-n*STREAM.damage); assert.equal(of(g,'hit').length+of(g,'block').length+of(g,'parry').length,0); assert.notEqual(g.s.f[0].state,'hit'); }

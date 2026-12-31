@@ -3,9 +3,9 @@ import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } fr
 import { MOBS, mobOf } from '../js/mobs.js';
 import { KNIGHT } from '../js/knight.js';
 import { MountedSim, MOUNTED, CHARGE, rides, reddens } from '../js/mounted.js';
-import { MOUNTED_MOVES as M, MOUNTED_CLIPS, BODY, bossPose, bossBones, tread, paceOf } from '../js/mounted-moves.js';
+import { MOUNTED_MOVES as M, MOUNTED_CLIPS, bossPose, bossBones, tread, paceOf } from '../js/mounted-moves.js';
 import { PARTS } from '../js/mounted-model.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const COMBO=['hew','cross','trample'];
@@ -32,16 +32,8 @@ test('mounted: a roll, a dash or a run to the side gets away from the charge', (
 test('mounted: his sword is red for long enough before anybody can be hit, and until he brakes', () => { const g=face(5,{ map:1 }); g.s.f[1].z=-4.6; g.s.f[0].z=0; let red=-1, hit=-1; run(g,'ridedown',() => ({}),b => { if (red<0&&reddens(b,b.t)>.9) red=b.t; if (hit<0&&g.events.some(e => e.kind==='hit')) { hit=b.t; assert.ok(rides(b)); } }); assert.ok(hit-red>=.40,`${red} ${hit}`); });
 test('mounted: he takes a moment to turn round, as a horse does', () => { const g=face(2.4); const b=g.s.f[1]; b.face=Math.PI; let was=b.face; for (let i=0;i<120;i++) { g.tick(NEUTRAL,NEUTRAL); const d=Math.abs(Math.atan2(Math.sin(b.face-was),Math.cos(b.face-was))); assert.ok(d<=MOUNTED.aim/60*1.3+1e-6); was=b.face; } assert.ok(Math.abs(Math.atan2(Math.sin(b.face),Math.cos(b.face)))<.3); });
 test('mounted: nobody stands inside the horse, from the front, the side or behind', () => { for (const a0 of [0,1.57,3.14]) { const g=face(1), [a,b]=g.s.f; b.wait=1e9; for (let i=0;i<90;i++) { b.face=0; if (i===0) { a.x=Math.sin(a0)*3; a.z=Math.cos(a0)*3; } g.tick(pack({ forward:1 }),NEUTRAL); } assert.ok(g.dist()>RULES.radius,`${a0} ${g.dist()}`); } });
-test('mounted: ten basic hits beat him with every weapon, and three parries break his posture', () => {
-  for (let w=0;w<WEAPON_IDS.length;w++) { const g=face(1.7,{},w), b=g.s.f[1]; let n=0; while (b.health>0) { b.posture=0; g.resolve(0,['slash1','slash2','slash3'][n%3]); n++; } assert.equal(n,10,WEAPON_IDS[w]); }
-  assert.equal(Math.ceil(MOUNTED.posture/KNIGHT.parried),3); });
 test('mounted: he can be struck from behind, but not at a gallop, and keeps his back turned', () => { const g=face(2.3), [a,b]=g.s.f; a.z=-2.3; a.face=0; assert.ok(g.exposed(b)); g.tick(pack({ attack:true }),NEUTRAL); const was=b.face; for (let i=0;i<120&&!g.events.some(e => e.kind==='hit');i++) g.tick(NEUTRAL,NEUTRAL); assert.ok(b.backed); assert.equal(b.face,was); assert.ok(b.health<b.most);
   const h=face(9,{ map:1 }), c=h.s.f[1]; h.begins(c,h.s.f[0],'ridedown'); while (!rides(c)) h.tick(pack(h.keys),NEUTRAL); assert.ok(!h.exposed(c)); });
-test('mounted: he fights by himself with all his moves, stays on every map, and in the rounds of a duel', () => {
-  for (let map=0;map<FLOORS.length;map++) { const used=new Set(), g=new MountedSim({ seed:3+map, endless:true }); g.begin([0,0],map); for (let i=0;i<60*70;i++) { g.tick(pack({ map, side:i%200<100?1:-1, forward:i%90<30?1:0 }),NEUTRAL); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) used.add(e.move); const f=g.s.f[1]; assert.ok(g.open(f.x,f.z)>-.01); } assert.deepEqual([...used].sort(),[...COMBO,'ridedown'].sort(),`map ${map}`); }
-  const h=new MountedSim({ seed:9 }); h.begin([0,0],0); assert.equal(h.goal,RULES.wins); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.equal(h.s.phase,'over'); assert.equal(h.s.wins[1],RULES.wins); });
-test('mounted: a saved fight log plays back the same fight and names him', () => { const g=new MountedSim({ seed:42, practice:true, mob:'mounted' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, attack:i%50<4, block:i%130>90, side:i%200<60?1:0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); assert.match(write(L,68),/Mounted Knight/); });
 // A level has none of him yet, so Orc Canyon's Bullhorns are mounted knights here.
 const { trail }=await import('../js/island.js'), { LAND, OBJECTS }=await import('../js/canyon-map.js'), { TrollSim }=await import('../js/troll.js'), { wakes }=await import('../js/mounted.js');
 const PLACES=LAND.MOBS.map(m => ({ ...m, kind:m.kind==='bullhorn'?'mounted':'troll' })), RIDERS=PLACES.flatMap((m,i) => m.kind==='mounted'?[i]:[]), OTHER={ name:'Troll', Sim:TrollSim, wide:.52, tall:1.25 };

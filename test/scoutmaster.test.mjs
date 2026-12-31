@@ -2,9 +2,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
 import { SCOUT } from '../js/scout.js';
-import { ScoutmasterSim, SCOUTMASTER, LONGARMS } from '../js/scoutmaster.js';
+import { ScoutmasterSim, LONGARMS } from '../js/scoutmaster.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/scoutmaster-moves.js';
-import { Recorder, replay, write } from '../js/log.js'; import { BOSSES } from '../js/bosses.js'; import { drills } from '../js/drills.js'; import { NUMBERS } from '../js/numbers.js'; import { Session } from '../js/session.js'; import { IslandSim } from '../js/island.js';
+ import { BOSSES } from '../js/bosses.js'; import { drills } from '../js/drills.js'; import { NUMBERS } from '../js/numbers.js'; import { Session } from '../js/session.js'; import { IslandSim } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const g=new ScoutmasterSim({ seed:5, ...opts }); g.begin([0,0],opts.map||0); while (g.s.phase==='count') g.tick(pack({ map:opts.map||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; g.events.length=0; return g; };
@@ -34,8 +34,6 @@ test('scoutmaster: he fights by himself with all his moves, on the map and in th
   for (let i=0;i<60*60;i++) { const [a,b]=g.s.f; if (g.s.phase==='fight') { a.health=100; b.health=b.most; } g.tick(pack({ map:3 }),NEUTRAL); assert.equal(g.s.map,3); if (b.state==='attack') used.add(b.move); assert.equal(b.hot,false); } assert.deepEqual([...used].sort(),['grab','hold','slam','swipe','swipe2']);
   g.opts.endless=false; const wins=[0,0]; const h=new ScoutmasterSim({ seed:9 }); h.begin([0,0],0); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.equal(h.s.phase,'over'); assert.deepEqual([...h.s.wins],[0,RULES.wins]); });
 test('scoutmaster: a practice fight with endless health goes on after the scream', () => { const g=run(face(1.8,{ endless:true }),'grab'); assert.equal(g.s.f[0].health,RULES.health); });
-test('scoutmaster: a saved fight log plays back the same fight and names him', () => { const g=new ScoutmasterSim({ seed:42, practice:true, mob:'scoutmaster' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, forward:1, attack:i%40<4, roll:i%200===0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,56); assert.match(text,/Scoutmaster/); assert.match(text,/swipe/); });
 
 test('the view keeps no value under the name of one of its methods', () => {
   const code=fs.readFileSync(new URL('../js/view.js',import.meta.url),'utf8'), methods=[...code.matchAll(/^  (?:get )?(\w+)\([^\n]*\) \{/gm)].map(m => m[1]);

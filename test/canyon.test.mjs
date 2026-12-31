@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { loadWeapons, pack, RULES, copyState } from '../js/sim.js';
 import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
 import { CanyonSim } from '../js/canyon.js'; import { singleOf } from '../js/lands.js'; import { aimLeap } from '../js/aim.js'; import { WAY } from '../js/area-level.js';
@@ -15,7 +15,7 @@ const walk=(g, x, z, near=1) => { let n=0; while (Math.hypot(g.p.x-x,g.p.z-z)>ne
 test('canyon: everyone is there, on ground where they can stand and fight, and it climbs all the way', () => {
   const count={}; for (const m of MOBS) { count[m.kind]=(count[m.kind]||0)+1; for (const [x,z] of m.patrol||[m.at]) { assert.ok(open(x,z),`${m.kind} ${x} ${z}`); if (m.kind!=='chop') for (let a=0;a<6.28;a+=.8) assert.ok(Math.abs(ground(x+Math.cos(a)*.6,z+Math.sin(a)*.6)-ground(x,z))<.3); } } assert.deepEqual(count,{ orcclub:6, orcaxe:5, troll:2, chieftain:1, bullhorn:2, chop:1 });
   const h=[SPAWN.at,FIRES[0].at,FIRES[1].at,CANNON.at].map(a => ground(...a)); for (let i=1;i<4;i++) assert.ok(h[i]>h[i-1]+3); assert.equal(MOBS.at(-1).kind,'chop'); });
-test('canyon: a player can walk up to everybody and everything, also to the Trolls above the way', () => {
+test('canyon: a player can walk up to everybody and everything, also to the Trolls above the way',due('canyon'), () => {
   const Q=.2, key=(i,j) => i+','+j, got=new Set([key(Math.round(SPAWN.at[0]/Q),0)]), todo=[[Math.round(SPAWN.at[0]/Q),0]];
   while (todo.length) { const [i,j]=todo.pop(), h=ground(i*Q,j*Q); for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) { const u=i+a, v=j+b, k=key(u,v); if (got.has(k)||!open(u*Q,v*Q)||Math.abs(ground(u*Q,v*Q)-h)>=.4) continue; got.add(k); todo.push([u,v]); } }
   const near=([x,z], r) => { for (let i=Math.round((x-r)/Q);i*Q<=x+r;i++) for (let j=Math.round((z-r)/Q);j*Q<=z+r;j++) if (got.has(key(i,j))&&Math.hypot(i*Q-x,j*Q-z)<=r) return true; return false; };
@@ -42,7 +42,7 @@ test('canyon: beating Big Chop is the end', () => { const g=game(); beat(g,...al
 test('canyon: the state can be copied and played again to the same end, with four players', () => {
   const g=game({ players:4 }); g.wake(0,0); run(g,300,(i,k) => pack({ loose:true, yaw:1.5+k*.1, forward:1, attack:i%50<3 })); const was=copyState(g.s), press=(i,k) => pack({ loose:true, yaw:1.5+k*.2, forward:1, attack:i%40<3 }); run(g,300,press); const end=JSON.stringify(g.s); g.s=was; run(g,300,press); assert.equal(JSON.stringify(g.s),end);
   assert.ok(g.sound(g.s,g.seats.map(i => g.s.f[i]))); });
-test('canyon: friends keep in step over a poor connection, with a Troll throwing, a chest opened and Big Chop awake, and a broken state is refused', () => {
+test('canyon: friends keep in step over a poor connection, with a Troll throwing, a chest opened and Big Chop awake, and a broken state is refused',due('canyon'), () => {
   const N=3, idle=look(0); let r=9, now=0, longest=0; const rnd=() => (r=r*16807%2147483647)/2147483647, mail=[], seats=game({ players:N }).seats, stage=eye => { const g=game({ players:N, eye }); beat(g,...all.filter(i => ![10,13].includes(i))); put(g,174,-4); put(g,...CHEST2.at.map((v,i) => v+[-.9,1.1][i]),g.seats[1]); put(g,258,0,g.seats[2]); g.s.f[g.seats[2]].top=true; g.wake(12,0); g.wake(CHOP-1,g.seats[2]); return g; };
   const ss=seats.map((eye,me) => new Session(stage(eye),me,2,idle,(m,to) => { const d=JSON.stringify(m); longest=Math.max(longest,d.length); if (rnd()>.05) mail.push([now+40+rnd()*80,me,to??(me?0:1),d]); },() => now,N,1));
   const post=() => { for (let k=mail.length-1;k>=0;k--) if (mail[k][0]<=now) { const [,from,to,d]=mail.splice(k,1)[0]; ss[to].receive(JSON.parse(d),from); } }, press=(k,i) => k===1&&i>20&&i<30?USE:pack({ loose:true, yaw:i/50+k, forward:k===1?0:1, attack:i>60&&i%45<3, block:i>60&&i%90>70 });

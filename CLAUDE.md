@@ -64,8 +64,12 @@ To find where one thing is wired in, grep for an example's id instead of reading
 
 ## Tests
 
-- `npm run test:quick` runs only the tests that read the files you changed and prints only failures. Use it while working. `node tools/test-quick.mjs sumo boss` runs named test files.
-- `npm test` runs everything the same quiet way (about 1,000 tests, three minutes). Run it once, right before publishing.
+- **While building, only `npm run test:quick`** (or `node tools/test-quick.mjs --since main` on a branch with commits; `node tools/test-quick.mjs sumo boss` for named files). It runs the tests that read the files you changed and prints only failures. Slow tests of single maps run only if a file of that map changed (`test/due.js`; `node tools/changed-maps.mjs` lists each map's files), and it says how many were left out.
+- **Don't run `npm test` in a thread that builds something.** GitHub runs every test and the browser check at each push to any branch (`.github/workflows/tests.yml`, about six minutes). Push, end the turn, and read the result later:
+  `gh api repos/ClarenceLin818/sword-duel-web/commits/<full sha>/check-runs --jq '.check_runs[]|.name+": "+.status+" "+(.conclusion//"")'`. What failed is in the job's log: `gh api repos/ClarenceLin818/sword-duel-web/actions/jobs/<check run id>/logs | grep -A6 FAIL`.
+- `npm test` runs everything here (about five minutes): only for the release thread, and only if GitHub can't be read.
+- `npm run smoke` starts the game in a real browser and begins every way to play once: every level, a Run, the tutorial, every boss and every enemy (two minutes). It finds errors in drawing, menus and the fight screen, which no test loads. `node tools/smoke.mjs sumo canyon` tries only those. Run that after changing `view.js`, `ui.js`, `main.js`, a `*-look.js` or a `*-world.js`.
+- **No new test file per mob.** `test/mobs.test.mjs` checks every mob; a new one gets a line in its table. The same goes for attacks (`types`), roles, kits, weapon classes and maps: whoever is in the catalog is checked. A file of its own is only for what nobody else does.
 - Never run `node --test` bare for a look: it prints about 200 KB. `npm run test:verbose` exists for the rare case you need it; pipe it to a file and grep.
 - Don't re-run a suite that passed if nothing changed since.
 
@@ -74,8 +78,8 @@ To find where one thing is wired in, grep for an example's id instead of reading
 1. Work on a branch. Hand work to another thread as a branch name, not as a patch file.
 2. `git fetch origin main` and rebase or merge right before. Never force push `main`. Never push a clone made before 27 Dec 2026 12:56 (history was rewritten then to remove a sound that must not return).
 3. If any file under `js/`, `css/`, `data/` or `index.html` changed: raise `data-version` at the top of `index.html`, the only place where the number stands. After adding or removing a file in `js/`: `node tools/files.mjs` (`test/files.test.mjs` checks). Changes to `docs/`, `tools/`, `test/` and this file need no new version.
-4. `npm run roster`, then `npm test`. All must pass.
-5. Commit as `Version N: what changed for players`, push to `main`.
+4. `npm run roster`, commit as `Version N: what changed for players`, and push that commit to a branch first. Both checks on GitHub, `tests` and `browser`, must pass for exactly this commit (see Tests).
+5. Then push the same commit to `main`. If `main` has moved meanwhile, merge and check again.
 6. Don't open the live page's js files with the new number before the Pages run is done: that browser keeps the old file under the new number for ten minutes.
 
 All players in a fight need the same version.

@@ -18,7 +18,8 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - `js/<name>-card.js`: what the menus say, `tier`, `cast`, the picture's place, the arena at the end, the enemies and bosses who are new, and the functions that fetch the files. Copy `js/canyon-card.js`; the fields are explained at the top of `js/catalog.js`.
 - Wire in: import the card in `js/catalog.js` and add it to `CARDS`, then `node tools/files.mjs`. Nothing else: menus, invites, sound, map and network go by the card.
 - `img/level-<id>.jpg`: open `tools/level-maps.html`.
-- Tests: `test/maps.test.mjs` covers the new map by itself (everybody on open ground, everything reachable, card and files agree, works without the other maps). To extend: `barriers`, `fall`, `respawn`, `sight`, `levels`, `level-map`, `camera`, plus `test/<name>.test.mjs`.
+- Tests: `test/maps.test.mjs` covers the new map by itself (everybody on open ground, everything reachable, card and files agree, works without the other maps). To extend: `barriers`, `fall`, `respawn`, `sight`, `levels`, `level-map`, `camera`, plus `test/<name>.test.mjs`. A test of one map that takes more than about three seconds gets `due('<id>')` after its name (`test/due.js`): then `test:quick` runs it only after a change to that map, and GitHub always.
+- **A variant that is generated from a base map gets no tests of its own.** The area checker judges it (`faults` in `js/area-check.js`, 0.3 seconds a map, see [AREAS.md](AREAS.md)); tests per map are for the hand-made base maps. If a variant goes wrong in a way the checker didn't see, add that to the checker.
 
 ## Every level must have (Clarence's standing rules) — tick each before handing over
 
@@ -35,7 +36,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] The price of a level-up in `js/levels.js` (the Souls per enemy are in `js/numbers.js`).
 - [ ] The boss starts when players land in his arena.
 
-Then: `npm run test:quick`, a play-through, a preview for Clarence, and a branch for the releaser.
+Then: `npm run test:quick`, `node tools/smoke.mjs <id>`, a play-through, a preview for Clarence, and a branch for the releaser.
 
 ## Its place in a Run
 

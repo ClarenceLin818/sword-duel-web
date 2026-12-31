@@ -5,6 +5,7 @@ import { CanyonSim } from '../js/canyon.js';
 import { KingdomSim } from '../js/kingdom.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
+import { due } from './due.js';
 const TOP=14, SCOUTMASTER=13, game=(god, opts={}) => { const g=new IslandSim({ seed:4, god, ...opts }); g.begin([0]); return g; }, still=pack({ loose:true });
 const put=(g, x, z) => Object.assign(g.p,{ x, z, lx:x, lz:z });
 // The player d metres in front of mob i, who has noticed them. The others are out of the way.
@@ -31,7 +32,7 @@ test('God mode in the levels: any one hit beats anyone, also from a block and wi
     const how=g.judge(i).resolve(0,move); assert.equal(how,'hit',name); assert.equal(m.health,0,name); assert.equal(m.state,'dead',name); assert.equal(g.s.f.filter(f => f.state==='dead').length,1,name); } } });
 test('island, God mode: the first attack and one shot are enough for Big Toast, and without it they are not', () => {
   for (const shot of [false,true]) for (const god of [false,true]) { const g=game(god), m=facing(g,TOP,2.2); m.wait=1e9; if (shot) Object.assign(g.p,{ gun:true, ready:0 }); for (let n=0;n<70;n++) g.tick([pack({ attack:!shot&&n<4, map:shot&&n<4?1:0, foe:TOP })]); assert.equal(m.state==='dead',god); assert.ok(m.health<m.most); } });
-test('God mode in the levels: the cannon and the catapults take the player whoever is after them and whatever they are doing', () => {
+test('God mode in the levels: the cannon and the catapults take the player whoever is after them and whatever they are doing',due('isle','canyon','kingdom'),() => {
   const busy={ standing:{}, attacking:{ attack:true }, blocking:{ block:true }, rolling:{ roll:true }, jumping:{ jump:true } }, by=(Sim, god) => { const g=new Sim({ seed:4, god }); g.begin([0]); const [x,z]=g.land.at(...g.land.CANNON.at); put(g,x-ISLAND.board+.3,z); for (let k=0;k<g.land.MOBS.length-1;k++) { if (k<2) { const m=g.s.f[k+1]; Object.assign(m,{ x:x-9, z:z+k*2-1, home:[x-9,z+k*2-1] }); m.lx=m.x; m.lz=m.z; } g.wake(k); } return g; }; // two of them close by, the others on their way
   for (const Sim of [IslandSim,CanyonSim,KingdomSim]) {
     const off=by(Sim,false); assert.ok(off.chased&&off.barred); off.tick([still]); off.tick([still]); assert.equal(off.p.shot,-1);
