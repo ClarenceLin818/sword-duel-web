@@ -1,21 +1,25 @@
 // The land of a map in a kingdom: a hill with paved ways, walls along their edges, houses, a brook and a tower with floors above each other. It takes the same list as area-land.js and gives back the same names, so a map of areas (area.js) can be built on either; a look says which (LOOK.land). It is the way Kingsbell Road's ground was worked out, but for any list. No drawing here.
 // Nobody is ever stopped by something that can't be seen: the edge of where one can walk is a line in the land itself (see cleave), and along that line stands a bank, a wall or a parapet (see edges).
 // What it takes besides what area-land.js does:
+// ways: with cut a way ends square, not round, so that it doesn't reach on to a stair that begins there.
 // tower: { mid, floor, door, floors }, see area-tower.js; one at most. houses: [the middle of the front x, z, which way it looks, how wide and deep, how high the door is (null: as high as the hill there), how high the eaves are over that, how high the roof, whether its gable looks ahead, how far the roof reaches over the side walls].
 // brooks: { back: from the world to the brook's own metres, where it runs along z, water: how high it is }. grounds: { is, holds(x, z, q) }: what the floor is made of there: meadow, cobble, sand, dirt or slab; the first that holds counts, otherwise what groundAt(x, z) says. styles: the same for what stands along the edge: field, cobble, parapet, town, yard, castle; otherwise what edgeAt(x, z) says.
+// tracks: [from, to] as [x, z, 0]: where the trodden road goes on through a meadow that is no way, but a place.
 // lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-castle.js: { from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z), names: what else the land has of it }.
 import { soar } from './sim.js';
 import { noise } from './area-land.js';
 import { towerOf, TOWER, RIM } from './area-tower.js';
 // As seg in area-land.js: how far x, z is from the line from a to b, and how high it is there.
 const seg=(x,z,a,b) => { const dx=b[0]-a[0], dz=b[1]-a[1], l=dx*dx+dz*dz, u=l?((x-a[0])*dx+(z-a[1])*dz)/l:0, t=u<0?0:u>1?1:u, p=x-a[0]-dx*t, q=z-a[1]-dz*t; return [Math.sqrt(p*p+q*q),a[2]+(b[2]-a[2])*t]; };
+// How far x, z is past b, for somebody who came from a.
+const ahead=(x,z,a,b) => { const dx=b[0]-a[0], dz=b[1]-a[1]; return ((x-b[0])*dx+(z-b[1])*dz)/(Math.sqrt(dx*dx+dz*dz)||1); };
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); }, hash=(x, y) => { const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); };
 // The edge of where one can walk runs along the sides of triangles, and so do the foot and the top of the bank, LIP and EDGE metres further out. The wall that stands on the edge covers the ground up to LIP, which stays as flat as the floor, so that the bank rises behind the wall and never through it.
 export const LIP=.6, EDGE=1.25;
 const WALLS={ field:[.55,1.42], cobble:[.8,2.2], parapet:[.55,1.06], town:[.65,2.98], yard:[.65,2.75], castle:[1.05,3.9] }; // how wide the walls at the edge are, and how high
 const BODY=.35;
 
-export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], brooks=[], grounds=[], styles=[], lows=[], groundAt=() => '', edgeAt=() => '', wall=() => 2.5, views=[], cap, coast, low=-14, isle, far=Infinity, end, box:[X0,Z0,X1,Z1], solid=[] }) {
+export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], brooks=[], grounds=[], styles=[], lows=[], tracks=[], groundAt=() => '', edgeAt=() => '', wall=() => 2.5, views=[], cap, coast, low=-14, isle, far=Infinity, end, box:[X0,Z0,X1,Z1], solid=[] }) {
   const PADS=pads, WAYS=[...ways], tw=tower&&towerOf(tower), CAVE=tw?.CAVE, LAST=tw?.LAST??0, SOLID=solid, WILD=[], LOW=low, V=[], TRI=[], OF=[], CELL=[], S=1.15, NX=Math.ceil((X1-X0)/S), NZ=Math.ceil((Z1-Z0)/S), I=(i,j) => j*(NX+1)+i;
   const away=(x, z) => tw?tw.away(x,z):1e9, atPit=(x, z) => isle?Math.hypot(x-isle.at[0],z-isle.at[1]):1e9;
 
@@ -24,7 +28,7 @@ export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], 
   function floorAt(x, z) { let d=1e9, h=0, n=0, kind='';
     const take=(e, y, k) => { if (e<d) { d=e; kind=k; } let w=e>0?e+.12:.12; w*=w; w=1/(w*w); h+=y*w; n+=w; };
     for (const [a,b,r,y] of PADS) take(Math.sqrt((x-a)*(x-a)+(z-b)*(z-b))-r,y,'pad');
-    for (const W of WAYS) { let e=1e9, y=0; for (let i=1;i<W.p.length;i++) { const s=seg(x,z,W.p[i-1],W.p[i]); if (s[0]<e) [e,y]=s; } take(e-W.w,y,W.kind); }
+    for (const W of WAYS) { let e=1e9, y=0; for (let i=1;i<W.p.length;i++) { const s=seg(x,z,W.p[i-1],W.p[i]); if (s[0]<e) [e,y]=s; } take(W.cut?Math.max(e-W.w,ahead(x,z,W.p[1],W.p[0]),ahead(x,z,W.p.at(-2),W.p.at(-1))):e-W.w,y,W.kind); }
     const r=away(x,z); if (r<19) take(r-TOWER.r+TOWER.wall,CAVE.floor,'hall');
     return { d, h:h/n, kind }; }
 
@@ -52,7 +56,7 @@ export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], 
     const e=rough(x,z); return e>4.2?h:e<-2?LOW:cliff(h,e); }
 
   // What the floor of the ways is made of. Every area has one ground throughout, whatever ways and places meet in it.
-  const ROADS=ways.filter(W => W.kind==='main').flatMap(W => W.p.slice(1).map((b,i) => [W.p[i],b,Math.min(W.w,3.2)]));
+  const ROADS=ways.filter(W => W.kind==='main').flatMap(W => W.p.slice(1).map((b,i) => [W.p[i],b,Math.min(W.w,3.2)])).concat(tracks.map(([a,b]) => [a,b,3.2]));
   let FIRES=[]; // set by area.js: the grass is gone round them
   function paving(x, z, q=floorAt(x,z), n=noise(x/3.3,z/3.3)) { const is=grounds.find(g => g.holds(x,z,q))?.is||groundAt(x,z)||'cobble'; if (is!=='meadow') return is;
     if (q.kind==='door'||doorway(x,z)<1.15) return 'cobble'; const fire=Math.min(...FIRES.map(f => Math.hypot(x-f.at[0],z-f.at[1])))<3.6; if (!fire&&ROADS.some(([a,b,w]) => seg(x,z,a,b)[0]<w-.7+(n-.5)*.9)) return 'road'; return fire?'dirt':'meadow'; }

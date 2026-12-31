@@ -243,6 +243,7 @@ export class KingdomSim extends ROAD.Sim {
   // ---------- once Sir Brightmane is beaten ----------
   // That isn't the end: the way back and the castle open. It ends on the throne, or when the player falls who is on their own.
   get won() { return false; }
+  get cleared() { return this.s.since>=0; }
   frees() { const s=this.s; s.since=0; for (const i of this.seats) { s.f[i].top=s.f[i].fresh=false; } this.events.push({ kind:'freed', by:0, vs:TOP, tick:s.tick }); }
   // What a state that comes over the network has to hold besides Scout Island's.
   sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return super.sound(s,us)&&WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir,s.prize,s.hauls,s.backs].every(Number.isInteger)&&s.prize>=0&&s.prize<=3&&s.hauls>=0&&s.hauls<16&&s.backs>=0&&s.backs<16&&s.act>=0&&s.act<=ACT.roar&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&typeof p.out==='boolean'); }

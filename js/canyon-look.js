@@ -2,7 +2,7 @@
 import { orcs, PAINT } from './orc-props.js';
 import { along } from './area-props.js';
 import { fortress, FORT_PAINT } from './fortress-props.js';
-export const LOOK={ things:[orcs,fortress], paint:{ ...PAINT, ...FORT_PAINT, bank:{ hex:'#8A5239' } }, sea:'#c98b62', thin:['sage','sage2','rope'], haze:['#F0B98A',45,520], floor:'#8A5239', puffs:['#A47F78','#93716E'], dust:['#D9A57C','#B9774C'],
+export const LOOK={ lacks:['storeys'], things:[orcs,fortress], paint:{ ...PAINT, ...FORT_PAINT, bank:{ hex:'#8A5239' } }, sea:'#c98b62', thin:['sage','sage2','rope'], haze:['#F0B98A',45,520], floor:'#8A5239', puffs:['#A47F78','#93716E'], dust:['#D9A57C','#B9774C'],
   soil:{ path:'#C08153', pad:'#B9774C', ring:'#96593A', side:'#A4694A', bank:'#8A5239', den:'#6E4A40', bands:['#8A4835','#753E30','#9A5539','#683629'], tops:['#985A3E','#8E5138','#A5834F'], low:'#C98A62', roof:['#6B4640','#5B3B39'] },
   // Along a road: pairs of torches and pikes, as far along it as the map says.
   road:(t, { p }, r) => { const at=u => along(p,u);

@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState, loft, STEP, TICK } from '../js/sim.js'; import { aimThrow, lands } from '../js/aim.js'; import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { STATS, LEVELS, points } from '../js/levels.js'; import { TYPES } from '../js/numbers.js';
 import { RUN, PORTAL, TELEPORT, packed, tidyPack, latecomer, handOver, runCard, drawn, beamed, AHEAD, geared } from '../js/run.js'; import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../js/lands.js'; import { codeIn, kindOf, newCode, Net } from '../js/net.js';
 import { CanyonSim } from '../js/canyon.js'; import { WAY } from '../js/area-level.js'; import { CastleSim } from '../js/castle.js'; import { KingdomSim } from '../js/kingdom.js'; import { THRONE, SPOTS, place } from '../js/throne.js';
-import { LAND as CANYON } from '../js/canyon-map.js'; import * as CASTLE from '../js/samurai-map.js'; import * as KINGDOM from '../js/kingdom-map.js';
+import { LAND as CANYON } from '../js/canyon-map.js'; import * as CASTLE from '../js/samurai-map.js'; import { LAND as KINGDOM } from '../js/kingdom-map.js';
 import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 import { has, count, gives } from '../js/items.js';

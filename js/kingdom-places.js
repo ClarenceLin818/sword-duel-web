@@ -38,5 +38,5 @@ export const ROADS=[
   { from:'lists.out', to:'climb.in' },
   { from:'climb.out', to:'barracks.in' },
   { from:'barracks.back', to:'garden.in', kind:'side', w:1.5 },
-  { from:'barracks.out', to:'banners.in', w:4 },
-  { from:'banners.out', to:'terrace.in', w:4 } ];
+  { from:'barracks.out', to:'banners.in', w:4, cut:true },
+  { from:'banners.out', to:'terrace.in', w:4, cut:true } ];

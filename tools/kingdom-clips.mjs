@@ -1,6 +1,6 @@
 // Which things in the kingdom level reach into a wall, a house, a tower or each other. node tools/kingdom-clips.mjs
-import { layout } from './kingdom-objects.mjs';
-const W=await layout(), D=Math.PI/180;
+import { KINGDOM_MAP as MAP, LAND } from '../js/kingdom-map.js'; import { props } from '../js/area-props.js'; import { walls } from '../js/town-build.js';
+const t=props(LAND,1,...MAP.look.things), D=Math.PI/180; walls(t,LAND,true); const W={ pieces:[...MAP.pieces,...t.pieces] };
 // A piece as a turned box: the middle, three axes and half the size along each. Round pieces count with the box round them, a little smaller.
 const obb=p => { const { pitch:a, yaw:b, roll:c }=p.rotation, [sp,cp,sy,cy,sr,cr]=[Math.sin(a*D),Math.cos(a*D),Math.sin(b*D),Math.cos(b*D),Math.sin(c*D),Math.cos(c*D)], k=p.shape==='box'?1:.86; return { p, o:[p.location.x/100,p.location.y/100,p.location.z/100], u:[[cp*cy,cp*sy,sp],[sr*sp*cy-cr*sy,sr*sp*sy+cr*cy,-sr*cp],[-(cr*sp*cy+sr*sy),cy*sr-cr*sp*sy,cr*cp]], h:[p.size.x/200*k,p.size.y/200*k,p.size.z/200] }; };
 const dot=(a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a, b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -10,6 +10,6 @@ const all=W.pieces.filter(p => !p.floor&&!p.motion).map(obb), tagged=all.filter(
 const near=(a, b) => Math.hypot(a.o[0]-b.o[0],a.o[1]-b.o[1])<Math.hypot(...a.h)+Math.hypot(...b.h);
 tagged.forEach((a,i) => { for (const b of still) if (near(a,b)&&!(b.p.trim&&['iron','plank2'].includes(b.p.material)&&Math.max(...b.h)<.35)) { const v=deep(a,b); /* the bracket of a torch belongs into its pillar */ if (v>.03) note(a.p.tag+' in '+b.p.material+(b.p.visible?'':' (wall)'),v,a); } for (const b of tagged.slice(i+1)) if (b.p.tag!==a.p.tag&&near(a,b)) { const v=deep(a,b); if (v>.03) note(a.p.tag+' in '+b.p.tag,v,a); } });
 // In the round tower: nothing may reach into its wall, or into the stairs and the opening above them.
-import { CAVE, STAIRS, LAST } from '../js/kingdom-map.js';
+const { CAVE, STAIRS, LAST }=LAND;
 for (const a of tagged) { const m=/storey (\d)/.exec(a.p.tag); if (!m||a.p.trim&&a.h[0]<.2) continue; const k=+m[1]; for (const e of [-1,1]) for (const f of [-1,1]) { const X=a.o[0]+a.u[0][0]*a.h[0]*e+a.u[1][0]*a.h[1]*f-CAVE.mid[0], Z=a.o[1]+a.u[0][1]*a.h[0]*e+a.u[1][1]*a.h[1]*f-CAVE.mid[1], r=Math.hypot(X,Z), w=(Math.atan2(Z,X)-CAVE.door.a)/D; note(a.p.tag+' in the wall',r-(k===LAST?12.9:12.48),a); for (const q of [k,k-1]) if (q>=0&&q<LAST&&((w-STAIRS.from[q])%360+360)%360<STAIRS.arc) note(a.p.tag+' in the stairs',r-STAIRS.r[0]+.24,a); } }
 const T=[...new Set(tagged.map(b => b.p.tag))]; console.log(T.length+' things, '+found.size+' clips'); for (const [k,[v,at]] of [...found].sort((a,b) => b[1][0]-a[1][0])) console.log(v.toFixed(2),k,at.join(' '));
