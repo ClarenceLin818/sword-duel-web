@@ -1,6 +1,7 @@
 // The two orcs' clips: for each weapon three swings, a block, two parries, and the fighters' own reactions with its stance put in. Same format, bones and tools as the
 // Scout's (scout-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.14,0,.20], FL=[-.16,0,-.20];
@@ -43,7 +44,7 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
     { t:.80, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.73,.50], d:[0,-.42,.91], e:[0,-.91,-.42] }, // it bounces off the floor
     { t:1.14, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.70,.50], d:[0,-.46,.89], e:[0,-.89,-.46], fr:[.14,0,.84], fl:[-.17,0,.46], ...two, hs:.20 }, at(guard,1.52,.66) ];
   // The first two blows are those of every club, with his hands further apart on the shaft.
-  const attacks=wield('orcclub','orcclub','basic',{ guard, own:{ slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:Math.max(k.hs,.20) }:k, fr:FR, fl:FL });
+  const attacks=wield('orcclub','orcclub',NUMBERS.orcclub,{ guard, own:{ slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:Math.max(k.hs,.20) }:k, fr:FR, fl:FL });
   addMomentum('axe',attacks,{ curve, prepare }); enlist('orcclub',{ ...defence(guard,hold), ...attacks },{ guard, hold, patch:moods(.84,1.02) });
   gait('orcclub','Wooden club',guard,hold,attacks,{ g:[.33,1.02,.18], d:[.18,.66,-.73], e:[0,.74,.67], swing:0 },{ g:[.33,1.00,.22], d:[.20,.72,-.67], e:[0,.68,.73], swing:0 }); }
 
@@ -63,7 +64,7 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
   // The blows of every axe, with one hand: the free fist goes along with the chest and swings back as he turns into the blow.
   const D=Math.PI/180, fist=k => { if (!k.g) return k; if (!k.c||!k.p) return { ...k, lw:0, hs:.17 }; const a=k.c[0]*D, b=k.c[1]*D, r=[Math.cos(b),0,Math.sin(b)], u=[-Math.sin(b)*Math.sin(a),Math.cos(a),Math.cos(b)*Math.sin(a)], f=[-Math.sin(b)*Math.cos(a),-Math.sin(a),Math.cos(b)*Math.cos(a)];
     return { ...k, lw:0, hs:.17, l:r.map((v,i) => k.p[i]+(i===1?.70:0)-.36*v+.34*u[i]+.28*f[i]) }; };
-  const attacks=wield('orcaxe','smallaxe','basic',{ guard, own:{ slash3:swing('Leaping chop','He leaps and chops straight down',[.52,.62,null,1.04,1.40],leap,'parryL',{ heavy:true }) }, hand:k => k.lw===0?k:fist(k), fr:FR, fl:FL });
+  const attacks=wield('orcaxe','smallaxe',NUMBERS.orcaxe,{ guard, own:{ slash3:swing('Leaping chop','He leaps and chops straight down',[.52,.62,null,1.04,1.40],leap,'parryL',{ heavy:true }) }, hand:k => k.lw===0?k:fist(k), fr:FR, fl:FL });
   for (const id in attacks) prepare(attacks[id]);
   enlist('orcaxe',{ ...defence(guard,hold), ...attacks },{ guard, hold, patch:moods(.64,1.04) });
   gait('orcaxe','Small axe',guard,hold,attacks,{ g:[.38,.74,.06], d:[.10,-.30,.95], e:[0,-.95,-.30], swing:.10 },{ g:[.38,.92,.08], d:[.14,.28,.95], e:[0,-.95,.28], swing:.16 }); }

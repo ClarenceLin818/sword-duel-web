@@ -3,6 +3,7 @@
 // Two more channels than the other weapons have: ld, where the left stick points, and le, its leading edge. The left hand is at l, and lw is always 0.
 // A swing of the left stick is one of the right stick seen in a mirror. left and both tell which stick strikes.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { from, swing, enlist, attuned } from './scout-moves.js';
 
 // The same pose in a mirror: the hands, the feet and the turn of the body change sides.
@@ -62,7 +63,7 @@ const drum=[ from(fourth,.41),
   { t:.92, root:.48, p:[0,-.22,.03], c:[27,4,0], ...both([.15,.83,.49],[-.05,-.62,.78],[0,-.78,-.62]), fr:[.13,0,.68], fl:[-.15,.08,.20] },
   ready(1.35,.48) ];
 const NEXT=[.27,.37,.41,.55,.90];
-export const attacks=attuned('twigs','twigs','inter',{
+export const attacks=attuned('twigs','twigs',NUMBERS.sergeant,{
   slash1:swing('Right stick','High right to low left',[.41,.51,.55,.68,1.00],first,'parryL'),
   slash2:swing('Left stick','High left to low right',NEXT,second,'parryR',{ left:true }),
   slash3:swing('Right stick, level','Level, right to left',NEXT,third,'parryL',{ as:'slash1' }),

@@ -6,6 +6,7 @@ import { drill } from './drills.js';
 import { mark, sorted, seen } from './attack-types.js';
 import { Grabs } from './grabs.js';
 import { goes } from './body.js';
+import { weightOf } from './weapon-classes.js';
 import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
@@ -71,9 +72,9 @@ export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caug
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
   for (const [n,m] of Object.entries(k.M)) seen(k.id,n,type[n],m,{ red:red.includes(n), body:body.includes(n) });
-  ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
+  ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }), ...(m.shares&&weightOf(k.variant)&&{ weight:weightOf(k.variant) }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', variant:'mallows', role:'boss', alone:'drum poke behind behindL', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
+export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', variant:'mallows', by:HIS, alone:'drum poke behind behindL', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };

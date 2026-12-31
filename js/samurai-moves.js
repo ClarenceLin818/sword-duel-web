@@ -1,6 +1,7 @@
 // The Samurai's clips with his katana: the cuts of every sword with a rising one of his own in the middle, a block and two parries, and the fighters' own reactions with
 // his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get samurai_ in front. While nobody is about, the sword is in its scabbard.
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
 import { at, defence } from './orcmob-moves.js';
 import { SAYA } from './samurai-armor.js';
@@ -29,7 +30,7 @@ export const rise=swing('Rising cut','Low left to high right',[.34,.43,.50,.64,1
   { t:.43, root:.37, p:[.02,-.08,.03], c:[-3,-31,4], g:[.34,1.36,.26], d:[.68,.70,.20], e:[.45,-.2,-.87], fr:[.14,0,.20], fl:[-.17,0,.52] },
   { t:.50, root:.37, p:[.02,-.07,.03], c:[-4,-35,4], g:[.36,1.40,.18], d:[.60,.80,-.02], e:[.3,-.25,-.92], fr:[.14,0,.20], fl:[-.17,0,.52], ...two },
   { t:.64, root:.37, c:[-3,-33,4], g:[.35,1.38,.19], d:[.56,.83,.02], e:[.3,-.2,-.93], fr:[.14,0,.20], fl:[-.17,0,.52] }, { t:.82, fr:[.14,.05,.40], fl:[-.17,0,.42] }, at(guard,1.00,.37) ],'parryR');
-export const attacks=wield('samurai','katana','basic',{ guard, own:{ slash2:rise }, fr:[.14,0,.20], fl:FL });
+export const attacks=wield('samurai','katana',NUMBERS.samurai,{ guard, own:{ slash2:rise }, fr:[.14,0,.20], fl:FL });
 addMomentum('sword',attacks,{ curve, prepare });
 
 // ---------- when he has won: he flicks the blade clean, puts it away and bows ----------

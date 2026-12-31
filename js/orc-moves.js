@@ -94,7 +94,7 @@ function flow(m, w) {
 const ends0 = (K=[], v, total) => [[0,...v],...K,[total,...v]];
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('greataxe',NUMBERS.chop.type);
+const share=sharing('greataxe',NUMBERS.chop);
 // hits: when each blow can land and with what. by: axe, or body for the stomp (then only ring counts); ring: also hits everyone standing within this
 // many metres. follows: how fast he goes after somebody thrown back between two turns of a whirl, in metres a second. go: metres travelled by time (times the distance for a leap).
 // aim: until when he still turns to the player. chain: from here the next move of a string can start. crack: the ground cracks at the landing.

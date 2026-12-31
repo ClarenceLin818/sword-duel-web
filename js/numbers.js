@@ -11,6 +11,7 @@
 // pause: how long he rests between two strings of attacks, at least and at most, in seconds, before and after his second phase. first: the same before his very first.
 // wards: how often a boss blocks or parries a blow, see wards.js.
 // waits: seconds from one attack that waits on this to the next, before and after his second phase or always. firsts: none of them sooner than this in a fight. The enemy's own file says which attack each name is for.
+// pace: how much faster or slower than others he swings his weapon, see speedOf in weapon-classes.js. 1 if not given.
 // CHARGED: a charged attack costs at least this many times the posture of the hardest basic blow of whoever does it. Clarence, 30 Dec 2026: "charged attacks should do more posture damage than basic attacks". How much more is ours.
 export const CHARGED=1.5;
 const HIT=8, HEAVY=29/3, PARRY=40, SLACK=20; // HIT: what a basic hit of a player without upgrades takes from a mob, whatever the weapon. HEAVY: from a boss, the average of the sword's three (9, 8 and 12). PARRY: the posture a parry costs a mob. SLACK: his bar is that much smaller than so many parries, because it empties while nobody strikes, and he still has to break by the last one two seconds later
@@ -51,14 +52,17 @@ export function ranked(id, tier, n=1) {
 
 const scout={ ...mob('basic',0), damage:[8,8,12], cost:[10,10,12] };
 
+// The Club's and the Hoe's: medium. A blow with a stick hurts least (scout), one with a log, a hammer or Big Toast's marshmallows most: 16, in their lists below. Sorted by Clarence, 31 Dec 2026.
+const medium={ damage:[11,11,16], cost:[13,13,16] };
+
 export const NUMBERS={
   // ---------- mobs built like the Scout ----------
   scout, // a parry fills his posture bar, whatever it held; two blocked hits do too, but clean hits don't before the third
-  depraved:{ ...scout, damage:[6,6,6,6,12], cost:[6,6,6,6,10] },
+  depraved:{ ...scout, pace:1.4, damage:[6,6,6,6,12], cost:[6,6,6,6,10] },
   sergeant:{ ...mob('inter',0), damage:[6,6,6,6,12], cost:[8,8,8,8,12] }, // blocking all five blows from an empty bar costs 88 of the player's 100 posture
-  orcclub:{ ...scout, ...mob('basic',1) }, orcaxe:{ ...scout, ...mob('basic',1) }, // the Scout's blows, asked for by Clarence
+  orcclub:{ ...medium, ...mob('basic',1) }, orcaxe:{ ...scout, ...mob('basic',1) }, // with the axe the Scout's blows, asked for by Clarence
   knight:{ ...scout, ...mob('basic',1) }, // like the Orcs, asked for by Clarence
-  peasant:{ ...scout, ...mob('weak',1) }, // the Scout's blows, asked for by Clarence
+  peasant:{ ...medium, ...mob('weak',1), pace:.85 }, // the hoe is heavy for him
   samurai:{ ...mob('basic',1,{ parries:2 }), damage:[10,10,14], cost:[11,11,14] }, // two parries, asked for by Clarence
   hatamoto:{ ...mob('inter',1), damage:[12,12,18], cost:[15,15,18], charge:{ damage:26, cost:27 }, grab:{ damage:28, wait:6, first:2.5 } },
 
@@ -93,10 +97,10 @@ export const NUMBERS={
 
   // ---------- bosses ----------
   toast:{ ...lord('boss',0,{ parries:5 }),
-    blows:{ swat:[12,12], swat2:[12,12], smash:[22,26], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
+    blows:{ swat:[16,16], swat2:[16,16], smash:[22,26], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
     shock:[20,20], // the shockwave at half health, the same for every boss
     pause:[[.70,1.30],[.25,.55]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } },
-  bright:{ ...lord('boss',1),
+  bright:{ ...lord('boss',1), pace:1.15,
     blows:{ swing:[16,15], backswing:[16,15], overhead:[26,24], uppercut:[20,18], butt:[9,12], charge:[20,20], behind:[16,15], quake:[24,22], whirl:[18,14], light:[30,24], spears:[16,12], shaftup:[0,0], shaftheld:[0,0] },
     wards:{ odds:.35, wait:11, first:5, parry:0 }, // he only blocks
     pause:[[.40,.80],[.15,.35]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } }, // shorter rests than Big Toast's, because his blows take longer

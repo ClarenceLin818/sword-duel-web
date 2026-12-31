@@ -73,7 +73,7 @@ function flow(m, w) {
   return { keys, lines }; }
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('treelog',NUMBERS.bullhorn.type);
+const share=sharing('treelog',NUMBERS.bullhorn);
 // hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far, for the ram and the slam, which he does with his whole body or into the ground. go: metres travelled by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
 const reap = share({ name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log' }], go:[[.36,0],[.63,.9]], swing:{
   log:[[.24,132,38],[.42,146,26],[.51,136,17],[.59,104,5],[.66,62,-5],[.75,0,-10],[.84,-58,-6],[.92,-94,3],[1.03,-120,14],[1.20,-114,20],[1.48,-40,58],[1.62,40,70]],

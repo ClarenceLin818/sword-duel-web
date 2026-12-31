@@ -2,6 +2,7 @@
 // he ducks away behind, two parries, and the fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get
 // peasant_ in front. Asked for by Clarence, who wants him like the Scout, so the blows come at the Scout's moments.
 import { G, MOVE_SETS, walkPose, curve, prepare, addMomentum } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20], TAU=Math.PI*2;
@@ -27,7 +28,7 @@ const till=[ {},
   { t:.98, root:.52, p:[0,-.29,-.05], c:[30,6,0], g:[0,.75,.45], d:[0,-.59,.81], e:[0,-.81,-.59], look:-4, fr:[.13,0,.72], fl:[-.16,.02,.18] },  // he leans back against it
   { t:1.08, root:.52, p:[0,-.20,-.06], c:[14,0,2], g:[.06,.94,.40], d:[.02,-.10,.99], e:[0,-.99,-.10], look:-8, fr:[.13,0,.72], fl:[-.16,.02,.18], ...two, hs:.28 }, at(guard,1.42,.52) ];
 // The first two are the blows of every club, with his hands as far apart as he always has them.
-export const attacks=wield('peasant','hoe','weak',{ guard, own:{ slash3:swing('Break the ground','Straight down from overhead, and it sticks',[.55,.65,null,1.12,1.42],till,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:.26 }:k }); addMomentum('sword',attacks,{ curve, prepare });
+export const attacks=wield('peasant','hoe',NUMBERS.peasant,{ guard, own:{ slash3:swing('Break the ground','Straight down from overhead, and it sticks',[.55,.65,null,1.12,1.42],till,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:.26 }:k }); addMomentum('sword',attacks,{ curve, prepare });
 
 // ---------- block and parry ----------
 const give=(t, root, dy, dz, lean, more) => at({ ...hold, p:[hold.p[0],hold.p[1]+dy,hold.p[2]+dz], c:[hold.c[0]+lean,hold.c[1],0], g:[hold.g[0],hold.g[1]+dy*.9,hold.g[2]+dz] },t,root,{ fr:FR, fl:FL, ...more }), step={ fr:[FR[0],0,.30], fl:FL };

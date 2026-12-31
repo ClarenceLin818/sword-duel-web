@@ -1,31 +1,32 @@
 // The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his stance put in.
 // Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are none here.
 import { BASICS, G, HOLD, REACT, FINISH, EXTRA, MOVE_SETS, walkPose, runPose, curve, prepare, hurt, addMomentum, mobility, TUCK } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { behind } from './backstab.js';
 import { CLASSES, VARIANTS, beat, blowsWith, timed } from './weapon-classes.js';
 
 export const free={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20];
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
-export const guard=CLASSES.club.rest.guard;
-export const hold=CLASSES.club.rest.block;
+export const guard=CLASSES.stick.rest.guard;
+export const hold=CLASSES.stick.rest.block;
 export const at=(pose, t, root) => ({ t, root, ...pose, ...free, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root] });
 const ready=(t, root) => at(guard,t,root), held=(t, root) => at(hold,t,root);
 export const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 export const swing=(name, cut, [hit,end,chain,guardAt,total], keys, side, more) => ({ name, cut, hit, end, chain, guard:guardAt, total, side, next:null, ...more, keys });
 
-// The combo of somebody with a weapon of a class (weapon-classes.js): the players' own clips with his stance put in at both ends, in the time of his variant and role.
+// The combo of somebody with a weapon of a class (weapon-classes.js): the players' own clips with his stance put in at both ends, in the time of his variant. who: his entry in numbers.js.
 // own: the moves that have a shape of their own, as { slash2:swing(…) } drawn in any time; the pose they begin with is put in here. hand: changes every key, for somebody who holds the weapon with one hand.
-export const wield=(type, variant, role, { guard, own={}, hand=k => k, fr=FR, fl=FL }) => { const out={}, C=BASICS[VARIANTS[variant].of]; let was=null;
+export const wield=(type, variant, who, { guard, own={}, hand=k => k, fr=FR, fl=FL }) => { const out={}, C=BASICS[VARIANTS[variant].of]; let was=null;
   for (const mv of ['slash1','slash2','slash3']) { const { glint, ...m }=own[mv]||C[mv], end=m.keys.at(-1), root=end.root;
     const keys=m.keys.slice(1,-1).filter((k,i) => own[mv]||was||i||!C.thrust).map(k => hand({ ...k })); // for a player's weapon without the key that his first blow shares with his charged one
     const first=was?from(was.keys,was.chain):{ t:0, root:0, ...free, ...guard, fr, fl }, last={ t:m.total, root, ...free, ...guard, fr:[fr[0],0,fr[2]+root], fl:[fl[0],0,fl[2]+root] };
-    was={ ...m, keys:[first,...keys,last] }; out[mv]={ ...timed(was,beat(variant,mv,role)), side:beat(variant,mv).side, next:mv==='slash3'?null:`${type}_slash${+mv.at(-1)+1}` }; }
+    was={ ...m, keys:[first,...keys,last] }; out[mv]={ ...timed(was,beat(variant,mv,who)), side:beat(variant,mv).side, next:mv==='slash3'?null:`${type}_slash${+mv.at(-1)+1}` }; }
   return out; };
 
 // The same for somebody whose blows are all drawn for him, because he moves unlike everybody else with such a weapon: they keep their shape and get the time of the class's moves. falls: the last one ends in a way of his own, so after the blow it keeps its pace.
-export const attuned=(type, variant, role, attacks, falls) => Object.fromEntries(blowsWith(variant).map((move,i,all) => { const mv='slash'+(i+1), m=attacks[mv], b=beat(variant,move,role), last=i===all.length-1; return [mv,{ ...(falls&&last?timed({ ...m, guard:null, total:null },{ hit:b.hit, end:b.end }):timed(m,b)), ...(falls&&last&&{ guard:+(m.guard+b.end-m.end).toFixed(4), total:+(m.total+b.end-m.end).toFixed(4) }), move, side:b.side, next:last?null:`${type}_slash${i+2}` }]; }));
+export const attuned=(type, variant, who, attacks, falls) => Object.fromEntries(blowsWith(variant).map((move,i,all) => { const mv='slash'+(i+1), m=attacks[mv], b=beat(variant,move,who), last=i===all.length-1; return [mv,{ ...(falls&&last?timed({ ...m, guard:null, total:null },{ hit:b.hit, end:b.end }):timed(m,b)), ...(falls&&last&&{ guard:+(m.guard+b.end-m.end).toFixed(4), total:+(m.total+b.end-m.end).toFixed(4) }), move, side:b.side, next:last?null:`${type}_slash${i+2}` }]; }));
 
-// ---------- the blows of every club, drawn for the Scout's stick ----------
+// ---------- the blows of every blunt weapon, drawn for the Scout's stick ----------
 const swat=[ ready(0,0),
   { t:.15, root:0, p:[.03,-.10,-.06], c:[1,-30,2], g:[.29,1.17,.18], d:[.22,.90,-.40], e:[0,.40,.91], ...free, hs:.17 },
   { t:.30, root:0, p:[.04,-.12,-.09], c:[-3,-46,4], g:[.37,1.34,.00], d:[.34,.66,-.67], e:[0,.67,.72], hs:.17, fr:[.13,.05,.24], fl:[-.15,0,-.20] },
@@ -64,8 +65,8 @@ const drawn={
   slash1:swing('Swat','High right to low left',[.45,.55,.62,.76,1.10],swat,'parryL'),
   slash2:swing('Backhand','Level, left to right',[.35,.45,.52,.66,1.00],backhand,'parryR'),
   slash3:swing('Bonk','Straight down from overhead',[.55,.65,null,1.10,1.40],bonk,'parryL',{ heavy:true }) };
-BASICS.club=Object.fromEntries(Object.entries(drawn).map(([k,m]) => [k,timed(m,CLASSES.club.moves[k])]));
-const attacks=wield('stick','stick','basic',{ guard });
+for (const id of ['stick','club','hoe','log','hammer']) BASICS[id]=Object.fromEntries(Object.entries(drawn).map(([k,m]) => [k,timed(m,CLASSES[id].moves[k])]));
+const attacks=wield('stick','stick',NUMBERS.scout,{ guard });
 addMomentum('sword',attacks,{ curve, prepare });
 
 const clips={

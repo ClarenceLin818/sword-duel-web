@@ -94,7 +94,7 @@ function flow(m, w) {
   return { lines, keys:ts.map((t,i) => { const q={ ...G, t:+t.toFixed(4), rd:dirs[i], ed:ed[i] }; for (const k of WAYS) { const v=track(lines[k],t); q[k]=Array.isArray(G[k])?v:v[0]; } return q; }) }; }
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('sabre',NUMBERS.mounted.type);
+const share=sharing('sabre',NUMBERS.mounted);
 // hits: when each blow can land. by: with the sword or the hooves. front: also hits everyone straight ahead up to this far, for the hooves, because the whole horse comes down. go: metres travelled by time. aim: until when he still turns to the player.
 // slant: he keeps the player this many degrees to the right of straight ahead, because a rider can't strike over his horse's head. chain: from here the next move of a string can start.
 const hew = share({ name:'Sabre cut', side:'parryL', total:1.55, slant:24, aim:.42, chain:.90, hits:[{ at:.56, end:.70, by:'sword' }], go:[[.26,0],[.62,.8]], swing:{

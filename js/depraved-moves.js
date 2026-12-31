@@ -1,6 +1,7 @@
 // The Depraved Scout's clips: a hunched stance, five flailing swings with one hand, and the fall at the end of them. Same format and tools as the
 // Scout's (scout-moves.js); the clips get splinter_ in front. He has no block and no parry, so there are none here.
 import { G, HOLD, curve, prepare, walkPose, runPose, sprintPose, MOVE_SETS } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { enlist, swing, attuned } from './scout-moves.js';
 
 // Bent forward, the stick trailing low in one hand, the other hand clawing at the air.
@@ -71,7 +72,7 @@ const lunge=[ { ...from(rake,.31), ...on },
   { ...ready(2.50,1.90), ...on } ];
 
 const drawn={ from:.46, slam:.98, up:2.14 }; // seconds into the last blow: he loses his feet, hits the floor, and is off it again
-const attacks=attuned('splinter','splinter','basic',{
+const attacks=attuned('splinter','splinter',NUMBERS.depraved,{
   slash1:swing('Flail','High right to low left',[.36,.45,.49,.62,1.0],flail,'parryL'),
   slash2:swing('Swipe','Back again, left to right',[.17,.26,.30,.45,.80],swipe,'parryR'),
   slash3:swing('Hack','Down from the right shoulder',[.17,.25,.29,.45,.80],hack,'parryL',{ as:'slash1' }),

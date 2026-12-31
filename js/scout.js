@@ -21,7 +21,7 @@ export const SCOUT={
 // Somebody like the Scout with a weapon of a class, see weapon-classes.js: its weight, sound and how it hurts come from there. How far each blow reaches, which jumps clear it and from how far his answer to a parry lands are worked out from his clips and the length of his weapon (tools/blades.mjs), not written down.
 const BODY=.35, ARRIVES=.05; // metres from the middle of whoever is hit to where the weapon meets them; how much nearer than its full reach a blow after a parry has to bring him
 export const carrying=(variant, spec) => { const V=VARIANTS[variant], C={ ...classOf(variant), ...V }, of=BLADES[spec.arm]||{}, reach=spec.damage.map((_,i) => +(Math.max(0,...(of['slash'+(i+1)]||[]).map(r => r[3]))/100+BODY).toFixed(2));
-  return { ...spec, variant, weight:V.weight, sounds:C.sounds||undefined, blow:C.hurts, reach, clears:spec.damage.map((_,i) => CLEARS[spec.arm]?.['slash'+(i+1)]??null), meets:C.meets, riposte:+(reach[0]+EXTRA[spec.arm+'_slash1'].ch.root.at(-1)[1]-ARRIVES).toFixed(2) }; };
+  return { ...spec, variant, weight:C.weight, sounds:C.sounds||undefined, blow:C.hurts, reach, clears:spec.damage.map((_,i) => CLEARS[spec.arm]?.['slash'+(i+1)]??null), meets:C.meets, riposte:+(reach[0]+EXTRA[spec.arm+'_slash1'].ch.root.at(-1)[1]-ARRIVES).toFixed(2) }; };
 // How far away somebody should stand as this blow lands. meets in his numbers: so many metres beyond the middle of the part that strikes, see weapon-classes.js.
 const meet=(spec, mv) => spec.meets==null||STRIKES[spec.arm]?.[mv]==null?undefined:+(STRIKES[spec.arm][mv]+spec.meets).toFixed(2);
 Object.assign(SCOUT,carrying('stick',SCOUT));

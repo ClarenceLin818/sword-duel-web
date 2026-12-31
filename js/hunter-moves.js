@@ -12,7 +12,7 @@ export const BLADE=.17; // the middle of the blade is this far behind the point,
 export function hunter({ id, variant, SCALE, BODY, stoop=0, names={}, backs={}, more=() => ({}) }) {
   const old=Object.fromEntries(Object.entries(names).map(([k,v]) => [v,k])), named=k => names[k]||k, HURT=Object.fromEntries(Object.entries(blows(id)).map(([k,v]) => [old[k]||k,v])); // damage and posture of every attack
 
-  const shared=sharing(variant,NUMBERS[id].type);
+  const shared=sharing(variant,NUMBERS[id]);
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.

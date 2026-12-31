@@ -218,7 +218,7 @@ export class Sim {
   as(i, fn) { return fn(); } // asks something as fighter i, see boss.js
   kneelTill() { return CRITICAL.until; }
   // Seconds both stand still when an attack lands on a body or a guard. Whoever has no weight of their own, like a boss, keeps the plain pause.
-  weight(f, m, blocked) { if (m.turns) return m.pause; const W=IMPACT.weight, id=m.punch?'bare':f.w; return blocked?W.block[id]||0:id in W.hit?hitPause(id,m.heavy):RULES.hitPause; }
+  weight(f, m, blocked) { if (m.turns) return m.pause; if (m.weight) return blocked?m.weight.block:m.weight.hit+(m.heavy?IMPACT.weight.strong:0); const W=IMPACT.weight, id=m.punch?'bare':f.w; return blocked?W.block[id]||0:id in W.hit?hitPause(id,m.heavy):RULES.hitPause; }
   riposte(f, foe) { return riposteStep(f.w,this.dist()+foe.slide); }
 
   span() { return this.dist(); } // from middle to middle. dist can count from the outside of somebody big, see boss.js
@@ -568,7 +568,7 @@ export class Sim {
       this.set(foe,'hit',{ hitFor:r.total, hitGuard:r.block, from, rootWas:0, lockUntil:s.now+r.act, queued:-9 }); return 'hit'; }
     if (foe.state==='stagger') return 'hit'; foe.backed=false;
     if (broke) { this.breaks(1-i); return 'hit'; }
-    foe.slide=m.turns&&!m.heavy?SPIN.push:(IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy];
+    foe.slide=m.turns&&!m.heavy?SPIN.push:(m.weight?.push||IMPACT.weight.push[m.punch?'bare':f.w]||[.20,.30])[+!!m.heavy];
     this.set(foe,'hit',{ hitFor:dur, hitGuard:guard, from:jump?jump.hurt:m.heavy?'hitH':m.parry==='parryL'?'hitL':'hitR', queued:-9 }); return 'hit';
   }
   // ---------- status effects, see effects.js ----------

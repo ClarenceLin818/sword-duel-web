@@ -74,7 +74,7 @@ function flow(m, w) {
   return { keys:Array.from({ length:n+1 },(_,i) => pose(i/n*total)), tracks, treads, pose }; }
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('mallows',NUMBERS.toast.type);
+const share=sharing('mallows',NUMBERS.toast);
 // hits: when each blow can land and with what. by: r, l or both sticks; ring: also hits everyone standing within this many metres of him;
 // Nothing else hits: no strip in front of him and no circle round him.
 // go: how far he travels, in real metres, by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
