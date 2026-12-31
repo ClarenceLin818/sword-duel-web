@@ -62,7 +62,7 @@ export const NUMBERS={
   sergeant:{ ...mob('inter',0), damage:[6,6,6,6,12], cost:[8,8,8,8,12] }, // blocking all five blows from an empty bar costs 88 of the player's 100 posture
   orcclub:{ ...medium, ...mob('basic',1) }, orcaxe:{ ...scout, ...mob('basic',1) }, // with the axe the Scout's blows, asked for by Clarence
   knight:{ ...scout, ...mob('basic',1) }, // like the Orcs, asked for by Clarence
-  peasant:{ ...medium, ...mob('weak',1), pace:.85 }, // the hoe is heavy for him
+  peasant:{ ...medium, ...mob('weak',1), pace:.8 }, // the hoe is heavy for him
   samurai:{ ...mob('basic',1,{ parries:2 }), damage:[10,10,14], cost:[11,11,14] }, // two parries, asked for by Clarence
   hatamoto:{ ...mob('inter',1), damage:[12,12,18], cost:[15,15,18], charge:{ damage:26, cost:27 }, grab:{ damage:28, wait:6, first:2.5 } },
 

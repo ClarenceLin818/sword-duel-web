@@ -62,9 +62,9 @@ export const CLASSES={
   // The Hoe: the same, with an iron edge at the end of a wooden shaft.
   hoe:{ name:'Hoe', hurts:'sword', sounds:{ block:'woodblock', parry:'woodparry' }, meets:.20, weight:MEDIUM, moves:blunt(1.25,['Hoe sweep','Back sweep','Hoe overhead']) },
   // The Log: heavy and slow, and it hurts a lot.
-  log:{ name:'Log', hurts:'axe', sounds:WOOD, meets:.12, weight:HEAVY, moves:blunt(1.47,['Log sweep','Back sweep','Log overhead']) },
+  log:{ name:'Log', hurts:'axe', sounds:WOOD, meets:.12, weight:HEAVY, moves:blunt(1.6,['Log sweep','Back sweep','Log overhead']) },
   // The Hammer: as heavy, and the slowest of all; a boss is strong enough to swing it at medium speed (pace in numbers.js).
-  hammer:{ name:'Hammer', hurts:'axe', sounds:null, meets:.12, weight:HEAVY, moves:blunt(1.6,['Hammer swing','Back swing','Hammer overhead']) } };
+  hammer:{ name:'Hammer', hurts:'axe', sounds:null, meets:.12, weight:HEAVY, moves:blunt(1.7,['Hammer swing','Back swing','Hammer overhead']) } };
 
 // of: its class. speed: how fast it is as a whole, 1 is the class's own time. hands: how many hold it. own: the moves for which it has a shape of its own, in the time of the class's.
 // blows: which moves of the class his combo is made of, if not the usual three. meets, hurts, sounds: instead of the class's, for a weapon with an iron edge or a very heavy one.
@@ -79,7 +79,7 @@ export const VARIANTS={
   longsword:  { of:'sword', name:'Long sword', speed:.92, hands:2, weight:{ hit:.10, block:.04, push:[.25,.35] }, own:{ slash2:'a rising cut' } },
   broadwing:  { of:'axe', name:'Broadwing', speed:1, hands:2, weight:{ hit:.14, block:.05, push:[.30,.40] } },
   smallaxe:   { of:'axe', name:'Small axe', speed:1.5, hands:1, weight:LIGHT, own:{ slash3:'a leaping chop' } },
-  greataxe:   { of:'axe', name:'Great axe', speed:.95, hands:2, grip:.26 },
+  greataxe:   { of:'axe', name:'Great axe', speed:.9, hands:2, grip:.26 },
   longbill:   { of:'spear', name:'Longbill', speed:1, hands:2, weight:{ hit:.10, block:.03, push:[.20,.30] } },
   trollspear: { of:'spear', name:'Troll’s spear', speed:1, hands:2 },
   stick:      { of:'stick', name:'Stick', speed:1, hands:2 },

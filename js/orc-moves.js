@@ -94,11 +94,11 @@ function flow(m, w) {
 const ends0 = (K=[], v, total) => [[0,...v],...K,[total,...v]];
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('greataxe',NUMBERS.chop);
+const share=sharing('greataxe',NUMBERS.chop,.22);
 // hits: when each blow can land and with what. by: axe, or body for the stomp (then only ring counts); ring: also hits everyone standing within this
 // many metres. follows: how fast he goes after somebody thrown back between two turns of a whirl, in metres a second. go: metres travelled by time (times the distance for a leap).
 // aim: until when he still turns to the player. chain: from here the next move of a string can start. crack: the ground cracks at the landing.
-const chop = share({ name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe' }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-14],[1.16,-18]],
+const chop = share({ name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe' }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-26]],
   axe:[[.34,112,52],[.50,138,42],[.58,130,32],[.66,102,13],[.74,58,-5],[.84,0,-12],[.94,-58,-7],[1.02,-96,4],[1.13,-122,18],[1.32,-116,24],[1.66,-30,54]],
   body:[[.30,2,-28,4],[.47,0,-44,6],[.56,2,-39,5],[.68,9,-14,1],[.80,16,12,-3],[.92,17,34,-5],[1.04,16,47,-5],[1.16,13,50,-5],[1.36,12,45,-4],[1.68,12,16,0]],
   hips:[[.32,.03,-.07,-.06],[.48,.05,-.10,-.06],[.64,.01,-.12,.02],[.78,-.03,-.14,.06],[1.02,-.02,-.10,.05],[1.45,0,-.06,.01]], slide:[[.30,.16],[.50,.18],[.74,0],[1.15,0],[1.55,.10]],

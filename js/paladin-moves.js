@@ -19,7 +19,7 @@ const mirror = k => { const o={ ...k }; for (const a of ['l','ld','p']) if (k[a]
 const other = m => ({ ...m, side:m.side==='parryL'?'parryR':'parryL', steps:m.steps.map(([f,a,b,x,z,...up],i,S) => { const o=f==='r'?'l':'r', home=G['f'+o]; return S.slice(i+1).some(q => q[0]===f)?[o,a,b,-x,z,...up]:[o,a,b,home[0],home[2],...up]; }), keys:m.keys.map((k,i) => i&&i<m.keys.length-1?mirror(k):{ ...k, spin:-(k.spin||0) }) });
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
-const share=sharing('warhammer',NUMBERS.bright);
+const share=sharing('warhammer',NUMBERS.bright,.22);
 // How a heavy hammer is swung here. A key says where the hands are and where the hammer points as angles, so that both travel in arcs:
 // h: the right hand, seen from between his shoulders: [degrees to his right, degrees up, metres]. w: the hammer: [degrees to his right, degrees up]. Up may pass 90: then it is over his back.
 // s: how far the right hand has slid up the shaft, metres. High on the shaft to lift, down to the other hand to strike.

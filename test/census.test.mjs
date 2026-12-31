@@ -11,7 +11,8 @@ const LIMITS={
   elbow:{troll:4,chieftain:2,witch:5,longbill:6,wizard:1,grandwizard:1},
   wrist:{broadwing:12,hatamoto:6,sergeant:3,quillblade:12,samurai:3,orc:4,orcclub:3,longbill:11,orcaxe:2,knight:4,wizard:1,grandwizard:1,scout:3,shogun:7,bullhorn:6,peasant:3,depraved:7,chieftain:3,troll:2,paladin:2,mounted:1},
   edge:{grandwizard:1,archer:1,witch:2,wizard:1,scoutmaster:1,shogun:8,sumo:3,longbill:10,orc:7,toast:5,chieftain:4,broadwing:6,paladin:4,mounted:1,troll:1},
-  heavy:{shogun:24,chieftain:12,witch:14,mounted:4,toast:9,orc:10,scoutmaster:5,troll:5,archer:4,sumo:7,paladin:12,wizard:2,grandwizard:3,bullhorn:4}, };
+  // orc 11, was 10: his Wide chop has the axe class's shorter recovery since 31 Dec 2026, so the axe turns over a little quicker in his hands as he heaves it up again (263 degrees a second, the guide says 240)
+  heavy:{shogun:24,chieftain:12,witch:14,mounted:4,toast:9,orc:11,scoutmaster:5,troll:5,archer:4,sumo:7,paladin:12,wizard:2,grandwizard:3,bullhorn:4}, };
 const found=counts(await census());
 for (const [rule,c] of Object.entries(found)) test(`census, ${rule}: nobody has more attacks that miss it than before`, () => {
   for (const [who,n] of Object.entries(c)) assert.ok(n<=(LIMITS[rule]?.[who]||0),`${who}: ${n} attacks miss "${rule}", his limit is ${LIMITS[rule]?.[who]||0}. See: node tools/census.mjs ${who}`); });

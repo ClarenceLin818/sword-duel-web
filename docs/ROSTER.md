@@ -35,7 +35,7 @@ How fast enemies use a weapon beside a player, by role: weak 0.9, basic 0.9, int
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Players | Broadwing | 1 | 0.6 | 0.5 | 0.7 | 1.1 |  |
 | Orc with an axe | Small axe | 1.35 | 0.44 | 0.37 | 0.52 |  | a leaping chop |
-| Big Chop | Great axe | 0.86 | 0.7 | 0.58 |  |  |  |
+| Big Chop | Great axe | 0.81 | 0.74 | 0.62 |  |  |  |
 
 ### Spear
 
@@ -52,7 +52,7 @@ How fast enemies use a weapon beside a player, by role: weak 0.9, basic 0.9, int
 | Scout | Stick | 0.9 | 0.45 | 0.35 | 0.55 |  |  |  |
 | Depraved Scout | Stick, broken off | 1.26 | 0.32 |  | 0.39 | 0.19 | 0.19 |  |
 | Scout Sergeant | Two sticks | 0.9 | 0.45 |  | 0.55 | 0.27 | 0.27 |  |
-| Big Toast | Two long sticks with marshmallows on their ends | 0.72 | 0.56 | 0.44 |  |  |  |  |
+| Big Toast | Two marshmallow sticks | 0.72 | 0.56 | 0.44 |  |  |  |  |
 
 ### Club
 
@@ -64,19 +64,19 @@ How fast enemies use a weapon beside a player, by role: weak 0.9, basic 0.9, int
 
 | Who | Weapon | Speed | Hoe sweep | Back sweep | Hoe overhead | A shape of its own |
 | --- | --- | --- | --- | --- | --- | --- |
-| Peasant | Hoe | 0.77 | 0.66 | 0.51 | 0.81 | he breaks the ground, and it sticks |
+| Peasant | Hoe | 0.72 | 0.7 | 0.55 | 0.86 | he breaks the ground, and it sticks |
 
 ### Log
 
 | Who | Weapon | Speed | Log sweep | Back sweep | Log overhead | A shape of its own |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bullhorn | Tree log | 0.9 | 0.66 | 0.51 |  |  |
+| Bullhorn | Tree log | 0.9 | 0.72 | 0.56 |  |  |
 
 ### Hammer
 
 | Who | Weapon | Speed | Hammer swing | Back swing | Hammer overhead | A shape of its own |
 | --- | --- | --- | --- | --- | --- | --- |
-| Sir Brightmane | War hammer | 1.03 | 0.63 | 0.49 |  |  |
+| Sir Brightmane | War hammer | 1.03 | 0.67 | 0.52 |  |  |
 
 ## Mobs
 

@@ -44,7 +44,7 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
     { t:.80, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.73,.50], d:[0,-.42,.91], e:[0,-.91,-.42] }, // it bounces off the floor
     { t:1.14, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.70,.50], d:[0,-.46,.89], e:[0,-.89,-.46], fr:[.14,0,.84], fl:[-.17,0,.46], ...two, hs:.20 }, at(guard,1.52,.66) ];
   // The first two blows are those of every club, with his hands further apart on the shaft.
-  const attacks=wield('orcclub','orcclub',NUMBERS.orcclub,{ guard, own:{ slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:Math.max(k.hs,.20) }:k, fr:FR, fl:FL });
+  const attacks=wield('orcclub','orcclub',NUMBERS.orcclub,{ guard, own:{ slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:k.g?.[0]<-.28?.17:Math.max(k.hs,.20) }:k, fr:FR, fl:FL }); // but closer together where they go back over his left side, or the left one comes too near his neck
   addMomentum('axe',attacks,{ curve, prepare }); enlist('orcclub',{ ...defence(guard,hold), ...attacks },{ guard, hold, patch:moods(.84,1.02) });
   gait('orcclub','Wooden club',guard,hold,attacks,{ g:[.33,1.02,.18], d:[.18,.66,-.73], e:[0,.74,.67], swing:0 },{ g:[.33,1.00,.22], d:[.20,.72,-.67], e:[0,.68,.73], swing:0 }); }
 
