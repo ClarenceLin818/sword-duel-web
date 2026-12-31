@@ -1,0 +1,65 @@
+// Films attacks from the side and as the player sees it, at full speed and then at half speed round the hit, and puts them on one page: before beside after. Every change that looks different goes to Clarence this way.
+//   git worktree add ../before origin/main
+//   node tools/film.mjs /tmp/film --before ../before toast,smash,2.6 orcaxe,slash1,1.6 quillblade,dashAttack,2
+// An attack is who,move,distance[,hot]. who: a player's weapon, a mob or a boss, by its id. distance: in metres between the two. hot: 1 for a boss in the second phase. Without --before only the copy this tool is in is filmed.
+// Needs Playwright with Chromium and ffmpeg, as a cloud session has them; PLAYWRIGHT=<path> names another Playwright. Writes <out>/index.html with its clips beside it.
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+
+const args=process.argv.slice(2), at=args.indexOf('--before'), before=at<0?null:path.resolve(args.splice(at,2)[1]), [out,...wanted]=args, here=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+if (!out||!wanted.length) { console.log('usage: node tools/film.mjs <out folder> [--before <other copy>] who,move,distance[,hot] ...'); process.exit(1); }
+const need=createRequire(import.meta.url), found=[process.env.PLAYWRIGHT,'playwright','/opt/node-tools/node_modules/playwright','/opt/node22/lib/node_modules/playwright'].filter(Boolean).find(p => { try { need.resolve(p); return true; } catch { return false; } });
+if (!found) { console.log('No Playwright found. Set PLAYWRIGHT to where it is.'); process.exit(1); }
+const { chromium }=need(found);
+
+// The page that does the filming. It is built here and served from the copy that is filmed, so that both copies are filmed the same way.
+const PAGE=`<!doctype html><html data-version="1"><canvas id=c width=640 height=520></canvas><script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script><script type=module>
+import * as T from 'three'; import { View } from './js/view.js'; import * as S from './js/sim.js'; import { BOSSES } from './js/bosses.js'; import { MOBS } from './js/mobs.js'; import { needAll } from './js/catalog.js';
+const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const fighters=await get('data/fighters.json'), weapons=await get('data/weapons.json'), faces=await new T.TextureLoader().loadAsync('img/faces.png');
+window.film=async (who, move, d, hot) => {
+  const big=[...BOSSES,...MOBS].find(b => b.kit?.sticks&&(b.kit.id===who||b.id===who)), mob=!big&&MOBS.slice(1).find(m => m.id===who), w=S.WEAPON_IDS.indexOf(who);
+  if (!big&&!mob&&w<0) throw new Error('nobody is called '+who);
+  let g, x, y; // x strikes, y stands
+  if (big) { g=new big.Sim({ seed:5, practice:true }); g.begin([0,0]); while (g.s.phase==='count') g.tick(S.NEUTRAL,S.NEUTRAL); [y,x]=g.s.f; }
+  else if (mob) { g=new mob.Sim({ practice:true, mob:who, seed:5 }); g.begin([0,0],0); [y,x]=g.s.f; }
+  else { g=new S.Sim(); g.begin([w,0],0); [x,y]=g.s.f; }
+  if (!big) { g.s.phase='fight'; g.s.now=5; }
+  const m=big?big.kit.M[move]:S.ARMS[x.w].M[move]; if (!m) throw new Error(who+' has no '+move);
+  const first=big?m.hits[0].at:m.hit, last=big?m.hits.at(-1).end:m.end, c=document.querySelector('#c'), v=new View(c,{ fighters, weapons },faces); await v.prepare?.(); v.R.setPixelRatio(1); v.R.setSize(640,520,false); v.cam.aspect=640/520; v.cam.updateProjectionMatrix();
+  v.setMap(g.s.map,false); for (let i=0;i<400&&!v.map;i++) { await new Promise(r => setTimeout(r,50)); v.setMap(g.s.map,false); } if (!v.map) throw new Error('no map');
+  const two=document.createElement('canvas'); two.width=1280; two.height=520; const paint=two.getContext('2d'), back=/^behind/.test(move), pics=[], you=g.s.f[0];
+  const stand=() => { x.x=x.z=0; x.face=0; x.state='free'; x.t=0; x.slide=0; y.x=0; y.z=back?-d:d; y.face=back?0:Math.PI; y.health=100; y.posture=0; y.state='free'; y.slide=0; if (big) { x.hot=!!hot; x.wait=1e9; } else x.wait=1e9; };
+  for (const slow of [false,true]) { stand(); v.snap=true; v.aim={ locked:true, yaw:you.face, pitch:0 }; let k=0, mid=null;
+    for (let i=-18;i<900;i++) {
+      if (i===0) { if (big) g.begins(x,y,move); else { if (move==='dashAttack'||move==='rollAttack') { x.state=move.slice(0,4); x.t=.1; } g.start(x,move); } }
+      g.tick(S.NEUTRAL,S.NEUTRAL); for (const e of g.events) v.onEvent?.(e); g.events.length=0; y.health=100; y.posture=0; const other=you===y?x:y; v.aim.yaw=Math.atan2(other.x-you.x,other.z-you.z); v.draw(g,null,1,0,1/60,false);
+      const t=x.state==='attack'?x.t:-1; if (i>=0&&(x.state!=='attack'||x.move!==move||t>last+(slow?.35:.6))) break; if (slow&&t<first-.75) continue; if (++k%2&&!slow) continue;
+      paint.drawImage(c,640,0); const cam=new T.PerspectiveCamera(36,640/520,.1,900), z=(x.z+y.z)/2; mid??=z; mid+=(z-mid)*.1; cam.position.set(x.x-(big?(d>5?15:11.5):6.5),big?2.6:1.6,mid); cam.lookAt(x.x,big?1.7:1,mid);
+      const tone=v.R.getRenderTarget(); v.R.setRenderTarget(null); v.R.render(v.S,cam); paint.drawImage(c,0,0); paint.fillStyle='#fff'; paint.font='800 20px sans-serif'; paint.fillText(slow?'half speed':'full speed',14,30); v.R.setRenderTarget(tone); pics.push(two.toDataURL('image/jpeg',.86)); } }
+  return pics; };
+window.ok=1</script>`;
+
+const TYPES={ '.js':'text/javascript', '.json':'application/json', '.png':'image/png', '.css':'text/css' };
+const sides=[...(before?[['before',before]]:[]),['after',here]], clips=wanted.map(r => { const [who,move,d,hot]=r.split(','); return { who, move, d:+d||2.5, hot:+hot||0, name:`${who}-${move}${hot==='1'?'-hot':''}` }; });
+const browser=await chromium.launch({ args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] }); let failed=0;
+try {
+  for (const [side,root] of sides) { fs.mkdirSync(path.join(out,side),{ recursive:true });
+    for (const c of clips) { const page=await browser.newPage(), wrong=[]; page.on('pageerror',e => wrong.push(e.message)); page.setDefaultTimeout(+process.env.MOST||180000);
+      try {
+        await page.route('**/*',q => { const u=decodeURIComponent(new URL(q.request().url()).pathname); if (u==='/') return q.fulfill({ contentType:'text/html', body:PAGE }); const f=path.join(root,u); return f.startsWith(root+path.sep)&&fs.existsSync(f)?q.fulfill({ contentType:TYPES[path.extname(f)]||'application/octet-stream', body:fs.readFileSync(f) }):q.fulfill({ status:404, body:'' }); });
+        await page.goto('http://film/'); await page.waitForFunction('window.ok'); const pics=await page.evaluate(a => film(...a),[c.who,c.move,c.d,c.hot]);
+        const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'film-')); pics.forEach((u,i) => fs.writeFileSync(path.join(tmp,`${String(i).padStart(4,'0')}.jpg`),Buffer.from(u.split(',')[1],'base64')));
+        const file=path.join(out,side,c.name+'.mp4'), e=spawnSync('ffmpeg',['-y','-loglevel','error','-framerate','30','-i',path.join(tmp,'%04d.jpg'),'-c:v','libx264','-pix_fmt','yuv420p','-crf','25','-movflags','+faststart',file],{ encoding:'utf8' });
+        fs.rmSync(tmp,{ recursive:true, force:true }); if (e.status!==0) throw new Error('ffmpeg: '+(e.stderr||e.error));
+        console.log(side,c.name,pics.length,'frames');
+      } catch (e) { failed++; console.log(side,c.name,'FAILED',e.message.split('\n')[0],wrong.join(' | ')); }
+      await page.close(); }
+  }
+} finally { await browser.close(); }
+
+const esc=s => s.replace(/[&<>"]/g,q => `&#${q.charCodeAt(0)};`);
+fs.writeFileSync(path.join(out,'index.html'),`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Before and after</title>
+<style>:root{color-scheme:dark}body{margin:0 auto;max-width:1280px;padding:16px;background:#1e1b2e;color:#f6f1e4;font:500 17px/1.5 system-ui,sans-serif}video{display:block;width:100%;border-radius:10px;margin:0 0 6px}h2{margin:28px 0 8px;font-size:22px}p{margin:0 0 4px}</style>
+<h1>${before?'Before and after':'Clips'}</h1><p>Each clip runs at full speed and then at half speed, from the side and as the player sees it.</p>
+${clips.map((c,i) => `<h2>${i+1}. ${esc(c.who)}: ${esc(c.move)}</h2>`+sides.map(([side]) => `${before?`<p>${side}</p>`:''}<video src="${side}/${esc(c.name)}.mp4" controls muted loop autoplay playsinline></video>`).join('')).join('\n')}
+`);
+console.log(path.join(out,'index.html'),failed?`(${failed} failed)`:''); process.exitCode=failed?1:0;
