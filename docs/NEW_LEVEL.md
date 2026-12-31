@@ -29,7 +29,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 - [ ] Mobs notice a player only when they see them (cone, 10 m, anything in the way blocks sight) or hear footsteps within 5 m; crouching is silent. Each mob notices for himself.
 - [ ] Lock-on works on enemies who haven't noticed the player, within 18 m, and doesn't alert them. No automatic lock-on except for bosses.
 - [ ] Three healing pots (F), each half of full health.
-- [ ] Three chests, all pulsing slightly golden: one hidden or behind a group of mobs, one guarded by the mini-boss, one in the Endzone behind the boss. What is in them is drawn for each game (`js/chests.js`). The first two (tier 1) hold Souls, a healing pot or a special attack such as the spin; the last (tier 2) a secondary weapon once there are any, Souls until then. The shotgun is never in a chest. No shortcuts. See [AREAS.md](AREAS.md).
+- [ ] Three chests, all pulsing slightly golden: one hidden or behind a group of mobs, one guarded by the mini-boss, one in the Endzone behind the boss. What is in them is drawn for each game (`js/chests.js`). The first two (tier 1) hold Souls, a healing pot or a special attack such as the spin; the last (tier 2) a secondary weapon once there are any, Souls until then (`LOOT`). The shotgun is never in a chest. If the map's chests shall look their own way: a record in `LOOK` there, and its name as `chests:` on the map's card. No shortcuts. See [AREAS.md](AREAS.md).
 - [ ] Map on M and the minimap.
 - [ ] Works alone and for up to four online; mobs weigh whom to go for.
 - [ ] God mode and Respawn in the menu when alone.

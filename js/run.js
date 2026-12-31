@@ -3,6 +3,7 @@
 // What a fall costs is decided in island.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
 // What a Run is for the menus reads like one of the levels in lands.js. No rules of a fight here.
 import { LEVELS as ROADS, poolOf } from './catalog.js';
+import { along, tidyBag } from './items.js';
 import { STATS, bought, buy, refuses, LEVELS } from './levels.js';
 
 const TIERS=[1,2,3]; export const roll=(seed, n) => { let s=Math.imul((seed|0)+n*0x9E3779B1|0,0x6D2B79F5); s=Math.imul(s^s>>>15,1|s); return ((s^s>>>14)>>>0)/4294967296; };
@@ -14,11 +15,11 @@ export const RUN={ id:'run', page:'run', friends:'runroom', tiers:TIERS, stops:T
   shared:'You go through all three maps together.', loot:'and there’s something in the chests for each of you' };
 
 // ---------- what goes along to the next map ----------
-// Souls, levels, the spin attack and the fourth healing pot. The Gods' shotgun is help against one boss and stays behind.
-const NUMBERS=['souls',...STATS.map(s => s.field)], THINGS=['spin','more'];
-export const packed=p => Object.fromEntries([...NUMBERS,...THINGS].map(k => [k,p[k]]));
+// Souls, levels, and of the bag whatever lasts for the whole Run, see lasts in items.js: so far the spin attack and the fourth healing pot. The Gods' shotgun is help against one boss and stays behind.
+const NUMBERS=['souls',...STATS.map(s => s.field)];
+export const packed=p => ({ ...Object.fromEntries(NUMBERS.map(k => [k,p[k]])), bag:along(p.bag) });
 // A pack that comes over the network, or none: only whole numbers that make sense, and nothing else.
-export const tidyPack=q => ({ ...Object.fromEntries(NUMBERS.map(k => [k,Math.min(k==='souls'?1e6:999,Math.max(0,Math.floor(+q?.[k])||0))])), ...Object.fromEntries(THINGS.map(k => [k,q?.[k]===true])) });
+export const tidyPack=q => ({ ...Object.fromEntries(NUMBERS.map(k => [k,Math.min(k==='souls'?1e6:999,Math.max(0,Math.floor(+q?.[k])||0))])), bag:tidyBag(q?.bag) });
 // For a friend who joins in the middle of a Run: as many Souls as somebody else has had so far, not spent yet. Without them they would meet the enemies of tier 3 with nothing.
 export const latecomer=q => { const p=tidyPack(q), n=bought(p), { first, more }=LEVELS.costs; return tidyPack({ souls:p.souls+n*first+more*n*(n-1)/2 }); };
 

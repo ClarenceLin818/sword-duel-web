@@ -4,6 +4,7 @@ import { IslandSim, ISLAND } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js';
 import { KingdomSim } from '../js/kingdom.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { count } from '../js/items.js';
 loadWeapons();
 import { due } from './due.js';
 const TOP=14, SCOUTMASTER=13, game=(god, opts={}) => { const g=new IslandSim({ seed:4, god, ...opts }); g.begin([0]); return g; }, still=pack({ loose:true });
@@ -25,14 +26,14 @@ test('island, God mode: the Scoutmaster still grabs, holds and drops the player,
 test('island, God mode: Respawn frees the player from a grab', () => { const g=game(true), m=facing(g,SCOUTMASTER,1.8); g.judge(SCOUTMASTER).begins(m,g.p,'grab'); for (let n=0;n<200&&g.p.state!=='held';n++) g.tick([still]); assert.equal(g.p.state,'held'); g.be(0); g.respawn(); for (let n=0;n<60;n++) g.tick([still]); assert.equal(g.p.state,'free'); assert.equal(g.p.health,100); });
 test('island, God mode: a blow in the middle of an attack or a drink does not stop it', () => {
   for (const god of [false,true]) { const g=game(god), m=facing(g,TOP,2.2), J=g.judge(TOP), at=J.kit.M.swat.hits[0].at; J.begins(m,g.p,'swat'); for (let n=0;n<90;n++) g.tick([pack({ attack:m.t>at-.15, foe:TOP })]); assert.ok(struck(g).length); assert.equal(m.state==='dead',god,'attack');
-    const h=game(god), b=facing(h,TOP,2.2), K=h.judge(TOP); h.p.health=30; K.begins(b,h.p,'swat'); for (let n=0;n<130;n++) h.tick([pack({ rematch:b.t>at-.3, foe:TOP })]); assert.ok(struck(h).length); assert.equal(h.p.pots,god?2:3); if (god) assert.equal(h.p.health,80); } });
+    const h=game(god), b=facing(h,TOP,2.2), K=h.judge(TOP); h.p.health=30; K.begins(b,h.p,'swat'); for (let n=0;n<130;n++) h.tick([pack({ item:+(b.t>at-.3), foe:TOP })]); assert.ok(struck(h).length); assert.equal(count(h.p,'pot'),god?2:3); if (god) assert.equal(h.p.health,80); } });
 test('God mode in the levels: any one hit beats anyone, also from a block and with levels, and nobody but the one who is hit', () => {
   for (const Sim of [IslandSim,CanyonSim,KingdomSim]) { const n=new Sim({ seed:4 }).land.MOBS.length; for (let i=1;i<=n;i++) for (const w of WEAPON_IDS) for (const move of ['slash1','critical','throw','punchR','jumpAttack','shotgun']) for (const block of [false,true]) {
     const g=new Sim({ seed:4, god:true, level:'hard' }); g.begin([0]); const m=g.s.f[i], p=g.p, name=`${Sim.name} ${g.name(i)} ${w} ${move}`; p.w=w; p.foe=p.mark=i; Object.assign(p,{ x:m.x+Math.sin(m.face)*.8, z:m.z+Math.cos(m.face)*.8, face:m.face+Math.PI, flyX:m.x, flyZ:m.z }); if (block&&!m.giant) Object.assign(m,{ block:true, blockAt:g.s.now-9, guardLock:-9, lockUntil:-9 });
     const how=g.judge(i).resolve(0,move); assert.equal(how,'hit',name); assert.equal(m.health,0,name); assert.equal(m.state,'dead',name); assert.equal(g.s.f.filter(f => f.state==='dead').length,1,name); } } });
 test('island, God mode: the first attack and one shot are enough for Big Toast, and without it they are not', () => {
-  for (const shot of [false,true]) for (const god of [false,true]) { const g=game(god), m=facing(g,TOP,2.2); m.wait=1e9; if (shot) Object.assign(g.p,{ gun:true, ready:0 }); for (let n=0;n<70;n++) g.tick([pack({ attack:!shot&&n<4, map:shot&&n<4?1:0, foe:TOP })]); assert.equal(m.state==='dead',god); assert.ok(m.health<m.most); } });
-test('God mode in the levels: the cannon and the catapults take the player whoever is after them and whatever they are doing',due('isle','canyon','kingdom'),() => {
+  for (const shot of [false,true]) for (const god of [false,true]) { const g=game(god), m=facing(g,TOP,2.2); m.wait=1e9; if (shot) Object.assign(g.p,{ bag:{ gun:1 }, ready:0 }); for (let n=0;n<70;n++) g.tick([pack({ attack:!shot&&n<4, tool:shot&&n<4?1:0, foe:TOP })]); assert.equal(m.state==='dead',god); assert.ok(m.health<m.most); } });
+test('God mode in the levels: the cannon and the catapults take the player whoever is after them and whatever they are doing',due('isle','canyon','kingdom'), () => {
   const busy={ standing:{}, attacking:{ attack:true }, blocking:{ block:true }, rolling:{ roll:true }, jumping:{ jump:true } }, by=(Sim, god) => { const g=new Sim({ seed:4, god }); g.begin([0]); const [x,z]=g.land.at(...g.land.CANNON.at); put(g,x-ISLAND.board+.3,z); for (let k=0;k<g.land.MOBS.length-1;k++) { if (k<2) { const m=g.s.f[k+1]; Object.assign(m,{ x:x-9, z:z+k*2-1, home:[x-9,z+k*2-1] }); m.lx=m.x; m.lz=m.z; } g.wake(k); } return g; }; // two of them close by, the others on their way
   for (const Sim of [IslandSim,CanyonSim,KingdomSim]) {
     const off=by(Sim,false); assert.ok(off.chased&&off.barred); off.tick([still]); off.tick([still]); assert.equal(off.p.shot,-1);

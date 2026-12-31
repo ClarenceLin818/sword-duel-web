@@ -102,7 +102,7 @@ export class CastleSim extends ROAD.Sim {
   // What the view draws: the gates, see samurai-world.js.
   get shows() { const { hag, doors, shuts }=this.s; return { witch:hag, doors, shuts:shuts<0?0:shuts/CASTLE.doors.shuts }; }
   // What a state that comes over the network has to hold besides Scout Island's.
-  sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz'].every(k => Number.isFinite(p[k]))&&typeof p.more==='boolean'); }
+  sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz'].every(k => Number.isFinite(p[k]))); }
 }
 export const { seat, playerAt, clear }=ROAD;
 opens('castle',{ Sim:CastleSim, seat });

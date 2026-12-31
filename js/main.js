@@ -1,7 +1,8 @@
 // Starts everything up and runs the loop: read buttons, move the duel on, draw it.
 import { TextureLoader } from 'three';
 import { heard } from './effects.js';
-import { TOOL } from './tools.js';
+import { has, sent } from './items.js';
+import { lookOf } from './chests.js';
 import { Sim, RULES, TICK, WEAPON_IDS, ARMS, loadWeapons, pack, NEUTRAL, copyState, thought, FLOORS, MAP_IDS, THROW, IMPACT, loft, height, lead } from './sim.js';
 import { erupted, kitOf, pace, seat } from './boss.js';
 import { BOSSES, bossNo } from './bosses.js';
@@ -9,7 +10,7 @@ import { drill } from './drills.js';
 import { BrawlSim } from './brawl.js';
 import { ISLAND } from './island.js';
 import { GIFT, died, nearGift } from './gift.js';
-import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from './lands.js';
+import { LANDS, landOf, tripOf, stageOf, runOf, singleOf, gotten } from './lands.js';
 import { RUN, TELEPORT, handOver, runCard, drawn as drawMaps } from './run.js';
 import { ARENAS, poolOf } from './catalog.js';
 import { ready, bring, ahead, Outdated } from './stock.js';
@@ -80,7 +81,7 @@ async function start() {
     vow(n) { G.answered=performance.now(); G.orders.push(n===1?G.sim.vows.take:G.sim.vows.kneel); ui.close(); }, // the answer to the question on the throne, through the buttons as well
     // The Gods' offer, see gift.js. offer: the boss it is about, by name, while the question waits. killer: the boss who has just killed this player in a level. given: what became of it in the boss fights since the page was loaded, 'laid' or 'taken', until that boss is beaten.
     offer:'', killer:'', given:{}, askedAt:0,
-    fell(name) { const p=G.sim.s.f[G.me]; if (G.tutor||G.trial||p.gun||p.boon||G.boss&&G.given[name]) return; if (died(S.fell,name)) G.offer=name; G.save(); },
+    fell(name) { const p=G.sim.s.f[G.me]; if (G.tutor||G.trial||has(p,'gun')||p.boon||G.boss&&G.given[name]) return; if (died(S.fell,name)) G.offer=name; G.save(); },
     beat(name) { G.offer=''; delete S.fell[name]; if (G.boss) delete G.given[name]; G.save(); },
     regift() { const had=G.given[BOSSES[G.who].name]; if (had) G.orders.push(had==='taken'?GIFT.has:GIFT.gives); }, // every new try against that boss
     answer(yes) {
@@ -272,12 +273,12 @@ async function start() {
     if (e.kind==='bonk') {
       sound.play('bonk',{ loud:1.25 }); soon(.35,'heal',{ pitch:1.25, loud:.8, exact:true }); view.bonk(e.vs); view.bump(e.vs===G.me?1.2:own?.7:.3);
       if (e.vs===G.me) ui.shout(`You’re back up|${G.nameOf(e.by)} brought you back`,2.2); }
-    if (e.kind==='open') sound.play('chest',{ exact:true });
+    if (e.kind==='open') sound.play(lookOf(G.sim.stock[e.chest].spot,G.sim.road).sound,{ exact:true });
     if (e.kind==='found') {
       view.spark('heal',f,f);
       if (e.boon&&own) {
         sound.play('swing',{ pitch:1.4, loud:.6 }); if (G.boss) G.given[BOSSES[G.who].name]='taken';
-        ui.shout(`Shotgun|${ui.key('Shotgun')||'Its button'} fires it. ${G.sim.god?'Always ready in God mode':`Ready again after ${ISLAND.gun.load} seconds`}`,G.boss?2.2:3.2); } }
+        ui.shout(gotten(e.what,a => ui.key(a),G.sim),G.boss?2.2:3.2); } }
     if (e.kind==='boon'&&own) sound.play('fall',{ pitch:1.5, loud:.6 });
     if (e.kind==='lever') {
       sound.play('woodblock',{ pitch:.6, loud:1.2 }); sound.play('crack',{ pitch:.7, loud:.8 }); view.bump(own?.8:0);
@@ -456,10 +457,10 @@ async function start() {
       if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
-    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0; G.gap=order>0;
+    const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0, use=tools&&G.sim.s.phase==='fight'?sent(G.sim.s.f[G.me],i):{}; G.gap=order>0;
       return pack({ ...i, foe:input.foe, weapon:G.regain?(wid()+1)%WEAPON_IDS.length:wid(),
-        map:tools?order||(G.grab?ISLAND.box.button:i.shotgun?TOOL.gun.button:i.spin&&G.island&&!G.sim.asked?TOOL.spin.button:0):G.me===0?S.map:0,
-        rematch:G.again||!!((G.island||G.boss)&&i.heal&&G.sim.s.phase==='fight') }); }; // on the island the same button drinks a healing pot while the fight goes on, and the number for the map, which never changes there, is the shotgun's button, begins the spin attack, opens the chest, crouches, buys levels and respawns
+        map:tools?order||(G.grab?ISLAND.box.button:0):G.me===0?S.map:0, tool:order?0:use.tool, item:use.item,
+        rematch:G.again }); }; // tool, item: what the player uses of their items, see items.js. The number for the map, which never changes in the levels, opens the chest, crouches, buys levels and respawns
   // One tick of the tutorial. True when the fighters were put back in their places.
   const lesson=() => { const T=G.tutor, n=G.sim.events.length; if (G.island) G.sim.tick([read()]); else G.sim.tick(read(),pack({ weapon:0 }),() => thought(pack(T.think(G.sim))));
     const what=T.tick(G.sim,G.sim.events.slice(n),input); if (what==='passed') sound.play('go',{ exact:true }); if (what!=='next') return false;

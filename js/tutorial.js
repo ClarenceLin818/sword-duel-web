@@ -3,7 +3,8 @@
 // Lessons with isle are about what only the levels have. They take place on Scout Island (island.js), with everybody out of the way whom the lesson doesn't need.
 import { ARMS, CHARGES, TICK, STEP, RULES } from './sim.js';
 import { ISLAND } from './island.js';
-import { CHEST, at } from './island-map.js';
+import { gives } from './items.js';
+import { CHESTS, at } from './island-map.js';
 
 const mine=e => e.by===0, onDummy=e => e.by===1; // hit, block, parry and break events name the fighter they happen to
 // ---------- setting up the island ----------
@@ -45,9 +46,9 @@ export const LESSONS=[
   { id:'switch', locked:true, title:'Switch the lock', isle:true, key:['Switch'], text:(k,dev) => `You’re locked on to one of two Scouts. ${dev==='touch'?'Swipe sideways':dev==='pad'?'Flick the right stick to the side':`Move the mouse towards the other one${k[0]?` or press ${k[0]}`:''}`} to lock on to ${dev==='key'?'him':'the other one'}.`, begin:sim => stage(sim,[[ONE,2.2,5,true],[TWO,-2.2,5,true]]), keep:heal, watch:(t,sim,look) => { if (!look.locked||!(look.foe>0)) return false; t.foe??=look.foe; return look.foe!==t.foe; } },
   { id:'crouch', title:'Crouch', isle:true, key:['Crouch'], text:k => `Enemies in the levels hear footsteps within ${ISLAND.ears.near} metres. Press ${k[0]} to crouch: you’re slow, but silent. Sneak up right behind the Scout.`, begin:sim => stage(sim,[[ONE,0,5.5,false]]), keep:heal, watch:(t,sim) => { t.near=sim.p.low&&apart(sim)<=1.7&&sim.s.f[ONE].ear<0?t.near+TICK:0; return t.near>=.3; }, lost:noticed },
   { id:'backstab', title:'Backstab', isle:true, key:['Attack','Crouch'], text:k => `Get close behind the Scout, crouching with ${k[1]} if you like. When a red circle shows on him, press ${k[0]}: an attack from behind is a critical strike.`, begin:sim => stage(sim,[[ONE,0,5.5,false]]), keep:heal, won:e => e.kind==='hit'&&e.by===ONE&&e.move==='critical', lost:noticed },
-  { id:'heal', title:'Healing pot', isle:true, key:['Heal'], text:k => `In the levels you carry ${ISLAND.pot.count} healing pots. Press ${k[0]} to drink one. Being hit or dodging before it’s empty stops you.`, begin:sim => { stage(sim,[]); sim.p.health=Math.round(sim.most(sim.p)*.4); }, won:e => e.kind==='healed' },
-  { id:'chest', title:'Open a chest', isle:true, key:['Interact'], text:k => `Walk up to the chest and press ${k[0]} to open it. Press ${k[0]} again to pick up what’s in it.`, begin:sim => { const [x,z]=at(...CHEST.at), [fx,fz]=at(...CHEST.face), d=Math.hypot(fx-x,fz-z); stage(sim,[],[x+(fx-x)/d*4.5,z+(fz-z)/d*4.5],Math.atan2(x-fx,z-fz)); }, won:e => e.kind==='found' },
-  { id:'spin', title:'Spin attack', isle:true, key:['Spin'], text:k => `You learn this one from a chest. Walk up to the Scouts and press ${k[0]}: you spin round three times and hit everyone near you. Nobody can block or parry it, and blows hurt you but don’t interrupt you. Only a grab does. The dot turns red when it would hit. It’s ready again after ${ISLAND.spin.load} seconds.`, begin:sim => { stage(sim,[[ONE,1.0,6,true],[TWO,-1.0,6,true]]); sim.p.spin=true; }, keep:heal, won:e => e.kind==='hit'&&!mine(e)&&e.move==='spinAttack' },
+  { id:'heal', title:'Healing pot', isle:true, key:['Heal'], text:k => `In the levels you carry ${ISLAND.pot.begins} healing pots. Press ${k[0]} to drink one. Being hit or dodging before it’s empty stops you.`, begin:sim => { stage(sim,[]); sim.p.health=Math.round(sim.most(sim.p)*.4); }, won:e => e.kind==='healed' },
+  { id:'chest', title:'Open a chest', isle:true, key:['Interact'], text:k => `Walk up to the chest and press ${k[0]} to open it. Press ${k[0]} again to pick up what’s in it.`, begin:sim => { const [x,z]=at(...CHESTS[0].at), [fx,fz]=at(...CHESTS[0].face), d=Math.hypot(fx-x,fz-z); stage(sim,[],[x+(fx-x)/d*4.5,z+(fz-z)/d*4.5],Math.atan2(x-fx,z-fz)); }, won:e => e.kind==='found' },
+  { id:'spin', title:'Spin attack', isle:true, key:['Spin'], text:k => `You learn this one from a chest. Walk up to the Scouts and press ${k[0]}: you spin round three times and hit everyone near you. Nobody can block or parry it, and blows hurt you but don’t interrupt you. Only a grab does. The dot turns red when it would hit. It’s ready again after ${ISLAND.spin.load} seconds.`, begin:sim => { stage(sim,[[ONE,1.0,6,true],[TWO,-1.0,6,true]]); gives(sim.p,'spin'); }, keep:heal, won:e => e.kind==='hit'&&!mine(e)&&e.move==='spinAttack' },
 ];
 export const PRAISE=1.4; // seconds between a success, or a failure, and the next try
 
