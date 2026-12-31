@@ -1,5 +1,5 @@
 // What has to be true of every map, whichever it is: a new one is checked by this as soon as its card is in catalog.js. And of the list itself: names, numbers, files, and that each level works without the others.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util';
 import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/catalog.js';
 import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS, UNPARRYABLE } from '../js/sim.js';
 import { CAST, ROADS } from '../js/registry.js'; import { RUN, drawn, runCard } from '../js/run.js'; import { stageOf, runOf } from '../js/lands.js'; import { DEFAULT_KEYS } from '../js/input.js';
@@ -7,6 +7,7 @@ import { Session } from '../js/session.js'; import { Recorder, replay, write, re
 const early=LEVELS.filter(l => has({ level:l.id })).length; await needAll();
 import { LANDS, landOf } from '../js/lands.js'; import { PICTURES } from '../js/level-map.js'; import { SPOTS } from '../js/jump-spots.js'; import { TIERS } from '../js/numbers.js'; import { MOBS } from '../js/mobs.js'; import { BOSSES } from '../js/bosses.js';
 loadWeapons();
+import { due } from './due.js';
 const file=f => new URL('../'+f,import.meta.url), once=(list, what) => assert.equal(new Set(list).size,list.length,`${what}: ${list}`), game=(id, more={}) => { const g=new (landOf(id).Sim)({ seed:4, ...more }); g.begin(Array(more.players||1).fill(0)); return g; };
 
 test('maps: every name in the list is there once, and points to something that exists', () => {
