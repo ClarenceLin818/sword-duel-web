@@ -11,7 +11,9 @@ import { Lens, LENS } from './lens.js';
 import { aimThrow, aimLeap, lands } from './aim.js';
 import { ISLAND } from './island.js';
 import { LANDING } from './landing.js';
-import { Shotgun, Chest, Boon, levelling } from './shotgun.js';
+import { Shotgun, Boon, levelling } from './shotgun.js';
+import { ChestView } from './chest-view.js';
+import { has } from './items.js';
 import { Portal, Beams } from './portal.js';
 import { Bonk, BONK, burst } from './bonk.js';
 import { Cones } from './sight-view.js';
@@ -196,7 +198,7 @@ export class View {
     const free=x => { if (x&&x!==this.ramp&&x!==this.ink) x.dispose?.(); };
     for (const o of all) { o.removeFromParent(); o.traverse(m => { free(m.geometry); if (m.isInstancedMesh) free(m); for (const p of [m.material].flat()) if (p) { for (const k in p) if (p[k]?.isTexture) free(p[k]); for (const k in p.uniforms) if (p.uniforms[k].value?.isTexture) free(p.uniforms[k].value); free(p); } }); } }
   // A whole level: { group, haze, floor, frame, chests }.
-  inland(sim) { const W=WORLDS[sim.road](MODELS,this.ramp); W.play&&=new W.play(this); W.chests=sim.boxes.map(b => new Chest(this,W.group,sim.land,b)); return W; }
+  inland(sim) { const W=WORLDS[sim.road](MODELS,this.ramp); W.play&&=new W.play(this); W.chests=sim.stock.map(b => new ChestView(this,W.group,sim.land,b.spot,sim.road)); return W; }
   blast(i, f, cone) { this.F[i]?.gun?.fire(f.face,cone); }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, a, b, big=0) {
@@ -394,7 +396,7 @@ export class View {
       for (const b in v.bones) v.bones[b].matrix.copy(B[b]); v.hand.matrix.copy(f.state==='haul'&&sim.felled.length>1?stowed(B,f.w):B.w); if (v.left&&B.w2) v.left.matrix.copy(B.w2);
         for (const id in v.held) v.held[id].visible=f.armed&&id===f.w&&f.state!=='push'; v.finger.visible=v.point;
         if (f.sip!==undefined&&!f.giant&&(!isle||sim.playerAt(i)>=0)) this.pot(v,B,f.sip+extra); else if (v.flask) v.flask.visible=false;
-        if (f.gun||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,!!f.gun);
+        if (has(f,'gun')||v.gun) (v.gun??=new Shotgun(this)).hold(v,B,f.trig>=0&&f.state==='free'?f.trig+extra:-1,has(f,'gun'));
       v.root.updateMatrixWorld(true); v.head.set(0,0,131.4).applyMatrix4(v.bones.head.matrixWorld);
       v.hit.value=f.flash<.35?this.flashSize*clamp(1-(f.flash-.1)/.25,0,1):0; if (f.state==='held'&&gripOf(this.holder(s,f))?.eye) v.hit.value=clamp(1-(f.flash-.04)/.09,0,1); /* blow upon blow: red only for a blink, so that the one below stays visible */
         if (v.hit.ill) tints(v.hit.ill,f,this.time,dt); v.struck=warns(f)&&(v.struck||f.flash<.35);
@@ -402,12 +404,12 @@ export class View {
       const c=FACE[v.face]; if (v.parts) { this.express(v); if (v.flag) this.wave(v,f,i,dt); } else v.tex.offset.set(.25*(c%4),-.25*(c>>2));
       this.trail(sim,i,extra,dt); this.toss(s,i,extra); });
     const gift=s.f[isle?you:Math.max(0,me)];
-    if (gift.boon||this.boon) (this.boon??=new Boon(this)).frame(gift.boon&&!gift.gun,gift.boonX,isle?(this.land.stand?this.land.stand({ up:0 },gift.boonX,gift.boonZ):this.land.ground(gift.boonX,gift.boonZ)):0,gift.boonZ,dt);
+    if (gift.boon||this.boon) (this.boon??=new Boon(this)).frame(gift.boon&&!has(gift,'gun'),gift.boonX,isle?(this.land.stand?this.land.stand({ up:0 },gift.boonX,gift.boonZ):this.land.ground(gift.boonX,gift.boonZ)):0,gift.boonZ,dt);
     for (const v of Object.values(this.worn)) v.gun?.frame(sim.still(Math.max(0,this.F.indexOf(v)))?dt*.35:dt);
     if (isle) {
-      sim.boxes.forEach((b,k) => {
-        const C=this.world.chests[k], c=C.root.position, mine=!b.has(s.f[you]), taker=mine?you:sim.crew.find(i => b.take(s.f[i])>=0), take=taker===undefined?-1:b.take(s.f[taker]);
-        C.frame(b.open<0?-1:b.open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt,b.twice(s.f[you])?'souls':b.holds); });
+      sim.stock.forEach((b,k) => {
+        const C=this.world.chests[k], c=C.root.position, on=i => b.owns(s.f[i])?-1:b.taking(s.f[i]), open=b.open(s), mine=!b.owns(s.f[you]), taker=mine?you:sim.crew.find(i => on(i)>=0), take=taker===undefined?-1:on(taker);
+        C.frame(open<0?-1:open+late(you),Math.hypot(at[you].x-c.x,at[you].z-c.z)<60,mine,take<=0?take:take+late(taker),at[taker],dt,b.gift(s.f[you])); });
       this.scene(sim,at[you],dt,late(you)); this.play?.frame(sim,at[you],late(you)); this.leaves(sim,at,you); } else { if (this.portal) this.portal.root.visible=false; this.beams?.frame(-1); }
     (this.bubbles??=new Bubbles(this.S)).frame(s.f,i => this.F[i]&&{ root:this.F[i].root, giant:this.giantOf[i] },this.time);
     this.marks(sim,at); (this.cones??=new Cones(this.S)).frame(sim,at,you,dt); (this.barriers??=new Barriers(this.S)).frame(sim,at[you],this.trial,isle?sim.road:'');

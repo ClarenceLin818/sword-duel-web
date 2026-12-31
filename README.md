@@ -53,7 +53,9 @@ Any static host works. On GitHub Pages: Settings, Pages, Deploy from a branch, `
 | `js/level-map.js`, `img/level-*.jpg` | The map (M) and the minimap in the levels. The pictures are made by `tools/level-maps.html`: run it after changing how a level looks |
 | `js/lands.js` | What the menus and the fight screen say about the levels |
 | `js/shock.js` | How the shockwave looks that every boss sends out when his second phase begins. The numbers are in `BOSS.shock` in `boss.js` |
-| `js/shotgun.js` | How the shotgun, the chests and what is in them look, and the arm that fires it. The numbers are in `ISLAND.gun` in `island.js`, and the spin attack's in `ISLAND.spin` there and `SPIN` in `sim.js` |
+| `js/items.js`, `js/item-view.js` | The items: a record for each, and how they look |
+| `js/chests.js`, `js/chest-view.js` | The chests: what can be in them, and how they look, open and sound on each map |
+| `js/shotgun.js` | How the shotgun looks, and the arm that fires it. Its numbers and the spin attack's are in `js/tools.js`, and the move in `SPIN` in `js/sim.js` |
 | `js/gift.js` | The Gods' offer: after five deaths to the same boss a player is asked whether they want help. Yes lays the shotgun in front of them. All its numbers and words |
 | `js/boss-gun.js` | The shotgun in a boss fight, put round every boss's rules in `js/bosses.js` |
 | `js/ui.js`, `js/input.js`, `js/audio.js` | Menu and fight screen, controls and sounds (files in `sounds/`) |

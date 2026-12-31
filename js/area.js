@@ -86,7 +86,7 @@ export function mapOf(M) {
   const objects=pieces.filter(p => p.motion?.kind!=='flame'&&!thin.has(p.material)&&big(p)>50&&p.location.x/100<far&&land.floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200)).map(p => [p.shape==='box'?0:p.shape==='cone'?-p.sides:p.sides,p.top??1,near(p.location.x/100),near(p.location.z/100),near(p.location.y/100),tenth(p.rotation.pitch),tenth(p.rotation.yaw),tenth(p.rotation.roll),near(p.size.x/100),near(p.size.y/100),near(p.size.z/100)]);
 
   // ---------- by the names that the rules of a level know ----------
-  const own=chests.filter(c => !c.after), first=own.find(c => !c.small), L=one['a launch'], extra={ MOBS, FIRES, SPAWN:one['a start'] }, second=own.find(c => c!==first), last=chests.find(c => c.after); if (last) extra.CHEST3=last; if (first) extra.CHEST=first; if (second) extra[first?'CHEST2':'CHEST']=second;
+  const own=chests.filter(c => !c.after), first=own.find(c => !c.small), L=one['a launch'], extra={ MOBS, FIRES, SPAWN:one['a start'] }; extra.CHESTS=[first,...own.filter(c => c!==first),...chests.filter(c => c.after)].filter(Boolean); // the large one first, and last what stands behind the boss
   if (S.gates.length) Object.assign(extra,{ GATES:S.gates, GATE }); if (one['a lever']) extra.LEVER=one['a lever'];
   if (isle) { extra.BOSS={ at:isle.at, r:isle.r, up:isle.up }; if (isle.exit) extra.EXIT=isle.exit; } if (one['a portal']) extra.PORTAL=one['a portal'];
   if (L&&isle) { const p3=(x, up, z) => { const [X,Z]=L.F.put(x,z); return [X,L.F.up(up),Z]; }, SHOT={ load:L.load, fly:L.fly, pull:L.pull, mouth:p3(...L.mouth), to:[isle.at[0]-8.5,isle.up,isle.at[1]] }; extra.CANNON={ at:L.at, r:L.r }; extra.SHOT=SHOT;

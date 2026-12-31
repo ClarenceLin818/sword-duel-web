@@ -26,17 +26,17 @@ export const KINGDOM={
   hop:{ takes:.75, over:.9 },    // back over a wall on to a way: how many seconds it takes. Anything lower than over is an ordinary jump
 };
 // What a player has here besides Scout Island's, all numbers. up: the storey of the tower. su: the one of the place they are put back to. hop, heave: seconds since they began to climb over a wall, or to push the doors, or -1. hx, hy, hz: from where. jx, jy, jz: to where. top_: how high the wall is.
-const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['lever','small','since','bridge','lift','doors','crown'];
+const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['lever','since','bridge','lift','doors','crown'];
 // vow: 0 they haven't chosen, 1 they fight for the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
 // What happens once the king is dead: 0 nothing yet, 1 the others choose, 5 if anybody wants the crown, the challengers roar one after the other, then the first player steps down from the throne and roars too, 2 they fight, each against all others, 3 the last one standing takes the crown off the first player's body, drags the beaten ones to the platform and sits down, 4 the last shot. If nobody wants it, 4 comes right after 1. Asked for by Clarence: one who wants it is enough for a fight.
 const ACT={ choose:1, fight:2, takes:3, last:4, roar:5 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1, prize:0, hauls:0, backs:0 };
 const ROAD=trail({ land:LAND, objects:OBJECTS, map:arenaNo('kingdom'), tier:2, far:FAR, boss:PALADIN });
 const far=(p, { at:[x,z] }) => Math.hypot(p.x-x,p.z-z), away=(x, z) => Math.hypot(x-CAVE.mid[0],z-CAVE.mid[1]), ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, mix=(a,b,k) => a+(b-a)*k;
-const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, loose:true }); // nobody does anything while somebody takes the throne
+const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, map:0, tool:0, item:0, loose:true }); // nobody does anything while somebody takes the throne
 const NOW={}; // the same object each time, because it is asked for very often
 
 export class KingdomSim extends ROAD.Sim {
-  // s.lever: seconds since somebody pulled it, or -1. s.small: the same for the small chest. s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1. s.crown: seconds since somebody began to take the throne, see throne.js, or -1.
+  // s.lever: seconds since somebody pulled it, or -1. s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1. s.crown: seconds since somebody began to take the throne, see throne.js, or -1.
   // s.act: see ACT, and s.span: seconds since it began. s.reign: who sits on the throne, or -1. s.heir: who won the fight for it, or -1. s.fell: seconds since the fight for it was decided, or -1.
   // s.prize: where the winner of the fight gets the crown, 1 off the seat because whoever wore it has left, 2 they wear it already, 3 off the first player's body. s.hauls: the numbers of the players they drag away, one bit each. s.backs: the same for those who lie face up.
   begin(weapons) { super.begin(weapons); for (const k of WORLD) this.s[k]=-1; Object.assign(this.s,COURT); }

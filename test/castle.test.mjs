@@ -5,9 +5,11 @@ import { ISLAND } from '../js/island.js'; import { Session } from '../js/session
 import { CastleSim, CASTLE, clear } from '../js/castle.js';
 import { WITCH } from '../js/witch.js'; import { SHOGUN } from '../js/shogun.js';
 import { OBJECTS, SOLID } from '../js/samurai-objects.js';
-import { MOBS, SPAWN, BOSS, CHEST, CHEST2, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/samurai-map.js';
+import { MOBS, SPAWN, BOSS, CHESTS, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/samurai-map.js';
+const [CHEST,CHEST2]=CHESTS;
 import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { has, count } from '../js/items.js';
 loadWeapons();
 const game=(opts={}) => { const g=new CastleSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), LORD=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), HAG=MOBS.findIndex(m => m.kind==='witch')+1, who=kind => MOBS.map((m,k) => m.kind===kind?k+1:0).filter(Boolean);
 const put=(g, x, z, i=0) => { Object.assign(g.s.f[i],{ x, z, lx:x, lz:z, sx:x, sz:z, vx:0, vz:0 }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick(g.seats.map((_,k) => press(i,k))); return g; };
@@ -27,10 +29,10 @@ test('castle: the gate behind the hut opens once the witch is beaten, for everyb
   const [G]=GATES, [x,z]=G.at, [u,w]=G.dir, g=game(); beat(g,...others); put(g,x-u*2,z-w*2); g.s.f[HAG].home=[0,0]; Object.assign(g.s.f[HAG],{ x:0, z:-20, lx:0, lz:-20 }); assert.ok(!walk(g,x+u*2,z+w*2,.8,300)); const eyes=[[x-u*2,ground(x,z)+1.6,z-w*2],[x+u*2,ground(x,z)+1.6,z+w*2]]; assert.ok(!clear(...eyes,g.shut));
   beat(g,HAG); run(g,Math.ceil(CASTLE.gate.opens*120)+3); assert.ok(g.through); assert.ok(walk(g,x+u*2,z+w*2,.8,300)); assert.ok(clear(...eyes,g.shut)); run(g,120); assert.equal(g.found,'witch'); g.round([{ weapon:0 }]); assert.ok(g.through); });
 test('castle: the witch keeps one chest and the hidden garden another, for each player, and what was in them stays after a fall', () => {
-  const g=game({ players:2, seed:seedFor('spin','pot') }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
-  for (const i of g.seats) { put(g,...before(CHEST),i); g.be(i); if (!i) { assert.equal(g.offer,'Open the chest'); press(i); assert.ok(!g.p.spin); } assert.equal(g.offer,'Learn the spin attack'); press(i); assert.ok(g.s.f[i].spin&&!g.s.f[i].gun); }
-  for (const i of g.seats) { put(g,...before(CHEST2),i); g.be(i); if (!i) press(i); assert.equal(g.offer,'Pick up the healing pot'); press(i); assert.ok(g.s.f[i].more); assert.equal(g.s.f[i].pots,4); g.be(i); assert.equal(g.spot,''); }
-  g.be(0); g.arrive(0,0); assert.ok(g.s.f[0].spin&&g.s.f[0].more); assert.equal(g.s.f[0].pots,4); });
+  const g=game({ players:2, seed:seedFor('spin','morepots') }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
+  for (const i of g.seats) { put(g,...before(CHEST),i); g.be(i); if (!i) { assert.equal(g.offer,'Open the chest'); press(i); assert.ok(!has(g.p,'spin')); } assert.equal(g.offer,'Learn the spin attack'); press(i); assert.ok(has(g.s.f[i],'spin')&&!has(g.s.f[i],'gun')); }
+  for (const i of g.seats) { put(g,...before(CHEST2),i); g.be(i); if (!i) press(i); assert.equal(g.offer,'Pick up the healing pot'); press(i); assert.ok(has(g.s.f[i],'morepots')); assert.equal(count(g.s.f[i],'pot'),4); g.be(i); assert.equal(g.spot,''); }
+  g.be(0); g.arrive(0,0); assert.ok(has(g.s.f[0],'spin')&&has(g.s.f[0],'morepots')); assert.equal(count(g.s.f[0],'pot'),4); });
 test('castle: one player pushes the great gate open, walks in, it falls shut behind them, and the Shogun comes', () => {
   const g=game(); beat(g,...all); put(g,...GATE); assert.ok(!walk(g,DOOR.x+3,0,.5,240),'it is shut'); put(g,...GATE); assert.equal(g.offer,'Push the gate open'); run(g,1,() => USE); run(g,240); assert.equal(g.p.state,'push'); run(g,TIME-240); assert.equal(g.p.state,'free'); assert.ok(g.p.x<CASTLE.inside-2); assert.ok(!g.after(LORD)); assert.equal(g.lord,0);
   assert.ok(walk(g,CASTLE.inside+1.5,0,.6)); run(g,5); assert.ok(g.p.top); assert.ok(g.after(LORD)); assert.equal(g.lord,LORD); assert.equal(g.giant,LORD); assert.ok(g.targets().includes(LORD)); g.p.health=1e9; run(g,Math.ceil(CASTLE.doors.shuts*120)+130); assert.equal(g.s.doors,-1); assert.equal(kinds(g,'shuts').length,1);
@@ -81,7 +83,7 @@ test('castle: friends keep in step over a poor connection, with the witch after 
   for (let i=0;i<600;i++) { now+=1000/60; post(); if (i===300) for (const s of [ss[1].sim.s,...ss[1].snaps.values()]) s.f[0].health-=9; ss.forEach((s,k) => s.update(1/60,() => press(k,i))); } for (let i=0;i<60;i++) { now+=16; post(); ss.forEach(s => s.update(0,() => idle)); }
   const t=Math.min(...ss.map(s => s.known))-2, [a,...rest]=ss.map(s => JSON.stringify(s.snaps.get(t))); for (const b of rest) assert.equal(b,a); assert.ok(JSON.parse(a).doors>0); assert.ok(ss[1].stats.repairs>=1); assert.ok(longest<15000);
   const s=new Session(game({ players:2, eye:seats[1] }),1,2,idle,() => {},() => 0,2,1), g=game({ players:2 }), send=change => { s.sync=null; const x=JSON.parse(JSON.stringify(g.s)); change(x); const d=JSON.stringify(x); s.parts=null; for (let i=0;i*9000<d.length;i++) s.receive({ t:'p', n:1, k:x.tick, i, of:Math.ceil(d.length/9000), d:d.slice(i*9000,(i+1)*9000) }); return !!s.sync; };
-  assert.ok(send(() => {})); for (const bad of [x => { x.doors='a'; }, x => { x.shuts=null; }, x => { x.hag='x'; }, x => { x.small='x'; }, x => { x.known=3; }, x => { x.f[0].more=1; }, x => { x.f[HAG].health='x'; }]) assert.ok(!send(bad),String(bad)); });
+  assert.ok(send(() => {})); for (const bad of [x => { x.doors='a'; }, x => { x.shuts=null; }, x => { x.hag='x'; }, x => { x.lids[1]='x'; }, x => { x.known=3; }, x => { x.f[0].bag.morepots=2; }, x => { x.f[HAG].health='x'; }]) assert.ok(!send(bad),String(bad)); });
 test('castle: every level’s background sound is there', () => { for (const L of LANDS) if (!PLANS[L.id]) for (const n of [L.sound,L.top].filter(Boolean)) assert.ok(fs.existsSync(new URL(`../sounds/crowd-${n}.mp3`,import.meta.url)),n); });
 test('castle: a weapon thrown on the first bridge keeps its height: from the top it flies on over the lower ground, and thrown up the arch it meets the planks', () => {
   const far=(x, yaw) => { const g=game({ weapon:2 }); beat(g,...all.filter(i => i<LORD)); put(g,x,0); run(g,40,() => pack({ loose:true, yaw, block:true })); run(g,260,i => pack({ loose:true, yaw, block:true, attack:i<4 })); const p=g.p; assert.ok(p.thrown&&p.restAt>=0); return [Math.hypot(p.fallX-p.flyX,p.fallZ-p.flyZ),p.fallY]; };

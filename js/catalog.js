@@ -3,7 +3,7 @@
 //
 // A card (js/<map>-card.js) has a level, its arenas, and the enemies and bosses who come from there. Each part is optional.
 // level. id: also how an invite to it begins. tier: how far into a Run it is, see TIERS in numbers.js; 0 is not part of a Run. page, friends: its pages in the menu. arena: whose floor the boss's arena has. start, at: where one begins. ride: what takes one to the boss, or, with walks, the last thing on the way to him. others: how many enemies there are besides him.
-//   goal: what there is to do on the way. after: the same once the boss is beaten, in a level that goes on then. finds: what can be found there, see GETS in lands.js. gets: the same for what only this level has, as 'what|and what about it'. empty: what the Inventory says while there is no special attack yet; a level without one leaves it out.
+//   goal: what there is to do on the way. after: the same once the boss is beaten, in a level that goes on then. gets: the big letters for what only this level has, as 'what|and what about it'; those of the items are in items.js. chests: how its chests look, see LOOK in chests.js; a level without it has the usual ones. empty: what the Inventory says while there is no special attack yet; a level without one leaves it out.
 //   top: what is heard in the boss's arena (its own name and crowd, as for an arena, if the arena's sound isn't meant). What is heard on the way is in js/<name>-sound.js. rules, world: its rules, and how it is drawn.
 // arenas. floor: its room, for the rules. arena is how far one can go from the middle, spawn how far from it the two start, walls: how many sides a cage has. picture: in img/. across: metres, for the menu. crowd: its sound: seconds: how long the loop is, people: somebody cheers there, voice: whose cheers, if not the birds'. Its model is data/<id>.json.
 //   place: where in the menu. Fights keep the arena as its number in ARENAS, so a new one goes to the end.
@@ -23,9 +23,8 @@ export const arenaNo=id => ARENAS.findIndex(a => a.id===id);
 
 // The players' weapons, see weapons.js. line: what the menu says.
 export const WEAPONS=Object.entries(WEAPON).map(([id,{ line }]) => ({ id, line }));
-// What a player can learn or carry besides the weapon. key: its button in input.js. mark: the class on the page while they have it. Their numbers and rules: tools.js.
-export const TOOLS=[{ id:'spin', name:'Spin attack', key:'Spin', mark:'armed3' },{ id:'gun', name:'Shotgun', key:'Shotgun', mark:'armed2' }];
-export const ITEMS=[{ id:'pot', name:'Healing pot', key:'Heal', field:'pots' }];
+// What a player can find, learn or carry besides the weapon: items.js.
+export { TOOLS, ITEMS } from './items.js';
 
 // ---------- what a Run draws its maps from ----------
 // The levels of each tier, by id. See drawn in run.js.

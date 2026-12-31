@@ -3,6 +3,7 @@ import { Sim, loadWeapons, ARMS, pack, thought, RULES, FLOORS, WEAPON_IDS } from
 import { camera } from './aim.js'; import { Tutorial, LESSONS } from '../js/tutorial.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();
+import { has, ITEM } from '../js/items.js';
 loadWeapons();
 const SECOND=60;
 // Starts the given lesson the way main.js does; step plays one tick and returns what the tutorial said.
@@ -29,8 +30,8 @@ const PLAY={
   aim:(i,sim) => ({ loose:true, yaw:near(sim,1.7)?Math.PI/2:camera(sim,...sim.s.f,Math.PI/2), ...(near(sim,1.7)?{ forward:1 }:{ attack:every(i,60) }) }),
   switch:i => ({ foe:i<60?5:6 }), crouch:(i,sim) => low(i,{ forward:i>4&&scout(sim)>1.4?1:0 }),
   backstab:(i,sim) => low(i,{ forward:i>4&&scout(sim)>1.6?1:0, attack:scout(sim)<=1.7&&every(i,40) }),
-  heal:i => ({ rematch:i===30 }), chest:(i,sim) => sim.offers?{ loose:true, yaw:sim.p.face, map:every(i,30)?ISLAND.box.button:0 }:{ loose:true, yaw:sim.p.face, forward:sim.p.take<0?1:0 },
-  spin:(i,sim) => ({ foe:5, forward:scout(sim)>1.3?1:0, map:scout(sim)<=1.4&&every(i,30)?ISLAND.spin.button:0 }),
+  heal:i => ({ item:+(i===30) }), chest:(i,sim) => sim.offers?{ loose:true, yaw:sim.p.face, map:every(i,30)?ISLAND.box.button:0 }:{ loose:true, yaw:sim.p.face, forward:sim.p.takes[0]<0?1:0 },
+  spin:(i,sim) => ({ foe:5, forward:scout(sim)>1.3?1:0, tool:scout(sim)<=1.4&&every(i,30)?ITEM.spin.no:0 }),
   throw:toss, pickup:(i,sim) => sim.s.f[0].armed&&i<70?toss(i):fetch(sim),
 };
 const fresh=sim => sim.opts.island?assert.ok(sim.p.state==='free'&&sim.p.armed):sim.s.f.forEach((f,i) => { assert.equal(f.x,(i?1:-1)*FLOORS[0].spawn); assert.equal(f.z,0); assert.equal(f.health,RULES.health); assert.equal(f.state,'free'); assert.ok(f.armed); });
@@ -56,5 +57,5 @@ test('crouch and backstab: walking up without crouching, he hears it, turns and 
   for (const id of ['crouch','backstab']) { const { sim, t, step }=isle(id), at=t.at; let got=''; for (let i=0;i<8*SECOND&&!got;i++) { got=step({ foe:5, forward:scout(sim)>1.4?1:0 }); if (t.failed>=0) assert.match(t.why,/noticed/); } assert.equal(got,'next'); assert.equal(t.at,at); } });
 test('crouch: being silent but far away is not enough, nor being close without crouching', () => { const { sim, step }=isle('crouch'); for (let i=0;i<5*SECOND;i++) assert.equal(step(low(i,{ forward:scout(sim)>2.2?1:0 })),''); });
 test('backstab: a hit from the front does not pass it', () => { const { sim, t, step }=isle('backstab'), m=sim.s.f[5]; sim.p.z=sim.p.lz=m.z+1.3; let got=''; for (let i=0;i<3*SECOND&&!got;i++) { got=step({ foe:5, attack:every(i,40) }); assert.notEqual(got,'passed'); } assert.ok(t.failed>=0||got==='next'); });
-test('spin: a spin from too far away does not pass it, and does not use the lesson up', () => { const { sim, t, step }=isle('spin'); for (let i=0;i<3*SECOND;i++) assert.equal(step({ foe:5, map:i===20?ISLAND.spin.button:0 }),''); assert.ok(sim.events.some(e => e.kind==='whirl')); assert.ok(sim.p.spin); });
+test('spin: a spin from too far away does not pass it, and does not use the lesson up', () => { const { sim, t, step }=isle('spin'); for (let i=0;i<3*SECOND;i++) assert.equal(step({ foe:5, tool:i===20?ITEM.spin.no:0 }),''); assert.ok(sim.events.some(e => e.kind==='whirl')); assert.ok(has(sim.p,'spin')); });
 test('the Scouts never attack, and only those a lesson needs are there', () => { for (const [id,n] of [['switch',2],['crouch',1],['backstab',1],['heal',0],['chest',0],['spin',2]]) { const { sim, step }=isle(id); assert.equal(sim.left,n,id); for (let i=0;i<6*SECOND;i++) step(); assert.ok(!sim.events.some(e => e.kind==='swing'&&e.by),id); assert.ok(sim.p.health>0); } });

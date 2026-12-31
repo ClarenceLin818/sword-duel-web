@@ -9,7 +9,7 @@ export const RING={ at:[150,0], r:5.2, up:.32 }; // the sumo ring
 export const HUT={ at:[111,-104], half:[6.6,4.6], floor:26.25, wall:.4, door:1.5, high:3.3 }; // the witch's hut; its door looks south
 // The portal at the end of a Run, once the Shogun is beaten, at the back of his arena. looks: which way it faces, in degrees.
 export const PORTAL={ at:[298.5,0], looks:-90 };
-export const CHEST={ tier:1, at:[111,-107], face:[111,-100], r:.55, size:[1.25,.78,.86] }, CHEST2={ tier:1, at:[196.5,22], face:[204,21], r:.45, size:[.9,.6,.62] };
+export const CHESTS=[{ tier:1, at:[111,-107], face:[111,-100], r:.55, size:[1.25,.78,.86] }, { tier:1, at:[196.5,22], face:[204,21], r:.45, size:[.9,.6,.62] }];
 export const MOBS=[
   { kind:'peasant', at:[31,-3.5], patrol:[[31,-3.5],[31,6.5]] },
   { kind:'peasant', at:[25,14.2], face:[25,18] }, { kind:'peasant', at:[29.5,13], face:[33,13] },
