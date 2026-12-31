@@ -1,9 +1,9 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
-import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sub, dot, len, unit } from './body.js';
+import { R, add, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit, outwards } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
 export const SCALE = 3;
 export const BODY = { hip:.56, spine:.66, shoulder:[.29,1.05,0], neck:1.13, head:1.43, upper:.30, fore:.32, thigh:.27, shin:.25, hipX:.13, ankle:.06, stick:1.00, mallow:.90, thick:.12 };
@@ -25,8 +25,8 @@ export function bossBones(q) {
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,q[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
-    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
+    const sh=shoulderOf(S,L.chest,k), {hand}=arm(L,s,sh,q[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3));
+    L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
   legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the sticks are, in real metres: [fist, middle of the marshmallow] for each hand. This is what hits.
@@ -73,22 +73,24 @@ function flow(m, w) {
     for (const [s,k] of [['r',1],['l',-1]]) { const [side,high,out,arm,far]=track(tracks[s],t), sh=shoulder(q,k); q[s+'d']=aimed(side,high); q[s]=put(sh,aimed(out,arm).map(v => v*far)); } return q; };
   return { keys:Array.from({ length:n+1 },(_,i) => pose(i/n*total)), tracks, treads, pose }; }
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('mallows',NUMBERS.toast);
 // hits: when each blow can land and with what. by: r, l or both sticks; ring: also hits everyone standing within this many metres of him;
 // Nothing else hits: no strip in front of him and no circle round him.
 // go: how far he travels, in real metres, by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
-const swat = { name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r' }], go:[[.45,0],[.78,1.1]], swing:{
+const swat = share({ name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r', full:true }], go:[[.45,0],[.78,1.1]], swing:{
   r:[[.27,108,54,48,2,.46],[.43,140,45,62,8,.50],[.51,133,33,60,4,.52],[.59,106,8,48,-6,.54],[.68,66,-20,32,-15,.54],[.78,3,-26,14,-27,.43],[.88,-61,-14,-12,-26,.32],[.96,-90,0,-21,-21,.31],[1.07,-106,11,-26,-17,.31],[1.20,-94,18,-18,-22,.33]],
   l:[[.43,-18,46,-42,-34,.42],[.62,-26,42,-48,-34,.42],[.80,-52,54,-62,-36,.43],[.94,-84,64,-78,-30,.44],[1.10,-92,66,-82,-28,.44],[1.24,-60,54,-60,-34,.42]],
   body:[[.26,0,-27,4],[.42,-4,-43,6],[.50,-3,-40,5],[.59,1,-31,3],[.68,6,-18,1],[.78,14,11,-3],[.88,16,37,-5],[.98,15,46,-6],[1.10,13,48,-5],[1.24,10,34,-3]],
   hips:[[.27,.03,-.07,-.05],[.43,.05,-.09,-.06],[.58,.02,-.10,-.02],[.72,-.01,-.13,.05],[.94,-.02,-.11,.05],[1.24,0,-.07,.01]],
-  left:[[.36,.64,-.17,.26],[1.00,1.22,-.17,-.06]], right:[[.68,.90,.18,-.08],[1.22,1.42,.17,.08]] } };
+  left:[[.36,.64,-.17,.26],[1.00,1.22,-.17,-.06]], right:[[.68,.90,.18,-.08],[1.22,1.42,.17,.08]] } },'slash1');
 // The same blow with the other stick, out of the end of the first.
-const swat2 = { name:'Back swat', side:'parryR', total:1.35, aim:.38, chain:.80, ...HURT.swat2, hits:[{ at:.52, end:.72, by:'l' }], go:[[.30,0],[.62,1.0]], swing:{
+const swat2 = share({ name:'Back swat', side:'parryR', total:1.35, aim:.38, chain:.80, ...HURT.swat2, hits:[{ at:.52, end:.72, by:'l', full:true }], go:[[.30,0],[.62,1.0]], swing:{
   l:[[.14,-108,48,-52,0,.46],[.28,-140,45,-62,8,.50],[.35,-133,33,-60,4,.52],[.43,-106,8,-48,-6,.54],[.52,-68,-20,-32,-15,.54],[.62,-3,-26,-14,-27,.43],[.72,62,-14,12,-26,.32],[.80,90,0,21,-21,.31],[.91,106,11,26,-17,.31],[1.06,92,18,18,-22,.33]],
   r:[[.10,-106,18,-25,-18,.32],[.24,-66,36,0,-24,.36],[.38,-16,44,28,-32,.39],[.54,28,42,48,-34,.42],[.66,52,54,62,-36,.43],[.80,84,64,78,-30,.44],[.95,92,66,82,-28,.44],[1.10,60,54,60,-34,.42]],
   body:[[.12,11,50,-6],[.26,0,50,-6],[.34,-1,43,-5],[.43,2,32,-3],[.52,6,19,-1],[.62,14,-11,3],[.72,16,-37,5],[.82,15,-46,6],[.94,13,-48,5],[1.10,10,-32,3]],
   hips:[[.14,-.04,-.08,.01],[.28,-.05,-.09,-.05],[.42,-.02,-.10,-.02],[.56,.01,-.13,.05],[.78,.02,-.11,.05],[1.08,0,-.07,.01]],
-  right:[[.20,.48,.18,.26],[1.08,1.30,.17,.08]], left:[[.54,.76,-.18,-.08]] } };
+  right:[[.20,.48,.18,.26],[1.08,1.30,.17,.08]], left:[[.54,.76,-.18,-.08]] } },'slash2');
 // Both sticks from far behind his head. They stay on the ground for a moment.
 const smash = { name:'Double smash', side:'parryL', heavy:true, slam:true, total:2.00, aim:.60, ...HURT.smash, hits:[{ at:.84, end:.94, by:'both' }], go:[[.60,0],[.86,1.2]], swing:{
   both:[[.26,-2,98,42,44,.51],[.44,-5,128,40,60,.54],[.53,-5,133,38,62,.55],[.60,-5,126,35,60,.55],[.67,-4,101,28,52,.53],[.74,-5,63,16,38,.49],[.81,-8,18,3,22,.375],[.865,-9,-17,-5,7,.355],[.905,-9,-31,-7,1,.41],[1.02,-8.5,-25,-7,4,.42],[1.18,-9,-31,-7,0,.41],[1.42,-9,-30,-7,0,.41],[1.62,2,0,8,-14,.41]],
@@ -123,16 +125,16 @@ const behind = { name:'Look behind you', side:'parryL', total:1.60, aim:0, turns
   body:[[.20,4,20,-2],[.34,2,33,-4],[.44,4,26,-3],[.62,9,3,1],[.78,11,-17,4],[.94,10,-28,5],[1.08,9,-30,4],[1.30,8,-15,2]],
   hips:[[.32,-.03,-.09,0],[.60,0,-.11,0],[.92,.02,-.11,.02],[1.25,0,-.07,0]], look:[[.22,-8],[.60,0]],
   spin:[[.22,4],[.36,6],[.50,-6],[.62,-34],[.76,-98],[.90,-156],[1.02,-181],[1.12,-185],[1.30,-180]], right:[[.18,.42,.21,-.08],[.70,.92,.20,.02],[1.36,1.54,.17,.08,.04]], left:[[.46,.74,-.21,.06],[1.12,1.34,-.17,-.06]] } };
-// Can't be parried: he leaps at the player and lands belly and sticks first.
-const flop = { name:'Cannonball', side:'parryL', heavy:true, slam:true, leap:[.3,9.0], total:2.45, aim:.60, ...HURT.flop, hits:[{ at:1.20, end:1.28, by:'both', ring:3.6 }], go:[[.62,0],[1.18,1]], swing:{ air:true,
-  both:[[.24,-6,104,66,-14,.48],[.42,-16,166,126,-42,.51],[.55,-18,176,136,-43,.52],[.62,-20,160,112,-22,.51],[.72,-20,128,66,30,.48],[.82,-12,116,48,56,.49],[.90,-9,117,45,60,.50],[.97,-6,109,42,58,.50],[1.04,0,84,37,48,.48],[1.12,7,41,29,27,.43],[1.20,14,-13,20,2,.36],[1.235,15,-31,19,-3,.34],[1.36,15,-25,19,1,.34],[1.54,15,-31,20,-1,.32],[1.80,15,-30,20,-1,.32],[2.08,16,2,26,-22,.36]],
+// Can't be parried: he leaps at the player and lands belly and sticks first. leap: [how far back, how far forward, how far in front of him the marshmallows come down]: he jumps so far that both come down on the player, and hops back for someone close.
+const flop = { name:'Cannonball', side:'parryL', heavy:true, slam:true, leap:[-2.9,6.2,4.1], total:2.45, aim:.60, ...HURT.flop, hits:[{ at:1.20, end:1.28, by:'both', ring:3.6, low:.5 }], go:[[.62,0],[1.18,1]], swing:{ air:true,
+  both:[[.24,-6,104,66,-14,.48],[.42,-16,166,126,-42,.51],[.55,-18,176,136,-43,.52],[.62,-20,160,112,-22,.51],[.72,-20,128,66,30,.48],[.82,-12,116,48,56,.49],[.90,-9,117,45,60,.50],[.97,-6,109,42,58,.50],[1.04,-4,84,30,48,.48],[1.12,-6,41,14,27,.43],[1.20,-9,-13,0,2,.38],[1.235,-9,-31,-4,-3,.37],[1.36,-9,-25,-4,1,.37],[1.54,-9,-31,-4,-1,.36],[1.80,-9,-30,-4,-1,.36],[2.08,16,2,26,-22,.36]],
   body:[[.24,15,0,0],[.44,25,0,0],[.57,28,0,0],[.68,6,0,0],[.82,-10,0,0],[.95,-13,0,0],[1.06,-3,0,0],[1.20,27,0,0],[1.26,34,0,0],[1.40,29,0,0],[1.60,32,0,0],[1.80,31,0,0],[2.12,16,0,0]],
   hips:[[.24,0,-.12,-.02],[.44,0,-.20,-.04],[.57,0,-.23,-.04],[.67,0,-.06,0],[.76,0,.02,0],[1.08,0,.02,0],[1.17,0,-.09,.03],[1.25,0,-.24,.05],[1.40,0,-.19,.04],[1.60,0,-.215,.04],[1.80,0,-.21,.04],[2.14,0,-.10,.01]],
   up:[[.62,0],...Array.from({ length:11 },(_,i) => { const u=(i+1)/12; return [.62+.58*u,.95*4*u*(1-u)]; }),[1.20,0]],
   right:[[.62,...G.fr],[.76,.18,.12,-.02],[.92,.20,.22,.02],[1.08,.20,.18,.10],[1.18,.20,.03,.16],[1.205,.20,0,.16],[2.10,.20,0,.16],[2.20,.185,.04,.12],[2.30,...G.fr]], left:[[.62,...G.fl],[.76,-.18,.12,-.16],[.92,-.20,.22,-.12],[1.08,-.20,.16,-.11],[1.18,-.20,.03,-.10],[1.205,-.20,0,-.10],[1.84,-.20,0,-.10],[1.94,-.185,.04,-.08],[2.04,...G.fl]] } };
 // Can't be parried: three turns with both sticks out and his arms low, so that the sticks pass at the height of the players' chests from his legs outwards. Hits everything around him, on every side. Then he staggers, dizzy.
 const whirl = (first, side) => Array.from({ length:6 },(_,i) => { const a=.98+(2*i+first)*.145, v=turnBack([side*.19,0,-side*.02],-38,1); return [a,a+.145,v[0],v[2],.05]; });
-const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:.80, turns:-1080, dizzy:[2.75,3.45], ...HURT.spin, hits:[0,1,2].map(i => ({ at:1.10+i*.50, end:1.59+i*.50, by:'both' })), go:[[1.0,0],[2.6,2.6]], swing:{
+const spin = { name:'Campfire spin', side:'parryL', heavy:true, total:3.60, aim:.80, turns:-1080, keeps:true, follows:1.2, run:1.56, dizzy:[2.75,3.45], ...HURT.spin, hits:[0,1,2].map(i => ({ at:1.10+i*.50, end:1.59+i*.50, by:'both' })), go:[[1.0,0],[2.6,2.6]], swing:{
   r:[[.36,-30,16,29,-13,.36],[.70,-46,9,30,-9,.32],[.80,-32,5,34,-9,.34],[.94,20,-9,52,-11,.42],[1.08,72,-11,70,-44,.48],[1.26,93,-12,79,-47,.49],[2.46,93,-12,79,-47,.49],[2.70,70,-20,62,-30,.45],[2.92,44,-29,44,-18,.42],[3.14,52,-28,64,-34,.46],[3.34,36,4,46,-36,.43]],
   l:[[.36,-104,16,-90,-12,.39],[.72,-124,9,-90,-4,.37],[.86,-122,2,-94,-6,.40],[1.00,-104,-10,-102,-34,.47],[1.12,-90,-12,-107,-47,.51],[1.28,-86,-12,-107,-47,.51],[2.46,-86,-12,-107,-47,.51],[2.70,-98,-20,-104,-32,.50],[2.94,-86,-28,-80,-34,.46],[3.16,-62,-28,-55,-34,.40],[3.36,-32,6,-40,-36,.41]],
   body:[[.36,8,17,-2],[.70,9,28,-3],[.84,8,20,-2],[1.04,5,0,1],[1.26,2,-6,4],[2.40,2,-6,4],[2.66,8,-16,7],[2.90,13,-8,-3],[3.14,14,8,-8],[3.36,9,4,-2]],
@@ -145,10 +147,12 @@ const ready = {}, drawn = ({ swing, ...m }, mirrored) => { if (m.id==='swat2') {
 // Clarence, 30 Dec 2026: "Hold the double smash for longer and make it a yellow attack". It lands after 1.44 s instead of .82; meanwhile he leans further and further back.
 // Clarence, 31 Dec 2026: "the marshmellows should both aim at the player model coming in a bit". So he judges his distance: he steps back from someone too close while he lifts them, or further up to someone far off, and both come down on the player. backs: when he may step back, in seconds, and BLOWS where they land.
 // The same for his other blows, from the plan "Fair hits for every attack", approved by Clarence, 31 Dec 2026. The drum solo and the sandwich begin .22 s later, so that he has the time to step back.
-const BACKS = { smash:[.24,1.02], drum:[.10,.66], poke:[.08,.60], clap:[.10,.72], behind:[.08,.56], behindL:[.08,.56] };
+// And for the rest, Clarence, 31 Dec 2026: "he should be aiming to hit the player with his marshmallows … it should apply to all his attacks". The first three times are how soon after the start he may step back in the two swats and the spin.
+const BACKS = { swat:[.04,.42], swat2:[.02,.34], spin:[.36,1.00], smash:[.24,1.02], drum:[.10,.66], poke:[.08,.60], clap:[.10,.72], behind:[.08,.56], behindL:[.08,.56] };
 export const BOSS_MOVES = Object.fromEntries(Object.entries({ swat, swat2, smash:retimed(smash,[[.44,.52],[.60,1.22],[.82,1.44]]), drum:retimed(drum,[[.42,.50],[.50,.72],[.70,.92]]), poke, clap:retimed(clap,[[.44,.54],[.52,.74],[.72,.94]]), behind, behindL:behind, flop, spin }).map(([k,m]) => [k,drawn({ ...m, id:k, ...(BACKS[k]&&{ backs:[...BACKS[k],1] }) },k==='behindL')]).map(([k,m]) => [k,{ ...m, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.7, ...h })), turns:k==='behindL'?180:m.turns||0 }]));
 // Where the marshmallow of the first blow is, or the middle between both; two that come in from the sides land when they are close together.
 export const BLOWS = blowsOf(Object.entries(BOSS_MOVES).filter(([,m]) => m.backs),(m,t) => { const S=bossSticks(bossPose(m,t)), by=m.hits[0].by; return by==='both'&&!m.turns?[Math.max(0,(S.r[1][0]-S.l[1][0])/2-.6),S.r[1][1],S.r[1][2]]:S[by==='both'?'l':by][1]; });
+for (const k of ['swat','swat2']) BLOWS[k].reach+=.15; // these two come round from the side and touch the player a little before they are straight ahead, where they reach further
 for (const k in BLOWS) BOSS_MOVES[k].backs[2]=BLOWS[k].share;
 
 const fill = m => { let last={ ...G }; for (const k of m.keys) { k.turn??=(k.c||last.c)[1]*.35; for (const c in G) if (!(c in k)) k[c]=last[c]; last=k; } return m; };

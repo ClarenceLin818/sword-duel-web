@@ -35,4 +35,6 @@ From `BossSim`, `enlist` and his card: the shockwave at the change of phase, the
 - [ ] Music: his own piece in `PIECES` in `js/music.js` with a build-up into phase two, named in the kit's `music`, after Clarence has heard and approved it.
 - [ ] One tip per special attack on his card (`tips`).
 
+- [ ] The census names nothing: `node tools/census.mjs <id>` (hands, edge, heavy movement, floor). A new boss starts at 0 in `test/census.test.mjs`; never add him there. No blow with a weapon carries `front`, `near` or `ring`: the game stops on load.
+
 Then: `npm run roster`, `npm run test:quick`, `node tools/smoke.mjs <id>`, `node tools/balance.mjs 30 "<name>"`, a preview for Clarence, and a branch for the releaser.

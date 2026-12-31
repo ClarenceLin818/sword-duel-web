@@ -11,7 +11,7 @@
 // riposte: how far apart two fighters can stand for the first attack after a parry to land.
 // dust: how large the cloud is where it meets the floor.
 // throw: it leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor. spin: turns per second at the start, slowing down with it (0 flies point first).
-import { VARIANTS } from './weapon-classes.js';
+import { VARIANTS, weightOf } from './weapon-classes.js';
 export const WEAPON={
   quillblade:{ line:'Fast and even. The best one to start with.',
     slashes:{ damage:[9,8,12,25], posture:[12,12,12,24], reach:[1.93,1.93,2,2.07], near:[.8,.8,.8,.8], clears:[[.30,.45],[.25,.46],null,[.25,.39]] }, parried:30,
@@ -32,6 +32,6 @@ export const WEAPON={
     critical:{ damage:40, from:3.0, contact:1.85, hurt:'struck', streak:.06 }, backstab:2.5, riposte:2.94,
     dust:.9,
     throw:{ speed:28, fast:7.5, slow:9, range:20, spin:0, damage:18, posture:24 } } };
-for (const [id,w] of Object.entries(WEAPON)) { const V=VARIANTS[id]; Object.assign(w,{ set:V.of, speed:V.speed, weight:V.weight }); }
+for (const [id,w] of Object.entries(WEAPON)) { const V=VARIANTS[id]; Object.assign(w,{ set:V.of, speed:V.speed, weight:weightOf(id) }); }
 // One thing of every weapon, as { id:… }.
 export const each=of => Object.fromEntries(Object.entries(WEAPON).map(([id,w]) => [id,of(w)]));

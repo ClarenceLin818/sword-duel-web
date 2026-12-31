@@ -1,15 +1,16 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { VARIANTS } from './weapon-classes.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('bright'); // damage and posture of every attack
 export const SCALE = 2.4;
 export const BODY = { hip:.56, spine:.66, shoulder:[.29,1.05,0], neck:1.13, head:1.43, upper:.30, fore:.32, thigh:.27, shin:.25, hipX:.13, ankle:.06, stick:1.20, mallow:1.02, thick:.20 };
 // The hammer sits in the right fist (bone stick_r) and points along rd. stick: how far the shaft stands out of the fist; mallow: the middle of the hammer's head; thick: its radius.
 // g: 1 = the left hand holds the shaft too, GRIP metres below the right one; 0 = the left hand goes to l and points along ld.
-export const GRIP=.34, END=.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
+export const GRIP=VARIANTS.warhammer.grip, END=.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
 // The guard. p: his hips. c: chest: [bent forward, right shoulder forward, leaning right]. h, w, s: see the moves. l, ld: the left hand while it is off the shaft (g 0). fr, fl: feet.
 const G = { p:[0,-.04,0], c:[5,-8,0], h:[21,-17,.44], w:[48,54], s:.08, l:[-.42,.78,.24], ld:[-.2,-.6,.75], fr:[.18,0,-.04], fl:[-.17,0,.12], look:0, spin:0, g:1 };
 const flip = v => [-v[0],v[1],v[2]];
@@ -17,20 +18,22 @@ const flip = v => [-v[0],v[1],v[2]];
 const mirror = k => { const o={ ...k }; for (const a of ['l','ld','p']) if (k[a]) o[a]=flip(k[a]); if (k.h) o.h=flip(k.h); if (k.w) o.w=[-k.w[0],k.w[1]]; if (k.c) o.c=[k.c[0],-k.c[1],-k.c[2]]; if (k.spin!=null) o.spin=-k.spin; delete o.fr; delete o.fl; return o; };
 const other = m => ({ ...m, side:m.side==='parryL'?'parryR':'parryL', steps:m.steps.map(([f,a,b,x,z,...up],i,S) => { const o=f==='r'?'l':'r', home=G['f'+o]; return S.slice(i+1).some(q => q[0]===f)?[o,a,b,-x,z,...up]:[o,a,b,home[0],home[2],...up]; }), keys:m.keys.map((k,i) => i&&i<m.keys.length-1?mirror(k):{ ...k, spin:-(k.spin||0) }) });
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('warhammer',NUMBERS.bright,.22);
 // How a heavy hammer is swung here. A key says where the hands are and where the hammer points as angles, so that both travel in arcs:
 // h: the right hand, seen from between his shoulders: [degrees to his right, degrees up, metres]. w: the hammer: [degrees to his right, degrees up]. Up may pass 90: then it is over his back.
 // s: how far the right hand has slid up the shaft, metres. High on the shaft to lift, down to the other hand to strike.
 // Rules and numbers for all this are in animations/heavy-weapon-guide.md. The order in every blow: feet, hips, chest, hands, and the hammer last. It trails behind the hands in the wind-up and passes them as it lands.
 // hits, go, aim, chain, ring: as in boss-moves.js. How far go really takes him depends on where the player stands, see BLOWS. run: the furthest it can.
 // steps: [foot, leaves the floor, lands, right, forward, height, lift], where it lands seen from his middle at that moment, and how high it is raised on the way if that is more than usual. Between steps a foot stays on its spot of floor, also while he turns. stops: when the hammer hits the ground and stops dead.
-const swing = { name:'Wide swing', side:'parryL', total:1.85, aim:.62, chain:1.12, ...HURT.swing, hits:[{ at:.78, end:1.00, by:'r' }], go:[[.40,0],[.74,1.05],[.96,1.2]], steps:[['r',.18,.44,.21,.13],['l',.42,.72,-.19,.30],['r',.90,1.12,.20,-.18],['r',1.30,1.52,.18,-.04],['l',1.52,1.74,-.17,.12]], keys:[
+const swing = share({ name:'Wide swing', side:'parryL', total:1.85, aim:.62, chain:1.12, ...HURT.swing, hits:[{ at:.78, end:1.00, by:'r' }], go:[[.40,0],[.74,1.05],[.96,1.2]], steps:[['r',.18,.44,.21,.13],['l',.42,.72,-.19,.30],['r',.90,1.12,.20,-.18],['r',1.30,1.52,.18,-.04],['l',1.52,1.74,-.17,.12]], keys:[
   { t:0, ...G }, { t:.32, c:[1,-34,5], h:[56,-8,.44], w:[88,40], s:.15, p:[.01,-.07,-.06], look:0 }, { t:.52, c:[-1,-54,6], h:[72,-3,.45], w:[122,31], s:.14, p:[-.02,-.09,-.07] }, { t:.64, c:[1,-50,5], h:[70,-6,.48], w:[128,20], s:.10, p:[-.01,-.10,-.02] },
   { t:.76, c:[7,-20,1], h:[46,-15,.53], w:[88,-4], s:.01, p:[.01,-.12,.05] }, { t:.88, c:[12,10,-3], h:[6,-24,.55], w:[8,-22], s:-.08, p:[.02,-.13,.08] }, { t:1.00, c:[13,34,-5], h:[-32,-18,.51], w:[-66,-12], s:-.07, p:[.03,-.12,.07] },
-  { t:1.14, c:[10,45,-6], h:[-54,-9,.47], w:[-108,6], s:-.02, p:[.03,-.10,.05] }, { t:1.28, c:[8,44,-5], h:[-57,-5,.45], w:[-122,20], s:.04, p:[.02,-.09,.03] }, { t:1.48, c:[7,28,-3], h:[-38,-6,.43], w:[-88,46], s:.12, p:[0,-.07,.01] }, { t:1.68, c:[5,-2,0], h:[6,-13,.43], w:[16,62], s:.12, p:[0,-.045,0] }, { t:1.85, ...G } ] };
-const backswing = { name:'Return swing', side:'parryR', total:1.80, aim:.42, chain:1.00, ...HURT.backswing, hits:[{ at:.64, end:.86, by:'r' }], go:[[.26,0],[.60,.95],[.82,1.1]], steps:[['r',.26,.57,.20,.26],['l',.78,1.00,-.19,-.14],['r',1.26,1.48,.18,-.04],['l',1.48,1.70,-.17,.12]], keys:[
+  { t:1.14, c:[10,45,-6], h:[-54,-9,.47], w:[-108,6], s:-.02, p:[.03,-.10,.05] }, { t:1.28, c:[8,44,-5], h:[-57,-5,.45], w:[-122,20], s:.04, p:[.02,-.09,.03] }, { t:1.48, c:[7,28,-3], h:[-38,-6,.43], w:[-88,46], s:.12, p:[0,-.07,.01] }, { t:1.68, c:[5,-2,0], h:[6,-13,.43], w:[16,62], s:.12, p:[0,-.045,0] }, { t:1.85, ...G } ] },'slash1');
+const backswing = share({ name:'Return swing', side:'parryR', total:1.80, aim:.42, chain:1.00, ...HURT.backswing, hits:[{ at:.64, end:.86, by:'r' }], go:[[.26,0],[.60,.95],[.82,1.1]], steps:[['r',.26,.57,.20,.26],['l',.78,1.00,-.19,-.14],['r',1.26,1.48,.18,-.04],['l',1.48,1.70,-.17,.12]], keys:[
   { t:0, ...G, c:[10,46,-6], h:[-52,-10,.47], w:[-103,4], s:-.02, p:[.03,-.10,.05] }, { t:.20, c:[3,56,-6], h:[-66,-3,.44], w:[-130,24], s:.08, p:[.03,-.09,-.03] }, { t:.38, c:[0,55,-5], h:[-68,-1,.44], w:[-139,28], s:.12, p:[.03,-.10,-.06] }, { t:.50, c:[2,46,-4], h:[-64,-6,.48], w:[-132,17], s:.09, p:[.02,-.11,-.01] },
   { t:.62, c:[8,18,-1], h:[-40,-16,.53], w:[-84,-6], s:.01, p:[0,-.12,.05] }, { t:.74, c:[12,-12,3], h:[-2,-24,.55], w:[-4,-22], s:-.08, p:[-.02,-.13,.08] }, { t:.86, c:[12,-35,5], h:[36,-17,.51], w:[68,-10], s:-.06, p:[-.03,-.12,.06] },
-  { t:1.00, c:[9,-46,6], h:[57,-9,.47], w:[106,8], s:-.01, p:[-.02,-.10,.04] }, { t:1.14, c:[8,-46,5], h:[60,-6,.45], w:[117,20], s:.05, p:[-.02,-.09,.02] }, { t:1.36, c:[6,-30,3], h:[43,-9,.43], w:[86,43], s:.12, p:[0,-.07,0] }, { t:1.80, ...G } ] };
+  { t:1.00, c:[9,-46,6], h:[57,-9,.47], w:[106,8], s:-.01, p:[-.02,-.10,.04] }, { t:1.14, c:[8,-46,5], h:[60,-6,.45], w:[117,20], s:.05, p:[-.02,-.09,.02] }, { t:1.36, c:[6,-30,3], h:[43,-9,.43], w:[86,43], s:.12, p:[0,-.07,0] }, { t:1.80, ...G } ] },'slash2');
 const overhead = { name:"Judge's hammer", side:'parryL', heavy:true, slam:true, total:2.40, aim:.78, ...HURT.overhead, stops:[1.06], hits:[{ at:.98, end:1.10, by:'r', tall:1.8 }], go:[[.50,0],[.90,1.25],[1.10,1.4]], steps:[['r',.24,.52,.21,.18],['l',.54,.88,-.19,.30],['r',1.02,1.20,.21,-.20],['r',1.76,2.02,.18,-.04],['l',2.04,2.28,-.17,.12]], keys:[
   { t:0, ...G }, { t:.18, c:[10,-13,2], h:[26,-26,.42], w:[52,40], s:.14, p:[.01,-.10,-.01], look:3 }, { t:.48, c:[-7,-15,2], h:[13,44,.46], w:[20,92], s:.19, p:[.02,.01,-.05], look:-6 }, { t:.66, c:[-15,-10,1], h:[6,66,.47], w:[6,132], s:.16, p:[.01,.02,-.06], look:3 }, { t:.77, c:[-16,-6,0], h:[4,70,.49], w:[2,139], s:.10, p:[.01,.02,-.04], look:5 },
   { t:.88, c:[-7,-1,0], h:[2,52,.54], w:[0,111], s:.02, p:[0,-.01,.02], look:6 }, { t:.97, c:[9,2,0], h:[2,14,.57], w:[0,57], s:-.05, p:[0,-.07,.06], look:3 }, { t:1.06, c:[27,2,0], h:[2,-33,.56], w:[0,-7], s:-.09, p:[0,-.14,.08], look:-4 },
@@ -173,22 +176,16 @@ export function bossWalk(phase, f, s, k) {
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and sticks: from the joint outwards), z forwards.
 // Both hands on one shaft: moves the hammer as little as needed for both arms to reach it.
-function hold(q, chest) {
-  const S=BODY, rd=unit(q.rd), far=S.upper+S.fore-.01, near=Math.abs(S.upper-S.fore)+.12, sh=k => put(chest,[S.shoulder[0]*k,S.shoulder[1]-S.spine,0]), R=sh(1), L=sh(-1); let r=q.r, l=q.l;
-  const pull=(h,s) => { const d=sub(h,s), n=len(d)||1, m=Math.max(near,Math.min(far,n)); return add(s,d,m/n); };
-  for (let i=0;i<24;i++) { r=pull(r,R); const on=add(r,rd,-GRIP-q.s), to=pull(on,L); r=add(r,sub(to,on),q.g*.7); }
-  r=pull(r,R); l=pull(add(q.l,sub(add(r,rd,-GRIP-q.s),q.l),q.g),L);
-  return { r, l, rd, ld:unit(add(q.ld,sub(rd,q.ld),q.g)) }; }
+function hold(q, L) { const S=BODY, H=hilted(S,q,L,GRIP+q.s,Math.abs(S.upper-S.fore)+.12,24); return { ...H, ld:unit(add(q.ld,sub(H.rd,q.ld),q.g)) }; }
 // Hips and chest of a pose, before he is lifted or turned.
 function trunk(q) { const [pitch,yaw,roll]=q.c, pelvis=frame([q.p[0],BODY.hip+q.p[1],q.p[2]],...q.hips,roll*.4); return { pelvis, chest:frame(put(pelvis,[0,BODY.spine-BODY.hip,0]),pitch,yaw,roll) }; }
 export function bossBones(q) {
   const B={}, [pitch,yaw,roll]=q.c, S=BODY, whole=frame([0,q.up,0],0,q.spin,0), W=v => put(whole,v), D=v => sub(put(whole,v),whole.at);
   const L=trunk(q);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const H=hold(q,L.chest);
+  const H=hold(q,L);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,H[s],S.upper,S.fore,add(L.chest.x.map(v => v*k*.9),[0,-.8,-.3]));
-    arm(L,s,sh,el,hand); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
+    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.25,0,1]);
     L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8+(q.toes?q.toes[k>0?0:1]:0),0); }
   const [a,b,c]=q.trail||[0,0,0]; L.cape=frame(put(L.chest,[0,.24,-.21]),pitch+Math.max(-4,a)*.8-Math.abs(b)*.25,yaw+b*.6,roll-b*.35+c); L.hair=frame(put(L.head,[0,.30,-.12]),pitch*.35+q.look+Math.max(-3,a)*.6-Math.abs(b)*.18,yaw*.25+b*.35,roll*.5-b*.4+c); // hang loose

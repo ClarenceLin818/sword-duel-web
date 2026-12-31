@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
 // js/pose.js names three.js the way browsers find it, so Node gets a copy with full paths
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replace("'./moves.js'",`'${here('js/moves.js')}'`));
+const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replaceAll(/'\.\/([\w-]+\.js)'/g,(_,f) => `'${here('js/'+f)}'`));
 const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
 loadWeapons(); const shapes=JSON.parse(read('data/weapons.json')).weapons;
 const row=(id,m,t) => {
@@ -23,15 +23,16 @@ const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(OR
 // Jump windows: seconds from the press to the hit, [latest, earliest], for which a raised body misses the weapon at every distance at which it would be hit on the ground. Worked out in centimetres, with the body as a capsule.
 const WIDE=32, TALL=192, feet=t => t<JUMP.leave||t>JUMP.land?0:100*Math.max(0,jumpArc(t-JUMP.leave).h);
 const window=(id, m) => { const [from,tip,out]=shapes[id].hit, rows=[];
-  for (let t=m.hit;t<=m.end+1e-6;t+=1/120) { const q=samplePose(m.clip,t*m.speed), r=(q.root||0)*100, P=[]; q.fr[2]-=r/100; q.fl[2]-=r/100; q.root=0; const B=solve(q).w, line=(a, b, c, d) => { for (let i=0;i<=16;i++) { const v=new Vector3(a+(c-a)*i/16,b+(d-b)*i/16,0).applyMatrix4(B); P.push([v.x,r-v.y,v.z]); } };
-    line(0,from??8,0,tip); if (out) line(out,from,out,tip); rows.push([t-m.hit,P]); }
+  for (let t=m.hit;t<=m.end+1e-6;t+=1/120) { const q=samplePose(m.clip,t*m.speed), r=(q.root||0)*100, P=[]; q.fr[2]-=r/100; q.fl[2]-=r/100; q.root=0; if (q.go) q.go=[0,0,0]; const all=solve(q), c=EXTRA[m.clip];
+    for (const h of c?.both?['w','w2']:c?.left?['w2']:['w']) { const line=(a, b, c, d) => { for (let i=0;i<=16;i++) { const v=new Vector3(a+(c-a)*i/16,b+(d-b)*i/16,0).applyMatrix4(all[h]); P.push([v.x,r-v.y,v.z]); } }; line(0,from??8,0,tip); if (out) line(out,from,out,tip); }
+    rows.push([t-m.hit,P]); }
   const meets=(P, gap, up) => P.some(([x,y,z]) => { const n=x*x+(y-gap)**2; if (n>WIDE*WIDE) return false; const low=up+WIDE-Math.sqrt(WIDE*WIDE-n); return z>low&&z<up+TALL; }), gaps=[]; for (let g=100;g<=560;g+=20) if (rows.some(([,P]) => meets(P,g,0))) gaps.push(g);
   const ok=[]; for (let x=10;x<=62;x++) if (gaps.every(g => !rows.some(([u,P]) => meets(P,g,feet(x/100+u))))) ok.push(x/100); return ok.length?[ok[0],ok.at(-1)]:null; };
 // Where the middle of the part that strikes is, straight ahead of him, as the blow comes past: metres from his middle at the moment of the hit. Not for spins, jumps and throws, which go by other rules.
 const IDS=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS),KNIGHT.arm,HATAMOTO.arm,SAMURAI.arm,PEASANT.arm], struck=(id, m) => { const [from,tip,out]=shapes[id].hit, c=EXTRA[m.clip], q=samplePose(m.clip,(m.ahead??m.hit)*(m.speed||1)), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; const B=solve(q); return +Math.max(...(c?.both?['w','w2']:c?.left?['w2']:['w']).map(h => -new Vector3(out||0,(from+tip)/2,0).applyMatrix4(B[h]).y/100)).toFixed(2); };
 const strikes=IDS.map(id => `${id}:${JSON.stringify(Object.fromEntries((WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS.filter(k => k!=='jumpAttack')]:Object.keys(ARMS[id].M).filter(k => !['grab','hold'].includes(k))).map(mv => [mv,struck(id,ARMS[id].M[mv])])))}`);
-const clears=[...Object.values(ORCS),KNIGHT,HATAMOTO,SAMURAI].filter(s => s.variant).map(s => `${s.arm}:${JSON.stringify(Object.fromEntries(['slash1','slash2','slash3'].map(mv => [mv,window(s.arm,ARMS[s.arm].M[mv])])))}`);
-if (process.argv.includes('--check')) { for (const s of [SCOUT,...Object.values(ORCS),KNIGHT,HATAMOTO,SAMURAI]) console.log(s.arm,JSON.stringify(s.clears),JSON.stringify(['slash1','slash2','slash3'].map(mv => window(s.arm,ARMS[s.arm].M[mv])))); process.exit(); }
+const LIKE=[SCOUT,DEPRAVED,SERGEANT,...Object.values(ORCS),KNIGHT,HATAMOTO,SAMURAI,PEASANT], clears=LIKE.filter(s => s.variant).map(s => `${s.arm}:${JSON.stringify(Object.fromEntries(s.damage.map((_,i) => 'slash'+(i+1)).map(mv => [mv,window(s.arm,ARMS[s.arm].M[mv])])))}`);
+if (process.argv.includes('--check')) { for (const s of LIKE) console.log(s.arm,JSON.stringify(s.clears),JSON.stringify(s.damage.map((_,i) => 'slash'+(i+1)).map(mv => window(s.arm,ARMS[s.arm].M[mv])))); process.exit(); }
 fs.writeFileSync(here('js/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge, and in a blow with both sticks along the left one.

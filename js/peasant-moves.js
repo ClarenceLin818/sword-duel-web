@@ -2,7 +2,8 @@
 // he ducks away behind, two parries, and the fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get
 // peasant_ in front. Asked for by Clarence, who wants him like the Scout, so the blows come at the Scout's moments.
 import { G, MOVE_SETS, walkPose, curve, prepare, addMomentum } from './moves.js';
-import { swing, enlist } from './scout-moves.js';
+import { NUMBERS } from './numbers.js';
+import { swing, enlist, wield } from './scout-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20], TAU=Math.PI*2;
 const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
@@ -14,27 +15,8 @@ export const guard={ p:[0,-.10,-.02], c:[15,-18,0], g:[.22,.90,.36], d:[.04,.36,
 export const hold={ p:[0,-.17,-.07], c:[10,-6,0], g:[.27,1.22,.38], d:[.93,.33,.10], e:[-.1,-.02,.99], hs:.46, look:6 };
 
 // ---------- the combo ----------
-const sweep=[ at(guard,0,0),
-  { t:.15, root:0, p:[.03,-.12,-.06], c:[8,-34,3], g:[.30,1.10,.16], d:[.34,.80,-.49], e:[.1,.49,.86], ...two, hs:.28 },
-  { t:.30, root:0, p:[.04,-.14,-.10], c:[3,-50,5], g:[.37,1.24,-.02], d:[.46,.54,-.70], e:[.3,.65,.69], hs:.26, fr:[.13,.05,.24], fl:FL },
-  { t:.37, root:.07, p:[.04,-.13,-.09], c:[2,-54,5], g:[.37,1.25,-.06], d:[.44,.44,-.78], e:[.3,.76,.58], fr:[.14,.08,.40], fl:FL },
-  { t:.42, root:.30, c:[9,-16,0], g:[.27,1.20,.32], d:[.40,.58,.71], e:[-.5,-.45,.74] },
-  { t:.45, root:.42, p:[0,-.17,.04], c:[15,8,-3], g:[.10,1.05,.53], d:[.26,.06,.96], e:[-.88,-.4,.26], fr:[.13,0,.65], fl:[-.15,.05,.08] },
-  { t:.49, root:.45, c:[19,26,-6], g:[-.08,.97,.51], d:[-.28,-.12,.95], e:[-.88,-.36,-.3] },
-  { t:.55, root:.45, p:[-.03,-.20,.05], c:[21,40,-8], g:[-.25,.88,.28], d:[-.86,-.28,.42], e:[-.40,-.2,-.89], fr:[.13,0,.65], fl:[-.15,.06,.12] },
-  { t:.62, root:.45, p:[-.03,-.21,.05], c:[22,43,-9], g:[-.27,.87,.24], d:[-.92,-.26,.28], e:[-.28,-.2,-.93], fr:[.13,0,.65], fl:[-.15,.06,.12], ...two, hs:.26 },
-  { t:.76, root:.45, c:[22,40,-8], g:[-.26,.86,.26], d:[-.90,-.28,.34], e:[-.3,-.25,-.9], fr:[.13,0,.65], fl:[-.15,.05,.12] }, at(guard,1.10,.45) ];
-const back=[ from(sweep,.62),
-  { t:.13, root:.02, p:[-.03,-.17,.02], c:[15,54,-6], g:[-.31,.96,.14], d:[-.86,.02,-.51], e:[-.5,.1,.86], hs:.26, fl:[-.17,.06,-.2] },
-  { t:.24, root:.08, p:[-.03,-.16,.02], c:[12,60,-5], g:[-.32,1.02,.10], d:[-.72,.12,-.68], e:[-.68,.1,.72], fr:[.13,0,.20], fl:[-.17,.06,.08] },
-  { t:.31, root:.25, c:[13,28,0], g:[-.2,1.06,.40], d:[-.74,.08,.67], e:[.67,0,.74] },
-  { t:.35, root:.29, p:[0,-.17,.05], c:[13,6,1], g:[0,1.05,.52], d:[-.12,.08,.99], e:[.99,0,.12], fr:[.13,0,.20], fl:[-.16,0,.44] },
-  { t:.39, root:.30, c:[13,-16,4], g:[.24,1.08,.44], d:[.62,.14,.77], e:[.77,0,-.62] },
-  { t:.45, root:.30, p:[.03,-.16,.04], c:[12,-34,7], g:[.40,1.10,.25], d:[.94,.28,.17], e:[.2,0,-.98], fr:[.13,0,.20], fl:[-.16,0,.44] },
-  { t:.52, root:.30, p:[.03,-.16,.04], c:[13,-38,8], g:[.41,1.09,.21], d:[.94,.32,.06], e:[.1,0,-1], fr:[.13,0,.20], fl:[-.16,0,.44], ...two, hs:.26 },
-  { t:.66, root:.30, c:[15,-34,7], g:[.40,1.05,.23], d:[.92,.34,.16], e:[.15,0,-.98], fr:[.13,0,.20], fl:[-.16,0,.44] }, { t:.84, fr:[.13,.05,.38], fl:[-.16,0,.36] }, at(guard,1.00,.30) ];
 // As he has done all his life: up over the head, and down into the ground. It sticks, and he hangs on it for a moment before he jerks it free.
-const till=[ from(back,.52),
+const till=[ {},
   { t:.18, root:0, p:[0,-.13,0], c:[4,-20,2], g:[.21,1.34,.30], d:[.44,.80,-.41], e:[0,.46,.89], hs:.26, fr:[.13,.04,-.06], fl:[-.16,0,.14] },
   { t:.36, root:.03, p:[0,-.03,-.05], c:[-8,-4,0], g:[.05,1.52,.20], d:[.03,.46,-.89], e:[0,.89,.46], fr:[.14,.10,.10], fl:[-.16,0,.14] },
   { t:.46, root:.08, p:[0,0,-.06], c:[-13,-2,0], g:[.02,1.55,.14], d:[.01,.24,-.97], e:[0,.97,.24], fr:[.14,.16,.26], fl:[-.16,0,.14] },
@@ -45,8 +27,8 @@ const till=[ from(back,.52),
   { t:.84, root:.52, p:[0,-.27,.02], c:[37,8,0], g:[0,.74,.47], d:[0,-.58,.81], e:[0,-.81,-.58], look:12, fr:[.13,0,.72], fl:[-.16,.06,.22] },
   { t:.98, root:.52, p:[0,-.29,-.05], c:[30,6,0], g:[0,.75,.45], d:[0,-.59,.81], e:[0,-.81,-.59], look:-4, fr:[.13,0,.72], fl:[-.16,.02,.18] },  // he leans back against it
   { t:1.08, root:.52, p:[0,-.20,-.06], c:[14,0,2], g:[.06,.94,.40], d:[.02,-.10,.99], e:[0,-.99,-.10], look:-8, fr:[.13,0,.72], fl:[-.16,.02,.18], ...two, hs:.28 }, at(guard,1.42,.52) ];
-export const attacks={ slash1:swing('Sweep','High right to low left',[.45,.55,.62,.76,1.10],sweep,'parryL'), slash2:swing('Backhand','Level, left to right',[.35,.45,.52,.66,1.00],back,'parryR'), slash3:swing('Break the ground','Straight down from overhead, and it sticks',[.55,.65,null,1.12,1.42],till,'parryL',{ heavy:true }) };
-attacks.slash1.next='peasant_slash2'; attacks.slash2.next='peasant_slash3'; addMomentum('sword',attacks,{ curve, prepare });
+// The first two are the blows of every club, with his hands as far apart as he always has them.
+export const attacks=wield('peasant','hoe',NUMBERS.peasant,{ guard, own:{ slash3:swing('Break the ground','Straight down from overhead, and it sticks',[.55,.65,null,1.12,1.42],till,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:.26 }:k }); addMomentum('sword',attacks,{ curve, prepare });
 
 // ---------- block and parry ----------
 const give=(t, root, dy, dz, lean, more) => at({ ...hold, p:[hold.p[0],hold.p[1]+dy,hold.p[2]+dz], c:[hold.c[0]+lean,hold.c[1],0], g:[hold.g[0],hold.g[1]+dy*.9,hold.g[2]+dz] },t,root,{ fr:FR, fl:FL, ...more }), step={ fr:[FR[0],0,.30], fl:FL };

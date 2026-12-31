@@ -1,12 +1,13 @@
 // Big Chop, the orc with the great one-sided axe. He fights by Big Toast's rules (boss.js) with his own moves. His stomp cracks the ground:
 // it hurts everyone near him who stands on it, so it can be jumped.
+import { NUMBERS } from './numbers.js';
 import { STEP, height } from './sim.js';
 import { BossSim, BOSS, built, enlist, pace } from './boss.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, BLOWS, STRIDE, HURL, RAMS, SCALE, bossPose, bossBones, bossAxe, bossSticks } from './orc-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
-export const ORC={ ...built('chop'), name:'Big Chop', map:arenaNo('orcpit'),
+export const ORC={ ...built('chop'), keep:[4.4,2.2], name:'Big Chop', map:arenaNo('orcpit'),
   struck:BOSS_CLIPS.struck.total, ignite:BOSS_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#d9803a' },
   nag:.15,
@@ -48,7 +49,7 @@ const TRAILS=bossAxe(bossPose(M.shoulder,RAMS.run+RAMS.cycle)); // where the axe
 // Is he running, or still sliding so fast that it hurts?
 export const ramming=f => f.state==='attack'&&(f.move==='shoulder'&&f.t>=RAMS.run||f.move==='halt'&&f.t<=M.halt.hits[0].end);
 
-export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ hurl:15, skim:15, behind:4.4 }, skip:['halt'] }, thick:ORC.blade, parts:q => { const [haft,edge]=bossAxe(q); return [[...haft,ORC.shaft],[...edge,ORC.blade]]; }, arms:'greataxe', strings:STRINGS, spin:'whirl', music:'chop', attacks:{ combo:'chop chop2 hook short behind behindL', heavy:'cleave', charge:'charge rush shoulder', skid:'halt', jump:'stomp', whirl:'whirl', shot:'hurl skim' }, red:'whirl hurl skim', body:'stomp shoulder', blows:BLOWS,
+export const AXE=enlist({ id:'orc', spec:ORC, M, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ hurl:15, skim:15, behind:4.4 }, skip:['halt'] }, thick:ORC.blade, parts:q => { const [haft,edge]=bossAxe(q); return [[...haft,ORC.shaft],[...edge,ORC.blade]]; }, arms:'greataxe', variant:'greataxe', by:NUMBERS.chop, alone:'hook short behind behindL', strings:STRINGS, spin:'whirl', music:'chop', attacks:{ combo:'chop chop2 hook short behind behindL', heavy:'cleave', charge:'charge rush shoulder', skid:'halt', jump:'stomp', whirl:'whirl', shot:'hurl skim' }, red:'whirl hurl skim', body:'stomp shoulder', blows:BLOWS,
   own:{ axeT:-1, axeX:0, axeZ:0, axeA:0, axeOut:0, axeRate:1, axeFlat:0, axeAt:THROWN.first, ramAt:RAM.first, gait:0 }, wakes:{ axeAt:THROWN.first, ramAt:RAM.first }, fresh:{ gait:0 }, check:b => [0,1].includes(b.axeFlat)&&(b.axeT===-1||b.axeT>=0&&b.axeT<9&&b.axeOut>0&&b.axeOut<40&&b.axeRate>0), sounds:{ stomp:[['roar',.80],['crack',M.stomp.hits[0].at]], shoulder:[['stomp',.62],['roar',RAMS.run-.15]], ignite:'roar' } });
 
 // f.ramAt: no shoulder charge sooner than this; gait: how fast he runs in it.

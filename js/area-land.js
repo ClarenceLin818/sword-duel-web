@@ -82,7 +82,7 @@ export function landFrom({ pads, ways=[], caves=[], decks=[], rims=[], ropes=[],
   // For someone in the air, with their feet this high, as in island-map.js. Nobody jumps over a palisade, a rope or a shut gate.
   const DEEP=Math.max(low,-3), TALL=4, gated=(x, z) => gates.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<4.5);
   function bars(x, z, y, through) {
-    if (x>far) return false; const d=under(x,z,.4); if (d&&y<d.top) { const c=d.at(x,z); if (c.r<c.edge+.4&&c.r>c.edge-d.wall-BODY&&Math.abs(turn(c.a,d.door.a))>d.door.half*.8) return true; }
+    if (x>far) return false; if (beside(x,z)&&floorAt(x,z).d>-BODY) return true; const d=under(x,z,.4); if (d&&y<d.top) { const c=d.at(x,z); if (c.r<c.edge+.4&&c.r>c.edge-d.wall-BODY&&Math.abs(turn(c.a,d.door.a))>d.door.half*.8) return true; }
     return !through&&gated(x,z)||fenced(x,z)||solid.some(([a,b,r]) => Math.hypot(x-a,z-b)<r+BODY&&y<ground(a,b)+TALL); }
   // through: the shortcut is open. bare: as if no rocks, huts and the like stood there; the fences still count, because the land behind them goes on.
   function open(x, z, through, bare) {

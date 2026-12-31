@@ -30,6 +30,14 @@ test('both marshmallows of the double smash come down on the player from any dis
   // whoever steps aside or runs in under him in time isn't touched, and both are out of reach of the marshmallows then
   for (const press of [t => ({ side:t>.9?1:0 }),t => ({ forward:t>.3?1:0 })]) { let near=9; const g=against(face(3),'smash',(t,g) => { if (t>M.smash.hits[0].at&&t<M.smash.hits[0].end) near=Math.min(near,...ends(g)); return press(t); }); assert.equal(mine(g,'hit').length,0); assert.ok(near>.6,`${near}`); }
   const wide=t => bossSticks(bossPose(M.smash,t)).r[1][0]; assert.ok(wide(1.22)>1.3&&wide(1.5)<.45,'they come in'); });
+// Clarence, 31 Dec 2026: "he should be aiming to hit the player with his marshmallows … it should apply to all his attacks".
+test('in every attack a marshmallow is on the player as it hits, however close they stand, also in a string and once he is furious', () => {
+  for (const hot of [false,true]) for (const moves of [['swat','swat2','smash'],...Object.keys(M).filter(k => !['swat','swat2','smash'].includes(k)).map(k => [k])]) for (const d of [1.6,2.6,3.8,5]) {
+    const back={ behind:Math.PI, behindL:-Math.PI }[moves[0]]||0, g=face(d,back), [p,b]=g.s.f; b.hot=hot; b.moves=moves.slice(1).join(); g.begins(b,p,moves[0]); let seen=0, was='', last=-1;
+    for (let i=0;i<900&&b.state==='attack';i++) { g.tick(NEUTRAL,NEUTRAL); p.health=100; p.posture=0; if (b.state!=='attack') break; if (b.move!==was) { was=b.move; last=-1; } if (b.hitN===last||b.hitN<0) continue; last=b.hitN; seen++;
+      const S=bossSticks(bossPose(M[was],b.t,b.far)), by=M[was].hits[last].by, x=p.x-b.x, z=p.z-b.z, s=Math.sin(b.face), c=Math.cos(b.face), off=Math.min(...(by==='both'?['r','l']:[by]).map(k => { const e=S[k][1]; return Math.hypot(e[0]-(z*s-x*c),e[2]-(x*s+z*c)); }))-BODY.thick*SCALE-.32;
+      assert.ok(off<.12,`${was} ${last} from ${d} m${hot?', furious':''}: the marshmallow is ${off.toFixed(2)} m beside them`); }
+    assert.ok(seen>=moves.length,`${moves} from ${d} m hits ${seen} times`); } });
 test('the spin hits everything around him and nobody outside its reach', () => { for (let i=0;i<12;i++) for (const d of [1.6,3,4.4]) assert.ok(mine(against(face(d,i*Math.PI/6),'spin'),'hit').length,`${i*30} degrees, ${d}`); assert.equal(mine(against(face(8.8,Math.PI),'spin'),'hit').length,0); });
 test('his normal attacks can be parried, which costs him posture and makes the first attack back land', () => {
   for (const w of WEAPON_IDS) for (const k of ['swat','smash','poke','clap','drum']) for (const d of [2,3.6]) { let lands=9; against(face(d),k,(t,g) => { if (lands===9&&mine(g,'hit').length) lands=t; return {}; }); const g=face(d); g.s.f[0].w=w; g.opts.practice=false; let done=0; const p=(t,g) => { const hit=mine(g,'parry').length; if (hit) return { attack:done++<4 }; return { block:t>lands-.12&&t<lands+.1 }; };

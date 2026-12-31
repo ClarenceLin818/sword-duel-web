@@ -2,6 +2,9 @@
 // sizes, clips and what is special about somebody (a horse, a robe, two swords). No drawing and no rules here, only numbers. How to make a new big enemy with it: docs/NEW_MOB.md.
 // Metres, seconds, degrees; a point is [right, up, forward]. A bone is { at, x, y, z }: x points right, y up along the part (for arms, legs and weapons: from the joint outwards), z forwards.
 
+import { beat } from './weapon-classes.js';
+import { clear, stretch } from './handling.js';
+
 // ---------- points and angles ----------
 export const R=Math.PI/180;
 export const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
@@ -29,20 +32,37 @@ export const shoulderOf=(S, chest, k) => put(chest,[S.shoulder[0]*k,S.shoulder[1
 export const legs=(L, S, q, out, toes) => { for (const [s,k] of [['r',1],['l',-1]]) {
   const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*out,0,1]);
   L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),k*toes,0); } };
-// One arm, into the skeleton L: from the shoulder sh over the elbow el to the hand.
-export const arm=(L, s, sh, el, hand) => { L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z); };
+// ---------- arms ----------
+// All arms of everybody big go through here, and through the rules of handling.js, which the small fighters share (solve in pose.js). Before them the skeleton L needs its chest and its head: the head sits on the base of the neck.
 const near=(v, at, far) => { const d=sub(v,at), n=len(d); return n>far?add(at,d,far/n):v; };
-// Where both fists really are on a heavy weapon with one end: a pose that asks for more than his arms can reach moves the whole weapon closer, so that he never lets go of it. GRIP: how far below the right fist the left one holds it.
+const between=(v, at, least, far) => { const d=sub(v,at), n=len(d)||1; return add(at,d,Math.max(least,Math.min(far,n))/n); };
+// A fist within the rules: out of the neck's zone, and no further from the shoulder sh than far. long: how long the arm is.
+export const fitted=(v, sh, neck, long, far) => near(clear(v,neck,long),sh,stretch(long,far));
+// One arm, into the skeleton L. s: r or l. sh: the shoulder. want: where the fist should be. upper, fore: how long the arm is. pole: where the elbow points, see bend. set: the fist holds a weapon that has already been put within the rules, by one of the three below.
+// Gives back the elbow, where the fist really is, and the direction of the forearm.
+export function arm(L, s, sh, want, upper, fore, pole, set) {
+  const long=upper+fore, to=set?want:fitted(want,sh,L.head.at,long,Infinity), [el,hand]=bend(sh,to,upper,fore,pole), y=unit(sub(hand,el));
+  L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(hand,el),L.chest.z); return { el, hand, y }; }
+// Where an elbow points that hangs outwards and down. k: 1 for the right one, -1 for the left. out, up, ahead: how much of each.
+export const outwards=(chest, k, out, up, ahead) => add(chest.x.map(v => v*k*out),[0,up,ahead]);
+// The same, but its share ahead turns with the chest.
+export const hanging=(chest, k, up=-.75) => add(add(chest.x.map(v => v*k*.75),[0,1,0],up),chest.z,-.45);
+// Where both fists really are on a heavy weapon with one end: a pose that asks for more than his arms can reach moves the whole weapon closer, so that he never lets go of it. grip: how far below the right fist the left one holds it, from the weapon's variant.
 // q.r: right fist; q.rd: from it towards the head of the weapon; q.ed: where its edge points; q.l: the left hand when it is free; q.two: 1 while it holds on too. q.sl: how far the right fist has slid up.
-export function heaved(S, q, chest, GRIP) {
-  const far=S.upper+S.fore-.006, A=shoulderOf(S,chest,1), B=shoulderOf(S,chest,-1), dir=unit(q.rd); let edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
-  let r=[...q.r]; if (q.two>0) for (let i=0;i<24;i++) { const l=add(r,dir,-GRIP), d=sub(near(l,B,far),l); r=add(near(add(add(r,d,q.two),dir,q.sl),A,far),dir,-q.sl); } r=add(near(add(r,dir,q.sl),A,far),dir,-q.sl);
-  const on=add(r,dir,-GRIP), l=near(q.l.map((v,i) => v+(on[i]-v)*q.two),B,far); return { hands:{ r:add(r,dir,q.sl), l }, at:r, dir, edge }; }
+export function heaved(S, q, L, grip) {
+  const long=S.upper+S.fore, A=shoulderOf(S,L.chest,1), B=shoulderOf(S,L.chest,-1), fit=(v, sh) => fitted(v,sh,L.head.at,long,long-.006), dir=unit(q.rd); let edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
+  let r=[...q.r]; if (q.two>0) for (let i=0;i<24;i++) { const l=add(r,dir,-grip), d=sub(fit(l,B),l); r=add(fit(add(add(r,d,q.two),dir,q.sl),A),dir,-q.sl); } r=add(fit(add(r,dir,q.sl),A),dir,-q.sl);
+  const on=add(r,dir,-grip), l=fit(q.l.map((v,i) => v+(on[i]-v)*q.two),B); return { hands:{ r:add(r,dir,q.sl), l }, at:r, dir, edge }; }
 // The same for a spear or a staff. q.hand: the right fist from its place in front of the chest (q.r is that place). q.hold: [how far the right fist has slid, how far from it the left one holds, 1 while it does]. q.off, q.l: the left hand when it is free.
-export function shafted(S, q, chest) {
-  const far=S.upper+S.fore-.006, A=shoulderOf(S,chest,1), B=shoulderOf(S,chest,-1), dir=unit(q.rd), [slide,gap,two]=q.hold;
-  let r=near(add(put(chest,q.hand),q.r),A,far); if (two>0) for (let i=0;i<30;i++) { const l=add(r,dir,gap), d=sub(near(l,B,far),l); r=near(add(r,d,two),A,far); }
-  const on=add(r,dir,gap), free=near(add(put(chest,q.off),q.l),B,far), l=near(free.map((v,i) => v+(on[i]-v)*two),B,far); return { r, l, at:add(r,dir,-slide), dir }; }
+export function shafted(S, q, L) {
+  const long=S.upper+S.fore, A=shoulderOf(S,L.chest,1), B=shoulderOf(S,L.chest,-1), fit=(v, sh) => fitted(v,sh,L.head.at,long,long-.006), dir=unit(q.rd), [slide,gap,two]=q.hold;
+  let r=fit(add(put(L.chest,q.hand),q.r),A); if (two>0) for (let i=0;i<30;i++) { const l=add(r,dir,gap), d=sub(fit(l,B),l); r=fit(add(r,d,two),A); }
+  const on=add(r,dir,gap), free=fit(add(put(L.chest,q.off),q.l),B), l=fit(free.map((v,i) => v+(on[i]-v)*two),B); return { r, l, at:add(r,dir,-slide), dir }; }
+// The same for a hammer or a sword that is held at its end, by somebody who changes between one hand and two. q.r, q.l: both fists; q.rd: where the weapon points; q.g: 1 while the left one holds it too, `below` the right one. least: how near a fist may come to its own shoulder. rounds: how often it is put right for both arms.
+export function hilted(S, q, L, below, least, rounds) {
+  const long=S.upper+S.fore, far=stretch(long,long-.01), A=shoulderOf(S,L.chest,1), B=shoulderOf(S,L.chest,-1), fit=(v, sh) => between(clear(v,L.head.at,long),sh,least,far), rd=unit(q.rd); let r=q.r;
+  if (q.g>0) for (let i=0;i<rounds;i++) { r=fit(r,A); const on=add(r,rd,-below), to=fit(on,B); r=add(r,sub(to,on),q.g*.7); }
+  r=fit(r,A); return { r, l:fit(add(q.l,sub(add(r,rd,-below),q.l),q.g),B), rd }; }
 
 // ---------- poses out of clips ----------
 export const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x);
@@ -57,8 +77,14 @@ export const track=(K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K
 // moments: [[when something happens in the move as it is drawn, when it shall happen], ...]; after the last one everything keeps its pace. Knows how all the big enemies are drawn: keys, or rows of numbers in swing or tracks.
 export function retimed(m, moments) {
   const M=[[0,0],...moments], at=t => { for (let i=1;i<M.length;i++) if (t<=M[i][0]) { const [a,x]=M[i-1], [b,y]=M[i]; return +(x+(y-x)*(t-a)/(b-a)).toFixed(4); } return +(M.at(-1)[1]+t-M.at(-1)[0]).toFixed(4); };
-  const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
+  const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,!Array.isArray(v)?v:v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
   for (const k of ['total','aim','chain']) if (m[k]) o[k]=at(m[k]); for (const k of ['swing','tracks']) if (m[k]) o[k]=rows(m[k]); if (m.keys) o.keys=m.keys.map(k => ({ ...k, t:at(k.t) })); if (m.steps) o.steps=m.steps.map(([f,a,b,...z]) => [f,at(a),at(b),...z]); if (m.stops) o.stops=m.stops.map(at); return o; }
+// A basic blow of somebody with a weapon of a class (weapon-classes.js), drawn in its own time for his own body, in the time of the move that everybody with that class of weapon has. who: his entry in numbers.js.
+// swings: so many seconds up to the blow, and all that follows until the next move can start, keep the pace they are drawn in, so that a heavy weapon doesn't begin to look light; only its wind-up gets shorter or longer. EARLY: how far into the time in which the drawn blow can land and that of the class's the two are laid on each other; so the weapon meets the player with its edge.
+const EARLY=.2;
+export const sharing=(variant, who, swings) => (m, move, keep=swings) => { const b=beat(variant,move,who), h=m.hits[0], rest=[...(m.chain?[[m.chain,b.chain]]:[]),[m.total,b.total]];
+  if (keep==null) return { ...retimed(m,[[h.at,b.hit],[h.end,b.end],...rest]), shares:move };
+  const was=h.at+(h.end-h.at)*EARLY, mid=b.hit+(b.end-b.hit)*EARLY, on=(m.chain||h.end)-was, n=retimed(m,[[was-keep,mid-keep],[was+on,mid+on],[m.total,b.total]]); return { ...n, ...(m.chain&&{ chain:b.chain }), hits:[{ ...n.hits[0], at:b.hit, end:b.end }], shares:move }; };
 // How far he has gone at time t of a move, in metres towards the player: along go, times far. backs: [from, to, metres] for a move that can also give way: with far below 0 he steps back in that time instead, which begins sooner, so that it takes him longer.
 export const goes=(m, t, far) => far<0&&m.backs?far*m.backs[2]*ease((t-m.backs[0])/(m.backs[1]-m.backs[0])):along(m.go,t)*far;
 // For every blow that swings the head of a weapon at someone: how far in front of him it is as it comes past, and by what share of go he has travelled then. head: where it is at time t of a move, [right, up, forward].

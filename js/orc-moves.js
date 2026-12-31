@@ -1,15 +1,16 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { VARIANTS } from './weapon-classes.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('chop'); // damage and posture of every attack
 export const SCALE = 3;
 export const BODY = { hip:.56, spine:.66, shoulder:[.36,1.06,0], neck:1.10, headZ:.08, upper:.38, fore:.41, thigh:.27, shin:.25, hipX:.16, ankle:.06, axe:1.05, butt:.50, blade:.84, edge:.44, half:.36, mallow:.84 };
 // axe, butt: how far the haft stands out above and below the right fist. blade: the middle of the blade up the haft; edge: how far its edge is from the haft; half: half the length of the edge.
 
 // r: right fist, high on the haft; rd: from it towards the axe head; ed: where the edge points; l: the left hand when it is free; two: 1 while it holds the haft too. sl: how far the right fist has slid up the haft from there, towards the head; turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
-export const GRIP = .26; // how far below the right fist the left one holds the haft
+export const GRIP = VARIANTS.greataxe.grip; // how far below the right fist the left one holds the haft
 const G = { p:[0,-.05,0], c:[12,8,0], r:[.10,.755,.55], rd:[.61,.725,.31], ed:[-.3,-.2,.9], l:[-.50,.62,.26], two:1, sl:0, turn:4.6, er:34, el:50, fr:[.21,0,-.06], fl:[-.21,0,.12], look:-6, spin:0, up:0 };
 
 // ---------- skeleton ----------
@@ -20,10 +21,9 @@ export function bossBones(q) {
   const local={}, L=local; L.pelvis=frame([q.p[0],S.hip+q.p[1],q.p[2]],pitch*.35,q.turn,roll*.4);
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.35+q.look,yaw*.25,roll*.5);
-  const {hands,at,dir,edge}=heaved(S,q,L.chest,GRIP); L.axe={ at, y:dir, z:edge, x:cross(dir,edge) };
+  const {hands,at,dir,edge}=heaved(S,q,L,GRIP); L.axe={ at, y:dir, z:edge, x:cross(dir,edge) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), [el,hand]=bend(sh,hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]));
-    arm(L,s,sh,el,hand); }
+    arm(L,s,shoulderOf(S,L.chest,k),hands[s],S.upper,S.fore,elbow(L.chest,k,q['e'+s]),true); }
   legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
 // Where the axe is, in real metres: [grip, middle of the blade] and [low corner, high corner] of its edge. This is what hits.
@@ -93,20 +93,22 @@ function flow(m, w) {
   const keys=ts.map(pose); return { keys, tracks, treads, roll:t => roll[Math.round(t/total*n)] }; }
 const ends0 = (K=[], v, total) => [[0,...v],...K,[total,...v]];
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('greataxe',NUMBERS.chop,.22);
 // hits: when each blow can land and with what. by: axe, or body for the stomp (then only ring counts); ring: also hits everyone standing within this
 // many metres. follows: how fast he goes after somebody thrown back between two turns of a whirl, in metres a second. go: metres travelled by time (times the distance for a leap).
 // aim: until when he still turns to the player. chain: from here the next move of a string can start. crack: the ground cracks at the landing.
-const chop = { name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe' }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-14],[1.16,-18]],
+const chop = share({ name:'Wide chop', side:'parryL', total:1.95, aim:.60, chain:1.02, ...HURT.chop, hits:[{ at:.74, end:.94, by:'axe' }], go:[[.40,0],[.70,1.3]], swing:{ over:[[1.02,-26]],
   axe:[[.34,112,52],[.50,138,42],[.58,130,32],[.66,102,13],[.74,58,-5],[.84,0,-12],[.94,-58,-7],[1.02,-96,4],[1.13,-122,18],[1.32,-116,24],[1.66,-30,54]],
   body:[[.30,2,-28,4],[.47,0,-44,6],[.56,2,-39,5],[.68,9,-14,1],[.80,16,12,-3],[.92,17,34,-5],[1.04,16,47,-5],[1.16,13,50,-5],[1.36,12,45,-4],[1.68,12,16,0]],
   hips:[[.32,.03,-.07,-.06],[.48,.05,-.10,-.06],[.64,.01,-.12,.02],[.78,-.03,-.14,.06],[1.02,-.02,-.10,.05],[1.45,0,-.06,.01]], slide:[[.30,.16],[.50,.18],[.74,0],[1.15,0],[1.55,.10]],
-  left:[[.42,.68,-.21,.34],[1.40,1.64,-.21,.12]], right:[[.72,1.00,.21,-.14],[1.64,1.86,.21,-.06]] } };
+  left:[[.42,.68,-.21,.34],[1.40,1.64,-.21,.12]], right:[[.72,1.00,.21,-.14],[1.64,1.86,.21,-.06]] } },'slash1');
 // The axe swings on past his left shoulder, over it and comes down to the other side; then he hefts it up again.
-const chop2 = { name:'Back chop', side:'parryR', total:2.00, aim:.42, chain:1.00, ...HURT.chop2, hits:[{ at:.60, end:.80, by:'axe' }], go:[[.30,0],[.58,1.3]], swing:{ lead:[[.44,24],[.52,8],[.62],[.80]],
+const chop2 = share({ name:'Back chop', side:'parryR', total:2.00, aim:.42, chain:1.00, ...HURT.chop2, hits:[{ at:.60, end:.80, by:'axe' }], go:[[.30,0],[.58,1.3]], swing:{ lead:[[.44,24],[.52,8],[.62],[.80]],
   axe:[[.12,-145,0],[.26,-175,35],[.36,-157,43],[.44,-134,49],[.52,-88,43],[.60,-32,27],[.70,16,6],[.80,48,-2],[.92,66,-1],[1.08,74,4],[1.24,72,3],[1.60,68,28]],
   body:[[.12,9,55,-6],[.26,-2,60,-8],[.36,-3,57,-7],[.46,3,38,-4],[.56,14,11,0],[.66,22,-6,3],[.80,24,-24,5],[.96,21,-32,6],[1.20,19,-30,5],[1.60,14,-4,1]],
   hips:[[.16,-.04,-.08,.02],[.34,-.05,-.06,-.03],[.50,-.01,-.10,.04],[.68,.02,-.16,.07],[.95,.03,-.14,.06],[1.24,.02,-.13,.05],[1.60,0,-.07,.01]], slide:[[.30,.10],[.60,0],[1.20,0],[1.60,.10]],
-  left:[[.28,.54,-.21,.34],[1.46,1.70,-.21,.12]], right:[[.04,.26,.21,-.06],[.62,.88,.21,-.12],[1.70,1.92,.21,-.06]] } };
+  left:[[.28,.54,-.21,.34],[1.46,1.70,-.21,.12]], right:[[.04,.26,.21,-.06],[.62,.88,.21,-.12],[1.70,1.92,.21,-.06]] } },'slash2',null); // null: all of it in the class's time, or his haft comes too near someone who hugs him
 // The axe stays in the ground for a moment: the best opening after a parryable blow. He pulls twice before it comes free.
 const cleave = { name:'Skullsplitter', side:'parryL', heavy:true, slam:true, total:2.95, aim:.78, ...HURT.cleave, hits:[{ at:.98, end:1.10, by:'axe' }], go:[[.62,0],[.94,1.6]], swing:{ edge:[[.74,0],[2.18,0]],
   axe:[[.16,58,38],[.42,30,92],[.62,10,128],[.74,6,136],[.82,4,126],[.90,2,99],[.98,0,50],[1.05,0,11],[1.09,0,9.5],[1.50,0,10],[1.94,0,9.5],[2.06,0,15],[2.18,0,10],[2.34,8,20],[2.62,34,34]],
@@ -181,7 +183,7 @@ const halt = { name:'slide to a stop', side:'parryL', heavy:true, calls:true, to
 const ready = {}; const build = (id, m) => { const f=flow(m,m.swing); ready[id]={ ...f, chain:m.chain, at:t => ({ ...bossPose({ keys:f.keys },t), roll:f.roll(t) }) }; return { keys:f.keys, treads:f.treads }; };
 // Clarence, 30 Dec 2026: "Make his 3rd blow faster". It lands .30 s sooner than it was drawn; the axe stays in the ground as long as before.
 // Clarence, 31 Dec 2026: "make it so all hits are aimed with the edge of his axe". When he may give way in each blow with the axe, in seconds, so that the player stands where the edge comes past and not under the haft; how far is up to the player's distance, see BLOWS.
-const BACKS = { chop:[.14,.7], chop2:[.04,.54], cleave:[.08,.6], hook:[.12,.7], charge:[.14,.84], short:[.02,.50], behind:[.1,.76], behindL:[.1,.84], rush:[.14,1.1], whirl:[.1,.96] };
+const BACKS = { chop:[.14,.66], chop2:[.04,.52], cleave:[.08,.6], hook:[.12,.7], charge:[.14,.84], short:[.02,.50], behind:[.1,.76], behindL:[.1,.84], rush:[.14,1.1], whirl:[.1,.96] };
 const order = { chop, chop2, cleave:retimed(cleave,[[.98,.68]]), hook, charge, short:retimed(short,[[.44,.54]]), behind, behindL, rush, stomp, whirl, shoulder, halt };
 export const BOSS_MOVES = Object.fromEntries(Object.entries(order).map(([k,{ swing,...m }]) => { const was=k==='chop2'?'chop':k==='halt'&&'shoulder'; if (was) { const from=ready[was], p=from.at(from.chain); swing.after={ ...from, pose:{ roll:p.roll, right:p.fr, left:p.fl } }; }
   if (BACKS[k]) m.backs=[...BACKS[k],Math.max(1,.6*m.go.at(-1)[1])];

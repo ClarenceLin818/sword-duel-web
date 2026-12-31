@@ -8,7 +8,7 @@ import { Wards } from './wards.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
-export const WITCH={ ...built('witch'), name:'Mountain Witch', map:arenaNo('meadow'), start:[-6,5],
+export const WITCH={ ...built('witch'), keep:[4.4,2.2], name:'Mountain Witch', map:arenaNo('meadow'), start:[-6,5],
   radius:.52, kneel:2.6, critical:2.0, struck:WITCH_CLIPS.struck.total, ignite:WITCH_CLIPS.ignite.total,
   turn:5.4, aim:6.0, walk:STRIDE.speed, accel:16, hot:.55, haste:1.15,
   step:2.4, follow:40, front:.55, quiet:true,

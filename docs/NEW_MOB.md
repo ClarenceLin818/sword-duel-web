@@ -12,7 +12,7 @@ Read [MOB_RULES.md](MOB_RULES.md) for the rules of his role and of each type of 
 
 Every attack gets a type: `attacks:{ combo:'stab sweep', shot:'javelin' }` in the kit of a big one, and `red:'…'` names those that flash red where the type leaves that open. `body:'ram'` names those in which a big enemy hits with his whole body: always red. A move without a type stops the game with an error. The blows, charged attacks and grab of a Scout-like one get theirs by themselves. With the type comes everything its attacks have in common, such as the red flash of a grab for as long as it can catch somebody.
 
-Every big enemy, mob or boss, has `BossSim` below him, and with it grabs: `grabs` and `holds` in the kit, explained at the top of `js/grabs.js`. His bones and the way they are posed come from `js/body.js`.
+Every big enemy, mob or boss, has `BossSim` below him, and with it grabs: `grabs` and `holds` in the kit, explained at the top of `js/grabs.js`. His bones and the way they are posed come from `js/body.js`. Never place an arm yourself: `arm` draws it, and `heaved` (axe, log), `shafted` (spear, staff) or `hilted` (hammer, sword, one hand or two) say where both fists are on the weapon. So the rules for hands in `js/handling.js` reach him by themselves (`test/handling.test.mjs`).
 
 Deaths and critical strikes: `felled`, `slain`, `defeat`, and if you like one per cause, such as `defeat_poison`. The names and what they fall back to: `js/ends.js`. A status effect: `gives:{ poison:35 }` on the attack, see `js/effects.js`. A mob with `side:0` in his level's places is on the players' side: nobody there hurts the other; he doesn't fight for them yet.
 
@@ -46,7 +46,7 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 - `js/numbers.js`: his entry: health, posture, damage, rests, Souls. The head of the file explains every field. Balance numbers only there.
 - `js/<id>.js`: the spec (reach, look, sounds) and the Sim class.
 - `js/<id>-moves.js`: clips. A big mob's moves take their damage from `blows('<id>')`. Poses are keyframes in metres, seconds and degrees, `[right, up, forward]`.
-  With a sword, axe or spear he gets a variant from `js/weapon-classes.js` (an old one, or a new line there) and no times of his own: `carrying` in his spec and `wield` in his moves, as in `js/samurai.js` and `js/samurai-moves.js`; a big one gives his kit `variant` and his moves `shares`, as the Troll.
+  With a sword, axe, spear or club he gets a variant from `js/weapon-classes.js` (an old one, or a new line there) and no times of his own: `carrying` in his spec and `wield` in his moves, as in `js/samurai.js` and `js/samurai-moves.js`; a big one gives his kit `variant` and his moves `shares`, as the Troll.
 - `js/<id>-model.js`: `PARTS`, `PAINT`, the weapon's shape, moods.
 - A line for him in `SAID` in `test/mobs.test.mjs`: how many basic hits, parries and blocked blows beat or break him. That file then checks him by itself, whatever he is: hits with every weapon, parries and blocks, that he does only what is his, his first blow after a parry, whole clips, names of moves, that he stays on every map and uses all his moves, and that a fight log plays back. His row in `ROLES` in `test/roles.test.mjs` says whether he blocks or parries.
 - `test/<id>.test.mjs` **only for what nobody else does**, such as a grab that ends in a charge. Never copy a check there that `mobs`, `types`, `roles`, `kits`, `fair` or `weapon-classes` already makes. No such thing, no file.
@@ -63,5 +63,6 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 ## 5. Check and hand over
 
 - `npm run roster` (he appears in `docs/ROSTER.md`), `npm run test:quick`, `node tools/smoke.mjs <id>` (he is drawn without errors), `node tools/balance.mjs 30 <id>`.
+- **The census.** `node tools/census.mjs <id>` (how he holds his weapon, whether it lands with edge or point, and for a big one how it moves) must name nothing: a new enemy has no limit in `test/census.test.mjs`, so he starts at 0. Never add him there. No blow with a weapon carries `front`, `near` or `ring`: the game stops on load.
 - Make a preview for Clarence before it goes live.
 - Hand over a branch. The releaser raises the version.

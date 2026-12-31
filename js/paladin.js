@@ -1,5 +1,6 @@
 // Sir Brightmane, the paladin with the two-headed warhammer. He fights by Big Toast's rules (boss.js) with his own moves, and has a light
 // that he calls down: it hurts everyone close to him and heals him, unless the players break it first. Quite apart from that he calls spears of light out of the sky, at the spots where the players stand.
+import { NUMBERS } from './numbers.js';
 import { STEP } from './sim.js';
 import { BossSim, BOSS, built, enlist } from './boss.js';
 import { PALADIN_MOVES as M, PALADIN_CLIPS, STRIDE, BLOWS, BODY, SCALE, bossPose, bossSticks } from './paladin-moves.js';
@@ -17,7 +18,7 @@ Object.assign(M.light,{ hits:[{ damage:LIGHT.damage, posture:LIGHT.posture, heav
 // often: how likely he is, once he may, when the player is further off than `far` and otherwise; if not, he thinks again `again` seconds later. reach: how close to its spot a spear hurts, measured to the middle of the player.
 export const SPEARS={ calls:M.spears.calls, count:[[5,3],[10,5]], falls:M.spears.falls, reach:M.spears.hits[0].ring, first:7, apart:[14,10], alone:6, often:[.9,.55], far:5.6, again:2 };
 
-export const PALADIN={ ...built('bright'), name:'Sir Brightmane', map:arenaNo('kingdom'),
+export const PALADIN={ ...built('bright'), keep:[4.4,2.2], name:'Sir Brightmane', map:arenaNo('kingdom'),
   struck:1.5, ignite:PALADIN_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#ffd23c' },
   backs:2.4, stretch:.8 }; // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the head of the hammer meets them
@@ -30,7 +31,7 @@ const STRINGS=[
 
 // When he calls spear number i.
 export const called=(f,i) => SPEARS.calls[0]+i*f.every;
-export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears', ward:'shaftup shaftheld' }, wards:{ raise:['shaftup','shaftup'], blocks:['shaftheld','shaftheld'] }, red:'whirl', blows:BLOWS, steady:['light','spears'],
+export const HAMMER=enlist({ id:'paladin', spec:PALADIN, M, clips:PALADIN_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ light:LIGHT.reach-.4, spears:12, behind:4.4 } }, thick:BODY.thick*SCALE, arms:'hammer', variant:'warhammer', by:NUMBERS.bright, alone:'butt behind behindL', strings:STRINGS, spin:'whirl', music:'brightmane', attacks:{ combo:'swing backswing butt behind behindL', heavy:'overhead uppercut', charge:'charge', whirl:'whirl', area:'quake light spears', ward:'shaftup shaftheld' }, wards:{ raise:['shaftup','shaftup'], blocks:['shaftheld','shaftheld'] }, red:'whirl', blows:BLOWS, steady:['light','spears'],
   own:{ lights:0, lightAt:0, dented:0, spearsAt:SPEARS.first, spears:0, every:1, marks:[] }, wakes:{ spearsAt:SPEARS.first }, check:b => Array.isArray(b.marks)&&b.marks.length<=75&&b.spears<=25&&b.marks.length%3===0&&b.marks.every(Number.isFinite), sounds:{ light:[['gather',1.35],['light',LIGHT.at-.02]], ignite:'gather' } });
 
 const turnTo=(f,foe) => { const a=Math.atan2(foe.x-f.x,foe.z-f.z)-f.face; return Math.atan2(Math.sin(a),Math.cos(a)); };

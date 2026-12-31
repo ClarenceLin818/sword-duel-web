@@ -1,7 +1,8 @@
 // The Depraved Scout's clips: a hunched stance, five flailing swings with one hand, and the fall at the end of them. Same format and tools as the
 // Scout's (scout-moves.js); the clips get splinter_ in front. He has no block and no parry, so there are none here.
 import { G, HOLD, curve, prepare, walkPose, runPose, sprintPose, MOVE_SETS } from './moves.js';
-import { enlist, swing } from './scout-moves.js';
+import { NUMBERS } from './numbers.js';
+import { enlist, swing, attuned } from './scout-moves.js';
 
 // Bent forward, the stick trailing low in one hand, the other hand clawing at the air.
 export const guard={ p:[0,-.15,-.03], c:[27,-16,-5], g:[.36,.80,.22], d:[.42,-.34,.84], e:[.2,-.9,-.3], hs:.17, lw:0, l:[-.34,.98,.40], look:-20 };
@@ -70,14 +71,14 @@ const lunge=[ { ...from(rake,.31), ...on },
   own(2.30,1.90,{ p:[.02,-.24,-.04], c:[36,-20,-8], g:[.38,.72,.26], d:[.46,-.40,.78], e:[.1,-.9,-.4], hs:.17, lw:0, l:[-.34,.84,.36], fr:[.16,0,.18], fl:[-.17,0,-.20], look:-24 }),
   { ...ready(2.50,1.90), ...on } ];
 
-export const FALL={ from:.46, slam:.98, up:2.14 }; // seconds into the last blow: he loses his feet, hits the floor, and is off it again
-const attacks={
+const drawn={ from:.46, slam:.98, up:2.14 }; // seconds into the last blow: he loses his feet, hits the floor, and is off it again
+const attacks=attuned('splinter','splinter',NUMBERS.depraved,{
   slash1:swing('Flail','High right to low left',[.36,.45,.49,.62,1.0],flail,'parryL'),
   slash2:swing('Swipe','Back again, left to right',[.17,.26,.30,.45,.80],swipe,'parryR'),
   slash3:swing('Hack','Down from the right shoulder',[.17,.25,.29,.45,.80],hack,'parryL',{ as:'slash1' }),
   slash4:swing('Rake','Low left to high right',[.19,.27,.31,.45,.80],rake,'parryR',{ as:'slash2' }),
-  slash5:swing('Last blow, and the fall','Straight down with both hands',[.36,.46,null,2.40,2.50],lunge,'parryL',{ as:'slash3', heavy:true }) };
-for (const i of [1,2,3,4]) attacks['slash'+i].next='splinter_slash'+(i+1);
+  slash5:swing('Last blow, and the fall','Straight down with both hands',[.36,.46,null,2.40,2.50],lunge,'parryL',{ as:'slash3', heavy:true }) },true);
+export const FALL=Object.fromEntries(Object.entries(drawn).map(([k,t]) => [k,+(t+attacks.slash5.end-drawn.from).toFixed(4)])); // the fall goes on from the end of the blow, whenever that is
 
 const still={ ...flat, root:0, ...down };
 const clips={

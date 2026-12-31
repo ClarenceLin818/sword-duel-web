@@ -1,8 +1,8 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
-import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit, arm, fitted } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('mounted'); // damage and posture of every attack
 export const SCALE = 1;
 export const BODY = { height:1.04, hip:[0,-.06,-.52], chest:[0,-.10,.46], legX:.19, upper:[.43,.47], lower:[.44,.49], hoof:.10, neck:[0,.20,.50], neckLong:.50, tail:[0,.17,-.72], seat:[0,.36,-.08],
@@ -36,7 +36,7 @@ export function bossBones(q) {
   // the rider
   const seat=within(L.body,frame(S.seat,q.rear*.5,0,-q.lean*.4)), off=frame(q.up,...q.ur), mix=(a,b) => unit(add(a.map(v => v*(1-q.u)),b,q.u)); let hips=seat; if (q.u>0) { const y=mix(seat.y,off.y), z0=mix(seat.z,off.z), z=unit(sub(z0,y.map(v => v*dot(z0,y)))); hips={ at:add(seat.at.map(v => v*(1-q.u)),off.at,q.u), y, z, x:cross(y,z) }; }
   L.pelvis=hips; L.chest=within(hips,frame([0,S.spine,0],q.c[0],q.c[1],q.c[2])); L.head=within(L.chest,frame([0,S.head,.01],q.look-q.c[0]*.55,-q.c[1]*.6+q.side,-q.c[2]*.5));
-  const y=unit(dir(hips,q.rd)), hand={}, far=S.arm+S.fore-.006; for (const [s,k] of [['r',1],['l',-1]]) { const sh=put(L.chest,mirror(S.shoulder,k)), want=put(hips,q[s]), d=sub(want,sh), n=len(d), [el,end]=bend(sh,n>far?add(sh,d,far/n):want,S.arm,S.fore,elbow(L.chest,k,q['e'+s])); hand[s]=end; L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,sub(end,el),L.chest.z);
+  const y=unit(dir(hips,q.rd)), hand={}, far=S.arm+S.fore-.006; for (const [s,k] of [['r',1],['l',-1]]) { const sh=put(L.chest,mirror(S.shoulder,k)), want=fitted(put(hips,q[s]),sh,L.head.at,S.arm+S.fore,far); hand[s]=arm(L,s,sh,want,S.arm,S.fore,elbow(L.chest,k,q['e'+s]),true).hand;
     // his legs: round the horse, or hanging from his hips
     const j=put(hips,mirror(S.thigh,k)), kneeOn=put(L.body,mirror(S.knee,k)), footOn=put(L.body,mirror(S.foot,k)), long=.38, w=Math.max(q.u,q.lg), kn=add(j,unit(add(unit(sub(kneeOn,j)).map(v => v*(1-w)),dir(hips,[.18*k,-1,.22]),w)),long), ft=add(kn,unit(add(unit(sub(footOn,kn)).map(v => v*(1-w)),dir(hips,[.05*k,-1,-.12]),w)),.40);
     L['thigh_'+s]=pointing(j,sub(kn,j),hips.z); L['shin_'+s]=pointing(kn,sub(ft,kn),hips.z); L['foot_'+s]={ at:ft, x:hips.x, y:hips.y, z:hips.z }; }
@@ -93,19 +93,21 @@ function flow(m, w) {
   const n=Math.round(total*FPS), ts=Array.from({ length:n+1 },(_,i) => i/n*total), dirs=ts.map(t => points(track(lines.sword,t))), ed=edges(dirs,start?start.ed:G.ed,end.ed);
   return { lines, keys:ts.map((t,i) => { const q={ ...G, t:+t.toFixed(4), rd:dirs[i], ed:ed[i] }; for (const k of WAYS) { const v=track(lines[k],t); q[k]=Array.isArray(G[k])?v:v[0]; } return q; }) }; }
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('sabre',NUMBERS.mounted);
 // hits: when each blow can land. by: with the sword or the hooves. front: also hits everyone straight ahead up to this far, for the hooves, because the whole horse comes down. go: metres travelled by time. aim: until when he still turns to the player.
 // slant: he keeps the player this many degrees to the right of straight ahead, because a rider can't strike over his horse's head. chain: from here the next move of a string can start.
-const hew = { name:'Sabre cut', side:'parryL', total:1.55, slant:24, aim:.42, chain:.90, hits:[{ at:.56, end:.70, by:'sword' }], go:[[.26,0],[.62,.8]], swing:{
+const hew = share({ name:'Sabre cut', side:'parryL', total:1.55, slant:24, aim:.42, chain:.90, hits:[{ at:.56, end:.70, by:'sword' }], go:[[.26,0],[.62,.8]], swing:{
   sword:[[.18,30,96],[.34,34,134],[.42,33,130],[.49,29,92],[.56,25,44],[.62,24,4],[.68,27,-28],[.77,42,-50],[.90,92,-58],[1.05,128,-44],[1.24,96,8],[1.42,42,46]],
   r:[[.18,.46,.52,.10],[.35,.43,.66,-.05],[.43,.44,.66,.06],[.52,.48,.54,.32],[.60,.52,.30,.52],[.70,.56,.04,.46],[.88,.54,-.10,.16],[1.05,.52,-.04,.02],[1.28,.50,.12,.20]],
   c:[[.16,0,-18,2],[.33,-8,-30,4],[.42,-5,-26,5],[.54,13,2,9],[.66,25,22,14],[.80,27,28,16],[1.02,16,14,9],[1.30,6,-2,2]], look:[[.35,2],[.62,14],[.9,14],[1.3,5]], side:[[.30,22],[.80,26],[1.2,10]], er:[[.35,40],[.60,16],[1.0,20]], l:[[.35,-.19,.16,.28],[.66,-.13,.06,.42],[1.1,-.16,.09,.36]],
-  rear:[[.22,3],[.40,5],[.60,-3],[.78,-2],[1.1,0]], p:[[.22,0,-.03,-.05],[.42,0,-.02,-.07],[.62,0,-.05,.04],[.85,0,-.03,.02],[1.2,0,0,0]], lean:[[.40,-3],[.68,5],[1.1,1]], n:[[.25,62,46,-14],[.45,66,44,-20],[.70,48,34,-16],[1.1,54,40,-4]], tl:[[.40,30,8],[.80,38,-10],[1.2,18,0]] } };
+  rear:[[.22,3],[.40,5],[.60,-3],[.78,-2],[1.1,0]], p:[[.22,0,-.03,-.05],[.42,0,-.02,-.07],[.62,0,-.05,.04],[.85,0,-.03,.02],[1.2,0,0,0]], lean:[[.40,-3],[.68,5],[1.1,1]], n:[[.25,62,46,-14],[.45,66,44,-20],[.70,48,34,-16],[1.1,54,40,-4]], tl:[[.40,30,8],[.80,38,-10],[1.2,18,0]] } },'slash1');
 // The blade swings on behind him, over his head, and comes down on the other side of the horse's neck.
-const cross2 = { name:'Cross cut', side:'parryR', total:1.55, slant:-24, aim:.40, chain:.90, hits:[{ at:.54, end:.68, by:'sword' }], go:[[.26,0],[.60,.8]], swing:{ over:true,
+const cross2 = share({ name:'Cross cut', side:'parryR', total:1.55, slant:-24, aim:.40, chain:.90, hits:[{ at:.54, end:.68, by:'sword' }], go:[[.26,0],[.60,.8]], swing:{ over:true,
   sword:[[.12,-60,214],[.25,-36,172],[.36,-29,140],[.42,-28,122],[.48,-27,88],[.54,-26,44],[.60,-25,4],[.66,-28,-26],[.76,-44,-44],[.92,-72,-44],[1.08,-62,-6],[1.30,-6,48]],
   r:[[.12,.52,.16,-.10],[.26,.44,.56,-.10],[.38,.28,.70,.04],[.48,.12,.60,.32],[.58,-.06,.34,.50],[.68,-.16,.10,.46],[.84,-.20,.00,.36],[1.06,-.02,.14,.36],[1.32,.36,.22,.30]],
   c:[[.12,8,4,4],[.30,-6,-22,0],[.40,-4,-18,-3],[.52,13,10,-9],[.64,25,30,-14],[.78,27,38,-16],[1.02,17,24,-9],[1.32,6,0,0]], look:[[.30,2],[.60,14],[.9,14],[1.3,5]], side:[[.30,-24],[.80,-30],[1.2,-8]], er:[[.30,42],[.60,24],[1.0,16]], l:[[.30,-.20,.02,.26],[.66,-.24,-.04,.18],[1.1,-.20,.06,.28]],
-  rear:[[.20,3],[.38,5],[.58,-3],[.76,-2],[1.1,0]], p:[[.20,0,-.03,-.05],[.40,0,-.02,-.07],[.60,0,-.05,.04],[.85,0,-.03,.02],[1.2,0,0,0]], lean:[[.38,3],[.66,-5],[1.1,-1]], n:[[.25,62,46,12],[.45,66,44,20],[.70,48,34,16],[1.1,54,40,4]], tl:[[.40,32,-8],[.80,38,10],[1.2,18,0]] } };
+  rear:[[.20,3],[.38,5],[.58,-3],[.76,-2],[1.1,0]], p:[[.20,0,-.03,-.05],[.40,0,-.02,-.07],[.60,0,-.05,.04],[.85,0,-.03,.02],[1.2,0,0,0]], lean:[[.38,3],[.66,-5],[1.1,-1]], n:[[.25,62,46,12],[.45,66,44,20],[.70,48,34,16],[1.1,54,40,4]], tl:[[.40,32,-8],[.80,38,10],[1.2,18,0]] } },'slash2');
 // The horse rears up and brings both front hooves down.
 const trample = { name:'Hooves', side:'parryL', heavy:true, slam:true, total:1.95, aim:.56, hits:[{ at:.78, end:.88, by:'hoof', front:2.75 }], go:[[.52,0],[.84,1.0]], swing:{
   rear:[[.10,-3],[.24,8],[.44,37],[.58,45],[.66,43],[.76,20],[.84,0],[.94,-6],[1.12,0]], p:[[.12,0,-.10,-.06],[.30,0,-.08,-.05],[.56,0,.03,.02],[.74,0,-.02,.08],[.86,0,-.10,.10],[1.0,0,-.06,.05],[1.3,0,0,0]],

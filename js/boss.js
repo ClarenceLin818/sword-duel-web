@@ -3,9 +3,10 @@
 import { NUMBERS, harms } from './numbers.js';
 import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
 import { drill } from './drills.js';
-import { mark, sorted } from './attack-types.js';
+import { mark, sorted, seen } from './attack-types.js';
 import { Grabs } from './grabs.js';
 import { goes } from './body.js';
+import { weightOf } from './weapon-classes.js';
 import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from './boss-moves.js';
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
@@ -24,7 +25,7 @@ export const BOSS = {
   turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
   hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
   haste:1.25,                 // his attacks run this much faster from then on, asked for by Clarence
-  keep:[4.4,2.2], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
+  keep:[3.2,1.4], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow. He steps back in most of his blows, so between them he comes in again
   step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
   // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
   pause:HIS.pause, nag:.20, first:HIS.first,
@@ -51,6 +52,8 @@ export const SHOCKWAVE='shockwave'; const WAVE=mark({ parry:'parryL', heavy:true
 export const shocks=(f, t=f.t) => { const K=kitOf(f), S=K.spec.shock, since=t-K.clips.ignite.burst, way=K.spec.radius+since*S.speed; return f.state==='ignite'&&since>=-1e-6&&way<=S.reach+S.deep?way:-1; };
 // His weapon's red flash before it, 0 to 1, as long before as with a player's red attack.
 export const flares=(f, t=f.t) => { const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.state==='ignite'?t-kitOf(f).clips.ignite.burst+before:-1; return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); };
+// How far a leap at somebody so far away goes: so far that he stands LANDS in front of them, or that what comes down with him, leap[2] in front of him, comes down on them.
+const LANDS=1.7, leaps=(m, span) => Math.max(m.leap[0],Math.min(m.leap[1],span-(m.leap[2]??LANDS)));
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
@@ -70,9 +73,10 @@ export const STRINGS=[
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
-  ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
+  for (const [n,m] of Object.entries(k.M)) seen(k.id,n,type[n],m,{ red:red.includes(n), body:body.includes(n) });
+  ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }), ...(m.shares&&weightOf(k.variant)&&{ weight:weightOf(k.variant) }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
+export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', variant:'mallows', by:HIS, alone:'drum poke behind behindL', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
@@ -240,11 +244,12 @@ class Boss extends Sim {
   // Do the sticks touch the player at this moment? h.tall: a stick this high still counts, because he bends to reach someone small beside him.
   strikes(f, foe, m, n) {
     const h=m.hits[n], x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe);
+    if (h.low&&up>=h.low) return false; // low: whoever is that high off the floor has jumped over it
     if (h.near&&Math.hypot(x,z)<=h.near) return true;
     if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
-    const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
+    const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,(h.full?Math.floor:Math.round)((f.t-h.at)/STEP+(h.full?1e-6:0)))]; // full: only where it has been already, not where it is about to be. For a head so fast that half a step is half a metre: both stand still as it hits, and it has to be on the player then
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall))[0]<=this.spec.body[2]); }
-  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
+  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?leaps(m,this.span()):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;
@@ -272,8 +277,9 @@ class Boss extends Sim {
       // until he sets off he judges how far to step
       if (m.backs&&f.far<0&&f.t>=m.backs[1]) f.far=f.goWas=0; // he has stepped back; if the player leaves meanwhile he can still step after them
       const b=this.kit.blows?.[f.move]; if (b&&f.t<=Math.max(m.go[0][0],m.backs?.[0]??0)&&(f.far>=0||f.t<=(m.backs?.[0]??9))) f.far=Math.max(m.backs&&f.t>m.backs[0]?0:-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
-      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius+.25); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
-      if (m.follows&&b&&f.t>m.hits[0].at&&f.t<m.hits.at(-1).end) this.push(f,to,Math.max(0,Math.min(m.follows*quick*STEP,this.span()-b.reach))); // so that the second turn of a whirl reaches somebody whom the first has thrown back
+      if (m.leap?.[2]&&f.t<=m.go[0][0]) f.far=leaps(m,this.span()); // the same for a leap, until he takes off
+      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(m.keeps&&b?b.reach:RULES.radius+this.spec.radius+.25); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player, and with keeps he stays as far away as the head of his weapon reaches
+      if (m.follows&&b&&(!m.keeps||f.hitN>=0)&&f.t>m.hits[0].at&&f.t<m.hits.at(-1).end) this.push(f,to,Math.max(0,Math.min(m.follows*quick*STEP,this.span()-b.reach))); // so that the second turn of a whirl reaches somebody whom the first has thrown back
       if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }

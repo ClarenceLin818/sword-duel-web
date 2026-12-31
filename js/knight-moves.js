@@ -2,6 +2,7 @@
 // reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get knight_ in front.
 // The shield is held like the Sergeant's second stick: the left hand is at l, ld is up along the shield and le is where its front points.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose, G, prepare } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { swing, enlist, refit, wield } from './scout-moves.js';
 
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), unit=v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, dot=(a, b) => a.reduce((s,v,i) => s+v*b[i],0), clamp=x => Math.min(1,Math.max(0,x));
@@ -33,7 +34,7 @@ const stab=[ {},
   { t:.63, root:.73, p:[0,-.27,.11], c:[19,45,-4], g:[.04,1.14,.79], d:[-.02,-.02,1], e:[0,-1,-.02], ...L(-.50,.96,-.10), fr:[.14,0,.98], fl:[-.17,.07,.28] },
   { t:.84, root:.73, p:[0,-.26,.09], c:[17,38,-3], g:[.09,1.10,.70], d:[-.03,.03,1], e:[0,-1,.03], ...L(-.48,.97,-.02), fr:[.14,0,.98], fl:[-.17,.06,.28] },
   { t:1.06, root:.73, p:[0,-.20,.03], c:[12,8,-1], g:[.30,1.02,.36], d:[-.02,.24,.97], e:[0,-.97,.24], ...L(-.30,1.00,.32), fr:[.14,0,.98], fl:[-.17,.05,.42] }, at(guard,1.36,.73) ];
-export const attacks=wield('knight','armingsword','basic',{ guard, own:{ slash3:swing('Thrust','Straight ahead, past the shield',[.52,.62,null,1.02,1.36],stab,'parryL',{ heavy:true }) }, hand:free, fr:FR, fl:FL });
+export const attacks=wield('knight','armingsword',NUMBERS.knight,{ guard, own:{ slash3:swing('Thrust','Straight ahead, past the shield',[.52,.62,null,1.02,1.36],stab,'parryL',{ heavy:true }) }, hand:free, fr:FR, fl:FL });
 
 // ---------- block and parry, all with the shield ----------
 const behindIt=(t, root, dp, dc, l, more) => at({ ...hold, p:add([hold.p,1],[dp,1]), c:add([hold.c,1],[dc,1]), g:add([hold.g,1],[dp,1]), l }, t, root, more), still={ fr:FR, fl:FL }, step={ fr:[FR[0],0,.30], fl:FL };

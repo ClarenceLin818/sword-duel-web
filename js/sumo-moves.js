@@ -1,7 +1,7 @@
 // The Sumo: a wrestler half as tall again as a player and three times as wide, who fights with his bare hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Laid out like scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, aimed, frame, put, pointing, bend, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit } from './body.js';
+import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit, arm, outwards } from './body.js';
 export { along };
 import { blows, NUMBERS } from './numbers.js';
 const HURT=blows('sumo'); // damage and posture of every attack
@@ -20,9 +20,9 @@ export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q), G=1+q.long; L.head=frame(put(L.chest,[0,S.neck-S.spine,.02]),pitch*.3+q.look,yaw*.25,roll*.5+q.tilt);
   { const b=frame(put(L.pelvis,[0,.20+q.bob,.05]),pitch*.62,q.turn+(yaw-q.turn)*.4,roll*.6), w=1+.10*q.gut, h=1-.08*q.gut+.5*q.bob, d=1+.22*q.gut; L.belly={ at:b.at, x:b.x.map(v => v*w), y:b.y.map(v => v*h), z:b.z.map(v => v*d) }; }
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), e=q[s+'e'], [el,hand]=bend(sh,q[s],S.upper*G,S.fore*G,add(L.chest.x.map(v => v*k*.9),[0,-.8+1.6*e,-.3])), y=unit(sub(hand,el)), a=q[s+'c']*R, back=q[s+'k']*R;
+    const sh=shoulderOf(S,L.chest,k), e=q[s+'e'], {hand,y}=arm(L,s,sh,q[s],S.upper*G,S.fore*G,outwards(L.chest,k,.9,-.8+1.6*e,-.3)), a=q[s+'c']*R, back=q[s+'k']*R;
     const to=add(L.chest.x.map(v => -v*k),L.chest.z,.35), inner=unit(sub(to,y.map(v => v*dot(to,y)))), up=unit(add([0,1,0],y,-y[1]*.98)), bent=unit(add(y.map(v => v*Math.cos(back)),up,Math.sin(back))), front=unit(add(inner.map(v => v*Math.cos(back)),y,Math.sin(back)));
-    L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z); for (const b of [L['arm_'+s],L['fore_'+s]]) b.y=b.y.map(v => v*G); const H=L['hand_'+s]=pointing(hand,add(bent.map(v => v*Math.cos(a)),front,Math.sin(a)),add(front.map(v => v*Math.cos(a)),bent,-Math.sin(a)));
+    for (const b of [L['arm_'+s],L['fore_'+s]]) b.y=b.y.map(v => v*G); const H=L['hand_'+s]=pointing(hand,add(bent.map(v => v*Math.cos(a)),front,Math.sin(a)),add(front.map(v => v*Math.cos(a)),bent,-Math.sin(a)));
     { const w=q[s+'f']*1.9; L['fing_'+s]={ at:put(H,[0,.055,.005]), x:H.x, y:turnedBy(H.y,H.x,w), z:turnedBy(H.z,H.x,w) }; } }
   legs(L,S,q,1.1,24);
   L.apron=frame(put(L.pelvis,[0,-.055,.325+.02*Math.max(0,pitch)/50]),-q.sway*.6,q.turn,0);

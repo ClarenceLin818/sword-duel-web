@@ -1,8 +1,7 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, retimed, blowsOf, feetOf } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, hanging } from './body.js';
 import { NUMBERS, blows } from './numbers.js';
-import { beat } from './weapon-classes.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees straighter he keeps his back than the Troll.
@@ -13,8 +12,7 @@ export const BLADE=.17; // the middle of the blade is this far behind the point,
 export function hunter({ id, variant, SCALE, BODY, stoop=0, names={}, backs={}, more=() => ({}) }) {
   const old=Object.fromEntries(Object.entries(names).map(([k,v]) => [v,k])), named=k => names[k]||k, HURT=Object.fromEntries(Object.entries(blows(id)).map(([k,v]) => [old[k]||k,v])); // damage and posture of every attack
 
-  // A blow of his, drawn in its own time, in the time of the move that everybody with a spear has.
-  const shared=(m, move) => { const b=beat(variant,move,NUMBERS[id].type), h=m.hits[0]; return { ...retimed(m,[[h.at,b.hit],[h.end,b.end],[m.chain,b.chain],[m.total,b.total]]), shares:move }; };
+  const shared=sharing(variant,NUMBERS[id]);
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
@@ -25,9 +23,9 @@ const shoulder=(chest, k) => shoulderOf(BODY,chest,k);
 // hand: his right fist, on his chest. rd: where the spear points; wd: which way the flat of its blade is wide. hold: [how far up the shaft from its usual place the right fist is, how far in front of it the left one is, how much the left one holds on, 0 to 1]. off: the left fist when it is free. r, l: how far each fist is moved from there, for his breathing.
 function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
-  const g=shafted(S,q,L.chest), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.spear={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
+  const g=shafted(S,q,L), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.spear={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulder(L.chest,k), pole=add(add(L.chest.x.map(v => v*k*.75),[0,1,0],-.75),L.chest.z,-.45), [el,hand]=bend(sh,g[s],S.upper,S.fore,pole), y=unit(sub(hand,el)); L['arm_'+s]=pointing(sh,sub(el,sh),L.chest.z); L['fore_'+s]=pointing(el,y,L.chest.z);
+    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,hanging(L.chest,k),true);
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
     const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
   legs(L,S,q,.45,-12);

@@ -1,0 +1,18 @@
+// How everybody's arms and fists are placed (handling.js), step 2c-2 of the plan for weapon handling, approved by Clarence, 31 Dec 2026: one place for all, with every rule still off.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { register } from 'node:module';
+register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
+import { HANDLING, clear, stretch } from '../js/handling.js'; import { needAll } from '../js/catalog.js'; import { ARMS, loadWeapons } from '../js/sim.js'; import { samplePose, EXTRA } from '../js/moves.js';
+const { solve, NECK }=await import('../js/pose.js'), { Vector3 }=await import('three'); loadWeapons(); await needAll();
+const BIG=['boss','orc','paladin','shogun','bullhorn','mounted','sumo','scoutmaster','witch','archer','wizard','troll','chieftain','grandwizard'], len=(a, b) => Math.hypot(...a.map((v,i) => v-b[i]));
+const with_=(rule, run) => { const was=rule.on; rule.on=true; try { return run(); } finally { rule.on=was; } };
+
+test('handling: every rule is off until Clarence has seen its clips', () => { for (const k in HANDLING) assert.equal(HANDLING[k].on,false,k); const v=[0,0,.01]; assert.equal(clear(v,[0,0,0],1),v); assert.equal(stretch(1,.99),.99); });
+test('handling: a fist is led round the neck gently: never nearer than the rule says, and no jump anywhere on the way', () => with_(HANDLING.neck,() => { const { near, soft }=HANDLING.neck; let was=near;
+  for (let d=0;d<=.7;d+=.001) { const to=len(clear([0,0,d],[0,0,0],1),[0,0,0]); assert.ok(to>=near-1e-9,d); assert.ok(to>=was-1e-9&&to-was<=.0011,`${d}: ${was} to ${to}`); was=to; if (d>near+soft) assert.ok(Math.abs(to-d)<1e-9); } }));
+test('handling: the arms of every big enemy go through the shared function', () => { for (const f of fs.readdirSync(new URL('../js/',import.meta.url)).filter(f => /-moves\.js$/.test(f))) { const code=fs.readFileSync(new URL('../js/'+f,import.meta.url),'utf8'); assert.ok(!/L\['(arm|fore)_'\+s\]=/.test(code),`${f} places an arm by itself: use arm in body.js`); } });
+test('handling: with the rule for the neck on, no big enemy’s fist comes near his neck, and none lets go of his weapon', async () => { const mods={}; for (const id of BIG) mods[id]=await import(`../js/${id}-moves.js`);
+  with_(HANDLING.neck,() => { for (const id of BIG) { const M=mods[id], S=M.BODY, fore=S.fore+(S.fist||0), arm=(S.upper?.length?S.arm:S.upper)+fore, all=M[Object.keys(M).find(k => /_MOVES$/.test(k))]; let n=0;
+    for (const [k,m] of Object.entries(all)) for (let i=0;i<=15;i++) { const q=M.bossPose(m,m.total*i/15), L=M.bossBones(q); n++; for (const s of ['r','l']) { const f=L['fore_'+s]; assert.ok(len(f.at.map((v,j) => v+f.y[j]*fore),L.head.at)>=(HANDLING.neck.near-.01)*arm,`${id} ${k} ${s}`); }
+      if (M.bossStretch&&!['boss','sumo','witch','scoutmaster'].includes(id)) assert.ok(M.bossStretch(q)<.03,`${id} ${k}: a fist ${M.bossStretch(q)} m off his weapon`); } assert.ok(n>=40,id); } }); });
+test('handling: the same rule holds for every small fighter', () => with_(HANDLING.neck,() => { let n=0; for (const id in ARMS) for (const [k,m] of Object.entries(ARMS[id].M)) { const c=EXTRA[m.clip]; if (!c?.total) continue;
+  for (let i=0;i<=12;i++) { const q=samplePose(m.clip,c.total*i/12), r=q.root||0; if (q.go) continue; q.fr[2]-=r; q.fl[2]-=r; q.root=0; const B=solve(q), w=B.w.elements, neck=new Vector3(...NECK).applyMatrix4(B.neck_01), long=59.4; n++; assert.ok(len(w.slice(12,15),neck.toArray())>=(HANDLING.neck.near-.01)*long,`${id} ${k}`); } } assert.ok(n>500); }));

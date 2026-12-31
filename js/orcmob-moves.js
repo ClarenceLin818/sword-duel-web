@@ -1,6 +1,7 @@
 // The two orcs' clips: for each weapon three swings, a block, two parries, and the fighters' own reactions with its stance put in. Same format, bones and tools as the
 // Scout's (scout-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
+import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.14,0,.20], FL=[-.16,0,-.20];
@@ -30,29 +31,8 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
 
 // ---------- the wooden club: slow and heavy, thrown round with the whole body ----------
 { const guard={ p:[0,-.09,0], c:[6,-16,0], g:[.20,1.02,.31], d:[.20,.92,-.34], e:[0,.35,.94], hs:.19 }, hold={ p:[0,-.12,-.04], c:[4,-8,0], g:[.13,.92,.42], d:[-.22,.96,.16], e:[-.2,-.2,.96], hs:.20 };
-  const clout=[ at(guard,0,0),
-    { t:.15, root:0, p:[.03,-.13,-.06], c:[2,-32,3], g:[.27,1.14,.18], d:[.28,.82,-.50], e:[.1,.5,.86], ...two, hs:.20 },
-    { t:.34, root:0, p:[.06,-.15,-.13], c:[-4,-64,6], g:[.37,1.28,-.14], d:[.40,.50,-.77], e:[.75,.35,.5], hs:.22 },
-    { t:.47, root:.06, p:[.06,-.15,-.13], c:[-7,-76,9], g:[.32,1.28,-.27], d:[-.04,.32,-.95], e:[.99,.0,-.05], hs:.21, fr:[.14,.12,.35], fl:FL },
-    { t:.49, d:[.48,.42,-.77], e:[.85,.05,.52] }, { t:.51, d:[.88,.44,-.16], e:[.16,.05,.98] },
-    { t:.54, root:.38, c:[6,-24,2], g:[.33,1.17,.36], d:[.80,.32,.50], e:[-.55,-.1,.85] },
-    { t:.58, root:.54, p:[0,-.20,.05], c:[15,6,-3], g:[.10,1.08,.55], d:[.12,.08,.99], e:[-.95,-.3,.1], fr:[.14,0,.78], fl:[-.16,.08,.12] },
-    { t:.63, root:.58, c:[19,26,-6], g:[-.13,.97,.50], d:[-.50,-.14,.85], e:[-.80,-.4,-.4] },
-    { t:.70, root:.58, p:[-.03,-.23,.06], c:[21,50,-9], g:[-.31,.92,.23], d:[-.93,-.22,.27], e:[-.25,-.3,-.92], fl:[-.16,.08,.20] },
-    { t:.76, root:.58, p:[-.03,-.23,.06], c:[21,53,-9], g:[-.32,.92,.20], d:[-.95,-.22,.16], e:[-.15,-.25,-.95], fr:[.14,0,.78], fl:[-.16,.08,.20], ...two, hs:.20 },
-    { t:.95, root:.58, c:[19,50,-8], g:[-.31,.93,.23], d:[-.94,-.20,.26], e:[-.25,-.25,-.93], fr:[.14,0,.78], fl:[-.16,.08,.20] }, at(guard,1.30,.58) ];
-  const back=[ from(clout,.76), { t:.11, e:[0,-1,0] },
-    { t:.22, root:.02, p:[-.05,-.20,.02], c:[14,70,-7], g:[-.32,1.00,.06], d:[-.64,.06,-.76], e:[-.76,.1,.64], hs:.20, fl:[-.18,.10,-.12] },
-    { t:.35, root:.10, p:[-.05,-.19,.02], c:[10,82,-7], g:[-.31,1.03,-.02], d:[-.12,.12,-.98], e:[-.99,.05,.12], fl:[-.18,.10,.20] },
-    { t:.37, d:[-.64,.12,-.76], e:[-.76,.05,.64] }, { t:.39, d:[-.98,.12,-.12], e:[-.12,.1,.98] },
-    { t:.43, root:.36, c:[10,32,-1], g:[-.17,1.07,.42], d:[-.76,.12,.64], e:[.64,.1,.76] },
-    { t:.47, root:.44, p:[0,-.18,.05], c:[10,4,1], g:[-.02,1.07,.51], d:[-.34,.12,.93], e:[.93,.1,.34], fr:[.14,0,.20], fl:[-.17,0,.60] },
-    { t:.52, root:.46, c:[8,-20,3], g:[.17,1.13,.46], d:[.36,.18,.91], e:[.91,.1,-.36] },
-    { t:.58, root:.46, p:[.03,-.15,.04], c:[5,-42,5], g:[.36,1.20,.22], d:[.92,.30,.22], e:[.22,.1,-.97], fr:[.14,0,.20], fl:[-.17,0,.60] },
-    { t:.65, root:.46, p:[.03,-.14,.04], c:[4,-46,5], g:[.38,1.23,.16], d:[.90,.42,.06], e:[.1,.1,-.99], fr:[.14,0,.20], fl:[-.17,0,.60], ...two, hs:.20 },
-    { t:.84, root:.46, c:[4,-43,5], g:[.37,1.21,.19], d:[.88,.44,.10], e:[.1,.1,-.98], fr:[.14,0,.20], fl:[-.17,0,.60] }, { t:1.02, fr:[.14,.05,.42], fl:[-.17,0,.50] }, at(guard,1.20,.46) ];
   // He jumps, with the club far behind his head, and both land together.
-  const flatten=[ from(back,.65), { t:.11, e:[.6,-.8,0] },
+  const flatten=[ {}, { t:.11, e:[.6,-.8,0] },
     { t:.26, root:0, p:[0,-.17,-.03], c:[3,-22,1], g:[.19,1.38,.26], d:[.38,.80,-.46], e:[0,.5,.8], hs:.21, fr:[.14,0,.02], fl:[-.17,0,.14] },
     { t:.42, root:.05, p:[0,-.06,-.05], c:[-10,-30,2], g:[.24,1.46,.10], d:[.10,.28,-.95], e:[0,.96,.28], fr:[.14,.08,.12], fl:[-.17,.02,.14] },
     { t:.53, root:.20, p:[0,.10,-.03], c:[-15,-34,3], g:[.26,1.56,.00], d:[.06,-.10,-.99], e:[0,.99,-.10], fr:[.15,.26,.34], fl:[-.17,.20,.16] },
@@ -63,7 +43,8 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
     { t:.74, root:.66, p:[0,-.30,.03], c:[39,8,0], g:[0,.68,.50], d:[0,-.50,.87], e:[0,-.87,-.50], fr:[.14,0,.84], fl:[-.17,0,.46] },
     { t:.80, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.73,.50], d:[0,-.42,.91], e:[0,-.91,-.42] }, // it bounces off the floor
     { t:1.14, root:.66, p:[0,-.27,.03], c:[36,8,0], g:[0,.70,.50], d:[0,-.46,.89], e:[0,-.89,-.46], fr:[.14,0,.84], fl:[-.17,0,.46], ...two, hs:.20 }, at(guard,1.52,.66) ];
-  const attacks=joined('orcclub',{ slash1:swing('Clout','High right to low left',[.58,.70,.76,.92,1.30],clout,'parryL'), slash2:swing('Round again','Level, left to right',[.47,.58,.65,.82,1.20],back,'parryR'), slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) });
+  // The first two blows are those of every club, with his hands further apart on the shaft.
+  const attacks=wield('orcclub','orcclub',NUMBERS.orcclub,{ guard, own:{ slash3:swing('Flatten','He jumps and brings it straight down',[.64,.74,null,1.18,1.52],flatten,'parryL',{ heavy:true }) }, hand:k => k.hs?{ ...k, hs:k.g?.[0]<-.28?.17:Math.max(k.hs,.20) }:k, fr:FR, fl:FL }); // but closer together where they go back over his left side, or the left one comes too near his neck
   addMomentum('axe',attacks,{ curve, prepare }); enlist('orcclub',{ ...defence(guard,hold), ...attacks },{ guard, hold, patch:moods(.84,1.02) });
   gait('orcclub','Wooden club',guard,hold,attacks,{ g:[.33,1.02,.18], d:[.18,.66,-.73], e:[0,.74,.67], swing:0 },{ g:[.33,1.00,.22], d:[.20,.72,-.67], e:[0,.68,.73], swing:0 }); }
 
@@ -83,7 +64,7 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
   // The blows of every axe, with one hand: the free fist goes along with the chest and swings back as he turns into the blow.
   const D=Math.PI/180, fist=k => { if (!k.g) return k; if (!k.c||!k.p) return { ...k, lw:0, hs:.17 }; const a=k.c[0]*D, b=k.c[1]*D, r=[Math.cos(b),0,Math.sin(b)], u=[-Math.sin(b)*Math.sin(a),Math.cos(a),Math.cos(b)*Math.sin(a)], f=[-Math.sin(b)*Math.cos(a),-Math.sin(a),Math.cos(b)*Math.cos(a)];
     return { ...k, lw:0, hs:.17, l:r.map((v,i) => k.p[i]+(i===1?.70:0)-.36*v+.34*u[i]+.28*f[i]) }; };
-  const attacks=wield('orcaxe','smallaxe','basic',{ guard, own:{ slash3:swing('Leaping chop','He leaps and chops straight down',[.52,.62,null,1.04,1.40],leap,'parryL',{ heavy:true }) }, hand:k => k.lw===0?k:fist(k), fr:FR, fl:FL });
+  const attacks=wield('orcaxe','smallaxe',NUMBERS.orcaxe,{ guard, own:{ slash3:swing('Leaping chop','He leaps and chops straight down',[.52,.62,null,1.04,1.40],leap,'parryL',{ heavy:true }) }, hand:k => k.lw===0?k:fist(k), fr:FR, fl:FL });
   for (const id in attacks) prepare(attacks[id]);
   enlist('orcaxe',{ ...defence(guard,hold), ...attacks },{ guard, hold, patch:moods(.64,1.04) });
   gait('orcaxe','Small axe',guard,hold,attacks,{ g:[.38,.74,.06], d:[.10,-.30,.95], e:[0,-.95,-.30], swing:.10 },{ g:[.38,.92,.08], d:[.14,.28,.95], e:[0,-.95,.28], swing:.16 }); }
