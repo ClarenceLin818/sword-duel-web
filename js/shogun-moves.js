@@ -1,9 +1,9 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in the other hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 // How the moves were chosen and what they are called in the arts: samurai-level/fighting-style-research.md in the project's files.
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, along, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('shogun'); // damage and posture of every attack
 export const SCALE = 1.5;
 export const BODY = { hip:.57, spine:.67, shoulder:[.27,1.05,0], neck:1.13, upper:.31, fore:.31, thigh:.28, shin:.25, hipX:.115, ankle:.06, stick:.98, mallow:.70, thick:.07, short:.60 };
@@ -122,7 +122,9 @@ const tides = two({ name:'Four tides', side:'parryR', ranged:true, total:2.75, a
 // The same move with the hold in it longer: everything after `at` comes d seconds later.
 const later=(m, at, d) => { const L=t => t>at?+(t+d).toFixed(4):t, both=([a,b]) => [L(a),L(b)]; return { ...m, total:L(m.total), aim:L(m.aim), hits:m.hits.map(h => ({ ...h, at:L(h.at), end:L(h.end) })), go:m.go.map(([t,v]) => [L(t),v]), steps:m.steps.map(([f,a,b,...z]) => [f,L(a),L(b),...z]), keys:m.keys.map(k => ({ ...k, t:L(k.t) })) }; };
 const LAST={ k:1, b:1 }, fill = (m, base=m.two?G2:G) => { let last=base; const keys=m.keys.map(k => { const o={ ...k }; for (const c in G) if (!(c in o)) o[c]=last[c]; last=o; return o; }); return { ...m, keys, feet:m.feet||(m.two?FEET2:FEET) }; };
-const ALL={ kesa, kesa2, rise, fall, still:later(still,.30,.28), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, twinrush, twingale, lance, tides, bladeup, bladeheld, bladeturn };
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('katana',NUMBERS.shogun.type);
+const ALL={ kesa:share(kesa,'slash1'), kesa2:share(kesa2,'slash1'), rise:share(rise,'slash2'), fall:share(fall,'slash3'), still:later(still,.30,.28), level, lunge, dashcut, gale, iai1:later(iai,.78,.26), seize, cast, press, sidecut, needle, flow, scissor, twinrush, twingale, lance, tides, bladeup, bladeheld, bladeturn };
 export const SHOGUN_MOVES = Object.fromEntries(Object.entries(ALL).map(([k,m]) => [k,fill({ ...m, id:k, reach:m.reach??1.95, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.95, ...h })) })]));
 
 // ---------- clips ----------

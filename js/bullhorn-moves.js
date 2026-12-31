@@ -1,8 +1,8 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
-import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { R, add, cross, frame, put, bend, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('bullhorn'); // damage and posture of every attack
 export const SCALE = 2;
 export const BODY = { hip:.64, spine:.80, shoulder:[.39,1.23,0], neck:1.22, headZ:.15, upper:.43, fore:.45, thigh:.33, shin:.29, hipX:.17, ankle:.06, log:1.12, butt:.42, thick:.155, mallow:1.0 };
@@ -72,18 +72,20 @@ function flow(m, w) {
     const k=(start?0:1-ease(t/begins))+ease((t-ends)/(total-ends)), hand=reach(at[i][0]-q.c[1],at[i][1]).map((v,j) => v+STAND.hand[j]*k); q.rd=dirs[i]; q.ed=ed[i]; q.r=add(put(chestOf(q),hand),dirs[i],track(L.push,t)[0]); return q; });
   return { keys, lines }; }
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('treelog',NUMBERS.bullhorn.type);
 // hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far, for the ram and the slam, which he does with his whole body or into the ground. go: metres travelled by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
-const reap = { name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log' }], go:[[.36,0],[.63,.9]], swing:{
+const reap = share({ name:'Log sweep', side:'parryL', total:1.80, aim:.50, chain:.92, ...HURT.reap, hits:[{ at:.66, end:.84, by:'log' }], go:[[.36,0],[.63,.9]], swing:{
   log:[[.24,132,38],[.42,146,26],[.51,136,17],[.59,104,5],[.66,62,-5],[.75,0,-10],[.84,-58,-6],[.92,-94,3],[1.03,-120,14],[1.20,-114,20],[1.48,-40,58],[1.62,40,70]],
   body:[[.26,4,-32,4],[.42,2,-46,6],[.50,3,-40,5],[.60,9,-14,1],[.72,16,12,-3],[.83,17,34,-5],[.94,16,46,-5],[1.06,13,49,-5],[1.24,12,43,-4],[1.52,11,10,0]],
   hips:[[.28,.03,-.07,-.05],[.43,.05,-.10,-.06],[.58,.01,-.12,.02],[.70,-.03,-.14,.06],[.92,-.02,-.10,.05],[1.30,0,-.06,.01]], slide:[[.28,.16],[.45,.18],[.66,0],[1.05,0],[1.40,.08]],
-  left:[[.38,.61,-.21,.34],[1.28,1.50,-.21,.12]], right:[[.66,.90,.21,-.14],[1.50,1.72,.21,-.08]] } };
+  left:[[.38,.61,-.21,.34],[1.28,1.50,-.21,.12]], right:[[.66,.90,.21,-.14],[1.50,1.72,.21,-.08]] } },'slash1');
 // The log swings on past his left shoulder and comes back the other way.
-const reap2 = { name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, ...HURT.reap2, hits:[{ at:.56, end:.74, by:'log' }], go:[[.26,0],[.53,.9]], swing:{
+const reap2 = share({ name:'Back sweep', side:'parryR', total:1.80, aim:.36, chain:.86, ...HURT.reap2, hits:[{ at:.56, end:.74, by:'log' }], go:[[.26,0],[.53,.9]], swing:{
   log:[[.12,-124,12],[.24,-146,24],[.33,-148,25],[.41,-134,17],[.49,-104,5],[.56,-62,-5],[.65,0,-10],[.74,58,-6],[.83,96,3],[.96,122,14],[1.12,118,20],[1.45,128,40]],
   body:[[.12,9,52,-6],[.27,0,56,-7],[.36,1,52,-6],[.46,7,28,-3],[.56,14,4,1],[.68,18,-18,4],[.80,18,-36,5],[.94,15,-42,5],[1.14,12,-38,4],[1.45,9,-14,1]],
   hips:[[.14,-.04,-.08,.02],[.31,-.05,-.08,-.03],[.46,-.01,-.11,.04],[.62,.02,-.15,.07],[.86,.03,-.12,.06],[1.12,.02,-.09,.04],[1.45,0,-.06,.01]], slide:[[.28,.14],[.56,0],[1.00,0],[1.35,.08]],
-  left:[[.62,.84,-.21,.02],[1.44,1.66,-.21,.12]], right:[[.22,.50,.21,.34]] } };
+  left:[[.62,.84,-.21,.02],[1.44,1.66,-.21,.12]], right:[[.22,.50,.21,.34]] } },'slash2');
 // Under his arm like a battering ram: he pulls it back, then drives the whole log forwards end first.
 const ram = { name:'Battering ram', side:'parryL', heavy:true, total:2.05, aim:.54, ...HURT.ram, hits:[{ at:.68, end:.82, by:'log', front:4.0 }], go:[[.42,0],[.72,1.5]], swing:{
   log:[[.14,96,8],[.28,52,1],[.42,18,-3],[.56,9,-3],[.70,3,-2],[.84,-1,-1],[1.02,-3,-3],[1.24,4,-7],[1.50,42,16],[1.72,110,52]], push:[[.16,-.08],[.36,-.36],[.49,-.44],[.56,-.41],[.63,-.26],[.70,.04],[.76,.16],[.86,.17],[1.10,.10],[1.40,0]],

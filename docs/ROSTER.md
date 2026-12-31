@@ -16,7 +16,7 @@ A player has 100 health and 100 posture. A blocked hit costs 2x the posture belo
 
 Who carries which weapon, and when its basic blows land, in seconds from their start. The blows, their rhythm, side and sound are the class’s; a weapon only makes all of them faster or slower. Change them in js/weapon-classes.js, never for one enemy.
 
-How fast enemies use a weapon beside a player, by role: basic 0.9, inter 0.9, ranged 1, mini 1.
+How fast enemies use a weapon beside a player, by role: weak 0.9, basic 0.9, inter 0.9, tank 0.9, boss 0.9, ranged 1, mini 1.
 
 ### Sword
 
@@ -24,8 +24,10 @@ How fast enemies use a weapon beside a player, by role: basic 0.9, inter 0.9, ra
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Players | Quillblade | 1 | 0.4 | 0.3 | 0.45 | 0.8 |  |
 | Knight | Knight’s sword | 0.9 | 0.44 | 0.33 | 0.5 |  | a thrust past his shield |
+| Mounted Knight | Cavalry sabre | 0.72 | 0.56 | 0.42 |  |  |  |
 | Hatamoto | Long sword | 0.83 | 0.48 | 0.36 | 0.54 |  | a rising cut |
 | Samurai | Katana | 0.95 | 0.42 | 0.32 | 0.48 |  | a rising cut |
+| The Shogun | Katana | 0.95 | 0.42 | 0.32 | 0.48 |  | a rising cut |
 
 ### Axe
 
@@ -33,6 +35,7 @@ How fast enemies use a weapon beside a player, by role: basic 0.9, inter 0.9, ra
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Players | Broadwing | 1 | 0.6 | 0.5 | 0.7 | 1.1 |  |
 | Orc with an axe | Small axe | 1.35 | 0.44 | 0.37 | 0.52 |  | a leaping chop |
+| Big Chop | Great axe | 0.86 | 0.7 | 0.58 |  |  |  |
 
 ### Spear
 
@@ -41,6 +44,19 @@ How fast enemies use a weapon beside a player, by role: basic 0.9, inter 0.9, ra
 | Players | Longbill | 1 | 0.45 | 0.35 | 0.4 | 0.9 |  |  |
 | Troll | Troll’s spear | 1 | 0.45 |  | 0.4 |  |  |  |
 | Troll Chieftain | War spear | 1 | 0.45 |  | 0.4 |  | 0.26 |  |
+
+### Club
+
+| Who | Weapon | Speed | Swat | Back swat | Bonk | Follow-up from the right | Follow-up from the left | A shape of its own |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scout | Stick | 0.9 | 0.45 | 0.35 | 0.55 |  |  |  |
+| Depraved Scout | Broken stick | 1.26 | 0.32 |  | 0.39 | 0.19 | 0.19 |  |
+| Scout Sergeant | Two sticks | 0.9 | 0.45 |  | 0.55 | 0.27 | 0.27 |  |
+| Orc with a club | Wooden club | 0.72 | 0.56 | 0.44 | 0.69 |  |  | he jumps and flattens you |
+| Bullhorn | Tree log | 0.61 | 0.66 | 0.51 |  |  |  |  |
+| Peasant | Hoe | 0.9 | 0.45 | 0.35 | 0.55 |  |  | he breaks the ground, and it sticks |
+| Big Toast | Marshmallow sticks | 0.6 | 0.67 | 0.52 |  |  |  |  |
+| Sir Brightmane | War hammer | 0.52 | 0.78 | 0.6 |  |  |  |  |
 
 ## Mobs
 

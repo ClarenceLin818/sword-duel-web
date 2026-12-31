@@ -86,7 +86,7 @@ Which heavy blows count as charged, Clarence, 30 Dec 2026, from clips of ten: th
 
 ## Weapon classes
 
-Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … a Large Sword or Katana will be variants of a Sword … shared across all characters". So far there are the Sword, the Axe and the Spear, in `js/weapon-classes.js`. Who carries what, with the times: `docs/ROSTER.md`.
+Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … a Large Sword or Katana will be variants of a Sword … shared across all characters". There are the Sword, the Axe, the Spear and the Club (everything blunt), in `js/weapon-classes.js`. Who carries what, with the times: `docs/ROSTER.md`.
 
 | Layer | What it says |
 | --- | --- |
@@ -96,17 +96,19 @@ Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … 
 | Look | A model, nothing else |
 
 - **Timing is strict, for bosses too** (Clarence, 31 Dec 2026). Nobody gets a single blow that comes earlier or later than his weapon says: the same combo with a delayed last blow feels unfair. A variant has one speed for all its moves. Enemies may be slower than a player as a whole, by role: `TEMPO`.
+- **Bosses' basic blows** go by the class too: Big Toast's two swats, Big Chop's two chops, Sir Brightmane's two swings, the Shogun's three cuts, the Mounted Knight's two and Bullhorn's two. The kit names the weapon (`variant`) and lists under `alone` every other blow of the type `combo` as his own; a test asks for one or the other. Heavy, charged and red attacks are always his own. In his moves file `share(…,'slash1')` gives a blow drawn in any time the class's times.
+- Whoever has more than three blows (`blows` of the variant) uses the class's follow-ups in between: the arm is already wound up, so they come sooner.
 - A signature attack is its owner's alone and keeps its own times: the Troll Chieftain's backhand and Rain of spears, the Hatamoto's charged sweep and grab. The stabs in the Chieftain's Frenzy go by the class (Clarence, 31 Dec 2026).
-- **He hits with the part that strikes** (Clarence, 31 Dec 2026, about the Orc with an axe: "too close to the player and the strikes not landing with the edge of the axe"). A class with `meets` says how far away the player should stand as the blow lands. An enemy of a player's size judges it while he winds up and steps up or back for it, and nobody can walk in under his weapon meanwhile; a dash, a roll or a jump still can (`SPACING` in `js/scout.js`). Axe, Sword and Spear have it; the Scout, his kin and the Peasant carry it in their own numbers until their weapon has a class. A player's lunge, dash or roll into a blow ends at that distance too, but nobody moves a player back: whoever starts too near still hits with the shaft. For big enemies it is `blows` and `backs`, see above; the Troll and the Chieftain have them from `hunter-moves.js`, and `Spaced` in `js/blocks.js` keeps people from walking in under the point.
+- **He hits with the part that strikes** (Clarence, 31 Dec 2026, about the Orc with an axe: "too close to the player and the strikes not landing with the edge of the axe"). A class with `meets` says how far away the player should stand as the blow lands. An enemy of a player's size judges it while he winds up and steps up or back for it, and nobody can walk in under his weapon meanwhile; a dash, a roll or a jump still can (`SPACING` in `js/scout.js`). Every class has it. A player's lunge, dash or roll into a blow ends at that distance too, but nobody moves a player back: whoever starts too near still hits with the shaft. For big enemies it is `blows` and `backs`, see above; the Troll and the Chieftain have them from `hunter-moves.js`, and `Spaced` in `js/blocks.js` keeps people from walking in under the point.
 - `node tools/edge.mjs` measures for everybody how often each attack lands with the right part of the weapon, worst first (15 seconds).
 - No two enemies on one map have the same weapon and the same strings.
-- A mob on the fighters' skeleton plays the class's own clips: `wield` in `js/scout-moves.js` draws them from his stance, `carrying` in `js/scout.js` gives his spec reach, weight and sound. A big enemy keeps his own poses, and a move with `shares` takes its moments from the class (`hunter-moves.js`).
+- A mob on the fighters' skeleton plays the class's own clips: `wield` in `js/scout-moves.js` draws them from his stance (`attuned` instead keeps blows drawn only for him, as the Sergeant's two sticks, and gives them the class's times), `carrying` in `js/scout.js` gives his spec reach, weight and sound. A big enemy keeps his own poses, and a move with `shares` takes its moments from the class (`sharing` in `js/body.js`).
 - `test/weapon-classes.test.mjs` checks all of it for everybody, also for new ones.
 
 ## Changing something
 
 - For all attacks of a type: `ATTACK_TYPES` in `js/attack-types.js`.
-- For a basic blow of a sword, axe or spear, such as the wide sweep of every spear (player, Troll, Troll Chieftain): its class in `js/weapon-classes.js` has its times once, and everybody's clip is fitted to them.
+- For a basic blow of a sword, axe, spear or club, such as the wide sweep of every spear (player, Troll, Troll Chieftain): its class in `js/weapon-classes.js` has its times once, and everybody's clip is fitted to them.
 - To let an attack flash red from its first moment instead of just before the blow: `long:true, alarm:` in its clip, as the Chieftain's leap has.
 - For one enemy: `attacks`, `red` and `body` in his kit (a Scout-like one gets his types by himself, `armWith` in `js/scout.js`), his numbers in `js/numbers.js`.
 - To give an enemy a type he doesn't have yet: a clip, its name under the type in `attacks`, and for a grab the entries `grabs` and `holds`. Nothing else in the code names enemies.

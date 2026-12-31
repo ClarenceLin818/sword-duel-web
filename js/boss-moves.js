@@ -1,9 +1,9 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
-import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sub, dot, len, unit } from './body.js';
+import { R, add, aimed, frame, put, pointing, bend, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
 export const SCALE = 3;
 export const BODY = { hip:.56, spine:.66, shoulder:[.29,1.05,0], neck:1.13, head:1.43, upper:.30, fore:.32, thigh:.27, shin:.25, hipX:.13, ankle:.06, stick:1.00, mallow:.90, thick:.12 };
@@ -73,22 +73,24 @@ function flow(m, w) {
     for (const [s,k] of [['r',1],['l',-1]]) { const [side,high,out,arm,far]=track(tracks[s],t), sh=shoulder(q,k); q[s+'d']=aimed(side,high); q[s]=put(sh,aimed(out,arm).map(v => v*far)); } return q; };
   return { keys:Array.from({ length:n+1 },(_,i) => pose(i/n*total)), tracks, treads, pose }; }
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('mallows',NUMBERS.toast.type);
 // hits: when each blow can land and with what. by: r, l or both sticks; ring: also hits everyone standing within this many metres of him;
 // Nothing else hits: no strip in front of him and no circle round him.
 // go: how far he travels, in real metres, by time. aim: until when he still turns to the player. chain: from here the next move of a string can start.
-const swat = { name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r' }], go:[[.45,0],[.78,1.1]], swing:{
+const swat = share({ name:'Swat', side:'parryL', total:1.45, aim:.55, chain:.92, ...HURT.swat, hits:[{ at:.68, end:.88, by:'r' }], go:[[.45,0],[.78,1.1]], swing:{
   r:[[.27,108,54,48,2,.46],[.43,140,45,62,8,.50],[.51,133,33,60,4,.52],[.59,106,8,48,-6,.54],[.68,66,-20,32,-15,.54],[.78,3,-26,14,-27,.43],[.88,-61,-14,-12,-26,.32],[.96,-90,0,-21,-21,.31],[1.07,-106,11,-26,-17,.31],[1.20,-94,18,-18,-22,.33]],
   l:[[.43,-18,46,-42,-34,.42],[.62,-26,42,-48,-34,.42],[.80,-52,54,-62,-36,.43],[.94,-84,64,-78,-30,.44],[1.10,-92,66,-82,-28,.44],[1.24,-60,54,-60,-34,.42]],
   body:[[.26,0,-27,4],[.42,-4,-43,6],[.50,-3,-40,5],[.59,1,-31,3],[.68,6,-18,1],[.78,14,11,-3],[.88,16,37,-5],[.98,15,46,-6],[1.10,13,48,-5],[1.24,10,34,-3]],
   hips:[[.27,.03,-.07,-.05],[.43,.05,-.09,-.06],[.58,.02,-.10,-.02],[.72,-.01,-.13,.05],[.94,-.02,-.11,.05],[1.24,0,-.07,.01]],
-  left:[[.36,.64,-.17,.26],[1.00,1.22,-.17,-.06]], right:[[.68,.90,.18,-.08],[1.22,1.42,.17,.08]] } };
+  left:[[.36,.64,-.17,.26],[1.00,1.22,-.17,-.06]], right:[[.68,.90,.18,-.08],[1.22,1.42,.17,.08]] } },'slash1');
 // The same blow with the other stick, out of the end of the first.
-const swat2 = { name:'Back swat', side:'parryR', total:1.35, aim:.38, chain:.80, ...HURT.swat2, hits:[{ at:.52, end:.72, by:'l' }], go:[[.30,0],[.62,1.0]], swing:{
+const swat2 = share({ name:'Back swat', side:'parryR', total:1.35, aim:.38, chain:.80, ...HURT.swat2, hits:[{ at:.52, end:.72, by:'l' }], go:[[.30,0],[.62,1.0]], swing:{
   l:[[.14,-108,48,-52,0,.46],[.28,-140,45,-62,8,.50],[.35,-133,33,-60,4,.52],[.43,-106,8,-48,-6,.54],[.52,-68,-20,-32,-15,.54],[.62,-3,-26,-14,-27,.43],[.72,62,-14,12,-26,.32],[.80,90,0,21,-21,.31],[.91,106,11,26,-17,.31],[1.06,92,18,18,-22,.33]],
   r:[[.10,-106,18,-25,-18,.32],[.24,-66,36,0,-24,.36],[.38,-16,44,28,-32,.39],[.54,28,42,48,-34,.42],[.66,52,54,62,-36,.43],[.80,84,64,78,-30,.44],[.95,92,66,82,-28,.44],[1.10,60,54,60,-34,.42]],
   body:[[.12,11,50,-6],[.26,0,50,-6],[.34,-1,43,-5],[.43,2,32,-3],[.52,6,19,-1],[.62,14,-11,3],[.72,16,-37,5],[.82,15,-46,6],[.94,13,-48,5],[1.10,10,-32,3]],
   hips:[[.14,-.04,-.08,.01],[.28,-.05,-.09,-.05],[.42,-.02,-.10,-.02],[.56,.01,-.13,.05],[.78,.02,-.11,.05],[1.08,0,-.07,.01]],
-  right:[[.20,.48,.18,.26],[1.08,1.30,.17,.08]], left:[[.54,.76,-.18,-.08]] } };
+  right:[[.20,.48,.18,.26],[1.08,1.30,.17,.08]], left:[[.54,.76,-.18,-.08]] } },'slash2');
 // Both sticks from far behind his head. They stay on the ground for a moment.
 const smash = { name:'Double smash', side:'parryL', heavy:true, slam:true, total:2.00, aim:.60, ...HURT.smash, hits:[{ at:.84, end:.94, by:'both' }], go:[[.60,0],[.86,1.2]], swing:{
   both:[[.26,-2,98,42,44,.51],[.44,-5,128,40,60,.54],[.53,-5,133,38,62,.55],[.60,-5,126,35,60,.55],[.67,-4,101,28,52,.53],[.74,-5,63,16,38,.49],[.81,-8,18,3,22,.375],[.865,-9,-17,-5,7,.355],[.905,-9,-31,-7,1,.41],[1.02,-8.5,-25,-7,4,.42],[1.18,-9,-31,-7,0,.41],[1.42,-9,-30,-7,0,.41],[1.62,2,0,8,-14,.41]],

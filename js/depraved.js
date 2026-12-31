@@ -2,12 +2,10 @@
 // never blocks or parries. His health and posture are the Scout's. Once he starts swinging he can't stop until all five blows are done, and then he lies on the floor.
 import { NUMBERS } from './numbers.js';
 import { Sim, ARMS, IMPACT } from './sim.js';
-import { SCOUT, ScoutSim, armWith } from './scout.js';
+import { SCOUT, ScoutSim, armWith, carrying } from './scout.js';
 import { FALL } from './depraved-moves.js';
 import { joins } from './registry.js';
-export const DEPRAVED={ ...SCOUT, ...NUMBERS.depraved, id:'depraved', aside:false, arm:'splinter', look:'depraved',
-  reach:[1.62,1.62,1.62,1.62,1.72], clears:[[.24,.46],[.24,.46],[.24,.46],[.24,.46],[.28,.44]],
-  weight:{ hit:.05, block:.02, push:[.12,.30] } };
+export const DEPRAVED=carrying('splinter',{ ...SCOUT, ...NUMBERS.depraved, id:'depraved', aside:false, arm:'splinter', look:'depraved' });
 export const LAST='slash'+DEPRAVED.damage.length;
 armWith(DEPRAVED); ARMS[DEPRAVED.arm].M[LAST].falls=true; IMPACT.dust.scale[DEPRAVED.arm]=1.2;
 

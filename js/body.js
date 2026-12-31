@@ -2,6 +2,8 @@
 // sizes, clips and what is special about somebody (a horse, a robe, two swords). No drawing and no rules here, only numbers. How to make a new big enemy with it: docs/NEW_MOB.md.
 // Metres, seconds, degrees; a point is [right, up, forward]. A bone is { at, x, y, z }: x points right, y up along the part (for arms, legs and weapons: from the joint outwards), z forwards.
 
+import { beat } from './weapon-classes.js';
+
 // ---------- points and angles ----------
 export const R=Math.PI/180;
 export const add=(a,b,k=1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k], sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.sqrt(dot(a,a)), unit=a => { const l=len(a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
@@ -57,8 +59,10 @@ export const track=(K, t) => { const n=K.length; if (t<=K[0][0]||n===1) return K
 // moments: [[when something happens in the move as it is drawn, when it shall happen], ...]; after the last one everything keeps its pace. Knows how all the big enemies are drawn: keys, or rows of numbers in swing or tracks.
 export function retimed(m, moments) {
   const M=[[0,0],...moments], at=t => { for (let i=1;i<M.length;i++) if (t<=M[i][0]) { const [a,x]=M[i-1], [b,y]=M[i]; return +(x+(y-x)*(t-a)/(b-a)).toFixed(4); } return +(M.at(-1)[1]+t-M.at(-1)[0]).toFixed(4); };
-  const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
+  const rows=o => Object.fromEntries(Object.entries(o).map(([k,v]) => [k,!Array.isArray(v)?v:v.map(r => k==='left'||k==='right'?[at(r[0]),at(r[1]),...r.slice(2)]:[at(r[0]),...r.slice(1)])])), o={ ...m, hits:m.hits.map(h => ({ ...h, at:at(h.at), end:at(h.end) })), go:m.go.map(([t,v]) => [at(t),v]) };
   for (const k of ['total','aim','chain']) if (m[k]) o[k]=at(m[k]); for (const k of ['swing','tracks']) if (m[k]) o[k]=rows(m[k]); if (m.keys) o.keys=m.keys.map(k => ({ ...k, t:at(k.t) })); if (m.steps) o.steps=m.steps.map(([f,a,b,...z]) => [f,at(a),at(b),...z]); if (m.stops) o.stops=m.stops.map(at); return o; }
+// A basic blow of somebody with a weapon of a class (weapon-classes.js), drawn in its own time for his own body, in the time of the move that everybody with that class of weapon has. role: his type in numbers.js.
+export const sharing=(variant, role) => (m, move) => { const b=beat(variant,move,role), h=m.hits[0]; return { ...retimed(m,[[h.at,b.hit],[h.end,b.end],...(m.chain?[[m.chain,b.chain]]:[]),[m.total,b.total]]), shares:move }; };
 // How far he has gone at time t of a move, in metres towards the player: along go, times far. backs: [from, to, metres] for a move that can also give way: with far below 0 he steps back in that time instead, which begins sooner, so that it takes him longer.
 export const goes=(m, t, far) => far<0&&m.backs?far*m.backs[2]*ease((t-m.backs[0])/(m.backs[1]-m.backs[0])):along(m.go,t)*far;
 // For every blow that swings the head of a weapon at someone: how far in front of him it is as it comes past, and by what share of go he has travelled then. head: where it is at time t of a move, [right, up, forward].

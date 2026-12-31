@@ -3,7 +3,7 @@
 // Two more channels than the other weapons have: ld, where the left stick points, and le, its leading edge. The left hand is at l, and lw is always 0.
 // A swing of the left stick is one of the right stick seen in a mirror. left and both tell which stick strikes.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose } from './moves.js';
-import { from, swing, enlist } from './scout-moves.js';
+import { from, swing, enlist, attuned } from './scout-moves.js';
 
 // The same pose in a mirror: the hands, the feet and the turn of the body change sides.
 const flip=v => [-v[0],v[1],v[2]], SWAP={ g:'l', l:'g', d:'ld', ld:'d', e:'le', le:'e', fr:'fl', fl:'fr' };
@@ -47,7 +47,7 @@ const next=(was, chain, level) => { const b=blow(level); return [ mirror(from(wa
   { t:.41, root:.24, p:[-.02,-.17,.05], c:[12,40,-6], ...R(...LOW), ...L(...UP), fr:[.13,0,.44], fl:[-.15,.07,-.05] },
   { t:.55, root:.24, c:[11,36,-5], ...R([-.18,.84,.32],[-.88,-.20,.43],[-.3,-.4,-.85]), ...L([.29,1.09,.12],[.20,.79,-.58],[0,.62,.78]), fr:[.13,0,.44], fl:[-.15,.07,-.05] },
   ready(.90,.24) ]; };
-const b2=next(first,.55), third=next(b2,.41,true), b4=next(third,.41,true), second=b2.map(mirror), fourth=b4.map(mirror);
+const b2=next(first,.55), third=next(b2,.41,true), b4=next(third,.41,true), back=q => [...q.slice(0,-1).map(mirror),ready(.90,.24)], second=back(b2), fourth=back(b4);
 // The last one: he goes up on his toes, both sticks behind his head, and brings them down together.
 const both=(g,d,e) => ({ ...R(g,d,e), ...L(g,d,e) });
 const drum=[ from(fourth,.41),
@@ -62,13 +62,12 @@ const drum=[ from(fourth,.41),
   { t:.92, root:.48, p:[0,-.22,.03], c:[27,4,0], ...both([.15,.83,.49],[-.05,-.62,.78],[0,-.78,-.62]), fr:[.13,0,.68], fl:[-.15,.08,.20] },
   ready(1.35,.48) ];
 const NEXT=[.27,.37,.41,.55,.90];
-export const attacks={
+export const attacks=attuned('twigs','twigs','inter',{
   slash1:swing('Right stick','High right to low left',[.41,.51,.55,.68,1.00],first,'parryL'),
   slash2:swing('Left stick','High left to low right',NEXT,second,'parryR',{ left:true }),
   slash3:swing('Right stick, level','Level, right to left',NEXT,third,'parryL',{ as:'slash1' }),
   slash4:swing('Left stick, level','Level, left to right',NEXT,fourth,'parryR',{ left:true, as:'slash2' }),
-  slash5:swing('Drum roll','Both sticks straight down from overhead',[.51,.61,null,1.05,1.35],drum,'parryL',{ both:true, heavy:true, as:'slash3' }) };
-for (let i=1;i<5;i++) attacks['slash'+i].next='twigs_slash'+(i+1);
+  slash5:swing('Drum roll','Both sticks straight down from overhead',[.51,.61,null,1.05,1.35],drum,'parryL',{ both:true, heavy:true, as:'slash3' }) });
 
 // ---------- block, parry and reactions ----------
 const cross=(t, root, more) => ({ ...held(t,root), ...more });

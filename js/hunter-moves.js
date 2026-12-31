@@ -1,8 +1,7 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, retimed, blowsOf, feetOf } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf } from './body.js';
 import { NUMBERS, blows } from './numbers.js';
-import { beat } from './weapon-classes.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees straighter he keeps his back than the Troll.
@@ -13,8 +12,7 @@ export const BLADE=.17; // the middle of the blade is this far behind the point,
 export function hunter({ id, variant, SCALE, BODY, stoop=0, names={}, backs={}, more=() => ({}) }) {
   const old=Object.fromEntries(Object.entries(names).map(([k,v]) => [v,k])), named=k => names[k]||k, HURT=Object.fromEntries(Object.entries(blows(id)).map(([k,v]) => [old[k]||k,v])); // damage and posture of every attack
 
-  // A blow of his, drawn in its own time, in the time of the move that everybody with a spear has.
-  const shared=(m, move) => { const b=beat(variant,move,NUMBERS[id].type), h=m.hits[0]; return { ...retimed(m,[[h.at,b.hit],[h.end,b.end],[m.chain,b.chain],[m.total,b.total]]), shares:move }; };
+  const shared=sharing(variant,NUMBERS[id].type);
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.

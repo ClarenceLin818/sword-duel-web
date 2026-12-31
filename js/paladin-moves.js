@@ -1,9 +1,9 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sub, dot, len, unit } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit } from './body.js';
 export { along };
-import { blows } from './numbers.js';
+import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('bright'); // damage and posture of every attack
 export const SCALE = 2.4;
 export const BODY = { hip:.56, spine:.66, shoulder:[.29,1.05,0], neck:1.13, head:1.43, upper:.30, fore:.32, thigh:.27, shin:.25, hipX:.13, ankle:.06, stick:1.20, mallow:1.02, thick:.20 };
@@ -17,20 +17,22 @@ const flip = v => [-v[0],v[1],v[2]];
 const mirror = k => { const o={ ...k }; for (const a of ['l','ld','p']) if (k[a]) o[a]=flip(k[a]); if (k.h) o.h=flip(k.h); if (k.w) o.w=[-k.w[0],k.w[1]]; if (k.c) o.c=[k.c[0],-k.c[1],-k.c[2]]; if (k.spin!=null) o.spin=-k.spin; delete o.fr; delete o.fl; return o; };
 const other = m => ({ ...m, side:m.side==='parryL'?'parryR':'parryL', steps:m.steps.map(([f,a,b,x,z,...up],i,S) => { const o=f==='r'?'l':'r', home=G['f'+o]; return S.slice(i+1).some(q => q[0]===f)?[o,a,b,-x,z,...up]:[o,a,b,home[0],home[2],...up]; }), keys:m.keys.map((k,i) => i&&i<m.keys.length-1?mirror(k):{ ...k, spin:-(k.spin||0) }) });
 
+// His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs. Clarence, 31 Dec 2026.
+const share=sharing('warhammer',NUMBERS.bright.type);
 // How a heavy hammer is swung here. A key says where the hands are and where the hammer points as angles, so that both travel in arcs:
 // h: the right hand, seen from between his shoulders: [degrees to his right, degrees up, metres]. w: the hammer: [degrees to his right, degrees up]. Up may pass 90: then it is over his back.
 // s: how far the right hand has slid up the shaft, metres. High on the shaft to lift, down to the other hand to strike.
 // Rules and numbers for all this are in animations/heavy-weapon-guide.md. The order in every blow: feet, hips, chest, hands, and the hammer last. It trails behind the hands in the wind-up and passes them as it lands.
 // hits, go, aim, chain, ring: as in boss-moves.js. How far go really takes him depends on where the player stands, see BLOWS. run: the furthest it can.
 // steps: [foot, leaves the floor, lands, right, forward, height, lift], where it lands seen from his middle at that moment, and how high it is raised on the way if that is more than usual. Between steps a foot stays on its spot of floor, also while he turns. stops: when the hammer hits the ground and stops dead.
-const swing = { name:'Wide swing', side:'parryL', total:1.85, aim:.62, chain:1.12, ...HURT.swing, hits:[{ at:.78, end:1.00, by:'r' }], go:[[.40,0],[.74,1.05],[.96,1.2]], steps:[['r',.18,.44,.21,.13],['l',.42,.72,-.19,.30],['r',.90,1.12,.20,-.18],['r',1.30,1.52,.18,-.04],['l',1.52,1.74,-.17,.12]], keys:[
+const swing = share({ name:'Wide swing', side:'parryL', total:1.85, aim:.62, chain:1.12, ...HURT.swing, hits:[{ at:.78, end:1.00, by:'r' }], go:[[.40,0],[.74,1.05],[.96,1.2]], steps:[['r',.18,.44,.21,.13],['l',.42,.72,-.19,.30],['r',.90,1.12,.20,-.18],['r',1.30,1.52,.18,-.04],['l',1.52,1.74,-.17,.12]], keys:[
   { t:0, ...G }, { t:.32, c:[1,-34,5], h:[56,-8,.44], w:[88,40], s:.15, p:[.01,-.07,-.06], look:0 }, { t:.52, c:[-1,-54,6], h:[72,-3,.45], w:[122,31], s:.14, p:[-.02,-.09,-.07] }, { t:.64, c:[1,-50,5], h:[70,-6,.48], w:[128,20], s:.10, p:[-.01,-.10,-.02] },
   { t:.76, c:[7,-20,1], h:[46,-15,.53], w:[88,-4], s:.01, p:[.01,-.12,.05] }, { t:.88, c:[12,10,-3], h:[6,-24,.55], w:[8,-22], s:-.08, p:[.02,-.13,.08] }, { t:1.00, c:[13,34,-5], h:[-32,-18,.51], w:[-66,-12], s:-.07, p:[.03,-.12,.07] },
-  { t:1.14, c:[10,45,-6], h:[-54,-9,.47], w:[-108,6], s:-.02, p:[.03,-.10,.05] }, { t:1.28, c:[8,44,-5], h:[-57,-5,.45], w:[-122,20], s:.04, p:[.02,-.09,.03] }, { t:1.48, c:[7,28,-3], h:[-38,-6,.43], w:[-88,46], s:.12, p:[0,-.07,.01] }, { t:1.68, c:[5,-2,0], h:[6,-13,.43], w:[16,62], s:.12, p:[0,-.045,0] }, { t:1.85, ...G } ] };
-const backswing = { name:'Return swing', side:'parryR', total:1.80, aim:.42, chain:1.00, ...HURT.backswing, hits:[{ at:.64, end:.86, by:'r' }], go:[[.26,0],[.60,.95],[.82,1.1]], steps:[['r',.26,.57,.20,.26],['l',.78,1.00,-.19,-.14],['r',1.26,1.48,.18,-.04],['l',1.48,1.70,-.17,.12]], keys:[
+  { t:1.14, c:[10,45,-6], h:[-54,-9,.47], w:[-108,6], s:-.02, p:[.03,-.10,.05] }, { t:1.28, c:[8,44,-5], h:[-57,-5,.45], w:[-122,20], s:.04, p:[.02,-.09,.03] }, { t:1.48, c:[7,28,-3], h:[-38,-6,.43], w:[-88,46], s:.12, p:[0,-.07,.01] }, { t:1.68, c:[5,-2,0], h:[6,-13,.43], w:[16,62], s:.12, p:[0,-.045,0] }, { t:1.85, ...G } ] },'slash1');
+const backswing = share({ name:'Return swing', side:'parryR', total:1.80, aim:.42, chain:1.00, ...HURT.backswing, hits:[{ at:.64, end:.86, by:'r' }], go:[[.26,0],[.60,.95],[.82,1.1]], steps:[['r',.26,.57,.20,.26],['l',.78,1.00,-.19,-.14],['r',1.26,1.48,.18,-.04],['l',1.48,1.70,-.17,.12]], keys:[
   { t:0, ...G, c:[10,46,-6], h:[-52,-10,.47], w:[-103,4], s:-.02, p:[.03,-.10,.05] }, { t:.20, c:[3,56,-6], h:[-66,-3,.44], w:[-130,24], s:.08, p:[.03,-.09,-.03] }, { t:.38, c:[0,55,-5], h:[-68,-1,.44], w:[-139,28], s:.12, p:[.03,-.10,-.06] }, { t:.50, c:[2,46,-4], h:[-64,-6,.48], w:[-132,17], s:.09, p:[.02,-.11,-.01] },
   { t:.62, c:[8,18,-1], h:[-40,-16,.53], w:[-84,-6], s:.01, p:[0,-.12,.05] }, { t:.74, c:[12,-12,3], h:[-2,-24,.55], w:[-4,-22], s:-.08, p:[-.02,-.13,.08] }, { t:.86, c:[12,-35,5], h:[36,-17,.51], w:[68,-10], s:-.06, p:[-.03,-.12,.06] },
-  { t:1.00, c:[9,-46,6], h:[57,-9,.47], w:[106,8], s:-.01, p:[-.02,-.10,.04] }, { t:1.14, c:[8,-46,5], h:[60,-6,.45], w:[117,20], s:.05, p:[-.02,-.09,.02] }, { t:1.36, c:[6,-30,3], h:[43,-9,.43], w:[86,43], s:.12, p:[0,-.07,0] }, { t:1.80, ...G } ] };
+  { t:1.00, c:[9,-46,6], h:[57,-9,.47], w:[106,8], s:-.01, p:[-.02,-.10,.04] }, { t:1.14, c:[8,-46,5], h:[60,-6,.45], w:[117,20], s:.05, p:[-.02,-.09,.02] }, { t:1.36, c:[6,-30,3], h:[43,-9,.43], w:[86,43], s:.12, p:[0,-.07,0] }, { t:1.80, ...G } ] },'slash2');
 const overhead = { name:"Judge's hammer", side:'parryL', heavy:true, slam:true, total:2.40, aim:.78, ...HURT.overhead, stops:[1.06], hits:[{ at:.98, end:1.10, by:'r', tall:1.8 }], go:[[.50,0],[.90,1.25],[1.10,1.4]], steps:[['r',.24,.52,.21,.18],['l',.54,.88,-.19,.30],['r',1.02,1.20,.21,-.20],['r',1.76,2.02,.18,-.04],['l',2.04,2.28,-.17,.12]], keys:[
   { t:0, ...G }, { t:.18, c:[10,-13,2], h:[26,-26,.42], w:[52,40], s:.14, p:[.01,-.10,-.01], look:3 }, { t:.48, c:[-7,-15,2], h:[13,44,.46], w:[20,92], s:.19, p:[.02,.01,-.05], look:-6 }, { t:.66, c:[-15,-10,1], h:[6,66,.47], w:[6,132], s:.16, p:[.01,.02,-.06], look:3 }, { t:.77, c:[-16,-6,0], h:[4,70,.49], w:[2,139], s:.10, p:[.01,.02,-.04], look:5 },
   { t:.88, c:[-7,-1,0], h:[2,52,.54], w:[0,111], s:.02, p:[0,-.01,.02], look:6 }, { t:.97, c:[9,2,0], h:[2,14,.57], w:[0,57], s:-.05, p:[0,-.07,.06], look:3 }, { t:1.06, c:[27,2,0], h:[2,-33,.56], w:[0,-7], s:-.09, p:[0,-.14,.08], look:-4 },

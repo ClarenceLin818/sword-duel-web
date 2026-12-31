@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
 const { loadWeapons, ARMS, RULES, WEAPON_IDS, ATTACKS }=await import(here('js/sim.js')); loadWeapons();
 await (await import(here('js/catalog.js'))).needAll();
-const { CLASSES, VARIANTS, TEMPO, beat }=await import(here('js/weapon-classes.js')), { NUMBERS }=await import(here('js/numbers.js'));
+const { CLASSES, VARIANTS, TEMPO, beat, blowsWith }=await import(here('js/weapon-classes.js')), { NUMBERS }=await import(here('js/numbers.js'));
 const { ATTACK_TYPES }=await import(here('js/attack-types.js')), { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js'));
 const n=v => v==null?'':typeof v==='number'?String(Math.round(v*100)/100):String(v);
 const moves=M => Object.entries(M).filter(([,m]) => (m.damage??0)>0||m.hits?.some(h => h.damage>0)).map(([k,m]) => `${k} ${n(m.damage||Math.max(...m.hits.map(h => h.damage||0)))}`).join(', ');
@@ -21,7 +21,7 @@ export function roster() {
   // who carries what, see js/weapon-classes.js. own: a move with a shape of its own, in the class's time
   const users=WEAPON_IDS.map(v => ({ v, name:'Players', has:k => !!ARMS[v].M[k] }));
   for (const m of [...MOBS.slice(1),...BOSSES]) { const S=m.kit?null:new m.Sim({ practice:true, mob:m.id }).spec, v=(m.kit||S).variant; if (!v||users.some(u => u.name===m.name&&u.v===v)) continue;
-    users.push({ v, name:m.name, role:NUMBERS[m.kit?.id||m.id].type, has:m.kit?k => Object.values(m.kit.M).some(q => q.shares===k):k => /^slash/.test(k)&&!!ARMS[S.arm].M[k] }); } // his charged attack, if he has one, is his own
+    users.push({ v, name:m.name, role:m.kit?.role||NUMBERS[m.kit?.id||m.id].type, has:m.kit?k => Object.values(m.kit.M).some(q => q.shares===k):k => blowsWith(v).includes(k) }); } // his charged attack, if he has one, is his own
   out.push('','## Weapon classes','','Who carries which weapon, and when its basic blows land, in seconds from their start. The blows, their rhythm, side and sound are the class’s; a weapon only makes all of them faster or slower. Change them in js/weapon-classes.js, never for one enemy.');
   out.push('',`How fast enemies use a weapon beside a player, by role: ${Object.entries(TEMPO).map(([r,t]) => `${r} ${n(t)}`).join(', ')}.`);
   for (const [c,C] of Object.entries(CLASSES)) { const list=Object.keys(C.moves); out.push('',`### ${C.name}`,'',`| Who | Weapon | Speed | ${list.map(k => C.moves[k].name).join(' | ')} | A shape of its own |`,`| --- | --- | --- |${list.map(() => ' --- |').join('')} --- |`);

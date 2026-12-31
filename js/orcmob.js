@@ -6,9 +6,9 @@ import './orcmob-moves.js';
 import { joins } from './registry.js';
 
 const orc=(id, more) => ({ ...SCOUT, ...NUMBERS[id], id, arm:id, look:id, ...more });
-// blow: whose reactions the club causes. reach, clears, riposte and lunge: as in scout.js, for its length
+// lunge: as in scout.js; everything else comes from the weapon
 export const ORCS={
-  orcclub:orc('orcclub',{ blow:'axe', reach:[1.80,1.80,1.88], clears:[[.23,.51],[.23,.48],[.28,.46]], riposte:2.34, lunge:.85, weight:{ hit:.12, block:.05, push:[.30,.40] } }),
+  orcclub:carrying('orcclub',orc('orcclub',{ lunge:.85 })),
   orcaxe:carrying('smallaxe',orc('orcaxe',{ lunge:1.20 })) };
 for (const id in ORCS) armWith(ORCS[id]);
 export class ClubOrcSim extends ScoutSim { get spec() { return ORCS.orcclub; } }

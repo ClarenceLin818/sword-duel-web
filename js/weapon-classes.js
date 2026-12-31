@@ -27,25 +27,47 @@ export const CLASSES={
       slash2:{ name:'High thrust', side:'parryL', hit:.35, end:.45, chain:.52, guard:.65, total:.95 },
       slash3:{ name:'Wide sweep', side:'parryR', hit:.40, ahead:.4325, end:.53, chain:.71, guard:.88, total:1.08, heavy:true, last:true }, // .40, asked for by Clarence, 30 Dec 2026
       thrust:{ name:'Charged lunge', side:'parryL', hit:.90, end:1.00, guard:1.40, total:1.65, heavy:true, last:true },
-      backhand:{ name:'Backhand sweep', side:'parryL', hit:.26, end:.36, chain:.54, guard:.71, total:1.14 } } } }; // the way back after a sweep, faster because the spear is already on that side (Clarence, 31 Dec 2026). Only the Troll Chieftain has it, in his frenzy
+      backhand:{ name:'Backhand sweep', side:'parryL', hit:.26, end:.36, chain:.54, guard:.71, total:1.14 } } }, // the way back after a sweep, faster because the spear is already on that side (Clarence, 31 Dec 2026). Only the Troll Chieftain has it, in his frenzy
+  // Everything blunt: sticks, clubs, a hoe, a log, a hammer. Asked about in the plan of 30 Dec 2026, built 31 Dec.
+  club:{ name:'Club', hurts:'sword', sounds:{ hit:'woodhit', block:'woodblock', parry:'woodparry' }, meets:.12,
+    moves:{
+      slash1:{ name:'Swat', side:'parryL', hit:.405, end:.495, chain:.558, guard:.684, total:.99 },
+      slash2:{ name:'Back swat', side:'parryR', hit:.315, end:.405, chain:.468, guard:.594, total:.90 },
+      slash3:{ name:'Bonk', side:'parryL', hit:.495, end:.585, guard:.99, total:1.26, heavy:true, last:true },
+      // Out of the blow before it, with the other stick or an arm that is already wound up, so it needs less time. Only for whoever has more than three blows, see blows.
+      follow:{ name:'Follow-up from the right', side:'parryL', hit:.243, end:.333, chain:.369, guard:.495, total:.81 },
+      followback:{ name:'Follow-up from the left', side:'parryR', hit:.243, end:.333, chain:.369, guard:.495, total:.81 } } } };
 
 // of: its class. speed: how fast it is as a whole, 1 is the class's own time. hands: how many hold it. own: the moves for which it has a shape of its own, in the time of the class's.
+// blows: which moves of the class his combo is made of, if not the usual three. meets, hurts, sounds: instead of the class's, for a weapon with an iron edge or a very heavy one.
 // weight: seconds both freeze on a clean hit and on a blocked one, and metres the one who was hit slides back, [normal, heavy].
-const LIGHT={ hit:.08, block:.03, push:[.20,.30] };
+const FIVE=['slash1','followback','follow','followback','slash3'], LIGHT={ hit:.08, block:.03, push:[.20,.30] };
 export const VARIANTS={
   quillblade: { of:'sword', name:'Quillblade', speed:1, hands:2, weight:LIGHT },
   armingsword:{ of:'sword', name:'Knight’s sword', speed:1, hands:1, weight:LIGHT, own:{ slash3:'a thrust past his shield' } },
   katana:     { of:'sword', name:'Katana', speed:1.05, hands:2, weight:LIGHT, own:{ slash2:'a rising cut' } },
+  sabre:      { of:'sword', name:'Cavalry sabre', speed:.8, hands:1 },
   longsword:  { of:'sword', name:'Long sword', speed:.92, hands:2, weight:{ hit:.10, block:.04, push:[.25,.35] }, own:{ slash2:'a rising cut' } },
   broadwing:  { of:'axe', name:'Broadwing', speed:1, hands:2, weight:{ hit:.14, block:.05, push:[.30,.40] } },
   smallaxe:   { of:'axe', name:'Small axe', speed:1.5, hands:1, weight:LIGHT, own:{ slash3:'a leaping chop' } },
+  greataxe:   { of:'axe', name:'Great axe', speed:.95, hands:2 },
   longbill:   { of:'spear', name:'Longbill', speed:1, hands:2, weight:{ hit:.10, block:.03, push:[.20,.30] } },
   trollspear: { of:'spear', name:'Troll’s spear', speed:1, hands:2 },
+  stick:      { of:'club', name:'Stick', speed:1, hands:2, weight:LIGHT },
+  splinter:   { of:'club', name:'Broken stick', speed:1.4, hands:1, weight:{ hit:.05, block:.02, push:[.12,.30] }, blows:FIVE },
+  twigs:      { of:'club', name:'Two sticks', speed:1, hands:1, weight:{ hit:.06, block:.03, push:[.20,.30] }, blows:FIVE },
+  orcclub:    { of:'club', name:'Wooden club', speed:.8, hands:2, hurts:'axe', weight:{ hit:.12, block:.05, push:[.30,.40] }, own:{ slash3:'he jumps and flattens you' } },
+  hoe:        { of:'club', name:'Hoe', speed:1, hands:2, meets:.20, sounds:{ block:'woodblock', parry:'woodparry' }, weight:LIGHT, own:{ slash3:'he breaks the ground, and it sticks' } },
+  mallows:    { of:'club', name:'Marshmallow sticks', speed:.67, hands:1 },
+  treelog:    { of:'club', name:'Tree log', speed:.68, hands:2 },
+  warhammer:  { of:'club', name:'War hammer', speed:.58, hands:2 },
   warspear:   { of:'spear', name:'War spear', speed:1, hands:2 } }; // longer than the Troll's. The big enemies fight by the bosses' rules, which have one weight for all
 
 // How fast enemies use their weapons beside a player, by their role (type in numbers.js): one number for all of a role, so that there is a little more time to see a blow coming. The spears stay at 1, because Clarence wants their sweep as fast as the player's.
-export const TEMPO={ basic:.9, inter:.9, ranged:1, mini:1 };
+export const TEMPO={ weak:.9, basic:.9, inter:.9, tank:.9, boss:.9, ranged:1, mini:1 };
 
+// The moves of the class that make up somebody's combo, in order.
+export const blowsWith=variant => VARIANTS[variant].blows||['slash1','slash2','slash3'];
 const TIMES=['hit','ahead','end','chain','guard','total'], round=x => +x.toFixed(4);
 export const classOf=variant => CLASSES[VARIANTS[variant].of];
 // A move of a variant as it plays. role: of the enemy who has it; without one it is a player's.
