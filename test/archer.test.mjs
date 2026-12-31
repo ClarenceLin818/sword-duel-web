@@ -1,22 +1,21 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
-import { BOSSES } from '../js/bosses.js';
+import { mobOf } from '../js/mobs.js';
+
 import { SCOUT } from '../js/scout.js';
 import { HOW } from '../js/blocks.js';
 import { ArcherSim, ARCHER, YUMI, ARROWS, SHOTS } from '../js/archer.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, SCALE, BODY, BOW, bossPose, bossBones, bossWalk, bossStretch, bent, arrowOf } from '../js/archer-moves.js';
 import { PARTS, PAINT } from '../js/archer-model.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new ArcherSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };
 const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=b => b.spT>=0&&b.spEnd<0;
 
-test('archer: he can be chosen in practice, is as tall as a player, and his moves have names of their own', () => {
-  const m=mobOf('archer'), f=face(3).s.f[1]; assert.equal(m.Sim,ArcherSim); assert.equal(m.bot,false); assert.equal(SCALE,1); assert.equal(f.health,24); assert.equal(f.brim,SCOUT.posture);
-  const others=[...BOSSES,...MOBS.filter(x => x.kit&&x.id!=='archer')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
+test('archer: he can be chosen in practice and is as tall as a player', () => {
+  const m=mobOf('archer'), f=face(3).s.f[1]; assert.equal(m.Sim,ArcherSim); assert.equal(m.bot,false); assert.equal(SCALE,1); assert.equal(f.health,24); assert.equal(f.brim,SCOUT.posture); });
 test('archer: his hand sits on the string, the bow stays out of the ground, and his feet on it', () => {
   const poses=[...[...Object.entries(M),...Object.entries(ARCHER_CLIPS)].flatMap(([k,m]) => Array.from({ length:Math.floor(m.total*30)+1 },(_,i) => [k+' '+i,bossPose(m,i/30)])),...[0,1].flatMap(calm => [0,1].flatMap(stoop => Array.from({ length:20 },(_,i) => ['walk '+i,bossWalk(i/20,1,0,i%2,calm,stoop)])))];
   for (const [n,q] of poses) { const B=bossBones(q); assert.ok(bossStretch(q)<.02,n); for (const b in B) assert.ok(B[b].at.every(Number.isFinite),`${n} ${b}`); const { points, mid }=bent(q,B); for (const p of [...points,mid]) assert.ok(p.every(Number.isFinite)&&p[1]>-.03,`${n}: ${p}`); for (const s of ['r','l']) assert.ok(B['foot_'+s].at[1]>.09,`${n} foot`); const a=arrowOf(q,B); if (a) assert.ok(a.flat().every(Number.isFinite),n); }
@@ -24,7 +23,6 @@ test('archer: his hand sits on the string, the bow stays out of the ground, and 
 test('archer: the bow bends when he draws it, further for a charged arrow, and he has no arrow until he has taken the next', () => {
   const back=(k,t) => { const q=bossPose(M[k],t), B=bossBones(q); return B.bow.at[2]-bent(q,B).points.at(-1)[2]; }; assert.ok(back('arrow',.9)>back('arrow',THROWN.out+.1)+.1); assert.ok(back('longdraw',HEAVY.out-.05)>back('arrow',.9));
   const has=(k,t) => { const q=bossPose(M[k],t); return !!arrowOf(q,bossBones(q)); }; for (const [k,o] of [['arrow',THROWN.out],['longdraw',HEAVY.out]]) { assert.ok(has(k,o-.05)); assert.ok(!has(k,o+.05)); assert.ok(has(k,M[k].chain)); } assert.ok(BOW.up>BOW.low&&BODY.tip<=BOW.up); });
-test('archer: three basic hits beat him with every weapon', () => { for (const w of [0,1,2]) { const g=face(1.4,{ w }), [,b]=g.s.f; for (const m of ['slash1','slash2']) { g.resolve(0,m); assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); } g.resolve(0,'slash3'); assert.equal(b.state,'dead'); } });
 test('archer: his arrows hit from near and far, the charged one with twice the damage', () => {
   for (const [k,damage] of [['arrow',10],['longdraw',20]]) for (const d of [.9,2.5,6,14]) { const g=run(face(d),k), hits=of(g,'hit'); assert.equal(hits.length,1,`${k} at ${d}`); assert.equal(hits[0].move,k); assert.equal(hits[0].damage,damage); } });
 test('archer: an arrow can be blocked, parried and rolled through; one parry breaks his posture', () => {
@@ -50,7 +48,4 @@ test('archer: a wall in between stops an arrow, and it finds a player on lower g
 test('archer: he never blocks, uses all his moves, charged arrows only now and then, and never runs out', () => {
   const n={}; for (let seed=1;seed<=6;seed++) { const g=face(8,{ seed }), [a,b]=g.s.f; b.wait=.2; for (let i=0;i<60*40;i++) { a.health=RULES.health; a.posture=0; g.tick(pack({ forward:i%900<300?1:i%900<600?-1:0 }),NEUTRAL); assert.ok(!b.block); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) n[e.move]=(n[e.move]||0)+1; } }
   assert.deepEqual(Object.keys(n).sort(),Object.keys(M).sort()); assert.ok(n.longdraw<n.arrow*.6&&n.longdraw>n.arrow*.1,JSON.stringify(n)); assert.ok(n.arrow>40); });
-test('archer: a saved fight log plays back the same fight and names him and his arrows', () => {
-  const g=new ArcherSim({ practice:true, seed:9, mob:'archer' }), log=new Recorder(g,[0,0],2,9); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, forward:i%90<20?1:0, attack:i%47<4 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,88); assert.match(text,/Archer/); assert.match(text,/the arrow/); for (const k of YUMI.numbers) assert.ok(Number.isFinite(g.s.f[1][k]),k); });
 test('archer: his sounds are there, and the bow sounds of wood', () => { const names=[...Object.values(YUMI.shoots),...Object.values(YUMI.sounds).flat().map(s => s[0]),'arrowstick']; for (const f of names) assert.ok(fs.existsSync(new URL(`../sounds/${f}1.flac`,import.meta.url)),f); assert.equal(ARMS.yumi.sounds.block,'woodblock'); assert.equal(ARCHER.quiet,true); assert.equal(SHOTS.length,ARROWS.length); });

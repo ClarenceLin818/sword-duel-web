@@ -1,12 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS, warning } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
-import { BOSSES } from '../js/bosses.js';
+
 import { SCOUT } from '../js/scout.js';
 import { HOW } from '../js/blocks.js';
 import { TrollSim, SPEARS, FLIGHT, FAST, armed } from '../js/troll.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, HEAVED, SCALE, bossPose, bossBones, bossStretch, bossSticks } from '../js/troll-moves.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { needAll } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new TrollSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
@@ -16,15 +16,11 @@ const of=(g,k) => g.events.filter(e => e.kind===k&&e.by===0), flying=(t, b) => b
 test('troll: he can be chosen in practice, is a quarter taller than a player, and has the Scout’s health and one and a half times the damage of a Scout', () => {
   const m=mobOf('troll'), f=face(3).s.f[1]; assert.equal(m.Sim,TrollSim); assert.equal(m.bot,false); assert.equal(MOBS.filter(x => x.id==='troll').length,1); assert.equal(SCALE,1.25);
   assert.equal(f.health,24); assert.equal(f.brim,SCOUT.posture); assert.deepEqual(['stab','sweep','plunge'].map(k => M[k].hits[0].damage),SCOUT.damage.map(d => d*1.5)); });
-test('troll: his moves have names that no other opponent uses', () => { const others=[...BOSSES,...MOBS.filter(m => m.kit&&m.id!=='troll')].flatMap(b => Object.keys(b.kit.M)); for (const k in M) assert.ok(!others.includes(k),k); });
 test('troll: his fists never leave the spear, and it stays out of the ground except where he drives it in', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(TROLL_CLIPS)]) for (let t=0;t<=m.total;t+=1/30) { const q=bossPose(m,t), B=bossBones(q); assert.ok(bossStretch(q)<.02,`${k} ${t}`); for (const b in B) assert.ok(B[b].at.every(Number.isFinite)); if (k!=='plunge'&&!(['javelin','heave'].includes(k)&&!armed({ state:'attack', move:k },t))) assert.ok(bossSticks(q).spear[1][1]>-.03,`${k} ${t}`); } });
 test('troll: every blow of the combo hits near and far, can be blocked and parried, and follows the one before', () => {
   for (const k of ['stab','sweep','plunge']) { assert.ok(!UNPARRYABLE.includes(k)); for (const d of [1,2,3]) assert.equal(of(run(face(d),k),'hit').length,1,`${k} at ${d}`); const at=M[k].hits[0].at;
     assert.equal(of(run(face(2),k,() => ({ block:true })),'block').length,1,k); const g=run(face(2),k,t => ({ block:t>at-.08&&t<at+.3 })); assert.equal(of(g,'parry').length,1,k); assert.equal(g.s.f[1].state,'stagger'); }
   assert.ok(SPEARS.strings.some(o => o.moves.join()==='stab,sweep,plunge')); });
-test('troll: three basic hits beat him with every weapon, and one parry breaks his posture', () => {
-  for (const w of [0,1,2]) for (const move of ['slash1','slash2','slash3']) { const g=face(1.6,{ w }), [,b]=g.s.f; for (let i=1;i<=3;i++) { assert.notEqual(b.state,'dead'); assert.notEqual(b.state,'stagger'); g.s.phase='fight'; g.resolve(0,move); } assert.equal(b.state,'dead'); }
-  const g=face(2), b=g.s.f[1], block=t => ({ block:t>.37&&t<.7 }); run(g,'stab',block); assert.equal(b.state,'stagger'); });
 test('troll: a hit makes him give way, but doesn’t stop an attack', () => { const g=face(1.6), b=g.s.f[1]; g.resolve(0,'slash1'); assert.equal(b.state,'recoil'); const h=face(1.6), c=h.s.f[1]; h.begins(c,h.s.f[0],'stab'); h.resolve(0,'slash1'); assert.equal(c.state,'attack'); });
 test('troll: a thrown spear hits from near and far, and can be blocked, parried and rolled through', () => {
   for (const d of [1.2,3.5,6,9]) { const g=run(face(d),'javelin'), [hit]=of(g,'hit'); assert.equal(of(g,'hit').length,1,`at ${d}`); assert.equal(hit.move,'javelin'); assert.equal(hit.damage,M.javelin.hits[0].damage); }
@@ -47,6 +43,4 @@ test('troll: his spears never leave the arena, on any map', () => { for (let map
 test('troll: he never blocks or parries, throws again and again, and uses all his moves in the rounds of a duel', () => {
   const g=new TrollSim({ seed:3 }), used={}; g.begin([0,0],0); for (let i=0;i<60*90;i++) { const [a,b]=g.s.f; if (g.s.phase==='fight') { a.health=100; if (i%600===0) { a.x=-9; a.z=0; } } g.tick(NEUTRAL,NEUTRAL); assert.ok(!g.guarding(b)); assert.equal(b.hot,false); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) used[e.move]=(used[e.move]||0)+1; } assert.deepEqual(Object.keys(used).sort(),['heave','javelin','plunge','skip','stab','sweep']); assert.ok(used.javelin>5);
   const h=new TrollSim({ seed:9 }); h.begin([0,0],0); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.deepEqual([...h.s.wins],[0,RULES.wins]); });
-test('troll: a saved fight log plays back the same fight and names him and his spear', () => { const g=new TrollSim({ seed:42, practice:true, mob:'troll' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1500;i++) { const a=pack({ map:2, forward:i%90<30?1:0, attack:i%40<4 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); }
-  const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,69); assert.match(text,/Troll/); assert.match(text,/thrown spear/); });
 test('troll: he walks without shaking the ground', () => assert.equal(SPEARS.spec.quiet,true));

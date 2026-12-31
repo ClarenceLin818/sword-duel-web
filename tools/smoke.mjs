@@ -1,0 +1,62 @@
+// Starts the game in a real browser without a window and begins every way to play once: the tutorial, a practice fight against everybody, every boss, every level and a Run. It finds what no test can see, because they only load the rules: a drawing or menu file that breaks, or a fight screen without its parts, as in version 128.
+//   npm run smoke                      everything
+//   node tools/smoke.mjs sumo canyon   only those ways whose name has one of these words
+//   node tools/smoke.mjs --at ../x     another copy of the game
+// It needs Playwright and a Chrome or Chromium: both are in Claude's cloud container and on GitHub. Elsewhere: npm install --no-save playwright && npx playwright install chromium
+// It says what failed, and one line of totals. Exit code 1: something failed. 2: there is no browser here, so nothing was checked.
+import http from 'node:http'; import os from 'node:os'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const args=process.argv.slice(2), n=args.indexOf('--at'), root=path.resolve(n<0?path.join(path.dirname(fileURLToPath(import.meta.url)),'..'):args.splice(n,2)[1]);
+
+const none=why => { console.log(`No browser check: ${why}`); process.exit(2); };
+const playwright=() => { const need=createRequire(import.meta.url), places=['',...(process.env.NODE_PATH||'').split(path.delimiter)]; try { places.push(execSync('npm root -g',{ encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim()); } catch {}
+  for (const p of places) for (const name of ['playwright','playwright-core']) try { return need(p?path.join(p,name):name); } catch {} none('Playwright is not installed'); };
+// Drawn by the processor, so that it runs where there is no graphics card.
+const FLAGS=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'];
+const { chromium }=playwright(); let browser, why; for (const how of [{},{ channel:'chrome' }]) try { browser??=await chromium.launch({ ...how, args:FLAGS }); } catch (e) { why=e.message.split('\n')[0]; } if (!browser) none(why);
+
+const KINDS={ html:'text/html', js:'text/javascript', css:'text/css', json:'application/json', png:'image/png', jpg:'image/jpeg', svg:'image/svg+xml', flac:'audio/flac', mp3:'audio/mpeg', ogg:'audio/ogg', wav:'audio/wav' };
+const server=http.createServer((q, a) => { const f=path.join(root,decodeURIComponent(new URL(q.url,'http://x').pathname).replace(/\/$/,'/index.html')); if (!f.startsWith(root+path.sep)||!fs.existsSync(f)||fs.statSync(f).isDirectory()) { a.writeHead(404); return a.end(); } a.writeHead(200,{ 'content-type':KINDS[path.extname(f).slice(1)]||'application/octet-stream' }); fs.createReadStream(f).pipe(a); });
+await new Promise(go => server.listen(0,'127.0.0.1',go));
+// One page of the game, with the errors it has had since they were last taken away.
+const failed=[], opened=async () => { const page=await browser.newPage({ viewport:{ width:480, height:270 } }), errors=[]; page.setDefaultTimeout(60000);
+  page.on('pageerror',e => errors.push(`error: ${(e.stack||String(e)).split('\n').slice(0,3).join(' ')}`)); page.on('console',m => { if (m.type()==='error') errors.push(`console: ${m.text()}`); });
+  page.on('response',r => { if (r.status()>=400) errors.push(`missing: ${r.url()}`); });
+  try { await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForFunction(() => window.duel?.G.mode==='title'&&!window.duel.G.loading); await page.evaluate(prepare); } catch (e) { errors.push(e.message.split('\n')[0]); }
+  return { page, errors }; };
+
+// Runs in the page, at the start. all: what there is to play, asked of the game itself, so that new enemies and maps are in it without a change here. seen: whether something on the fight screen can be seen.
+async function prepare() {
+  const map=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, at=f => import(new URL(map[`./js/${f}.js`]||`./js/${f}.js`,location.href)), [{ MOBS }, { BOSSES }, { LANDS }]=await Promise.all(['mobs','bosses','lands'].map(at)); window.all={ MOBS, BOSSES, LANDS };
+  window.ways=[...LANDS.map((l,i) => ['level',i,l.id]),['run',0],['tutorial',0],...BOSSES.map((b,i) => ['boss',i,b.id]),...MOBS.map((m,i) => ['practice',i,m.id])];
+  window.seen=q => { const e=document.querySelector(q), r=e?.getBoundingClientRect(); return !!r&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'; };
+  
+  // Without a graphics card a picture takes up to a second, so only the first ones of a fight and then every tenth are drawn. The game and the fight screen go on in all of them.
+  window.drawn=0; let k=0; const v=window.duel.view, draw=v.draw; v.draw=function(...a) { if (window.drawn>3&&++k%10) return; const o=draw.apply(this,a); window.drawn++; return o; }; }
+
+const nameOf=([kind,,id]) => [kind,id].filter(Boolean).join(' '), began=Date.now(); let ways=[], done=0;
+async function plays({ page, errors }, way) {
+  const [kind,i]=way, lacks=[], see=async (what, fn, arg) => { try { await page.waitForFunction(fn,arg,{ timeout:30000 }); } catch { lacks.push(what); } };
+  try {
+    // Exactly what the buttons of the menu do.
+    await page.evaluate(([kind,i]) => { window.drawn=0; const { G }=window.duel, { MOBS, BOSSES, LANDS }=window.all; if (kind==='tutorial') G.tutorial(); else if (kind==='practice') { G.rival=MOBS[i]; G.practice(); } else if (kind==='boss') { G.chosen=i; G.fightBoss(); } else if (kind==='level') G.explore(LANDS[i]); else G.startRun(); },[kind,i]);
+    if (kind==='practice'||kind==='boss') await see('no countdown',() => /^[123]/.test(document.querySelector('#say b')?.textContent||'')&&window.seen('#say b'));
+    await see('the fight does not begin',() => { const { G, ui }=window.duel; return !G.loading&&!ui.open&&G.mode==='ai'&&G.sim.s.phase==='fight'; });
+    await see('no reticle',() => window.seen('#dot')); await see('no health bar of the player',() => window.seen('#you .hp'));
+    if (kind==='practice') await see('no bars over the enemy',() => window.seen('#foe .hp')&&window.seen('#foe .po'));
+    if (kind==='boss') await see('no health bar of the boss',() => window.seen('#boss .hp')&&document.querySelector('#boss b').textContent.length>2);
+    if (kind==='level'||kind==='run') { await see('no map',() => window.seen('#mini')); // and the bars of the first enemy, once the player stands before him
+      await page.evaluate(() => { const { G }=window.duel, S=G.sim, m=S.s.f[1], p=S.p; for (let r=3;r>1;r-=.25) { const x=m.x+Math.sin(m.face)*r, z=m.z+Math.cos(m.face)*r; if (S.open(x,z)>0) { Object.assign(p,{ x, z, lx:x, lz:z, face:m.face+Math.PI }); break; } } G.front(); }); await see('no bars over an enemy',() => window.seen('#foe .hp')); }
+    // It goes on for two seconds of the game, with somebody walking and striking, and is drawn all the while.
+    const at=await page.evaluate(() => window.duel.G.sim.s.now);
+    await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.s.now>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');
+    await page.evaluate(() => window.duel.G.leave()); await see('no way back to the menu',() => window.duel.G.mode==='title'&&!window.duel.G.loading&&window.duel.ui.open&&window.seen('#menu'));
+  } catch (e) { lacks.push(e.message.split('\n')[0]); }
+  const all=[...lacks,...new Set(errors.splice(0))]; done++; if (all.length) failed.push(`FAIL ${nameOf(way)}: ${all.slice(0,6).join('\n     ')}`); return !all.length; }
+// Several pages at once, each taking the next way. After a failure a page starts afresh, so that one broken way doesn't spoil the next.
+const first=await opened(); if (first.errors.length) failed.push(`FAIL title: ${[...new Set(first.errors)].slice(0,6).join('\n     ')}`); else {
+  ways=(await first.page.evaluate(() => window.ways)).filter(w => !args.length||args.some(a => nameOf(w).includes(a))); const left=[...ways];
+  const works=async at => { while (left.length) { const way=left.shift(); if (await plays(at,way)) continue; await at.page.close(); at=await opened(); } };
+  await Promise.all(Array.from({ length:Math.min(4,os.availableParallelism(),ways.length) },async (_,i) => works(i?await opened():first))); }
+await browser.close(); server.close();
+if (!done&&!failed.length) failed.push('FAIL nothing to play has such a name');
+for (const f of failed) console.log(f); console.log(`Browser: ${Math.max(0,done-failed.length)} of ${ways.length} ways to play work, ${Math.round((Date.now()-began)/1000)} s`); process.exit(failed.length?1:0);

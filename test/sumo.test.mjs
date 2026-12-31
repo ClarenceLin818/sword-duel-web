@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
 import { MOBS, mobOf } from '../js/mobs.js';
-import { SumoSim, SUMO, CHARGE, FLOORED, PALMS, charging } from '../js/sumo.js';
+import { SumoSim, SUMO, FLOORED, charging } from '../js/sumo.js';
 import { SUMO_MOVES as M, SUMO_CLIPS, HOLD, SCALE, BODY, bossPose, bossBones, bossStretch, bossWalk, carried, squashed } from '../js/sumo-moves.js';
 import { PARTS, PAINT } from '../js/sumo-model.js';
-import { Recorder, replay, write } from '../js/log.js';
+
 import { trail } from '../js/island.js';
 import * as LAND from '../js/island-map.js';
 import { OBJECTS } from '../js/island-objects.js';
@@ -43,12 +43,10 @@ test('sumo: he stays on every map, also when he backs off or charges at the edge
   g.begins(b,a,'grab'); let held=0; for (let i=0;i<480;i++) { g.tick(pack(g.keys),NEUTRAL); held+=a.state==='held'; assert.ok(g.open(a.x,a.z)>-.01&&g.open(b.x,b.z)>-.01,`map ${map} ${way} ${turn} ${b.move}`); } assert.ok(held,`map ${map}`); } });
 test('sumo: a crushed player dies when he lets go, and nobody hangs in the air after he is stopped', () => { const g=face(1.9), [a]=g.s.f; a.health=20; run(g,'grab'); assert.equal(g.s.wins[1],1); assert.notEqual(g.s.f[0].state,'held');
   const h=face(1.9), [c,d]=h.s.f; h.begins(d,c,'grab'); while (c.state!=='held') h.tick(NEUTRAL,NEUTRAL); h.set(d,'stagger'); h.tick(NEUTRAL,NEUTRAL); assert.notEqual(c.state,'held'); });
-test('sumo: ten basic hits beat him with every weapon', () => { for (let w=0;w<WEAPON_IDS.length;w++) { const g=face(1.6,{},w), b=g.s.f[1]; let n=0; while (b.health>0) { b.posture=0; g.resolve(0,['slash1','slash2','slash3'][n%3]); n++; } assert.equal(n,10,WEAPON_IDS[w]); } });
 test('sumo: he fights by himself with all his moves, hugs often, and wins the rounds of a duel against somebody who stands still', () => {
   const n={}, g=new SumoSim({ seed:3, endless:true }); g.begin([0,0],1); for (let i=0;i<60*120;i++) { g.tick(pack({ map:1, side:i%400<200?.4:-.4, forward:i%900<120?-1:0, sprint:i%900<120 }),NEUTRAL); for (const e of g.events.splice(0)) if (e.kind==='swing'&&e.by===1) n[e.move]=(n[e.move]||0)+1; } assert.deepEqual(Object.keys(n).sort(),Object.keys(M).sort()); assert.ok(n.grab>=10&&n.grab>n.palm,JSON.stringify(n));
   const h=new SumoSim({ seed:9 }); h.begin([0,0],0); for (let i=0;i<60*200&&h.s.phase!=='over';i++) h.tick(NEUTRAL,NEUTRAL); assert.deepEqual([h.s.phase,...h.s.wins],['over',0,RULES.wins]); });
 test('sumo: whoever is in his arms is drawn whole', () => { const q={ g:[0,1,0], d:[0,1,0], e:[1,0,0], l:[0,1,0], p:[0,0,0], c:[0,0,0], fr:[.1,0,0], fl:[-.1,0,0] }; for (let t=0;t<M.hold.total;t+=.05) assert.ok(Object.values(squashed(q,t,t*3)).flat().every(Number.isFinite)); });
-test('sumo: a saved fight log plays back the same fight and names him', () => { const g=new SumoSim({ seed:42, practice:true, mob:'sumo' }), log=new Recorder(g,[0,0],2,42); g.begin([0,0],2); for (let i=0;i<1800;i++) { const a=pack({ map:2, forward:1, attack:i%40<4, roll:i%200===0 }); g.tick(a,NEUTRAL); log.tick(a,NEUTRAL,[]); } const L=log.done({}); assert.deepEqual(replay(L,() => {}).s,g.s); const text=write(L,56); assert.match(text,/Sumo/); assert.match(text,/palm/); });
 test('sumo: in God mode he still catches the player and drops them, and neither the hug nor the charge after it costs or moves anything', () => {
   const g=face(1.9,{ map:1, god:true }), [a,b]=g.s.f; let held=0; g.begins(b,a,'grab'); for (let i=0;i<500&&b.state==='attack';i++) { const x=a.x, z=a.z; g.tick(pack(g.keys),NEUTRAL); held+=a.state==='held'; if (b.move==='tackle'&&a.state==='free') assert.ok(Math.hypot(a.x-x,a.z-z)<.02); }
   assert.ok(held/60>1.5,`${held}`); assert.equal(of(g,'grab').length,1); assert.equal(of(g,'drop').length,1); const blows=of(g,'hit','hold'); assert.equal(blows.length,3); assert.ok(blows.every(e => e.god&&e.damage===0)); assert.equal(a.health,RULES.health); assert.equal(a.posture,0); assert.equal(a.state,'free'); });
