@@ -1,6 +1,6 @@
 # Adding a level
 
-`js/island.js` is the engine for every level: mobs who see, hear, chase and weigh their targets, healing pots, chests, the cannon or catapult, Souls, up to four players. A new level only says where things stand and what is different. Copy from `kingdom.js` (the newest and fullest); don't read the other levels.
+`js/island.js` is the engine for every level: mobs who see, hear, chase and weigh their targets, healing pots, chests, the cannon or catapult, Souls, up to four players. A new level only says where things stand and what is different. Copy from `kingdom.js` (the fullest); don't read the other levels. **A new map is put together from areas: read `docs/AREAS.md` first**; such a map needs no `-objects.js` file and no tool for one. Every map has a way back after the boss, see there.
 
 New maps will be put together from areas: see `docs/AREAS.md`. What follows is how the four maps of today are made.
 
@@ -10,7 +10,7 @@ Theme and look. Start, way and end on a sketch or a list. Mobs and where each st
 
 ## Files
 
-- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is an id from the cards), chests and their tier, fires, the lever and gates of a shortcut, the boss's ground. Copy the head of `js/kingdom-places.js`, which explains the fields.
+- `js/<name>-places.js`: where everybody and everything stands: start, mobs (`kind` is an id from the cards), chests and their tier, fires, the lever and gates of a shortcut, the boss's ground. In a map made of areas it says which areas stand where, as in `js/kingdom-places.js`.
 - `js/<name>-map.js`: the land's height and ways; it passes the places on (`export * from`).
 - `js/<name>.js`: `trail({ land, objects, map, far, boss })` and only the rules no other level has. Chests, levers, gates, pots, prompts, throwers on ledges and Souls are in the engine.
 - `tools/<name>-objects.mjs` writes `js/<name>-objects.js` (trees, rocks, props). `js/<name>-world.js` draws it, imports the two files below and ends with `WORLDS.<id>=(models, ramp) => ...` and `FORGET.<id>=L.forget`.
