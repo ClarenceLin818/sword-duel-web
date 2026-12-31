@@ -1,39 +1,35 @@
-# Balance, version 130 (e8a33af), 2026-12-30
+# Balance, version 131 (2345af8), 2026-12-31
 
 Two scripted players, 60 fights each against every enemy. This compares enemies with each other; it does not say how a person will do. See docs/PLAYTEST.md on main.
 
 ## What moved
 
-- Scoutmaster: Masher wins 3% before, 30% now
-- Troll Chieftain: new, Masher 0%, Guard 0%
-- Mounted Knight: Masher wins 100% before, 83% now
-- Mounted Knight: Guard wins 53% before, 18% now
-- Mounted Knight: flag pushover before, none now
-- Scoutmaster: Masher wins 3% before, 30% now
-- Troll Chieftain: new, Masher 0%, Guard 0%
+- Mounted Knight: Masher wins 83% before, 60% now
+- Mounted Knight: Guard wins 18% before, 0% now
+- Sumo: Masher wins 55% before, 32% now
 
 ## Table
 
 | Enemy | Masher wins | Guard wins | Guard: seconds | Guard: health left | Flag |
 | --- | --- | --- | --- | --- | --- |
-| Scout | 100% | 98% | 13 | 83 | pushover |
-| Depraved Scout | 100% | 100% | 6 | 100 | pushover |
+| Scout | 100% | 98% | 12 | 84 | pushover |
+| Depraved Scout | 100% | 100% | 6 | 99 | pushover |
 | Scoutmaster | 30% | 0% | - | - |  |
-| Scout Sergeant | 87% | 72% | 23 | 59 |  |
-| Orc with a club | 100% | 100% | 13 | 86 | pushover |
-| Orc with an axe | 100% | 97% | 13 | 81 | pushover |
-| Troll | 100% | 100% | 13 | 76 | pushover |
+| Scout Sergeant | 88% | 82% | 24 | 64 |  |
+| Orc with a club | 100% | 95% | 15 | 81 | pushover |
+| Orc with an axe | 98% | 97% | 13 | 82 | pushover |
+| Troll | 100% | 100% | 13 | 72 | pushover |
 | Troll Chieftain | 0% | 0% | - | - |  |
 | Bullhorn | 13% | 0% | - | - |  |
-| Knight | 100% | 100% | 14 | 80 | pushover |
+| Knight | 100% | 98% | 13 | 82 | pushover |
 | Wizard | 72% | 38% | 22 | 32 |  |
-| Mounted Knight | 83% | 18% | 23 | 51 |  |
+| Mounted Knight | 60% | 0% | - | - |  |
 | Grand Wizard | 0% | 0% | - | - | wall |
 | Archer | 77% | 43% | 43 | 28 |  |
-| Hatamoto | 78% | 42% | 27 | 61 |  |
-| Samurai | 95% | 88% | 15 | 68 | pushover |
+| Hatamoto | 80% | 42% | 26 | 65 |  |
+| Samurai | 97% | 83% | 15 | 69 | pushover |
 | Peasant | 100% | 100% | 10 | 100 | pushover |
-| Sumo | 55% | 7% | 39 | 13 |  |
+| Sumo | 32% | 5% | 47 | 7 |  |
 | Big Toast | 0% | 0% | - | - |  |
 | Sir Brightmane | 0% | 0% | - | - |  |
 | Big Chop | 0% | 0% | - | - |  |
