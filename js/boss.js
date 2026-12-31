@@ -52,6 +52,8 @@ export const SHOCKWAVE='shockwave'; const WAVE=mark({ parry:'parryL', heavy:true
 export const shocks=(f, t=f.t) => { const K=kitOf(f), S=K.spec.shock, since=t-K.clips.ignite.burst, way=K.spec.radius+since*S.speed; return f.state==='ignite'&&since>=-1e-6&&way<=S.reach+S.deep?way:-1; };
 // His weapon's red flash before it, 0 to 1, as long before as with a player's red attack.
 export const flares=(f, t=f.t) => { const { before, rise, hold, time }=SPECIAL.unparryable.flash, u=f.state==='ignite'?t-kitOf(f).clips.ignite.burst+before:-1; return u<0||u>=time?0:Math.min(1,u/rise,(time-u)/(time-hold)); };
+// How far a leap at somebody so far away goes: so far that he stands LANDS in front of them, or that what comes down with him, leap[2] in front of him, comes down on them.
+const LANDS=1.7, leaps=(m, span) => Math.max(m.leap[0],Math.min(m.leap[1],span-(m.leap[2]??LANDS)));
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
 // What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
@@ -242,11 +244,12 @@ class Boss extends Sim {
   // Do the sticks touch the player at this moment? h.tall: a stick this high still counts, because he bends to reach someone small beside him.
   strikes(f, foe, m, n) {
     const h=m.hits[n], x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c, up=height(foe);
+    if (h.low&&up>=h.low) return false; // low: whoever is that high off the floor has jumped over it
     if (h.near&&Math.hypot(x,z)<=h.near) return true;
     if (h.ring&&Math.hypot(x,z)<=h.ring&&up<.5||h.front&&ahead>0&&ahead<=h.front&&Math.abs(right)<=this.spec.front) return true;
-    const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,Math.round((f.t-h.at)/STEP))];
+    const rows=path(this.kit,f.move)[n], row=rows[Math.min(rows.length-1,(h.full?Math.floor:Math.round)((f.t-h.at)/STEP+(h.full?1e-6:0)))]; // full: only where it has been already, not where it is about to be. For a head so fast that half a step is half a metre: both stand still as it hits, and it has to be on the player then
     return row.some(q => apart(q,right,ahead,up+this.spec.body[0],up+Math.max(this.spec.body[1],h.tall))[0]<=this.spec.body[2]); }
-  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?Math.max(m.leap[0],Math.min(m.leap[1],this.span()-1.7)):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
+  begins(f, foe, k) { const m=this.kit.M[k]; this.anew(f); Object.assign(f,{ landed:false, stopped:false, goWas:0, begun:0, far:m.leap?leaps(m,this.span()):1 }); this.set(f,'attack',{ move:k }); f.vx=f.vz=0; this.emit('swing',1,{ move:k, since:0 }); }
   // Picks what to do next from where the player is.
   decide(f, foe) {
     const s=this.s, d=this.span(), off=wrap(this.toward(f,foe)-f.face), side=Math.abs(off), hot=f.hot;
@@ -274,8 +277,9 @@ class Boss extends Sim {
       // until he sets off he judges how far to step
       if (m.backs&&f.far<0&&f.t>=m.backs[1]) f.far=f.goWas=0; // he has stepped back; if the player leaves meanwhile he can still step after them
       const b=this.kit.blows?.[f.move]; if (b&&f.t<=Math.max(m.go[0][0],m.backs?.[0]??0)&&(f.far>=0||f.t<=(m.backs?.[0]??9))) f.far=Math.max(m.backs&&f.t>m.backs[0]?0:-this.spec.backs,Math.min(m.run||m.go.at(-1)[1]+this.spec.stretch,this.span()-b.reach))/b.share;
-      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(RULES.radius+this.spec.radius+.25); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player
-      if (m.follows&&b&&f.t>m.hits[0].at&&f.t<m.hits.at(-1).end) this.push(f,to,Math.max(0,Math.min(m.follows*quick*STEP,this.span()-b.reach))); // so that the second turn of a whirl reaches somebody whom the first has thrown back
+      if (m.leap?.[2]&&f.t<=m.go[0][0]) f.far=leaps(m,this.span()); // the same for a leap, until he takes off
+      const go=goes(m,f.t,f.far), step=go-f.goWas; f.goWas=go; if (step<0) this.push(f,m.turns?to:f.face,step); else if (step>0) { const a=m.turns&&!m.leap?to:f.face, room=this.span()-(m.keeps&&b?b.reach:RULES.radius+this.spec.radius+.25); this.push(f,a,Math.cos(to-a)>.5?Math.min(step,Math.max(0,room)):step); } // he never walks over the player, and with keeps he stays as far away as the head of his weapon reaches
+      if (m.follows&&b&&(!m.keeps||f.hitN>=0)&&f.t>m.hits[0].at&&f.t<m.hits.at(-1).end) this.push(f,to,Math.max(0,Math.min(m.follows*quick*STEP,this.span()-b.reach))); // so that the second turn of a whirl reaches somebody whom the first has thrown back
       if (next&&f.t>=m.chain&&this.span()<this.spec.follow&&Math.abs(wrap(to-f.face))<1.6) { f.moves=f.moves.split(',').slice(1).join(); this.begins(f,foe,next); }
       else if (f.t>=m.total) { this.ends(f); this.rests(f); }
       if (f.state==='attack'&&m.slam&&f.t>=m.hits.at(-1).at+.04-1e-6&&f.t-STEP*quick<m.hits.at(-1).at+.04-1e-6) this.emit('slam',1,{ move:f.move }); }
