@@ -7,7 +7,7 @@ import { BOSS_MOVES as M, BOSS_CLIPS, BLOWS, STRIDE, HURL, RAMS, SCALE, bossPose
 import { joins, lord } from './registry.js';
 import { arenaNo } from './catalog.js';
 
-export const ORC={ ...built('chop'), name:'Big Chop', map:arenaNo('orcpit'),
+export const ORC={ ...built('chop'), keep:[4.4,2.2], name:'Big Chop', map:arenaNo('orcpit'),
   struck:BOSS_CLIPS.struck.total, ignite:BOSS_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#d9803a' },
   nag:.15,

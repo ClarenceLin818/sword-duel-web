@@ -18,7 +18,7 @@ Object.assign(M.light,{ hits:[{ damage:LIGHT.damage, posture:LIGHT.posture, heav
 // often: how likely he is, once he may, when the player is further off than `far` and otherwise; if not, he thinks again `again` seconds later. reach: how close to its spot a spear hurts, measured to the middle of the player.
 export const SPEARS={ calls:M.spears.calls, count:[[5,3],[10,5]], falls:M.spears.falls, reach:M.spears.hits[0].ring, first:7, apart:[14,10], alone:6, often:[.9,.55], far:5.6, again:2 };
 
-export const PALADIN={ ...built('bright'), name:'Sir Brightmane', map:arenaNo('kingdom'),
+export const PALADIN={ ...built('bright'), keep:[4.4,2.2], name:'Sir Brightmane', map:arenaNo('kingdom'),
   struck:1.5, ignite:PALADIN_CLIPS.ignite.total, walk:STRIDE.speed,
   shock:{ ...BOSS.shock, color:'#ffd23c' },
   backs:2.4, stretch:.8 }; // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the head of the hammer meets them

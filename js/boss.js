@@ -25,7 +25,7 @@ export const BOSS = {
   turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
   hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
   haste:1.25,                 // his attacks run this much faster from then on, asked for by Clarence
-  keep:[4.4,2.2], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
+  keep:[3.2,1.4], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow. He steps back in most of his blows, so between them he comes in again
   step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
   // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
   pause:HIS.pause, nag:.20, first:HIS.first,

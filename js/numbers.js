@@ -99,7 +99,7 @@ export const NUMBERS={
   toast:{ ...lord('boss',0,{ parries:5 }),
     blows:{ swat:[16,16], swat2:[16,16], smash:[22,26], drum:[8,7], drum_2:[14,14], poke:[16,16], clap:[18,18], behind:[14,14], flop:[26,22], spin:[14,11] },
     shock:[20,20], // the shockwave at half health, the same for every boss
-    pause:[[.70,1.30],[.25,.55]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } },
+    pause:[[1.00,1.60],[.45,.75]], first:1.2, waits:{ spinAt:[9,6.3], leapAt:[9,9] }, firsts:{ spinAt:0, leapAt:3 } }, // longer since 31 Dec 2026: he steps back to hit with his marshmallows, and whoever has blocked needs the time to get to him
   bright:{ ...lord('boss',1), pace:1.15,
     blows:{ swing:[16,15], backswing:[16,15], overhead:[26,24], uppercut:[20,18], butt:[9,12], charge:[20,20], behind:[16,15], quake:[24,22], whirl:[18,14], light:[30,24], spears:[16,12], shaftup:[0,0], shaftheld:[0,0] },
     wards:{ odds:.35, wait:11, first:5, parry:0 }, // he only blocks
