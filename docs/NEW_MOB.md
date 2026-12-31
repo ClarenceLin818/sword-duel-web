@@ -48,7 +48,8 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 - `js/<id>-moves.js`: clips. A big mob's moves take their damage from `blows('<id>')`. Poses are keyframes in metres, seconds and degrees, `[right, up, forward]`.
   With a sword, axe or spear he gets a variant from `js/weapon-classes.js` (an old one, or a new line there) and no times of his own: `carrying` in his spec and `wield` in his moves, as in `js/samurai.js` and `js/samurai-moves.js`; a big one gives his kit `variant` and his moves `shares`, as the Troll.
 - `js/<id>-model.js`: `PARTS`, `PAINT`, the weapon's shape, moods.
-- `test/<id>.test.mjs` for anything the shared tests don't cover. Scout-like mobs with the Scout's numbers join the list in `test/orcmob.test.mjs`.
+- A line for him in `SAID` in `test/mobs.test.mjs`: how many basic hits, parries and blocked blows beat or break him. That file then checks him by itself, whatever he is: hits with every weapon, parries and blocks, that he does only what is his, his first blow after a parry, whole clips, names of moves, that he stays on every map and uses all his moves, and that a fight log plays back. His row in `ROLES` in `test/roles.test.mjs` says whether he blocks or parries.
+- `test/<id>.test.mjs` **only for what nobody else does**, such as a grab that ends in a charge. Never copy a check there that `mobs`, `types`, `roles`, `kits`, `fair` or `weapon-classes` already makes. No such thing, no file.
 
 ## 4. Places to wire it in
 
@@ -61,6 +62,6 @@ Block and parry come with the Scout-like kind. Only something no other enemy doe
 
 ## 5. Check and hand over
 
-- `npm run roster` (he appears in `docs/ROSTER.md`), `npm run test:quick`, `node tools/balance.mjs 30 <id>`.
+- `npm run roster` (he appears in `docs/ROSTER.md`), `npm run test:quick`, `node tools/smoke.mjs <id>` (he is drawn without errors), `node tools/balance.mjs 30 <id>`.
 - Make a preview for Clarence before it goes live.
 - Hand over a branch. The releaser raises the version.

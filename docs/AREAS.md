@@ -10,7 +10,7 @@ An area is a piece of a map that is made once and can stand anywhere: turned, fl
 | `js/orc-props.js` | The orcs' things: huts, fires, palisades, gates, platforms. Another look gets a file like it |
 | `js/area-level.js` | `levelOf(map, {...})`: the rules, on top of `island.js` |
 | `js/area-world.js` | `drawMap(map, models, ramp)`: draws it in the colours of its look |
-| `js/area-check.js` | `faults(map)` and `kindFaults(kind, look)`: what is wrong, in words. About 0.3 seconds a map |
+| `js/area-check.js` | `faults(map)` and `kindFaults(kind, look)`: what is wrong, in words. About 0.3 seconds a map. **This, and not tests per map, is what checks a generated variant** |
 
 `test/sample/areas.js` has eight small kinds and two arrangements of them, only for tests. Copy its form, not its areas.
 
