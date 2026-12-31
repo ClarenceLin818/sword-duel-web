@@ -1,6 +1,7 @@
 // The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
 import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, hanging } from './body.js';
+import { ledAt } from './handling.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('wizard'); // damage and posture of every attack
@@ -48,7 +49,7 @@ export function drawn(m, size=SCALE) {
 const stands=q => { const b=bossBones(q).staff, low=(b.at[1]-b.y[1]*BODY.butt)-.01; if (low<0&&b.y[1]>.2) q.hold[0]+=low/b.y[1]; };
 export function bossPose(clip, t) {
   t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), s=track(L.staff,t), was=track(L.head,Math.max(0,t-.09))[0]+track(L.body,Math.max(0,t-.09))[0]*.25;
-  const q={ p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:1.2*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
+  const q={ led:ledAt(clip,t), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:1.2*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (clip.props) stands(q);
   return q; }
 export const mixPose=mixed;

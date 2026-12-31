@@ -1,6 +1,7 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
 import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
+import { ledAt } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -32,7 +33,8 @@ export function bossSticks(q) { const b=bossBones(q).log; return { log:[0,BODY.l
 export const bossStretch = q => { if (q.two<.99) return 0; const B=bossBones(q); return len(sub(add(B.fore_l.at,B.fore_l.y,BODY.fore),add(B.log.at,B.log.y,-GRIP))); };
 
 // ---------- sampling ----------
-export function bossPose(clip, t) {
+export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); return q; }
+function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);
   [o.rd,o.ed]=facing(b,c,q => smooth(t,a&&q(a),q(b),q(c),d&&q(d),x => x.v)); return o; }

@@ -1,6 +1,7 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
 import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit, arm, hanging, fitted } from './body.js';
+import { ledAt } from './handling.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
 export { along, mixed as mixPose };
@@ -17,7 +18,7 @@ const shoulder = (chest, k) => put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1],0]
 const level = (at, y) => { const up=Math.max(Math.min(1,(.03-at[1])/BOW.up),Math.min(y[1],Math.max(0,at[1]-.03)/BOW.low)); if (Math.abs(up-y[1])<1e-6) return y; const l=Math.hypot(y[0],y[2])||1, k=Math.sqrt(Math.max(0,1-up*up))/l; return [y[0]*k||(l===1&&!y[2]?k:0),up,y[2]*k]; };
 // Where the bow and both fists really are. nocked, from 0 to 1: how far his right hand is on the string, where it sits exactly, draw metres behind its place at rest.
 function grip(q, { chest, head }) {
-  const within=(v, sh) => fitted(v,sh,head.at,LONG,REACH);
+  const within=(v, sh) => fitted(v,sh,head.at,LONG,REACH,q.led);
   const l=within(add(put(chest,q.hand),q.l),shoulder(chest,-1)), y=level(l,unit(q.rd)), z=unit(sub(q.wd,y.map(v => v*dot(q.wd,y)))), [nocked,draw]=q.string, on=add(add(l,z,-(BOW.brace+draw)),y,.03), free=add(put(chest,q.off),q.r), r=within(free.map((v,i) => v+(on[i]-v)*nocked),shoulder(chest,1));
   return { l, r, bow:{ at:l, y, z, x:cross(y,z) } }; }
 // hand: his left fist with the bow, on his chest. rd: where the upper end points; wd: which way the bow's front is. off: his right fist when it is free. string: see grip. arrow: where an arrow in his right hand points when it isn't on the string. elbow: 1 with the right elbow up. r, l: his breathing.
@@ -56,7 +57,7 @@ export function drawn(m, size=SCALE) {
   const made={ ...m, lines, plain, footing:feet }; if (m.chain!=null) made.feet=feet.map(f => f(m.chain)); return made; }
 export function bossPose(clip, t) {
   t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), b=track(L.bow,t), c=track(L.body,t), a=track(L.arrow,t);
-  return { p:track(L.hips,t), c, turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(b[0],b[1]), wd:flat(...b), string:track(L.string,t), off:track(L.off,t), arrow:aimed(a[0],a[1]), elbow:track(L.elbow,t)[0], none:+!!(clip.gone&&t>=clip.gone[0]&&t<clip.gone[1]), lie:ease((Math.abs(c[0])-45)/35)*Math.sign(c[0]), fr:clip.footing[0](t), fl:clip.footing[1](t) }; }
+  return { led:ledAt(clip,t), p:track(L.hips,t), c, turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(b[0],b[1]), wd:flat(...b), string:track(L.string,t), off:track(L.off,t), arrow:aimed(a[0],a[1]), elbow:track(L.elbow,t)[0], none:+!!(clip.gone&&t>=clip.gone[0]&&t<clip.gone[1]), lie:ease((Math.abs(c[0])-45)/35)*Math.sign(c[0]), fr:clip.footing[0](t), fl:clip.footing[1](t) }; }
 
 // ---------- attacks ----------
 // Both shots end alike: his right hand flies back, takes the next arrow out of the quiver behind his right hip and lays it on the string. The times count from the moment the arrow leaves.

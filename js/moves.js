@@ -3,6 +3,7 @@
 import { each } from './weapons.js';
 import { YELLOW } from './attack-types.js';
 import { CLASSES, timed } from './weapon-classes.js';
+import { ledAt } from './handling.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -363,6 +364,7 @@ function samplePose(id, t) {
   const o = {}, mv = MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id], top = LETGO[id];
   const late = top ? (t < mv.release ? t*top/mv.release : top+(t-mv.release)*(mv.total-top)/(mv.total-mv.release)) : t;
   for (const [c,k] of Object.entries(mv.ch)) { const u = top && LETGO.arms.includes(c) ? late : t; o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,u)) : curve(k,u); }
+  o.led = ledAt(mv,t);
   return o;
 }
 

@@ -7,7 +7,7 @@ import { Shock } from './shock.js';
 import { KITS, kitOf, pace, flares } from './boss.js';
 import { warning, gleam, yellows, typeOf, ARMS } from './sim.js';
 import { HAUL } from './moves.js';
-import { GIANTS } from './registry.js';
+import { GIANTS } from './registry.js'; import { ledOf } from './handling.js';
 const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), GLOWS=['flames'];
 
 // How each boss looks stands in his js/<id>-look.js, by the name of his weapon (GIANTS in registry.js). What is in a look: moves: a file with bossPose, bossWalk, bossBones, bossSticks, mixPose, SCALE, STRIDE and BODY.
@@ -65,7 +65,7 @@ export class Giant {
     else q=bossWalk(this.phase,sp>.05?(f.vx*n+f.vz*c)/sp:0,0,Math.min(1,sp/1.2),ease(this.calm),ease(this.stoop),f.w==='witchnails'?+f.hot:f), q.p[1]+=.008*Math.sin(this.view.time*2.2), q.r[1]+=.012*Math.sin(this.view.time*2.2), q.l[1]+=.012*Math.sin(this.view.time*2.2+.5);
     if (this.id!==id||this.move!==f.move+f.begun+(f.state==='attack'&&t<this.last)) { this.from=this.now; this.on=this.is.flows&&this.playing; this.blend=0; this.fade=id==='struck'||id==='hit'||id==='stagger'||id==='seized'||struckDead(id)?.05:id==='free'?.25:this.is.flows?.20:.12; if (this.from) this.from.spin=Math.abs(this.from.spin)<1?this.from.spin:((this.from.spin%360)+540)%360-180, this.from.spin=Math.abs(this.from.spin)>90?q.spin:this.from.spin; } this.playing=f.state==='attack'&&{ clip:K.M[f.move], t, far:f.far }; this.id=id; this.last=t; this.move=f.move+f.begun+false;
     this.blend+=dt; let was=this.from; if (was&&this.on&&this.blend<this.fade) { const o=this.on, spin=was.spin; was=bossPose(o.clip,Math.min(o.clip.total,o.t+this.blend),o.far); was.spin=spin; }
-    if (was&&this.blend<this.fade) q=mixPose(was,q,ease(this.blend/this.fade)); this.now=q;
+    if (was&&this.blend<this.fade) { const to=q, k=ease(this.blend/this.fade); q=mixPose(was,to,k); q.led=ledOf(was,to,k); } this.now=q;
     return f.state==='hit'||struckDead(id)?this.hauled(sim,f,q,t):this.shaken(sim,f,q); }
   // A critical strike: as long as the weapon is in him it drags his hips along, by the way that weapon goes (HAUL in moves.js), and lets go of them when it is torn out.
   hauled(sim, f, q, t) {

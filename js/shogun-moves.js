@@ -2,6 +2,7 @@
 // No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 // How the moves were chosen and what they are called in the arts: samurai-level/fighting-style-research.md in the project's files.
 import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { ledAt } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -169,7 +170,7 @@ function foot(clip, t, k, far) {
 const within=(L,t) => L&&t>=L[0]&&t<L[1]?1:0;
 function posed(clip, t, far=1) {
   let B=baked.get(clip); if (!B) baked.set(clip,B=bake(clip)); const read=a => { const u=Math.max(0,Math.min(B.n,t/TURN)), i=Math.floor(u), j=Math.min(B.n,i+1); return a[i]+(a[j]-a[i])*(u-i); }, o={}; for (const ch in B.out) o[ch]=Array.isArray(B.out[ch])?B.out[ch].map(read):read(B.out[ch]);
-  o.fr=foot(clip,t,'r',far); o.fl=foot(clip,t,'l',far); o.stay=within(clip.sheathed,t); return hands(o); }
+  o.led=ledAt(clip,t); o.fr=foot(clip,t,'r',far); o.fl=foot(clip,t,'l',far); o.stay=within(clip.sheathed,t); return hands(o); }
 // The scabbard hangs from his hips.
 function saya(q, pelvis) { const y=unit(add(add(pelvis.x.map(v => v*(SAYA.way[0]-.35*q.y)),pelvis.y,SAYA.way[1]),pelvis.z,SAYA.way[2])), at=add(put(pelvis,SAYA.mouth),y,-SAYA.pull*q.y); return { at, y }; }
 // From angles to places: r and l, the hands, and rd and ld, where what they hold points.

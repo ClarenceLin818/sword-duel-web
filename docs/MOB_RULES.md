@@ -122,7 +122,9 @@ Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … 
 ## Hands and arms
 
 - One record for everybody, `js/handling.js`: how near a fist may come to the neck, how straight an arm may get, in shares of his own arm. The players and small enemies pass it in `solve` (`js/pose.js`), the big ones in `arm`, `heaved`, `shafted` and `hilted` (`js/body.js`), where the whole weapon moves along, so that no fist lets go.
-- Every rule is off (`on:false`) until Clarence has seen clips of it. After switching one on: `node tools/blades.mjs`, `edge.mjs`, `floor.mjs`, because the weapon moves too.
+- The rule for the neck is on, for hands that hold a weapon. A hand that comes too near is led round, and takes the weapon and the other hand along. The rule for straight arms is off (`on:false`) until Clarence has seen clips of it.
+- No rule counts while a blow lands: `ledAt` in `js/handling.js` fades them out from .14 s before a blow until .14 s after it, so the times and places of all hits stay as they are drawn. Every pose out of a clip carries that as `led`: a new `bossPose` has to set it. What the census still lists is near the neck at the blow itself, and has to be drawn anew by hand.
+- After switching a rule on or changing its number: `node tools/blades.mjs` must leave `js/blades.js` as it is, `node tools/same.mjs` must name no fight, and `npm run census` shows what is left. Clips for Clarence: `node tools/film.mjs <out> --close --also neck.near=.5 --before ../before ...`.
 - What belongs to a kind of weapon is in its class in `js/weapon-classes.js`: `rest` (standing ready, holding a block), `hold` (how the hands go in a player's blows), and for a variant `grip` (how far apart the hands are on a big enemy's weapon).
 
 ## Changing something
