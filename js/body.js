@@ -3,7 +3,7 @@
 // Metres, seconds, degrees; a point is [right, up, forward]. A bone is { at, x, y, z }: x points right, y up along the part (for arms, legs and weapons: from the joint outwards), z forwards.
 
 import { beat } from './weapon-classes.js';
-import { HANDLING, clear, counted, away, stretch, ledOf, lowered, flat as level } from './handling.js';
+import { HANDLING, clear, counted, away, stretch, ledOf, lowered, lined, flat as level } from './handling.js';
 
 // ---------- points and angles ----------
 export const R=Math.PI/180;
@@ -46,6 +46,8 @@ function handled(q, L, long, two, place) { const was=place(0,0), neck=L.head.at,
 function sunk(S, q, L, r, l, two, dir, A, B) { const low=q.low??1, neck=L.head.at, long=S.upper+S.fore, blow=(1-(q.led??1))*low, mid=add(r,sub(l,r),two/2), by=[0,-low*lowered(neck[1]-mid[1],S.neck-S.hip,dir[1],blow),0], k=blow*level(dir[1]); if (k<=0) return by;
   const from=two>.5?neck:A, out=[mid[0]-from[0],0,mid[2]-from[2]], n=len(out), most=HANDLING.level.arms*long; if (n<.05) return by; const over=x => { const o=add(by,out,x/n); return Math.max(len(sub(add(r,o),A)),two>.5?len(sub(add(l,o),B)):0)>most; }; if (over(0)) return by;
   let a=0, b=.5*long; for (let i=0;i<9;i++) { const x=(a+b)/2; if (over(x)) b=x; else a=x; } return add(by,out,a*k/n); }
+// The end of a chop with a weapon whose head is tip away from its place, in one line with the arms (lined in handling.js). by: how far it is moved already. Gives back how far it is moved then, and where it points.
+function straightened(S, q, r, l, two, dir, edge, A, B, tip, by) { const a=add(A,sub(B,A),two/2), mid=add(add(r,sub(l,r),two/2),by), to=(q.low??1)?lined(a,(S.upper+S.fore)*HANDLING.level.arms,mid,dir,edge,tip):null; if (!to) return [by,dir]; const d=to[1], on=dot(sub(r,mid),dir)+dot(by,dir); return [sub(add(add(mid,to[0]),d,on),r),d]; }
 // One arm, into the skeleton L. s: r or l. sh: the shoulder. want: where the fist should be. upper, fore: how long the arm is. pole: where the elbow points, see bend. set: the fist holds a weapon that has already been put within the rules, by one of the three below. led: how far the rules count now, from the pose.
 // Gives back the elbow, where the fist really is, and the direction of the forearm.
 export function arm(L, s, sh, want, upper, fore, pole, set, led=1) {
@@ -58,8 +60,8 @@ export const hanging=(chest, k, up=-.75) => add(add(chest.x.map(v => v*k*.75),[0
 // Where both fists really are on a heavy weapon with one end: a pose that asks for more than his arms can reach moves the whole weapon closer, so that he never lets go of it. grip: how far below the right fist the left one holds it, from the weapon's variant.
 // q.r: right fist; q.rd: from it towards the head of the weapon; q.ed: where its edge points; q.l: the left hand when it is free; q.two: 1 while it holds on too. q.sl: how far the right fist has slid up.
 export function heaved(S, q, L, grip) {
-  const long=S.upper+S.fore, A=shoulderOf(S,L.chest,1), B=shoulderOf(S,L.chest,-1), dir=unit(q.rd); let edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
-  const by=sunk(S,q,L,add(q.r,dir,q.sl),add(q.r,dir,-grip),q.two,dir,A,B), far=stretch(long,long-.006), [hand,l]=handled(q,L,long,q.two,(R, N) => { const fit=(v, sh) => near(away(v,L.head.at,sh===A?R:N),sh,far);
+  const long=S.upper+S.fore, A=shoulderOf(S,L.chest,1), B=shoulderOf(S,L.chest,-1), drawn=unit(q.rd); let dir=drawn, edge=sub(q.ed,dir.map(v => v*dot(q.ed,dir))); if (len(edge)<.02) { const o=Math.abs(dir[1])>.8?[0,0,1]:[0,1,0]; edge=sub(o,dir.map(v => v*dot(o,dir))); } edge=unit(edge);
+  let by=sunk(S,q,L,add(q.r,dir,q.sl),add(q.r,dir,-grip),q.two,dir,A,B); [by,dir]=straightened(S,q,q.r,add(q.r,dir,-grip),q.two,dir,edge,A,B,S.axe||S.log,by); edge=across(edge,dir); const far=stretch(long,long-.006), [hand,l]=handled(q,L,long,q.two,(R, N) => { const fit=(v, sh) => near(away(v,L.head.at,sh===A?R:N),sh,far);
   let r=add(q.r,by); if (q.two>0) for (let i=0;i<24;i++) { const l=add(r,dir,-grip), d=sub(fit(l,B),l); r=add(fit(add(add(r,d,q.two),dir,q.sl),A),dir,-q.sl); } r=add(fit(add(r,dir,q.sl),A),dir,-q.sl);
   const on=add(r,dir,-grip), l=near(q.l.map((v,i) => v+(on[i]-v)*q.two),B,far); return [add(r,dir,q.sl),l,on]; }); return { hands:{ r:hand, l }, at:add(hand,dir,-q.sl), dir, edge }; }
 // The same for a spear or a staff. q.hand: the right fist from its place in front of the chest (q.r is that place). q.hold: [how far the right fist has slid, how far from it the left one holds, 1 while it does]. q.off, q.l: the left hand when it is free.

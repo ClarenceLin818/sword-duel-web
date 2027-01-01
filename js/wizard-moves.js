@@ -1,6 +1,6 @@
 // The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, hanging } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from './body.js';
 import { ledAt, lowOf } from './handling.js';
 export { along };
 import { blows } from './numbers.js';
@@ -20,7 +20,7 @@ export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
   const g=shafted(S,q,L), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.staff={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,hanging(L.chest,k),true);
+    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,elbow(L.chest,k,0),true);
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
     const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
   legs(L,S,q,.30,-12);

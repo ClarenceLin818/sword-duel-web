@@ -1,6 +1,6 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, hanging } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, elbow } from './body.js';
 import { ledAt, lowOf } from './handling.js';
 import { NUMBERS, blows } from './numbers.js';
 // When a thrown spear leaves his hand, and when he has the new one.
@@ -26,7 +26,7 @@ function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
   const g=shafted(S,q,L), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.spear={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,hanging(L.chest,k),true);
+    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,elbow(L.chest,k,0),true);
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
     const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
   legs(L,S,q,.45,-12);

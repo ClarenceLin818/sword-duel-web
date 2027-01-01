@@ -3,7 +3,7 @@
 // centimetres divided by SC, z up, facing -y, left is +x.
 import { Vector3 as V, Matrix4 as M } from 'three';
 import { PIVOT } from './moves.js';
-import { HANDLING, counted, away, stretch, ledOf, lowered, flat, rolled, hang } from './handling.js';
+import { HANDLING, counted, away, stretch, ledOf, lowered, flat, lined, rolled, hang } from './handling.js';
 export const SC = 1.06;
 const D2 = Math.PI/180, P = (l,f,u) => new V(l,-f,u), cm = 100/SC;
 const S = Math.sin(48*D2), C = Math.cos(48*D2), UP = 29, FO = 27, HA = 13;
@@ -63,7 +63,9 @@ export function solve(q, turns={}) {
   { const neck=at(chest,J.neck_01), two=lw>.5&&!q.ld, most=UP+FO-.3, far=s => { const { sh, wrist }=seat(s,s==='l'?1:-1); return wrist.distanceTo(sh); };
     const level=(v, d, hands) => { v.z-=lowered(neck.z-(v.z-(hands>1?d.z*span/2:0)),NT,d.z,blow)*(q.low??1); const k=blow*flat(d.z), own=v===g?['r']:['l'];
       const over=() => Math.max(...(hands>1?['r','l']:own).map(far)); if (k>0) { const from=hands>1?neck:at(chest,J['upperarm_'+own[0]]), out=new V(v.x-from.x,v.y-from.y,0), was=v.clone(); if (out.length()>4) { out.normalize(); const want=HANDLING.level.arms*(UP+FO); if (over()<want) { let a=0, b=30; for (let i=0;i<9;i++) { const x=(a+b)/2; v.copy(was).addScaledVector(out,x); if (over()<want) a=x; else b=x; } v.copy(was).addScaledVector(out,a*k); } } } };
-    level(g,d,two?2:1); if (q.ld) level(held,W(q.ld).normalize(),1);
+    level(g,d,two?2:1); // and then the end of a chop, arms and weapon in one line
+    const from=two?at(chest,J.upperarm_r).add(at(chest,J.upperarm_l)).multiplyScalar(.5):at(chest,J.upperarm_r), mid=g.clone().addScaledVector(d,two?-span/2:0), side=v => [v.x,v.z,v.y], line=(q.low??1)&&drawn<30?lined(side(from),HANDLING.level.arms*(UP+FO)+6,side(mid),side(d),side(e),105/SC):null;
+    if (line) { const [m,to]=line; d.set(to[0],to[2],to[1]); e.copy(flatTo(e,d)); g.copy(mid).add(new V(m[0],m[2],m[1])).addScaledVector(d,two?span/2:0); } if (q.ld) level(held,W(q.ld).normalize(),1);
     if (two) for (let i=0;i<8;i++) { let moved=false; for (const [s,k] of [['r',-1],['l',1]]) { const { sh, wrist }=seat(s,k), o=sub(sh,wrist), n=o.length(); if (n>most) { g.addScaledVector(o,(n-most)/n); moved=true; } } if (!moved) break; } }
   // The rule for the neck in handling.js, which the big enemies go by too. A hand that has to be led round takes its whole weapon along, and the other hand with it. A hand that holds nothing may go where it likes: to a flask, or to its own chin in a fist fight.
   if (led>0) { const neck=at(chest,J.neck_01).toArray(), r=seat('r',-1), R=r.wrist, l=seat('l',1), by=new V(), far=(w, on) => counted(w.toArray(),neck,UP+FO,on), fr=far(R,1), fl=far(l.wrist,q.ld?1:Math.max(0,lw*2-1));

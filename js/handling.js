@@ -6,6 +6,7 @@ export const HANDLING={
   neck:{ on:true, near:.40, soft:.12 }, // no hand on a weapon comes nearer to the base of the neck than this; from soft further out it is already led round, so that it never jumps
   arm:{ on:false, most:.95 }, // no arm is straighter than this
   level:{ on:true, by:.50, from:-.45, blow:-.90, to:.80, flat:[.40,.80], arms:.93 }, // a weapon that lies level is swung in front of the waist or the middle of the body, not of the neck: see lowered. In shares of the way from the hip joints to the base of the neck. arms: and on arms as straight as this while it strikes
+  line:{ on:true, past:25, down:[.05,.40] }, // at the end of a chop the weapon is no further round than the arms: both make one straight line, see lined
   hand:{ on:true } }; // the fist is straight in line with its forearm, see rolled
 
 const LEN=v => Math.hypot(...v);
@@ -25,7 +26,7 @@ const EASE=.14;
 export function ledAt(clip, t) { let k=1; const blow=(a, b) => { const x=Math.max(0,a-t,t-b)/EASE; if (x<1) k=Math.min(k,x*x*(3-2*x)); };
   if (clip.hits) for (const h of clip.hits) blow(h.at,h.end??h.at); else if (clip.hit!=null) blow(clip.hit,Math.max(clip.end??0,clip.free??0,clip.hit)); if (clip.release!=null) blow(clip.release,clip.release); return k; }
 // Whether the rule for level blows counts in a clip, 1 or 0: not for a throw, a spell or a critical strike, which go to a place of their own.
-export const lowOf=clip => clip.release!=null||clip.critical||clip.hits?.length&&clip.hits.every(h => h.by==='none')?0:1;
+export const lowOf=clip => clip.release!=null||clip.critical||clip.jump||clip.hits?.length&&clip.hits.every(h => h.by==='none')?0:1;
 // Between two poses.
 export const ledOf=(a, b, k) => { const x=a.led??1; return x+((b.led??1)-x)*k; };
 // How far an arm of this length may reach. far: where it ends without the rule.
@@ -41,3 +42,11 @@ export function rolled(a, b, rule=HANDLING.hand) { if (!rule.on) return 0; const
 // Where an elbow points, for everybody: down, a little back and outwards, seen from the chest as [outwards, up, ahead], for an arm in the direction v of the same kind. It is carried along from the arm held out to the front, so that it never snaps round.
 const DOWN=[.53,-.81,-.243], FRONT=[0,-.2873,.9578], dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 export function hang(v) { const k=dot(DOWN,v)/Math.max(.02,1+dot(FRONT,v)); return DOWN.map((x,i) => x-(FRONT[i]+v[i])*k); }
+// The end of a chop (Clarence, 2 Jan 2027: "the weapon should be an extension of the characters hand", "the arms and club follow the same straight line instead of the club pointing further down than the forearm"). A wrist can hold a weapon back behind the arm, but hardly tip it on past the arm.
+// So where a chop is drawn with the weapon pointing further down than the arms, the arms come down to it: long arms and the weapon in one line, with its head as high over the floor as it was drawn. All points are [sideways, up, ahead].
+// at: where the arms begin, between the shoulders, or the one shoulder for a weapon in one hand. arm: how long they are there. fist: the middle between the fists, dir, edge: where the weapon points and its edge, tip: how far its head is from there.
+// Gives back [how far the fists move, where the weapon points], or null where there is nothing to do. It depends on the pose alone, and grows gently from nothing with how far the weapon is past the arms.
+export function lined(at, arm, fist, dir, edge, tip, rule=HANDLING.line) {
+  if (!rule.on) return null; const y=fist.map((v,i) => v-at[i]), n=LEN(y)||1, past=Math.atan2(-dot(y,edge)/n,dot(y,dir)/n)*180/Math.PI, k=soft(past/rule.past)*(1-soft((past-110)/50))*soft((-dir[1]-rule.down[0])/(rule.down[1]-rule.down[0]))*soft((-edge[1]-.2)/.4); if (k<=0) return null;
+  const flat=Math.hypot(dir[0],dir[2]); if (flat<.15) return null; const head=fist[1]+dir[1]*tip, sin=Math.max(-.2,Math.min(.95,(at[1]-head)/(arm+tip))), cos=Math.sqrt(1-sin*sin), to=[dir[0]/flat*cos,-sin,dir[2]/flat*cos];
+  const d=dir.map((v,i) => v+(to[i]-v)*k), l=LEN(d); return [fist.map((v,i) => (at[i]+to[i]*arm-v)*k),d.map(v => v/l)]; }
