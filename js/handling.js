@@ -4,7 +4,9 @@
 // Lengths are shares of somebody's own arm, from the shoulder to the fist, so that they fit a Peasant and a Shogun alike. How the hands go in a player's swings, how far apart they are and how a weapon is held at rest is in its class (weapon-classes.js).
 export const HANDLING={
   neck:{ on:true, near:.40, soft:.12 }, // no hand on a weapon comes nearer to the base of the neck than this; from soft further out it is already led round, so that it never jumps
-  arm:{ on:false, most:.95 } }; // no arm is straighter than this
+  arm:{ on:false, most:.95 }, // no arm is straighter than this
+  level:{ on:true, by:.50, from:-.45, blow:-.90, to:.80, flat:[.40,.80], arms:.93 }, // a weapon that lies level is swung in front of the waist or the middle of the body, not of the neck: see lowered. In shares of the way from the hip joints to the base of the neck. arms: and on arms as straight as this while it strikes
+  hand:{ on:true } }; // the fist is straight in line with its forearm, see rolled
 
 const LEN=v => Math.hypot(...v);
 // How far from the base of the neck a fist has to stay that is drawn at v, in the measure of `long`, his arm. 0 while the rule is off.
@@ -22,7 +24,20 @@ export function clear(v, neck, long, led=1, rule=HANDLING.neck) { if (!rule.on||
 const EASE=.14;
 export function ledAt(clip, t) { let k=1; const blow=(a, b) => { const x=Math.max(0,a-t,t-b)/EASE; if (x<1) k=Math.min(k,x*x*(3-2*x)); };
   if (clip.hits) for (const h of clip.hits) blow(h.at,h.end??h.at); else if (clip.hit!=null) blow(clip.hit,Math.max(clip.end??0,clip.free??0,clip.hit)); if (clip.release!=null) blow(clip.release,clip.release); return k; }
+// Whether the rule for level blows counts in a clip, 1 or 0: not for a throw, a spell or a critical strike, which go to a place of their own.
+export const lowOf=clip => clip.release!=null||clip.critical||clip.hits?.length&&clip.hits.every(h => h.by==='none')?0:1;
 // Between two poses.
 export const ledOf=(a, b, k) => { const x=a.led??1; return x+((b.led??1)-x)*k; };
 // How far an arm of this length may reach. far: where it ends without the rule.
 export const stretch=(long, far, rule=HANDLING.arm) => rule.on?Math.min(far,long*rule.most):far;
+// How far down the hands go with a weapon that lies level (Clarence, 1 Jan 2027: swings at "waist level" or "mid torso", "not neck height"). under: how far the middle between the hands is under the base of the neck, long: from the hip joints to there, up: how much the weapon points up or down, -1 to 1.
+// At the height of the neck it is most; low hands stay where they are, and so do hands over the head, where a weapon is drawn back. Higher hands always stay higher, so nothing jumps or turns back. Counts in the blow too.
+const soft=x => x<=0?0:x>=1?1:x*x*(3-2*x);
+// blow: 1 while it strikes, 0 long before and after: in the blow itself hands beside the face come down too, outside it they may be up there to draw back.
+export const flat=(up, rule=HANDLING.level) => rule.on?1-soft((Math.abs(up)-rule.flat[0])/(rule.flat[1]-rule.flat[0])):0; // how level a weapon lies, 0 to 1
+export function lowered(under, long, up, blow=0, rule=HANDLING.level) { if (!rule.on) return 0; const x=under/long; return rule.by*long*(x<0?soft(1-x/(rule.from+(rule.blow-rule.from)*blow)):1-soft(x/rule.to))*flat(up,rule); }
+// How far a fist is turned on a handle, in radians, so that its back is in line with the forearm instead of bent back at the wrist. a, b: how much the arm goes the way the edge points, and square to it. An arm that goes along the handle says nothing about it, and one that goes the other way than the edge can't be followed all the way round.
+export function rolled(a, b, rule=HANDLING.hand) { if (!rule.on) return 0; const r=Math.atan2(b,a), n=Math.hypot(a,b); return r*soft(n/.35)*(1-soft((Math.abs(r)-2.4)/.7)); }
+// Where an elbow points, for everybody: down, a little back and outwards, seen from the chest as [outwards, up, ahead], for an arm in the direction v of the same kind. It is carried along from the arm held out to the front, so that it never snaps round.
+const DOWN=[.53,-.81,-.243], FRONT=[0,-.2873,.9578], dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+export function hang(v) { const k=dot(DOWN,v)/Math.max(.02,1+dot(FRONT,v)); return DOWN.map((x,i) => x-(FRONT[i]+v[i])*k); }

@@ -3,7 +3,7 @@
 import { each } from './weapons.js';
 import { YELLOW } from './attack-types.js';
 import { CLASSES, timed } from './weapon-classes.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -219,9 +219,9 @@ function walkPose(phase, vr, vf, relax=1) {
   const fr=foot(0,...mix([.13,.20],[.10,.01])), fl=foot(.5,...mix([-.15,-.20],[-.10,-.01]));
   // The hips rise and fall on a plain wave: highest over the standing leg, lowest when both feet are down.
   const high=-.022, low=Math.min(high, Math.sqrt(WALK.leg**2-(half*sp)**2)-.572), bob=(high+low)/2+(low-high)/2*Math.cos(TAU*2*(phase-.04));
-  return { root:0, p:[.016*sway*k, bob*relax+(-.06+(bob-high)*.6)*(1-relax), 0], c:[...mix([4,8],[1+1.2*vf*k,-6*swing]), (-1.5*sway+2*vr)*k],
-    g:mix([.04,.97,.42],[.32,.64,.05-.06*swing]), d:mix([-.02,.45,.89],[.10,-.41,.91]), e:mix([0,-.89,.45],[0,-.91,-.41]),
-    lw:1-relax, l:mix([.04,.89,.26],[-.32,.65,.03+.15*swing]), fr, fl };
+  return { root:0, p:[.016*sway*k, bob*relax+(-.06+(bob-high)*.6)*(1-relax), 0], c:[...mix(G.c.slice(0,2),[1+1.2*vf*k,-6*swing]), (-1.5*sway+2*vr)*k],
+    g:mix(G.g,[.32,.64,.05-.06*swing]), d:mix(G.d,[.10,-.41,.91]), e:mix(G.e,[0,-.91,-.41]),
+    lw:1-relax, l:mix(G.g.map((v,i) => v-G.d[i]*G.hs),[-.32,.65,.03+.15*swing]), fr, fl };
 }
 // Running: same arguments and foot timing as walkPose (right foot lands at phase 0, left at 0.5), so walk and run clips
 // blend at a shared phase. It keeps the walk's relaxed carry: sword low at the right side, only the free arm pumps.
@@ -364,7 +364,7 @@ function samplePose(id, t) {
   const o = {}, mv = MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id], top = LETGO[id];
   const late = top ? (t < mv.release ? t*top/mv.release : top+(t-mv.release)*(mv.total-top)/(mv.total-mv.release)) : t;
   for (const [c,k] of Object.entries(mv.ch)) { const u = top && LETGO.arms.includes(c) ? late : t; o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,u)) : curve(k,u); }
-  o.led = ledAt(mv,t);
+  o.led = ledAt(mv,t); o.low = /grab|hold|heave|critical|bare_/.test(id) ? 0 : lowOf(mv); // a throw, a grab and a critical strike aim at a place of their own, so their weapon isn't led to the waist
   return o;
 }
 

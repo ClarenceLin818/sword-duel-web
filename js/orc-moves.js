@@ -1,7 +1,7 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -12,7 +12,7 @@ export const BODY = { hip:.56, spine:.66, shoulder:[.36,1.06,0], neck:1.10, head
 
 // r: right fist, high on the haft; rd: from it towards the axe head; ed: where the edge points; l: the left hand when it is free; two: 1 while it holds the haft too. sl: how far the right fist has slid up the haft from there, towards the head; turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
 export const GRIP = VARIANTS.greataxe.grip; // how far below the right fist the left one holds the haft
-const G = { p:[0,-.05,0], c:[12,8,0], r:[.10,.755,.55], rd:[.61,.725,.31], ed:[-.3,-.2,.9], l:[-.50,.62,.26], two:1, sl:0, turn:4.6, er:34, el:50, fr:[.21,0,-.06], fl:[-.21,0,.12], look:-6, spin:0, up:0 };
+const G = { p:[0,-.05,0], c:[12,8,0], r:[.14,.60,.52], rd:[.52,.52,.68], ed:[-.3,-.6,.74], l:[-.50,.62,.26], two:1, sl:0, turn:4.6, er:34, el:50, fr:[.21,0,-.06], fl:[-.21,0,.12], look:-6, spin:0, up:0 };
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
@@ -37,7 +37,7 @@ export const bossStretch = q => { if (q.two<.99) return 0; const B=bossBones(q),
 // ---------- sampling ----------
 // far: how far he goes against what is drawn, see goes in body.js; only his feet differ.
 const feet=new WeakMap();
-export function bossPose(clip, t, far=1) { const q=posed(clip,t); q.led=ledAt(clip,t); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); [q.fr,q.fl]=F.at.map(f => f(t)); return q; }
+export function bossPose(clip, t, far=1) { const q=posed(clip,t); q.led=ledAt(clip,t); q.low=lowOf(clip); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); [q.fr,q.fl]=F.at.map(f => f(t)); return q; }
 function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);

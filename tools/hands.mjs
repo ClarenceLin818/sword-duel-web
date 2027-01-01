@@ -34,7 +34,7 @@ function row(who, move, big, frames, hitAt, arm) {
 function small(who, id, rows) {
   const arm=56*1.06, type=ARMS[id].type, W=type==='sword'?{ walkPose }:MOVE_SETS[type];
   const frame=(t, q, clip) => { const r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; const B=solve(q), P=k => { const v=J[k].clone().multiplyScalar(1.06).applyMatrix4(B[k]); return [v.x,v.y,v.z]; };
-    const on={ r:!clip?.left, l:(q.lw??1)>.5||!!q.ld }, along=m => { if (!m) return null; const a=new Vector3(0,0,0).applyMatrix4(m), b=new Vector3(1,0,0).applyMatrix4(m); return [b.x-a.x,b.y-a.y,b.z-a.z]; };
+    const on={ r:!clip?.left, l:(q.lw??1)>.5||!!q.ld }, along=m => { if (!m) return null; const a=new Vector3(0,0,0).applyMatrix4(m), b=new Vector3(0,1,0).applyMatrix4(m); return [b.x-a.x,b.y-a.y,b.z-a.z]; };
     return { t, up:2, neck:P('neck_01'), sh:{ r:P('upperarm_r'), l:P('upperarm_l') }, el:{ r:P('lowerarm_r'), l:P('lowerarm_l') }, hand:{ r:P('hand_r'), l:P('hand_l') }, on, dir:{ r:along(B.w), l:along(B.w2||B.w) } }; };
   for (const [mv,m] of Object.entries(ARMS[id].M)) { if (m.punch||['punch','punchR','punchL','grab','hold','throw'].includes(mv)) continue; const clip=EXTRA[m.clip], sp=m.speed||1, frames=[];
     for (let t=0;t<=m.end+1e-6;t+=STEP) frames.push(frame(t,samplePose(m.clip,t*sp),clip));

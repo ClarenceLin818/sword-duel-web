@@ -1,5 +1,6 @@
 // The Samurai's clips with his katana: the cuts of every sword with a rising one of his own in the middle, a block and two parries, and the fighters' own reactions with
 // his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get samurai_ in front. While nobody is about, the sword is in its scabbard.
+import { CLASSES } from './weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
 import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
@@ -8,8 +9,8 @@ import { SAYA } from './samurai-armor.js';
 
 const two={ lw:1, l:[-.1,1.1,.42], hs:.18 }, FL=[-.16,0,-.20];
 // Ready: the sword upright beside his right shoulder. The block holds it slanting across his chest.
-export const guard={ p:[0,-.08,0], c:[3,-22,0], g:[.25,1.17,.25], d:[.12,.97,-.22], e:[0,.22,.97], hs:.18 };
-export const hold={ p:[0,-.11,-.03], c:[3,-8,0], g:[.20,1.06,.42], d:[-.70,.70,.14], e:[.1,-.1,.99], hs:.18 };
+export const guard={ ...CLASSES.sword.rest.guard, p:[0,-.08,0], c:[3,-6,0], hs:.18 };
+export const hold={ p:[0,-.11,-.03], c:[3,-8,0], g:[.16,.90,.44], d:[-.70,.70,.14], e:[.1,-.1,.99], hs:.18 };
 
 // ---------- the sword in its scabbard ----------
 // Where his hands and the sword are, given his hips and chest. out: how far the sword is drawn, in metres. The hips turn as in solve() in pose.js.

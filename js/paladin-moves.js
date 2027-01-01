@@ -2,7 +2,7 @@
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -141,7 +141,7 @@ function foot(clip, t, k, far, turn) {
   const a=-turn(t)*R, c=Math.cos(a), s=Math.sin(a), z=at[1]-gone(clip,t,far); return [[at[0]*c-z*s,y,z*c+at[0]*s],at[2]-turn(t)]; }
 function posed(clip, t, far=1) {
   let b=baked.get(clip); if (!b) baked.set(clip,b=bake(clip)); const read=(a,t) => { const u=Math.max(0,Math.min(b.n,t/TURN)), i=Math.floor(u), j=Math.min(b.n,i+1); return a[i]+(a[j]-a[i])*(u-i); }, o={}; for (const ch in b.out) o[ch]=Array.isArray(b.out[ch])?b.out[ch].map(a => read(a,t)):read(b.out[ch],t);
-  o.led=ledAt(clip,t); o.up=0; o.toes=[0,0]; if (clip.steps) for (const [i,k] of [[0,'r'],[1,'l']]) [o['f'+k],o.toes[i]]=foot(clip,t,k,far,u => read(b.out.spin,u));
+  o.led=ledAt(clip,t); o.low=lowOf(clip); o.up=0; o.toes=[0,0]; if (clip.steps) for (const [i,k] of [[0,'r'],[1,'l']]) [o['f'+k],o.toes[i]]=foot(clip,t,k,far,u => read(b.out.spin,u));
   if (clip.trembles) { const [from,to,much,often]=clip.trembles, u=(t-from)/(to-from); if (u>0&&u<1) o.w[0]+=much*4*u*(1-u)*Math.sin((t-from)*often*2*Math.PI); } return hands(o); }
 // From angles to places: r, the right hand, and rd, where the hammer points.
 function hands(o) { const c=trunk(o).chest, d=aimed(o.h[0],o.h[1]); o.r=add(put(c,[0,BODY.shoulder[1]-BODY.spine-.04,0]),d,o.h[2]); o.rd=aimed(...o.w); o.ld=unit(o.ld); return o; }

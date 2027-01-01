@@ -11,8 +11,8 @@ const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...two, ...k
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k);
 
 // Ready: bent over, the hoe held out in front of him to keep you away. The block holds the shaft across in front of his face, and he shrinks behind it.
-export const guard={ p:[0,-.10,-.02], c:[15,-18,0], g:[.22,.90,.36], d:[.04,.36,.93], e:[0,-.93,.36], hs:.30, look:-6 };
-export const hold={ p:[0,-.17,-.07], c:[10,-6,0], g:[.27,1.22,.38], d:[.93,.33,.10], e:[-.1,-.02,.99], hs:.46, look:6 };
+export const guard={ p:[0,-.10,-.02], c:[15,-18,0], g:[.14,.62,.44], d:[-.10,.36,.93], e:[0,-.93,.36], hs:.30, look:-6 };
+export const hold={ p:[0,-.17,-.07], c:[10,-6,0], g:[.25,1.02,.42], d:[.93,.33,.10], e:[-.1,-.02,.99], hs:.46, look:6 };
 
 // ---------- the combo ----------
 // As he has done all his life: up over the head, and down into the ground. It sticks, and he hangs on it for a moment before he jerks it free.

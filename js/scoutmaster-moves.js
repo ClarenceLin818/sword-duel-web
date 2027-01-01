@@ -2,7 +2,7 @@
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { R, add, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, retimed, mixed, sub, dot, len, unit, arm, outwards } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 export { along };
 import { blows } from './numbers.js';
 const HURT=blows('scoutmaster'); // damage and posture of every attack
@@ -44,7 +44,7 @@ function drawn(m) {
     return t => { let at=rest; for (const s of steps) { if (t>=s.b) { at=s.to; continue; } if (t>s.a) { const u=(t-s.a)/(s.b-s.a), e=ease((u-.12)/.76); at=at.map((v,j) => v+(s.to[j]-v)*e); at[1]+=s.h*Math.sin(u*Math.PI); } break; } return [at[0],at[1],at[2]-go(t)]; }; });
   return { ...m, lines, footing:feet }; }
 export function bossPose(clip, t, far=1) {
-  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), q={ led:ledAt(clip,t), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, fr:clip.footing[0](t), fl:clip.footing[1](t) }, chest=trunk(q).chest;
+  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), q={ led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, fr:clip.footing[0](t), fl:clip.footing[1](t) }, chest=trunk(q).chest;
   if (clip.shakes) { const [a,b,much]=clip.shakes, k=ease((t-a)/.08)*(1-ease((t-b+.12)/.12)); q.look+=much*k*Math.sin(t*61); q.tilt+=much*1.3*k*Math.sin(t*47); q.c[2]+=much*.35*k*Math.sin(t*53); }
   for (const [s,k] of [['r',1],['l',-1]]) { const [out,up,far,curl,e]=track(L[s],t); q[s]=add(put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1]-BODY.spine,0]),(v => chest.x.map((_,j) => chest.x[j]*v[0]+chest.y[j]*v[1]+chest.z[j]*v[2]))(aimed(out*k,up)),far); q[s+'c']=curl; q[s+'e']=e; }
   if (clip.holds) { const k=ease(t/.16)*(1-ease((t-HOLD.release)/.10)), [ahead,lift]=carried(t); if (k>0) for (const [s,n] of [['r',1],['l',-1]]) { const to=[n*.175,(lift+1.02)/SCALE,ahead/SCALE-.01]; q[s]=q[s].map((v,j) => v+(to[j]-v)*k); q[s+'c']+=(38-q[s+'c'])*k; q[s+'e']+=(.12-q[s+'e'])*k; } }

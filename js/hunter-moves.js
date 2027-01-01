@@ -1,7 +1,7 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, hanging } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 import { NUMBERS, blows } from './numbers.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
@@ -43,7 +43,7 @@ const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k].at,B['
 // hand: the right fist on his chest [right, up, forward]. spear: where it points [degrees to the right of straight ahead, degrees up, roll of the blade], whichever way he is turned. hold, off: as above.
 // body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open].
 // right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the floor.
-const REST={ hand:[.27,.02,.10], spear:[-15,13,0], hold:[0,.46,1], off:[-.30,.10,.30], body:[24,-20,0], hips:[0,-.090,-.02], head:[-12,0,0], fr:[.17,0,-.17], fl:[-.14,0,.19] }, LEAD=.08, LINES=['hand','spear','hold','off','body','hips','head'];
+const REST={ hand:[.27,-.17,.14], spear:[-15,13,0], hold:[0,.46,1], off:[-.30,.10,.30], body:[24,-20,0], hips:[0,-.090,-.02], head:[-12,0,0], fr:[.17,0,-.17], fl:[-.14,0,.19] }, LEAD=.08, LINES=['hand','spear','hold','off','body','hips','head'];
 function drawn(m) {
   const K=m.tracks||{}, end=m.stays?null:m.total, start=m.after&&(name => track(m.after.lines[name],m.after.chain)), lines={};
   for (const name of LINES) lines[name]=[[0,...(m.from?.[name]||start?.(name)||REST[name])],...(K[name]||[]),...(end?[[end,...REST[name]]]:[])];
@@ -56,7 +56,7 @@ const feet=new WeakMap(); // the last way of his feet in each attack, for the vi
 function bossPose(clip, t, far=1) { const q=posed(clip,t); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); const u=Math.max(0,Math.min(clip.total,t)); [q.fr,q.fl]=F.at.map(f => f(u)); return q; }
 function posed(clip, t) {
   t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), s=track(L.spear,t), was=track(L.head,Math.max(0,t-.09))[0]+track(L.body,Math.max(0,t-.09))[0]*.25;
-  const q={ led:ledAt(clip,t), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:.8*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
+  const q={ led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:.8*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (stoop&&!clip.props&&!clip.stays) q.c[0]-=stoop;
   if (clip.props) { const b=bossBones(q).spear, low=(b.at[1]-b.y[1]*BODY.butt)-.01; if (low<0&&b.y[1]>.2) q.hold[0]+=low/b.y[1]; } // the end of the shaft stands on the floor: it slides up through his fist
   return q; }

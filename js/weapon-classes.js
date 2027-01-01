@@ -22,29 +22,31 @@ const LIGHT={ hit:.08, block:.03, push:[.20,.30] }, MEDIUM={ hit:.12, block:.05,
 const BLUNT={ slash1:{ side:'parryL', hit:.405, end:.495, chain:.558, guard:.684, total:.99 }, slash2:{ side:'parryR', hit:.315, end:.405, chain:.468, guard:.594, total:.90 }, slash3:{ side:'parryL', hit:.495, end:.585, guard:.99, total:1.26, heavy:true, last:true },
   follow:{ side:'parryL', hit:.243, end:.333, chain:.369, guard:.495, total:.81 }, followback:{ side:'parryR', hit:.243, end:.333, chain:.369, guard:.495, total:.81 } };
 const blunt=(long, names) => Object.fromEntries(Object.entries(BLUNT).filter(([k]) => long===1||!/^follow/.test(k)).map(([k,m]) => [k,{ name:names[['slash1','slash2','slash3'].indexOf(k)]||(k==='follow'?'Follow-up from the right':'Follow-up from the left'), ...Object.fromEntries(Object.entries(m).map(([n,v]) => [n,typeof v==='number'?+(v*long).toFixed(4):v])) }]));
+// How a two-handed club stands ready: hanging in front of the thighs on long arms, its head up and ahead.
+const CLUBBED={ guard:{ p:[0,-.08,0], c:[5,-4,0], g:[.08,.64,.42], d:[-.20,.58,.79], e:[0,-.79,.58], hs:.19 }, block:{ p:[0,-.12,-.04], c:[4,-8,0], g:[.13,.90,.42], d:[-.22,.96,.16], e:[-.2,-.2,.96], hs:.20 } };
 export const CLASSES={
   sword:{ name:'Sword', hurts:'sword', sounds:null, meets:.12, // null: metal, as in audio.js
-    rest:{ guard:{ p:[0,-.06,0], c:[4,8,0], g:[.04,.97,.42], d:[-.02,.45,.89], e:[0,-.89,.45] },
-      block:{ p:[0,-.10,-.04], c:[2,-6,0], g:[.04,.98,.38], d:[-.42,.88,.2], e:[.1,-.2,1] } },
-    hold:{ arms:.90, low:.12, lift:.5, down:.20, ahead:35, most:.46, away:.05, upright:8, floor:.10, line:.10, widen:28 },
+    rest:{ guard:{ p:[0,-.06,0], c:[4,8,0], g:[.03,.60,.34], d:[-.04,.45,.89], e:[0,-.89,.45], hs:.14 },
+      block:{ p:[0,-.10,-.04], c:[2,-6,0], g:[.05,.86,.40], d:[-.42,.88,.2], e:[.1,-.2,1], hs:.14 } },
+    hold:{ arms:.90, low:.32, lift:.4, down:.44, ahead:35, most:.52, away:.05, upright:8, floor:.10, line:.10, widen:28 },
     moves:{
       slash1:{ name:'Shoulder cut', side:'parryL', hit:.40, end:.50, chain:.55, guard:.65, total:.95 },
       slash2:{ name:'Backhand', side:'parryR', hit:.30, end:.40, chain:.45, guard:.55, total:.85 },
       slash3:{ name:'Overhead cut', side:'parryL', hit:.45, end:.55, guard:.95, total:1.15, heavy:true, last:true },
       thrust:{ name:'Charged thrust', side:'parryL', hit:.80, end:.90, guard:1.30, total:1.55, heavy:true, last:true } } },
   axe:{ name:'Axe', hurts:'axe', sounds:null, meets:.20,
-    rest:{ guard:{ p:[0,-.08,0], c:[5,10,0], g:[.09,.98,.46], d:[-.12,.84,.53], e:[-.2,-.53,.82], hs:.18 },
-      block:{ g:[.05,.99,.40], d:[-.42,.88,.22], e:[.1,-.2,1], hs:.18 } },
-    hold:{ arms:.92, low:.17, lift:.35, down:.20, ahead:38, most:.47, away:.05, upright:8, floor:.22, line:.10, widen:0 },
+    rest:{ guard:{ p:[0,-.08,0], c:[5,10,0], g:[.05,.64,.42], d:[-.30,.55,.78], e:[-.2,-.78,.55], hs:.20 },
+      block:{ g:[.05,.88,.42], d:[-.42,.88,.22], e:[.1,-.2,1], hs:.20 } },
+    hold:{ arms:.92, low:.20, lift:.3, down:.44, ahead:38, most:.52, away:.05, upright:8, floor:.22, line:.10, widen:0 },
     moves:{
       slash1:{ name:'Side chop', side:'parryL', hit:.60, end:.70, chain:.78, guard:.92, total:1.30 },
       slash2:{ name:'Backhand hook', side:'parryR', hit:.50, end:.60, chain:.68, guard:.85, total:1.20 },
       slash3:{ name:'Overhead chop', side:'parryL', hit:.70, end:.80, guard:1.30, total:1.55, heavy:true, last:true },
       thrust:{ name:'Charged leaping chop', side:'parryL', hit:1.10, end:1.20, guard:1.65, total:1.95, heavy:true, last:true } } },
   spear:{ name:'Spear', hurts:'spear', sounds:null, meets:0,
-    rest:{ guard:{ p:[0,-.08,0], c:[4,42,0], g:[-.20,.95,.39], d:[.16,.20,.96], e:[0,-.96,.20], hs:.42 },
-      block:{ c:[2,10,0], g:[.08,1.10,.42], d:[.46,.87,.14], e:[0,-.14,.98], hs:.42 } },
-    hold:{ arms:.92, low:.17, lift:.35, down:.20, ahead:35, most:.46, away:.08, upright:8, floor:.10, line:.22, widen:45 },
+    rest:{ guard:{ p:[0,-.08,0], c:[4,42,0], g:[-.15,.64,.42], d:[.16,.22,.96], e:[0,-.96,.22], hs:.46 },
+      block:{ c:[2,10,0], g:[.08,.98,.44], d:[.46,.87,.14], e:[0,-.14,.98], hs:.42 } },
+    hold:{ arms:.92, low:.20, lift:.3, down:.40, ahead:35, most:.52, away:.08, upright:8, floor:.10, line:.22, widen:45 },
     moves:{
       slash1:{ name:'Thrust', side:'parryL', hit:.45, end:.55, chain:.60, guard:.75, total:1.05 },
       slash2:{ name:'High thrust', side:'parryL', hit:.35, end:.45, chain:.52, guard:.65, total:.95 },
@@ -54,13 +56,16 @@ export const CLASSES={
   // The blunt weapons, sorted by Clarence, 31 Dec 2026: five classes. Every stick is one, however it is held; the others go from quick to slow with their weight. See BLUNT below for their blows.
   // The Stick: light and fast, and it hurts least. Two at once, or much heavier ones, are variants of it, with blows drawn for whoever has them.
   stick:{ name:'Stick', hurts:'sword', sounds:WOOD, meets:.12, weight:LIGHT,
-    rest:{ guard:{ p:[0,-.07,0], c:[4,-14,0], g:[.20,1.07,.30], d:[.14,.94,-.30], e:[0,.30,.95], hs:.17 },
-      block:{ p:[0,-.10,-.03], c:[2,-4,0], g:[.17,1.24,.40], d:[.74,.65,.17], e:[-.1,-.15,1], hs:.42 } },
+    rest:{ guard:{ p:[0,-.07,0], c:[4,-14,0], g:[.07,.62,.36], d:[-.10,.62,.78], e:[0,-.78,.62], hs:.17 },
+      block:{ p:[0,-.10,-.03], c:[2,-4,0], g:[.17,1.00,.44], d:[.74,.65,.17], e:[-.1,-.15,1], hs:.42 } },
     moves:blunt(1,['Swat','Back swat','Bonk']) },
   // The Club: medium weight, speed and damage. The Orcs have it; other mobs may.
-  club:{ name:'Club', hurts:'axe', sounds:WOOD, meets:.12, weight:MEDIUM, moves:blunt(1.25,['Club swing','Back swing','Club overhead']) },
+  club:{ name:'Club', hurts:'axe', sounds:WOOD, meets:.12, weight:MEDIUM,
+    rest:CLUBBED, moves:blunt(1.25,['Club swing','Back swing','Club overhead']) },
   // The Hoe: the same, with an iron edge at the end of a wooden shaft.
-  hoe:{ name:'Hoe', hurts:'sword', sounds:{ block:'woodblock', parry:'woodparry' }, meets:.20, weight:MEDIUM, moves:blunt(1.25,['Hoe sweep','Back sweep','Hoe overhead']) },
+  hoe:{ name:'Hoe', hurts:'sword', sounds:{ block:'woodblock', parry:'woodparry' }, meets:.20, weight:MEDIUM,
+    rest:{ guard:{ p:[0,-.08,0], c:[5,0,0], g:[.08,.66,.48], d:[-.22,.40,.89], e:[0,-.89,.40], hs:.30 },
+      block:{ p:[0,-.12,-.04], c:[4,-6,0], g:[.20,.98,.44], d:[.93,.33,.10], e:[-.1,-.02,.99], hs:.46 } }, moves:blunt(1.25,['Hoe sweep','Back sweep','Hoe overhead']) },
   // The Log: heavy and slow, and it hurts a lot.
   log:{ name:'Log', hurts:'axe', sounds:WOOD, meets:.12, weight:HEAVY, moves:blunt(1.6,['Log sweep','Back sweep','Log overhead']) },
   // The Hammer: as heavy, and the slowest of all; a boss is strong enough to swing it at medium speed (pace in numbers.js).

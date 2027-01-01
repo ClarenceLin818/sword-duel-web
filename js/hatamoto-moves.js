@@ -2,6 +2,7 @@
 // fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get hatamoto_ in front.
 // At the end: how somebody he throws goes over his shoulder, and how they get up again.
 import { EXTRA, MOVE_SETS, samplePose, G, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
+import { CLASSES } from './weapon-classes.js';
 import { NUMBERS } from './numbers.js';
 import { free, from, enlist, wield } from './scout-moves.js';
 import { rise } from './samurai-moves.js';
@@ -11,9 +12,9 @@ const ease=x => x<=0?0:x>=1?1:x*x*(3-2*x), FR=[.13,0,.20], FL=[-.15,0,-.20], hs=
 const at=(pose, t, root, more) => ({ t, root, ...pose, ...free, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
 const one=(g, d, e, l) => ({ g, d, e, lw:0, l }); // the sword in the right hand alone, the left one at l
 
-// Ready: the sword upright beside his right shoulder. The block brings it down in front of him.
-export const guard={ p:[0,-.09,0], c:[4,-20,0], g:[.31,1.09,.27], d:[.20,.95,-.10], e:[0,.10,.99], hs };
-export const hold={ p:[0,-.13,-.03], c:[3,-6,0], g:[.20,1.10,.46], d:[-.42,.86,.22], e:[-.2,-.34,.92], hs };
+// Ready like everybody with a sword: on long arms in front of his thighs, the point up and ahead. The block brings it up in front of him.
+export const guard={ ...CLASSES.sword.rest.guard, p:[0,-.09,0], c:[4,-4,0], hs };
+export const hold={ p:[0,-.13,-.03], c:[3,-6,0], g:[.12,.90,.46], d:[-.42,.86,.22], e:[-.2,-.34,.92], hs };
 
 // ---------- the combo: the cuts of every sword, with the Samurai's rising cut in the middle ----------
 const attacks=wield('hatamoto','longsword',NUMBERS.hatamoto,{ guard, own:{ slash2:rise } }), left=mv => from(attacks[mv].keys,attacks[mv].chain); // left: the pose in which the next one begins

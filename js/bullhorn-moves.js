@@ -1,7 +1,7 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules here, only numbers.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like orc-moves.js, but a log has no edge.
 import { R, add, cross, frame, put, elbow, trunkOf, shoulderOf, legs, arm, heaved, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -14,7 +14,7 @@ export const BODY = { hip:.64, spine:.80, shoulder:[.39,1.23,0], neck:1.22, head
 // turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
 export const GRIP = VARIANTS.treelog.grip; // how far below the right fist the left one holds the log
 // He stands with the log over his right shoulder.
-const G = { p:[0,-.05,0], c:[9,-6,0], r:[.27,.97,.50], rd:[.44,.66,-.61], ed:[0,.68,.73], l:[-.56,.66,.24], two:1, sl:0, turn:-3.5, er:26, el:30, fr:[.21,0,-.08], fl:[-.21,0,.12], look:-5, spin:0, up:0 };
+const G = { p:[0,-.05,0], c:[9,-6,0], r:[.22,.66,.56], rd:[.42,.52,.74], ed:[0,-.82,.57], l:[-.56,.66,.24], two:1, sl:0, turn:-3.5, er:26, el:30, fr:[.21,0,-.08], fl:[-.21,0,.12], look:-5, spin:0, up:0 };
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, all still at a fighter's size and from his own middle on the floor.
@@ -33,7 +33,7 @@ export function bossSticks(q) { const b=bossBones(q).log; return { log:[0,BODY.l
 export const bossStretch = q => { if (q.two<.99) return 0; const B=bossBones(q); return len(sub(add(B.fore_l.at,B.fore_l.y,BODY.fore),add(B.log.at,B.log.y,-GRIP))); };
 
 // ---------- sampling ----------
-export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); return q; }
+export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); q.low=lowOf(clip); return q; }
 function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);

@@ -1,7 +1,7 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
 import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit, arm, fitted } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('mounted'); // damage and posture of every attack
@@ -51,7 +51,7 @@ export function bossSticks(q) { const B=bossBones(q), b=B.sword, h=[0,1,2].map(i
 
 // ---------- sampling ----------
 const clamp=(x,a,b) => Math.min(b,Math.max(a,x));
-export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); return q; }
+export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); q.low=lowOf(clip); return q; }
 function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);

@@ -1,7 +1,7 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
 import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit, arm, hanging, fitted } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
 export { along, mixed as mixPose };
@@ -57,7 +57,7 @@ export function drawn(m, size=SCALE) {
   const made={ ...m, lines, plain, footing:feet }; if (m.chain!=null) made.feet=feet.map(f => f(m.chain)); return made; }
 export function bossPose(clip, t) {
   t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), b=track(L.bow,t), c=track(L.body,t), a=track(L.arrow,t);
-  return { led:ledAt(clip,t), p:track(L.hips,t), c, turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(b[0],b[1]), wd:flat(...b), string:track(L.string,t), off:track(L.off,t), arrow:aimed(a[0],a[1]), elbow:track(L.elbow,t)[0], none:+!!(clip.gone&&t>=clip.gone[0]&&t<clip.gone[1]), lie:ease((Math.abs(c[0])-45)/35)*Math.sign(c[0]), fr:clip.footing[0](t), fl:clip.footing[1](t) }; }
+  return { led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c, turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(b[0],b[1]), wd:flat(...b), string:track(L.string,t), off:track(L.off,t), arrow:aimed(a[0],a[1]), elbow:track(L.elbow,t)[0], none:+!!(clip.gone&&t>=clip.gone[0]&&t<clip.gone[1]), lie:ease((Math.abs(c[0])-45)/35)*Math.sign(c[0]), fr:clip.footing[0](t), fl:clip.footing[1](t) }; }
 
 // ---------- attacks ----------
 // Both shots end alike: his right hand flies back, takes the next arrow out of the quiver behind his right hip and lays it on the string. The times count from the moment the arrow leaves.

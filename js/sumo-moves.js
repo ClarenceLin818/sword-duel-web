@@ -2,7 +2,7 @@
 // No drawing and no rules here, only numbers. Laid out like scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit, arm, outwards } from './body.js';
-import { ledAt } from './handling.js';
+import { ledAt, lowOf } from './handling.js';
 export { along };
 import { blows, NUMBERS } from './numbers.js';
 const HURT=blows('sumo'); // damage and posture of every attack
@@ -51,7 +51,7 @@ export const DASHING={ cycle:.30, long:.30, high:.13 };
 const patter=(q, u, k) => { for (const [s,n,o] of [['fr',1,0],['fl',-1,.5]]) { const w=((u+o)%1+1)%1, z=w<.5?1-w*4:-1+(w-.5)*4, y=w<.5?0:Math.sin((w-.5)*2*Math.PI); q[s]=[q[s][0]+(n*.21-q[s][0])*k,q[s][1]*(1-k)+y*DASHING.high*k,q[s][2]*(1-k)+(z*DASHING.long-.06)*k]; } q.p[1]+=.02*k*Math.cos(u*4*Math.PI); q.c[1]+=7*k*Math.sin(u*2*Math.PI); q.c[2]+=4*k*Math.cos(u*2*Math.PI); };
 const pressed=t => HOLD.squeezes.reduce((a,x) => a+(t<x-.14?0:t<x?ease((t-x+.14)/.14):Math.exp(-(t-x)/.13)),0); // how hard he squeezes right now, 0 to 1
 export function bossPose(clip, t, far=1) {
-  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), hips=track(L.hips,t), late=track(L.hips,Math.max(0,t-.09)), q={ led:ledAt(clip,t), p:hips, c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, gut:0, long:0, bob:Math.max(-.05,Math.min(.05,(late[1]-hips[1])*.45)), sway:Math.max(-30,Math.min(30,(late[2]-hips[2])*160)), fr:clip.footing[0](t), fl:clip.footing[1](t) };
+  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), hips=track(L.hips,t), late=track(L.hips,Math.max(0,t-.09)), q={ led:ledAt(clip,t), low:lowOf(clip), p:hips, c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], spin:0, up:0, gut:0, long:0, bob:Math.max(-.05,Math.min(.05,(late[1]-hips[1])*.45)), sway:Math.max(-30,Math.min(30,(late[2]-hips[2])*160)), fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (clip.run!=null) { const k=ease((t-clip.run)/.10); if (k>0) patter(q,(t-clip.run)/DASHING.cycle,k); q.sway-=30*k; }
   if (clip.holds) { const k=pressed(t); q.gut=1.1*k; q.c[0]-=7*k; q.look+=9*k; q.p[2]+=.02*k; q.jaw=Math.max(q.jaw,.7*k); }
   const chest=trunk(q).chest;
