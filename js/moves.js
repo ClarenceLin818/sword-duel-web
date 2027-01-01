@@ -1281,9 +1281,9 @@ const spinClip = (type, G) => {
     { t:start*.72, ...still, turn:S.wind, p:[.03,-S.sink-.03,-.05], c:[5,-48,3], ...A, g:[A.g[0]*.74,A.g[1]+.08,-.08], d:[.60,.10,-.79], e:[.79,0,.60], ...wide } ];
   // Three times round at an even speed, a little higher each time. One foot pushes while the body pivots on the other.
   for (let k=0;k<=12;k++) { const y=.05*(k/4-1), step=k%4; keys.push({ t:start+S.turn*k/4, ...still, turn:-90*k, ...out(y), fr:[.20,step===1||step===2?.09:0,step===1?.24:.14], fl:[-.21,step===3?.07:0,step===3?-.26:-.16] }); }
-  // The weapon runs on across the front, and the body comes to rest facing the way it began.
-  keys.push({ t:end+S.home*.28, ...still, turn:-1080, p:[-.02,-S.sink-.04,.03], c:[13,30,-5], g:[-.12,.96,.44], d:[-.50,-.10,.86], e:[-.86,0,-.50], lw:1, l:G.l||A.l, ...(G.hs&&{ hs:G.hs }), ...wide },
-    { t:end+S.home*.50, ...still, turn:-1080, p:[-.02,-S.sink-.02,.03], c:[12,32,-4], g:[-.14,.95,.42], d:[-.56,-.06,.83], e:[-.83,0,-.56], ...wide },
+  // The weapon runs on across the front, and the body comes to rest facing the way it began. It slows down on the way, so that it doesn't stop with a jerk.
+  keys.push({ t:end+S.home*.42, ...still, turn:-1080, p:[-.02,-S.sink-.04,.03], c:[13,30,-5], g:[-.12,.96,.44], d:[-.50,-.10,.86], e:[-.86,0,-.50], lw:1, l:G.l||A.l, ...(G.hs&&{ hs:G.hs }), ...wide },
+    { t:end+S.home*.58, ...still, turn:-1080, p:[-.02,-S.sink-.02,.03], c:[12,32,-4], g:[-.14,.95,.42], d:[-.56,-.06,.83], e:[-.83,0,-.56], ...wide },
     { t:total, ...still, turn:-1080, ...G, ...stance });
   return { name:'Spin attack', cut:'Level, three times all the way round', as:'slash1', hit:start, end, turns:3, turn:S.turn, guard:end+S.home*.55, total, side:'parryL', keys }; };
 for (const [pre,type,stands] of [['','sword',G],['axe_','axe',WEAPONS.axe.guard],['spear_','spear',WEAPONS.spear.guard]]) prepare(EXTRA[pre+'spinAttack']=spinClip(type,{ lw:1, l:[-.1,1.1,.42], ...stands }));

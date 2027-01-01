@@ -28,6 +28,8 @@ export function ledAt(clip, t) { let k=1; const blow=(a, b) => { const x=Math.ma
   if (clip.hits) for (const h of clip.hits) blow(h.at,h.end??h.at); else if (clip.hit!=null) blow(clip.hit,Math.max(clip.end??0,clip.free??0,clip.hit)); if (clip.release!=null) blow(clip.release,clip.release); return k; }
 // Whether the rule for level blows counts in a clip, 1 or 0: not for a throw, a spell or a critical strike, which go to a place of their own.
 export const lowOf=clip => clip.release!=null||clip.critical||clip.jump||clip.hits?.length&&clip.hits.every(h => h.by==='none')?0:1;
+// Whether his right hand only holds its sword still while the left one strikes, for whoever has one in each.
+export const restsOf=clip => !!clip.hits?.length&&clip.hits.every(h => h.by==='l');
 // Between two poses.
 export const ledOf=(a, b, k) => { const x=a.led??1; return x+((b.led??1)-x)*k; };
 // How far an arm of this length may reach. far: where it ends without the rule.

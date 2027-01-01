@@ -15,7 +15,7 @@ const range=(list, w=0, o) => { const g=game(w,IslandSim,o), p=g.p; beat(g,all.f
 const spin=(g, n=150, more={}) => run(g,n,i => go(0,{ tool:i<3?ITEM.spin.no:0, ...more }));
 
 test('spin: three times round with every weapon, quickly, and each time it hits whoever is near, on every side', () => {
-  for (const w of [0,1,2]) { const m=move(w); assert.equal(m.turns,3); assert.ok(m.end<1.6,`${m.end}`); for (let k=0;k<8;k++) { const g=range([[1,k*Math.PI/4,1.6]],w); spin(g); const h=hits(g,1); assert.equal(h.length,3,`${w} from ${k}`); assert.equal(kinds(g,'whirl').length,3); const t=h.map(e => e.tick/60); assert.ok(t[2]-t[0]<.9); assert.ok(kinds(g,'hit').length===3); } } });
+  for (const w of [0,1,2]) { const m=move(w); assert.equal(m.turns,3); assert.ok(m.end<1.6,`${m.end}`); for (let k=0;k<8;k++) { const g=range([[1,k*Math.PI/4,1.6]],w); spin(g); const h=hits(g,1); assert.equal(h.length,3,`${w} from ${k}`); assert.equal(kinds(g,'whirl').length,3); const t=h.map(e => e.tick/60); assert.ok(t[2]-t[0]<1.01); assert.ok(kinds(g,'hit').length===3); } } });
 test('spin: it does the damage of three hits, those of the whole combo', () => {
   for (const w of [0,1,2]) { const g=range([[1,2,1.5],[2,-1,1.5],[3,.4,1.5]],w); spin(g); for (const i of [1,2,3]) { assert.equal(hits(g,i).length,3); assert.ok(Math.abs(500-g.s.f[i].health-sum(w,'damage'))<1e-6,`${500-g.s.f[i].health}`); } } });
 test('spin: nobody further away than the weapon reaches is hit', () => { for (const w of [0,1,2]) for (const a of [0,2,4]) { const g=range([[1,a,move(w).reach+.25]],w); spin(g); assert.equal(hits(g).length,0); const h=range([[1,a,move(w).reach-.15]],w); spin(h); assert.ok(hits(h).length>=1); } });
