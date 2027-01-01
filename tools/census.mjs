@@ -13,6 +13,9 @@ export const HANDS={
   bent:  { says:'the arm is still bent as the blow lands (under 75% stretched)', of:o => Math.max(-9,...both(o,h => h.ext)), misses:v => v>0&&v<.75, worst:1 },
   locked:{ says:'the arm is locked straight as the blow lands (over 97%)', of:o => Math.max(-9,...both(o,h => h.ext)), misses:v => v>.97, worst:-1 },
   elbow: { says:'an elbow stands above the shoulder while its hand is below it (by over 0.10 arm lengths)', of:o => Math.max(-9,...both(o,h => h.elbow)), misses:v => v>.10, worst:-1 },
+  body:  { says:'a fist, a forearm or the weapon goes through the own trunk or head (over 0.05 arm lengths)', of:o => Math.max(o.body.fist,o.body.fore,o.body.trunk,o.body.head), misses:v => v>.05, worst:-1 },
+  swing: { says:'an elbow spins round the arm faster than 1,200 degrees a second', of:o => o.body.swing, misses:v => v>1200, worst:-1 },
+  past:  { says:'at the end of a chop the weapon points on past the arms (over 20 degrees)', of:o => o.past??-99, misses:v => v>20, worst:-1 },
   wrist: { says:'the weapon folds back against the forearm (under 60 degrees)', of:o => Math.min(999,...both(o,h => h.wrist)), misses:v => v<60, worst:1 } };
 
 // The edge is measured in real fights, by tools/edge.mjs.

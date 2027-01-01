@@ -978,7 +978,7 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     // Which way the weapon and the chest are going when the blow ends.
     const dE = unit(at(m.ch.d,end)), was = plan.time(end-.012,0), dW = unit(at(m.ch.d,was)), swung = angle(blade('d',E),dE)>25, axis = unit(cross(dW,dE));
     const pace = angle(dW,dE)/.012, cE = at(m.ch.c,end), cW = at(m.ch.c,was), turn = unit([cE[0]-cW[0],cE[1]-cW[1],0]);
-    const brief = m===clips.dashAttack && !!W.stay; // little time after the blow: it goes just a quarter turn on and sinks less
+    const brief = (m===clips.dashAttack||m===clips.rollAttack) && !!W.stay; // little time after the blow: it goes just a quarter turn on and sinks less
     let past = swung && !stuck ? (brief ? Math.min(W.past,90) : W.past) : 0; const still = end+Math.min(W.stay||0,(brief ? .29 : .36)*(total-end)), goneAt = () => W.stay && past>8 ? total : Math.max(rest,end+W.back+.06); let gone = goneAt();
     const beyond = t => { if (!past||t<=end) return 0; const v=Math.min(pace*W.at,3*past), b=end+W.back, r=.3*past; // peak, most of the way back, then a slow drift
       if (t<end+W.at) return glide((t-end)/W.at, past, v, 0); if (W.stay&&past>8) return t<still ? past : past*(1-ease((t-still)/(gone-still))); if (t<b) return past-glide((t-end-W.at)/(W.back-W.at), past-r, 0, r*(W.back-W.at)/(gone-b)); return r*(1-clamp((t-b)/(gone-b))); };

@@ -37,7 +37,7 @@ export const CLASSES={
   axe:{ name:'Axe', hurts:'axe', sounds:null, meets:.20,
     rest:{ guard:{ p:[0,-.08,0], c:[5,10,0], g:[.05,.64,.42], d:[-.30,.55,.78], e:[-.2,-.78,.55], hs:.20 },
       block:{ g:[.05,.88,.42], d:[-.42,.88,.22], e:[.1,-.2,1], hs:.20 } },
-    hold:{ arms:.92, low:.20, lift:.3, down:.44, ahead:38, most:.52, away:.05, upright:8, floor:.22, line:.10, widen:0 },
+    hold:{ arms:.92, low:.20, lift:.3, down:.44, ahead:38, most:.52, away:.14, upright:8, floor:.22, line:.10, widen:0 },
     moves:{
       slash1:{ name:'Side chop', side:'parryL', hit:.60, end:.70, chain:.78, guard:.92, total:1.30 },
       slash2:{ name:'Backhand hook', side:'parryR', hit:.50, end:.60, chain:.68, guard:.85, total:1.20 },

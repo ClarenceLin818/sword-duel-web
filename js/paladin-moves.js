@@ -1,7 +1,7 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, elbow, hilted } from './body.js';
 import { ledAt, lowOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
@@ -186,7 +186,7 @@ export function bossBones(q) {
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   const H=hold(q,L);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
+    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,elbow(L.chest,k,0),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.25,0,1]);
     L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8+(q.toes?q.toes[k>0?0:1]:0),0); }
   const [a,b,c]=q.trail||[0,0,0]; L.cape=frame(put(L.chest,[0,.24,-.21]),pitch+Math.max(-4,a)*.8-Math.abs(b)*.25,yaw+b*.6,roll-b*.35+c); L.hair=frame(put(L.head,[0,.30,-.12]),pitch*.35+q.look+Math.max(-3,a)*.6-Math.abs(b)*.18,yaw*.25+b*.35,roll*.5-b*.4+c); // hang loose

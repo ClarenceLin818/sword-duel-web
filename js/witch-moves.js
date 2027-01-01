@@ -2,7 +2,7 @@
 // From half her health on an old one, bent double, who runs on hands and feet and slashes with her long nails. Her size, moves, skeleton and the shape of her kimono.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, sub, dot, len, unit, arm, outwards } from './body.js';
+import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, sub, dot, len, unit, arm, elbow } from './body.js';
 import { ledAt, lowOf } from './handling.js';
 export { along };
 import { blows } from './numbers.js';
@@ -19,7 +19,7 @@ const trunk=q => trunkOf(BODY,q,.35+.35*q.low);
 export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.3+q.look,yaw*.25+(q.aside||0),roll*.5+q.tilt);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), e=q[s+'e'], {hand,y}=arm(L,s,sh,q[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8+1.6*e,-.3),false,q.led), a=q[s+'c']*R;
+    const sh=shoulderOf(S,L.chest,k), e=q[s+'e'], {hand,y}=arm(L,s,sh,q[s],S.upper,S.fore,elbow(L.chest,k,85*e),false,q.led), a=q[s+'c']*R;
     const inner=unit(sub(add(L.chest.x.map(v => -v*k),L.chest.z,.35),y.map(v => v*dot(add(L.chest.x.map(v => -v*k),L.chest.z,.35),y)))), palm=add(inner.map(v => v*Math.cos(a)),y,-Math.sin(a)); // the palms face each other
     L['hand_'+s]=pointing(hand,add(y.map(v => v*Math.cos(a)),inner,Math.sin(a)),palm); }
   legs(L,S,q,.12+.5*q.low,-6);

@@ -1,6 +1,6 @@
 // The Archer of the Shogun's army: a player's size, in samurai armor, with a long bow. His size, moves, skeleton and how the bow bends. No drawing and no rules here, only numbers.
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so that he can wear what is made for them.
-import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit, arm, hanging, fitted } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, bend, trunkOf, ease, track, along, mixed, sub, dot, len, unit, arm, elbow, fitted } from './body.js';
 import { ledAt, lowOf } from './handling.js';
 import { blows } from './numbers.js';
 const HURT=blows('archer'); // damage and posture of every attack
@@ -25,7 +25,7 @@ function grip(q, { chest, head }) {
 export function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck,0]),pitch*.25+q.look,yaw*.14,roll*.5+q.tilt); const g=grip(q,L); L.bow=g.bow;
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulder(L.chest,k), up=s==='r'?q.elbow:0, {hand,y}=arm(L,s,sh,g[s],S.upper,S.fore+S.fist,hanging(L.chest,k,-.75+1.0*up),true), wrist=add(hand,y,-S.fist);
+    const sh=shoulder(L.chest,k), up=s==='r'?q.elbow:0, {hand,y}=arm(L,s,sh,g[s],S.upper,S.fore+S.fist,elbow(L.chest,k,55*up),true), wrist=add(hand,y,-S.fist);
     L['hand_'+s]=pointing(wrist,y,s==='l'?g.bow.y:L.chest.z); L['fist_'+s]={ ...L['hand_'+s], at:hand };
     const f=q['f'+s], toe=-k*12+(s==='r'?q.turn*.7:q.turn*.25), foot=frame([f[0],f[1]+S.ankle,f[2]],Math.min(50,f[1]*160)+(q.lie||0)*70,toe,0), hip=put(L.pelvis,[S.hipX*k,S.hipY,0]), [knee,ankle]=bend(hip,foot.at,S.thigh,S.shin,add([Math.sin(-toe*Math.PI/180),0,Math.cos(toe*Math.PI/180)],L.pelvis.x,k*.2));
     L['thigh_'+s]=pointing(hip,sub(knee,hip),foot.z); L['shin_'+s]=pointing(knee,sub(ankle,knee),foot.z); L['foot_'+s]={ ...foot, at:ankle }; }

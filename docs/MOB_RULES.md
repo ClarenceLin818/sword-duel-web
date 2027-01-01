@@ -121,10 +121,16 @@ Clarence, 30 Dec 2026: "weapons should share similar classes and attributes … 
 
 ## Hands and arms
 
-- One record for everybody, `js/handling.js`: how near a fist may come to the neck, how straight an arm may get, in shares of his own arm. The players and small enemies pass it in `solve` (`js/pose.js`), the big ones in `arm`, `heaved`, `shafted` and `hilted` (`js/body.js`), where the whole weapon moves along, so that no fist lets go.
-- The rule for the neck is on, for hands that hold a weapon. A hand that comes too near is led round, and takes the weapon and the other hand along. The rule for straight arms is off (`on:false`) until Clarence has seen clips of it.
-- No rule counts while a blow lands: `ledAt` in `js/handling.js` fades them out from .14 s before a blow until .14 s after it, so the times and places of all hits stay as they are drawn. Every pose out of a clip carries that as `led`: a new `bossPose` has to set it. What the census still lists is near the neck at the blow itself, and has to be drawn anew by hand.
-- After switching a rule on or changing its number: `node tools/blades.mjs` must leave `js/blades.js` as it is, `node tools/same.mjs` must name no fight, and `npm run census` shows what is left. Clips for Clarence: `node tools/film.mjs <out> --close --also neck.near=.5 --before ../before ...`.
+- One record for everybody, `js/handling.js`, in shares of somebody's own size. Players and small enemies pass it in `solve` (`js/pose.js`), the big ones in `arm`, `heaved`, `shafted`, `hilted` and `elbow` (`js/body.js`). The whole weapon always moves along, so that no fist lets go.
+- The rules, asked for by Clarence on 1 and 2 Jan 2027, all on:
+  - `level`: a weapon that lies level is swung in front of the waist or the middle of the body, and on long arms while it strikes. Hands over the head, to draw back, stay there.
+  - `line`: at the end of a chop, arms and weapon are one straight line. The weapon never points further down than the arms.
+  - `body`: no fist, forearm or weapon goes through the own trunk or head. No exceptions, for no boss.
+  - `hand`: the fist is straight in line with its forearm. The elbow hangs down and back (`hang`) and is carried along with the arm, so that it never spins round.
+  - `neck`: no hand on a weapon near the neck. `arm`: no arm locked straight.
+- The first three count in the blow too, so they change where a weapon travels, never when it hits. `neck` rests while a blow lands. Every pose out of a clip carries `led` (`ledAt`) and `low` (`lowOf`): a new `bossPose` has to set both. A throw, a jump attack and a critical strike go to a place of their own and have `low` 0.
+- A rule pushes, it doesn't draw. A hand that is drawn right through the body comes out with a jerk: move its path in the clip to the outside first.
+- After changing a number: `node tools/blades.mjs`, `node tools/edge.mjs`, `npm run census`. Quick pictures, before over after: `node tools/film.mjs <out> --stills --before ../before orcaxe,slash2,2`; clips for Clarence: `--close`.
 - What belongs to a kind of weapon is in its class in `js/weapon-classes.js`: `rest` (standing ready, holding a block), `hold` (how the hands go in a player's blows), and for a variant `grip` (how far apart the hands are on a big enemy's weapon).
 
 ## Changing something

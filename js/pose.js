@@ -3,7 +3,7 @@
 // centimetres divided by SC, z up, facing -y, left is +x.
 import { Vector3 as V, Matrix4 as M } from 'three';
 import { PIVOT } from './moves.js';
-import { HANDLING, counted, away, stretch, ledOf, lowered, flat, lined, rolled, hang } from './handling.js';
+import { HANDLING, counted, away, stretch, ledOf, lowered, flat, lined, rolled, hang, freed, BODY_SMALL, soft } from './handling.js';
 export const SC = 1.06;
 const D2 = Math.PI/180, P = (l,f,u) => new V(l,-f,u), cm = 100/SC;
 const S = Math.sin(48*D2), C = Math.cos(48*D2), UP = 29, FO = 27, HA = 13;
@@ -45,7 +45,7 @@ export function solve(q, turns={}) {
   B.neck_02=rigid(Rh,J.neck_02,at(B.neck_01,J.neck_02)); B.head=rigid(Rh,J.head,at(B.neck_02,J.head));
   const tj=add(J.pelvis,P(0,-12,4));
   B.crest_01=B.head.clone().multiply(rigid(Rx(turns.crest||0),HC,HC)); B.tail_01=B.pelvis.clone().multiply(rigid(Rx(turns.tail||0),tj,tj));
-  const chest=B.spine_05, g=W(q.g), d=W(q.d).normalize(), e=flatTo(W(q.e),d), blow=(1-(q.led??1))*(q.low??1), drawn=q.hs!=null?q.hs*cm:17, span=drawn>13&&drawn<30?drawn+(13-drawn)*blow*flat(d.z):drawn,  held=q.l&&W(q.l), led=HANDLING.neck.on?q.led??1:0;
+  const chest=B.spine_05, g=W(q.g), d=W(q.d).normalize(), e=flatTo(W(q.e),d), blow=(1-(q.led??1))*(q.low??1), drawn=q.hs!=null?q.hs*cm:17, span=drawn>13&&drawn<30?drawn+(13-drawn)*blow*flat(d.z):drawn,  held=q.l&&W(q.l), led=HANDLING.neck.on&&!q.bare?q.led??1:0;
   // span: how far apart the hands are. In a level blow the upper hand slides down to the lower one, so that both arms get long; on a spear they stay apart.
   // How a hand sits on what it holds: its shoulder, its wrist, and where its knuckles and its weapon point.
   let knuckles=null; const seat=(s, k) => { const n=b => b+'_'+s, own=s==='l'&&!!q.ld, D=own?W(q.ld).normalize():d, E=own?flatTo(W(q.le),D):e;
@@ -61,12 +61,17 @@ export function solve(q, turns={}) {
     return { bone, sh, kn, dl, D, wrist:grip.clone().addScaledVector(kn,-8) }; };
   // A level blow goes lower and on long arms, by the rule for it in handling.js. The middle between the hands counts, and both go together with the weapon. Then the weapon comes as near as the shorter arm needs, so that no hand leaves it.
   { const neck=at(chest,J.neck_01), two=lw>.5&&!q.ld, most=UP+FO-.3, far=s => { const { sh, wrist }=seat(s,s==='l'?1:-1); return wrist.distanceTo(sh); };
-    const level=(v, d, hands) => { v.z-=lowered(neck.z-(v.z-(hands>1?d.z*span/2:0)),NT,d.z,blow)*(q.low??1); const k=blow*flat(d.z), own=v===g?['r']:['l'];
-      const over=() => Math.max(...(hands>1?['r','l']:own).map(far)); if (k>0) { const from=hands>1?neck:at(chest,J['upperarm_'+own[0]]), out=new V(v.x-from.x,v.y-from.y,0), was=v.clone(); if (out.length()>4) { out.normalize(); const want=HANDLING.level.arms*(UP+FO); if (over()<want) { let a=0, b=30; for (let i=0;i<9;i++) { const x=(a+b)/2; v.copy(was).addScaledVector(out,x); if (over()<want) a=x; else b=x; } v.copy(was).addScaledVector(out,a*k); } } } };
+    const level=(v, d, hands) => { v.z-=lowered(neck.z-(v.z-(hands>1?d.z*span/2:0)),NT,d.z,blow,v.z)*(q.low??1); const k=blow*flat(d.z), own=v===g?['r']:['l'];
+      const over=() => Math.max(...(hands>1?['r','l']:own).map(far)); if (k>0) { const from=hands>1?neck:at(chest,J['upperarm_'+own[0]]), out=new V(v.x-from.x,v.y-from.y,0), was=v.clone(); const wide=soft(out.length()/25); if (wide>.01) { out.normalize(); const want=HANDLING.level.arms*(UP+FO); if (over()<want) { let a=0, b=30; for (let i=0;i<9;i++) { const x=(a+b)/2; v.copy(was).addScaledVector(out,x); if (over()<want) a=x; else b=x; } v.copy(was).addScaledVector(out,a*k*wide); } } } };
     level(g,d,two?2:1); // and then the end of a chop, arms and weapon in one line
     const from=two?at(chest,J.upperarm_r).add(at(chest,J.upperarm_l)).multiplyScalar(.5):at(chest,J.upperarm_r), mid=g.clone().addScaledVector(d,two?-span/2:0), side=v => [v.x,v.z,v.y], line=(q.low??1)&&drawn<30?lined(side(from),HANDLING.level.arms*(UP+FO)+6,side(mid),side(d),side(e),105/SC):null;
     if (line) { const [m,to]=line; d.set(to[0],to[2],to[1]); e.copy(flatTo(e,d)); g.copy(mid).add(new V(m[0],m[2],m[1])).addScaledVector(d,two?span/2:0); } if (q.ld) level(held,W(q.ld).normalize(),1);
     if (two) for (let i=0;i<8;i++) { let moved=false; for (const [s,k] of [['r',-1],['l',1]]) { const { sh, wrist }=seat(s,k), o=sub(sh,wrist), n=o.length(); if (n>most) { g.addScaledVector(o,(n-most)/n); moved=true; } } if (!moved) break; } }
+  // No hand, forearm or weapon goes through the own body. A throw, a grab and a critical strike too.
+  { const neck=at(chest,J.neck_01), body={ trunk:[at(B.pelvis,J.pelvis).toArray(),neck.toArray()], ball:at(B.head,HC).toArray(), thick:BODY_SMALL.trunk, round:BODY_SMALL.head }, front=turnRaw(chest,FW).toArray(), long=(drawn<30?95:150)/SC, line=(v,d) => [v.clone().addScaledVector(d,-18/SC).toArray(),v.clone().addScaledVector(d,long).toArray()];
+    const limb=(s,k,v) => by => { const was=v.clone(); v.add(new V(...by)); const { sh, wrist }=seat(s,k), el=ik(sh,wrist,UP,FO,elbowOf(chest,k,sub(wrist,sh).normalize())); v.copy(was); return [el[0].toArray(),el[1].toArray()]; }, two=lw>.5&&!q.ld;
+    if (!q.bare) { const by=freed([g.toArray(),...(two?[g.clone().addScaledVector(d,-span).toArray()]:[])],[line(g,d)],body,front,[limb('r',-1,g),...(two?[limb('l',1,g)]:[])]); if (by) g.add(new V(...by));
+      if (q.ld) { const e=W(q.ld).normalize(), by=freed([held.toArray()],[line(held,e)],body,front,[limb('l',1,held)]); if (by) held.add(new V(...by)); } } }
   // The rule for the neck in handling.js, which the big enemies go by too. A hand that has to be led round takes its whole weapon along, and the other hand with it. A hand that holds nothing may go where it likes: to a flask, or to its own chin in a fist fight.
   if (led>0) { const neck=at(chest,J.neck_01).toArray(), r=seat('r',-1), R=r.wrist, l=seat('l',1), by=new V(), far=(w, on) => counted(w.toArray(),neck,UP+FO,on), fr=far(R,1), fl=far(l.wrist,q.ld?1:Math.max(0,lw*2-1));
     const out=(w, far) => { const a=w.clone().add(by).toArray(), b=away(a,neck,far); if (b!==a) by.add(new V(...b).sub(new V(...a))); return b!==a; };
