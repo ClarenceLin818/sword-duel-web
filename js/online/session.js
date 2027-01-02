@@ -182,14 +182,14 @@ export class Session {
       text.length > PIECE_LENGTH
     )
       return null;
-    if (this.pieces?.tick !== tick) {
-      if (this.pieces?.tick > tick) return null;
-      this.pieces = { tick, texts: Array(count).fill(null) };
+    if (this.parts?.tick !== tick) {
+      if (this.parts?.tick > tick) return null;
+      this.parts = { tick, texts: Array(count).fill(null) };
     }
-    if (index < this.pieces.texts.length) this.pieces.texts[index] = text;
-    if (this.pieces.texts.includes(null)) return null;
-    const whole = this.pieces.texts.join('');
-    this.pieces.texts = [null];
+    if (index < this.parts.texts.length) this.parts.texts[index] = text;
+    if (this.parts.texts.includes(null)) return null;
+    const whole = this.parts.texts.join('');
+    this.parts.texts = [null];
     try {
       return JSON.parse(whole);
     } catch {
