@@ -25,10 +25,21 @@ export function buildKingdom(square, ramp) {
   const grit=[...Array(26)].map((_,i) => { const m=new T.Mesh(new T.OctahedronGeometry(.025+.012*(i%4),0),new T.MeshBasicMaterial({ color:'#B9B2A4' })); m.visible=false; m.userData.air=true; G.add(m); return m; });
 
   // ---------- Kingsbell Square, turned so that the castle stands ahead ----------
-  // Left out: the plain it had for itself, the two houses in the way of the road to the drawbridge, the two low walls where the wickets are, and the castle's old gate.
-  const stays=p => { if (!p.visible||p.group==='field') return false; const x=bx+p.location.y/100, z=bz-p.location.x/100; if (['houses','props'].includes(p.group)&&(x<300.5&&Math.abs(z)<5.4||Math.hypot(x-288.4,z-7.5)<5.6)) return false; if (/LowWall/.test(p.name)&&Math.abs(z)<.5) return false; return !/_(Gate|GateDoor|Curtain)_/.test(p.name)&&!(/_Banner_/.test(p.name)&&p.group==='castle'&&x<370); };
-  // The castle's front makes room for its great doors, and the keep and its tower for the hall.
-  const fit=p => { if (p.group!=='castle') return p; const x=bx+p.location.y/100, z=p.location.x/100, q={ ...p, location:{ ...p.location }, size:{ ...p.size } }, lift=to => { const top=p.location.z+p.size.z/2; q.size.z=top-to; q.location.z=(top+to)/2; }; if (x<370.6&&x>367&&Math.abs(Math.abs(z)-4.6)<.1) q.location.x=Math.sign(z)*690; else if (x<370&&Math.abs(z)<6&&/Merlon/.test(p.name)) q.location.z+=250; else if (/Keep_/.test(p.name)||/CastleTower/.test(p.name)&&x>376&&Math.abs(z)<12) lift(1300); else if (/_Slit_/.test(p.name)&&x>374&&p.location.z<1400||/_Banner_|_Badge_/.test(p.name)) q.location.z+=x>374?260:0; return q; };
+  // Left out, with the tag arena-only: the plain it had for itself, the two houses in the way of the road to the drawbridge, the two low walls where the wickets are, and the castle's old gate.
+  // The castle's front makes room for its great doors, and the keep and its tower for the hall. CHANGES: what happens to the pieces with each tag, in centimetres.
+  const raised = (piece, by) => ({ ...piece, location:{ ...piece.location, z:piece.location.z + by } });
+  const cutBelow = (piece, bottom) => {
+    const top = piece.location.z + piece.size.z / 2;
+    return { ...piece, location:{ ...piece.location, z:(top + bottom) / 2 }, size:{ ...piece.size, z:top - bottom } };
+  };
+  const CHANGES = {
+    'beside-doors':piece => ({ ...piece, location:{ ...piece.location, x:Math.sign(piece.location.x) * 690 } }),
+    'over-doors':piece => raised(piece, 250),
+    'above-hall':piece => cutBelow(piece, 1300),
+    'on-hall-front':piece => raised(piece, 260),
+  };
+  const fit = piece => (piece.tags || []).reduce((changed, tag) => CHANGES[tag]?.(changed) || changed, piece);
+  const stays = piece => !piece.tags?.includes('arena-only');
   const town=new T.Group(); town.add(...bodies({ ...square, pieces:square.pieces.filter(stays).map(fit) },ramp,{ uMid:{ value:new T.Vector3(bx,L.BOSS.up,bz) } })); town.position.set(bx,L.BOSS.up,bz); town.rotation.y=Math.PI/2; G.add(town);
   // dt, cam, fired, now: see drawTown. now.after: how far what lies behind the boss is open, see kingdom-endzone.js, or nothing.
   let sunk=0; const frame=(dt, cam, fired, now) => { W.frame(dt,cam,fired,now);

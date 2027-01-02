@@ -18,7 +18,7 @@ const { chromium }=need(found);
 // The page that does the filming. It is built here and served from the copy that is filmed, so that both copies are filmed the same way.
 const PAGE=`<!doctype html><html data-version="1"><canvas id=c width=640 height=520></canvas><script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script><script type=module>
 import * as T from 'three'; import { View } from './js/drawing/view.js'; import * as S from './js/rules/sim.js'; import { BOSSES } from './js/engines/bosses.js'; import { MOBS } from './js/engines/mobs.js'; import { needAll } from './js/definitions/catalog.js'; import * as H from './js/definitions/handling.js';
-const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const fighters=await get('data/fighters.json'), weapons=await get('data/weapons.json'), faces=await new T.TextureLoader().loadAsync('img/faces.png');
+const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const figures=await import('./js/drawing/figure-files.js').then(F => F.loadFigures(get),async () => ({ fighters:await get('data/fighters.json'), weapons:await get('data/weapons.json') })), faces=await new T.TextureLoader().loadAsync('img/faces.png');
 window.film=async (who, move, d, hot, close, label, also, stills) => { close||=stills;
   if (also) { const [,rule,key,n]=also.match(/^(\\w+)\\.(\\w+)=(.+)$/); H.HANDLING[rule][key]=+n; }
   const big=[...BOSSES,...MOBS].find(b => b.kit?.sticks&&(b.kit.id===who||b.id===who)), mob=!big&&MOBS.slice(1).find(m => m.id===who), w=S.WEAPON_IDS.indexOf(who);
@@ -29,7 +29,7 @@ window.film=async (who, move, d, hot, close, label, also, stills) => { close||=s
   else { g=new S.Sim(); g.begin([w,0],0); [x,y]=g.s.f; }
   if (!big) { g.s.phase='fight'; g.s.now=5; }
   const m=big?big.kit.M[move]:S.ARMS[x.w].M[move]; if (!m) throw new Error(who+' has no '+move);
-  const first=big?m.hits[0].at:m.hit, last=big?m.hits.at(-1).end:m.end, c=document.querySelector('#c'), v=new View(c,{ fighters, weapons },faces); await v.prepare?.(); v.R.setPixelRatio(1); v.R.setSize(640,520,false); v.cam.aspect=640/520; v.cam.updateProjectionMatrix();
+  const first=big?m.hits[0].at:m.hit, last=big?m.hits.at(-1).end:m.end, c=document.querySelector('#c'), v=new View(c,figures,faces); await v.prepare?.(); v.R.setPixelRatio(1); v.R.setSize(640,520,false); v.cam.aspect=640/520; v.cam.updateProjectionMatrix();
   v.setMap(g.s.map,false); for (let i=0;i<400&&!v.map;i++) { await new Promise(r => setTimeout(r,50)); v.setMap(g.s.map,false); } if (!v.map) throw new Error('no map');
   const two=document.createElement('canvas'); two.width=stills?1600:close?640:1280; if (stills) two.height=400; else two.height=520; const out=!big&&!mob&&/^(dash|roll)Attack$/.test(move)?move.slice(0,4):'', want=stills?[-1,first*.62,first,last]:[], paint=two.getContext('2d'), back=/^behind/.test(move), pics=[], you=g.s.f[0];
   const stand=() => { x.x=x.z=0; x.face=0; x.state='free'; x.t=0; x.slide=0; y.x=0; y.z=back?-d:d+(out==='roll'?4.3:out?2.3:0); y.face=back?0:Math.PI; y.health=100; y.posture=0; y.state='free'; y.slide=0; if (big) { x.hot=!!hot; x.wait=1e9; } else x.wait=1e9; };

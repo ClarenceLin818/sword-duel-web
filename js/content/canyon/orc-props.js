@@ -1,7 +1,7 @@
 // The things of the orcs' look: Orc Canyon and whatever map looks like it. What the words mean: area-props.js. Made for one area or a whole map, by whoever calls props().
 import { RIM } from '../../engines/areas/area-land.js';
 const D=Math.PI/180;
-// Their colours, on top of those of The Bonepit (data/orcpit.json).
+// Their colours, on top of those of The Bonepit (data/arenas/orcpit/).
 export const PAINT={ brass:{ hex:'#E9B44C' }, rockA:{ hex:'#8A4835' }, rockB:{ hex:'#753E30' }, rockC:{ hex:'#5F3A38' }, hide:{ hex:'#C49A6A' }, hide2:{ hex:'#A87B50' }, rope:{ hex:'#D3B27E' }, straw:{ hex:'#D9A94E' }, sage:{ hex:'#8C8A4C' }, sage2:{ hex:'#6F7344' }, ash:{ hex:'#4A3B3C' }, smoke:{ hex:'#8E6E6C', unlit:true }, dead:{ hex:'#7C5A48' }, mesa:{ hex:'#C27E5C', unlit:true }, mesa2:{ hex:'#D08E68', unlit:true }, spark:{ hex:'#FFD45A', unlit:true }, dark:{ hex:'#33222A' } };
 // Its things that are placed by x and z, and which of their words is a turn in degrees, or -1. An area that is turned turns them along, see inside() in area-props.js.
 const PLACED={ campfire:-1, torch:-1, rock:-1, boulder:-1, barrel:-1, bones:-1, shrub:-1, dead:-1, pike:2, gate:2, banner:2, hut:2, rack:2, logs:2, post:2, ribs:2, head:2, platform:2, crate:3, gather:-1, idol:2, stakes:2, sign:2, stone:-1, icicle:-1, flinger:2, heap:-1 };

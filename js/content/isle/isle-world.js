@@ -15,8 +15,8 @@ function flat(tris, mat) { // tris: [a, b, c, colour]
 
 // ember: the layout of Ember Isle. Comes back with the group, and frame(dt, camera, since), which moves the sea and the sky; since: seconds after the cannon fired.
 export function buildIsland(ember, ramp) { L.survey();
-  // Its own sea, far islands and clouds are left out, because the level has them already.
-  const isle={ ...ember, fog:{ ...ember.fog, fogDensity:0 }, pieces:ember.pieces.filter(p => p.visible&&p.group!=='far'&&!(p.group==='water'&&(p.material==='sea'||p.size.x===7000))) }; s0=7;
+  // Its own sea, far islands and clouds are left out, because the level has them already: in the file they have the tag arena-only.
+  const isle={ ...ember, fog:{ ...ember.fog, fogDensity:0 }, pieces:ember.pieces.filter(p => !p.tags?.includes('arena-only')) }; s0=7;
   const G=new T.Group(), toon=o => new T.MeshToonMaterial({ gradientMap:ramp, vertexColors:true, ...o });
   // ---------- land ----------
   const land=[]; for (const t of L.TRI) { const [a,b,c]=t.map(i => L.V[i]); if (Math.max(a[1],b[1],c[1])<=-3.2) continue;
@@ -107,7 +107,7 @@ export function buildIsland(ember, ramp) { L.survey();
   const frame=(dt, cam, since) => {
     time+=dt; sea.position.y=Math.sin(time*.7)*.09; foamy.forEach((m,i) => { m.material.opacity=.55+.4*Math.sin(time*.7+i*2.4); m.position.y=.02+i*.01; }); sky.position.copy(cam); eye.value.set(-(cam.z-bz),cam.y-by,cam.x-bx); // the camera as Ember Isle's own shaders know it
     const u=since<0?1:since/1.6, a=L.SHOT.tilt*D, s=Math.sin(a), c=Math.cos(a), [x,y,z]=L.SHOT.mouth; smoke.forEach((m,i) => { m.visible=u<1; if (u>=1) return; const q=i*2.4, o=1-(1-u)**3, l=(1+i%5)*o*1.1, r=(.4+(i%3)*.5)*o*1.6; m.position.set(x+c*l-s*Math.cos(q)*r,y+s*l+c*Math.cos(q)*r+u*.8,z+Math.sin(q)*r); m.scale.setScalar((.22+(i%4)*.10)*(1-u)*(1+o)); }); };
-  return { group:G, frame, haze:['#5597C8',90,560], floor:Object.values(ember.materials)[0].hex }; }
+  return { group:G, frame, haze:['#5597C8',90,560], floor:ember.materials[ember.floor].hex }; }
 
 // Everything of an arena but its sky, which stays round the camera here.
 const pieces=(J, ramp, over) => buildArena(J,ramp,over).children.filter(m => m.renderOrder!==-1);

@@ -5,7 +5,7 @@ export default {
     foes:'Peasants, Samurai, Archers, two Hatamoto and two Sumo are in the way. The Mountain Witch lives up a mountain beside the road, and her poison keeps hurting you for a while.', cover:'Houses, walls and trees hide you', treasure:'One chest is in the Mountain Witch’s hut, and one in a hidden garden in the castle. What is in them is different every time: a spin attack to learn, a fourth healing pot or Souls. Once the witch is beaten, a gate behind her hut opens a way straight into the castle.', shared:'You climb the road together.', loot:'and there’s something in both chests for each of you',
     gets:{ witch:() => 'The Mountain Witch is beaten|The gate behind her hut leads straight into the castle' }, empty:'There may be a special attack to learn in one of the chests on this road.',
     // cast: everybody who stands there, by his id, the boss last; test/maps.test.mjs compares it with the level's list of places. data: the arenas whose models it is drawn from.
-    cast:['peasant','samurai','archer','hatamoto','sumo','witch','shogun'], data:['kingdom','shogun'],
+    cast:['peasant','samurai','archer','hatamoto','sumo','witch','shogun'], data:['shogun'],
     // picture: the part of the level that its picture (img/level-castle.jpg) shows, in metres: its corner, how wide and how high; sea: the colour beyond it.
     picture:{ x:-16, z:-130, w:370, h:172, sea:'#8f9468' },
     // jumps: places to try the jump in God mode, see jump-spots.js.
