@@ -1,63 +1,504 @@
-// What the Endzone of Kingsbell Road looks like: the road and the gatehouse of the drawbridge, the way to the castle, and its hall with the thrones. Where all of it is: kingdom-endzone.js. What moves there, and the square itself: kingdom-world.js.
-// t: the things of town-props.js, by the places of the whole map. L: the land. What comes back is the roads and their low walls, for the screen: [a, b, c, colour, how much lighter].
+// What the Endzone of Kingsbell Road looks like: the road and the gatehouse of the drawbridge, the way to the castle, and its hall with the
+// thrones. Where all of it is: kingdom-endzone.js. What moves there, and the square itself: kingdom-world.js.
+// t: the things of town-props.js, by the places of the whole map. L: the land. What comes back is the roads and their low walls, for the
+// screen: [a, b, c, colour, how much lighter].
 import { TRIM } from './town-props.js';
-const D=Math.PI/180, SLAB='#8B8C92', COBBLE='#99907F';
-export function castle(t, L) {
-  const { ground, thing, wallOff, bell, flag, flames, tower, brazier, R, rr, add, block }=t;
+const DEGREE = Math.PI / 180,
+  SLAB = '#8B8C92',
+  COBBLE = '#99907F';
+export function castle(tools, map) {
+  const { ground, thing, wallOff, bell, flag, flames, tower, brazier, R: random, rr: randomIn, add, block } = tools;
   // Roads and their low walls are drawn in one go along a line of [x, z, height], so that nothing overlaps at a bend.
-  const paths=[], shift=(p, k, o) => { const n=(a,b) => { const x=b[0]-a[0], z=b[1]-a[1], l=Math.hypot(x,z); return [-z/l,x/l]; }, u=n(p[Math.max(0,k-1)],p[Math.max(1,k)]), v=n(p[Math.min(p.length-2,k)],p[Math.min(p.length-1,k+1)]), m=[u[0]+v[0],u[1]+v[1]], f=2*o/(m[0]*m[0]+m[1]*m[1]); return [p[k][0]+m[0]*f,p[k][1]+m[1]*f]; };
+  const paths = [],
+    shift = (line, index, options) => {
+      const normalBetween = (start, end) => {
+          const x = end[0] - start[0],
+            z = end[1] - start[1],
+            distance = Math.hypot(x, z);
+          return [-z / distance, x / distance];
+        },
+        point = normalBetween(line[Math.max(0, index - 1)], line[Math.max(1, index)]),
+        value = normalBetween(line[Math.min(line.length - 2, index)], line[Math.min(line.length - 1, index + 1)]),
+        material = [point[0] + value[0], point[1] + value[1]],
+        reach = (2 * options) / (material[0] * material[0] + material[1] * material[1]);
+      return [line[index][0] + material[0] * reach, line[index][1] + material[1] * reach];
+    };
   // A bar along the line p, from o0 to o1 beside it and from y0 to y1 over it.
-  const bar=(p, o0, o1, y0, y1, col) => { const at=(k,o,y) => { const [x,z]=shift(p,k,o); return [x,p[k][2]+y,z]; }, face=(a,b,c,d,mid) => { const j=(R()-.5)*.06, u=b.map((v,i) => v-a[i]), v=c.map((q,i) => q-a[i]), n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; if (n.reduce((s,q,i) => s+q*((a[i]+c[i])/2-mid[i]),0)<0) [b,d]=[d,b]; paths.push([a,b,c,col,j],[a,c,d,col,j]); }, om=(o0+o1)/2, ym=(y0+y1)/2, half=(k,m) => at(k,om,ym).map((v,i) => (v+at(m,om,ym)[i])/2); for (let k=1;k<p.length;k++) { const q=[[o0,y0],[o0,y1],[o1,y1],[o1,y0]]; q.forEach(([o,y],i) => { const [u,v]=q[(i+1)%4]; face(at(k-1,o,y),at(k,o,y),at(k,u,v),at(k-1,u,v),half(k-1,k)); }); } for (const k of [0,p.length-1]) face(at(k,o0,y0),at(k,o0,y1),at(k,o1,y1),at(k,o1,y0),half(k?k-1:1,k?k-1:1)); };
-  const wall=(p, o) => { const e=Math.sign(o)||1; bar(p,o,o+e*.42,-.7,.95,'#7B7A7C'); bar(p,o-e*.07,o+e*.49,.95,1.1,SLAB); }, road=(p, w) => { bar(p,-w,w,-.4,0,COBBLE); for (const o of [-w,w]) wall(p,o); };
-  { const B=L.BRIDGE, w=B.w, z=B.z; bar([[255.3,z,22.015],[263,z,22.015]],-w,w,-.4,0,SLAB); for (const o of [-w,w]) wall([[257.05,z,22],[263,z,22]],o); road([[274.98,z,19.4],...L.ROAD.slice(3,-1),[307.6,0,17]],w);
-    const pier=(x, len, top) => { add('box',[x,(top+L.LOW)/2-.4,z],[0,0,0],[len,2*w+1.4,top-L.LOW],'stone'); add('box',[x,top-.8,z],[0,0,0],[len+.4,2*w+1.9,.5],'stoneLight'); }; pier(260,6,22); pier(279,8.4,17.6);
+  const bar = (line, innerOff, outerOff, low, high, col) => {
+    const at = (index, options, y) => {
+        const [x, z] = shift(line, index, options);
+        return [x, line[index][2] + y, z];
+      },
+      face = (start, end, third, distance, mid) => {
+        const variation = (random() - 0.5) * 0.06,
+          toSecond = end.map((value, i) => value - start[i]),
+          toThird = third.map((half, i) => half - start[i]),
+          normal = [
+            toSecond[1] * toThird[2] - toSecond[2] * toThird[1],
+            toSecond[2] * toThird[0] - toSecond[0] * toThird[2],
+            toSecond[0] * toThird[1] - toSecond[1] * toThird[0],
+          ];
+        if (normal.reduce((sum, value, i) => sum + value * ((start[i] + third[i]) / 2 - mid[i]), 0) < 0) [end, distance] = [distance, end];
+        paths.push([start, end, third, col, variation], [start, third, distance, col, variation]);
+      },
+      middle = (innerOff + outerOff) / 2,
+      middleY = (low + high) / 2,
+      half = (index, material) => at(index, middle, middleY).map((value, i) => (value + at(material, middle, middleY)[i]) / 2);
+    for (let index = 1; index < line.length; index++) {
+      const turn = [
+        [innerOff, low],
+        [innerOff, high],
+        [outerOff, high],
+        [outerOff, low],
+      ];
+      turn.forEach(([options, y], i) => {
+        const [nextX, nextZ] = turn[(i + 1) % 4];
+        face(
+          at(index - 1, options, y),
+          at(index, options, y),
+          at(index, nextX, nextZ),
+          at(index - 1, nextX, nextZ),
+          half(index - 1, index),
+        );
+      });
+    }
+    for (const index of [0, line.length - 1])
+      face(
+        at(index, innerOff, low),
+        at(index, innerOff, high),
+        at(index, outerOff, high),
+        at(index, outerOff, low),
+        half(index ? index - 1 : 1, index ? index - 1 : 1),
+      );
+  };
+  const wall = (line, options) => {
+      const outwards = Math.sign(options) || 1;
+      bar(line, options, options + outwards * 0.42, -0.7, 0.95, '#7B7A7C');
+      bar(line, options - outwards * 0.07, options + outwards * 0.49, 0.95, 1.1, SLAB);
+    },
+    road = (line, width) => {
+      bar(line, -width, width, -0.4, 0, COBBLE);
+      for (const options of [-width, width]) wall(line, options);
+    };
+  {
+    const bridge = map.BRIDGE,
+      width = bridge.w,
+      z = bridge.z;
+    bar(
+      [
+        [255.3, z, 22.015],
+        [263, z, 22.015],
+      ],
+      -width,
+      width,
+      -0.4,
+      0,
+      SLAB,
+    );
+    for (const options of [-width, width])
+      wall(
+        [
+          [257.05, z, 22],
+          [263, z, 22],
+        ],
+        options,
+      );
+    road([[274.98, z, 19.4], ...map.ROAD.slice(3, -1), [307.6, 0, 17]], width);
+    const pier = (x, len, top) => {
+      add('box', [x, (top + map.LOW) / 2 - 0.4, z], [0, 0, 0], [len, 2 * width + 1.4, top - map.LOW], 'stone');
+      add('box', [x, top - 0.8, z], [0, 0, 0], [len + 0.4, 2 * width + 1.9, 0.5], 'stoneLight');
+    };
+    pier(260, 6, 22);
+    pier(279, 8.4, 17.6);
     // the arch and the grating at the terrace
-    for (const [e,x,len] of [[-1,257.1,2.4],[1,256.5,1.2]]) { add('box',[x,22+1.8,z+e*2.95],[0,0,0],[len,1.5,5.2],'stone'); add('box',[x,26.5,z+e*2.95],[0,0,0],[len+.2,1.7,.3],'stoneLight',TRIM); wallOff(x,z+e*2.95,len/2,.75,0); flag(256.5,z+e*2.95,180,4.2,26.6,false); } add('box',[256.5,25.9,z],[0,0,0],[1.1,4.4,.9],'stone'); add('box',[256.5,26.45,z],[0,0,0],[1.3,4.2,.2],'stoneLight',TRIM);
-    // From the arch a high wall follows the edge of the terrace until the parapet begins. The parapet itself leaves this stretch out, so nothing runs through anything.
-    { const p=[[253.4,10.72,22],[255,9.6,22],[256.3,9.95,22]]; bar(p,-.4,.4,-1.5,3.3,'#7B7A7C'); bar(p,-.5,.5,3.3,3.5,SLAB); bar([[253.2,10.15,22],[255.4,8.75,22]],-.6,.7,-.5,.02,COBBLE); }
-    // the gatehouse: two towers that hold the chains
-    for (const e of [-1,1]) tower(277.2,z+e*3.75,18.6,1.35,8.2,3.2); add('box',[277.2,25.4,z],[0,0,0],[1.4,5.4,1.4],'stone'); add('box',[277.2,26.2,z],[0,0,0],[1.7,5.4,.2],'stoneLight',TRIM); { const t=thing([277.2,25.4,z],0); bell(t,[.74,0,0],1); bell(thing([277.2,25.4,z],180),[.74,0,0],1); }
-    const [lx,lz]=L.LEVER2.at, ly=ground(lx,lz); add('box',[lx,ly+.42,lz],[0,0,0],[.7,.56,.9],'stone'); add('box',[lx,ly+.92,lz],[0,0,0],[.84,.66,.12],'stoneLight',TRIM); }
-  { // the way to the castle
-    const c=L.BOXES, y=17; add('box',[335.3,y-.2,0],[0,0,0],[3.4,4.6,.4],'cobbleB',{ floor:true }); add('box',[(336.5+371)/2,y-.2,0],[0,0,0],[34.6,8.8,.4],'cobbleA',{ floor:true }); add('box',[353,y+.02,0],[0,0,0],[33,2.6,.06],'cobbleB',{ ...TRIM, floor:true }); for (const e of [-1,1]) { const q=[[334.1,e*2.2,17],[336.5,e*2.2,17],[336.5,e*4.2,17],[367.6,e*4.2,17]]; wall(q,e*.001); for (const x of [346,356,366.6]) { add('box',[x,y+.8,e*4.45],[0,0,0],[.8,.8,2],'stone'); add('box',[x,y+1.9,e*4.45],[0,0,0],[1,1,.22],'stoneLight',TRIM); brazier([x,y+2.01,e*4.45],.55); } }
-    // the front: towers, lintel and the frame round the doors
-    const H=L.DOOR.high, h=L.DOOR.half; for (const e of [-1,1]) { add('box',[371,y+4.5,e*(h+17)/2],[0,0,0],[3,17-h,9.1],'stone'); add('box',[369.75,y+H/2,e*(h+.25)],[0,0,0],[.7,.6,H],'stoneLight'); add('box',[369.6,y+.4,e*(h+.3)],[0,0,0],[1,.9,.9],'stoneDark',TRIM); } add('box',[371,y+H+1.5,0],[0,0,0],[3.2,13,3],'stone'); add('box',[369.7,y+H+.35,0],[0,0,0],[.8,2*h+1.4,.7],'stoneLight'); add('box',[369.3,y+H+3,0],[0,0,0],[.5,11,.24],'stoneLight',TRIM); { const t=thing([369.36,y+H+1.75,0],180); t('box',[0,0,0],[0,0,0],[.1,2.4,2.2],'banner',TRIM); bell(t,[.1,0,0],2); }
-    { const H=L.DOOR.high, T=L.HALL.high, q=2*L.DOOR.half+.3; add('box',[372.8,y+(H+T)/2+.02,0],[0,0,0],[.4,q,T-H],'stoneMid'); add('box',[373.04,y+(H+T)/2+.02,0],[0,0,0],[.1,q,T-H-.04],'marble',TRIM); for (const [u,k] of [[H+.2,.34],[9.6,.26],[T-.95,.3]]) add('box',[373.12,y+u,0],[0,0,0],[.12,q-.1,k],'bright',TRIM); add('box',[373.12,y+10.55,0],[0,0,0],[.1,3.4,1.4],'royal',TRIM); }
-    // the hall: its shell with a great roof, windows along both sides, two rows of pillars, tables, and the throne at the end
-    const [x0,x1]=L.HALL.x, q=L.HALL.half, T=L.HALL.high, m=(x0+x1)/2, W=q+2.2; for (const e of [-1,1]) { add('box',[m,y+T/2-1.5,e*(q+1.1)],[0,0,0],[x1-x0,2.2,T+3],'stoneMid'); add('box',[m,y+T/2,e*(q-.03)],[0,0,0],[x1-x0,.1,T],'marble',TRIM); add('box',[m,y+1.45,e*(q-.08)],[0,0,0],[x1-x0,.12,2.9],'royal2',TRIM); for (const [u,k] of [[.12,.24],[2.95,.2],[9.6,.26],[T-.95,.3]]) add('box',[m,y+u,e*(q-.12)],[0,0,0],[x1-x0,.2,k],'bright',TRIM); for (let x=374.4;x<409;x+=2.5) { add('box',[x,y+1.55,e*(q-.16)],[0,0,0],[1.7,.06,1.9],'bright',TRIM); add('box',[x,y+1.55,e*(q-.19)],[0,0,0],[1.45,.06,1.65],'royal',TRIM); } add('box',[372.8,y+T/2,e*(h+q)/2],[0,0,0],[.4,q-h+.1,T],'stoneMid'); add('box',[373.04,y+T/2,e*(h+q)/2],[0,0,0],[.1,q-h,T],'marble',TRIM); add('box',[373.12,y+4.6,e*7.4],[0,0,0],[.1,2.4,6.4],'royal',TRIM); bell(thing([373.1,y,e*7.4],0),[.14,5,0],1.5); add('box',[373.15,y+7.9,e*7.4],[0,0,0],[.2,2.8,.2],'bright',TRIM);
-      for (let x=376.9;x<404;x+=5) { add('box',[x,y+6.3,e*(q-.02)],[0,0,0],[2.1,.2,5.6],'bright',TRIM); for (const f of [-1,1]) add('box',[x+f*1.25,y+6.1,e*(q-.2)],[0,0,0],[.55,.3,6.4],'royal',TRIM); add('box',[x,y+9.2,e*(q-.24)],[0,0,0],[3.3,.4,.7],'royal2',TRIM); add('box',[x,y+6.3,e*(q-.12)],[0,0,0],[1.6,.2,5.1],'window',TRIM); add('box',[x,y+6.3,e*(q-.16)],[0,0,0],[.12,.2,5.1],'bright',TRIM); if (x>386) { add('box',[x,y+6.3,e*(W+.04)],[0,0,0],[2.1,.2,5.6],'stoneLight',TRIM); add('box',[x,y+6.3,e*(W+.1)],[0,0,0],[1.6,.2,5.1],'window',TRIM); add('box',[x+2.5,y+T/2-1.2,e*(W+.4)],[0,0,0],[1,1.2,T+2],'stone'); } } }
-    add('box',[x1+.9,y+T/2-1.5,0],[0,0,0],[1.8,2*W,T+3],'stoneMid'); add('box',[(372.6+x1+1.8)/2,y+T+.4,0],[0,0,0],[x1+1.8-372.6,2*W,.8],'stone',{ over:true }); add('cylinder',[(385+x1+2.4)/2,y+T+.8+2.6,0],[90,0,0],[10.4,(2*W+1.4)/Math.sqrt(.75),x1+2.4-385],'roof',{ sides:3, over:true });
-    for (let i=0;i<19;i++) for (let k=0;k<10;k++) add('box',[372+i*2,y-.16,(k-4.5)*2],[0,0,0],[2,2,.32],(i+k)%2?'marble':'marble2',{ castShadow:false, trim:true, floor:true });
-    add('box',[388.4,y+.02,0],[0,0,0],[30,3.7,.05],'bright',{ ...TRIM, floor:true }); add('box',[388.4,y+.035,0],[0,0,0],[30,2.9,.06],'royal',{ ...TRIM, floor:true }); for (const [a,k] of [[403.7,.25],[404.3,.5]]) add('box',[(a+x1)/2,y+k-.25,0],[0,0,0],[x1-a,2*q-.1,.5],'gold',{ trim:true, floor:true }); add('box',[(404.3+406.2)/2,y+.52,0],[0,0,0],[1.9,2.9,.05],'royal',{ ...TRIM, floor:true });
-    for (const [x,z,r] of L.PILLARS) { add('cylinder',[x,y+T/2,z],[0,0,0],[2*r,2*r,T],'marble',{ sides:10 }); add('cylinder',[x,y+.4,z],[0,0,0],[2.7*r,2.7*r,.8],'royal2',{ sides:8, trim:true }); add('cylinder',[x,y+T-.6,z],[0,0,0],[3.2*r,3.2*r,1.1],'bright',{ sides:8, trim:true }); for (const u of [.88,3.6,9.4]) add('cylinder',[x,y+u,z],[0,0,0],[2.35*r,2.35*r,.18],'bright',{ sides:10, trim:true }); add('box',[x-r-.06,y+7.2,z],[0,0,0],[.08,1.05,3.2],'royal',TRIM); bell(thing([x,y,z],180),[r+.12,7.4,0],.75); const e=Math.sign(z), p=[x,y+3,z-e*(r+.2)]; add('box',p,[0,0,0],[.2,.4,.2],'iron',TRIM); flames([p[0],p[1]+.1,p[2]-e*.1],.4); }
-    // Tables laid for a feast, and benches on legs.
-    for (const [x,z,a,b] of L.TABLES) { const top=y+.98, set=(u, v, h, w, tall, m, o={}) => add('cylinder',[x+u,top+h+tall/2,z+v],[0,rr(0,40),0],[w,w,tall],m,{ sides:8, ...TRIM, ...o }); add('box',[x,y+.92,z],[0,0,0],[2*a,2*b,.12],'plank'); add('box',[x,y+.99,z],[0,0,0],[2*a+.1,.42,.04],'royal',TRIM); for (const e of [-1,1]) add('box',[x+e*(a-.4),y+.43,z],[0,0,0],[.2,2*b-.2,.86],'plank2',TRIM); add('box',[x,y+.3,z],[0,0,0],[2*a-.9,.14,.16],'plank2',TRIM);
-      for (const e of [-1,1]) { const v=e*(b+.5); add('box',[x,y+.48,z+v],[0,0,0],[2*a-.1,.36,.1],'plank'); for (const f of [-1,0,1]) { for (const g of [-1,1]) add('box',[x+f*(a-.4),y+.215,z+v+g*.11],[0,0,0],[.12,.1,.43],'plank2',TRIM); add('box',[x+f*(a-.4),y+.16,z+v],[0,0,0],[.08,.2,.08],'plank2',TRIM); }
-        // a plate and a goblet for each seat, with something different on every plate
-        for (let i=0;i<4;i++) { const u=(i-1.5)*1.1, w=e*.33, k=(i+(e>0?2:0)+Math.round(x))%4; set(u,w,0,.36,.03,'plate',{ sides:10, top:1.15 }); set(u+.27,w-e*.05,0,.13,.03,'bright'); set(u+.27,w-e*.05,.03,.05,.09,'bright',{ sides:6 }); set(u+.27,w-e*.05,.12,.11,.14,'bright',{ top:1.35 }); set(u+.27,w-e*.05,.245,.125,.02,'wine');
-          if (k===0) { set(u,w,.03,.22,.09,'ham',{ top:.8 }); set(u+.02,w,.12,.07,.03,'plate'); } else if (k===1) { set(u-.05,w,.03,.17,.10,'bread',{ top:.7 }); add('box',[x+u+.09,top+.07,z+w],[0,30,0],[.12,.08,.08],'cheese',TRIM); } else if (k===2) { set(u-.05,w-.03,.03,.12,.11,'apple',{ sides:7, top:.75 }); set(u+.07,w+.03,.03,.11,.12,'pear',{ sides:7, top:.55 }); } else { add('box',[x+u,top+.075,z+w],[0,20,0],[.2,.13,.09],'cheese',TRIM); set(u-.10,w+.04,.03,.08,.07,'grape',{ sides:6 }); } } }
-      // the middle: a ham on a dish, a pie, loaves, a cheese, a bowl of fruit and a jug
-      set(0,0,.03,.52,.04,'bright',{ sides:10, top:1.1 }); add('cylinder',[x-.02,top+.19,z],[0,0,90],[.27,.27,.36],'ham',{ sides:8, top:.7, ...TRIM }); add('cylinder',[x-.28,top+.19,z],[0,0,90],[.07,.07,.2],'plate',{ sides:6, ...TRIM });
-      set(-.85,0,.03,.4,.10,'crust',{ sides:10, top:1.1 }); set(-.85,0,.13,.4,.05,'bread',{ sides:10, top:.7 }); for (const v of [-.09,.09]) { add('cylinder',[x+.82,top+.11,z+v],[0,0,90],[.15,.15,.42],'bread',{ sides:7, ...TRIM }); for (const u of [-.1,0,.1]) add('box',[x+.82+u,top+.18,z+v],[0,25,0],[.03,.12,.03],'crust',TRIM); }
-      set(-1.5,0,.03,.36,.10,'bright',{ sides:9, top:1.3 }); for (const [u,v,m] of [[-.09,-.06,'apple'],[.08,-.07,'pear'],[0,.09,'apple'],[-.02,0,'grape']]) set(-1.5+u,v,m==='grape'?.18:.11,.15,.13,m,{ sides:7, top:.7 }); set(1.45,0,.03,.3,.15,'cheese',{ sides:10 }); set(1.95,0,.03,.2,.22,'bright',{ top:.75 }); set(1.95,0,.25,.15,.08,'bright',{ top:1.3 }); add('box',[x+2.09,top+.17,z],[0,0,0],[.12,.04,.16],'bright',TRIM); set(-2,0,.03,.2,.22,'bright',{ top:.75 }); set(-2,0,.25,.15,.08,'bright',{ top:1.3 }); }
-    // The dais: gold tiles in two shades, each darker one with a diamond in it, and a bright edge along both steps.
-    { const x0=404.3, n=5, m=20, u=(x1-x0)/n, v=(2*q-.1)/m; for (let i=0;i<n;i++) for (let k=0;k<m;k++) { const X=x0+(i+.5)*u, Z=(k-(m-1)/2)*v, odd=(i+k)%2; if (Math.abs(Z)<1.5&&i<2) continue; add('box',[X,y+.505,Z],[0,0,0],[u-.05,v-.05,.03],odd?'bright':'brass',{ ...TRIM, floor:true }); add('box',[X,y+.515,Z],[0,45,0],[u*.42,u*.42,.03],odd?'brass':'glint',{ ...TRIM, floor:true }); } for (const [X,k] of [[403.7,.25],[404.3,.5]]) { add('box',[X-.02,y+k-.05,0],[0,0,0],[.12,2*q-.1,.12],'glint',{ ...TRIM, floor:true }); for (let Z=-9.5;Z<10;Z+=1) add('box',[X-.03,y+k-.16,Z],[0,0,0],[.05,.5,.05],'glint',{ ...TRIM, floor:true }); } }
-    // The great throne, and a shorter one on either side of it.
-    // The thrones: dark carved wood with gold on it, so that they stand out from the golden hall. The king's is the tall one with the red cushions and the crown, the two beside it are blue.
-    for (const [X,Z] of L.THRONES) { const small=!!Z, k=small?.74:1, H=small?3.1:5.1, u=thing([X,y+.5,Z],180), [c1,c2]=small?['banner','navy']:['royal','royal2'], t=(kind,[a,h,c],r,[l,w,g],m,o=TRIM) => u(kind,[a*k,h,c*k],r,[l*k,w*k,g],m,o), gem=(a, h, c, q, m) => t('box',[a,h,c],[0,0,45],[.06,q,q*k],m);
-      t('box',[.02,.09,0],[0,0,0],[1.66,2.1,.18],'brass',{}); t('box',[-.2,.32,0],[0,0,0],[1,1.8,.34],'oak',{}); for (const h of [.21,.46]) t('box',[-.18,h,0],[0,0,0],[1.04,1.86,.06],'bright'); for (const c of [-.6,-.2,.2,.6]) { gem(.31,.335,c,.16,'bright'); gem(.33,.335,c,.08,c1); } for (const e of [-1,1]) for (const a of [-.45,-.18,.09]) t('box',[a,.335,e*.91],[45,0,0],[.11,.05,.11*k],'bright');
-      t('box',[-.08,.55,0],[0,0,0],[.8,1.3,.16],c1,{}); t('box',[-.08,.51,0],[0,0,0],[.85,1.36,.06],'glint'); // the seat, as high as a fighter's knees
-      t('box',[-.6,H/2,0],[0,0,0],[.36,2.1,H],'oak',{}); const lo=.75, hi=H-(small?.85:1.25), mid=(lo+hi)/2; t('box',[-.41,mid,0],[0,0,0],[.06,1.56,hi-lo+.2],'bright'); t('box',[-.37,mid,0],[0,0,0],[.08,1.34,hi-lo],c1); // the back and its cushion, quilted in diamonds
-      const n=Math.round((hi-lo)/(.45*k)), d=(hi-lo)/n; for (let r=0;r<n;r++) for (let q=0;q<3;q++) { const h=lo+(r+.5)*d, c=(q-1)*.45; gem(-.335,h,c,.3,c2); gem(-.32,h,c,.09,'glint'); } for (let r=1;r<n;r++) for (const c of [-.225,.225]) gem(-.33,lo+r*d,c,.07,'glint');
-      for (const e of [-1,1]) { t('box',[-.1,.80,e*.82],[0,0,0],[.95,.26,.14],'oak'); t('box',[-.1,.89,e*.82],[0,0,0],[.99,.3,.06],'bright'); t('box',[.26,.62,e*.82],[0,0,0],[.2,.24,.4],'oak'); t('cylinder',[.42,.81,e*.82],[0,0,90],[.3*k,.3,.12*k],'glint',{ sides:8, ...TRIM }); // the arms
-        t('cylinder',[-.6,H/2+.2,e*1.12],[0,0,0],[.34,.34,H+.4],'oak2',{ sides:8 }); for (let h=.5;h<H+.2;h+=small?.62:.8) t('cylinder',[-.6,h,e*1.12],[0,0,0],[.42,.42,.09],'bright',{ sides:8, ...TRIM }); t('cylinder',[-.6,H+.45,e*1.12],[0,0,0],[.5,.5,.14],'glint',{ sides:8, ...TRIM }); t('cone',[-.6,H+.86*(small?.92:1),e*1.12],[0,0,0],[.46,.46,.7],c1,{ sides:8, ...TRIM }); }
-      t('box',[-.5,H-.02,0],[0,0,0],[.5,2.0,.14],'bright'); const m=small?3:5; for (let q=0;q<m;q++) { const c=(q-(m-1)/2)*(small?.52:.4), g=(small?.42:.6)*(1+.5*(1-Math.abs(q-(m-1)/2)/((m-1)/2))); t('cone',[-.55,H+.04+g/2,c],[0,0,0],[.34,.34,g],'glint',{ sides:4, ...TRIM }); } // a crown of points
-      bell(u,[-.33*k,H-(small?.42:.62),0],small?.5:.78); }
+    for (const [edge, x, len] of [
+      [-1, 257.1, 2.4],
+      [1, 256.5, 1.2],
+    ]) {
+      add('box', [x, 22 + 1.8, z + edge * 2.95], [0, 0, 0], [len, 1.5, 5.2], 'stone');
+      add('box', [x, 26.5, z + edge * 2.95], [0, 0, 0], [len + 0.2, 1.7, 0.3], 'stoneLight', TRIM);
+      wallOff(x, z + edge * 2.95, len / 2, 0.75, 0);
+      flag(256.5, z + edge * 2.95, 180, 4.2, 26.6, false);
+    }
+    add('box', [256.5, 25.9, z], [0, 0, 0], [1.1, 4.4, 0.9], 'stone');
+    add('box', [256.5, 26.45, z], [0, 0, 0], [1.3, 4.2, 0.2], 'stoneLight', TRIM);
+    // From the arch a high wall follows the edge of the terrace until the parapet begins. The parapet itself leaves this stretch out, so
+    // nothing runs through anything.
     {
-      const b=thing([x1-.1,y,0],180); b('box',[0,T/2,0],[0,0,0],[.06,2*q,T],'marble',TRIM); b('box',[.06,1.45,0],[0,0,0],[.06,2*q,2.9],'royal2',TRIM); b('box',[.1,2.95,0],[0,0,0],[.14,2*q,.2],'bright',TRIM); b('box',[.08,6.9,0],[0,0,0],[.1,7.4,9],'bright',TRIM); b('box',[.14,6.9,0],[0,0,0],[.1,6.9,8.5],'royal',TRIM); bell(b,[.24,7.4,0],4.4);
+      const line = [
+        [253.4, 10.72, 22],
+        [255, 9.6, 22],
+        [256.3, 9.95, 22],
+      ];
+      bar(line, -0.4, 0.4, -1.5, 3.3, '#7B7A7C');
+      bar(line, -0.5, 0.5, 3.3, 3.5, SLAB);
+      bar(
+        [
+          [253.2, 10.15, 22],
+          [255.4, 8.75, 22],
+        ],
+        -0.6,
+        0.7,
+        -0.5,
+        0.02,
+        COBBLE,
+      );
+    }
+    // the gatehouse: two towers that hold the chains
+    for (const side of [-1, 1]) tower(277.2, z + side * 3.75, 18.6, 1.35, 8.2, 3.2);
+    add('box', [277.2, 25.4, z], [0, 0, 0], [1.4, 5.4, 1.4], 'stone');
+    add('box', [277.2, 26.2, z], [0, 0, 0], [1.7, 5.4, 0.2], 'stoneLight', TRIM);
+    {
+      const piece = thing([277.2, 25.4, z], 0);
+      bell(piece, [0.74, 0, 0], 1);
+      bell(thing([277.2, 25.4, z], 180), [0.74, 0, 0], 1);
+    }
+    const [leftX, leftZ] = map.LEVER2.at,
+      height = ground(leftX, leftZ);
+    add('box', [leftX, height + 0.42, leftZ], [0, 0, 0], [0.7, 0.56, 0.9], 'stone');
+    add('box', [leftX, height + 0.92, leftZ], [0, 0, 0], [0.84, 0.66, 0.12], 'stoneLight', TRIM);
+  }
+  {
+    // the way to the castle
+    const boxes = map.BOXES,
+      y = 17;
+    add('box', [335.3, y - 0.2, 0], [0, 0, 0], [3.4, 4.6, 0.4], 'cobbleB', { floor: true });
+    add('box', [(336.5 + 371) / 2, y - 0.2, 0], [0, 0, 0], [34.6, 8.8, 0.4], 'cobbleA', { floor: true });
+    add('box', [353, y + 0.02, 0], [0, 0, 0], [33, 2.6, 0.06], 'cobbleB', { ...TRIM, floor: true });
+    for (const side of [-1, 1]) {
+      const half = [
+        [334.1, side * 2.2, 17],
+        [336.5, side * 2.2, 17],
+        [336.5, side * 4.2, 17],
+        [367.6, side * 4.2, 17],
+      ];
+      wall(half, side * 0.001);
+      for (const x of [346, 356, 366.6]) {
+        add('box', [x, y + 0.8, side * 4.45], [0, 0, 0], [0.8, 0.8, 2], 'stone');
+        add('box', [x, y + 1.9, side * 4.45], [0, 0, 0], [1, 1, 0.22], 'stoneLight', TRIM);
+        brazier([x, y + 2.01, side * 4.45], 0.55);
+      }
+    }
+    // the front: towers, lintel and the frame round the doors
+    const high = map.DOOR.high,
+      half = map.DOOR.half;
+    for (const side of [-1, 1]) {
+      add('box', [371, y + 4.5, (side * (half + 17)) / 2], [0, 0, 0], [3, 17 - half, 9.1], 'stone');
+      add('box', [369.75, y + high / 2, side * (half + 0.25)], [0, 0, 0], [0.7, 0.6, high], 'stoneLight');
+      add('box', [369.6, y + 0.4, side * (half + 0.3)], [0, 0, 0], [1, 0.9, 0.9], 'stoneDark', TRIM);
+    }
+    add('box', [371, y + high + 1.5, 0], [0, 0, 0], [3.2, 13, 3], 'stone');
+    add('box', [369.7, y + high + 0.35, 0], [0, 0, 0], [0.8, 2 * half + 1.4, 0.7], 'stoneLight');
+    add('box', [369.3, y + high + 3, 0], [0, 0, 0], [0.5, 11, 0.24], 'stoneLight', TRIM);
+    {
+      const tools = thing([369.36, y + high + 1.75, 0], 180);
+      tools('box', [0, 0, 0], [0, 0, 0], [0.1, 2.4, 2.2], 'banner', TRIM);
+      bell(tools, [0.1, 0, 0], 2);
+    }
+    {
+      const high = map.DOOR.high,
+        nextHigh = map.HALL.high,
+        half = 2 * map.DOOR.half + 0.3;
+      add('box', [372.8, y + (high + nextHigh) / 2 + 0.02, 0], [0, 0, 0], [0.4, half, nextHigh - high], 'stoneMid');
+      add('box', [373.04, y + (high + nextHigh) / 2 + 0.02, 0], [0, 0, 0], [0.1, half, nextHigh - high - 0.04], 'marble', TRIM);
+      for (const [share, scale] of [
+        [high + 0.2, 0.34],
+        [9.6, 0.26],
+        [nextHigh - 0.95, 0.3],
+      ])
+        add('box', [373.12, y + share, 0], [0, 0, 0], [0.12, half - 0.1, scale], 'bright', TRIM);
+      add('box', [373.12, y + 10.55, 0], [0, 0, 0], [0.1, 3.4, 1.4], 'royal', TRIM);
+    }
+    // the hall: its shell with a great roof, windows along both sides, two rows of pillars, tables, and the throne at the end
+    const [fromX, toX] = map.HALL.x,
+      nextHalf = map.HALL.half,
+      nextHigh = map.HALL.high,
+      middle = (fromX + toX) / 2,
+      wallWide = nextHalf + 2.2;
+    for (const side of [-1, 1]) {
+      add('box', [middle, y + nextHigh / 2 - 1.5, side * (nextHalf + 1.1)], [0, 0, 0], [toX - fromX, 2.2, nextHigh + 3], 'stoneMid');
+      add('box', [middle, y + nextHigh / 2, side * (nextHalf - 0.03)], [0, 0, 0], [toX - fromX, 0.1, nextHigh], 'marble', TRIM);
+      add('box', [middle, y + 1.45, side * (nextHalf - 0.08)], [0, 0, 0], [toX - fromX, 0.12, 2.9], 'royal2', TRIM);
+      for (const [share, scale] of [
+        [0.12, 0.24],
+        [2.95, 0.2],
+        [9.6, 0.26],
+        [nextHigh - 0.95, 0.3],
+      ])
+        add('box', [middle, y + share, side * (nextHalf - 0.12)], [0, 0, 0], [toX - fromX, 0.2, scale], 'bright', TRIM);
+      for (let x = 374.4; x < 409; x += 2.5) {
+        add('box', [x, y + 1.55, side * (nextHalf - 0.16)], [0, 0, 0], [1.7, 0.06, 1.9], 'bright', TRIM);
+        add('box', [x, y + 1.55, side * (nextHalf - 0.19)], [0, 0, 0], [1.45, 0.06, 1.65], 'royal', TRIM);
+      }
+      add('box', [372.8, y + nextHigh / 2, (side * (half + nextHalf)) / 2], [0, 0, 0], [0.4, nextHalf - half + 0.1, nextHigh], 'stoneMid');
+      add('box', [373.04, y + nextHigh / 2, (side * (half + nextHalf)) / 2], [0, 0, 0], [0.1, nextHalf - half, nextHigh], 'marble', TRIM);
+      add('box', [373.12, y + 4.6, side * 7.4], [0, 0, 0], [0.1, 2.4, 6.4], 'royal', TRIM);
+      bell(thing([373.1, y, side * 7.4], 0), [0.14, 5, 0], 1.5);
+      add('box', [373.15, y + 7.9, side * 7.4], [0, 0, 0], [0.2, 2.8, 0.2], 'bright', TRIM);
+      for (let x = 376.9; x < 404; x += 5) {
+        add('box', [x, y + 6.3, side * (nextHalf - 0.02)], [0, 0, 0], [2.1, 0.2, 5.6], 'bright', TRIM);
+        for (const end of [-1, 1])
+          add('box', [x + end * 1.25, y + 6.1, side * (nextHalf - 0.2)], [0, 0, 0], [0.55, 0.3, 6.4], 'royal', TRIM);
+        add('box', [x, y + 9.2, side * (nextHalf - 0.24)], [0, 0, 0], [3.3, 0.4, 0.7], 'royal2', TRIM);
+        add('box', [x, y + 6.3, side * (nextHalf - 0.12)], [0, 0, 0], [1.6, 0.2, 5.1], 'window', TRIM);
+        add('box', [x, y + 6.3, side * (nextHalf - 0.16)], [0, 0, 0], [0.12, 0.2, 5.1], 'bright', TRIM);
+        if (x > 386) {
+          add('box', [x, y + 6.3, side * (wallWide + 0.04)], [0, 0, 0], [2.1, 0.2, 5.6], 'stoneLight', TRIM);
+          add('box', [x, y + 6.3, side * (wallWide + 0.1)], [0, 0, 0], [1.6, 0.2, 5.1], 'window', TRIM);
+          add('box', [x + 2.5, y + nextHigh / 2 - 1.2, side * (wallWide + 0.4)], [0, 0, 0], [1, 1.2, nextHigh + 2], 'stone');
+        }
+      }
+    }
+    add('box', [toX + 0.9, y + nextHigh / 2 - 1.5, 0], [0, 0, 0], [1.8, 2 * wallWide, nextHigh + 3], 'stoneMid');
+    add('box', [(372.6 + toX + 1.8) / 2, y + nextHigh + 0.4, 0], [0, 0, 0], [toX + 1.8 - 372.6, 2 * wallWide, 0.8], 'stone', {
+      over: true,
+    });
+    add(
+      'cylinder',
+      [(385 + toX + 2.4) / 2, y + nextHigh + 0.8 + 2.6, 0],
+      [90, 0, 0],
+      [10.4, (2 * wallWide + 1.4) / Math.sqrt(0.75), toX + 2.4 - 385],
+      'roof',
+      { sides: 3, over: true },
+    );
+    for (let i = 0; i < 19; i++)
+      for (let index = 0; index < 10; index++)
+        add('box', [372 + i * 2, y - 0.16, (index - 4.5) * 2], [0, 0, 0], [2, 2, 0.32], (i + index) % 2 ? 'marble' : 'marble2', {
+          castShadow: false,
+          trim: true,
+          floor: true,
+        });
+    add('box', [388.4, y + 0.02, 0], [0, 0, 0], [30, 3.7, 0.05], 'bright', { ...TRIM, floor: true });
+    add('box', [388.4, y + 0.035, 0], [0, 0, 0], [30, 2.9, 0.06], 'royal', { ...TRIM, floor: true });
+    for (const [start, scale] of [
+      [403.7, 0.25],
+      [404.3, 0.5],
+    ])
+      add('box', [(start + toX) / 2, y + scale - 0.25, 0], [0, 0, 0], [toX - start, 2 * nextHalf - 0.1, 0.5], 'gold', {
+        trim: true,
+        floor: true,
+      });
+    add('box', [(404.3 + 406.2) / 2, y + 0.52, 0], [0, 0, 0], [1.9, 2.9, 0.05], 'royal', { ...TRIM, floor: true });
+    for (const [x, z, radius] of map.PILLARS) {
+      add('cylinder', [x, y + nextHigh / 2, z], [0, 0, 0], [2 * radius, 2 * radius, nextHigh], 'marble', { sides: 10 });
+      add('cylinder', [x, y + 0.4, z], [0, 0, 0], [2.7 * radius, 2.7 * radius, 0.8], 'royal2', { sides: 8, trim: true });
+      add('cylinder', [x, y + nextHigh - 0.6, z], [0, 0, 0], [3.2 * radius, 3.2 * radius, 1.1], 'bright', { sides: 8, trim: true });
+      for (const share of [0.88, 3.6, 9.4])
+        add('cylinder', [x, y + share, z], [0, 0, 0], [2.35 * radius, 2.35 * radius, 0.18], 'bright', { sides: 10, trim: true });
+      add('box', [x - radius - 0.06, y + 7.2, z], [0, 0, 0], [0.08, 1.05, 3.2], 'royal', TRIM);
+      bell(thing([x, y, z], 180), [radius + 0.12, 7.4, 0], 0.75);
+      const side = Math.sign(z),
+        place = [x, y + 3, z - side * (radius + 0.2)];
+      add('box', place, [0, 0, 0], [0.2, 0.4, 0.2], 'iron', TRIM);
+      flames([place[0], place[1] + 0.1, place[2] - side * 0.1], 0.4);
+    }
+    // Tables laid for a feast, and benches on legs.
+    for (const [x, z, start, end] of map.TABLES) {
+      const top = y + 0.98,
+        set = (share, value, height, width, tall, material, options = {}) =>
+          add('cylinder', [x + share, top + height + tall / 2, z + value], [0, randomIn(0, 40), 0], [width, width, tall], material, {
+            sides: 8,
+            ...TRIM,
+            ...options,
+          });
+      add('box', [x, y + 0.92, z], [0, 0, 0], [2 * start, 2 * end, 0.12], 'plank');
+      add('box', [x, y + 0.99, z], [0, 0, 0], [2 * start + 0.1, 0.42, 0.04], 'royal', TRIM);
+      for (const side of [-1, 1])
+        add('box', [x + side * (start - 0.4), y + 0.43, z], [0, 0, 0], [0.2, 2 * end - 0.2, 0.86], 'plank2', TRIM);
+      add('box', [x, y + 0.3, z], [0, 0, 0], [2 * start - 0.9, 0.14, 0.16], 'plank2', TRIM);
+      for (const side of [-1, 1]) {
+        const value = side * (end + 0.5);
+        add('box', [x, y + 0.48, z + value], [0, 0, 0], [2 * start - 0.1, 0.36, 0.1], 'plank');
+        for (const ahead of [-1, 0, 1]) {
+          for (const side of [-1, 1])
+            add('box', [x + ahead * (start - 0.4), y + 0.215, z + value + side * 0.11], [0, 0, 0], [0.12, 0.1, 0.43], 'plank2', TRIM);
+          add('box', [x + ahead * (start - 0.4), y + 0.16, z + value], [0, 0, 0], [0.08, 0.2, 0.08], 'plank2', TRIM);
+        }
+        // a plate and a goblet for each seat, with something different on every plate
+        for (let i = 0; i < 4; i++) {
+          const share = (i - 1.5) * 1.1,
+            width = side * 0.33,
+            index = (i + (side > 0 ? 2 : 0) + Math.round(x)) % 4;
+          set(share, width, 0, 0.36, 0.03, 'plate', { sides: 10, top: 1.15 });
+          set(share + 0.27, width - side * 0.05, 0, 0.13, 0.03, 'bright');
+          set(share + 0.27, width - side * 0.05, 0.03, 0.05, 0.09, 'bright', { sides: 6 });
+          set(share + 0.27, width - side * 0.05, 0.12, 0.11, 0.14, 'bright', { top: 1.35 });
+          set(share + 0.27, width - side * 0.05, 0.245, 0.125, 0.02, 'wine');
+          if (index === 0) {
+            set(share, width, 0.03, 0.22, 0.09, 'ham', { top: 0.8 });
+            set(share + 0.02, width, 0.12, 0.07, 0.03, 'plate');
+          } else if (index === 1) {
+            set(share - 0.05, width, 0.03, 0.17, 0.1, 'bread', { top: 0.7 });
+            add('box', [x + share + 0.09, top + 0.07, z + width], [0, 30, 0], [0.12, 0.08, 0.08], 'cheese', TRIM);
+          } else if (index === 2) {
+            set(share - 0.05, width - 0.03, 0.03, 0.12, 0.11, 'apple', { sides: 7, top: 0.75 });
+            set(share + 0.07, width + 0.03, 0.03, 0.11, 0.12, 'pear', { sides: 7, top: 0.55 });
+          } else {
+            add('box', [x + share, top + 0.075, z + width], [0, 20, 0], [0.2, 0.13, 0.09], 'cheese', TRIM);
+            set(share - 0.1, width + 0.04, 0.03, 0.08, 0.07, 'grape', { sides: 6 });
+          }
+        }
+      }
+      // the middle: a ham on a dish, a pie, loaves, a cheese, a bowl of fruit and a jug
+      set(0, 0, 0.03, 0.52, 0.04, 'bright', { sides: 10, top: 1.1 });
+      add('cylinder', [x - 0.02, top + 0.19, z], [0, 0, 90], [0.27, 0.27, 0.36], 'ham', { sides: 8, top: 0.7, ...TRIM });
+      add('cylinder', [x - 0.28, top + 0.19, z], [0, 0, 90], [0.07, 0.07, 0.2], 'plate', { sides: 6, ...TRIM });
+      set(-0.85, 0, 0.03, 0.4, 0.1, 'crust', { sides: 10, top: 1.1 });
+      set(-0.85, 0, 0.13, 0.4, 0.05, 'bread', { sides: 10, top: 0.7 });
+      for (const value of [-0.09, 0.09]) {
+        add('cylinder', [x + 0.82, top + 0.11, z + value], [0, 0, 90], [0.15, 0.15, 0.42], 'bread', { sides: 7, ...TRIM });
+        for (const share of [-0.1, 0, 0.1])
+          add('box', [x + 0.82 + share, top + 0.18, z + value], [0, 25, 0], [0.03, 0.12, 0.03], 'crust', TRIM);
+      }
+      set(-1.5, 0, 0.03, 0.36, 0.1, 'bright', { sides: 9, top: 1.3 });
+      for (const [share, value, material] of [
+        [-0.09, -0.06, 'apple'],
+        [0.08, -0.07, 'pear'],
+        [0, 0.09, 'apple'],
+        [-0.02, 0, 'grape'],
+      ])
+        set(-1.5 + share, value, material === 'grape' ? 0.18 : 0.11, 0.15, 0.13, material, { sides: 7, top: 0.7 });
+      set(1.45, 0, 0.03, 0.3, 0.15, 'cheese', { sides: 10 });
+      set(1.95, 0, 0.03, 0.2, 0.22, 'bright', { top: 0.75 });
+      set(1.95, 0, 0.25, 0.15, 0.08, 'bright', { top: 1.3 });
+      add('box', [x + 2.09, top + 0.17, z], [0, 0, 0], [0.12, 0.04, 0.16], 'bright', TRIM);
+      set(-2, 0, 0.03, 0.2, 0.22, 'bright', { top: 0.75 });
+      set(-2, 0, 0.25, 0.15, 0.08, 'bright', { top: 1.3 });
+    }
+    // The dais: gold tiles in two shades, each darker one with a diamond in it, and a bright edge along both steps.
+    {
+      const fromX = 404.3,
+        count = 5,
+        material = 20,
+        width = (toX - fromX) / count,
+        depth = (2 * nextHalf - 0.1) / material;
+      for (let i = 0; i < count; i++)
+        for (let index = 0; index < material; index++) {
+          const middleX = fromX + (i + 0.5) * width,
+            middleZ = (index - (material - 1) / 2) * depth,
+            odd = (i + index) % 2;
+          if (Math.abs(middleZ) < 1.5 && i < 2) continue;
+          add('box', [middleX, y + 0.505, middleZ], [0, 0, 0], [width - 0.05, depth - 0.05, 0.03], odd ? 'bright' : 'brass', {
+            ...TRIM,
+            floor: true,
+          });
+          add('box', [middleX, y + 0.515, middleZ], [0, 45, 0], [width * 0.42, width * 0.42, 0.03], odd ? 'brass' : 'glint', {
+            ...TRIM,
+            floor: true,
+          });
+        }
+      for (const [middleX, scale] of [
+        [403.7, 0.25],
+        [404.3, 0.5],
+      ]) {
+        add('box', [middleX - 0.02, y + scale - 0.05, 0], [0, 0, 0], [0.12, 2 * nextHalf - 0.1, 0.12], 'glint', { ...TRIM, floor: true });
+        for (let middleZ = -9.5; middleZ < 10; middleZ += 1)
+          add('box', [middleX - 0.03, y + scale - 0.16, middleZ], [0, 0, 0], [0.05, 0.5, 0.05], 'glint', { ...TRIM, floor: true });
+      }
+    }
+    // The great throne, and a shorter one on either side of it.
+    // The thrones: dark carved wood with gold on it, so that they stand out from the golden hall. The king's is the tall one with the red
+    // cushions and the crown, the two beside it are blue.
+    for (const [middleX, middleZ] of map.THRONES) {
+      const small = !!middleZ,
+        scale = small ? 0.74 : 1,
+        backHigh = small ? 3.1 : 5.1,
+        piece = thing([middleX, y + 0.5, middleZ], 180),
+        [cloth, trim] = small ? ['banner', 'navy'] : ['royal', 'royal2'],
+        tools = (kind, [start, height, across], radius, [length, width, gap], material, options = TRIM) =>
+          piece(kind, [start * scale, height, across * scale], radius, [length * scale, width * scale, gap], material, options),
+        gem = (start, height, across, half, material) =>
+          tools('box', [start, height, across], [0, 0, 45], [0.06, half, half * scale], material);
+      tools('box', [0.02, 0.09, 0], [0, 0, 0], [1.66, 2.1, 0.18], 'brass', {});
+      tools('box', [-0.2, 0.32, 0], [0, 0, 0], [1, 1.8, 0.34], 'oak', {});
+      for (const height of [0.21, 0.46]) tools('box', [-0.18, height, 0], [0, 0, 0], [1.04, 1.86, 0.06], 'bright');
+      for (const across of [-0.6, -0.2, 0.2, 0.6]) {
+        gem(0.31, 0.335, across, 0.16, 'bright');
+        gem(0.33, 0.335, across, 0.08, cloth);
+      }
+      for (const side of [-1, 1])
+        for (const start of [-0.45, -0.18, 0.09])
+          tools('box', [start, 0.335, side * 0.91], [45, 0, 0], [0.11, 0.05, 0.11 * scale], 'bright');
+      tools('box', [-0.08, 0.55, 0], [0, 0, 0], [0.8, 1.3, 0.16], cloth, {});
+      tools('box', [-0.08, 0.51, 0], [0, 0, 0], [0.85, 1.36, 0.06], 'glint'); // the seat, as high as a fighter's knees
+      tools('box', [-0.6, backHigh / 2, 0], [0, 0, 0], [0.36, 2.1, backHigh], 'oak', {});
+      const low = 0.75,
+        high = backHigh - (small ? 0.85 : 1.25),
+        mid = (low + high) / 2;
+      tools('box', [-0.41, mid, 0], [0, 0, 0], [0.06, 1.56, high - low + 0.2], 'bright');
+      tools('box', [-0.37, mid, 0], [0, 0, 0], [0.08, 1.34, high - low], cloth); // the back and its cushion, quilted in diamonds
+      const count = Math.round((high - low) / (0.45 * scale)),
+        gapHigh = (high - low) / count;
+      for (let radius = 0; radius < count; radius++)
+        for (let half = 0; half < 3; half++) {
+          const height = low + (radius + 0.5) * gapHigh,
+            across = (half - 1) * 0.45;
+          gem(-0.335, height, across, 0.3, trim);
+          gem(-0.32, height, across, 0.09, 'glint');
+        }
+      for (let radius = 1; radius < count; radius++)
+        for (const across of [-0.225, 0.225]) gem(-0.33, low + radius * gapHigh, across, 0.07, 'glint');
+      for (const side of [-1, 1]) {
+        tools('box', [-0.1, 0.8, side * 0.82], [0, 0, 0], [0.95, 0.26, 0.14], 'oak');
+        tools('box', [-0.1, 0.89, side * 0.82], [0, 0, 0], [0.99, 0.3, 0.06], 'bright');
+        tools('box', [0.26, 0.62, side * 0.82], [0, 0, 0], [0.2, 0.24, 0.4], 'oak');
+        // the arms
+        tools('cylinder', [0.42, 0.81, side * 0.82], [0, 0, 90], [0.3 * scale, 0.3, 0.12 * scale], 'glint', { sides: 8, ...TRIM });
+        tools('cylinder', [-0.6, backHigh / 2 + 0.2, side * 1.12], [0, 0, 0], [0.34, 0.34, backHigh + 0.4], 'oak2', { sides: 8 });
+        for (let index = 0.5; index < backHigh + 0.2; index += small ? 0.62 : 0.8)
+          tools('cylinder', [-0.6, index, side * 1.12], [0, 0, 0], [0.42, 0.42, 0.09], 'bright', { sides: 8, ...TRIM });
+        tools('cylinder', [-0.6, backHigh + 0.45, side * 1.12], [0, 0, 0], [0.5, 0.5, 0.14], 'glint', { sides: 8, ...TRIM });
+        tools('cone', [-0.6, backHigh + 0.86 * (small ? 0.92 : 1), side * 1.12], [0, 0, 0], [0.46, 0.46, 0.7], cloth, {
+          sides: 8,
+          ...TRIM,
+        });
+      }
+      tools('box', [-0.5, backHigh - 0.02, 0], [0, 0, 0], [0.5, 2.0, 0.14], 'bright');
+      const material = small ? 3 : 5;
+      for (let half = 0; half < material; half++) {
+        const across = (half - (material - 1) / 2) * (small ? 0.52 : 0.4),
+          gap = (small ? 0.42 : 0.6) * (1 + 0.5 * (1 - Math.abs(half - (material - 1) / 2) / ((material - 1) / 2)));
+        tools('cone', [-0.55, backHigh + 0.04 + gap / 2, across], [0, 0, 0], [0.34, 0.34, gap], 'glint', { sides: 4, ...TRIM });
+      } // a crown of points
+      bell(piece, [-0.33 * scale, backHigh - (small ? 0.42 : 0.62), 0], small ? 0.5 : 0.78);
+    }
+    {
+      const piece = thing([toX - 0.1, y, 0], 180);
+      piece('box', [0, nextHigh / 2, 0], [0, 0, 0], [0.06, 2 * nextHalf, nextHigh], 'marble', TRIM);
+      piece('box', [0.06, 1.45, 0], [0, 0, 0], [0.06, 2 * nextHalf, 2.9], 'royal2', TRIM);
+      piece('box', [0.1, 2.95, 0], [0, 0, 0], [0.14, 2 * nextHalf, 0.2], 'bright', TRIM);
+      piece('box', [0.08, 6.9, 0], [0, 0, 0], [0.1, 7.4, 9], 'bright', TRIM);
+      piece('box', [0.14, 6.9, 0], [0, 0, 0], [0.1, 6.9, 8.5], 'royal', TRIM);
+      bell(piece, [0.24, 7.4, 0], 4.4);
       // a red canopy over the throne, and drapes to either side
-      const X=L.THRONES[0][0]; add('box',[X+.5,y+9.6,0],[0,0,0],[3.4,5,.5],'royal'); add('box',[X+.5,y+9.3,0],[0,0,0],[3.6,5.2,.2],'bright',TRIM); for (let i=0;i<6;i++) add('cone',[X-1.25,y+8.9,-2.1+i*.84],[180,0,0],[.7,.7,.8],i%2?'bright':'royal',{ sides:4, trim:true }); for (const e of [-1,1]) { b('box',[.6,5.2,e*2.5],[0,0,0],[.5,.6,8.4],'royal2',TRIM); b('box',[.1,6.6,e*6.6],[0,0,0],[.1,2.4,6.8],'bright',TRIM); b('box',[.16,6.6,e*6.6],[0,0,0],[.1,2.1,6.5],'royal',TRIM); b('cylinder',[1.2,1.4,e*6.2],[0,0,0],[.22,.22,1.9],'bright',{ sides:6, ...TRIM }); b('cylinder',[1.2,2.35,e*6.2],[0,0,0],[.9,.9,.24],'bright',{ sides:8, ...TRIM }); flames([x1-1.3,y+2.4,-e*6.2],.75); } }
+      const middleX = map.THRONES[0][0];
+      add('box', [middleX + 0.5, y + 9.6, 0], [0, 0, 0], [3.4, 5, 0.5], 'royal');
+      add('box', [middleX + 0.5, y + 9.3, 0], [0, 0, 0], [3.6, 5.2, 0.2], 'bright', TRIM);
+      for (let i = 0; i < 6; i++)
+        add('cone', [middleX - 1.25, y + 8.9, -2.1 + i * 0.84], [180, 0, 0], [0.7, 0.7, 0.8], i % 2 ? 'bright' : 'royal', {
+          sides: 4,
+          trim: true,
+        });
+      for (const side of [-1, 1]) {
+        piece('box', [0.6, 5.2, side * 2.5], [0, 0, 0], [0.5, 0.6, 8.4], 'royal2', TRIM);
+        piece('box', [0.1, 6.6, side * 6.6], [0, 0, 0], [0.1, 2.4, 6.8], 'bright', TRIM);
+        piece('box', [0.16, 6.6, side * 6.6], [0, 0, 0], [0.1, 2.1, 6.5], 'royal', TRIM);
+        piece('cylinder', [1.2, 1.4, side * 6.2], [0, 0, 0], [0.22, 0.22, 1.9], 'bright', { sides: 6, ...TRIM });
+        piece('cylinder', [1.2, 2.35, side * 6.2], [0, 0, 0], [0.9, 0.9, 0.24], 'bright', { sides: 8, ...TRIM });
+        flames([toX - 1.3, y + 2.4, -side * 6.2], 0.75);
+      }
+    }
     // red beams with gold edges under the ceiling
-    for (let x=376.9;x<408;x+=5) { add('box',[x,y+T-.35,0],[0,0,0],[.8,2*q,.7],'royal2',TRIM); add('box',[x,y+T-.75,0],[0,0,0],[.95,2*q,.12],'bright',TRIM); }
-    for (const x of [381.9,391.9,401.4]) { add('cylinder',[x,y+8.2,0],[0,0,0],[3.4,3.4,.24],'bright',{ sides:12, trim:true }); add('cylinder',[x,y+7.8,0],[0,0,0],[1.4,1.4,.7],'bright',{ sides:8, top:1.5, trim:true }); add('cylinder',[x,y+10.3,0],[0,0,0],[.12,.12,4.2],'bright',{ sides:5, trim:true }); for (let i=0;i<8;i++) flames([x+Math.cos(i*45*D)*1.45,y+8.3,Math.sin(i*45*D)*1.45],.4); } }
-  return paths; }
+    for (let x = 376.9; x < 408; x += 5) {
+      add('box', [x, y + nextHigh - 0.35, 0], [0, 0, 0], [0.8, 2 * nextHalf, 0.7], 'royal2', TRIM);
+      add('box', [x, y + nextHigh - 0.75, 0], [0, 0, 0], [0.95, 2 * nextHalf, 0.12], 'bright', TRIM);
+    }
+    for (const x of [381.9, 391.9, 401.4]) {
+      add('cylinder', [x, y + 8.2, 0], [0, 0, 0], [3.4, 3.4, 0.24], 'bright', { sides: 12, trim: true });
+      add('cylinder', [x, y + 7.8, 0], [0, 0, 0], [1.4, 1.4, 0.7], 'bright', { sides: 8, top: 1.5, trim: true });
+      add('cylinder', [x, y + 10.3, 0], [0, 0, 0], [0.12, 0.12, 4.2], 'bright', { sides: 5, trim: true });
+      for (let i = 0; i < 8; i++) flames([x + Math.cos(i * 45 * DEGREE) * 1.45, y + 8.3, Math.sin(i * 45 * DEGREE) * 1.45], 0.4);
+    }
+  }
+  return paths;
+}

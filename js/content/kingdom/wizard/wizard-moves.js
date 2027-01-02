@@ -1,141 +1,1148 @@
-// The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
+// The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the
+// shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/large-body.js';
+import {
+  add,
+  cross,
+  aimed,
+  flat,
+  frame,
+  put,
+  pointing,
+  trunkOf,
+  shoulderOf,
+  legs,
+  shafted,
+  ease,
+  track,
+  along,
+  mixed,
+  sub,
+  dot,
+  len,
+  unit,
+  arm,
+  elbow,
+} from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { blows } from '../../../definitions/numbers.js';
-const HURT=blows('wizard'); // damage and posture of every attack
+const HURT = blows('wizard'); // damage and posture of every attack
 export const SCALE = 1;
-export const BODY = { hip:.86, spine:.97, shoulder:[.185,1.27,0], neck:1.32, headZ:.02, upper:.30, fore:.32, thigh:.42, shin:.40, hipX:.095, ankle:.07, tip:1.00, butt:.80, mallow:.87, thick:.09 };
-// upper, fore: arm lengths, the second up to the fist. tip, butt: how far the staff stands out before and behind the place where his right fist holds it. mallow: where on it the crystal is, which the fire comes out of. thick: how close the head of the staff has to come to hit.
+export const BODY = {
+  hip: 0.86,
+  spine: 0.97,
+  shoulder: [0.185, 1.27, 0],
+  neck: 1.32,
+  headZ: 0.02,
+  upper: 0.3,
+  fore: 0.32,
+  thigh: 0.42,
+  shin: 0.4,
+  hipX: 0.095,
+  ankle: 0.07,
+  tip: 1.0,
+  butt: 0.8,
+  mallow: 0.87,
+  thick: 0.09,
+};
+// upper, fore: arm lengths, the second up to the fist. tip, butt: how far the staff stands out before and behind the place where his right
+// fist holds it. mallow: where on it the crystal is, which the fire comes out of. thick: how close the head of the staff has to come to
+// hit.
 
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and the staff: from the joint outwards), z forwards.
-const trunk=q => trunkOf(BODY,q,.30);
-const shoulder=(chest, k) => shoulderOf(BODY,chest,k);
-// Where the staff and both fists really are. A pose that asks for more than his arms can reach moves the whole staff closer, so that a fist never leaves it.
-// hand: his right fist, on his chest. rd: where the staff points; wd: which way its two prongs are. hold: [how far up the shaft from its usual place the right fist is, how far in front of it the left one is, how much the left one holds on, 0 to 1]. off: the left fist when it is free. r, l: how far each fist is moved from there, for his breathing.
-export function bossBones(q) {
-  const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
-  const g=shafted(S,q,L), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.staff={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
-  for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,elbow(L.chest,k,0),true);
+const trunk = pose => trunkOf(BODY, pose, 0.3);
+const shoulder = (chest, sign) => shoulderOf(BODY, chest, sign);
+// Where the staff and both fists really are. A pose that asks for more than his arms can reach moves the whole staff closer, so that a fist
+// never leaves it.
+// hand: his right fist, on his chest. rd: where the staff points; wd: which way its two prongs are. hold: [how far up the shaft from its
+// usual place the right fist is, how far in front of it the left one is, how much the left one holds on, 0 to 1]. off: the left fist when
+// it is free. r, l: how far each fist is moved from there, for his breathing.
+export function bossBones(pose) {
+  const body = BODY,
+    [pitch, yaw, roll] = pose.c,
+    frames = trunk(pose);
+  frames.head = frame(
+    put(frames.chest, [0, body.neck - body.spine, body.headZ]),
+    pitch * 0.25 + pose.look,
+    yaw * 0.25,
+    roll * 0.5 + pose.tilt,
+  );
+  const grips = shafted(body, pose, frames),
+    wide = unit(
+      sub(
+        pose.wd,
+        grips.dir.map(value => value * dot(pose.wd, grips.dir)),
+      ),
+    );
+  frames.staff = { at: grips.at, y: grips.dir, x: wide, z: cross(wide, grips.dir) };
+  for (const [side, sign] of [
+    ['r', 1],
+    ['l', -1],
+  ]) {
+    const { hand, y } = arm(
+      frames,
+      side,
+      shoulder(frames.chest, sign),
+      grips[side],
+      body.upper,
+      body.fore,
+      elbow(frames.chest, sign, 0),
+      true,
+    );
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
-    const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
-  legs(L,S,q,.30,-12);
-  L.crest=frame(put(L.head,[0,.33,-.16]),pitch*.25+q.look-2.2*(q.late||0),yaw*.25,roll*.5+q.tilt); return L; }
+    const on = side === 'r' ? 1 : pose.hold[2],
+      along = unit(add(y, grips.dir, -dot(y, grips.dir) * on * 0.9));
+    frames['hand_' + side] = pointing(hand, along, on > 0.5 ? grips.dir : frames.chest.z);
+  }
+  legs(frames, body, pose, 0.3, -12);
+  frames.crest = frame(
+    put(frames.head, [0, 0.33, -0.16]),
+    pitch * 0.25 + pose.look - 2.2 * (pose.late || 0),
+    yaw * 0.25,
+    roll * 0.5 + pose.tilt,
+  );
+  return frames;
+}
 // The staff in real metres: [fist, point]. This is what hits.
-export function bossSticks(q, size=SCALE) { const b=bossBones(q).staff; return { staff:[b.at,add(b.at,b.y,BODY.tip)].map(v => v.map(x => x*size)) }; }
+export function bossSticks(pose, size = SCALE) {
+  const frame = bossBones(pose).staff;
+  return { staff: [frame.at, add(frame.at, frame.y, BODY.tip)].map(list => list.map(x => x * size)) };
+}
 // How far each fist is from the place on the shaft it should hold.
-export const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k].at,B['fore_'+k].y,BODY.fore), on=x => add(B.staff.at,B.staff.y,q.hold[0]+x); return Math.max(len(sub(at('r'),on(0))),q.hold[2]>.99?len(sub(at('l'),on(q.hold[1]))):0); };
+export const bossStretch = pose => {
+  const bones = bossBones(pose),
+    at = side => add(bones['fore_' + side].at, bones['fore_' + side].y, BODY.fore),
+    on = x => add(bones.staff.at, bones.staff.y, pose.hold[0] + x);
+  return Math.max(len(sub(at('r'), on(0))), pose.hold[2] > 0.99 ? len(sub(at('l'), on(pose.hold[1]))) : 0);
+};
 
 // ---------- poses out of tracks ----------
 // The way the prongs are apart: roll 0 level, 90 upright.
 // How he stands when he is ready: upright, the left foot in front, the staff in both hands across him with its crystal towards the player.
 // Every part of him has a track of its own, a list of [time, values...]:
-// hand: the right fist on his chest [right, up, forward]. staff: where it points [degrees to the right of straight ahead, degrees up, roll], whichever way he is turned. hold, off: as above.
-// body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open].
-// right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the floor.
-const REST={ hand:[.18,-.16,.27], staff:[-16,50,0], hold:[0,.30,1], off:[-.26,.04,.22], body:[7,-22,0], hips:[0,-.035,-.01], head:[-5,0,0], fr:[.13,0,-.16], fl:[-.12,0,.17] }, LEAD=.08, LINES=['hand','staff','hold','off','body','hips','head'];
+// hand: the right fist on his chest [right, up, forward]. staff: where it points [degrees to the right of straight ahead, degrees up,
+// roll], whichever way he is turned. hold, off: as above.
+// body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the
+// mouth is open].
+// right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the
+// floor.
+const REST = {
+    hand: [0.18, -0.16, 0.27],
+    staff: [-16, 50, 0],
+    hold: [0, 0.3, 1],
+    off: [-0.26, 0.04, 0.22],
+    body: [7, -22, 0],
+    hips: [0, -0.035, -0.01],
+    head: [-5, 0, 0],
+    fr: [0.13, 0, -0.16],
+    fl: [-0.12, 0, 0.17],
+  },
+  LEAD = 0.08,
+  LINES = ['hand', 'staff', 'hold', 'off', 'body', 'hips', 'head'];
 // size: how many times a fighter's size he is, for a bigger mage with the same skeleton (grand-wizard-moves.js).
-export function drawn(m, size=SCALE) {
-  const K=m.tracks||{}, end=m.stays?null:m.total, start=m.after&&(name => track(m.after.lines[name],m.after.chain)), lines={};
-  for (const name of LINES) lines[name]=[[0,...(m.from?.[name]||start?.(name)||REST[name])],...(K[name]||[]),...(end?[[end,...REST[name]]]:[])];
-  const go=t => m.go?along(m.go,t)/size:0, feet=['right','left'].map((name,i) => { const rest=(m.after?m.after.feet[i]:m.from?.[name])||(i?REST.fl:REST.fr), steps=(K[name]||[]).map(([a,b,x,z,h=.08,y=0]) => ({ a, b, h, to:[x,y,z+go(b)] }));
-    return t => { let at=rest; for (const s of steps) { if (t>=s.b) { at=s.to; continue; } if (t>s.a) { const u=(t-s.a)/(s.b-s.a), e=ease((u-.12)/.76); at=at.map((v,j) => v+(s.to[j]-v)*e); at[1]+=s.h*Math.sin(u*Math.PI); } break; } return [at[0],at[1],at[2]-go(t)]; }; });
-  return { ...m, lines, footing:feet }; }
+export function drawn(move, size = SCALE) {
+  const tracks = move.tracks || {},
+    end = move.stays ? null : move.total,
+    start = move.after && (name => track(move.after.lines[name], move.after.chain)),
+    lines = {};
+  for (const name of LINES)
+    lines[name] = [
+      [0, ...(move.from?.[name] || start?.(name) || REST[name])],
+      ...(tracks[name] || []),
+      ...(end ? [[end, ...REST[name]]] : []),
+    ];
+  const go = time => (move.go ? along(move.go, time) / size : 0),
+    feet = ['right', 'left'].map((name, i) => {
+      const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
+        steps = (tracks[name] || []).map(([start, end, x, z, hit = 0.08, y = 0]) => ({
+          a: start,
+          b: end,
+          h: hit,
+          to: [x, y, z + go(end)],
+        }));
+      return time => {
+        let at = rest;
+        for (const step of steps) {
+          if (time >= step.b) {
+            at = step.to;
+            continue;
+          }
+          if (time > step.a) {
+            const share = (time - step.a) / (step.b - step.a),
+              eased = ease((share - 0.12) / 0.76);
+            at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
+            at[1] += step.h * Math.sin(share * Math.PI);
+          }
+          break;
+        }
+        return [at[0], at[1], at[2] - go(time)];
+      };
+    });
+  return { ...move, lines, footing: feet };
+}
 // The end of the shaft stands on the floor: it slides up through his fist.
-const stands=q => { const b=bossBones(q).staff, low=(b.at[1]-b.y[1]*BODY.butt)-.01; if (low<0&&b.y[1]>.2) q.hold[0]+=low/b.y[1]; };
-export function bossPose(clip, t) {
-  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), s=track(L.staff,t), was=track(L.head,Math.max(0,t-.09))[0]+track(L.body,Math.max(0,t-.09))[0]*.25;
-  const q={ led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:1.2*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
-  if (clip.props) stands(q);
-  return q; }
-export const mixPose=mixed;
+const stands = pose => {
+  const staff = bossBones(pose).staff,
+    low = staff.at[1] - staff.y[1] * BODY.butt - 0.01;
+  if (low < 0 && staff.y[1] > 0.2) pose.hold[0] += low / staff.y[1];
+};
+export function bossPose(clip, time) {
+  time = Math.max(0, Math.min(clip.total, time));
+  const lines = clip.lines,
+    hands = track(lines.head, time),
+    value = track(lines.staff, time),
+    was = track(lines.head, Math.max(0, time - 0.09))[0] + track(lines.body, Math.max(0, time - 0.09))[0] * 0.25;
+  const pose = {
+    led: ledAt(clip, time),
+    low: lowOf(clip),
+    p: track(lines.hips, time),
+    c: track(lines.body, time),
+    turn: track(lines.body, time + LEAD)[1] * 0.55,
+    look: hands[0],
+    tilt: hands[1],
+    jaw: hands[2],
+    late: 1.2 * (hands[0] + track(lines.body, time)[0] * 0.25 - was),
+    spin: 0,
+    up: 0,
+    r: [0, 0, 0],
+    l: [0, 0, 0],
+    hand: track(lines.hand, time),
+    rd: aimed(value[0], value[1]),
+    wd: flat(...value),
+    hold: track(lines.hold, time),
+    off: track(lines.off, time),
+    fr: clip.footing[0](time),
+    fl: clip.footing[1](time),
+  };
+  if (clip.props) stands(pose);
+  return pose;
+}
+export const mixPose = mixed;
 
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in big-toast-moves.js.
-// He lifts the staff over his shoulder, the crystal flares up, and he whips it forward: the fire leaves it at out. gather: when it begins to flare up.
-export const THROWN={ out:.94, gather:.14 };
-const bolt = { name:'Fire bolt', side:'parryL', calls:true, total:1.72, aim:0, chain:1.40, ...HURT.bolt, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.76,0],[.95,.22]], tracks:{
-  hand:[[.18,.27,.10,.10],[.42,.31,.28,-.05],[.62,.32,.32,-.10],[.78,.32,.35,-.11],[.86,.27,.36,.12],[.94,.17,.25,.42],[1.04,.14,.17,.47],[1.18,.15,.14,.42],[1.44,.17,.03,.28]],
-  staff:[[.18,4,66,20],[.42,14,86,50],[.62,16,98,70],[.78,16,104,80],[.86,8,70,86],[.94,0,23,90],[1.04,-2,8,90],[1.18,-3,9,80],[1.44,-13,42,20]], hold:[[.14,.05,.30,.6],[.26,.06,.30,0],[1.14,.0,.30,0],[1.42,0,.30,1]],
-  off:[[.18,-.18,.14,.36],[.40,-.10,.30,.42],[.60,-.02,.40,.36],[.78,-.06,.42,.34],[.88,-.26,.24,.28],[.96,-.40,.10,.02],[1.08,-.42,.06,-.06],[1.30,-.32,.02,.14]],
-  body:[[.20,2,-32,2],[.44,-6,-46,5],[.62,-10,-52,6],[.78,-11,-54,6],[.87,8,-14,1],[.95,24,22,-3],[1.06,28,30,-3],[1.20,24,22,-2],[1.46,11,-14,0]], hips:[[.30,.02,-.02,-.05],[.62,.03,0,-.10],[.78,.03,-.02,-.11],[.94,0,-.12,.08],[1.08,0,-.15,.11],[1.24,0,-.12,.08],[1.5,0,-.05,0]], head:[[.44,-6,-4,.1],[.76,-2,-6,.3],[.92,-20,0,.9],[1.10,-20,0,.3],[1.40,-8,0,0]],
-  left:[[.74,.93,-.13,.30,.09],[1.36,1.56,-.12,.17]], right:[[1.48,1.66,.13,-.16,.05]] } };
-// Up close he takes the staff in both hands and swings its head round from his right to his left.
-const crook = { name:'Staff swing', side:'parryL', total:1.42, aim:.36, ...HURT.crook, hits:[{ at:.54, end:.66, by:'staff', front:1.35 }], go:[[.28,0],[.58,.55]], tracks:{
-  hand:[[.16,.26,.14,.10],[.34,.32,.26,-.10],[.44,.31,.25,-.08],[.52,.27,.17,.20],[.59,.13,.11,.40],[.66,-.03,.09,.42],[.80,-.12,.10,.34],[.98,-.02,.02,.30],[1.18,.12,-.02,.27]],
-  staff:[[.16,50,58,0],[.34,118,46,0],[.44,112,34,0],[.52,68,12,0],[.59,8,0,0],[.66,-46,0,0],[.80,-88,10,0],[.98,-72,30,0],[1.18,-30,46,0]], hold:[[.20,-.10,.30,1],[.40,-.24,.28,1],[.90,-.22,.28,1],[1.18,0,.30,1]],
-  body:[[.16,5,-38,2],[.34,3,-58,5],[.44,6,-50,4],[.53,15,-14,0],[.60,20,14,-2],[.67,20,34,-4],[.80,16,46,-5],[.98,13,30,-3],[1.20,8,-6,0]], hips:[[.34,.03,-.03,-.08],[.44,.02,-.06,-.05],[.56,0,-.12,.06],[.70,-.02,-.13,.07],[.98,0,-.08,.03],[1.24,0,-.04,0]], head:[[.34,-8,-4,.2],[.54,-12,0,.8],[.80,-10,5,.2]],
-  left:[[.28,.54,-.13,.28,.09],[1.02,1.24,-.12,.17]], right:[[.60,.82,.15,-.06,.05],[1.14,1.34,.13,-.16]] } };
-// He hops back out of reach, to shoot from there. It hurts nobody.
-const retreat = { name:'Hop back', side:'parryL', calls:true, total:.80, aim:.44, chain:.46, ...HURT.retreat, hits:[{ at:.40, end:.41, by:'none' }], go:[[.10,0],[.42,-2.1]], tracks:{
-  hand:[[.12,.18,-.04,.22],[.28,.24,.14,.18],[.46,.22,.04,.20]], staff:[[.12,-10,46,0],[.28,2,66,0],[.46,-8,52,0]], body:[[.12,20,-22,0],[.27,-4,-26,2],[.44,18,-26,1],[.62,8,-22,0]], hips:[[.10,0,-.17,.04],[.27,0,.05,-.03],[.44,0,-.18,-.04],[.62,0,-.05,-.02]], head:[[.12,-16,0,.2],[.28,2,0,.6],[.46,-12,0,.2]],
-  left:[[.08,.37,-.13,.19,.18]], right:[[.12,.42,.14,-.19,.17]] } };
-
-export const PLAIN={ bolt, crook, retreat }; // as written above
-export const finished=(moves, size=SCALE) => Object.fromEntries(Object.entries(moves).map(([k,m]) => [k,drawn({ ...m, id:k, turns:0, hits:m.hits.map(h => ({ damage:m.damage, posture:m.posture, heavy:!!m.heavy, side:m.side, tall:1.8*size, ...h })) },size)]));
-export const WIZARD_MOVES=finished(PLAIN);
-
-const KNEEL={ body:[30,-6,0], hips:[0,-.45,.02], hand:[.20,.16,.32], staff:[4,85,0], hold:[.04,.24,1] }, DOWN={ ...KNEEL, right:[.14,.03,-.36], left:[-.14,0,.22], head:[14,0,.4] };
-// How someone behind him has him, from the moment the critical strike can't be stopped until it lands: up on his toes, his hands off the staff but for two fingers. He doesn't turn round.
-const CAUGHT={ body:[-8,-14,3], hips:[0,-.02,.05], hand:[.34,.12,.16], staff:[14,66,0], hold:[.02,.30,0], off:[-.42,.32,.12], head:[-26,5,.9] };
-const at=(t, pose) => Object.fromEntries(Object.entries(pose).map(([k,v]) => [k,[[t,...v]]])), then=(a, b) => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([k,v]) => [k,[...(a[k]||[]),...v]])) });
-// While the weapon is in his back he is bent over it backwards, both arms thrown up in front of him.
-const PIERCED={ hand:[[.08,.36,.30,.18],[.35,.34,.26,.20]], staff:[[.08,26,62,0],[.35,24,58,0]], hold:[[.35,.02,.30,0]], off:[[.08,-.38,.38,.20],[.35,-.36,.32,.22]], body:[[.08,-22,-14,5],[.22,-26,-12,4],[.35,-20,-12,5]], hips:[[.08,0,-.05,.12],[.35,0,-.07,.13]], head:[[.08,-30,8,1],[.35,-24,12,.8]] };
-const REACTIONS={
-  guard:{ total:1 },
-  // thrown back by a parry, or shorter by a hit: the staff flies up, and he claps his free hand on his hood. Stretched to as long as he is held.
-  recoil:{ total:.85, tracks:{ hand:[[.08,.22,.18,.26],[.20,.30,.38,.12],[.34,.32,.36,.06],[.56,.22,.08,.18]], staff:[[.08,8,62,0],[.20,40,84,0],[.34,46,86,0],[.56,0,58,0]], hold:[[.12,0,.30,.2],[.18,0,.30,0],[.48,0,.30,0],[.66,0,.30,1]], off:[[.10,-.24,.26,.28],[.24,-.18,.52,.12],[.38,-.18,.52,.10],[.58,-.20,.12,.28]], body:[[.10,-6,-28,4],[.24,-16,-36,7],[.38,-13,-34,6],[.60,4,-24,1]], hips:[[.14,.02,-.05,-.10],[.32,.03,-.08,-.14],[.60,0,-.06,-.04]], head:[[.10,-18,8,.8],[.32,-12,10,.4]], right:[[.03,.22,.17,-.32]], left:[[.18,.36,-.13,.04],[.62,.80,-.12,.17]] } },
-  // on one knee after a posture break, both hands round his upright staff, his head hanging against it
-  stagger:{ total:3, props:true, tracks:{ hand:[[.16,.28,.26,.16],[.42,...KNEEL.hand],[1.2,.20,.13,.32],[2.0,.21,.17,.32],[2.5,.20,.14,.32]], staff:[[.18,20,72,0],[.42,...KNEEL.staff],[1.2,7,83,0],[2.0,1,87,0],[2.5,...KNEEL.staff]], hold:[[.14,0,.28,.2],[.40,...KNEEL.hold],[2.6,...KNEEL.hold]], off:[[.16,-.38,.26,.18],[.40,-.10,.20,.34]],
-    body:[[.14,-4,-24,7],[.42,...KNEEL.body],[1.2,36,-9,-3],[2.0,32,-2,3],[2.5,36,-6,0]], hips:[[.42,...KNEEL.hips],[2.55,...KNEEL.hips]], head:[[.16,-22,0,.8],[.46,14,0,.4],[1.0,20,12,.4],[1.6,14,-12,.4],[2.2,20,10,.4],[2.6,4,0,0]], right:[[.06,.34,.14,-.36,.05,.03],[2.60,2.86,.13,-.16]], left:[[.20,.42,-.14,.22]] } },
-  // a critical strike from in front: he folds over it with one hand on the blade, and staggers back when it comes out (boss-view.js adds the pull of each weapon)
-  struck:{ total:1.5, props:true, from:DOWN, tracks:{ hand:[[.14,.20,.06,.32],[.36,.19,.05,.32],[.56,.32,.30,.14],[.78,.32,.26,.12],[1.10,.22,.06,.20]], staff:[[.30,4,82,0],[.58,34,76,0],[.80,34,72,0],[1.12,0,58,0]], hold:[[.10,.04,.24,0],[1.00,0,.30,0],[1.20,0,.30,1]], off:[[.12,-.06,-.02,.28],[.36,-.05,-.01,.27],[.58,-.38,.34,.16],[.80,-.10,.04,.22],[1.05,-.10,.03,.22]],
-    body:[[.12,42,-8,1],[.34,48,-10,2],[.48,12,-20,5],[.62,-16,-26,6],[.80,-6,-24,3],[1.10,16,-22,0]], hips:[[.14,0,-.42,.05],[.36,0,-.41,.07],[.58,0,-.20,-.12],[.80,0,-.14,-.13],[1.10,0,-.09,-.04]], head:[[.12,20,0,.8],[.36,22,0,.5],[.50,-6,0,1],[.66,-24,0,1],[.95,8,8,.4]], left:[[.40,.60,-.15,-.03],[1.10,1.32,-.12,.17]], right:[[.52,.74,.15,-.33],[1.34,1.46,.13,-.16]] } },
-  seized:{ total:.85, stays:true, tracks:then(at(.10,CAUGHT),at(.85,CAUGHT)) },
-  // struck from behind: when the weapon comes out he is thrown forwards, trips over the hem of his robe on to one hand, and pulls himself up by his staff. He keeps his back turned
-  pierced:{ total:1.5, props:true, from:CAUGHT, go:[[.36,0],[.86,.90]], tracks:then(PIERCED,{ hand:[[.50,.32,.22,.26],[.68,.24,.32,.32],[.92,.22,.34,.30],[1.16,.20,.14,.30]], staff:[[.50,16,74,0],[.68,8,84,0],[.92,2,86,0],[1.16,-2,82,0],[1.36,-12,58,0]], hold:[[.52,.06,.28,0],[.68,.14,.28,0],[.96,.14,.28,0],[1.14,.08,.28,1],[1.34,0,.30,1]], off:[[.52,-.26,.16,.38],[.70,-.22,-.12,.42],[.90,-.22,-.12,.42],[1.10,-.06,.10,.36]],
-    body:[[.46,8,-14,3],[.60,38,-4,-3],[.74,56,8,-6],[.92,52,8,-5],[1.16,26,-10,0]], hips:[[.48,0,-.10,.10],[.62,0,-.24,.06],[.76,0,-.40,.02],[.94,0,-.40,0],[1.20,0,-.12,-.01]], head:[[.48,-26,6,1],[.66,-14,0,.8],[.86,10,-6,.5],[1.04,4,-8,.6],[1.20,-20,0,.8]], right:[[.38,.60,.14,.24,.12],[.66,.84,.14,-.38,.04,.03],[1.10,1.36,.13,-.16]], left:[[.54,.76,-.14,.24,.12]] }) },
-  // struck dead from behind: the staff drops out of his hand, he sinks on both knees, reaches out for it, and falls on his face next to it
-  felled:{ total:2.3, stays:true, from:CAUGHT, tracks:then(PIERCED,{ hand:[[.54,.36,.14,.24],[.76,.38,-.06,.26],[1.02,.36,.04,.42],[1.26,.34,.16,.50],[1.62,.30,.58,.10],[2.3,.30,.58,.10]], staff:[[.52,30,48,0],[.76,34,8,0],[1.02,30,-8,0],[1.26,24,-10,0],[1.62,18,1,0],[2.3,18,1,0]], hold:[[.54,.02,.30,0],[2.3,.02,.30,0]], off:[[.54,-.30,.16,.24],[.80,-.24,-.12,.24],[1.10,-.26,-.10,.30],[1.36,-.32,.20,.30],[1.62,-.34,.10,.10],[2.3,-.34,.10,.10]],
-    body:[[.48,2,-12,4],[.78,12,-4,2],[1.02,24,14,3],[1.24,40,18,3],[1.62,88,4,0],[2.3,88,4,0]], hips:[[.48,0,-.14,.10],[.78,0,-.48,.02],[1.24,0,-.47,.05],[1.62,0,-.725,.14],[2.3,0,-.725,.14]], head:[[.50,-22,8,1],[.80,10,4,.5],[1.04,-16,8,.6],[1.26,-20,8,.7],[1.64,-20,24,.2],[2.3,-20,26,.1]], right:[[.44,.76,.14,-.36,.05,.02],[1.28,1.60,.13,-.68,.02,.03]], left:[[.42,.74,-.13,-.38,.05,.02],[1.32,1.64,-.13,-.65,.02,.03]] }) },
-  // struck dead on his knee: he lifts the staff for one more spell, the crystal goes out, and he sinks over backwards with it on his chest
-  slain:{ total:2.3, props:true, stays:true, from:DOWN, tracks:{ hand:[[.14,.20,.06,.32],[.36,.19,.05,.32],[.60,.30,.26,.20],[.86,.26,.50,.16],[1.02,.24,.44,.22],[1.22,.16,.10,.30],[1.52,.12,-.05,.19],[2.3,.12,-.05,.19]], staff:[[.30,4,82,0],[.60,20,84,0],[.86,6,88,0],[1.02,0,80,0],[1.22,-30,70,0],[1.38,-60,46,0],[1.52,-82,6,0],[2.3,-82,5,0]], hold:[[.10,.10,.24,0],[2.3,.10,.24,0]], off:[[.12,-.06,-.02,.28],[.36,-.05,-.01,.27],[.60,-.20,.10,.30],[.86,-.08,.02,.24],[1.20,-.14,.04,.26],[1.52,-.44,.28,-.04],[2.3,-.44,.28,-.04]],
-    body:[[.12,42,-8,1],[.34,48,-10,2],[.54,10,-16,4],[.86,-8,-20,2],[1.04,0,-14,-2],[1.24,-20,-6,-2],[1.52,-85,0,0],[1.60,-81,0,0],[1.70,-85,0,0],[2.3,-85,0,0]], hips:[[.14,0,-.42,.05],[.36,0,-.41,.07],[.60,0,-.42,-.06],[1.04,0,-.45,-.10],[1.26,0,-.54,-.20],[1.52,0,-.73,-.30],[2.3,0,-.73,-.30]], head:[[.12,20,0,.8],[.36,22,0,.5],[.56,-14,0,.8],[.86,-22,0,1],[1.06,8,8,.5],[1.24,4,10,.4],[1.54,-14,14,.4],[2.3,-14,18,.2]], right:[[1.10,1.50,.17,.46,.08,.02]], left:[[1.14,1.56,-.16,.51,.10,.02]] } },
-  ignite:{ total:.2, burst:.1 }, // he has no second phase
-  // his legs give way under the robe, he holds on to his staff for a moment, slides down it and rolls on to his side
-  defeat:{ total:2.3, props:true, stays:true, tracks:{ hand:[[.22,.32,.28,.10],[.60,.20,.30,.30],[1.00,.20,.36,.30],[1.24,.26,.36,.26],[1.62,.34,.44,.16],[2.3,.34,.44,.16]], staff:[[.22,24,76,0],[.60,5,86,0],[1.00,9,82,0],[1.24,30,58,0],[1.62,44,1,0],[2.3,44,1,0]], hold:[[.16,0,.30,.2],[.56,.10,.22,1],[1.00,.10,.20,1],[1.18,.10,.24,0],[2.3,.10,.30,0]], off:[[.22,-.38,.28,.16],[.60,-.10,.24,.34],[1.04,-.10,.26,.34],[1.30,-.28,.14,.30],[1.62,-.36,.36,.14],[2.3,-.36,.36,.14]],
-    body:[[.22,-14,-22,5],[.60,14,-8,2],[1.00,26,-4,4],[1.24,36,-6,8],[1.62,87,-8,0],[2.3,87,-8,0]], hips:[[.22,0,-.05,-.08],[.62,0,-.46,.02],[1.02,0,-.47,.03],[1.30,0,-.56,.05],[1.62,0,-.725,.12],[2.3,0,-.725,.12]], head:[[.22,-22,0,1],[.62,4,0,.6],[1.02,20,-8,.4],[1.26,18,-10,.3],[1.64,-22,-26,.2],[2.3,-22,-28,.1]], right:[[.28,.60,.14,-.36,.05,.02],[1.28,1.62,.13,-.69,.02,.03]], left:[[.34,.66,-.13,-.32,.05,.02],[1.32,1.66,-.13,-.65,.02,.03]] } },
-  // he has won: he plants the staff in front of him and holds one hand up, as if to bless whoever he has beaten
-  victory:{ total:2.0, stays:true, tracks:{ hand:[[.35,.26,.16,.24],[.60,.28,.06,.26],[2.0,.28,.06,.26]], staff:[[.35,4,84,0],[.60,2,88,0],[2.0,2,88,0]], hold:[[.16,0,.30,1],[.32,.16,.30,0],[2.0,.16,.30,0]], off:[[.40,-.32,.14,.24],[.80,-.42,.44,.26],[1.30,-.40,.50,.26],[1.70,-.43,.44,.26],[2.0,-.42,.45,.26]], body:[[.60,0,-6,0],[2.0,-2,-4,0]], hips:[[.60,0,-.01,0],[2.0,0,-.01,0]], head:[[.60,-4,0,0],[1.0,-8,4,.5],[1.5,-6,-3,.3],[2.0,-6,0,0]], right:[[.30,.50,.12,-.03]], left:[[.42,.62,-.12,.06]] } },
+// He lifts the staff over his shoulder, the crystal flares up, and he whips it forward: the fire leaves it at out. gather: when it begins
+// to flare up.
+export const THROWN = { out: 0.94, gather: 0.14 };
+const bolt = {
+  name: 'Fire bolt',
+  side: 'parryL',
+  calls: true,
+  total: 1.72,
+  aim: 0,
+  chain: 1.4,
+  ...HURT.bolt,
+  hits: [{ at: THROWN.out, end: THROWN.out + 0.02, by: 'none' }],
+  go: [
+    [0.76, 0],
+    [0.95, 0.22],
+  ],
+  tracks: {
+    hand: [
+      [0.18, 0.27, 0.1, 0.1],
+      [0.42, 0.31, 0.28, -0.05],
+      [0.62, 0.32, 0.32, -0.1],
+      [0.78, 0.32, 0.35, -0.11],
+      [0.86, 0.27, 0.36, 0.12],
+      [0.94, 0.17, 0.25, 0.42],
+      [1.04, 0.14, 0.17, 0.47],
+      [1.18, 0.15, 0.14, 0.42],
+      [1.44, 0.17, 0.03, 0.28],
+    ],
+    staff: [
+      [0.18, 4, 66, 20],
+      [0.42, 14, 86, 50],
+      [0.62, 16, 98, 70],
+      [0.78, 16, 104, 80],
+      [0.86, 8, 70, 86],
+      [0.94, 0, 23, 90],
+      [1.04, -2, 8, 90],
+      [1.18, -3, 9, 80],
+      [1.44, -13, 42, 20],
+    ],
+    hold: [
+      [0.14, 0.05, 0.3, 0.6],
+      [0.26, 0.06, 0.3, 0],
+      [1.14, 0.0, 0.3, 0],
+      [1.42, 0, 0.3, 1],
+    ],
+    off: [
+      [0.18, -0.18, 0.14, 0.36],
+      [0.4, -0.1, 0.3, 0.42],
+      [0.6, -0.02, 0.4, 0.36],
+      [0.78, -0.06, 0.42, 0.34],
+      [0.88, -0.26, 0.24, 0.28],
+      [0.96, -0.4, 0.1, 0.02],
+      [1.08, -0.42, 0.06, -0.06],
+      [1.3, -0.32, 0.02, 0.14],
+    ],
+    body: [
+      [0.2, 2, -32, 2],
+      [0.44, -6, -46, 5],
+      [0.62, -10, -52, 6],
+      [0.78, -11, -54, 6],
+      [0.87, 8, -14, 1],
+      [0.95, 24, 22, -3],
+      [1.06, 28, 30, -3],
+      [1.2, 24, 22, -2],
+      [1.46, 11, -14, 0],
+    ],
+    hips: [
+      [0.3, 0.02, -0.02, -0.05],
+      [0.62, 0.03, 0, -0.1],
+      [0.78, 0.03, -0.02, -0.11],
+      [0.94, 0, -0.12, 0.08],
+      [1.08, 0, -0.15, 0.11],
+      [1.24, 0, -0.12, 0.08],
+      [1.5, 0, -0.05, 0],
+    ],
+    head: [
+      [0.44, -6, -4, 0.1],
+      [0.76, -2, -6, 0.3],
+      [0.92, -20, 0, 0.9],
+      [1.1, -20, 0, 0.3],
+      [1.4, -8, 0, 0],
+    ],
+    left: [
+      [0.74, 0.93, -0.13, 0.3, 0.09],
+      [1.36, 1.56, -0.12, 0.17],
+    ],
+    right: [[1.48, 1.66, 0.13, -0.16, 0.05]],
+  },
 };
-export const reactions=(size=SCALE) => Object.fromEntries(Object.entries(REACTIONS).map(([k,m]) => [k,drawn(m,size)]));
-export const WIZARD_CLIPS=reactions();
+// Up close he takes the staff in both hands and swings its head round from his right to his left.
+const crook = {
+  name: 'Staff swing',
+  side: 'parryL',
+  total: 1.42,
+  aim: 0.36,
+  ...HURT.crook,
+  hits: [{ at: 0.54, end: 0.66, by: 'staff', front: 1.35 }],
+  go: [
+    [0.28, 0],
+    [0.58, 0.55],
+  ],
+  tracks: {
+    hand: [
+      [0.16, 0.26, 0.14, 0.1],
+      [0.34, 0.32, 0.26, -0.1],
+      [0.44, 0.31, 0.25, -0.08],
+      [0.52, 0.27, 0.17, 0.2],
+      [0.59, 0.13, 0.11, 0.4],
+      [0.66, -0.03, 0.09, 0.42],
+      [0.8, -0.12, 0.1, 0.34],
+      [0.98, -0.02, 0.02, 0.3],
+      [1.18, 0.12, -0.02, 0.27],
+    ],
+    staff: [
+      [0.16, 50, 58, 0],
+      [0.34, 118, 46, 0],
+      [0.44, 112, 34, 0],
+      [0.52, 68, 12, 0],
+      [0.59, 8, 0, 0],
+      [0.66, -46, 0, 0],
+      [0.8, -88, 10, 0],
+      [0.98, -72, 30, 0],
+      [1.18, -30, 46, 0],
+    ],
+    hold: [
+      [0.2, -0.1, 0.3, 1],
+      [0.4, -0.24, 0.28, 1],
+      [0.9, -0.22, 0.28, 1],
+      [1.18, 0, 0.3, 1],
+    ],
+    body: [
+      [0.16, 5, -38, 2],
+      [0.34, 3, -58, 5],
+      [0.44, 6, -50, 4],
+      [0.53, 15, -14, 0],
+      [0.6, 20, 14, -2],
+      [0.67, 20, 34, -4],
+      [0.8, 16, 46, -5],
+      [0.98, 13, 30, -3],
+      [1.2, 8, -6, 0],
+    ],
+    hips: [
+      [0.34, 0.03, -0.03, -0.08],
+      [0.44, 0.02, -0.06, -0.05],
+      [0.56, 0, -0.12, 0.06],
+      [0.7, -0.02, -0.13, 0.07],
+      [0.98, 0, -0.08, 0.03],
+      [1.24, 0, -0.04, 0],
+    ],
+    head: [
+      [0.34, -8, -4, 0.2],
+      [0.54, -12, 0, 0.8],
+      [0.8, -10, 5, 0.2],
+    ],
+    left: [
+      [0.28, 0.54, -0.13, 0.28, 0.09],
+      [1.02, 1.24, -0.12, 0.17],
+    ],
+    right: [
+      [0.6, 0.82, 0.15, -0.06, 0.05],
+      [1.14, 1.34, 0.13, -0.16],
+    ],
+  },
+};
+// He hops back out of reach, to shoot from there. It hurts nobody.
+const retreat = {
+  name: 'Hop back',
+  side: 'parryL',
+  calls: true,
+  total: 0.8,
+  aim: 0.44,
+  chain: 0.46,
+  ...HURT.retreat,
+  hits: [{ at: 0.4, end: 0.41, by: 'none' }],
+  go: [
+    [0.1, 0],
+    [0.42, -2.1],
+  ],
+  tracks: {
+    hand: [
+      [0.12, 0.18, -0.04, 0.22],
+      [0.28, 0.24, 0.14, 0.18],
+      [0.46, 0.22, 0.04, 0.2],
+    ],
+    staff: [
+      [0.12, -10, 46, 0],
+      [0.28, 2, 66, 0],
+      [0.46, -8, 52, 0],
+    ],
+    body: [
+      [0.12, 20, -22, 0],
+      [0.27, -4, -26, 2],
+      [0.44, 18, -26, 1],
+      [0.62, 8, -22, 0],
+    ],
+    hips: [
+      [0.1, 0, -0.17, 0.04],
+      [0.27, 0, 0.05, -0.03],
+      [0.44, 0, -0.18, -0.04],
+      [0.62, 0, -0.05, -0.02],
+    ],
+    head: [
+      [0.12, -16, 0, 0.2],
+      [0.28, 2, 0, 0.6],
+      [0.46, -12, 0, 0.2],
+    ],
+    left: [[0.08, 0.37, -0.13, 0.19, 0.18]],
+    right: [[0.12, 0.42, 0.14, -0.19, 0.17]],
+  },
+};
 
-// Short calm steps under a long robe, the staff held ready. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right; k how fast.
-// calm, 0 to 1: how much he holds it like a walking stick instead, upright beside him, because he suspects nothing. stoop, 0 to 1: how far he bends down to a dead ally.
-export const STRIDE={ cycle:.70, speed:2.7 };
-const CALM={ hand:[.29,-.13,.19], staff:[8,87], hold:[.15,.30,0], off:[-.21,-.25,.15], c:[4,-3,0], look:-2 };
-export function bossWalk(phase, f, s, k, calm=0, stoop=0) {
-  const o=bossPose(WIZARD_CLIPS.guard,0), foot=u => { u=((u%1)+1)%1; return u<.5?[.5-u*2,0]:[-.5+(u-.5)*2,Math.sin((u-.5)*2*Math.PI)]; }, L=.62*k, a=foot(phase), b=foot(phase+.5), w=Math.sin((phase+.25)*2*Math.PI), beat=Math.cos(phase*4*Math.PI), mix=(x,y,u) => Array.isArray(x)?x.map((v,i) => v+(y[i]-v)*u):x+(y-x)*u;
-  o.fr=[.13-.03*k+a[0]*L*s,a[1]*.12*k,-.16*(1-k)*(1-.7*calm)+a[0]*L*f]; o.fl=[-.12+.02*k+b[0]*L*s,b[1]*.12*k,.17*(1-k)*(1-.7*calm)+b[0]*L*f];
-  o.p=[.02*Math.sin(phase*2*Math.PI)*k,-.035*(1-.8*calm)-.03*k+.022*k*beat,-.01*(1-k)]; o.c=[7+5*k*Math.max(0,f),-22+7*w*k*f,-2*Math.sin(phase*2*Math.PI)*k]; o.turn=-12*(1-k)+9*w*k*f; o.look=-5-4*k*Math.max(0,f); o.late=4*k*beat; o.hand=[o.hand[0],o.hand[1]+.012*k*beat,o.hand[2]+.02*w*k*f];
-  if (calm>0) { // the staff goes forwards with his left foot, a hand's breadth above the ground, and stands while he walks past it
-    const step=a[1]>0?Math.sin(phase*2*Math.PI):0, swing=-b[0]*2*k*f; o.c=mix(o.c,[CALM.c[0]+3*k*f,CALM.c[1]+5*w*k*f,-1.5*Math.sin(phase*2*Math.PI)*k],calm); o.turn=mix(o.turn,5*w*k*f,calm); o.look=mix(o.look,CALM.look,calm); o.hand=mix(o.hand,[CALM.hand[0],CALM.hand[1]+.03*k*Math.max(0,-step),CALM.hand[2]+.05*swing],calm); o.rd=mix(o.rd,aimed(CALM.staff[0],CALM.staff[1]+7*swing),calm); o.hold=mix(o.hold,CALM.hold,calm); o.off=mix(o.off,[CALM.off[0],CALM.off[1],CALM.off[2]+.09*w*k*f],calm); }
-  if (stoop>0) { o.c=mix(o.c,[40,-10,0],stoop); o.p=mix(o.p,[0,-.20,-.07],stoop); o.look=mix(o.look,10,stoop); o.off=mix(o.off,[-.16,-.06,.44],stoop); o.hand=mix(o.hand,[.27,.13,.24],stoop); o.rd=mix(o.rd,aimed(4,87),stoop); }
-  if (calm>0||stoop>0) { o.hold=[...o.hold]; stands(o); }
-  return o; }
+export const PLAIN = { bolt, crook, retreat }; // as written above
+export const finished = (moves, size = SCALE) =>
+  Object.fromEntries(
+    Object.entries(moves).map(([name, move]) => [
+      name,
+      drawn(
+        {
+          ...move,
+          id: name,
+          turns: 0,
+          hits: move.hits.map(hit => ({
+            damage: move.damage,
+            posture: move.posture,
+            heavy: !!move.heavy,
+            side: move.side,
+            tall: 1.8 * size,
+            ...hit,
+          })),
+        },
+        size,
+      ),
+    ]),
+  );
+export const WIZARD_MOVES = finished(PLAIN);
+
+const KNEEL = { body: [30, -6, 0], hips: [0, -0.45, 0.02], hand: [0.2, 0.16, 0.32], staff: [4, 85, 0], hold: [0.04, 0.24, 1] },
+  DOWN = { ...KNEEL, right: [0.14, 0.03, -0.36], left: [-0.14, 0, 0.22], head: [14, 0, 0.4] };
+// How someone behind him has him, from the moment the critical strike can't be stopped until it lands: up on his toes, his hands off the
+// staff but for two fingers. He doesn't turn round.
+const CAUGHT = {
+  body: [-8, -14, 3],
+  hips: [0, -0.02, 0.05],
+  hand: [0.34, 0.12, 0.16],
+  staff: [14, 66, 0],
+  hold: [0.02, 0.3, 0],
+  off: [-0.42, 0.32, 0.12],
+  head: [-26, 5, 0.9],
+};
+const at = (time, pose) => Object.fromEntries(Object.entries(pose).map(([name, value]) => [name, [[time, ...value]]])),
+  then = (start, end) => ({
+    ...start,
+    ...Object.fromEntries(Object.entries(end).map(([name, value]) => [name, [...(start[name] || []), ...value]])),
+  });
+// While the weapon is in his back he is bent over it backwards, both arms thrown up in front of him.
+const PIERCED = {
+  hand: [
+    [0.08, 0.36, 0.3, 0.18],
+    [0.35, 0.34, 0.26, 0.2],
+  ],
+  staff: [
+    [0.08, 26, 62, 0],
+    [0.35, 24, 58, 0],
+  ],
+  hold: [[0.35, 0.02, 0.3, 0]],
+  off: [
+    [0.08, -0.38, 0.38, 0.2],
+    [0.35, -0.36, 0.32, 0.22],
+  ],
+  body: [
+    [0.08, -22, -14, 5],
+    [0.22, -26, -12, 4],
+    [0.35, -20, -12, 5],
+  ],
+  hips: [
+    [0.08, 0, -0.05, 0.12],
+    [0.35, 0, -0.07, 0.13],
+  ],
+  head: [
+    [0.08, -30, 8, 1],
+    [0.35, -24, 12, 0.8],
+  ],
+};
+const REACTIONS = {
+  guard: { total: 1 },
+  // thrown back by a parry, or shorter by a hit: the staff flies up, and he claps his free hand on his hood. Stretched to as long as he is
+  // held.
+  recoil: {
+    total: 0.85,
+    tracks: {
+      hand: [
+        [0.08, 0.22, 0.18, 0.26],
+        [0.2, 0.3, 0.38, 0.12],
+        [0.34, 0.32, 0.36, 0.06],
+        [0.56, 0.22, 0.08, 0.18],
+      ],
+      staff: [
+        [0.08, 8, 62, 0],
+        [0.2, 40, 84, 0],
+        [0.34, 46, 86, 0],
+        [0.56, 0, 58, 0],
+      ],
+      hold: [
+        [0.12, 0, 0.3, 0.2],
+        [0.18, 0, 0.3, 0],
+        [0.48, 0, 0.3, 0],
+        [0.66, 0, 0.3, 1],
+      ],
+      off: [
+        [0.1, -0.24, 0.26, 0.28],
+        [0.24, -0.18, 0.52, 0.12],
+        [0.38, -0.18, 0.52, 0.1],
+        [0.58, -0.2, 0.12, 0.28],
+      ],
+      body: [
+        [0.1, -6, -28, 4],
+        [0.24, -16, -36, 7],
+        [0.38, -13, -34, 6],
+        [0.6, 4, -24, 1],
+      ],
+      hips: [
+        [0.14, 0.02, -0.05, -0.1],
+        [0.32, 0.03, -0.08, -0.14],
+        [0.6, 0, -0.06, -0.04],
+      ],
+      head: [
+        [0.1, -18, 8, 0.8],
+        [0.32, -12, 10, 0.4],
+      ],
+      right: [[0.03, 0.22, 0.17, -0.32]],
+      left: [
+        [0.18, 0.36, -0.13, 0.04],
+        [0.62, 0.8, -0.12, 0.17],
+      ],
+    },
+  },
+  // on one knee after a posture break, both hands round his upright staff, his head hanging against it
+  stagger: {
+    total: 3,
+    props: true,
+    tracks: {
+      hand: [
+        [0.16, 0.28, 0.26, 0.16],
+        [0.42, ...KNEEL.hand],
+        [1.2, 0.2, 0.13, 0.32],
+        [2.0, 0.21, 0.17, 0.32],
+        [2.5, 0.2, 0.14, 0.32],
+      ],
+      staff: [
+        [0.18, 20, 72, 0],
+        [0.42, ...KNEEL.staff],
+        [1.2, 7, 83, 0],
+        [2.0, 1, 87, 0],
+        [2.5, ...KNEEL.staff],
+      ],
+      hold: [
+        [0.14, 0, 0.28, 0.2],
+        [0.4, ...KNEEL.hold],
+        [2.6, ...KNEEL.hold],
+      ],
+      off: [
+        [0.16, -0.38, 0.26, 0.18],
+        [0.4, -0.1, 0.2, 0.34],
+      ],
+      body: [
+        [0.14, -4, -24, 7],
+        [0.42, ...KNEEL.body],
+        [1.2, 36, -9, -3],
+        [2.0, 32, -2, 3],
+        [2.5, 36, -6, 0],
+      ],
+      hips: [
+        [0.42, ...KNEEL.hips],
+        [2.55, ...KNEEL.hips],
+      ],
+      head: [
+        [0.16, -22, 0, 0.8],
+        [0.46, 14, 0, 0.4],
+        [1.0, 20, 12, 0.4],
+        [1.6, 14, -12, 0.4],
+        [2.2, 20, 10, 0.4],
+        [2.6, 4, 0, 0],
+      ],
+      right: [
+        [0.06, 0.34, 0.14, -0.36, 0.05, 0.03],
+        [2.6, 2.86, 0.13, -0.16],
+      ],
+      left: [[0.2, 0.42, -0.14, 0.22]],
+    },
+  },
+  // a critical strike from in front: he folds over it with one hand on the blade, and staggers back when it comes out (boss-view.js adds
+  // the pull of each weapon)
+  struck: {
+    total: 1.5,
+    props: true,
+    from: DOWN,
+    tracks: {
+      hand: [
+        [0.14, 0.2, 0.06, 0.32],
+        [0.36, 0.19, 0.05, 0.32],
+        [0.56, 0.32, 0.3, 0.14],
+        [0.78, 0.32, 0.26, 0.12],
+        [1.1, 0.22, 0.06, 0.2],
+      ],
+      staff: [
+        [0.3, 4, 82, 0],
+        [0.58, 34, 76, 0],
+        [0.8, 34, 72, 0],
+        [1.12, 0, 58, 0],
+      ],
+      hold: [
+        [0.1, 0.04, 0.24, 0],
+        [1.0, 0, 0.3, 0],
+        [1.2, 0, 0.3, 1],
+      ],
+      off: [
+        [0.12, -0.06, -0.02, 0.28],
+        [0.36, -0.05, -0.01, 0.27],
+        [0.58, -0.38, 0.34, 0.16],
+        [0.8, -0.1, 0.04, 0.22],
+        [1.05, -0.1, 0.03, 0.22],
+      ],
+      body: [
+        [0.12, 42, -8, 1],
+        [0.34, 48, -10, 2],
+        [0.48, 12, -20, 5],
+        [0.62, -16, -26, 6],
+        [0.8, -6, -24, 3],
+        [1.1, 16, -22, 0],
+      ],
+      hips: [
+        [0.14, 0, -0.42, 0.05],
+        [0.36, 0, -0.41, 0.07],
+        [0.58, 0, -0.2, -0.12],
+        [0.8, 0, -0.14, -0.13],
+        [1.1, 0, -0.09, -0.04],
+      ],
+      head: [
+        [0.12, 20, 0, 0.8],
+        [0.36, 22, 0, 0.5],
+        [0.5, -6, 0, 1],
+        [0.66, -24, 0, 1],
+        [0.95, 8, 8, 0.4],
+      ],
+      left: [
+        [0.4, 0.6, -0.15, -0.03],
+        [1.1, 1.32, -0.12, 0.17],
+      ],
+      right: [
+        [0.52, 0.74, 0.15, -0.33],
+        [1.34, 1.46, 0.13, -0.16],
+      ],
+    },
+  },
+  seized: { total: 0.85, stays: true, tracks: then(at(0.1, CAUGHT), at(0.85, CAUGHT)) },
+  // struck from behind: when the weapon comes out he is thrown forwards, trips over the hem of his robe on to one hand, and pulls himself
+  // up by his staff. He keeps his back turned
+  pierced: {
+    total: 1.5,
+    props: true,
+    from: CAUGHT,
+    go: [
+      [0.36, 0],
+      [0.86, 0.9],
+    ],
+    tracks: then(PIERCED, {
+      hand: [
+        [0.5, 0.32, 0.22, 0.26],
+        [0.68, 0.24, 0.32, 0.32],
+        [0.92, 0.22, 0.34, 0.3],
+        [1.16, 0.2, 0.14, 0.3],
+      ],
+      staff: [
+        [0.5, 16, 74, 0],
+        [0.68, 8, 84, 0],
+        [0.92, 2, 86, 0],
+        [1.16, -2, 82, 0],
+        [1.36, -12, 58, 0],
+      ],
+      hold: [
+        [0.52, 0.06, 0.28, 0],
+        [0.68, 0.14, 0.28, 0],
+        [0.96, 0.14, 0.28, 0],
+        [1.14, 0.08, 0.28, 1],
+        [1.34, 0, 0.3, 1],
+      ],
+      off: [
+        [0.52, -0.26, 0.16, 0.38],
+        [0.7, -0.22, -0.12, 0.42],
+        [0.9, -0.22, -0.12, 0.42],
+        [1.1, -0.06, 0.1, 0.36],
+      ],
+      body: [
+        [0.46, 8, -14, 3],
+        [0.6, 38, -4, -3],
+        [0.74, 56, 8, -6],
+        [0.92, 52, 8, -5],
+        [1.16, 26, -10, 0],
+      ],
+      hips: [
+        [0.48, 0, -0.1, 0.1],
+        [0.62, 0, -0.24, 0.06],
+        [0.76, 0, -0.4, 0.02],
+        [0.94, 0, -0.4, 0],
+        [1.2, 0, -0.12, -0.01],
+      ],
+      head: [
+        [0.48, -26, 6, 1],
+        [0.66, -14, 0, 0.8],
+        [0.86, 10, -6, 0.5],
+        [1.04, 4, -8, 0.6],
+        [1.2, -20, 0, 0.8],
+      ],
+      right: [
+        [0.38, 0.6, 0.14, 0.24, 0.12],
+        [0.66, 0.84, 0.14, -0.38, 0.04, 0.03],
+        [1.1, 1.36, 0.13, -0.16],
+      ],
+      left: [[0.54, 0.76, -0.14, 0.24, 0.12]],
+    }),
+  },
+  // struck dead from behind: the staff drops out of his hand, he sinks on both knees, reaches out for it, and falls on his face next to it
+  felled: {
+    total: 2.3,
+    stays: true,
+    from: CAUGHT,
+    tracks: then(PIERCED, {
+      hand: [
+        [0.54, 0.36, 0.14, 0.24],
+        [0.76, 0.38, -0.06, 0.26],
+        [1.02, 0.36, 0.04, 0.42],
+        [1.26, 0.34, 0.16, 0.5],
+        [1.62, 0.3, 0.58, 0.1],
+        [2.3, 0.3, 0.58, 0.1],
+      ],
+      staff: [
+        [0.52, 30, 48, 0],
+        [0.76, 34, 8, 0],
+        [1.02, 30, -8, 0],
+        [1.26, 24, -10, 0],
+        [1.62, 18, 1, 0],
+        [2.3, 18, 1, 0],
+      ],
+      hold: [
+        [0.54, 0.02, 0.3, 0],
+        [2.3, 0.02, 0.3, 0],
+      ],
+      off: [
+        [0.54, -0.3, 0.16, 0.24],
+        [0.8, -0.24, -0.12, 0.24],
+        [1.1, -0.26, -0.1, 0.3],
+        [1.36, -0.32, 0.2, 0.3],
+        [1.62, -0.34, 0.1, 0.1],
+        [2.3, -0.34, 0.1, 0.1],
+      ],
+      body: [
+        [0.48, 2, -12, 4],
+        [0.78, 12, -4, 2],
+        [1.02, 24, 14, 3],
+        [1.24, 40, 18, 3],
+        [1.62, 88, 4, 0],
+        [2.3, 88, 4, 0],
+      ],
+      hips: [
+        [0.48, 0, -0.14, 0.1],
+        [0.78, 0, -0.48, 0.02],
+        [1.24, 0, -0.47, 0.05],
+        [1.62, 0, -0.725, 0.14],
+        [2.3, 0, -0.725, 0.14],
+      ],
+      head: [
+        [0.5, -22, 8, 1],
+        [0.8, 10, 4, 0.5],
+        [1.04, -16, 8, 0.6],
+        [1.26, -20, 8, 0.7],
+        [1.64, -20, 24, 0.2],
+        [2.3, -20, 26, 0.1],
+      ],
+      right: [
+        [0.44, 0.76, 0.14, -0.36, 0.05, 0.02],
+        [1.28, 1.6, 0.13, -0.68, 0.02, 0.03],
+      ],
+      left: [
+        [0.42, 0.74, -0.13, -0.38, 0.05, 0.02],
+        [1.32, 1.64, -0.13, -0.65, 0.02, 0.03],
+      ],
+    }),
+  },
+  // struck dead on his knee: he lifts the staff for one more spell, the crystal goes out, and he sinks over backwards with it on his chest
+  slain: {
+    total: 2.3,
+    props: true,
+    stays: true,
+    from: DOWN,
+    tracks: {
+      hand: [
+        [0.14, 0.2, 0.06, 0.32],
+        [0.36, 0.19, 0.05, 0.32],
+        [0.6, 0.3, 0.26, 0.2],
+        [0.86, 0.26, 0.5, 0.16],
+        [1.02, 0.24, 0.44, 0.22],
+        [1.22, 0.16, 0.1, 0.3],
+        [1.52, 0.12, -0.05, 0.19],
+        [2.3, 0.12, -0.05, 0.19],
+      ],
+      staff: [
+        [0.3, 4, 82, 0],
+        [0.6, 20, 84, 0],
+        [0.86, 6, 88, 0],
+        [1.02, 0, 80, 0],
+        [1.22, -30, 70, 0],
+        [1.38, -60, 46, 0],
+        [1.52, -82, 6, 0],
+        [2.3, -82, 5, 0],
+      ],
+      hold: [
+        [0.1, 0.1, 0.24, 0],
+        [2.3, 0.1, 0.24, 0],
+      ],
+      off: [
+        [0.12, -0.06, -0.02, 0.28],
+        [0.36, -0.05, -0.01, 0.27],
+        [0.6, -0.2, 0.1, 0.3],
+        [0.86, -0.08, 0.02, 0.24],
+        [1.2, -0.14, 0.04, 0.26],
+        [1.52, -0.44, 0.28, -0.04],
+        [2.3, -0.44, 0.28, -0.04],
+      ],
+      body: [
+        [0.12, 42, -8, 1],
+        [0.34, 48, -10, 2],
+        [0.54, 10, -16, 4],
+        [0.86, -8, -20, 2],
+        [1.04, 0, -14, -2],
+        [1.24, -20, -6, -2],
+        [1.52, -85, 0, 0],
+        [1.6, -81, 0, 0],
+        [1.7, -85, 0, 0],
+        [2.3, -85, 0, 0],
+      ],
+      hips: [
+        [0.14, 0, -0.42, 0.05],
+        [0.36, 0, -0.41, 0.07],
+        [0.6, 0, -0.42, -0.06],
+        [1.04, 0, -0.45, -0.1],
+        [1.26, 0, -0.54, -0.2],
+        [1.52, 0, -0.73, -0.3],
+        [2.3, 0, -0.73, -0.3],
+      ],
+      head: [
+        [0.12, 20, 0, 0.8],
+        [0.36, 22, 0, 0.5],
+        [0.56, -14, 0, 0.8],
+        [0.86, -22, 0, 1],
+        [1.06, 8, 8, 0.5],
+        [1.24, 4, 10, 0.4],
+        [1.54, -14, 14, 0.4],
+        [2.3, -14, 18, 0.2],
+      ],
+      right: [[1.1, 1.5, 0.17, 0.46, 0.08, 0.02]],
+      left: [[1.14, 1.56, -0.16, 0.51, 0.1, 0.02]],
+    },
+  },
+  ignite: { total: 0.2, burst: 0.1 }, // he has no second phase
+  // his legs give way under the robe, he holds on to his staff for a moment, slides down it and rolls on to his side
+  defeat: {
+    total: 2.3,
+    props: true,
+    stays: true,
+    tracks: {
+      hand: [
+        [0.22, 0.32, 0.28, 0.1],
+        [0.6, 0.2, 0.3, 0.3],
+        [1.0, 0.2, 0.36, 0.3],
+        [1.24, 0.26, 0.36, 0.26],
+        [1.62, 0.34, 0.44, 0.16],
+        [2.3, 0.34, 0.44, 0.16],
+      ],
+      staff: [
+        [0.22, 24, 76, 0],
+        [0.6, 5, 86, 0],
+        [1.0, 9, 82, 0],
+        [1.24, 30, 58, 0],
+        [1.62, 44, 1, 0],
+        [2.3, 44, 1, 0],
+      ],
+      hold: [
+        [0.16, 0, 0.3, 0.2],
+        [0.56, 0.1, 0.22, 1],
+        [1.0, 0.1, 0.2, 1],
+        [1.18, 0.1, 0.24, 0],
+        [2.3, 0.1, 0.3, 0],
+      ],
+      off: [
+        [0.22, -0.38, 0.28, 0.16],
+        [0.6, -0.1, 0.24, 0.34],
+        [1.04, -0.1, 0.26, 0.34],
+        [1.3, -0.28, 0.14, 0.3],
+        [1.62, -0.36, 0.36, 0.14],
+        [2.3, -0.36, 0.36, 0.14],
+      ],
+      body: [
+        [0.22, -14, -22, 5],
+        [0.6, 14, -8, 2],
+        [1.0, 26, -4, 4],
+        [1.24, 36, -6, 8],
+        [1.62, 87, -8, 0],
+        [2.3, 87, -8, 0],
+      ],
+      hips: [
+        [0.22, 0, -0.05, -0.08],
+        [0.62, 0, -0.46, 0.02],
+        [1.02, 0, -0.47, 0.03],
+        [1.3, 0, -0.56, 0.05],
+        [1.62, 0, -0.725, 0.12],
+        [2.3, 0, -0.725, 0.12],
+      ],
+      head: [
+        [0.22, -22, 0, 1],
+        [0.62, 4, 0, 0.6],
+        [1.02, 20, -8, 0.4],
+        [1.26, 18, -10, 0.3],
+        [1.64, -22, -26, 0.2],
+        [2.3, -22, -28, 0.1],
+      ],
+      right: [
+        [0.28, 0.6, 0.14, -0.36, 0.05, 0.02],
+        [1.28, 1.62, 0.13, -0.69, 0.02, 0.03],
+      ],
+      left: [
+        [0.34, 0.66, -0.13, -0.32, 0.05, 0.02],
+        [1.32, 1.66, -0.13, -0.65, 0.02, 0.03],
+      ],
+    },
+  },
+  // he has won: he plants the staff in front of him and holds one hand up, as if to bless whoever he has beaten
+  victory: {
+    total: 2.0,
+    stays: true,
+    tracks: {
+      hand: [
+        [0.35, 0.26, 0.16, 0.24],
+        [0.6, 0.28, 0.06, 0.26],
+        [2.0, 0.28, 0.06, 0.26],
+      ],
+      staff: [
+        [0.35, 4, 84, 0],
+        [0.6, 2, 88, 0],
+        [2.0, 2, 88, 0],
+      ],
+      hold: [
+        [0.16, 0, 0.3, 1],
+        [0.32, 0.16, 0.3, 0],
+        [2.0, 0.16, 0.3, 0],
+      ],
+      off: [
+        [0.4, -0.32, 0.14, 0.24],
+        [0.8, -0.42, 0.44, 0.26],
+        [1.3, -0.4, 0.5, 0.26],
+        [1.7, -0.43, 0.44, 0.26],
+        [2.0, -0.42, 0.45, 0.26],
+      ],
+      body: [
+        [0.6, 0, -6, 0],
+        [2.0, -2, -4, 0],
+      ],
+      hips: [
+        [0.6, 0, -0.01, 0],
+        [2.0, 0, -0.01, 0],
+      ],
+      head: [
+        [0.6, -4, 0, 0],
+        [1.0, -8, 4, 0.5],
+        [1.5, -6, -3, 0.3],
+        [2.0, -6, 0, 0],
+      ],
+      right: [[0.3, 0.5, 0.12, -0.03]],
+      left: [[0.42, 0.62, -0.12, 0.06]],
+    },
+  },
+};
+export const reactions = (size = SCALE) =>
+  Object.fromEntries(Object.entries(REACTIONS).map(([name, reaction]) => [name, drawn(reaction, size)]));
+export const WIZARD_CLIPS = reactions();
+
+// Short calm steps under a long robe, the staff held ready. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes
+// forwards and to the right; k how fast.
+// calm, 0 to 1: how much he holds it like a walking stick instead, upright beside him, because he suspects nothing. stoop, 0 to 1: how far
+// he bends down to a dead ally.
+export const STRIDE = { cycle: 0.7, speed: 2.7 };
+const CALM = { hand: [0.29, -0.13, 0.19], staff: [8, 87], hold: [0.15, 0.3, 0], off: [-0.21, -0.25, 0.15], c: [4, -3, 0], look: -2 };
+export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0) {
+  const pose = bossPose(WIZARD_CLIPS.guard, 0),
+    foot = phaseNow => {
+      phaseNow = ((phaseNow % 1) + 1) % 1;
+      return phaseNow < 0.5 ? [0.5 - phaseNow * 2, 0] : [-0.5 + (phaseNow - 0.5) * 2, Math.sin((phaseNow - 0.5) * 2 * Math.PI)];
+    },
+    stride = 0.62 * strength,
+    right = foot(phase),
+    left = foot(phase + 0.5),
+    sway = Math.sin((phase + 0.25) * 2 * Math.PI),
+    beat = Math.cos(phase * 4 * Math.PI),
+    mix = (x, y, share) => (Array.isArray(x) ? x.map((value, i) => value + (y[i] - value) * share) : x + (y - x) * share);
+  pose.fr = [
+    0.13 - 0.03 * strength + right[0] * stride * aside,
+    right[1] * 0.12 * strength,
+    -0.16 * (1 - strength) * (1 - 0.7 * calm) + right[0] * stride * ahead,
+  ];
+  pose.fl = [
+    -0.12 + 0.02 * strength + left[0] * stride * aside,
+    left[1] * 0.12 * strength,
+    0.17 * (1 - strength) * (1 - 0.7 * calm) + left[0] * stride * ahead,
+  ];
+  pose.p = [
+    0.02 * Math.sin(phase * 2 * Math.PI) * strength,
+    -0.035 * (1 - 0.8 * calm) - 0.03 * strength + 0.022 * strength * beat,
+    -0.01 * (1 - strength),
+  ];
+  pose.c = [7 + 5 * strength * Math.max(0, ahead), -22 + 7 * sway * strength * ahead, -2 * Math.sin(phase * 2 * Math.PI) * strength];
+  pose.turn = -12 * (1 - strength) + 9 * sway * strength * ahead;
+  pose.look = -5 - 4 * strength * Math.max(0, ahead);
+  pose.late = 4 * strength * beat;
+  pose.hand = [pose.hand[0], pose.hand[1] + 0.012 * strength * beat, pose.hand[2] + 0.02 * sway * strength * ahead];
+  if (calm > 0) {
+    // the staff goes forwards with his left foot, a hand's breadth above the ground, and stands while he walks past it
+    const step = right[1] > 0 ? Math.sin(phase * 2 * Math.PI) : 0,
+      swing = -left[0] * 2 * strength * ahead;
+    pose.c = mix(
+      pose.c,
+      [CALM.c[0] + 3 * strength * ahead, CALM.c[1] + 5 * sway * strength * ahead, -1.5 * Math.sin(phase * 2 * Math.PI) * strength],
+      calm,
+    );
+    pose.turn = mix(pose.turn, 5 * sway * strength * ahead, calm);
+    pose.look = mix(pose.look, CALM.look, calm);
+    pose.hand = mix(pose.hand, [CALM.hand[0], CALM.hand[1] + 0.03 * strength * Math.max(0, -step), CALM.hand[2] + 0.05 * swing], calm);
+    pose.rd = mix(pose.rd, aimed(CALM.staff[0], CALM.staff[1] + 7 * swing), calm);
+    pose.hold = mix(pose.hold, CALM.hold, calm);
+    pose.off = mix(pose.off, [CALM.off[0], CALM.off[1], CALM.off[2] + 0.09 * sway * strength * ahead], calm);
+  }
+  if (stoop > 0) {
+    pose.c = mix(pose.c, [40, -10, 0], stoop);
+    pose.p = mix(pose.p, [0, -0.2, -0.07], stoop);
+    pose.look = mix(pose.look, 10, stoop);
+    pose.off = mix(pose.off, [-0.16, -0.06, 0.44], stoop);
+    pose.hand = mix(pose.hand, [0.27, 0.13, 0.24], stoop);
+    pose.rd = mix(pose.rd, aimed(4, 87), stoop);
+  }
+  if (calm > 0 || stoop > 0) {
+    pose.hold = [...pose.hold];
+    stands(pose);
+  }
+  return pose;
+}
 
 // ---------- his robe ----------
-// It hangs from his belt round both legs, wherever they are: rows of points from top to bottom, all going round the same way, in metres and from his own middle on the floor. The first five are the panel in front with its gold edges: ways says at what angle each is, a quarter turn being straight ahead.
+// It hangs from his belt round both legs, wherever they are: rows of points from top to bottom, all going round the same way, in metres and
+// from his own middle on the floor. The first five are the panel in front with its gold edges: ways says at what angle each is, a quarter
+// turn being straight ahead.
 // lag: how far the hem trails behind [right, forward]. fold: how deep its folds are.
-const FRONT=[-.46,-.35,0,.35,.46];
-export const ROBE={ round:16, ways:Array.from({ length:16 },(_,k) => Math.PI/2+(k<5?FRONT[k]:.46+(2*Math.PI-.92)*(k-4)/12)), fold:.010, rows:[[0,-.15,.072,.128],[0,.02,.095,.150],[0,.45,.118,.142],[1,0,.140,.145],[1,.50,.165,.165],[1,.87,.190,.190],[1,.96,.196,.196]] }; // [on the thigh or the shin, how far down it, half its width and depth there besides the distance between the legs]
-export function robe(B, lag=[0,0]) {
-  const N=ROBE.round, X=B.pelvis.x; return ROBE.rows.map(([low,u,wide,deep],i) => {
-    const on=k => { const b=B[(low?'shin_':'thigh_')+k]; return add(b.at,b.y,u*(low?BODY.shin:BODY.thigh)); }, r=on('r'), l=on('l'), c=add(add(r,l).map(v => v/2),[lag[0],0,lag[1]],((i-1)/(ROBE.rows.length-2))**2*(i>1)), leg=low?'shin_':'thigh_';
-    let y=unit(add(B[leg+'r'].y,B[leg+'l'].y)); if (dot(y,B.pelvis.y)>-.05) y=unit(add(y,B.pelvis.y,-.6)); const up=ease((-y[1]-.45)/.4); y=unit(add(y.map(v => v*(1-up)),[0,-1,0],up)); const x=unit(add(X,y,-dot(X,y))), z=cross(y,x), half=sub(r,l).map(v => v/2);
-    return Array.from({ length:N },(_,k) => { const a=ROBE.ways[k], d=add(x.map(v => v*Math.cos(a)),z,Math.sin(a)), far=Math.abs(dot(half,d))+1/Math.hypot(Math.cos(a)/wide,Math.sin(a)/deep)+(i>1&&k>4?ROBE.fold*(k%2?1:-1):0), p=add(c,d,far); return [p[0],Math.max(.012,p[1]),p[2]]; }); }); }
+const FRONT = [-0.46, -0.35, 0, 0.35, 0.46];
+export const ROBE = {
+  round: 16,
+  ways: Array.from(
+    { length: 16 },
+    (unused, index) => Math.PI / 2 + (index < 5 ? FRONT[index] : 0.46 + ((2 * Math.PI - 0.92) * (index - 4)) / 12),
+  ),
+  fold: 0.01,
+  rows: [
+    [0, -0.15, 0.072, 0.128],
+    [0, 0.02, 0.095, 0.15],
+    [0, 0.45, 0.118, 0.142],
+    [1, 0, 0.14, 0.145],
+    [1, 0.5, 0.165, 0.165],
+    [1, 0.87, 0.19, 0.19],
+    [1, 0.96, 0.196, 0.196],
+  ],
+}; // [on the thigh or the shin, how far down it, half its width and depth there besides the distance between the legs]
+export function robe(bones, lag = [0, 0]) {
+  const round = ROBE.round,
+    movedX = bones.pelvis.x;
+  return ROBE.rows.map(([low, ahead, wide, deep], i) => {
+    const on = legAt => {
+        const frame = bones[(low ? 'shin_' : 'thigh_') + legAt];
+        return add(frame.at, frame.y, ahead * (low ? BODY.shin : BODY.thigh));
+      },
+      spot = on('r'),
+      nextSpot = on('l'),
+      middle = add(
+        add(spot, nextSpot).map(value => value / 2),
+        [lag[0], 0, lag[1]],
+        ((i - 1) / (ROBE.rows.length - 2)) ** 2 * (i > 1),
+      ),
+      leg = low ? 'shin_' : 'thigh_';
+    let y = unit(add(bones[leg + 'r'].y, bones[leg + 'l'].y));
+    if (dot(y, bones.pelvis.y) > -0.05) y = unit(add(y, bones.pelvis.y, -0.6));
+    const up = ease((-y[1] - 0.45) / 0.4);
+    y = unit(
+      add(
+        y.map(value => value * (1 - up)),
+        [0, -1, 0],
+        up,
+      ),
+    );
+    const x = unit(add(movedX, y, -dot(movedX, y))),
+      z = cross(y, x),
+      half = sub(spot, nextSpot).map(value => value / 2);
+    return Array.from({ length: round }, (unused, legAt) => {
+      const angle = ROBE.ways[legAt],
+        outwards = add(
+          x.map(value => value * Math.cos(angle)),
+          z,
+          Math.sin(angle),
+        ),
+        far =
+          Math.abs(dot(half, outwards)) +
+          1 / Math.hypot(Math.cos(angle) / wide, Math.sin(angle) / deep) +
+          (i > 1 && legAt > 4 ? ROBE.fold * (legAt % 2 ? 1 : -1) : 0),
+        point = add(middle, outwards, far);
+      return [point[0], Math.max(0.012, point[1]), point[2]];
+    });
+  });
+}

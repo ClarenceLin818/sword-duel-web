@@ -1,4 +1,5 @@
-// Scout Island: one player, or up to four friends, on the way from the beach to Big Toast, past Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster. Asked for by Clarence, with a drawn map.
+// Scout Island: one player, or up to four friends, on the way from the beach to Big Toast, past Scouts, Depraved Scouts, the Scout Sergeant
+// and the Scoutmaster. Asked for by Clarence, with a drawn map.
 // Its rules are those of every level (level-rules.js). Nothing is different here.
 import { arenaNo } from '../../definitions/catalog.js';
 import { opens } from '../../definitions/registry.js';

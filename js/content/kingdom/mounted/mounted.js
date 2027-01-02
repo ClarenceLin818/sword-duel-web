@@ -1,119 +1,428 @@
-// The Mounted Knight, an opponent for practice and for a level: an armoured rider on an armoured horse, asked for by Clarence. Three times a Knight's health and one and a half times his damage, a combo of three blows, and a charge that can neither be blocked nor parried and goes on through whoever it hits.
-// Horse and rider are one body with one health bar. They fight by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and he looks where he is going.
+// The Mounted Knight, an opponent for practice and for a level: an armoured rider on an armoured horse, asked for by Clarence. Three times
+// a Knight's health and one and a half times his damage, a combo of three blows, and a charge that can neither be blocked nor parried and
+// goes on through whoever it hits.
+// Horse and rider are one body with one health bar. They fight by the bosses' rules (boss.js), but in rounds like a duelist, on any map and
+// without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and
+// he looks where he is going.
 import { RULES, STEP, Sim } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
 import { MobSim } from '../../../engines/mob-abilities.js';
-import { MOUNTED_MOVES as M, MOUNTED_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
+import { MOUNTED_MOVES, MOUNTED_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
 // A Tank (TYPES in numbers.js): so many basic hits and parries beat him, or fewer and some hits.
-export const MOUNTED={ ...built('mounted'), name:'Mounted Knight',
-  radius:.80, kneel:2.4, critical:1.85, struck:MOUNTED_CLIPS.struck.total, ignite:MOUNTED_CLIPS.ignite.total, hot:0, haste:1, // hot 0: he never gets a second phase
-  turn:2.6, aim:3.6, walk:STRIDE.speed, accel:7, hooves:true, // radians a second standing and winding up, metres a second. hooves: how his steps sound
-  step:3, nag:.06, front:.62,
-  keep:[2.55,1.65], follow:4.4, // he rides up to within the first distance and backs under the second; a string goes on while the player is within follow
-  waits:{ leapAt:5.5 }, firsts:{ ...BOSS.firsts, leapAt:3 }, // seconds between two charges, and none sooner than this in a round
-  fast:6.2, far:7 };            // how fast he canters, to somebody further away than this
+export const MOUNTED = {
+  ...built('mounted'),
+  name: 'Mounted Knight',
+  radius: 0.8,
+  kneel: 2.4,
+  critical: 1.85,
+  struck: MOUNTED_CLIPS.struck.total,
+  ignite: MOUNTED_CLIPS.ignite.total,
+  hot: 0,
+  haste: 1, // hot 0: he never gets a second phase
+  turn: 2.6,
+  aim: 3.6,
+  walk: STRIDE.speed,
+  accel: 7,
+  hooves: true, // radians a second standing and winding up, metres a second. hooves: how his steps sound
+  step: 3,
+  nag: 0.06,
+  front: 0.62,
+  keep: [2.55, 1.65],
+  follow: 4.4, // he rides up to within the first distance and backs under the second; a string goes on while the player is within follow
+  waits: { leapAt: 5.5 },
+  firsts: { ...BOSS.firsts, leapAt: 3 }, // seconds between two charges, and none sooner than this in a round
+  fast: 6.2,
+  far: 7,
+}; // how fast he canters, to somebody further away than this
 
 // The charge. near, most: from how far away it can start. beyond: how much free room he needs behind the player.
-// speed, gain, brake: metres a second, and how quickly he gets there and stops again. steer: radians a second while he is further than blind from the player; nearer than that he goes straight on. past: how far past the player he starts to brake.
-// side, reach: how far to the side and ahead of the middle of the horse somebody is ridden down, and sword: the same for the blade, on his right.
+// speed, gain, brake: metres a second, and how quickly he gets there and stops again. steer: radians a second while he is further than
+// blind from the player; nearer than that he goes straight on. past: how far past the player he starts to brake.
+// side, reach: how far to the side and ahead of the middle of the horse somebody is ridden down, and sword: the same for the blade, on his
+// right.
 // off: he first rides away if the player is too close: how fast, how far, and for how long at most.
-export const CHARGE={ near:4.6, most:15, beyond:1.4, speed:11.5, gain:17, brake:16, steer:.95, blind:4.2, past:1.2, side:.82, reach:[-.9,1.45], sword:[.3,1.12,2.0], off:{ speed:6.2, far:7.5, least:4, time:2.6 } };
-const STRINGS=[ { id:'hew', moves:['hew'], near:0, far:3.0, w:1 }, { id:'cuts', moves:['hew','cross'], near:0, far:3.0, w:2 }, { id:'combo', moves:['hew','cross','trample'], near:0, far:3.0, w:5 }, { id:'charge', moves:['ridedown'], near:0, far:CHARGE.most, w:5, wait:'leapAt' } ];
-export const SABRE=enlist({ id:'mounted', spec:MOUNTED, M, clips:MOUNTED_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'cavalry', variant:'sabre', strings:STRINGS, spin:'', wakes:{ leapAt:MOUNTED.firsts.leapAt*.5 }, own:{ gait:0, offT:0, offA:0, round:0, stopAt:-1, past:-1 }, bare:['free','attack','recoil'], fresh:{ gait:0, offT:0, round:0, stopAt:-1, past:-1 }, attacks:{ combo:'hew cross', heavy:'trample', charge:'ridedown' }, body:'trample ridedown', steady:['ridedown'],
-  sounds:{ ridedown:[['neigh',.22]] } });
-const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), clamp=(x,a,b) => Math.min(b,Math.max(a,x));
+export const CHARGE = {
+  near: 4.6,
+  most: 15,
+  beyond: 1.4,
+  speed: 11.5,
+  gain: 17,
+  brake: 16,
+  steer: 0.95,
+  blind: 4.2,
+  past: 1.2,
+  side: 0.82,
+  reach: [-0.9, 1.45],
+  sword: [0.3, 1.12, 2.0],
+  off: { speed: 6.2, far: 7.5, least: 4, time: 2.6 },
+};
+const STRINGS = [
+  { id: 'hew', moves: ['hew'], near: 0, far: 3.0, w: 1 },
+  { id: 'cuts', moves: ['hew', 'cross'], near: 0, far: 3.0, w: 2 },
+  { id: 'combo', moves: ['hew', 'cross', 'trample'], near: 0, far: 3.0, w: 5 },
+  { id: 'charge', moves: ['ridedown'], near: 0, far: CHARGE.most, w: 5, wait: 'leapAt' },
+];
+export const SABRE = enlist({
+  id: 'mounted',
+  spec: MOUNTED,
+  M: MOUNTED_MOVES,
+  clips: MOUNTED_CLIPS,
+  pose: bossPose,
+  sticks: bossSticks,
+  thick: BODY.thick * SCALE,
+  arms: 'cavalry',
+  variant: 'sabre',
+  strings: STRINGS,
+  spin: '',
+  wakes: { leapAt: MOUNTED.firsts.leapAt * 0.5 },
+  own: { gait: 0, offT: 0, offA: 0, round: 0, stopAt: -1, past: -1 },
+  bare: ['free', 'attack', 'recoil'],
+  fresh: { gait: 0, offT: 0, round: 0, stopAt: -1, past: -1 },
+  attacks: { combo: 'hew cross', heavy: 'trample', charge: 'ridedown' },
+  body: 'trample ridedown',
+  steady: ['ridedown'],
+  sounds: { ridedown: [['neigh', 0.22]] },
+});
+const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle)),
+  clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 // Is he galloping, with nothing that can stop him? Is his blade red?
 // With a wall behind the player he brakes before he reaches them, and still rides them down until he has slowed to 4 m/s.
-const runs=f => f.stopAt<0||f.past<0&&f.gait>4;
-export const rides=f => f.state==='attack'&&f.move==='ridedown'&&f.t>=M.ridedown.run&&runs(f);
-export const reddens=(f, t) => f.state==='attack'&&f.move==='ridedown'&&runs(f)?clamp((t-M.ridedown.alarm+.40)/.06,0,1):0;
+const runs = fighter => fighter.stopAt < 0 || (fighter.past < 0 && fighter.gait > 4);
+export const rides = fighter =>
+  fighter.state === 'attack' && fighter.move === 'ridedown' && fighter.t >= MOUNTED_MOVES.ridedown.run && runs(fighter);
+export const reddens = (fighter, time) =>
+  fighter.state === 'attack' && fighter.move === 'ridedown' && runs(fighter)
+    ? clamp((time - MOUNTED_MOVES.ridedown.alarm + 0.4) / 0.06, 0, 1)
+    : 0;
 
-
-// f.gait: his speed forwards. f.offT: seconds left of riding away, or 0, and offA: which way. f.round: 1 while he turns round for a charge. f.stopAt: when he began to brake after one, or -1. f.past: how far he has gone since he passed the player, or -1.
+// f.gait: his speed forwards. f.offT: seconds left of riding away, or 0, and offA: which way. f.round: 1 while he turns round for a charge.
+// f.stopAt: when he began to brake after one, or -1. f.past: how far he has gone since he passed the player, or -1.
 export class MountedSim extends MobSim {
-  get kit() { return SABRE; }
-  covered(foe) { return rides(foe)||super.covered(foe); } // nobody strikes him from behind at a gallop
-  seize(foe) { super.seize(foe); if (foe.giant) this.calms(foe); }
-  calms(f) { f.gait=0; f.offT=0; f.round=0; f.stopAt=-1; f.past=-1; }
-  breaks(i) { super.breaks(i); if (i) this.calms(this.s.f[1]); }
+  get kit() {
+    return SABRE;
+  }
+  covered(foe) {
+    return rides(foe) || super.covered(foe);
+  } // nobody strikes him from behind at a gallop
+  seize(foe) {
+    super.seize(foe);
+    if (foe.giant) this.calms(foe);
+  }
+  calms(fighter) {
+    fighter.gait = 0;
+    fighter.offT = 0;
+    fighter.round = 0;
+    fighter.stopAt = -1;
+    fighter.past = -1;
+  }
+  breaks(i) {
+    super.breaks(i);
+    if (i) this.calms(this.s.f[1]);
+  }
 
   // ---------- a long body ----------
   // The point of the line along the horse that is nearest to somebody.
-  nearest(p, f=this.s.f[1]) { const s=Math.sin(f.face), c=Math.cos(f.face), u=clamp((p.x-f.x)*s+(p.z-f.z)*c,BODY.back,BODY.front); return { x:f.x+s*u, z:f.z+c*u }; }
+  nearest(player, fighter = this.s.f[1]) {
+    const sin = Math.sin(fighter.face),
+      cos = Math.cos(fighter.face),
+      share = clamp((player.x - fighter.x) * sin + (player.z - fighter.z) * cos, BODY.back, BODY.front);
+    return { x: fighter.x + sin * share, z: fighter.z + cos * share };
+  }
   // Distances count to the outside of his body, as if that were a fighter's.
-  dist(i=0) { const p=this.s.f[i], q=this.nearest(p); return Math.hypot(p.x-q.x,p.z-q.z)-(BODY.wide-RULES.radius); }
-  aims(f, foe, yaw) { return super.aims(f,foe,yaw)||foe.giant&&super.aims(f,{ ...foe, ...this.nearest(f,foe) },yaw); }
-  touches(f, foe, m) {
-    if (this.dist()>m.reach||f.t>m.end+1e-6) return false; const s=Math.sin(foe.face), c=Math.cos(foe.face);
-    for (let k=0;k<=4;k++) { const u=BODY.back+(BODY.front-BODY.back)*k/4; if (Sim.prototype.touches.call(this,f,{ ...foe, x:foe.x+s*u, z:foe.z+c*u },m)) return true; } return false; }
+  dist(i = 0) {
+    const fighter = this.s.f[i],
+      nearest = this.nearest(fighter);
+    return Math.hypot(fighter.x - nearest.x, fighter.z - nearest.z) - (BODY.wide - RULES.radius);
+  }
+  aims(fighter, foe, yaw) {
+    return super.aims(fighter, foe, yaw) || (foe.giant && super.aims(fighter, { ...foe, ...this.nearest(fighter, foe) }, yaw));
+  }
+  touches(fighter, foe, move) {
+    if (this.dist() > move.reach || fighter.t > move.end + 1e-6) return false;
+    const sin = Math.sin(foe.face),
+      cos = Math.cos(foe.face);
+    for (let scale = 0; scale <= 4; scale++) {
+      const along = BODY.back + ((BODY.front - BODY.back) * scale) / 4;
+      if (Sim.prototype.touches.call(this, fighter, { ...foe, x: foe.x + sin * along, z: foe.z + cos * along }, move)) return true;
+    }
+    return false;
+  }
   apart() {
-    const [a,b]=this.s.f, there=b.state!=='dead'&&a.state!=='dead';
-    if (there&&!rides(b)&&a.state!=='roll') { const q=this.nearest(a), need=RULES.radius+BODY.wide, d=Math.hypot(a.x-q.x,a.z-q.z), over=need-d; // he rides through people in a charge, and a roll goes under the horse
-      if (over>0) { const ux=d>.001?(a.x-q.x)/d:Math.cos(b.face), uz=d>.001?(a.z-q.z)/d:-Math.sin(b.face);
-        if (!this.yields(a,b,1)) { b.x-=ux*over; b.z-=uz*over; } // someone he can't touch stays where they are
-        else { const k=Math.min(over,Math.max(8*STEP,over<.25?over:0)); a.x+=ux*k; a.z+=uz*k; this.keep(a,0); const r=this.nearest(a), left=need-Math.hypot(a.x-r.x,a.z-r.z); if (left>.01&&over<.25) { b.x-=ux*left; b.z-=uz*left; } } } }
-    this.keep(a,0); this.keep(b,this.margin); }
-  get margin() { return Math.min(.75,this.edge*2); }
+    const [rider, boss] = this.s.f,
+      there = boss.state !== 'dead' && rider.state !== 'dead';
+    if (there && !rides(boss) && rider.state !== 'roll') {
+      const nearest = this.nearest(rider),
+        need = RULES.radius + BODY.wide,
+        distance = Math.hypot(rider.x - nearest.x, rider.z - nearest.z),
+        over = need - distance; // he rides through people in a charge, and a roll goes under the horse
+      if (over > 0) {
+        const alongX = distance > 0.001 ? (rider.x - nearest.x) / distance : Math.cos(boss.face),
+          alongZ = distance > 0.001 ? (rider.z - nearest.z) / distance : -Math.sin(boss.face);
+        if (!this.yields(rider, boss, 1)) {
+          boss.x -= alongX * over;
+          boss.z -= alongZ * over;
+        } // someone he can't touch stays where they are
+        else {
+          const scale = Math.min(over, Math.max(8 * STEP, over < 0.25 ? over : 0));
+          rider.x += alongX * scale;
+          rider.z += alongZ * scale;
+          this.keep(rider, 0);
+          const place = this.nearest(rider),
+            left = need - Math.hypot(rider.x - place.x, rider.z - place.z);
+          if (left > 0.01 && over < 0.25) {
+            boss.x -= alongX * left;
+            boss.z -= alongZ * left;
+          }
+        }
+      }
+    }
+    this.keep(rider, 0);
+    this.keep(boss, this.margin);
+  }
+  get margin() {
+    return Math.min(0.75, this.edge * 2);
+  }
 
   // ---------- where he can ride ----------
   // Can he go straight from here to there? A level answers this itself, see bind in level-rules.js.
-  path(from, x, z) { return this.open(x,z)>=this.margin-1e-6; }
+  path(from, x, z) {
+    return this.open(x, z) >= this.margin - 1e-6;
+  }
   // Where he has to go to get to x, z: straight there, unless a level knows a way round.
-  guide(f, x, z) { return [x,z]; }
+  guide(fighter, x, z) {
+    return [x, z];
+  }
   // How far he can ride in this direction, up to so many metres.
-  room(f, a, most) { const s=Math.sin(a), c=Math.cos(a); let q=f, r=0; while (r<most-1e-6) { const n=Math.min(most,r+.5), x=f.x+s*n, z=f.z+c*n; if (!this.path(q,x,z)) return r; q={ x, z }; r=n; } return r; }
-  lane(f, foe) { const d=this.span(); return this.room(f,Math.atan2(foe.x-f.x,foe.z-f.z),d+CHARGE.beyond)>=d+CHARGE.beyond-1e-6; } // is the way to the player free, and some room behind them?
+  room(fighter, angle, most) {
+    const sin = Math.sin(angle),
+      cos = Math.cos(angle);
+    let reach = fighter,
+      radius = 0;
+    while (radius < most - 1e-6) {
+      const step = Math.min(most, radius + 0.5),
+        x = fighter.x + sin * step,
+        z = fighter.z + cos * step;
+      if (!this.path(reach, x, z)) return radius;
+      reach = { x, z };
+      radius = step;
+    }
+    return radius;
+  }
+  lane(fighter, foe) {
+    const distance = this.span();
+    return (
+      this.room(fighter, Math.atan2(foe.x - fighter.x, foe.z - fighter.z), distance + CHARGE.beyond) >= distance + CHARGE.beyond - 1e-6
+    );
+  } // is the way to the player free, and some room behind them?
   // Which way to ride off for a charge: a long free way, away from the player, without too sharp a turn. null: there is none.
-  away2(f, foe) {
-    let best=0, to=null; for (let i=0;i<16;i++) { const a=i*Math.PI/8, r=this.room(f,a,CHARGE.off.far); if (r<2) continue; const d=Math.hypot(f.x+Math.sin(a)*r-foe.x,f.z+Math.cos(a)*r-foe.z); if (d<CHARGE.near+.3) continue;
-      const through=Math.cos(a-Math.atan2(foe.x-f.x,foe.z-f.z)); if (through>.35) continue; const w=Math.min(d,CHARGE.off.far)+1.2*Math.cos(a-f.face); if (w>best) { best=w; to=a; } } return to; }
+  away2(fighter, foe) {
+    let best = 0,
+      to = null;
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * Math.PI) / 8,
+        radius = this.room(fighter, angle, CHARGE.off.far);
+      if (radius < 2) continue;
+      const distance = Math.hypot(fighter.x + Math.sin(angle) * radius - foe.x, fighter.z + Math.cos(angle) * radius - foe.z);
+      if (distance < CHARGE.near + 0.3) continue;
+      const through = Math.cos(angle - Math.atan2(foe.x - fighter.x, foe.z - fighter.z));
+      if (through > 0.35) continue;
+      const width = Math.min(distance, CHARGE.off.far) + 1.2 * Math.cos(angle - fighter.face);
+      if (width > best) {
+        best = width;
+        to = angle;
+      }
+    }
+    return to;
+  }
 
   // ---------- what he does ----------
-  may(o, f, foe, d) { return super.may(o,f,foe,d)&&(o.id!=='charge'||(d>=CHARGE.near?this.lane(f,foe):this.away2(f,foe)!==null)); }
+  may(option, fighter, foe, distance) {
+    return (
+      super.may(option, fighter, foe, distance) &&
+      (option.id !== 'charge' || (distance >= CHARGE.near ? this.lane(fighter, foe) : this.away2(fighter, foe) !== null))
+    );
+  }
   // Too close for a charge he rides off first.
-  string(f, foe, id) { if (id!=='charge'||this.span()>=CHARGE.near) return super.string(f,foe,id); f.offA=this.away2(f,foe); f.offT=CHARGE.off.time; f.last=id; this.waits(f,this.kit.strings.find(o => o.id===id)); }
-  begins(f, foe, k) { super.begins(f,foe,k); f.stopAt=-1; f.past=-1; f.offT=f.round=0; if (k==='ridedown') f.gait=0; }
-  rests(f, extra) { super.rests(f,extra); this.calms(f); }
+  string(fighter, foe, id) {
+    if (id !== 'charge' || this.span() >= CHARGE.near) return super.string(fighter, foe, id);
+    fighter.offA = this.away2(fighter, foe);
+    fighter.offT = CHARGE.off.time;
+    fighter.last = id;
+    this.waits(
+      fighter,
+      this.kit.strings.find(string => string.id === id),
+    );
+  }
+  begins(fighter, foe, index) {
+    super.begins(fighter, foe, index);
+    fighter.stopAt = -1;
+    fighter.past = -1;
+    fighter.offT = fighter.round = 0;
+    if (index === 'ridedown') fighter.gait = 0;
+  }
+  rests(fighter, extra) {
+    super.rests(fighter, extra);
+    this.calms(fighter);
+  }
   // In a blow he keeps the player to the side of the horse's neck where the sword comes down.
-  toward(f, foe) { const a=super.toward(f,foe), m=f.giant&&f.state==='attack'&&this.busy&&M[f.move]; return m?.slant?a+m.slant*Math.PI/180:a; }
-  giant(f, foe, idle) {
-    if (f.state==='free'&&!idle) return this.ride(f,foe);
-    if (idle&&f.state==='attack'&&f.move==='ridedown'&&f.t>=M.ridedown.run) { f.t+=STEP; f.clipT+=STEP; return this.gallop(f,foe); } // the round is over, but no horse stops at once
-    this.busy=true; try { super.giant(f,foe,idle); } finally { this.busy=false; } if (idle&&f.state!=='attack') f.gait=0; }
-  during(f, m) {
-    if (f.move==='ridedown') { if (f.t>=m.run) this.gallop(f,this.s.f[0]); return; }
-    if (f.gait>0) { this.push(f,f.face,Math.min(f.gait*STEP,Math.max(0,this.dist()-1.0))); f.gait=Math.max(0,f.gait-12*STEP); } } // he comes in at a trot and is stopping
+  toward(fighter, foe) {
+    const angle = super.toward(fighter, foe),
+      move = fighter.giant && fighter.state === 'attack' && this.busy && MOUNTED_MOVES[fighter.move];
+    return move?.slant ? angle + (move.slant * Math.PI) / 180 : angle;
+  }
+  giant(fighter, foe, idle) {
+    if (fighter.state === 'free' && !idle) return this.ride(fighter, foe);
+    if (idle && fighter.state === 'attack' && fighter.move === 'ridedown' && fighter.t >= MOUNTED_MOVES.ridedown.run) {
+      fighter.t += STEP;
+      fighter.clipT += STEP;
+      return this.gallop(fighter, foe);
+    } // the round is over, but no horse stops at once
+    this.busy = true;
+    try {
+      super.giant(fighter, foe, idle);
+    } finally {
+      this.busy = false;
+    }
+    if (idle && fighter.state !== 'attack') fighter.gait = 0;
+  }
+  during(fighter, move) {
+    if (fighter.move === 'ridedown') {
+      if (fighter.t >= move.run) this.gallop(fighter, this.s.f[0]);
+      return;
+    }
+    if (fighter.gait > 0) {
+      this.push(fighter, fighter.face, Math.min(fighter.gait * STEP, Math.max(0, this.dist() - 1.0)));
+      fighter.gait = Math.max(0, fighter.gait - 12 * STEP);
+    }
+  } // he comes in at a trot and is stopping
   // One step of the charge.
-  gallop(f, foe) {
-    const C=CHARGE, to=Math.atan2(foe.x-f.x,foe.z-f.z), d=this.span(), ahead=d*Math.cos(to-f.face), up=this.s.phase==='fight'&&foe.state!=='dead';
-    if (f.past<0&&ahead<0) f.past=0;
-    if (f.stopAt<0) {
-      if (up&&f.past<0&&ahead>C.blind) this.turn(f,to,C.steer*STEP); f.gait=Math.min(C.speed,f.gait+C.gain*STEP);
-      if (f.past<0&&!up) f.past=0; if (f.past>=0) f.past+=f.gait*STEP;
-      const need=f.gait*f.gait/2/C.brake+.35; if (f.past>=C.past||f.t>M.ridedown.total-1.6||this.room(f,f.face,need)<need-1e-6) f.stopAt=f.t; }
-    else f.gait=Math.max(0,f.gait-C.brake*STEP);
-    const x=f.x+Math.sin(f.face)*f.gait*STEP, z=f.z+Math.cos(f.face)*f.gait*STEP; if (this.path(f,x,z)) { f.x=x; f.z=z; } else f.gait=0;
-    if (f.stopAt>=0&&f.t-f.stopAt>=MOUNTED_CLIPS.halt.total) { this.ends(f); this.rests(f); } }
-  // Between two strings: he rides up to the player, backs away, or rides off and turns round for a charge. He always goes the way he faces, and brakes before anything he can't ride through.
-  ride(f, foe) {
-    const s=this.s, S=this.spec, O=CHARGE.off, d=this.span(), to=Math.atan2(foe.x-f.x,foe.z-f.z), off=wrap(to-f.face); f.t+=STEP; f.clipT+=STEP; f.wait-=STEP; let want=0, face=to, turn=S.turn;
-    if (foe.state==='dead') f.offT=f.round=0;
-    else if (f.offT>0) { f.offT-=STEP; face=f.offA; const a=Math.abs(wrap(face-f.face)); want=O.speed*Math.max(.25,Math.cos(a)); turn=S.turn*1.15; if (d>=O.far||f.offT<=0||a<.3&&this.room(f,f.face,1.9)<1.9-1e-6) { f.offT=0; f.round=1; } }
-    else if (f.round) { want=f.gait>2?1.6:0; turn=S.turn*1.25; if (Math.abs(off)<.12&&f.gait<1) { f.round=0; if (d>=O.least&&d<=CHARGE.most&&this.lane(f,foe)) { this.begins(f,foe,'ridedown'); return this.settles(f,foe); } } }
-    else { if (f.wait<=0&&f.gait<4.5) { this.decide(f,foe); if (f.state!=='free') return this.settles(f,foe); }
-      if (d>S.keep[0]) { const [x,z]=this.guide(f,foe.x,foe.z)||[foe.x,foe.z]; face=Math.atan2(x-f.x,z-f.z); const straight=Math.max(0,Math.cos(wrap(face-f.face))); want=(d>S.far?S.fast:S.walk)*(straight>.5?straight:0); want=Math.min(want,Math.sqrt(2*S.accel*Math.max(0,d-S.keep[0]))+.6); }
-      else if (d<S.keep[1]&&f.wait>.3) want=-1; }
-    const v=f.gait; f.gait+=clamp(want-v,-S.accel*1.6*STEP,S.accel*STEP); if (f.gait>.5) { const look=1.2+f.gait*f.gait/2/(S.accel*1.6), r=this.room(f,f.face,look); if (r<look-1e-6) f.gait=Math.min(f.gait,Math.max(0,r-1.0)*4); }
-    this.turn(f,face,turn*STEP); f.vx=Math.sin(f.face)*f.gait; f.vz=Math.cos(f.face)*f.gait; f.x+=f.vx*STEP; f.z+=f.vz*STEP; this.settles(f,foe); }
-  settles(f, foe) { // posture comes back, and a parry pushes him away, as for every giant
-    if (f.posture>0&&this.s.now-f.calmAt>RULES.recoverDelay) f.posture=Math.max(0,f.posture-(f.health<f.most*RULES.hurtBelow/100?RULES.recoverHurt:RULES.recover)*STEP);
-    if (f.slide>0) { const q=Math.min(f.slide,1.6*STEP); f.slide-=q; this.push(f,super.toward(f,foe)+Math.PI,q); } }
+  gallop(fighter, foe) {
+    const charge = CHARGE,
+      to = Math.atan2(foe.x - fighter.x, foe.z - fighter.z),
+      distance = this.span(),
+      ahead = distance * Math.cos(to - fighter.face),
+      up = this.s.phase === 'fight' && foe.state !== 'dead';
+    if (fighter.past < 0 && ahead < 0) fighter.past = 0;
+    if (fighter.stopAt < 0) {
+      if (up && fighter.past < 0 && ahead > charge.blind) this.turn(fighter, to, charge.steer * STEP);
+      fighter.gait = Math.min(charge.speed, fighter.gait + charge.gain * STEP);
+      if (fighter.past < 0 && !up) fighter.past = 0;
+      if (fighter.past >= 0) fighter.past += fighter.gait * STEP;
+      const need = (fighter.gait * fighter.gait) / 2 / charge.brake + 0.35;
+      if (
+        fighter.past >= charge.past ||
+        fighter.t > MOUNTED_MOVES.ridedown.total - 1.6 ||
+        this.room(fighter, fighter.face, need) < need - 1e-6
+      )
+        fighter.stopAt = fighter.t;
+    } else fighter.gait = Math.max(0, fighter.gait - charge.brake * STEP);
+    const x = fighter.x + Math.sin(fighter.face) * fighter.gait * STEP,
+      z = fighter.z + Math.cos(fighter.face) * fighter.gait * STEP;
+    if (this.path(fighter, x, z)) {
+      fighter.x = x;
+      fighter.z = z;
+    } else fighter.gait = 0;
+    if (fighter.stopAt >= 0 && fighter.t - fighter.stopAt >= MOUNTED_CLIPS.halt.total) {
+      this.ends(fighter);
+      this.rests(fighter);
+    }
+  }
+  // Between two strings: he rides up to the player, backs away, or rides off and turns round for a charge. He always goes the way he faces,
+  // and brakes before anything he can't ride through.
+  ride(fighter, foe) {
+    const state = this.s,
+      spec = this.spec,
+      offTime = CHARGE.off,
+      distance = this.span(),
+      to = Math.atan2(foe.x - fighter.x, foe.z - fighter.z),
+      off = wrap(to - fighter.face);
+    fighter.t += STEP;
+    fighter.clipT += STEP;
+    fighter.wait -= STEP;
+    let want = 0,
+      face = to,
+      turn = spec.turn;
+    if (foe.state === 'dead') fighter.offT = fighter.round = 0;
+    else if (fighter.offT > 0) {
+      fighter.offT -= STEP;
+      face = fighter.offA;
+      const angle = Math.abs(wrap(face - fighter.face));
+      want = offTime.speed * Math.max(0.25, Math.cos(angle));
+      turn = spec.turn * 1.15;
+      if (distance >= offTime.far || fighter.offT <= 0 || (angle < 0.3 && this.room(fighter, fighter.face, 1.9) < 1.9 - 1e-6)) {
+        fighter.offT = 0;
+        fighter.round = 1;
+      }
+    } else if (fighter.round) {
+      want = fighter.gait > 2 ? 1.6 : 0;
+      turn = spec.turn * 1.25;
+      if (Math.abs(off) < 0.12 && fighter.gait < 1) {
+        fighter.round = 0;
+        if (distance >= offTime.least && distance <= CHARGE.most && this.lane(fighter, foe)) {
+          this.begins(fighter, foe, 'ridedown');
+          return this.settles(fighter, foe);
+        }
+      }
+    } else {
+      if (fighter.wait <= 0 && fighter.gait < 4.5) {
+        this.decide(fighter, foe);
+        if (fighter.state !== 'free') return this.settles(fighter, foe);
+      }
+      if (distance > spec.keep[0]) {
+        const [x, z] = this.guide(fighter, foe.x, foe.z) || [foe.x, foe.z];
+        face = Math.atan2(x - fighter.x, z - fighter.z);
+        const straight = Math.max(0, Math.cos(wrap(face - fighter.face)));
+        want = (distance > spec.far ? spec.fast : spec.walk) * (straight > 0.5 ? straight : 0);
+        want = Math.min(want, Math.sqrt(2 * spec.accel * Math.max(0, distance - spec.keep[0])) + 0.6);
+      } else if (distance < spec.keep[1] && fighter.wait > 0.3) want = -1;
+    }
+    const gait = fighter.gait;
+    fighter.gait += clamp(want - gait, -spec.accel * 1.6 * STEP, spec.accel * STEP);
+    if (fighter.gait > 0.5) {
+      const look = 1.2 + (fighter.gait * fighter.gait) / 2 / (spec.accel * 1.6),
+        radius = this.room(fighter, fighter.face, look);
+      if (radius < look - 1e-6) fighter.gait = Math.min(fighter.gait, Math.max(0, radius - 1.0) * 4);
+    }
+    this.turn(fighter, face, turn * STEP);
+    fighter.vx = Math.sin(fighter.face) * fighter.gait;
+    fighter.vz = Math.cos(fighter.face) * fighter.gait;
+    fighter.x += fighter.vx * STEP;
+    fighter.z += fighter.vz * STEP;
+    this.settles(fighter, foe);
+  }
+  settles(fighter, foe) {
+    // posture comes back, and a parry pushes him away, as for every giant
+    if (fighter.posture > 0 && this.s.now - fighter.calmAt > RULES.recoverDelay)
+      fighter.posture = Math.max(
+        0,
+        fighter.posture - (fighter.health < (fighter.most * RULES.hurtBelow) / 100 ? RULES.recoverHurt : RULES.recover) * STEP,
+      );
+    if (fighter.slide > 0) {
+      const nearest = Math.min(fighter.slide, 1.6 * STEP);
+      fighter.slide -= nearest;
+      this.push(fighter, super.toward(fighter, foe) + Math.PI, nearest);
+    }
+  }
 
-  strikes(f, foe, m, n) {
-    const x=foe.x-f.x, z=foe.z-f.z, s=Math.sin(f.face), c=Math.cos(f.face), right=z*s-x*c, ahead=x*s+z*c;
-    if (f.move==='ridedown') { const C=CHARGE; return runs(f)&&f.gait>3&&(Math.abs(right)<=C.side&&ahead>=C.reach[0]&&ahead<=C.reach[1]||right>=C.sword[0]&&right<=C.sword[1]&&ahead>=0&&ahead<=C.sword[2]); }
-    return super.strikes(f,foe,m,n); }
+  strikes(fighter, foe, move, step) {
+    const x = foe.x - fighter.x,
+      z = foe.z - fighter.z,
+      sin = Math.sin(fighter.face),
+      cos = Math.cos(fighter.face),
+      right = z * sin - x * cos,
+      ahead = x * sin + z * cos;
+    if (fighter.move === 'ridedown') {
+      const charge = CHARGE;
+      return (
+        runs(fighter) &&
+        fighter.gait > 3 &&
+        ((Math.abs(right) <= charge.side && ahead >= charge.reach[0] && ahead <= charge.reach[1]) ||
+          (right >= charge.sword[0] && right <= charge.sword[1] && ahead >= 0 && ahead <= charge.sword[2]))
+      );
+    }
+    return super.strikes(fighter, foe, move, step);
+  }
 }
-joins('mounted',{ name:'Mounted Knight', Sim:MountedSim, kit:SABRE, wide:.75, tall:1.45, turns:2.6 });
+joins('mounted', { name: 'Mounted Knight', Sim: MountedSim, kit: SABRE, wide: 0.75, tall: 1.45, turns: 2.6 });
