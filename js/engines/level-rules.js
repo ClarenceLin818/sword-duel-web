@@ -17,7 +17,7 @@ import * as LAND from '../content/isle/isle-map.js';
 import { over, rimmed } from '../rules/ledges.js';
 import { LANDING, slid } from '../rules/landing.js';
 import { OBJECTS } from '../content/isle/isle-objects.js';
-import { THROW, flight as soars } from '../definitions/moves.js';
+import { THROW, flight as soars } from '../definitions/throw-rules.js';
 import { worldPolys } from '../drawing/arena-geometry.js';
 import { ranked, NUMBERS } from '../definitions/numbers.js';
 import { PORTAL, TELEPORT, packed } from '../rules/run.js';

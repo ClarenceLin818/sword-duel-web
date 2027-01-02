@@ -2,31 +2,10 @@
 // copied, sent to the other player, and wound back and replayed when a late button press arrives.
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
-import {
-  MOVES,
-  EXTRA,
-  MOVE_SETS,
-  REACT,
-  DASH,
-  ROLL,
-  JUMP,
-  SPRINT,
-  SPECIAL,
-  THROW as TOSS,
-  PUNCH,
-  RIPOSTE,
-  IMPACT,
-  CRITICAL,
-  criticalStep,
-  diveGravity,
-  jumpArc,
-  hitPause,
-  lockAfterParry,
-  riposteStep,
-  HEADINGS,
-  curve,
-  flight,
-} from '../definitions/moves.js';
+import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, jumpArc, HEADINGS, curve } from '../definitions/moves.js';
+import { THROW as TOSS, PUNCH, flight } from '../definitions/throw-rules.js';
+import { SPECIAL, RIPOSTE, CRITICAL, criticalStep, diveGravity, lockAfterParry, riposteStep } from '../definitions/special-attacks.js';
+import { IMPACT, hitPause } from '../definitions/blow-feel.js';
 import { BLADES, STRIKES } from '../definitions/blades.js';
 import { classOf } from '../definitions/weapon-classes.js';
 import { BACKSTAB } from './backstab.js';

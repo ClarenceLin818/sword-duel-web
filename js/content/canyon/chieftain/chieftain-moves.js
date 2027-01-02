@@ -1,6 +1,6 @@
 // The Troll Chieftain: half as tall again as a player, broader and straighter than the other Trolls, with a longer spear. His size and moves; how he stands and walks is in troll-shared-moves.js. No drawing and no rules here, only numbers.
 import { hunter, THROWN } from '../troll/troll-shared-moves.js';
-import { SPECIAL } from '../../../definitions/moves.js';
+import { SPECIAL } from '../../../definitions/special-attacks.js';
 export { along } from '../../../definitions/large-body.js';
 export const BODY = { hip:.90, spine:1.01, shoulder:[.315,1.47,0], neck:1.50, headZ:.08, upper:.41, fore:.42, thigh:.46, shin:.42, hipX:.135, ankle:.07, tip:1.36, butt:.64, mallow:1.16, thick:.10, quiver:[.05,.22,-.17] }; // see troll-moves.js
 

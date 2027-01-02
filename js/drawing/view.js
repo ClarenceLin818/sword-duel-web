@@ -1,6 +1,7 @@
 // Draws one moment of the duel: fighters, weapons, effects and camera. It only reads the state and never changes it.
 import * as T from 'three';
-import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, flight as spun, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from '../definitions/moves.js';
+import { MOVES, EXTRA, DEFENCE, REACT, FINISH, MOVE_SETS, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, hurtBy, bounceSpan, bounceBack, carryOn, speedOf, roundTo } from '../definitions/moves.js';
+import { flight as spun } from '../definitions/throw-rules.js';
 import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW, PLAIN, IMPACT, STRUCK, SPECIAL, SPECIALS, CHARGES, CRITICAL, height, SIGHT, dives, soar, stands, warns, warning, gleam } from '../rules/sim.js';
 import { kitOf, erupted } from '../engines/boss.js';
 import { solve, stowed, FINGER, mix } from '../definitions/pose.js';
