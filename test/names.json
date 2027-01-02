@@ -5,6 +5,6 @@
   "drawing": { "oneLetter": 7437, "longLines": 611 },
   "engines": { "oneLetter": 8317, "longLines": 810 },
   "online": { "oneLetter": 923, "longLines": 103 },
-  "rules": { "oneLetter": 3929, "longLines": 526 },
+  "rules": { "oneLetter": 4, "longLines": 0 },
   "sound": { "oneLetter": 373, "longLines": 58 }
 }
