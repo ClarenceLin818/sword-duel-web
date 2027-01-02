@@ -23,7 +23,7 @@ async function play(root, part, parts, only) {
     return follow(sim,2700,() => sim.tick(sides.map((_,k) => pack({ weapon:(k+seed)%3, rematch:true, ...hs[k]() })))); }); }
   const { singleOf }=await import(at('js/engines/boss-levels.js'));
   for (const m of MOBS.slice(1)) for (let seed=1;seed<=4;seed++) add(`mob ${m.id} ${seed}`,() => { const sim=new m.Sim({ practice:true, mob:m.id, seed }); sim.begin([seed%3,0],seed%3); const foe=m.bot?new Bot(m.bot({ ...PRESETS[seed%2?'normal':'hard'], mode:'full', attackChoice:'any', hold:false }),seeded(seed)):null, h=hands(seed*7);
-    return follow(sim,2700,() => sim.tick(pack({ weapon:seed%3, ...h() }),foe?thought(pack(foe.step(sim,sim.s.f[1]))):NEUTRAL)); });
+    return follow(sim,2700,() => sim.tick(pack({ weapon:seed%3, ...h() }),NEUTRAL,foe?() => thought(pack(foe.step(sim,sim.s.f[1]))):undefined)); });
   for (const b of BOSSES) { const fight=(name, opts, ticks, hot) => add(`boss ${b.kit.id} ${name}`,() => { const n=opts.players||1, sim=new b.Sim({ players:n, ...opts }), hs=[1,2,3,4].map(k => hands(opts.seed*13+k)); sim.begin(Array(n).fill(opts.seed%3)); if (hot) sim.s.f[1].health*=.5;
       return follow(sim,ticks,i => { if (opts.endless||i%600===599) for (const p of sim.s.f) if (p&&!p.giant&&p.state!=='dead'&&!p.gone) p.health=100; sim.tick(sim.seats.map((_,k) => pack({ weapon:opts.seed%3, ...hs[k]() }))); }); });
     for (const seed of [1,2,3]) { fight(`alone ${seed}`,{ seed },2700); fight(`late ${seed}`,{ seed },2700,true); } for (const players of [2,3,4]) fight(`friends ${players}`,{ seed:players, players },2700,players%2); fight('god',{ seed:5, god:true },900);
