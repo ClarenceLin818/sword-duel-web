@@ -1,262 +1,2485 @@
-// Draws the way to the Shogun: the land, the village, the town, the witch's mountain and the castle. The rules know nothing of this but what tools/castle-objects.mjs takes from it, so run that after changing what stands there.
+// Draws the way to the Shogun: the land, the village, the town, the witch's mountain and the castle. The rules know nothing of this but
+// what tools/castle-objects.mjs takes from it, so run that after changing what stands there.
 // Pieces use the arenas' own format (centimetres, z up), so that an engine can get them the same way as the other maps.
-import * as T from 'three';
+import * as THREE from 'three';
 import { buildArena } from '../../drawing/arena.js';
 import { KINDS } from '../../drawing/motion.js';
-import * as L from './castle-map.js';
+import * as map from './castle-map.js';
 import { FORGET, WORLDS } from '../../definitions/registry.js';
 import './castle-barriers.js';
 import './castle-sound.js';
-const { ground, noise, floorAt }=L, D=Math.PI/180, lerp=(a, b, k) => a+(b-a)*k;
-let s0=7; const R=() => { s0=Math.imul(s0^s0>>>15,1|s0)+0x6D2B79F5|0; return ((s0^s0>>>14)>>>0)/4294967296; }, rr=(a, b) => a+(b-a)*R(), pick=a => a[R()*a.length|0];
-const tex=(strength, pattern='pixel', cmPerTile=800) => ({ pattern, px:128, cmPerTile, strength, world:true });
+const { ground, noise, floorAt } = map,
+  DEGREE = Math.PI / 180,
+  lerp = (from, to, share) => from + (to - from) * share;
+let seed = 7;
+const random = () => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0;
+    return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
+  },
+  randomIn = (start, end) => start + (end - start) * random(),
+  pick = list => list[(random() * list.length) | 0];
+const tex = (strength, pattern = 'pixel', cmPerTile = 800) => ({ pattern, px: 128, cmPerTile, strength, world: true });
 // The light and the sky of a late autumn afternoon.
-export const LOOK={
-  sky:{ radius:30000, horizonColor:'#F3DBA8', midColor:'#C4C7B8', zenithColor:'#7D9BAE', horizonElevation:0, midElevation:13, zenithElevation:46, steps:9 },
-  fog:{ location:{ x:0, y:0, z:0 }, fogDensity:0, fogHeightFalloff:.12, startDistance:4500, fogMaxOpacity:.7, color:'#DCCDA6' }, haze:['#DCCFAE',60,560],
-  materials:{ plaster:{ hex:'#EAE0CB', texture:tex(.035) }, wood:{ hex:'#6B4A33', texture:tex(.07) }, wood2:{ hex:'#513726' }, beam:{ hex:'#3E2B22' }, plank:{ hex:'#93694A' }, plank2:{ hex:'#7E583D' }, tile:{ hex:'#46505E', texture:tex(.09) }, tile2:{ hex:'#343C49' }, thatch:{ hex:'#B08F56', texture:tex(.11) }, thatch2:{ hex:'#94753F', texture:tex(.1) }, oldthatch:{ hex:'#7A6A48', texture:tex(.13) },
-    ishi:{ hex:'#958D7C', texture:tex(.085,'courses',900) }, ishi2:{ hex:'#A19B8B' }, bushA:{ hex:'#5C8A3C', texture:tex(.08) }, bushB:{ hex:'#4C7834', texture:tex(.08) }, bushC:{ hex:'#6E9C46', texture:tex(.08) }, ishi3:{ hex:'#6F6B63' }, moss:{ hex:'#76804F' }, step:{ hex:'#A8A190' }, paper:{ hex:'#FFE3A6', unlit:true }, paper2:{ hex:'#F2E7CF' }, vermilion:{ hex:'#C4452E' }, vermilion2:{ hex:'#9E3324' }, dark:{ hex:'#2B2730' }, iron:{ hex:'#474B55' }, gold:{ hex:'#D9A53A' }, straw:{ hex:'#D2B064' }, straw2:{ hex:'#BC9850' }, rope:{ hex:'#D9C48E' }, bone:{ hex:'#E6DCC6' }, blood:{ hex:'#A3161A' }, navy:{ hex:'#35476B' }, clay:{ hex:'#C49A63', texture:tex(.05) }, clay2:{ hex:'#A97F4E' },
-    trunk:{ hex:'#5E4433' }, trunk2:{ hex:'#4B372B' }, cedar:{ hex:'#3F5C3E', texture:tex(.09) }, cedar2:{ hex:'#4B6A45', texture:tex(.09) }, pine:{ hex:'#4F6F42', texture:tex(.08) }, maple:{ hex:'#C2482B', texture:tex(.08) }, maple2:{ hex:'#D8762F', texture:tex(.08) }, maple3:{ hex:'#A93526', texture:tex(.08) }, ginkgo:{ hex:'#DDAA3C', texture:tex(.08) }, bamboo:{ hex:'#8FA655' }, bamboo2:{ hex:'#768F45' }, leaf:{ hex:'#7C9A48' }, reed:{ hex:'#C9A968' }, reed2:{ hex:'#E3D2A2' }, rice:{ hex:'#B9A84C' }, rockA:{ hex:'#7D776C', texture:tex(.07) }, rockB:{ hex:'#686258', texture:tex(.07) }, ash:{ hex:'#4A4448' }, flame:{ hex:'#FF8A2B', unlit:true }, flameCore:{ hex:'#FFE27A', unlit:true }, witch:{ hex:'#9CE05A', unlit:true }, purple:{ hex:'#6B4A78' }, bonewhite:{ hex:'#DDD3BC' },
-    far:{ hex:'#A9B0A4', unlit:true }, far2:{ hex:'#BFC0AC', unlit:true }, far3:{ hex:'#D3CCB0', unlit:true }, snow:{ hex:'#F3EBD8', unlit:true }, mist:{ hex:'#E6DAB9', unlit:true }, mist2:{ hex:'#D9D2B8', unlit:true }, valley:{ hex:'#8F9468' } } };
-const C={ grass:['#8E9150','#99994F','#7F8A4A'], gold:['#B59F55','#A9964F'], rock:['#7D776C','#8A8376','#6C665D','#77705F'], road:['#B99C70','#B2956A'], street:['#A6957A','#A39277'], court:['#CABEA3','#C7BBA0'], slab:['#A8A294','#A49E90'], sand:['#D3B47C','#CCAC74'], yard:['#A98F65','#A2885F'], stair:['#8C8265','#847A5E'], track:['#9A8559','#937E54'], mud:'#7B6B48', bed:'#6F6A5C', deep:'#8C8960' };
+export const LOOK = {
+  sky: {
+    radius: 30000,
+    horizonColor: '#F3DBA8',
+    midColor: '#C4C7B8',
+    zenithColor: '#7D9BAE',
+    horizonElevation: 0,
+    midElevation: 13,
+    zenithElevation: 46,
+    steps: 9,
+  },
+  fog: { location: { x: 0, y: 0, z: 0 }, fogDensity: 0, fogHeightFalloff: 0.12, startDistance: 4500, fogMaxOpacity: 0.7, color: '#DCCDA6' },
+  haze: ['#DCCFAE', 60, 560],
+  materials: {
+    plaster: { hex: '#EAE0CB', texture: tex(0.035) },
+    wood: { hex: '#6B4A33', texture: tex(0.07) },
+    wood2: { hex: '#513726' },
+    beam: { hex: '#3E2B22' },
+    plank: { hex: '#93694A' },
+    plank2: { hex: '#7E583D' },
+    tile: { hex: '#46505E', texture: tex(0.09) },
+    tile2: { hex: '#343C49' },
+    thatch: { hex: '#B08F56', texture: tex(0.11) },
+    thatch2: { hex: '#94753F', texture: tex(0.1) },
+    oldthatch: { hex: '#7A6A48', texture: tex(0.13) },
+    ishi: { hex: '#958D7C', texture: tex(0.085, 'courses', 900) },
+    ishi2: { hex: '#A19B8B' },
+    bushA: { hex: '#5C8A3C', texture: tex(0.08) },
+    bushB: { hex: '#4C7834', texture: tex(0.08) },
+    bushC: { hex: '#6E9C46', texture: tex(0.08) },
+    ishi3: { hex: '#6F6B63' },
+    moss: { hex: '#76804F' },
+    step: { hex: '#A8A190' },
+    paper: { hex: '#FFE3A6', unlit: true },
+    paper2: { hex: '#F2E7CF' },
+    vermilion: { hex: '#C4452E' },
+    vermilion2: { hex: '#9E3324' },
+    dark: { hex: '#2B2730' },
+    iron: { hex: '#474B55' },
+    gold: { hex: '#D9A53A' },
+    straw: { hex: '#D2B064' },
+    straw2: { hex: '#BC9850' },
+    rope: { hex: '#D9C48E' },
+    bone: { hex: '#E6DCC6' },
+    blood: { hex: '#A3161A' },
+    navy: { hex: '#35476B' },
+    clay: { hex: '#C49A63', texture: tex(0.05) },
+    clay2: { hex: '#A97F4E' },
+    trunk: { hex: '#5E4433' },
+    trunk2: { hex: '#4B372B' },
+    cedar: { hex: '#3F5C3E', texture: tex(0.09) },
+    cedar2: { hex: '#4B6A45', texture: tex(0.09) },
+    pine: { hex: '#4F6F42', texture: tex(0.08) },
+    maple: { hex: '#C2482B', texture: tex(0.08) },
+    maple2: { hex: '#D8762F', texture: tex(0.08) },
+    maple3: { hex: '#A93526', texture: tex(0.08) },
+    ginkgo: { hex: '#DDAA3C', texture: tex(0.08) },
+    bamboo: { hex: '#8FA655' },
+    bamboo2: { hex: '#768F45' },
+    leaf: { hex: '#7C9A48' },
+    reed: { hex: '#C9A968' },
+    reed2: { hex: '#E3D2A2' },
+    rice: { hex: '#B9A84C' },
+    rockA: { hex: '#7D776C', texture: tex(0.07) },
+    rockB: { hex: '#686258', texture: tex(0.07) },
+    ash: { hex: '#4A4448' },
+    flame: { hex: '#FF8A2B', unlit: true },
+    flameCore: { hex: '#FFE27A', unlit: true },
+    witch: { hex: '#9CE05A', unlit: true },
+    purple: { hex: '#6B4A78' },
+    bonewhite: { hex: '#DDD3BC' },
+    far: { hex: '#A9B0A4', unlit: true },
+    far2: { hex: '#BFC0AC', unlit: true },
+    far3: { hex: '#D3CCB0', unlit: true },
+    snow: { hex: '#F3EBD8', unlit: true },
+    mist: { hex: '#E6DAB9', unlit: true },
+    mist2: { hex: '#D9D2B8', unlit: true },
+    valley: { hex: '#8F9468' },
+  },
+};
+const COLOURS = {
+  grass: ['#8E9150', '#99994F', '#7F8A4A'],
+  gold: ['#B59F55', '#A9964F'],
+  rock: ['#7D776C', '#8A8376', '#6C665D', '#77705F'],
+  road: ['#B99C70', '#B2956A'],
+  street: ['#A6957A', '#A39277'],
+  court: ['#CABEA3', '#C7BBA0'],
+  slab: ['#A8A294', '#A49E90'],
+  sand: ['#D3B47C', '#CCAC74'],
+  yard: ['#A98F65', '#A2885F'],
+  stair: ['#8C8265', '#847A5E'],
+  track: ['#9A8559', '#937E54'],
+  mud: '#7B6B48',
+  bed: '#6F6A5C',
+  deep: '#8C8960',
+};
 
-function flat(tris, mat) { // [a, b, c, colour, how much lighter]
-  const pos=[], col=[], k=new T.Color(), cache={}; for (const [a,b,c,h,j=0] of tris) { pos.push(...a,...b,...c); k.copy(cache[h]??=new T.Color(h)).multiplyScalar(1+j); for (let i=0;i<3;i++) col.push(k.r,k.g,k.b); }
-  const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('color',new T.Float32BufferAttribute(col,3)); g.computeVertexNormals(); const m=new T.Mesh(g,mat); m.receiveShadow=true; return m; }
+function flat(tris, mat) {
+  // [a, b, c, colour, how much lighter]
+  const pos = [],
+    col = [],
+    colour = new THREE.Color(),
+    cache = {};
+  for (const [first, second, third, height, variation = 0] of tris) {
+    pos.push(...first, ...second, ...third);
+    colour.copy((cache[height] ??= new THREE.Color(height))).multiplyScalar(1 + variation);
+    for (let i = 0; i < 3; i++) col.push(colour.r, colour.g, colour.b);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
 
-// arena: the file of the Shogun's arena. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can walk through (see castle-map.js).
-export function buildSamurai(ramp, arena) { L.survey(); s0=7;
-  const G=new T.Group(), J=LOOK, M=LOOK.materials, solid=[], [bx,bz]=L.BOSS.at;
+// arena: the file of the Shogun's arena. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can
+// walk through (see castle-map.js).
+export function buildSamurai(ramp, arena) {
+  map.survey();
+  seed = 7;
+  const nextGroup = new THREE.Group(),
+    nextSky = LOOK,
+    materials = LOOK.materials,
+    solid = [],
+    [endX, endZ] = map.BOSS.at;
   // ---------- the land ----------
-  const land=[]; for (const t of L.TRI) { const [a,b,c]=t.map(i => L.V[i]); if (Math.max(a[1],b[1],c[1])<=L.LOW+.01) continue; const x=(a[0]+b[0]+c[0])/3, z=(a[2]+b[2]+c[2])/3, y=(a[1]+b[1]+c[1])/3;
-    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2], nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, up=Math.abs(ny)/Math.hypot(nx,ny,nz), Z=L.zoneAt(x,z), q=Z?null:floorAt(x,z), n=noise(x/7,z/7); let col;
-    if (Z) { if (Z.name==='arena'&&arena&&Math.hypot(x-bx,z-bz)<13.2) continue; col=Z.name==='court'?pick(C.court):Z.name==='arena'?C.court[0]:pick(C.slab); }
-    else if (up<.7) col=C.rock[(((Math.floor((y+n*1.5)/1.7)%4)+4)%4)]; else if (L.gorge(x,z)<3.6&&y<0) col=C.bed;
-    else if (q.d<0) { const k=L.paving(x,z,q); col=k==='mud'?C.mud:pick(C[k]); }
-    else col=n>.66&&z>-24?pick(C.gold):C.grass[noise(x/5+9,z/5)>.55?1:noise(x/4,z/4+7)>.6?2:0];
-    land.push([a,b,c,col,(R()-.5)*(!q||q.d<0?.03:.055)]); }
-  if (ramp) { const toon=o => new T.MeshToonMaterial({ gradientMap:ramp, vertexColors:true, ...o }), g=flat(land,toon({})); g.castShadow=true; G.add(g);
+  const land = [];
+  for (const triangle of map.TRI) {
+    const [first, second, third] = triangle.map(i => map.V[i]);
+    if (Math.max(first[1], second[1], third[1]) <= map.LOW + 0.01) continue;
+    const x = (first[0] + second[0] + third[0]) / 3,
+      z = (first[2] + second[2] + third[2]) / 3,
+      y = (first[1] + second[1] + third[1]) / 3;
+    const alongX = second[0] - first[0],
+      alongY = second[1] - first[1],
+      alongZ = second[2] - first[2],
+      acrossX = third[0] - first[0],
+      acrossY = third[1] - first[1],
+      acrossZ = third[2] - first[2],
+      normalX = alongY * acrossZ - alongZ * acrossY,
+      normalY = alongZ * acrossX - alongX * acrossZ,
+      normalZ = alongX * acrossY - alongY * acrossX,
+      up = Math.abs(normalY) / Math.hypot(normalX, normalY, normalZ),
+      movedZ = map.zoneAt(x, z),
+      floor = movedZ ? null : floorAt(x, z),
+      noisy = noise(x / 7, z / 7);
+    let col;
+    if (movedZ) {
+      if (movedZ.name === 'arena' && arena && Math.hypot(x - endX, z - endZ) < 13.2) continue;
+      col = movedZ.name === 'court' ? pick(COLOURS.court) : movedZ.name === 'arena' ? COLOURS.court[0] : pick(COLOURS.slab);
+    } else if (up < 0.7) col = COLOURS.rock[((Math.floor((y + noisy * 1.5) / 1.7) % 4) + 4) % 4];
+    else if (map.gorge(x, z) < 3.6 && y < 0) col = COLOURS.bed;
+    else if (floor.d < 0) {
+      const paved = map.paving(x, z, floor);
+      col = paved === 'mud' ? COLOURS.mud : pick(COLOURS[paved]);
+    } else
+      col =
+        noisy > 0.66 && z > -24
+          ? pick(COLOURS.gold)
+          : COLOURS.grass[noise(x / 5 + 9, z / 5) > 0.55 ? 1 : noise(x / 4, z / 4 + 7) > 0.6 ? 2 : 0];
+    land.push([first, second, third, col, (random() - 0.5) * (!floor || floor.d < 0 ? 0.03 : 0.055)]);
+  }
+  if (ramp) {
+    const toon = options => new THREE.MeshToonMaterial({ gradientMap: ramp, vertexColors: true, ...options }),
+      group = flat(land, toon({}));
+    group.castShadow = true;
+    nextGroup.add(group);
     // the valley far below, a river in it, and the water in the gorge and on the rice fields
-    const p=[], F=[170,-20], y=L.LOW-.02, hue=['#8E9566','#99985F','#A68D55','#7F8C62','#A8794A']; const patch=26, n=16, wild=k => hue[noise(k*1.7,k*.37)*4.9|0], q=(i,j) => [F[0]+(i+(noise(i*3.1,j*2.3)-.5)*.7)*patch,y,F[1]+(j+(noise(i*2.7+40,j*3.7)-.5)*.7)*patch]; // fields near by, wide land behind them
-    for (let j=-n;j<n;j++) for (let i=-n;i<n;i++) { const c=wild(i*7+j*13+900), d=noise(i+90,j+70)<.3?wild(i*5+j*11+700):c; p.push([q(i,j),q(i+1,j+1),q(i+1,j),c],[q(i,j),q(i,j+1),q(i+1,j+1),d]); }
-    const rim=[]; for (const [a,b,u,v] of [[-n,-n,1,0],[n,-n,0,1],[n,n,-1,0],[-n,n,0,-1]]) for (let k=0;k<2*n;k++) rim.push([a+u*k,b+v*k]); const out=([a,b]) => { const l=Math.hypot(a,b); return [F[0]+a/l*1500,y,F[1]+b/l*1500]; };
-    rim.forEach((a,k) => { const b=rim[(k+1)%rim.length], c=wild((k/4|0)+300); p.push([q(...a),q(...b),out(b),c],[q(...a),out(b),out(a),c]); });
-    const river=(pts, w, h, c) => { const at=i => { const [u,v]=[pts[Math.max(0,i-1)],pts[Math.min(pts.length-1,i+1)]], l=Math.hypot(v[0]-u[0],v[1]-u[1]); return [-(v[1]-u[1])/l*w,(v[0]-u[0])/l*w]; }; for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], m=at(i-1), n=at(i), Q=[[a[0]-m[0],h,a[1]-m[1]],[a[0]+m[0],h,a[1]+m[1]],[b[0]+n[0],h,b[1]+n[1]],[b[0]-n[0],h,b[1]-n[1]]]; p.push([Q[0],Q[1],Q[2],c],[Q[0],Q[2],Q[3],c]); } };
-    river([[-420,120],[-150,90],[-40,60],[70,56],[170,70],[270,64],[400,90],[640,60]],12,L.LOW+.1,'#6E9CA6'); river([[72,56],[73,36],[72,24]],5,L.LOW+.12,'#6E9CA6'); river([[74,-24],[72,-60],[40,-130],[60,-330]],7,L.LOW+.1,'#6E9CA6');
-    river([...Array(28)].map((_,i) => { const z=-26+i*2; return [72+1.5*Math.sin(z/8),z]; }),4.4,L.BROOK,'#5F97A2');
-    G.add(flat(p,toon({ side:T.DoubleSide })));
-    const w=[]; for (const [x,z,a,b,h] of L.FIELDS) { const q=(i,j) => [x+i*a,h+.05,z+j*b]; w.push([q(-1,-1),q(1,1),q(1,-1),'#A9BDB0'],[q(-1,-1),q(-1,1),q(1,1),'#9FB5AB']); } G.add(flat(w,toon({ side:T.DoubleSide }))); }
+    const place = [],
+      front = [170, -20],
+      y = map.LOW - 0.02,
+      hue = ['#8E9566', '#99985F', '#A68D55', '#7F8C62', '#A8794A'];
+    const patch = 26,
+      count = 16,
+      wild = scale => hue[(noise(scale * 1.7, scale * 0.37) * 4.9) | 0],
+      cornerAt = (i, row) => [
+        front[0] + (i + (noise(i * 3.1, row * 2.3) - 0.5) * 0.7) * patch,
+        y,
+        front[1] + (row + (noise(i * 2.7 + 40, row * 3.7) - 0.5) * 0.7) * patch,
+      ]; // fields near by, wide land behind them
+    for (let variation = -count; variation < count; variation++)
+      for (let i = -count; i < count; i++) {
+        const colourNoise = wild(i * 7 + variation * 13 + 900),
+          dark = noise(i + 90, variation + 70) < 0.3 ? wild(i * 5 + variation * 11 + 700) : colourNoise;
+        place.push(
+          [cornerAt(i, variation), cornerAt(i + 1, variation + 1), cornerAt(i + 1, variation), colourNoise],
+          [cornerAt(i, variation), cornerAt(i, variation + 1), cornerAt(i + 1, variation + 1), dark],
+        );
+      }
+    const rim = [];
+    for (const [spotX, spotZ, up, value] of [
+      [-count, -count, 1, 0],
+      [count, -count, 0, 1],
+      [count, count, -1, 0],
+      [-count, count, 0, -1],
+    ])
+      for (let scale = 0; scale < 2 * count; scale++) rim.push([spotX + up * scale, spotZ + value * scale]);
+    const out = ([spotX, spotZ]) => {
+      const distance = Math.hypot(spotX, spotZ);
+      return [front[0] + (spotX / distance) * 1500, y, front[1] + (spotZ / distance) * 1500];
+    };
+    rim.forEach((start, index) => {
+      const end = rim[(index + 1) % rim.length],
+        colourNoise = wild(((index / 4) | 0) + 300);
+      place.push([cornerAt(...start), cornerAt(...end), out(end), colourNoise], [cornerAt(...start), out(end), out(start), colourNoise]);
+    });
+    const river = (pts, width, height, cos) => {
+      const at = i => {
+        const [up, value] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]],
+          distance = Math.hypot(value[0] - up[0], value[1] - up[1]);
+        return [(-(value[1] - up[1]) / distance) * width, ((value[0] - up[0]) / distance) * width];
+      };
+      for (let i = 1; i < pts.length; i++) {
+        const start = pts[i - 1],
+          end = pts[i],
+          fromSide = at(i - 1),
+          count = at(i),
+          quad = [
+            [start[0] - fromSide[0], height, start[1] - fromSide[1]],
+            [start[0] + fromSide[0], height, start[1] + fromSide[1]],
+            [end[0] + count[0], height, end[1] + count[1]],
+            [end[0] - count[0], height, end[1] - count[1]],
+          ];
+        place.push([quad[0], quad[1], quad[2], cos], [quad[0], quad[2], quad[3], cos]);
+      }
+    };
+    river(
+      [
+        [-420, 120],
+        [-150, 90],
+        [-40, 60],
+        [70, 56],
+        [170, 70],
+        [270, 64],
+        [400, 90],
+        [640, 60],
+      ],
+      12,
+      map.LOW + 0.1,
+      '#6E9CA6',
+    );
+    river(
+      [
+        [72, 56],
+        [73, 36],
+        [72, 24],
+      ],
+      5,
+      map.LOW + 0.12,
+      '#6E9CA6',
+    );
+    river(
+      [
+        [74, -24],
+        [72, -60],
+        [40, -130],
+        [60, -330],
+      ],
+      7,
+      map.LOW + 0.1,
+      '#6E9CA6',
+    );
+    river(
+      [...Array(28)].map((unused, i) => {
+        const z = -26 + i * 2;
+        return [72 + 1.5 * Math.sin(z / 8), z];
+      }),
+      4.4,
+      map.BROOK,
+      '#5F97A2',
+    );
+    nextGroup.add(flat(place, toon({ side: THREE.DoubleSide })));
+    const width = [];
+    for (const [x, z, start, end, height] of map.FIELDS) {
+      const cornerAt = (i, row) => [x + i * start, height + 0.05, z + row * end];
+      width.push(
+        [cornerAt(-1, -1), cornerAt(1, 1), cornerAt(1, -1), '#A9BDB0'],
+        [cornerAt(-1, -1), cornerAt(-1, 1), cornerAt(1, 1), '#9FB5AB'],
+      );
+    }
+    nextGroup.add(flat(width, toon({ side: THREE.DoubleSide })));
+  }
 
   // ---------- pieces ----------
-  let P=[], tag; const add=(shape, [x,y,z], [pitch,yaw,roll], [sx,sy,sz], material, o={}) => P.push({ shape, sides:8, location:{ x:x*100, y:z*100, z:y*100 }, rotation:{ pitch, yaw, roll }, size:{ x:sx*100, y:sy*100, z:sz*100 }, material, visible:true, castShadow:true, tag, ...o }); // place and size in metres, y up
-  const TRIM={ trim:true, castShadow:false }, on=(x, z, dy=0) => [x,ground(x,z)+dy,z];
+  let points = [],
+    tag;
+  const add = (shape, [x, y, z], [pitch, yaw, roll], [sizeX, sizeY, sizeZ], material, options = {}) =>
+    points.push({
+      shape,
+      sides: 8,
+      location: { x: x * 100, y: z * 100, z: y * 100 },
+      rotation: { pitch, yaw, roll },
+      size: { x: sizeX * 100, y: sizeY * 100, z: sizeZ * 100 },
+      material,
+      visible: true,
+      castShadow: true,
+      tag,
+      ...options,
+    }); // place and size in metres, y up
+  const TRIM = { trim: true, castShadow: false },
+    on = (x, z, offY = 0) => [x, ground(x, z) + offY, z];
   // A thing of its own: pieces and points given as [ahead, up, to the right], turned by yaw degrees.
-  const place=([x,y,z], yaw) => { const c=Math.cos(yaw*D), s=Math.sin(yaw*D); return (f, u, r) => [x+f*c-r*s,y+u,z+f*s+r*c]; };
-  const thing=(p, yaw) => { const at=place(p,yaw), t=(shape, [f,u,r], [a,w,l], size, mat, o) => add(shape,at(f,u,r),[a,yaw+w,l],size,mat,o); t.at=at; return t; };
+  const place = ([x, y, z], yaw) => {
+    const cos = Math.cos(yaw * DEGREE),
+      sin = Math.sin(yaw * DEGREE);
+    return (ahead, up, right) => [x + ahead * cos - right * sin, y + up, z + ahead * sin + right * cos];
+  };
+  const thing = (point, yaw) => {
+    const at = place(point, yaw),
+      addPart = (shape, [ahead, up, right], [pitch, width, length], size, mat, options) =>
+        add(shape, at(ahead, up, right), [pitch, yaw + width, length], size, mat, options);
+    addPart.at = at;
+    return addPart;
+  };
   // Faces of any shape, as corners in metres. They look away from `from`, or from their own middle.
-  const shell=(faces, mat, o={}) => { const all=faces.flat(), from=o.from||[0,1,2].map(i => all.reduce((s,p) => s+p[i],0)/all.length), own=[]; for (const f of faces) for (let i=1;i<f.length-1;i++) { const [a,b,c]=[f[0],f[i],f[i+1]], u=b.map((v,k) => v-a[k]), v=c.map((q,k) => q-a[k]), n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], l=Math.hypot(...n); if (l<1e-7) continue; const s=(o.normal?n[0]*o.normal[0]+n[1]*o.normal[1]+n[2]*o.normal[2]:n.reduce((t,k,j) => t+k*(a[j]-from[j]),0))<0?-1/l:1/l; own.push({ verts:[a,b,c].map(([x,y,z]) => [x*100,z*100,y*100]), normal:[n[0]*s,n[2]*s,n[1]*s], uv:[[0,0],[1,0],[0,1]] }); }
-    const big=o.thin?.3:4; add('box',from,[0,0,0],[big,big,big],mat,{ own, trim:true, ...o }); };
-  const block=(x, z, r, top) => { solid.push(top==null?[x,z,r]:[x,z,r,null,0,top]); tag=undefined; }, wallOff=(x, z, a, b, yaw, top) => { solid.push(top==null?[x,z,a,b,yaw]:[x,z,a,b,yaw,top]); tag=undefined; };
-  let things=0; const named=n => { tag=n+' '+ ++things; };
-  const beam=(a, b, w, mat, o={}) => { const d=b.map((v,i) => v-a[i]), l=Math.hypot(...d); add('box',a.map((v,i) => v+d[i]/2),[Math.asin(d[1]/l)/D,Math.atan2(d[2],d[0])/D,0],[l,w,o.tall||w],mat,o); };
-  const flames=([x,y,z], k, m='flame') => { const p=R(), mo=q => ({ sides:5, ...TRIM, motion:{ kind:'flame', phase:(p+q)%1, base:y*100 } }); for (const [f,r,w,h,c,q] of [[0,0,.70,1.35,m,0],[-.1,.12,.42,.95,'flameCore',.3],[.18,-.2,.44,.9,m,.6]]) add('cone',[x+f*k,y+h*k/2,z+r*k],[0,q*90,0],[w*k,w*k,h*k],c,mo(q)); };
-  function fire([x,y,z], k) { named('fire'); add('cylinder',[x,y+.04,z],[0,0,0],[1.7*k,1.7*k,.12],'ash',TRIM); for (let i=0;i<10;i++) add('box',[x+Math.cos(i*36*D)*.85*k,y+.14*k,z+Math.sin(i*36*D)*.85*k],[0,i*36,0],[.34*k,.44*k,.38*k],i%3?'ishi3':'ishi2',TRIM); for (let i=0;i<6;i++) add('box',[x+Math.cos(i*60*D)*.3*k,y+.34*k,z+Math.sin(i*60*D)*.3*k],[-50,i*60,0],[1.15*k,.2*k,.2*k],i%2?'plank':'trunk',TRIM); flames([x,y+.2*k,z],1.25*k); flames([x+.2*k,y+.15*k,z-.25*k],.8*k); block(x,z,.9*k); }
+  const shell = (faces, mat, options = {}) => {
+    const all = faces.flat(),
+      from = options.from || [0, 1, 2].map(i => all.reduce((sum, mesh) => sum + mesh[i], 0) / all.length),
+      own = [];
+    for (const face of faces)
+      for (let i = 1; i < face.length - 1; i++) {
+        const [first, second, third] = [face[0], face[i], face[i + 1]],
+          toSecond = second.map((value, axis) => value - first[axis]),
+          toThird = third.map((value, index) => value - first[index]),
+          normal = [
+            toSecond[1] * toThird[2] - toSecond[2] * toThird[1],
+            toSecond[2] * toThird[0] - toSecond[0] * toThird[2],
+            toSecond[0] * toThird[1] - toSecond[1] * toThird[0],
+          ],
+          length = Math.hypot(...normal);
+        if (length < 1e-7) continue;
+        const facing =
+          (options.normal
+            ? normal[0] * options.normal[0] + normal[1] * options.normal[1] + normal[2] * options.normal[2]
+            : normal.reduce((sum, value, variation) => sum + value * (first[variation] - from[variation]), 0)) < 0
+            ? -1 / length
+            : 1 / length;
+        own.push({
+          verts: [first, second, third].map(([x, y, z]) => [x * 100, z * 100, y * 100]),
+          normal: [normal[0] * facing, normal[2] * facing, normal[1] * facing],
+          uv: [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+          ],
+        });
+      }
+    const big = options.thin ? 0.3 : 4;
+    add('box', from, [0, 0, 0], [big, big, big], mat, { own, trim: true, ...options });
+  };
+  const block = (x, z, right, top) => {
+      solid.push(top == null ? [x, z, right] : [x, z, right, null, 0, top]);
+      tag = undefined;
+    },
+    wallOff = (x, z, halfWidth, halfDepth, yaw, top) => {
+      solid.push(top == null ? [x, z, halfWidth, halfDepth, yaw] : [x, z, halfWidth, halfDepth, yaw, top]);
+      tag = undefined;
+    };
+  let things = 0;
+  const named = count => {
+    tag = count + ' ' + ++things;
+  };
+  const beam = (start, end, width, mat, options = {}) => {
+    const way = end.map((value, i) => value - start[i]),
+      length = Math.hypot(...way);
+    add(
+      'box',
+      start.map((value, i) => value + way[i] / 2),
+      [Math.asin(way[1] / length) / DEGREE, Math.atan2(way[2], way[0]) / DEGREE, 0],
+      [length, width, options.tall || width],
+      mat,
+      options,
+    );
+  };
+  const flames = ([x, y, z], scale, material = 'flame') => {
+    const chance = random(),
+      moving = turn => ({ sides: 5, ...TRIM, motion: { kind: 'flame', phase: (chance + turn) % 1, base: y * 100 } });
+    for (const [ahead, right, width, height, above, turn] of [
+      [0, 0, 0.7, 1.35, material, 0],
+      [-0.1, 0.12, 0.42, 0.95, 'flameCore', 0.3],
+      [0.18, -0.2, 0.44, 0.9, material, 0.6],
+    ])
+      add(
+        'cone',
+        [x + ahead * scale, y + (height * scale) / 2, z + right * scale],
+        [0, turn * 90, 0],
+        [width * scale, width * scale, height * scale],
+        above,
+        moving(turn),
+      );
+  };
+  function fire([x, y, z], scale) {
+    named('fire');
+    add('cylinder', [x, y + 0.04, z], [0, 0, 0], [1.7 * scale, 1.7 * scale, 0.12], 'ash', TRIM);
+    for (let i = 0; i < 10; i++)
+      add(
+        'box',
+        [x + Math.cos(i * 36 * DEGREE) * 0.85 * scale, y + 0.14 * scale, z + Math.sin(i * 36 * DEGREE) * 0.85 * scale],
+        [0, i * 36, 0],
+        [0.34 * scale, 0.44 * scale, 0.38 * scale],
+        i % 3 ? 'ishi3' : 'ishi2',
+        TRIM,
+      );
+    for (let i = 0; i < 6; i++)
+      add(
+        'box',
+        [x + Math.cos(i * 60 * DEGREE) * 0.3 * scale, y + 0.34 * scale, z + Math.sin(i * 60 * DEGREE) * 0.3 * scale],
+        [-50, i * 60, 0],
+        [1.15 * scale, 0.2 * scale, 0.2 * scale],
+        i % 2 ? 'plank' : 'trunk',
+        TRIM,
+      );
+    flames([x, y + 0.2 * scale, z], 1.25 * scale);
+    flames([x + 0.2 * scale, y + 0.15 * scale, z - 0.25 * scale], 0.8 * scale);
+    block(x, z, 0.9 * scale);
+  }
 
-  // A band along a line of corners: walls, roofs of walls, castle stones. prof: its section as [metres out, metres up], in order. up: the height at every corner. skip: sides that aren't drawn. At every bend both sides are cut to the same slant, so they meet without a gap.
-  function band(line, closed, up, prof, mat, o={}) { const n=line.length, m=closed?n:n-1, skip=o.skip||(() => false), area=line.reduce((s,[x,z],i) => { const [u,v]=line[(i+1)%n]; return s+x*v-u*z; },0), e=closed?Math.sign(area):1;
-    const out=i => { const [ax,az]=line[i], [bx_,bz_]=line[(i+1)%n], l=Math.hypot(bx_-ax,bz_-az); return [(bz_-az)/l*e,-(bx_-ax)/l*e]; }, has=i => (closed||i>=0&&i<m)&&!skip((i+m)%m), faces=[];
-    const cut=(i, side) => { const a=out(side), j=side===i?i-1:i; if (!has(j)||!(closed||j>=0&&j<m)) return a; const b=out((j+m)%m), c=a[0]*b[0]+a[1]*b[1]; return c<-.5?a:[(a[0]+b[0])/(1+c),(a[1]+b[1])/(1+c)]; };
-    for (let i=0;i<m;i++) { if (skip(i)) continue; const j=(i+1)%n, A=cut(i,i), B=cut(j===0&&closed?n:i+1,i), at=(k, [q,y]) => k?[line[j][0]+B[0]*q,up(j,i)+y,line[j][1]+B[1]*q]:[line[i][0]+A[0]*q,up(i,i)+y,line[i][1]+A[1]*q], mid=[0,1].map(k => prof.map(p => at(k,p))), from=[0,1,2].map(c => mid.flat().reduce((s,p) => s+p[c],0)/(2*prof.length)), F=prof.map((p,k) => { const q=prof[(k+1)%prof.length]; return [at(0,p),at(1,p),at(1,q),at(0,q)]; });
-      if (!has(i-1)||o.ends) F.push(mid[0]); if (!has(i+1)||o.ends) F.push(mid[1]); shell(F,typeof mat==='function'?mat(i):mat,{ ...o, from }); } }
+  // A band along a line of corners: walls, roofs of walls, castle stones. prof: its section as [metres out, metres up], in order. up: the
+  // height at every corner. skip: sides that aren't drawn. At every bend both sides are cut to the same slant, so they meet without a gap.
+  function band(line, closed, up, prof, mat, options = {}) {
+    const count = line.length,
+      lastSide = closed ? count : count - 1,
+      skip = options.skip || (() => false),
+      area = line.reduce((sum, [x, z], i) => {
+        const [nextX, nextZ] = line[(i + 1) % count];
+        return sum + x * nextZ - nextX * z;
+      }, 0),
+      outwards = closed ? Math.sign(area) : 1;
+    const out = i => {
+        const [startX, startZ] = line[i],
+          [endX, endZ] = line[(i + 1) % count],
+          distance = Math.hypot(endX - startX, endZ - startZ);
+        return [((endZ - startZ) / distance) * outwards, (-(endX - startX) / distance) * outwards];
+      },
+      has = i => (closed || (i >= 0 && i < lastSide)) && !skip((i + lastSide) % lastSide),
+      faces = [];
+    const cut = (i, side) => {
+      const before = out(side),
+        variation = side === i ? i - 1 : i;
+      if (!has(variation) || !(closed || (variation >= 0 && variation < lastSide))) return before;
+      const after = out((variation + lastSide) % lastSide),
+        along = before[0] * after[0] + before[1] * after[1];
+      return along < -0.5 ? before : [(before[0] + after[0]) / (1 + along), (before[1] + after[1]) / (1 + along)];
+    };
+    for (let i = 0; i < lastSide; i++) {
+      if (skip(i)) continue;
+      const next = (i + 1) % count,
+        cutA = cut(i, i),
+        cutB = cut(next === 0 && closed ? count : i + 1, i),
+        at = (far, [offset, y]) =>
+          far
+            ? [line[next][0] + cutB[0] * offset, up(next, i) + y, line[next][1] + cutB[1] * offset]
+            : [line[i][0] + cutA[0] * offset, up(i, i) + y, line[i][1] + cutA[1] * offset],
+        mid = [0, 1].map(far => prof.map(point => at(far, point))),
+        from = [0, 1, 2].map(axis => mid.flat().reduce((sum, point) => sum + point[axis], 0) / (2 * prof.length)),
+        front = prof.map((point, index) => {
+          const next = prof[(index + 1) % prof.length];
+          return [at(0, point), at(1, point), at(1, next), at(0, next)];
+        });
+      if (!has(i - 1) || options.ends) front.push(mid[0]);
+      if (!has(i + 1) || options.ends) front.push(mid[1]);
+      shell(front, typeof mat === 'function' ? mat(i) : mat, { ...options, from });
+    }
+  }
   // The box of side i of such a line for the rules: from o0 to o1 metres out, y0 to y1 high.
-  const guard=(line, closed, i, o0, o1, y0, y1, o={}) => { const n=line.length, [ax,az]=line[i], [ux,uz]=line[(i+1)%n], l=Math.hypot(ux-ax,uz-az), area=closed?Math.sign(line.reduce((s,[x,z],k) => { const [u,v]=line[(k+1)%n]; return s+x*v-u*z; },0)):1, nx=(uz-az)/l*area, nz=-(ux-ax)/l*area, m=(o0+o1)/2, x=(ax+ux)/2+nx*m, z=(az+uz)/2+nz*m, yaw=Math.atan2(uz-az,ux-ax)/D; add('box',[x,(y0+y1)/2,z],[0,yaw,0],[l+(o.more??0),o1-o0,y1-y0],'ishi',{ visible:false }); wallOff(x,z,l/2+(o.more??0)/2,(o1-o0)/2,yaw,o.top); };
+  const guard = (line, closed, i, innerOff, outerOff, low, high, options = {}) => {
+    const count = line.length,
+      [startX, startZ] = line[i],
+      [endX, endZ] = line[(i + 1) % count],
+      distance = Math.hypot(endX - startX, endZ - startZ),
+      area = closed
+        ? Math.sign(
+            line.reduce((sum, [x, z], index) => {
+              const [nextX, nextZ] = line[(index + 1) % count];
+              return sum + x * nextZ - nextX * z;
+            }, 0),
+          )
+        : 1,
+      normalX = ((endZ - startZ) / distance) * area,
+      normalZ = (-(endX - startX) / distance) * area,
+      middle = (innerOff + outerOff) / 2,
+      x = (startX + endX) / 2 + normalX * middle,
+      z = (startZ + endZ) / 2 + normalZ * middle,
+      yaw = Math.atan2(endZ - startZ, endX - startX) / DEGREE;
+    add('box', [x, (low + high) / 2, z], [0, yaw, 0], [distance + (options.more ?? 0), outerOff - innerOff, high - low], 'ishi', {
+      visible: false,
+    });
+    wallOff(x, z, distance / 2 + (options.more ?? 0) / 2, (outerOff - innerOff) / 2, yaw, options.top);
+  };
 
-  // A roof of tiles or straw over a rectangle: steeper towards the top, with corners that turn up. t: its frame. w: half its length to the right, d: half its depth. over: how far it reaches out. gable: how long the ridge is, as a part of w.
-  function roof(t, [f0,u0,r0], w, d, rise, over, mat, { gable=.62, turn=.22, thick=.22, ridge='tile2', bend=.42 }={}) { const at=(f, u, r) => t.at(f0+f,u0+u,r0+r), W=w+over, E=d+over, ring=(a, b, u, c) => [[-b,u+c,-a],[-b,u,0],[-b,u+c,a],[0,u,a],[b,u+c,a],[b,u,0],[b,u+c,-a],[0,u,-a]];
-    const g=w*gable, low=ring(W,E,0,turn), under=ring(W-.05,E-.05,-thick,turn), mid=ring(lerp(W,g,.52),E*.5,rise*bend,0), top=ring(g,.12,rise,0), rows=[under,low,mid,top], F=[]; for (let k=0;k<3;k++) for (let i=0;i<8;i++) { const j=(i+1)%8; F.push([rows[k][i],rows[k][j],rows[k+1][j],rows[k+1][i]].map(p => at(...p))); } shell(F,mat,{ from:at(0,rise*.12,0), trim:false, castShadow:true });
-    shell([under.map(p => at(...p))],mat==='tile'?'beam':'thatch2',{ normal:[0,-1,0], castShadow:false }); shell([top.map(p => at(...p))],mat,{ normal:[0,1,0], castShadow:false });
-    t('box',[f0,u0+rise+.1,r0],[0,0,0],[.34,2*g+.5,.34],ridge,TRIM); if (mat==='tile') { for (const e of [-1,1]) { t('box',[f0,u0+rise+.3,r0+e*(g+.18)],[0,0,0],[.42,.26,.66],ridge,TRIM); for (const h of [-1,1]) { const a=at(h*.1,rise-.02,e*g), b=at(h*E*.5,rise*bend+.05,e*lerp(W,g,.52)), c=at(h*E,turn+.05,e*W); beam(a,b,.2,ridge,TRIM); beam(b,c,.2,ridge,TRIM); } } }
-    else for (let i=-2;i<=2;i++) for (const e of [-1,1]) { const a=at(-e*.5,rise-.28,i*g*.42), b=at(e*.42,rise+.62,i*g*.42); beam(a,b,.13,'wood2',TRIM); } }
+  // A roof of tiles or straw over a rectangle: steeper towards the top, with corners that turn up. t: its frame. w: half its length to the
+  // right, d: half its depth. over: how far it reaches out. gable: how long the ridge is, as a part of w.
+  function roof(
+    tools,
+    [middleAhead, middleUp, middleRight],
+    width,
+    depth,
+    rise,
+    over,
+    mat,
+    { gable = 0.62, turn = 0.22, thick = 0.22, ridge = 'tile2', bend = 0.42 } = {},
+  ) {
+    const at = (ahead, up, right) => tools.at(middleAhead + ahead, middleUp + up, middleRight + right),
+      eavesWide = width + over,
+      eavesDeep = depth + over,
+      ring = (start, end, up, above) => [
+        [-end, up + above, -start],
+        [-end, up, 0],
+        [-end, up + above, start],
+        [0, up, start],
+        [end, up + above, start],
+        [end, up, 0],
+        [end, up + above, -start],
+        [0, up, -start],
+      ];
+    const group = width * gable,
+      low = ring(eavesWide, eavesDeep, 0, turn),
+      under = ring(eavesWide - 0.05, eavesDeep - 0.05, -thick, turn),
+      mid = ring(lerp(eavesWide, group, 0.52), eavesDeep * 0.5, rise * bend, 0),
+      top = ring(group, 0.12, rise, 0),
+      rows = [under, low, mid, top],
+      front = [];
+    for (let index = 0; index < 3; index++)
+      for (let i = 0; i < 8; i++) {
+        const next = (i + 1) % 8;
+        front.push([rows[index][i], rows[index][next], rows[index + 1][next], rows[index + 1][i]].map(place => at(...place)));
+      }
+    shell(front, mat, { from: at(0, rise * 0.12, 0), trim: false, castShadow: true });
+    shell([under.map(place => at(...place))], mat === 'tile' ? 'beam' : 'thatch2', { normal: [0, -1, 0], castShadow: false });
+    shell([top.map(place => at(...place))], mat, { normal: [0, 1, 0], castShadow: false });
+    tools('box', [middleAhead, middleUp + rise + 0.1, middleRight], [0, 0, 0], [0.34, 2 * group + 0.5, 0.34], ridge, TRIM);
+    if (mat === 'tile') {
+      for (const side of [-1, 1]) {
+        tools('box', [middleAhead, middleUp + rise + 0.3, middleRight + side * (group + 0.18)], [0, 0, 0], [0.42, 0.26, 0.66], ridge, TRIM);
+        for (const end of [-1, 1]) {
+          const start = at(end * 0.1, rise - 0.02, side * group),
+            roofBend = at(end * eavesDeep * 0.5, rise * bend + 0.05, side * lerp(eavesWide, group, 0.52)),
+            ridgeEnd = at(end * eavesDeep, turn + 0.05, side * eavesWide);
+          beam(start, roofBend, 0.2, ridge, TRIM);
+          beam(roofBend, ridgeEnd, 0.2, ridge, TRIM);
+        }
+      }
+    } else
+      for (let i = -2; i <= 2; i++)
+        for (const side of [-1, 1]) {
+          const start = at(-side * 0.5, rise - 0.28, i * group * 0.42),
+            end = at(side * 0.42, rise + 0.62, i * group * 0.42);
+          beam(start, end, 0.13, 'wood2', TRIM);
+        }
+  }
   // The top of a wall that stands by itself: white, with a wooden foot and a small roof of tiles.
-  const WHITE=h => [[[ -.24,-1.2],[-.24,h],[.24,h],[.24,-1.2]],'plaster'], CAP=h => [[-.62,h-.06],[-.62,h+.05],[-.1,h+.42],[.1,h+.42],[.62,h+.05],[.62,h-.06]], shift=(p, o) => p.map(([a,b]) => [a+o,b]);
-  function whiteWall(line, closed, up, h, off=0, skip) { const [p,m]=WHITE(h); band(line,closed,up,shift(p,off),m,{ skip, castShadow:true }); band(line,closed,up,shift([[-.3,-.4],[-.3,.5],[.3,.5],[.3,-.4]],off),'wood2',{ skip, castShadow:false }); band(line,closed,up,shift(CAP(h),off),'tile',{ skip, castShadow:true }); band(line,closed,up,shift([[-.13,h+.36],[-.13,h+.55],[.13,h+.55],[.13,h+.36]],off),'tile2',{ skip, castShadow:false }); }
+  const WHITE = height => [
+      [
+        [-0.24, -1.2],
+        [-0.24, height],
+        [0.24, height],
+        [0.24, -1.2],
+      ],
+      'plaster',
+    ],
+    CAP = height => [
+      [-0.62, height - 0.06],
+      [-0.62, height + 0.05],
+      [-0.1, height + 0.42],
+      [0.1, height + 0.42],
+      [0.62, height + 0.05],
+      [0.62, height - 0.06],
+    ],
+    shift = (place, options) => place.map(([spotX, spotZ]) => [spotX + options, spotZ]);
+  function whiteWall(line, closed, up, height, off = 0, skip) {
+    const [place, colour] = WHITE(height);
+    band(line, closed, up, shift(place, off), colour, { skip, castShadow: true });
+    band(
+      line,
+      closed,
+      up,
+      shift(
+        [
+          [-0.3, -0.4],
+          [-0.3, 0.5],
+          [0.3, 0.5],
+          [0.3, -0.4],
+        ],
+        off,
+      ),
+      'wood2',
+      { skip, castShadow: false },
+    );
+    band(line, closed, up, shift(CAP(height), off), 'tile', { skip, castShadow: true });
+    band(
+      line,
+      closed,
+      up,
+      shift(
+        [
+          [-0.13, height + 0.36],
+          [-0.13, height + 0.55],
+          [0.13, height + 0.55],
+          [0.13, height + 0.36],
+        ],
+        off,
+      ),
+      'tile2',
+      { skip, castShadow: false },
+    );
+  }
 
   // ---------- the emblem of the Shogun: one drop of blood ----------
-  const drop=(t, [f,u,r], h, side=1) => { const w=h/3, q=[]; for (let i=0;i<=8;i++) { const a=(-180-22+i*28)*D*1; q.push([Math.cos(a)*w,-h/2+w+Math.sin(a)*w]); } const pts=[[0,h/2],...[...Array(9)].map((_,i) => { const a=(28-i*29.5)*D; return [Math.cos(a)*w,-h/2+w+Math.sin(a)*w]; })]; const n=t.at(side,0,0).map((v,i) => v-t.at(0,0,0)[i]); shell([pts.map(([a,b]) => t.at(f,u+b,r+a))],'blood',{ normal:n, thin:true, castShadow:false }); };
+  const drop = (share, [ahead, up, right], height, side = 1) => {
+    const width = height / 3,
+      folds = [];
+    for (let i = 0; i <= 8; i++) {
+      const angle = (-180 - 22 + i * 28) * DEGREE * 1;
+      folds.push([Math.cos(angle) * width, -height / 2 + width + Math.sin(angle) * width]);
+    }
+    const pts = [
+      [0, height / 2],
+      ...[...Array(9)].map((unused, i) => {
+        const angle = (28 - i * 29.5) * DEGREE;
+        return [Math.cos(angle) * width, -height / 2 + width + Math.sin(angle) * width];
+      }),
+    ];
+    const count = share.at(side, 0, 0).map((value, i) => value - share.at(0, 0, 0)[i]);
+    shell([pts.map(([spotX, spotZ]) => share.at(ahead, up + spotZ, right + spotX))], 'blood', {
+      normal: count,
+      thin: true,
+      castShadow: false,
+    });
+  };
   // A tall war banner on its pole. yaw: which way its cloth looks.
-  // A war banner's cloth, as in the Shogun's arena: a black band, a white square with a small drop, three black stripes. top: its upper edge.
-  const warCloth=(t, [f,top,r], w, h, sides=[-1,1]) => { const b=h/8, low=top-b-w, long=h-b-w; t('box',[f,top-h/2,r],[0,0,0],[.05,w,h],'bone',TRIM); t('box',[f,top-b/2,r],[0,0,0],[.07,w+.01,b],'dark',TRIM); for (const k of [-1,0,1]) t('box',[f,low-long/2,r+k*w*2/7],[0,0,0],[.07,w/7,long],'dark',TRIM); for (const e of sides) drop(t,[f+e*.045,top-b-w/2,r],.63*w,e); };
-  const nobori=(x, z, yaw, h=5.4, stop=true) => { named('banner'); const t=thing(on(x,z),yaw); t('cylinder',[0,h/2-.3,0],[0,0,0],[.13,.13,h+.6],'wood2',{ sides:6, ...TRIM }); t('box',[0,h-.1,.42],[0,0,0],[.08,1.1,.08],'wood2',TRIM); warCloth(t,[0,h-.15,.5],.86,3.4); if (stop) block(x,z,.12); };
-  const lantern=([x,y,z], k=1, m='paper') => { add('cylinder',[x,y,z],[0,0,0],[.36*k,.36*k,.5*k],m,{ sides:8, ...TRIM }); for (const e of [-1,1]) add('cylinder',[x,y+e*.27*k,z],[0,0,0],[.24*k,.24*k,.08*k],'dark',{ sides:8, ...TRIM }); };
+  // A war banner's cloth, as in the Shogun's arena: a black band, a white square with a small drop, three black stripes. top: its upper
+  // edge.
+  const warCloth = (tools, [ahead, top, right], width, height, sides = [-1, 1]) => {
+    const border = height / 8,
+      low = top - border - width,
+      long = height - border - width;
+    tools('box', [ahead, top - height / 2, right], [0, 0, 0], [0.05, width, height], 'bone', TRIM);
+    tools('box', [ahead, top - border / 2, right], [0, 0, 0], [0.07, width + 0.01, border], 'dark', TRIM);
+    for (const scale of [-1, 0, 1])
+      tools('box', [ahead, low - long / 2, right + (scale * width * 2) / 7], [0, 0, 0], [0.07, width / 7, long], 'dark', TRIM);
+    for (const side of sides) drop(tools, [ahead + side * 0.045, top - border - width / 2, right], 0.63 * width, side);
+  };
+  const nobori = (x, z, yaw, height = 5.4, stop = true) => {
+    named('banner');
+    const tools = thing(on(x, z), yaw);
+    tools('cylinder', [0, height / 2 - 0.3, 0], [0, 0, 0], [0.13, 0.13, height + 0.6], 'wood2', { sides: 6, ...TRIM });
+    tools('box', [0, height - 0.1, 0.42], [0, 0, 0], [0.08, 1.1, 0.08], 'wood2', TRIM);
+    warCloth(tools, [0, height - 0.15, 0.5], 0.86, 3.4);
+    if (stop) block(x, z, 0.12);
+  };
+  const lantern = ([x, y, z], scale = 1, material = 'paper') => {
+    add('cylinder', [x, y, z], [0, 0, 0], [0.36 * scale, 0.36 * scale, 0.5 * scale], material, { sides: 8, ...TRIM });
+    for (const side of [-1, 1])
+      add('cylinder', [x, y + side * 0.27 * scale, z], [0, 0, 0], [0.24 * scale, 0.24 * scale, 0.08 * scale], 'dark', {
+        sides: 8,
+        ...TRIM,
+      });
+  };
   // A lantern of stone
-  const toro=(x, z, k=1) => { named('stone lantern'); const p=on(x,z), u=(h, s, w, m='ishi2', o={}) => add('cylinder',[x,p[1]+h*k,z],[0,30,0],[w*k,w*k,s*k],m,{ sides:6, ...o }); u(.08,.36,.9); u(.6,.8,.34); u(1.06,.16,.7); u(1.32,.4,.44,'paper',TRIM); for (let i=0;i<6;i++) add('box',[x+Math.cos(i*60*D)*.23*k,p[1]+1.32*k,z+Math.sin(i*60*D)*.23*k],[0,i*60,0],[.09*k,.09*k,.4*k],'ishi2',TRIM); add('cylinder',[x,p[1]+1.66*k,z],[0,30,0],[1.06*k,1.06*k,.3*k],'ishi',{ sides:6, top:.35 }); add('cone',[x,p[1]+1.92*k,z],[0,0,0],[.22*k,.22*k,.3*k],'ishi2',{ sides:6, ...TRIM }); block(x,z,.4*k); };
+  const toro = (x, z, scale = 1) => {
+    named('stone lantern');
+    const place = on(x, z),
+      up = (height, sides, width, material = 'ishi2', options = {}) =>
+        add('cylinder', [x, place[1] + height * scale, z], [0, 30, 0], [width * scale, width * scale, sides * scale], material, {
+          sides: 6,
+          ...options,
+        });
+    up(0.08, 0.36, 0.9);
+    up(0.6, 0.8, 0.34);
+    up(1.06, 0.16, 0.7);
+    up(1.32, 0.4, 0.44, 'paper', TRIM);
+    for (let i = 0; i < 6; i++)
+      add(
+        'box',
+        [x + Math.cos(i * 60 * DEGREE) * 0.23 * scale, place[1] + 1.32 * scale, z + Math.sin(i * 60 * DEGREE) * 0.23 * scale],
+        [0, i * 60, 0],
+        [0.09 * scale, 0.09 * scale, 0.4 * scale],
+        'ishi2',
+        TRIM,
+      );
+    add('cylinder', [x, place[1] + 1.66 * scale, z], [0, 30, 0], [1.06 * scale, 1.06 * scale, 0.3 * scale], 'ishi', {
+      sides: 6,
+      top: 0.35,
+    });
+    add('cone', [x, place[1] + 1.92 * scale, z], [0, 0, 0], [0.22 * scale, 0.22 * scale, 0.3 * scale], 'ishi2', { sides: 6, ...TRIM });
+    block(x, z, 0.4 * scale);
+  };
   // An iron fire basket on three legs
-  const basket=(x, z, k=1) => { named('fire basket'); const [,y]=on(x,z); for (let i=0;i<3;i++) beam([x+Math.cos(i*120*D)*.5*k,y-.05,z+Math.sin(i*120*D)*.5*k],[x-Math.cos(i*120*D)*.16*k,y+1.35*k,z-Math.sin(i*120*D)*.16*k],.08*k,'iron',TRIM); add('cylinder',[x,y+1.3*k,z],[180,0,0],[.8*k,.8*k,.42*k],'iron',{ sides:8, top:.6, ...TRIM }); for (let i=0;i<4;i++) add('box',[x+Math.cos(i*90*D)*.16*k,y+1.5*k,z+Math.sin(i*90*D)*.16*k],[-20,i*90,0],[.5*k,.12*k,.12*k],'trunk',TRIM); flames([x,y+1.46*k,z],.72*k); block(x,z,.42*k); };
-  const torii=(x, z, yaw, w=2.5, h=4.6, m='vermilion', m2='dark') => { const y=ground(x,z), t=thing([x,y,z],yaw); for (const e of [-1,1]) { const q=t.at(0,0,e*w), low=ground(q[0],q[2])-y; named('torii'); beam(t.at(0,low-.4,e*(w+.12)),t.at(0,h,e*(w-.12)),.42,m); t('box',[0,low+.2,e*(w+.1)],[0,0,0],[.62,.62,.5],'dark',TRIM); block(q[0],q[2],.3); } t('box',[0,h*.76,0],[0,0,0],[.24,2*w+1.1,.36],m,TRIM); t('box',[0,h*.76+.42,0],[0,0,0],[.2,.4,.6],m2,TRIM); t('box',[0,h+.02,0],[0,0,0],[.42,2*w+1.5,.34],m,TRIM); for (const e of [-1,1]) beam(t.at(0,h+.3,0),t.at(0,h+.5,e*(w+1.15)),.5,m2,{ ...TRIM, tall:.24 }); return t; };
+  const basket = (x, z, scale = 1) => {
+    named('fire basket');
+    const [, y] = on(x, z);
+    for (let i = 0; i < 3; i++)
+      beam(
+        [x + Math.cos(i * 120 * DEGREE) * 0.5 * scale, y - 0.05, z + Math.sin(i * 120 * DEGREE) * 0.5 * scale],
+        [x - Math.cos(i * 120 * DEGREE) * 0.16 * scale, y + 1.35 * scale, z - Math.sin(i * 120 * DEGREE) * 0.16 * scale],
+        0.08 * scale,
+        'iron',
+        TRIM,
+      );
+    add('cylinder', [x, y + 1.3 * scale, z], [180, 0, 0], [0.8 * scale, 0.8 * scale, 0.42 * scale], 'iron', {
+      sides: 8,
+      top: 0.6,
+      ...TRIM,
+    });
+    for (let i = 0; i < 4; i++)
+      add(
+        'box',
+        [x + Math.cos(i * 90 * DEGREE) * 0.16 * scale, y + 1.5 * scale, z + Math.sin(i * 90 * DEGREE) * 0.16 * scale],
+        [-20, i * 90, 0],
+        [0.5 * scale, 0.12 * scale, 0.12 * scale],
+        'trunk',
+        TRIM,
+      );
+    flames([x, y + 1.46 * scale, z], 0.72 * scale);
+    block(x, z, 0.42 * scale);
+  };
+  const torii = (x, z, yaw, width = 2.5, height = 4.6, material = 'vermilion', secondMaterial = 'dark') => {
+    const y = ground(x, z),
+      tools = thing([x, y, z], yaw);
+    for (const side of [-1, 1]) {
+      const post = tools.at(0, 0, side * width),
+        low = ground(post[0], post[2]) - y;
+      named('torii');
+      beam(tools.at(0, low - 0.4, side * (width + 0.12)), tools.at(0, height, side * (width - 0.12)), 0.42, material);
+      tools('box', [0, low + 0.2, side * (width + 0.1)], [0, 0, 0], [0.62, 0.62, 0.5], 'dark', TRIM);
+      block(post[0], post[2], 0.3);
+    }
+    tools('box', [0, height * 0.76, 0], [0, 0, 0], [0.24, 2 * width + 1.1, 0.36], material, TRIM);
+    tools('box', [0, height * 0.76 + 0.42, 0], [0, 0, 0], [0.2, 0.4, 0.6], secondMaterial, TRIM);
+    tools('box', [0, height + 0.02, 0], [0, 0, 0], [0.42, 2 * width + 1.5, 0.34], material, TRIM);
+    for (const side of [-1, 1])
+      beam(tools.at(0, height + 0.3, 0), tools.at(0, height + 0.5, side * (width + 1.15)), 0.5, secondMaterial, { ...TRIM, tall: 0.24 });
+    return tools;
+  };
   // A sacred rope with paper strips, between two places
-  const shime=(a, b, k=1) => { let last=a; for (let i=1;i<=6;i++) { const u=i/6, p=a.map((v,j) => lerp(v,b[j],u)); p[1]-=Math.sin(u*Math.PI)*.38*k; beam(last,p,.16*k,'rope',TRIM); if (i<6) { const yaw=Math.atan2(b[2]-a[2],b[0]-a[0])/D; for (const q of [0,1]) add('box',[p[0]+q*.05,p[1]-.26*k-q*.22*k,p[2]+q*.05],[0,yaw,q?14:-14],[.16*k,.02,.26*k],'paper2',TRIM); } last=p; } };
-  const crate=(x, z, w=.8, yaw=0) => { named('crate'); const t=thing(on(x,z),yaw); t('box',[0,w/2,0],[0,0,0],[w,w,w],'plank'); for (const u of [.1,.9]) t('box',[0,w*u,0],[0,0,0],[w*1.06,w*1.06,w*.14],'wood2',TRIM); wallOff(x,z,w/2,w/2,yaw); };
+  const shime = (start, end, scale = 1) => {
+    let last = start;
+    for (let i = 1; i <= 6; i++) {
+      const up = i / 6,
+        place = start.map((value, axis) => lerp(value, end[axis], up));
+      place[1] -= Math.sin(up * Math.PI) * 0.38 * scale;
+      beam(last, place, 0.16 * scale, 'rope', TRIM);
+      if (i < 6) {
+        const yaw = Math.atan2(end[2] - start[2], end[0] - start[0]) / DEGREE;
+        for (const end of [0, 1])
+          add(
+            'box',
+            [place[0] + end * 0.05, place[1] - 0.26 * scale - end * 0.22 * scale, place[2] + end * 0.05],
+            [0, yaw, end ? 14 : -14],
+            [0.16 * scale, 0.02, 0.26 * scale],
+            'paper2',
+            TRIM,
+          );
+      }
+      last = place;
+    }
+  };
+  const crate = (x, z, width = 0.8, yaw = 0) => {
+    named('crate');
+    const tools = thing(on(x, z), yaw);
+    tools('box', [0, width / 2, 0], [0, 0, 0], [width, width, width], 'plank');
+    for (const up of [0.1, 0.9]) tools('box', [0, width * up, 0], [0, 0, 0], [width * 1.06, width * 1.06, width * 0.14], 'wood2', TRIM);
+    wallOff(x, z, width / 2, width / 2, yaw);
+  };
   // A barrel of rice wine wrapped in straw
-  const sake=(x, z, n=1) => { named('sake barrel'); const [,y]=on(x,z); for (let i=0;i<n;i++) { add('cylinder',[x,y+.45+i*.92,z],[0,i*20,0],[.86,.86,.9],'paper2',{ sides:10 }); add('cylinder',[x,y+.46+i*.92,z],[0,i*20,0],[.9,.9,.34],i%2?'navy':'blood',{ sides:10, ...TRIM }); for (const u of [.1,.8]) add('cylinder',[x,y+u+i*.92,z],[0,0,0],[.92,.92,.07],'rope',{ sides:10, ...TRIM }); } block(x,z,.45); };
-  const bale=(x, z, yaw, rows=2) => { named('rice bales'); const t=thing(on(x,z),yaw); for (let i=0;i<rows;i++) for (let k=0;k<rows-i;k++) { const r=(k-(rows-i-1)/2)*.78, u=.38+i*.66; t('cylinder',[0,u,r],[90,0,0],[.78,.78,1.25],'straw',{ sides:8 }); for (const e of [-.4,0,.4]) t('cylinder',[e,u,r],[90,0,0],[.82,.82,.07],'straw2',{ sides:8, ...TRIM }); } wallOff(x,z,.62,rows*.39,yaw); };
-  const cart=(x, z, yaw) => { named('cart'); const t=thing(on(x,z),yaw); t('box',[0,.78,0],[0,0,0],[2.2,1.2,.12],'plank'); for (const e of [-1,1]) { t('cylinder',[.1,.6,e*.74],[0,0,90],[1.2,1.2,.12],'wood2',{ sides:10 }); t('cylinder',[.1,.6,e*.82],[0,0,90],[.3,.3,.08],'iron',{ sides:8, ...TRIM }); t('box',[1.6,.72,e*.45],[-10,0,0],[1.5,.09,.09],'wood2',TRIM); } for (const [f,r] of [[-.6,-.28],[-.6,.28],[.2,0]]) t('cylinder',[f,1.14,r],[90,90,0],[.56,.56,.9],'straw',{ sides:8 }); wallOff(...pickXZ(t.at(.4,0,0)),1.5,.85,yaw); };
-  const pickXZ=p => [p[0],p[2]];
-  const rack=(x, z, yaw) => { named('weapon rack'); const t=thing(on(x,z),yaw); for (const e of [-1,1]) { t('box',[0,.7,e*.95],[0,0,0],[.4,.12,1.5],'wood2'); t('box',[0,.05,e*.95],[0,0,0],[.7,.16,.14],'wood2',TRIM); } for (const u of [.55,1.2]) t('box',[0,u,0],[0,0,0],[.12,2,.12],'plank',TRIM); for (let i=0;i<4;i++) { const r=-.66+i*.44; t('box',[.12,1.35,r],[-5,0,0],[.06,.06,2.7],'wood2',TRIM); t('box',[.02,2.75,r],[-5,0,0],[.03,.12,.42],'paper2',TRIM); } wallOff(x,z,.32,1.05,yaw); };
-  const rock=(x, z, w, h=w*rr(.5,.8), stop=true) => { named('rock'); add('cylinder',[x,ground(x,z)+h*.34,z],[rr(-6,6),rr(0,90),0],[w*1.2,w,h*1.15],pick(['rockA','rockB']),{ sides:6, top:rr(.5,.72) }); if (stop) block(x,z,w*.5); };
-  const jizo=(x, z, yaw) => { named('statue'); const t=thing(on(x,z),yaw); t('box',[0,.12,0],[0,0,0],[.6,.6,.34],'ishi3'); t('cylinder',[0,.62,0],[0,0,0],[.46,.46,.72],'ishi2',{ sides:8, top:.75 }); t('cylinder',[0,1.13,0],[0,0,0],[.36,.36,.36],'ishi2',{ sides:8 }); t('box',[.14,.78,0],[-12,0,0],[.14,.42,.3],'vermilion',TRIM); block(x,z,.28); };
-  const reeds=(x, z, k=1) => { const y=ground(x,z); for (let i=0;i<5;i++) { const a=i*72+rr(0,40), l=rr(.9,1.4)*k, p=[x+Math.cos(a*D)*.16,y-.05,z+Math.sin(a*D)*.16], q=[p[0]+Math.cos(a*D)*.34*k,y+l,p[2]+Math.sin(a*D)*.34*k]; beam(p,q,.05,'reed',TRIM); add('cone',[q[0],q[1]+.14,q[2]],[0,0,0],[.15*k,.15*k,.5*k],'reed2',{ sides:4, ...TRIM }); } };
-  const grass=(x, z) => { const y=ground(x,z); for (let i=0;i<3;i++) add('cone',[x+rr(-.2,.2),y+.16,z+rr(-.2,.2)],[rr(-12,12),0,rr(-12,12)],[.14,.14,.46],pick(['reed','leaf']),{ sides:4, ...TRIM }); };
+  const sake = (x, z, count = 1) => {
+    named('sake barrel');
+    const [, y] = on(x, z);
+    for (let i = 0; i < count; i++) {
+      add('cylinder', [x, y + 0.45 + i * 0.92, z], [0, i * 20, 0], [0.86, 0.86, 0.9], 'paper2', { sides: 10 });
+      add('cylinder', [x, y + 0.46 + i * 0.92, z], [0, i * 20, 0], [0.9, 0.9, 0.34], i % 2 ? 'navy' : 'blood', { sides: 10, ...TRIM });
+      for (const up of [0.1, 0.8])
+        add('cylinder', [x, y + up + i * 0.92, z], [0, 0, 0], [0.92, 0.92, 0.07], 'rope', { sides: 10, ...TRIM });
+    }
+    block(x, z, 0.45);
+  };
+  const bale = (x, z, yaw, rows = 2) => {
+    named('rice bales');
+    const tools = thing(on(x, z), yaw);
+    for (let i = 0; i < rows; i++)
+      for (let index = 0; index < rows - i; index++) {
+        const right = (index - (rows - i - 1) / 2) * 0.78,
+          up = 0.38 + i * 0.66;
+        tools('cylinder', [0, up, right], [90, 0, 0], [0.78, 0.78, 1.25], 'straw', { sides: 8 });
+        for (const edge of [-0.4, 0, 0.4])
+          tools('cylinder', [edge, up, right], [90, 0, 0], [0.82, 0.82, 0.07], 'straw2', { sides: 8, ...TRIM });
+      }
+    wallOff(x, z, 0.62, rows * 0.39, yaw);
+  };
+  const cart = (x, z, yaw) => {
+    named('cart');
+    const tools = thing(on(x, z), yaw);
+    tools('box', [0, 0.78, 0], [0, 0, 0], [2.2, 1.2, 0.12], 'plank');
+    for (const side of [-1, 1]) {
+      tools('cylinder', [0.1, 0.6, side * 0.74], [0, 0, 90], [1.2, 1.2, 0.12], 'wood2', { sides: 10 });
+      tools('cylinder', [0.1, 0.6, side * 0.82], [0, 0, 90], [0.3, 0.3, 0.08], 'iron', { sides: 8, ...TRIM });
+      tools('box', [1.6, 0.72, side * 0.45], [-10, 0, 0], [1.5, 0.09, 0.09], 'wood2', TRIM);
+    }
+    for (const [ahead, right] of [
+      [-0.6, -0.28],
+      [-0.6, 0.28],
+      [0.2, 0],
+    ])
+      tools('cylinder', [ahead, 1.14, right], [90, 90, 0], [0.56, 0.56, 0.9], 'straw', { sides: 8 });
+    wallOff(...pickXZ(tools.at(0.4, 0, 0)), 1.5, 0.85, yaw);
+  };
+  const pickXZ = place => [place[0], place[2]];
+  const rack = (x, z, yaw) => {
+    named('weapon rack');
+    const tools = thing(on(x, z), yaw);
+    for (const side of [-1, 1]) {
+      tools('box', [0, 0.7, side * 0.95], [0, 0, 0], [0.4, 0.12, 1.5], 'wood2');
+      tools('box', [0, 0.05, side * 0.95], [0, 0, 0], [0.7, 0.16, 0.14], 'wood2', TRIM);
+    }
+    for (const up of [0.55, 1.2]) tools('box', [0, up, 0], [0, 0, 0], [0.12, 2, 0.12], 'plank', TRIM);
+    for (let i = 0; i < 4; i++) {
+      const right = -0.66 + i * 0.44;
+      tools('box', [0.12, 1.35, right], [-5, 0, 0], [0.06, 0.06, 2.7], 'wood2', TRIM);
+      tools('box', [0.02, 2.75, right], [-5, 0, 0], [0.03, 0.12, 0.42], 'paper2', TRIM);
+    }
+    wallOff(x, z, 0.32, 1.05, yaw);
+  };
+  const rock = (x, z, width, height = width * randomIn(0.5, 0.8), stop = true) => {
+    named('rock');
+    add(
+      'cylinder',
+      [x, ground(x, z) + height * 0.34, z],
+      [randomIn(-6, 6), randomIn(0, 90), 0],
+      [width * 1.2, width, height * 1.15],
+      pick(['rockA', 'rockB']),
+      { sides: 6, top: randomIn(0.5, 0.72) },
+    );
+    if (stop) block(x, z, width * 0.5);
+  };
+  const jizo = (x, z, yaw) => {
+    named('statue');
+    const tools = thing(on(x, z), yaw);
+    tools('box', [0, 0.12, 0], [0, 0, 0], [0.6, 0.6, 0.34], 'ishi3');
+    tools('cylinder', [0, 0.62, 0], [0, 0, 0], [0.46, 0.46, 0.72], 'ishi2', { sides: 8, top: 0.75 });
+    tools('cylinder', [0, 1.13, 0], [0, 0, 0], [0.36, 0.36, 0.36], 'ishi2', { sides: 8 });
+    tools('box', [0.14, 0.78, 0], [-12, 0, 0], [0.14, 0.42, 0.3], 'vermilion', TRIM);
+    block(x, z, 0.28);
+  };
+  const reeds = (x, z, scale = 1) => {
+    const y = ground(x, z);
+    for (let i = 0; i < 5; i++) {
+      const angle = i * 72 + randomIn(0, 40),
+        length = randomIn(0.9, 1.4) * scale,
+        place = [x + Math.cos(angle * DEGREE) * 0.16, y - 0.05, z + Math.sin(angle * DEGREE) * 0.16],
+        tip = [place[0] + Math.cos(angle * DEGREE) * 0.34 * scale, y + length, place[2] + Math.sin(angle * DEGREE) * 0.34 * scale];
+      beam(place, tip, 0.05, 'reed', TRIM);
+      add('cone', [tip[0], tip[1] + 0.14, tip[2]], [0, 0, 0], [0.15 * scale, 0.15 * scale, 0.5 * scale], 'reed2', { sides: 4, ...TRIM });
+    }
+  };
+  const grass = (x, z) => {
+    const y = ground(x, z);
+    for (let i = 0; i < 3; i++)
+      add(
+        'cone',
+        [x + randomIn(-0.2, 0.2), y + 0.16, z + randomIn(-0.2, 0.2)],
+        [randomIn(-12, 12), 0, randomIn(-12, 12)],
+        [0.14, 0.14, 0.46],
+        pick(['reed', 'leaf']),
+        { sides: 4, ...TRIM },
+      );
+  };
 
   // ---------- trees ----------
-  const cedar=(x, z, k=1, bare=5.2) => { named('cedar'); const y=ground(x,z), lean=rr(0,60); add('cylinder',[x,y+4.4*k,z],[0,lean,0],[.95*k,.95*k,9.6*k],'trunk',{ sides:7, top:.6 }); for (let i=0;i<4;i++) add('cone',[x,y+(bare+1.6+i*2)*k,z],[0,lean+i*31,0],[(5-i*.95)*k,(5-i*.95)*k,3.5*k],i%2?'cedar2':'cedar',{ sides:7, trim:true }); block(x,z,.45*k); };
-  const small=(x, z, k=1) => { named('young cedar'); const y=ground(x,z); add('cylinder',[x,y+.7*k,z],[0,0,0],[.36*k,.36*k,1.8*k],'trunk2',{ sides:6 }); for (const [u,w,h] of [[1.9,2.6,2.3],[3.1,2,2],[4.2,1.3,1.7]]) add('cone',[x,y+u*k,z],[0,rr(0,60),0],[w*k,w*k,h*k],u<3?'cedar':'cedar2',{ sides:7 }); block(x,z,.3*k); };
-  const maple=(x, z, k=1, m=pick(['maple','maple2','maple3','maple'])) => { named('maple'); const y=ground(x,z), a=rr(0,360), top=[x+Math.cos(a*D)*.5*k,y+2.6*k,z+Math.sin(a*D)*.5*k]; beam([x,y-.2,z],top,.38*k,'trunk2',{ trim:false }); for (let i=0;i<3;i++) beam([top[0],top[1]-.5*k,top[2]],[top[0]+Math.cos((a+i*120)*D)*1.2*k,y+3.6*k,top[2]+Math.sin((a+i*120)*D)*1.2*k],.18*k,'trunk2',TRIM); add('cylinder',[top[0],y+3.9*k,top[2]],[0,a,0],[4.2*k,3.8*k,1.5*k],m,{ sides:8, top:.72 }); for (let i=0;i<3;i++) add('cylinder',[top[0]+Math.cos((a+i*120)*D)*1.3*k,y+(3.5+i*.35)*k,top[2]+Math.sin((a+i*120)*D)*1.3*k],[0,a+i*50,0],[2.4*k,2.2*k,1.1*k],i===1&&m==='maple'?'maple2':m,{ sides:7, top:.7 }); add('cylinder',[top[0],y+5*k,top[2]],[0,a+20,0],[2.6*k,2.4*k,1.1*k],m,{ sides:7, top:.6 }); block(x,z,.3*k); };
-  const pine=(x, z, k=1, a=rr(0,360)) => { named('pine'); const y=ground(x,z), at=(o, u, w=0) => [x+Math.cos((a+w)*D)*o*k,y+u*k,z+Math.sin((a+w)*D)*o*k], q=[at(0,-.2),at(.5,1.5),at(.2,2.9),at(.9,4.3)]; for (let i=1;i<4;i++) beam(q[i-1],q[i],(.46-i*.07)*k,'trunk',{ trim:i>1 }); for (const [o,u,w,s,t] of [[1.6,2.5,40,2.4,2],[1.7,3.4,190,2.6,2.1],[1.5,4,300,2,1.7],[.9,4.8,0,2.8,2.3]]) { beam(at(.4,u-.5),at(o,u-.12,w),.14*k,'trunk',TRIM); add('cylinder',at(o,u+.1,w),[0,a+w,0],[s*k,t*k,.66*k],'pine',{ sides:7, top:.55 }); } block(x,z,.34*k); };
-  const bamboo=(x, z, k=1) => { named('bamboo'); const y=ground(x,z), h=rr(6,8.5)*k, a=rr(0,360), b=[x+Math.cos(a*D)*.5,y+h,z+Math.sin(a*D)*.5], m=R()<.6?'bamboo':'bamboo2'; beam([x,y-.2,z],b,.16*k,m,TRIM); for (let i=1;i<6;i++) { const u=i/6; add('cylinder',[lerp(x,b[0],u),lerp(y,b[1],u),lerp(z,b[2],u)],[0,0,0],[.22*k,.22*k,.06],'bamboo2',{ sides:6, ...TRIM }); } for (let i=0;i<4;i++) { const u=.62+i*.12; add('cone',[lerp(x,b[0],u)+rr(-.4,.4),lerp(y,b[1],u)+.2,lerp(z,b[2],u)+rr(-.4,.4)],[rr(-25,25),rr(0,360),rr(-25,25)],[1.3*k,1.3*k,1*k],'leaf',{ sides:5, trim:true }); } block(x,z,.1*k); };
-  const dead=(x, z, k=1) => { named('dead tree'); const y=ground(x,z); let p=[x,y-.2,z], a=rr(0,360); for (let i=0;i<4;i++) { const q=[p[0]+Math.cos(a*D)*rr(.2,.6)*k,p[1]+rr(1,1.5)*k,p[2]+Math.sin(a*D)*rr(.2,.6)*k]; beam(p,q,(.42-i*.09)*k,'trunk2',{ trim:i>1 }); if (i) for (const e of [-1,1]) beam(q,[q[0]+Math.cos((a+e*80)*D)*rr(.7,1.4)*k,q[1]+rr(.4,1)*k,q[2]+Math.sin((a+e*80)*D)*rr(.7,1.4)*k],.11*k,'trunk2',TRIM); p=q; a+=rr(60,170); } block(x,z,.28*k); };
+  const cedar = (x, z, scale = 1, bare = 5.2) => {
+    named('cedar');
+    const y = ground(x, z),
+      lean = randomIn(0, 60);
+    add('cylinder', [x, y + 4.4 * scale, z], [0, lean, 0], [0.95 * scale, 0.95 * scale, 9.6 * scale], 'trunk', { sides: 7, top: 0.6 });
+    for (let i = 0; i < 4; i++)
+      add(
+        'cone',
+        [x, y + (bare + 1.6 + i * 2) * scale, z],
+        [0, lean + i * 31, 0],
+        [(5 - i * 0.95) * scale, (5 - i * 0.95) * scale, 3.5 * scale],
+        i % 2 ? 'cedar2' : 'cedar',
+        { sides: 7, trim: true },
+      );
+    block(x, z, 0.45 * scale);
+  };
+  const small = (x, z, scale = 1) => {
+    named('young cedar');
+    const y = ground(x, z);
+    add('cylinder', [x, y + 0.7 * scale, z], [0, 0, 0], [0.36 * scale, 0.36 * scale, 1.8 * scale], 'trunk2', { sides: 6 });
+    for (const [up, width, height] of [
+      [1.9, 2.6, 2.3],
+      [3.1, 2, 2],
+      [4.2, 1.3, 1.7],
+    ])
+      add(
+        'cone',
+        [x, y + up * scale, z],
+        [0, randomIn(0, 60), 0],
+        [width * scale, width * scale, height * scale],
+        up < 3 ? 'cedar' : 'cedar2',
+        { sides: 7 },
+      );
+    block(x, z, 0.3 * scale);
+  };
+  const maple = (x, z, scale = 1, material = pick(['maple', 'maple2', 'maple3', 'maple'])) => {
+    named('maple');
+    const y = ground(x, z),
+      angle = randomIn(0, 360),
+      top = [x + Math.cos(angle * DEGREE) * 0.5 * scale, y + 2.6 * scale, z + Math.sin(angle * DEGREE) * 0.5 * scale];
+    beam([x, y - 0.2, z], top, 0.38 * scale, 'trunk2', { trim: false });
+    for (let i = 0; i < 3; i++)
+      beam(
+        [top[0], top[1] - 0.5 * scale, top[2]],
+        [
+          top[0] + Math.cos((angle + i * 120) * DEGREE) * 1.2 * scale,
+          y + 3.6 * scale,
+          top[2] + Math.sin((angle + i * 120) * DEGREE) * 1.2 * scale,
+        ],
+        0.18 * scale,
+        'trunk2',
+        TRIM,
+      );
+    add('cylinder', [top[0], y + 3.9 * scale, top[2]], [0, angle, 0], [4.2 * scale, 3.8 * scale, 1.5 * scale], material, {
+      sides: 8,
+      top: 0.72,
+    });
+    for (let i = 0; i < 3; i++)
+      add(
+        'cylinder',
+        [
+          top[0] + Math.cos((angle + i * 120) * DEGREE) * 1.3 * scale,
+          y + (3.5 + i * 0.35) * scale,
+          top[2] + Math.sin((angle + i * 120) * DEGREE) * 1.3 * scale,
+        ],
+        [0, angle + i * 50, 0],
+        [2.4 * scale, 2.2 * scale, 1.1 * scale],
+        i === 1 && material === 'maple' ? 'maple2' : material,
+        { sides: 7, top: 0.7 },
+      );
+    add('cylinder', [top[0], y + 5 * scale, top[2]], [0, angle + 20, 0], [2.6 * scale, 2.4 * scale, 1.1 * scale], material, {
+      sides: 7,
+      top: 0.6,
+    });
+    block(x, z, 0.3 * scale);
+  };
+  const pine = (x, z, scale = 1, angle = randomIn(0, 360)) => {
+    named('pine');
+    const y = ground(x, z),
+      at = (options, up, bearing = 0) => [
+        x + Math.cos((angle + bearing) * DEGREE) * options * scale,
+        y + up * scale,
+        z + Math.sin((angle + bearing) * DEGREE) * options * scale,
+      ],
+      boughs = [at(0, -0.2), at(0.5, 1.5), at(0.2, 2.9), at(0.9, 4.3)];
+    for (let i = 1; i < 4; i++) beam(boughs[i - 1], boughs[i], (0.46 - i * 0.07) * scale, 'trunk', { trim: i > 1 });
+    for (const [options, up, width, sin, share] of [
+      [1.6, 2.5, 40, 2.4, 2],
+      [1.7, 3.4, 190, 2.6, 2.1],
+      [1.5, 4, 300, 2, 1.7],
+      [0.9, 4.8, 0, 2.8, 2.3],
+    ]) {
+      beam(at(0.4, up - 0.5), at(options, up - 0.12, width), 0.14 * scale, 'trunk', TRIM);
+      add('cylinder', at(options, up + 0.1, width), [0, angle + width, 0], [sin * scale, share * scale, 0.66 * scale], 'pine', {
+        sides: 7,
+        top: 0.55,
+      });
+    }
+    block(x, z, 0.34 * scale);
+  };
+  const bamboo = (x, z, scale = 1) => {
+    named('bamboo');
+    const y = ground(x, z),
+      height = randomIn(6, 8.5) * scale,
+      angle = randomIn(0, 360),
+      foot = [x + Math.cos(angle * DEGREE) * 0.5, y + height, z + Math.sin(angle * DEGREE) * 0.5],
+      material = random() < 0.6 ? 'bamboo' : 'bamboo2';
+    beam([x, y - 0.2, z], foot, 0.16 * scale, material, TRIM);
+    for (let i = 1; i < 6; i++) {
+      const up = i / 6;
+      add(
+        'cylinder',
+        [lerp(x, foot[0], up), lerp(y, foot[1], up), lerp(z, foot[2], up)],
+        [0, 0, 0],
+        [0.22 * scale, 0.22 * scale, 0.06],
+        'bamboo2',
+        { sides: 6, ...TRIM },
+      );
+    }
+    for (let i = 0; i < 4; i++) {
+      const up = 0.62 + i * 0.12;
+      add(
+        'cone',
+        [lerp(x, foot[0], up) + randomIn(-0.4, 0.4), lerp(y, foot[1], up) + 0.2, lerp(z, foot[2], up) + randomIn(-0.4, 0.4)],
+        [randomIn(-25, 25), randomIn(0, 360), randomIn(-25, 25)],
+        [1.3 * scale, 1.3 * scale, 1 * scale],
+        'leaf',
+        { sides: 5, trim: true },
+      );
+    }
+    block(x, z, 0.1 * scale);
+  };
+  const dead = (x, z, scale = 1) => {
+    named('dead tree');
+    const y = ground(x, z);
+    let place = [x, y - 0.2, z],
+      angle = randomIn(0, 360);
+    for (let i = 0; i < 4; i++) {
+      const nextPoint = [
+        place[0] + Math.cos(angle * DEGREE) * randomIn(0.2, 0.6) * scale,
+        place[1] + randomIn(1, 1.5) * scale,
+        place[2] + Math.sin(angle * DEGREE) * randomIn(0.2, 0.6) * scale,
+      ];
+      beam(place, nextPoint, (0.42 - i * 0.09) * scale, 'trunk2', { trim: i > 1 });
+      if (i)
+        for (const side of [-1, 1])
+          beam(
+            nextPoint,
+            [
+              nextPoint[0] + Math.cos((angle + side * 80) * DEGREE) * randomIn(0.7, 1.4) * scale,
+              nextPoint[1] + randomIn(0.4, 1) * scale,
+              nextPoint[2] + Math.sin((angle + side * 80) * DEGREE) * randomIn(0.7, 1.4) * scale,
+            ],
+            0.11 * scale,
+            'trunk2',
+            TRIM,
+          );
+      place = nextPoint;
+      angle += randomIn(60, 170);
+    }
+    block(x, z, 0.28 * scale);
+  };
 
   // ---------- houses ----------
-  const KIND={ farm(t, w, d) { t('box',[0,1.15,0],[0,0,0],[2*d,2*w,3.3],'wood'); t('box',[0,1.55,0],[0,0,0],[2*d+.04,2*w-.5,1.5],'plaster',TRIM); for (const e of [-1,1]) for (const f of [-1,1]) t('box',[f*d,1.3,e*w],[0,0,0],[.26,.26,3.4],'wood2',TRIM); t('box',[0,.05,0],[0,0,0],[2*d+1.1,2*w+.5,.5],'ishi3',TRIM);
-      t('box',[d+.03,1.35,0],[0,0,0],[.1,1.7,2.1],'paper2',TRIM); for (const r of [-.85,0,.85]) t('box',[d+.08,1.35,r],[0,0,0],[.1,.1,2.2],'wood2',TRIM); for (const u of [.7,1.35,2]) t('box',[d+.07,u,0],[0,0,0],[.08,1.7,.06],'wood2',TRIM); for (const e of [-1,1]) { t('box',[d+.03,1.6,e*w*.62],[0,0,0],[.1,.9,.8],'dark',TRIM); for (let i=-1;i<2;i++) t('box',[d+.09,1.6,e*w*.62+i*.26],[0,0,0],[.06,.07,.8],'wood2',TRIM); }
-      roof(t,[0,2.7,0],w,d,2.9,.8,'thatch',{ gable:.5, turn:.05, thick:.42, ridge:'thatch2', bend:.5 }); },
-    shop(t, w, d, n) { t('box',[0,1.5,0],[0,0,0],[2*d,2*w,4],'wood'); t('box',[0,4.1,0],[0,0,0],[2*d-.5,2*w-.1,1.9],'plaster'); t('box',[0,.02,0],[0,0,0],[2*d+.35,2*w+.35,.44],'ishi3',TRIM); for (const e of [-1,-.34,.34,1]) t('box',[d+.02,1.5,e*(w-.1)],[0,0,0],[.2,.2,3],'beam',TRIM);
-      t('box',[d+.03,1.35,0],[0,0,0],[.1,w*.58,2.2],'dark',TRIM); t('box',[d+.16,2.15,0],[0,0,0],[.05,w*.62,.7],n%2?'navy':'vermilion2',TRIM); for (const e of [-1,1]) { t('box',[d+.03,1.4,e*w*.66],[0,0,0],[.08,w*.55,1.7],'paper',TRIM); for (let i=-3;i<4;i++) t('box',[d+.09,1.4,e*w*.66+i*w*.08],[0,0,0],[.07,.08,1.8],'beam',TRIM); }
-      t('box',[d-.2,4.2,0],[0,0,0],[.12,w*1.3,1],'dark',TRIM); for (let i=-6;i<7;i++) t('box',[d-.13,4.2,i*w*.1],[0,0,0],[.08,.09,1.05],'plank2',TRIM);
-      { const a=(f, u, r) => t.at(f,u,r), W=w+.35; for (const s of [1,-1]) shell([[a(s*(d-.4),3.55,-W),a(s*(d-.4),3.55,W),a(s*(d+1),2.95,W),a(s*(d+1),2.95,-W)],[a(s*(d-.4),3.2,-W),a(s*(d-.4),3.2,W),a(s*(d+1),2.75,W),a(s*(d+1),2.75,-W)],[a(s*(d+1),2.95,-W),a(s*(d+1),2.95,W),a(s*(d+1),2.75,W),a(s*(d+1),2.75,-W)],...[-W,W].map(r => [a(s*(d-.4),3.55,r),a(s*(d+1),2.95,r),a(s*(d+1),2.75,r),a(s*(d-.4),3.2,r)])],'tile',{ castShadow:true }); }
-      roof(t,[0,5.05,0],w,d-.2,1.9,.6,'tile'); for (const e of [-1,1]) { const p=t.at(d+.85,2.35,e*w*.55); lantern(p,1,(n+(e>0))%2?'paper':'vermilion'); } } };
-  L.HOUSES.forEach(([x,z,w,d,yaw,y,kind],i) => { named('house'); const t=thing([x,y,z],yaw); KIND[kind](t,w,d,i); wallOff(x,z,d+(kind==='farm'?.3:.12),w+.1,yaw,y+7); });
+  const KIND = {
+    farm(tools, width, depth) {
+      tools('box', [0, 1.15, 0], [0, 0, 0], [2 * depth, 2 * width, 3.3], 'wood');
+      tools('box', [0, 1.55, 0], [0, 0, 0], [2 * depth + 0.04, 2 * width - 0.5, 1.5], 'plaster', TRIM);
+      for (const side of [-1, 1])
+        for (const end of [-1, 1]) tools('box', [end * depth, 1.3, side * width], [0, 0, 0], [0.26, 0.26, 3.4], 'wood2', TRIM);
+      tools('box', [0, 0.05, 0], [0, 0, 0], [2 * depth + 1.1, 2 * width + 0.5, 0.5], 'ishi3', TRIM);
+      tools('box', [depth + 0.03, 1.35, 0], [0, 0, 0], [0.1, 1.7, 2.1], 'paper2', TRIM);
+      for (const right of [-0.85, 0, 0.85]) tools('box', [depth + 0.08, 1.35, right], [0, 0, 0], [0.1, 0.1, 2.2], 'wood2', TRIM);
+      for (const up of [0.7, 1.35, 2]) tools('box', [depth + 0.07, up, 0], [0, 0, 0], [0.08, 1.7, 0.06], 'wood2', TRIM);
+      for (const side of [-1, 1]) {
+        tools('box', [depth + 0.03, 1.6, side * width * 0.62], [0, 0, 0], [0.1, 0.9, 0.8], 'dark', TRIM);
+        for (let i = -1; i < 2; i++)
+          tools('box', [depth + 0.09, 1.6, side * width * 0.62 + i * 0.26], [0, 0, 0], [0.06, 0.07, 0.8], 'wood2', TRIM);
+      }
+      roof(tools, [0, 2.7, 0], width, depth, 2.9, 0.8, 'thatch', { gable: 0.5, turn: 0.05, thick: 0.42, ridge: 'thatch2', bend: 0.5 });
+    },
+    shop(tools, width, depth, count) {
+      tools('box', [0, 1.5, 0], [0, 0, 0], [2 * depth, 2 * width, 4], 'wood');
+      tools('box', [0, 4.1, 0], [0, 0, 0], [2 * depth - 0.5, 2 * width - 0.1, 1.9], 'plaster');
+      tools('box', [0, 0.02, 0], [0, 0, 0], [2 * depth + 0.35, 2 * width + 0.35, 0.44], 'ishi3', TRIM);
+      for (const side of [-1, -0.34, 0.34, 1])
+        tools('box', [depth + 0.02, 1.5, side * (width - 0.1)], [0, 0, 0], [0.2, 0.2, 3], 'beam', TRIM);
+      tools('box', [depth + 0.03, 1.35, 0], [0, 0, 0], [0.1, width * 0.58, 2.2], 'dark', TRIM);
+      tools('box', [depth + 0.16, 2.15, 0], [0, 0, 0], [0.05, width * 0.62, 0.7], count % 2 ? 'navy' : 'vermilion2', TRIM);
+      for (const side of [-1, 1]) {
+        tools('box', [depth + 0.03, 1.4, side * width * 0.66], [0, 0, 0], [0.08, width * 0.55, 1.7], 'paper', TRIM);
+        for (let i = -3; i < 4; i++)
+          tools('box', [depth + 0.09, 1.4, side * width * 0.66 + i * width * 0.08], [0, 0, 0], [0.07, 0.08, 1.8], 'beam', TRIM);
+      }
+      tools('box', [depth - 0.2, 4.2, 0], [0, 0, 0], [0.12, width * 1.3, 1], 'dark', TRIM);
+      for (let i = -6; i < 7; i++) tools('box', [depth - 0.13, 4.2, i * width * 0.1], [0, 0, 0], [0.08, 0.09, 1.05], 'plank2', TRIM);
+      {
+        const partAt = (ahead, up, right) => tools.at(ahead, up, right),
+          wide = width + 0.35;
+        for (const side of [1, -1])
+          shell(
+            [
+              [
+                partAt(side * (depth - 0.4), 3.55, -wide),
+                partAt(side * (depth - 0.4), 3.55, wide),
+                partAt(side * (depth + 1), 2.95, wide),
+                partAt(side * (depth + 1), 2.95, -wide),
+              ],
+              [
+                partAt(side * (depth - 0.4), 3.2, -wide),
+                partAt(side * (depth - 0.4), 3.2, wide),
+                partAt(side * (depth + 1), 2.75, wide),
+                partAt(side * (depth + 1), 2.75, -wide),
+              ],
+              [
+                partAt(side * (depth + 1), 2.95, -wide),
+                partAt(side * (depth + 1), 2.95, wide),
+                partAt(side * (depth + 1), 2.75, wide),
+                partAt(side * (depth + 1), 2.75, -wide),
+              ],
+              ...[-wide, wide].map(right => [
+                partAt(side * (depth - 0.4), 3.55, right),
+                partAt(side * (depth + 1), 2.95, right),
+                partAt(side * (depth + 1), 2.75, right),
+                partAt(side * (depth - 0.4), 3.2, right),
+              ]),
+            ],
+            'tile',
+            { castShadow: true },
+          );
+      }
+      roof(tools, [0, 5.05, 0], width, depth - 0.2, 1.9, 0.6, 'tile');
+      for (const side of [-1, 1]) {
+        const place = tools.at(depth + 0.85, 2.35, side * width * 0.55);
+        lantern(place, 1, (count + (side > 0)) % 2 ? 'paper' : 'vermilion');
+      }
+    },
+  };
+  map.HOUSES.forEach(([x, z, width, depth, yaw, y, kind], i) => {
+    named('house');
+    const piece = thing([x, y, z], yaw);
+    KIND[kind](piece, width, depth, i);
+    wallOff(x, z, depth + (kind === 'farm' ? 0.3 : 0.12), width + 0.1, yaw, y + 7);
+  });
 
   // ---------- 1 the landing by the lake ----------
-  torii(14.2,.05,0,2.9,5); toro(10.6,-4.4); toro(10.6,4.4); { named('boat'); const t=thing([-1.6,.98,-5.2],70); for (const e of [-1,1]) t('box',[0,.32,e*.5],[0,0,e*22],[3.6,.1,.62],'wood'); t('box',[0,.1,0],[0,0,0],[3.4,.9,.12],'wood2'); t('box',[1.95,.42,0],[-28,0,0],[.9,.8,.1],'wood'); t('box',[-1.75,.36,0],[0,0,0],[.12,1.1,.5],'wood2'); t('box',[.3,.42,0],[0,0,0],[.3,1,.08],'plank',TRIM); wallOff(-1.6,-5.2,1.9,.7,70); }
-  crate(.6,5.8,.8,20); bale(3.2,7.2,80,2); jizo(15.5,-6.1,60); jizo(16.4,-6.6,60); jizo(17.3,-7,60); nobori(18.6,4.2,200);
+  torii(14.2, 0.05, 0, 2.9, 5);
+  toro(10.6, -4.4);
+  toro(10.6, 4.4);
+  {
+    named('boat');
+    const tools = thing([-1.6, 0.98, -5.2], 70);
+    for (const side of [-1, 1]) tools('box', [0, 0.32, side * 0.5], [0, 0, side * 22], [3.6, 0.1, 0.62], 'wood');
+    tools('box', [0, 0.1, 0], [0, 0, 0], [3.4, 0.9, 0.12], 'wood2');
+    tools('box', [1.95, 0.42, 0], [-28, 0, 0], [0.9, 0.8, 0.1], 'wood');
+    tools('box', [-1.75, 0.36, 0], [0, 0, 0], [0.12, 1.1, 0.5], 'wood2');
+    tools('box', [0.3, 0.42, 0], [0, 0, 0], [0.3, 1, 0.08], 'plank', TRIM);
+    wallOff(-1.6, -5.2, 1.9, 0.7, 70);
+  }
+  crate(0.6, 5.8, 0.8, 20);
+  bale(3.2, 7.2, 80, 2);
+  jizo(15.5, -6.1, 60);
+  jizo(16.4, -6.6, 60);
+  jizo(17.3, -7, 60);
+  nobori(18.6, 4.2, 200);
   // ---------- 2 the rice fields and the village ----------
-  for (const [x,z,a,b,h] of L.FIELDS) { for (const [q,w,u,v] of L.BANKS.filter(k => Math.abs(k[0]-x)<a+.2&&Math.abs(k[1]-z)<b+.2&&Math.abs(k[5]-h-.14)<.01)) add('box',[q,h-.18,w],[0,0,0],[2*u,2*v,.64],'moss',{ ...TRIM, floor:true }); const ripe=h>1.1; for (let i=0;i*1.05<2*a-1.4;i++) for (let k=0;k*1.05<2*b-1.4;k++) { if (R()<.16) continue; const X=x-a+.75+i*1.05, Z=z-b+.75+k*1.05; for (let n=0;n<2;n++) add('cone',[X+rr(-.12,.12),h+.3,Z+rr(-.12,.12)],[rr(-10,10),0,rr(-10,10)],[.2,.2,rr(.5,.75)],ripe?'rice':'leaf',{ sides:4, ...TRIM }); } }
-  { named('scarecrow'); const p=on(33.5,14.9), t=thing(p,-60); t('box',[0,1,0],[0,0,0],[.12,.12,2.3],'wood2',TRIM); t('box',[0,1.45,0],[0,0,0],[.12,1.7,.12],'wood2',TRIM); t('box',[.02,1.2,0],[0,0,0],[.26,.6,.8],'navy',TRIM); t('cylinder',[0,1.95,0],[0,0,0],[.36,.36,.36],'straw',{ sides:7, ...TRIM }); t('cone',[0,2.2,0],[0,0,0],[.95,.95,.34],'straw2',{ sides:9, ...TRIM }); block(33.5,14.9,.15); }
-  fire(on(52,3),1); { named('well'); const x=47.4, z=-3.6, p=on(x,z); add('cylinder',[x,p[1]+.4,z],[0,0,0],[1.7,1.7,1],'ishi2',{ sides:8 }); add('cylinder',[x,p[1]+.92,z],[0,0,0],[1.25,1.25,.04],'dark',{ sides:8, ...TRIM }); for (const e of [-1,1]) add('box',[x,p[1]+1.3,z+e*.72],[0,0,0],[.14,.14,2.2],'wood2',TRIM); roof(thing([x,p[1]+2.35,z],0),[0,0,0],.75,.4,.6,.35,'thatch',{ gable:.7, turn:0, thick:.14, ridge:'thatch2' }); add('box',[x,p[1]+1.95,z],[0,0,0],[.1,1.4,.1],'wood2',TRIM); add('cylinder',[x,p[1]+1.5,z+.1],[0,0,0],[.3,.3,.3],'plank',{ sides:8, ...TRIM }); block(x,z,.87); }
-  bale(57.6,-2.6,10,3); cart(44.2,7.6,200); crate(59,6.8,.8,10); crate(59.9,6.4,.6,40); // straw drying on racks: to hide behind
-  for (const [x,z,yaw] of [[35.4,-4.6,90],[27.2,6.4,80],[62.8,-4.2,20]]) { named('drying rack'); const t=thing(on(x,z),yaw); for (const e of [-1,1]) for (const f of [-1,1]) beam(t.at(f*.45,-.1,e*1.3),t.at(-f*.08,2.1,e*1.3),.1,'wood2',TRIM); for (const u of [1.2,2]) t('box',[0,u,0],[0,0,0],[.1,3,.1],'wood2',TRIM); t('box',[0,1.35,0],[0,0,0],[.5,2.5,1.7],'straw'); t('box',[0,2.1,0],[0,0,0],[.62,2.55,.24],'straw2',TRIM); wallOff(x,z,.4,1.4,yaw); }
-  toro(62.4,3.7); nobori(63.2,-3.4,200); nobori(24.2,3.4,190);
+  for (const [x, z, start, end, height] of map.FIELDS) {
+    for (const [water, width, up, value] of map.BANKS.filter(
+      bank => Math.abs(bank[0] - x) < start + 0.2 && Math.abs(bank[1] - z) < end + 0.2 && Math.abs(bank[5] - height - 0.14) < 0.01,
+    ))
+      add('box', [water, height - 0.18, width], [0, 0, 0], [2 * up, 2 * value, 0.64], 'moss', { ...TRIM, floor: true });
+    const ripe = height > 1.1;
+    for (let i = 0; i * 1.05 < 2 * start - 1.4; i++)
+      for (let scale = 0; scale * 1.05 < 2 * end - 1.4; scale++) {
+        if (random() < 0.16) continue;
+        const movedX = x - start + 0.75 + i * 1.05,
+          movedZ = z - end + 0.75 + scale * 1.05;
+        for (let index = 0; index < 2; index++)
+          add(
+            'cone',
+            [movedX + randomIn(-0.12, 0.12), height + 0.3, movedZ + randomIn(-0.12, 0.12)],
+            [randomIn(-10, 10), 0, randomIn(-10, 10)],
+            [0.2, 0.2, randomIn(0.5, 0.75)],
+            ripe ? 'rice' : 'leaf',
+            { sides: 4, ...TRIM },
+          );
+      }
+  }
+  {
+    named('scarecrow');
+    const place = on(33.5, 14.9),
+      tools = thing(place, -60);
+    tools('box', [0, 1, 0], [0, 0, 0], [0.12, 0.12, 2.3], 'wood2', TRIM);
+    tools('box', [0, 1.45, 0], [0, 0, 0], [0.12, 1.7, 0.12], 'wood2', TRIM);
+    tools('box', [0.02, 1.2, 0], [0, 0, 0], [0.26, 0.6, 0.8], 'navy', TRIM);
+    tools('cylinder', [0, 1.95, 0], [0, 0, 0], [0.36, 0.36, 0.36], 'straw', { sides: 7, ...TRIM });
+    tools('cone', [0, 2.2, 0], [0, 0, 0], [0.95, 0.95, 0.34], 'straw2', { sides: 9, ...TRIM });
+    block(33.5, 14.9, 0.15);
+  }
+  fire(on(52, 3), 1);
+  {
+    named('well');
+    const x = 47.4,
+      z = -3.6,
+      place = on(x, z);
+    add('cylinder', [x, place[1] + 0.4, z], [0, 0, 0], [1.7, 1.7, 1], 'ishi2', { sides: 8 });
+    add('cylinder', [x, place[1] + 0.92, z], [0, 0, 0], [1.25, 1.25, 0.04], 'dark', { sides: 8, ...TRIM });
+    for (const side of [-1, 1]) add('box', [x, place[1] + 1.3, z + side * 0.72], [0, 0, 0], [0.14, 0.14, 2.2], 'wood2', TRIM);
+    roof(thing([x, place[1] + 2.35, z], 0), [0, 0, 0], 0.75, 0.4, 0.6, 0.35, 'thatch', {
+      gable: 0.7,
+      turn: 0,
+      thick: 0.14,
+      ridge: 'thatch2',
+    });
+    add('box', [x, place[1] + 1.95, z], [0, 0, 0], [0.1, 1.4, 0.1], 'wood2', TRIM);
+    add('cylinder', [x, place[1] + 1.5, z + 0.1], [0, 0, 0], [0.3, 0.3, 0.3], 'plank', { sides: 8, ...TRIM });
+    block(x, z, 0.87);
+  }
+  bale(57.6, -2.6, 10, 3);
+  cart(44.2, 7.6, 200);
+  crate(59, 6.8, 0.8, 10);
+  crate(59.9, 6.4, 0.6, 40); // straw drying on racks: to hide behind
+  for (const [x, z, yaw] of [
+    [35.4, -4.6, 90],
+    [27.2, 6.4, 80],
+    [62.8, -4.2, 20],
+  ]) {
+    named('drying rack');
+    const tools = thing(on(x, z), yaw);
+    for (const side of [-1, 1])
+      for (const end of [-1, 1]) beam(tools.at(end * 0.45, -0.1, side * 1.3), tools.at(-end * 0.08, 2.1, side * 1.3), 0.1, 'wood2', TRIM);
+    for (const up of [1.2, 2]) tools('box', [0, up, 0], [0, 0, 0], [0.1, 3, 0.1], 'wood2', TRIM);
+    tools('box', [0, 1.35, 0], [0, 0, 0], [0.5, 2.5, 1.7], 'straw');
+    tools('box', [0, 2.1, 0], [0, 0, 0], [0.62, 2.55, 0.24], 'straw2', TRIM);
+    wallOff(x, z, 0.4, 1.4, yaw);
+  }
+  toro(62.4, 3.7);
+  nobori(63.2, -3.4, 200);
+  nobori(24.2, 3.4, 190);
   // ---------- 3 the bridge ----------
-  { const B=L.BRIDGE, parts=L.SLABS.slice(0,B.parts); for (const [x,,u,w,,p,q] of parts) { const tilt=Math.atan2(q-p,2*u)/D, y=(p+q)/2; add('box',[x,y-.1,0],[tilt,0,0],[2*u/Math.cos(tilt*D)+.05,2*w+.3,.2],'plank',{ floor:true }); for (const o of [-1,1]) { add('box',[x,y-.42,o*1.7],[tilt,0,0],[2*u/Math.cos(tilt*D)+.1,.36,.5],'vermilion2',TRIM); add('box',[x,y+.98,o*(w+.03)],[tilt,0,0],[2*u/Math.cos(tilt*D)+.06,.16,.16],'vermilion',TRIM); add('box',[x,y+.52,o*(w+.03)],[tilt,0,0],[2*u/Math.cos(tilt*D)+.06,.1,.12],'vermilion',TRIM); } }
-    for (let i=0;i<=B.parts;i+=2) { const x=lerp(B.from,B.to,i/B.parts), y=i<B.parts?parts[i][5]:B.y[1]; for (const o of [-1,1]) { const end=i===0||i===B.parts; add('box',[x,y+.42,o*(B.w+.03)],[0,0,0],[end?.36:.22,end?.36:.22,end?1.9:1.5],'vermilion',TRIM); add('cone',[x,y+(end?1.62:1.32),o*(B.w+.03)],[0,0,0],[end?.42:.3,end?.42:.3,end?.5:.34],'gold',{ sides:8, ...TRIM }); if (end) block(x,o*(B.w+.03),.18); } }
-    for (const o of [-1,1]) { for (const x of [68.6,75.4]) beam([x,L.BROOK-1,o*1.5],[x,(x<72?4.4:4.9),o*1.5],.4,'vermilion2',{ trim:false }); wallOff((B.from+B.to)/2,o*(B.w+.03),(B.to-B.from)/2,.08,0,5.6); } }
+  {
+    const bridge = map.BRIDGE,
+      parts = map.SLABS.slice(0, bridge.parts);
+    for (const [x, , up, width, , pitch, lean] of parts) {
+      const tilt = Math.atan2(lean - pitch, 2 * up) / DEGREE,
+        y = (pitch + lean) / 2;
+      add('box', [x, y - 0.1, 0], [tilt, 0, 0], [(2 * up) / Math.cos(tilt * DEGREE) + 0.05, 2 * width + 0.3, 0.2], 'plank', {
+        floor: true,
+      });
+      for (const side of [-1, 1]) {
+        add('box', [x, y - 0.42, side * 1.7], [tilt, 0, 0], [(2 * up) / Math.cos(tilt * DEGREE) + 0.1, 0.36, 0.5], 'vermilion2', TRIM);
+        add(
+          'box',
+          [x, y + 0.98, side * (width + 0.03)],
+          [tilt, 0, 0],
+          [(2 * up) / Math.cos(tilt * DEGREE) + 0.06, 0.16, 0.16],
+          'vermilion',
+          TRIM,
+        );
+        add(
+          'box',
+          [x, y + 0.52, side * (width + 0.03)],
+          [tilt, 0, 0],
+          [(2 * up) / Math.cos(tilt * DEGREE) + 0.06, 0.1, 0.12],
+          'vermilion',
+          TRIM,
+        );
+      }
+    }
+    for (let i = 0; i <= bridge.parts; i += 2) {
+      const x = lerp(bridge.from, bridge.to, i / bridge.parts),
+        y = i < bridge.parts ? parts[i][5] : bridge.y[1];
+      for (const side of [-1, 1]) {
+        const end = i === 0 || i === bridge.parts;
+        add(
+          'box',
+          [x, y + 0.42, side * (bridge.w + 0.03)],
+          [0, 0, 0],
+          [end ? 0.36 : 0.22, end ? 0.36 : 0.22, end ? 1.9 : 1.5],
+          'vermilion',
+          TRIM,
+        );
+        add(
+          'cone',
+          [x, y + (end ? 1.62 : 1.32), side * (bridge.w + 0.03)],
+          [0, 0, 0],
+          [end ? 0.42 : 0.3, end ? 0.42 : 0.3, end ? 0.5 : 0.34],
+          'gold',
+          { sides: 8, ...TRIM },
+        );
+        if (end) block(x, side * (bridge.w + 0.03), 0.18);
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (const x of [68.6, 75.4])
+        beam([x, map.BROOK - 1, side * 1.5], [x, x < 72 ? 4.4 : 4.9, side * 1.5], 0.4, 'vermilion2', { trim: false });
+      wallOff((bridge.from + bridge.to) / 2, side * (bridge.w + 0.03), (bridge.to - bridge.from) / 2, 0.08, 0, 5.6);
+    }
+  }
   // ---------- 4 the fork ----------
-  toro(88.6,3.9); jizo(88.4,-4.4,40); { named('sign'); const [,y]=on(96.2,-4.2), x=96.2, z=-4.2; add('box',[x,y+1.1,z],[0,0,0],[.16,.16,2.6],'wood2',TRIM); for (const [yaw,u] of [[0,2.1],[-93,1.7]]) add('box',[x+Math.cos(yaw*D)*.5,y+u,z+Math.sin(yaw*D)*.5],[0,yaw,0],[1.15,.08,.32],'plank',TRIM); block(x,z,.12); } nobori(97.2,4.4,190); rock(86.8,-5.6,1.4); maple(84.6,6.4,1.05,'maple');
+  toro(88.6, 3.9);
+  jizo(88.4, -4.4, 40);
+  {
+    named('sign');
+    const [, y] = on(96.2, -4.2),
+      x = 96.2,
+      z = -4.2;
+    add('box', [x, y + 1.1, z], [0, 0, 0], [0.16, 0.16, 2.6], 'wood2', TRIM);
+    for (const [yaw, up] of [
+      [0, 2.1],
+      [-93, 1.7],
+    ])
+      add(
+        'box',
+        [x + Math.cos(yaw * DEGREE) * 0.5, y + up, z + Math.sin(yaw * DEGREE) * 0.5],
+        [0, yaw, 0],
+        [1.15, 0.08, 0.32],
+        'plank',
+        TRIM,
+      );
+    block(x, z, 0.12);
+  }
+  nobori(97.2, 4.4, 190);
+  rock(86.8, -5.6, 1.4);
+  maple(84.6, 6.4, 1.05, 'maple');
   // ---------- 5 the cedar avenue up the witch's mountain ----------
-  torii(92,-8.2,-90,2.7,4.7,'trunk','trunk2'); { const y=ground(92,-8.2); shime([89.4,y+3.3,-8.2],[94.6,y+3.3,-8.2],1.2); }
-  { const W=L.WAYS.find(w => w.kind==='steps').p; let left=2; for (let i=1;i<W.length;i++) { const [a,b]=[W[i-1],W[i]], l=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/l, dz=(b[1]-a[1])/l, yaw=Math.atan2(dz,dx)/D; for (let u=.4;u<l;u+=.92) { const x=a[0]+dx*u, z=a[1]+dz*u; if (z>-3.4||z<-79.5) continue; add('box',[x,ground(x,z)-.08,z],[0,yaw+rr(-3,3),0],[.62,rr(3.1,3.7),.3],pick(['step','ishi2','step']),{ ...TRIM, floor:true }); } }
-    let run=0; for (let i=1;i<W.length;i++) { const [a,b]=[W[i-1],W[i]], l=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/l, dz=(b[1]-a[1])/l; for (let u=0;u<l;u+=.25,run+=.25) { if (run%4.5>.2) continue; const x=a[0]+dx*u, z=a[1]+dz*u; if (z>-12.5||z<-73) continue; for (const e of [-1,1]) { const X=x-dz*e*3.7+rr(-.25,.25), Z=z+dx*e*3.7+rr(-.25,.25); if (L.edge(X,Z)>3.4) cedar(X,Z,rr(.95,1.15)); } if (Math.round(run/4.5)%4===2) for (const e of [-1,1]) toro(x-dz*e*2.75+dx*2.2,z+dx*e*2.75+dz*2.2,.85); } } }
-  for (const [x,z] of [[91,-24],[90.4,-47.5]]) { const y=ground(x,z); shime([x-3.6,y+4.6,z-.6],[x+3.6,y+4.6,z-.6],1.5); }
+  torii(92, -8.2, -90, 2.7, 4.7, 'trunk', 'trunk2');
+  {
+    const y = ground(92, -8.2);
+    shime([89.4, y + 3.3, -8.2], [94.6, y + 3.3, -8.2], 1.2);
+  }
+  {
+    const waterway = map.WAYS.find(way => way.kind === 'steps').p;
+    let left = 2;
+    for (let i = 1; i < waterway.length; i++) {
+      const [start, end] = [waterway[i - 1], waterway[i]],
+        distance = Math.hypot(end[0] - start[0], end[1] - start[1]),
+        offX = (end[0] - start[0]) / distance,
+        offZ = (end[1] - start[1]) / distance,
+        yaw = Math.atan2(offZ, offX) / DEGREE;
+      for (let up = 0.4; up < distance; up += 0.92) {
+        const x = start[0] + offX * up,
+          z = start[1] + offZ * up;
+        if (z > -3.4 || z < -79.5) continue;
+        add(
+          'box',
+          [x, ground(x, z) - 0.08, z],
+          [0, yaw + randomIn(-3, 3), 0],
+          [0.62, randomIn(3.1, 3.7), 0.3],
+          pick(['step', 'ishi2', 'step']),
+          { ...TRIM, floor: true },
+        );
+      }
+    }
+    let run = 0;
+    for (let i = 1; i < waterway.length; i++) {
+      const [start, end] = [waterway[i - 1], waterway[i]],
+        distance = Math.hypot(end[0] - start[0], end[1] - start[1]),
+        offX = (end[0] - start[0]) / distance,
+        offZ = (end[1] - start[1]) / distance;
+      for (let up = 0; up < distance; up += 0.25, run += 0.25) {
+        if (run % 4.5 > 0.2) continue;
+        const x = start[0] + offX * up,
+          z = start[1] + offZ * up;
+        if (z > -12.5 || z < -73) continue;
+        for (const side of [-1, 1]) {
+          const movedX = x - offZ * side * 3.7 + randomIn(-0.25, 0.25),
+            movedZ = z + offX * side * 3.7 + randomIn(-0.25, 0.25);
+          if (map.edge(movedX, movedZ) > 3.4) cedar(movedX, movedZ, randomIn(0.95, 1.15));
+        }
+        if (Math.round(run / 4.5) % 4 === 2)
+          for (const side of [-1, 1]) toro(x - offZ * side * 2.75 + offX * 2.2, z + offX * side * 2.75 + offZ * 2.2, 0.85);
+      }
+    }
+  }
+  for (const [x, z] of [
+    [91, -24],
+    [90.4, -47.5],
+  ]) {
+    const y = ground(x, z);
+    shime([x - 3.6, y + 4.6, z - 0.6], [x + 3.6, y + 4.6, z - 0.6], 1.5);
+  }
   // ---------- 6 the witch's hut ----------
-  { const [hx,hz]=L.HUT.at, [a,b]=L.HUT.half, F=L.HUT.floor, H=L.HUT.high, W=L.HUT.wall, q=L.HUT.door, t=thing([hx,F,hz],90); // ahead is south
-    add('box',[hx,F-.45,hz],[0,0,0],[2*a+.02,2*b+.02,.9],'plank2',{ floor:true }); for (let i=0;i<9;i++) add('box',[hx-a+.7+i*1.48,F+.004,hz],[0,0,0],[.06,2*b,.012],'wood2',{ ...TRIM, floor:true });
-    named('hut wall'); const part=(x, z, u, v) => { add('box',[x,F+H/2-.5,z],[0,0,0],[2*u,2*v,H+1],'wood'); wallOff(x,z,u,v,0,F+9); named('hut wall'); }; part(hx,hz-b+W/2,a,W/2); for (const e of [-1,1]) { part(hx+e*(a-W/2),hz,W/2,b-W); part(hx+e*(a+q)/2,hz+b-W/2,(a-q)/2,W/2); } tag=undefined;
-    for (const e of [-1,1]) { for (const f of [-1,1]) add('box',[hx+e*a,F+H/2-.4,hz+f*b],[0,0,0],[.5,.5,H+1.2],'wood2',TRIM); add('box',[hx+e*(q+.12),F+1.5,hz+b+.02],[0,0,0],[.3,.5,3.2],'wood2',TRIM); add('box',[hx+e*4.2,F+1.7,hz+b+.03],[0,0,0],[1.5,.1,1.1],'dark',TRIM); for (let i=-2;i<3;i++) add('box',[hx+e*4.2+i*.3,F+1.7,hz+b+.1],[0,0,0],[.09,.08,1.2],'wood2',TRIM); } add('box',[hx,F+2.95,hz+b-W/2],[0,0,0],[2*q+.5,W+.12,H-2.55],'wood2');
-    roof(t,[0,H-.15,0],a,b,6.2,1.5,'oldthatch',{ gable:.5, turn:0, thick:.6, ridge:'thatch2', bend:.52 }); // beams inside, and what hangs from them
-    for (const x of [-3.6,0,3.6]) add('box',[hx+x,F+H-.45,hz],[0,0,0],[.24,2*b-.6,.28],'beam',TRIM); for (let i=0;i<9;i++) { const x=hx-5+i*1.25, z=hz-2.8+(i%3)*2.2; if (i===4) continue; add('box',[x,F+H-.95,z],[0,0,0],[.03,.03,.8],'rope',TRIM); add('cone',[x,F+H-1.5,z],[180,0,0],[.3,.3,.5],pick(['leaf','purple','straw2']),{ sides:5, ...TRIM }); }
-    named('cauldron'); { const x=hx+3.4, z=hz-1.2; add('cylinder',[x,F+.12,z],[0,0,0],[1.9,1.9,.24],'ishi3',{ sides:8, ...TRIM }); add('cylinder',[x,F+.62,z],[0,0,0],[1.3,1.3,.8],'iron',{ sides:9, top:1.15 }); add('cylinder',[x,F+1.03,z],[0,0,0],[1.28,1.28,.05],'witch',{ sides:9, ...TRIM }); flames([x,F+.1,z+.75],.4); block(x,z,.95,F+4); }
-    named('shelf'); { const x=hx-5.7, z=hz-1; add('box',[x,F+.95,z],[0,0,0],[.7,3,1.9],'wood2'); for (let i=0;i<7;i++) add('cylinder',[x+.05,F+2.05,z-1.2+i*.4],[0,0,0],[.26,.26,.36],pick(['witch','purple','vermilion','paper2']),{ sides:7, ...TRIM }); wallOff(x,z,.36,1.5,0); }
+  {
+    const [handX, handZ] = map.HUT.at,
+      [spotX, spotZ] = map.HUT.half,
+      floor = map.HUT.floor,
+      high = map.HUT.high,
+      wall = map.HUT.wall,
+      door = map.HUT.door,
+      piece = thing([handX, floor, handZ], 90); // ahead is south
+    add('box', [handX, floor - 0.45, handZ], [0, 0, 0], [2 * spotX + 0.02, 2 * spotZ + 0.02, 0.9], 'plank2', { floor: true });
+    for (let i = 0; i < 9; i++)
+      add('box', [handX - spotX + 0.7 + i * 1.48, floor + 0.004, handZ], [0, 0, 0], [0.06, 2 * spotZ, 0.012], 'wood2', {
+        ...TRIM,
+        floor: true,
+      });
+    named('hut wall');
+    const part = (x, z, up, value) => {
+      add('box', [x, floor + high / 2 - 0.5, z], [0, 0, 0], [2 * up, 2 * value, high + 1], 'wood');
+      wallOff(x, z, up, value, 0, floor + 9);
+      named('hut wall');
+    };
+    part(handX, handZ - spotZ + wall / 2, spotX, wall / 2);
+    for (const side of [-1, 1]) {
+      part(handX + side * (spotX - wall / 2), handZ, wall / 2, spotZ - wall);
+      part(handX + (side * (spotX + door)) / 2, handZ + spotZ - wall / 2, (spotX - door) / 2, wall / 2);
+    }
+    tag = undefined;
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1])
+        add('box', [handX + side * spotX, floor + high / 2 - 0.4, handZ + end * spotZ], [0, 0, 0], [0.5, 0.5, high + 1.2], 'wood2', TRIM);
+      add('box', [handX + side * (door + 0.12), floor + 1.5, handZ + spotZ + 0.02], [0, 0, 0], [0.3, 0.5, 3.2], 'wood2', TRIM);
+      add('box', [handX + side * 4.2, floor + 1.7, handZ + spotZ + 0.03], [0, 0, 0], [1.5, 0.1, 1.1], 'dark', TRIM);
+      for (let i = -2; i < 3; i++)
+        add('box', [handX + side * 4.2 + i * 0.3, floor + 1.7, handZ + spotZ + 0.1], [0, 0, 0], [0.09, 0.08, 1.2], 'wood2', TRIM);
+    }
+    add('box', [handX, floor + 2.95, handZ + spotZ - wall / 2], [0, 0, 0], [2 * door + 0.5, wall + 0.12, high - 2.55], 'wood2');
+    roof(piece, [0, high - 0.15, 0], spotX, spotZ, 6.2, 1.5, 'oldthatch', {
+      gable: 0.5,
+      turn: 0,
+      thick: 0.6,
+      ridge: 'thatch2',
+      bend: 0.52,
+    }); // beams inside, and what hangs from them
+    for (const x of [-3.6, 0, 3.6])
+      add('box', [handX + x, floor + high - 0.45, handZ], [0, 0, 0], [0.24, 2 * spotZ - 0.6, 0.28], 'beam', TRIM);
+    for (let i = 0; i < 9; i++) {
+      const x = handX - 5 + i * 1.25,
+        z = handZ - 2.8 + (i % 3) * 2.2;
+      if (i === 4) continue;
+      add('box', [x, floor + high - 0.95, z], [0, 0, 0], [0.03, 0.03, 0.8], 'rope', TRIM);
+      add('cone', [x, floor + high - 1.5, z], [180, 0, 0], [0.3, 0.3, 0.5], pick(['leaf', 'purple', 'straw2']), { sides: 5, ...TRIM });
+    }
+    named('cauldron');
+    {
+      const x = handX + 3.4,
+        z = handZ - 1.2;
+      add('cylinder', [x, floor + 0.12, z], [0, 0, 0], [1.9, 1.9, 0.24], 'ishi3', { sides: 8, ...TRIM });
+      add('cylinder', [x, floor + 0.62, z], [0, 0, 0], [1.3, 1.3, 0.8], 'iron', { sides: 9, top: 1.15 });
+      add('cylinder', [x, floor + 1.03, z], [0, 0, 0], [1.28, 1.28, 0.05], 'witch', { sides: 9, ...TRIM });
+      flames([x, floor + 0.1, z + 0.75], 0.4);
+      block(x, z, 0.95, floor + 4);
+    }
+    named('shelf');
+    {
+      const x = handX - 5.7,
+        z = handZ - 1;
+      add('box', [x, floor + 0.95, z], [0, 0, 0], [0.7, 3, 1.9], 'wood2');
+      for (let i = 0; i < 7; i++)
+        add(
+          'cylinder',
+          [x + 0.05, floor + 2.05, z - 1.2 + i * 0.4],
+          [0, 0, 0],
+          [0.26, 0.26, 0.36],
+          pick(['witch', 'purple', 'vermilion', 'paper2']),
+          { sides: 7, ...TRIM },
+        );
+      wallOff(x, z, 0.36, 1.5, 0);
+    }
     // in front of it
-    for (const [x,z,yaw] of [[101.4,-97.6,40],[120.8,-98.2,140],[99.6,-88.5,0],[104.6,-79.4,-50],[118.6,-80.6,-120]]) { named('straw effigy'); const s=thing(on(x,z),yaw); s('box',[0,1.1,0],[0,0,0],[.16,.16,2.6],'trunk2',TRIM); s('box',[0,1.65,0],[0,0,0],[.12,1.3,.12],'trunk2',TRIM); s('cylinder',[0,1.35,0],[0,0,0],[.5,.5,1],'straw',{ sides:7 }); s('cylinder',[0,2.1,0],[0,0,0],[.42,.42,.42],'straw2',{ sides:7 }); s('box',[.24,1.5,0],[0,0,0],[.04,.2,.5],'paper2',TRIM); for (const e of [-1,1]) s('box',[.2,2.14,e*.09],[0,0,0],[.05,.06,.08],'dark',TRIM); s('box',[0,1.62,0],[0,0,0],[.56,.56,.09],'vermilion2',TRIM); block(x,z,.26); }
-    for (const [x,z] of [[105.6,-97.6],[116.4,-97.6]]) { named('witch fire'); const [,y]=on(x,z); add('cylinder',[x,y+.5,z],[0,0,0],[.9,.9,1.1],'ishi3',{ sides:7, top:1.2 }); flames([x,y+1,z],.85,'witch'); block(x,z,.5); }
-    dead(98.6,-93.6,1.25); dead(123.2,-83.5,1.2); dead(101.2,-83.8,1.05); dead(121.6,-101.6,1.1); for (const [x,z,w] of [[101.2,-109.6,2.4],[120.6,-109.4,2.6],[99.4,-101.8,2]]) rock(x,z,w); }
+    for (const [x, z, yaw] of [
+      [101.4, -97.6, 40],
+      [120.8, -98.2, 140],
+      [99.6, -88.5, 0],
+      [104.6, -79.4, -50],
+      [118.6, -80.6, -120],
+    ]) {
+      named('straw effigy');
+      const piece = thing(on(x, z), yaw);
+      piece('box', [0, 1.1, 0], [0, 0, 0], [0.16, 0.16, 2.6], 'trunk2', TRIM);
+      piece('box', [0, 1.65, 0], [0, 0, 0], [0.12, 1.3, 0.12], 'trunk2', TRIM);
+      piece('cylinder', [0, 1.35, 0], [0, 0, 0], [0.5, 0.5, 1], 'straw', { sides: 7 });
+      piece('cylinder', [0, 2.1, 0], [0, 0, 0], [0.42, 0.42, 0.42], 'straw2', { sides: 7 });
+      piece('box', [0.24, 1.5, 0], [0, 0, 0], [0.04, 0.2, 0.5], 'paper2', TRIM);
+      for (const side of [-1, 1]) piece('box', [0.2, 2.14, side * 0.09], [0, 0, 0], [0.05, 0.06, 0.08], 'dark', TRIM);
+      piece('box', [0, 1.62, 0], [0, 0, 0], [0.56, 0.56, 0.09], 'vermilion2', TRIM);
+      block(x, z, 0.26);
+    }
+    for (const [x, z] of [
+      [105.6, -97.6],
+      [116.4, -97.6],
+    ]) {
+      named('witch fire');
+      const [, y] = on(x, z);
+      add('cylinder', [x, y + 0.5, z], [0, 0, 0], [0.9, 0.9, 1.1], 'ishi3', { sides: 7, top: 1.2 });
+      flames([x, y + 1, z], 0.85, 'witch');
+      block(x, z, 0.5);
+    }
+    dead(98.6, -93.6, 1.25);
+    dead(123.2, -83.5, 1.2);
+    dead(101.2, -83.8, 1.05);
+    dead(121.6, -101.6, 1.1);
+    for (const [x, z, width] of [
+      [101.2, -109.6, 2.4],
+      [120.6, -109.4, 2.6],
+      [99.4, -101.8, 2],
+    ])
+      rock(x, z, width);
+  }
   // ---------- 7 the way behind the hut, down to the castle ----------
-  for (const [x,z,k] of [[138,-88.5,1],[151,-82.2,1.1],[149.5,-73,1],[165,-72.5,1],[167.6,-57.2,1.05],[181,-55.5,1],[186.5,-49.5,.9],[193.5,-45.4,.8]]) (x<152?small:pine)(x,z,k); toro(144.4,-86,.9); toro(174,-50.6,.9); rock(160.2,-74.4,1.5); jizo(190.4,-46.1,120);
+  for (const [x, z, scale] of [
+    [138, -88.5, 1],
+    [151, -82.2, 1.1],
+    [149.5, -73, 1],
+    [165, -72.5, 1],
+    [167.6, -57.2, 1.05],
+    [181, -55.5, 1],
+    [186.5, -49.5, 0.9],
+    [193.5, -45.4, 0.8],
+  ])
+    (x < 152 ? small : pine)(x, z, scale);
+  toro(144.4, -86, 0.9);
+  toro(174, -50.6, 0.9);
+  rock(160.2, -74.4, 1.5);
+  jizo(190.4, -46.1, 120);
   // ---------- 8 the town ----------
-  const gatehouse=(x, z, yaw, half, h, { roofed=2.1, deep=1.5, wide=1.1, post=.7, name='gate', stop=true }={}) => { const y=ground(x,z), t=thing([x,y,z],yaw); for (const e of [-1,1]) { const p=t.at(0,0,e*(half+post/2)); named(name); t('box',[0,h/2-.5,e*(half+post/2)],[0,0,0],[post,post,h+1],'beam'); t('box',[0,.2,e*(half+post/2)],[0,0,0],[post+.24,post+.24,.6],'ishi2',TRIM); if (stop) wallOff(p[0],p[2],post/2+.05,post/2+.05,yaw,y+h+3); } tag=undefined; t('box',[0,h-.35,0],[0,0,0],[post*.9,2*half+2*post+.9,.55],'beam'); t('box',[0,h+.22,0],[0,0,0],[deep*1.6,2*half+2*post,.5],'wood'); roof(t,[0,h+.6,0],half+post+.2,deep,roofed,wide,'tile'); return t; };
-  { const t=gatehouse(103,0,0,3.55,4.3); for (const e of [-1,1]) lantern(t.at(-.8,3.3,e*2.4),1.5,'vermilion'); }
+  const gatehouse = (x, z, yaw, half, height, { roofed = 2.1, deep = 1.5, wide = 1.1, post = 0.7, name = 'gate', stop = true } = {}) => {
+    const y = ground(x, z),
+      tools = thing([x, y, z], yaw);
+    for (const side of [-1, 1]) {
+      const place = tools.at(0, 0, side * (half + post / 2));
+      named(name);
+      tools('box', [0, height / 2 - 0.5, side * (half + post / 2)], [0, 0, 0], [post, post, height + 1], 'beam');
+      tools('box', [0, 0.2, side * (half + post / 2)], [0, 0, 0], [post + 0.24, post + 0.24, 0.6], 'ishi2', TRIM);
+      if (stop) wallOff(place[0], place[2], post / 2 + 0.05, post / 2 + 0.05, yaw, y + height + 3);
+    }
+    tag = undefined;
+    tools('box', [0, height - 0.35, 0], [0, 0, 0], [post * 0.9, 2 * half + 2 * post + 0.9, 0.55], 'beam');
+    tools('box', [0, height + 0.22, 0], [0, 0, 0], [deep * 1.6, 2 * half + 2 * post, 0.5], 'wood');
+    roof(tools, [0, height + 0.6, 0], half + post + 0.2, deep, roofed, wide, 'tile');
+    return tools;
+  };
+  {
+    const gate = gatehouse(103, 0, 0, 3.55, 4.3);
+    for (const side of [-1, 1]) lantern(gate.at(-0.8, 3.3, side * 2.4), 1.5, 'vermilion');
+  }
   // Rows of sharpened logs, with a rail
-  const palisade=([a,b], h) => { const l=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.round(l/.42), yaw=Math.atan2(b[1]-a[1],b[0]-a[0])/D; for (let i=0;i<=n;i++) { const x=lerp(a[0],b[0],i/n), z=lerp(a[1],b[1],i/n), y=L.land(x,z), k=h+(i%3)*.08; add('cylinder',[x,y+k/2-1,z],[0,i*17,0],[.44,.44,k+2],i%4?'wood':'plank2',{ sides:6, trim:true, castShadow:true }); add('cone',[x,y+k+.17,z],[0,i*17,0],[.44,.44,.36],'plank',{ sides:6, ...TRIM }); }
-    for (let i=0;i<l;i+=2) { const p=Math.min(1,(i+2)/l), q=k => [lerp(a[0],b[0],k),L.land(lerp(a[0],b[0],k),lerp(a[1],b[1],k))+h*.7,lerp(a[1],b[1],k)]; beam(q(i/l),q(p),.56,'wood2',{ ...TRIM, tall:.16 }); const m=q((i/l+p)/2), len=l*(p-i/l); add('box',[m[0],m[1]-h*.2,m[2]],[0,yaw,0],[len+.05,.42,h],'wood',{ visible:false }); wallOff(m[0],m[2],len/2+.03,.21,yaw); } };
-  for (const F of L.FENCES) if (F.style==='palisade') palisade(F.p,F.h); else { const [a,b]=F.p, y=ground((a[0]+b[0])/2,(a[1]+b[1])/2); whiteWall(F.p,false,() => y,F.h); guard(F.p,false,0,-.3,.3,y-.5,y+F.h+.3); }
-  { named('tea stall'); const x=114.9, z=-3.9, t=thing(on(x,z),90); for (const r of [-.9,.9]) t('box',[0,.42,r],[0,0,0],[.7,1.3,.1],'vermilion',TRIM); for (const r of [-1.4,-.4,.4,1.4]) t('box',[0,.2,r],[0,0,0],[.5,.09,.42],'wood2',TRIM); wallOff(x,z,.36,1.6,90); named('umbrella'); const [,y]=on(118.6,-3.5); add('box',[118.6,y+1.3,-3.5],[0,0,0],[.1,.1,2.8],'wood2',TRIM); add('cone',[118.6,y+2.85,-3.5],[0,0,0],[3,3,.75],'vermilion',{ sides:12, trim:true }); block(118.6,-3.5,.1); }
-  sake(106.2,-4.4,2); sake(112.6,4.6,1); crate(121.6,4.7,.8,10); crate(122.5,4.8,.6,40); cart(129.4,4.2,180); bale(121.6,-4.4,90,2); { for (const x of [110,117,124]) { const y=ground(x,0); let last=[x,y+4.6,-5.1]; beam([x,y+2.7,-5.15],[x,y+4.7,-5.15],.1,'wood2',TRIM); beam([x,y+2.7,5.15],[x,y+4.7,5.15],.1,'wood2',TRIM); for (let i=1;i<=6;i++) { const u=i/6, p=[x,y+4.6-Math.sin(u*Math.PI)*.5,lerp(-5.1,5.1,u)]; beam(last,p,.04,'dark',TRIM); if (i<6) lantern([x,p[1]-.36,p[2]],.85,i%2?'paper':'vermilion'); last=p; } } }
+  const palisade = ([start, end], height) => {
+    const distance = Math.hypot(end[0] - start[0], end[1] - start[1]),
+      count = Math.round(distance / 0.42),
+      yaw = Math.atan2(end[1] - start[1], end[0] - start[0]) / DEGREE;
+    for (let i = 0; i <= count; i++) {
+      const x = lerp(start[0], end[0], i / count),
+        z = lerp(start[1], end[1], i / count),
+        y = map.land(x, z),
+        top = height + (i % 3) * 0.08;
+      add('cylinder', [x, y + top / 2 - 1, z], [0, i * 17, 0], [0.44, 0.44, top + 2], i % 4 ? 'wood' : 'plank2', {
+        sides: 6,
+        trim: true,
+        castShadow: true,
+      });
+      add('cone', [x, y + top + 0.17, z], [0, i * 17, 0], [0.44, 0.44, 0.36], 'plank', { sides: 6, ...TRIM });
+    }
+    for (let i = 0; i < distance; i += 2) {
+      const planksTo = Math.min(1, (i + 2) / distance),
+        deckAt = share => [
+          lerp(start[0], end[0], share),
+          map.land(lerp(start[0], end[0], share), lerp(start[1], end[1], share)) + height * 0.7,
+          lerp(start[1], end[1], share),
+        ];
+      beam(deckAt(i / distance), deckAt(planksTo), 0.56, 'wood2', { ...TRIM, tall: 0.16 });
+      const middle = deckAt((i / distance + planksTo) / 2),
+        len = distance * (planksTo - i / distance);
+      add('box', [middle[0], middle[1] - height * 0.2, middle[2]], [0, yaw, 0], [len + 0.05, 0.42, height], 'wood', { visible: false });
+      wallOff(middle[0], middle[2], len / 2 + 0.03, 0.21, yaw);
+    }
+  };
+  for (const fence of map.FENCES)
+    if (fence.style === 'palisade') palisade(fence.p, fence.h);
+    else {
+      const [start, end] = fence.p,
+        y = ground((start[0] + end[0]) / 2, (start[1] + end[1]) / 2);
+      whiteWall(fence.p, false, () => y, fence.h);
+      guard(fence.p, false, 0, -0.3, 0.3, y - 0.5, y + fence.h + 0.3);
+    }
+  {
+    named('tea stall');
+    const x = 114.9,
+      z = -3.9,
+      tools = thing(on(x, z), 90);
+    for (const right of [-0.9, 0.9]) tools('box', [0, 0.42, right], [0, 0, 0], [0.7, 1.3, 0.1], 'vermilion', TRIM);
+    for (const right of [-1.4, -0.4, 0.4, 1.4]) tools('box', [0, 0.2, right], [0, 0, 0], [0.5, 0.09, 0.42], 'wood2', TRIM);
+    wallOff(x, z, 0.36, 1.6, 90);
+    named('umbrella');
+    const [, y] = on(118.6, -3.5);
+    add('box', [118.6, y + 1.3, -3.5], [0, 0, 0], [0.1, 0.1, 2.8], 'wood2', TRIM);
+    add('cone', [118.6, y + 2.85, -3.5], [0, 0, 0], [3, 3, 0.75], 'vermilion', { sides: 12, trim: true });
+    block(118.6, -3.5, 0.1);
+  }
+  sake(106.2, -4.4, 2);
+  sake(112.6, 4.6, 1);
+  crate(121.6, 4.7, 0.8, 10);
+  crate(122.5, 4.8, 0.6, 40);
+  cart(129.4, 4.2, 180);
+  bale(121.6, -4.4, 90, 2);
+  {
+    for (const x of [110, 117, 124]) {
+      const y = ground(x, 0);
+      let last = [x, y + 4.6, -5.1];
+      beam([x, y + 2.7, -5.15], [x, y + 4.7, -5.15], 0.1, 'wood2', TRIM);
+      beam([x, y + 2.7, 5.15], [x, y + 4.7, 5.15], 0.1, 'wood2', TRIM);
+      for (let i = 1; i <= 6; i++) {
+        const up = i / 6,
+          place = [x, y + 4.6 - Math.sin(up * Math.PI) * 0.5, lerp(-5.1, 5.1, up)];
+        beam(last, place, 0.04, 'dark', TRIM);
+        if (i < 6) lantern([x, place[1] - 0.36, place[2]], 0.85, i % 2 ? 'paper' : 'vermilion');
+        last = place;
+      }
+    }
+  }
   // The archers' platforms: a solid stack of logs with stairs on the far side, and a rail one can shoot over
-  for (const { at:[x,z], y, up, half, ramp } of L.TOWERS) { named('platform'); const top=y+up; for (let i=0;i<6;i++) for (const e of [-1,1]) { const u=y+.21+i*.42; add('cylinder',[x,u,z+e*(half-.22)],[90,0,0],[.42,.42,2*half+.3],i%2?'wood':'plank2',{ sides:6 }); add('cylinder',[x+e*(half-.22),u+.1,z],[90,90,0],[.42,.42,2*half+.3],i%2?'plank2':'wood',{ sides:6, trim:true }); } add('box',[x,y+up/2-.1,z],[0,0,0],[2*half-.5,2*half-.5,up-.2],'beam'); add('box',[x,top-.08,z],[0,0,0],[2*half+.02,2*half+.02,.16],'plank',{ floor:true });
-    const n=Math.round(up/.26); for (let i=0;i<n;i++) { const w=ramp/n, h=up*(1-(i+.5)/n); add('box',[x+half+(i+.5)*w,y+h/2-.15,z],[0,0,0],[w+.01,2.2,h+.3],i%2?'plank':'plank2',{ floor:true }); }
-    for (const [a,b] of [[[-half,-half],[-half,half]],[[-half,-half],[half,-half]],[[-half,half],[half,half]]]) { const m=[(a[0]+b[0])/2*.96,(a[1]+b[1])/2*.96], along=a[0]===b[0]; for (const u of [.5,.95]) add('box',[x+m[0],top+u,z+m[1]],[0,along?90:0,0],[2*half,.1,.1],'wood2',TRIM); for (const e of [a,b]) add('box',[x+e[0]*.96,top+.45,z+e[1]*.96],[0,0,0],[.16,.16,1.1],'wood2',TRIM); wallOff(x+m[0],z+m[1],half,.06,along?90:0,top+1); } }
+  for (const {
+    at: [x, z],
+    y,
+    up,
+    half,
+    ramp,
+  } of map.TOWERS) {
+    named('platform');
+    const top = y + up;
+    for (let i = 0; i < 6; i++)
+      for (const side of [-1, 1]) {
+        const up = y + 0.21 + i * 0.42;
+        add('cylinder', [x, up, z + side * (half - 0.22)], [90, 0, 0], [0.42, 0.42, 2 * half + 0.3], i % 2 ? 'wood' : 'plank2', {
+          sides: 6,
+        });
+        add('cylinder', [x + side * (half - 0.22), up + 0.1, z], [90, 90, 0], [0.42, 0.42, 2 * half + 0.3], i % 2 ? 'plank2' : 'wood', {
+          sides: 6,
+          trim: true,
+        });
+      }
+    add('box', [x, y + up / 2 - 0.1, z], [0, 0, 0], [2 * half - 0.5, 2 * half - 0.5, up - 0.2], 'beam');
+    add('box', [x, top - 0.08, z], [0, 0, 0], [2 * half + 0.02, 2 * half + 0.02, 0.16], 'plank', { floor: true });
+    const count = Math.round(up / 0.26);
+    for (let i = 0; i < count; i++) {
+      const width = ramp / count,
+        height = up * (1 - (i + 0.5) / count);
+      add(
+        'box',
+        [x + half + (i + 0.5) * width, y + height / 2 - 0.15, z],
+        [0, 0, 0],
+        [width + 0.01, 2.2, height + 0.3],
+        i % 2 ? 'plank' : 'plank2',
+        { floor: true },
+      );
+    }
+    for (const [start, end] of [
+      [
+        [-half, -half],
+        [-half, half],
+      ],
+      [
+        [-half, -half],
+        [half, -half],
+      ],
+      [
+        [-half, half],
+        [half, half],
+      ],
+    ]) {
+      const middle = [((start[0] + end[0]) / 2) * 0.96, ((start[1] + end[1]) / 2) * 0.96],
+        along = start[0] === end[0];
+      for (const up of [0.5, 0.95])
+        add('box', [x + middle[0], top + up, z + middle[1]], [0, along ? 90 : 0, 0], [2 * half, 0.1, 0.1], 'wood2', TRIM);
+      for (const edge of [start, end])
+        add('box', [x + edge[0] * 0.96, top + 0.45, z + edge[1] * 0.96], [0, 0, 0], [0.16, 0.16, 1.1], 'wood2', TRIM);
+      wallOff(x + middle[0], z + middle[1], half, 0.06, along ? 90 : 0, top + 1);
+    }
+  }
   // ---------- 9 the bamboo grove ----------
-  { const W=L.WAYS.find(w => w.kind==='track'); for (let n=0;n<1500;n++) { const x=rr(95,143), z=rr(8,31), q=floorAt(x,z); if (q.d<.55||L.edge(x,z)<3.2||L.HOUSES.some(h => Math.abs(h[0]-x)<5&&Math.abs(h[1]-z)<4.6)||Math.abs(x-103)<.7&&z<16||solid.some(s => Math.hypot(s[0]-x,s[1]-z)<(s[3]==null?s[2]:0)+.75)) continue; if (n%2&&q.d>3.5) continue; bamboo(x,z,rr(.9,1.15)); } }
-  for (const [x,z] of [[96.4,8.4],[110.4,24.6],[127.2,20.4]]) toro(x,z,.8);
+  {
+    const waterway = map.WAYS.find(way => way.kind === 'track');
+    for (let index = 0; index < 1500; index++) {
+      const x = randomIn(95, 143),
+        z = randomIn(8, 31),
+        height = floorAt(x, z);
+      if (
+        height.d < 0.55 ||
+        map.edge(x, z) < 3.2 ||
+        map.HOUSES.some(house => Math.abs(house[0] - x) < 5 && Math.abs(house[1] - z) < 4.6) ||
+        (Math.abs(x - 103) < 0.7 && z < 16) ||
+        solid.some(stone => Math.hypot(stone[0] - x, stone[1] - z) < (stone[3] == null ? stone[2] : 0) + 0.75)
+      )
+        continue;
+      if (index % 2 && height.d > 3.5) continue;
+      bamboo(x, z, randomIn(0.9, 1.15));
+    }
+  }
+  for (const [x, z] of [
+    [96.4, 8.4],
+    [110.4, 24.6],
+    [127.2, 20.4],
+  ])
+    toro(x, z, 0.8);
   // ---------- 10 the sumo ring ----------
-  { const [x,z]=L.RING.at, r=L.RING.r, y=10, u=L.RING.up; add('cylinder',[x,y+u/2-.1,z],[0,0,0],[2*r,2*r,u+.2],'clay',{ sides:32, floor:true, top:.985 }); for (let i=0;i<20;i++) { const a=i*18; add('cylinder',[x+Math.cos(a*D)*(r-.5),y+u+.05,z+Math.sin(a*D)*(r-.5)],[90,a+90,0],[.24,.24,1.36],i%2?'straw':'rope',{ sides:6, ...TRIM }); } for (const e of [-1,1]) add('box',[x+e*.8,y+u+.008,z],[0,0,0],[.12,1.1,.016],'paper2',{ ...TRIM, floor:true });
-    [[-1,-1,'navy'],[1,-1,'paper2'],[1,1,'vermilion'],[-1,1,'dark']].forEach(([f,g,m]) => { const X=x+f*6.4, Z=z+g*6.4; named('ring post'); add('box',[X,y+2.4,Z],[0,0,0],[.36,.36,5.2],'wood2'); beam([X,y+4.8,Z],[X-f*1.6,y+5.1,Z-g*1.6],.2,'wood2',TRIM); add('cylinder',[X-f*1.5,y+4.1,Z-g*1.5],[0,0,0],[.44,.44,1.5],m,{ sides:8, ...TRIM }); add('cylinder',[X-f*1.5,y+4.8,Z-g*1.5],[0,0,0],[.5,.5,.16],'gold',{ sides:8, ...TRIM }); block(X,Z,.24); });
-    for (const [a,l] of [[-90,3],[-58,3],[62,3],[118,3]]) { const X=x+Math.cos(a*D)*11.2, Z=z+Math.sin(a*D)*11.2; named('bench'); const t=thing([X,y,Z],a+180); t('box',[0,.45,0],[0,0,0],[.6,l,.12],'plank'); for (const e of [-1,1]) t('box',[0,.2,e*(l/2-.3)],[0,0,0],[.5,.14,.42],'wood2',TRIM); wallOff(X,Z,.3,l/2,a+180); }
-    for (const a of [-140,-108,-74,-42,44,78,101,136]) nobori(x+Math.cos(a*D)*12.4,z+Math.sin(a*D)*12.4,a+180,5.8); sake(144.6,-10.6,2); sake(145.6,-11,2); sake(146.6,-11.6,1); bale(159.3,6.6,60,2);
-    { named('drum'); const X=141.6, Z=-6.9, t=thing([X,y,Z],35); t('cylinder',[0,1.35,0],[90,0,0],[1.6,1.6,1.3],'vermilion2',{ sides:12 }); for (const e of [-1,1]) { t('cylinder',[e*.67,1.35,0],[90,0,0],[1.62,1.62,.08],'bone',{ sides:12, ...TRIM }); t('box',[0,.45,e*.62],[0,0,0],[1.1,.16,1.1],'wood2',TRIM); } block(X,Z,.8); } }
+  {
+    const [x, z] = map.RING.at,
+      right = map.RING.r,
+      y = 10,
+      up = map.RING.up;
+    add('cylinder', [x, y + up / 2 - 0.1, z], [0, 0, 0], [2 * right, 2 * right, up + 0.2], 'clay', { sides: 32, floor: true, top: 0.985 });
+    for (let i = 0; i < 20; i++) {
+      const angle = i * 18;
+      add(
+        'cylinder',
+        [x + Math.cos(angle * DEGREE) * (right - 0.5), y + up + 0.05, z + Math.sin(angle * DEGREE) * (right - 0.5)],
+        [90, angle + 90, 0],
+        [0.24, 0.24, 1.36],
+        i % 2 ? 'straw' : 'rope',
+        { sides: 6, ...TRIM },
+      );
+    }
+    for (const side of [-1, 1])
+      add('box', [x + side * 0.8, y + up + 0.008, z], [0, 0, 0], [0.12, 1.1, 0.016], 'paper2', { ...TRIM, floor: true });
+    [
+      [-1, -1, 'navy'],
+      [1, -1, 'paper2'],
+      [1, 1, 'vermilion'],
+      [-1, 1, 'dark'],
+    ].forEach(([ahead, group, material]) => {
+      const movedX = x + ahead * 6.4,
+        movedZ = z + group * 6.4;
+      named('ring post');
+      add('box', [movedX, y + 2.4, movedZ], [0, 0, 0], [0.36, 0.36, 5.2], 'wood2');
+      beam([movedX, y + 4.8, movedZ], [movedX - ahead * 1.6, y + 5.1, movedZ - group * 1.6], 0.2, 'wood2', TRIM);
+      add('cylinder', [movedX - ahead * 1.5, y + 4.1, movedZ - group * 1.5], [0, 0, 0], [0.44, 0.44, 1.5], material, { sides: 8, ...TRIM });
+      add('cylinder', [movedX - ahead * 1.5, y + 4.8, movedZ - group * 1.5], [0, 0, 0], [0.5, 0.5, 0.16], 'gold', { sides: 8, ...TRIM });
+      block(movedX, movedZ, 0.24);
+    });
+    for (const [angle, length] of [
+      [-90, 3],
+      [-58, 3],
+      [62, 3],
+      [118, 3],
+    ]) {
+      const movedX = x + Math.cos(angle * DEGREE) * 11.2,
+        movedZ = z + Math.sin(angle * DEGREE) * 11.2;
+      named('bench');
+      const tools = thing([movedX, y, movedZ], angle + 180);
+      tools('box', [0, 0.45, 0], [0, 0, 0], [0.6, length, 0.12], 'plank');
+      for (const side of [-1, 1]) tools('box', [0, 0.2, side * (length / 2 - 0.3)], [0, 0, 0], [0.5, 0.14, 0.42], 'wood2', TRIM);
+      wallOff(movedX, movedZ, 0.3, length / 2, angle + 180);
+    }
+    for (const angle of [-140, -108, -74, -42, 44, 78, 101, 136])
+      nobori(x + Math.cos(angle * DEGREE) * 12.4, z + Math.sin(angle * DEGREE) * 12.4, angle + 180, 5.8);
+    sake(144.6, -10.6, 2);
+    sake(145.6, -11, 2);
+    sake(146.6, -11.6, 1);
+    bale(159.3, 6.6, 60, 2);
+    {
+      named('drum');
+      const mapX = 141.6,
+        mapZ = -6.9,
+        tools = thing([mapX, y, mapZ], 35);
+      tools('cylinder', [0, 1.35, 0], [90, 0, 0], [1.6, 1.6, 1.3], 'vermilion2', { sides: 12 });
+      for (const side of [-1, 1]) {
+        tools('cylinder', [side * 0.67, 1.35, 0], [90, 0, 0], [1.62, 1.62, 0.08], 'bone', { sides: 12, ...TRIM });
+        tools('box', [0, 0.45, side * 0.62], [0, 0, 0], [1.1, 0.16, 1.1], 'wood2', TRIM);
+      }
+      block(mapX, mapZ, 0.8);
+    }
+  }
   // ---------- 11 the way up to the castle ----------
-  for (const W of L.WAYS.filter(w => w.kind==='steps').slice(1)) for (let i=1;i<W.p.length;i++) { const [a,b]=[W.p[i-1],W.p[i]], l=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/l, dz=(b[1]-a[1])/l, yaw=Math.atan2(dz,dx)/D; if (Math.abs(b[2]-a[2])<.5||l<5) continue; for (let u=.7;u<l-.3;u+=1) { const x=a[0]+dx*u, z=a[1]+dz*u; if (L.zoneAt(x,z)||Math.hypot(x-175.5,z-13)<3.4) continue; add('box',[x,ground(x,z)-.09,z],[0,yaw,0],[.6,4.4,.3],pick(['step','ishi2','step']),{ ...TRIM, floor:true }); } }
-  toro(163.4,3.7); toro(163.4,-3.7); nobori(179.6,14.8,215); nobori(173.4,17.3,215); basket(171.8,14.6); basket(178.6,10.6); pine(170.6,2.2,1.1); pine(166,-7.8,1.15); maple(182.4,10.8,1,'maple3'); rock(178.2,-3.6,1.6); rock(168.6,12.8,1.5); maple(166.4,16.4,1.05,'maple2');
+  for (const way of map.WAYS.filter(way => way.kind === 'steps').slice(1))
+    for (let i = 1; i < way.p.length; i++) {
+      const [start, end] = [way.p[i - 1], way.p[i]],
+        distance = Math.hypot(end[0] - start[0], end[1] - start[1]),
+        offX = (end[0] - start[0]) / distance,
+        offZ = (end[1] - start[1]) / distance,
+        yaw = Math.atan2(offZ, offX) / DEGREE;
+      if (Math.abs(end[2] - start[2]) < 0.5 || distance < 5) continue;
+      for (let up = 0.7; up < distance - 0.3; up += 1) {
+        const x = start[0] + offX * up,
+          z = start[1] + offZ * up;
+        if (map.zoneAt(x, z) || Math.hypot(x - 175.5, z - 13) < 3.4) continue;
+        add('box', [x, ground(x, z) - 0.09, z], [0, yaw, 0], [0.6, 4.4, 0.3], pick(['step', 'ishi2', 'step']), { ...TRIM, floor: true });
+      }
+    }
+  toro(163.4, 3.7);
+  toro(163.4, -3.7);
+  nobori(179.6, 14.8, 215);
+  nobori(173.4, 17.3, 215);
+  basket(171.8, 14.6);
+  basket(178.6, 10.6);
+  pine(170.6, 2.2, 1.1);
+  pine(166, -7.8, 1.15);
+  maple(182.4, 10.8, 1, 'maple3');
+  rock(178.2, -3.6, 1.6);
+  rock(168.6, 12.8, 1.5);
+  maple(166.4, 16.4, 1.05, 'maple2');
   // ---------- 12 the castle's walls ----------
-  const FOOT_Y={ keep:20, arena:-6, terrace:-6, court:-6 }; for (const Z of L.ZONES) { const n=Z.p.length, side=i => Z.side[(i+n)%n], low=FOOT_Y[Z.name]-Z.h, none=i => side(i)==='none', out=1.32-low*.1; // the stones lean outwards towards the foot
-    const lone=i => !['wall','coping','gate'].includes(side(i)), steep=i => side(i)!=='drop';
-    if (Z.p.some((_,i) => !lone(i))) { band(Z.p,true,() => Z.h,[[.02,-.6],[.02,.06],[1.32,.06],[out,low],[.02,low]],'ishi',{ skip:lone, castShadow:true, trim:true }); band(Z.p,true,() => Z.h,[[-.06,-.02],[-.06,.12],[1.4,.12],[1.4,-.3]],'ishi2',{ skip:i => lone(i)||side(i)==='gate', castShadow:false }); }
-    const face=i => { const [a,b]=[Z.p[i],Z.p[(i+1)%n]], l=Math.hypot(b[0]-a[0],b[1]-a[1]); return { a, b, l, x:(a[0]+b[0])/2, z:(a[1]+b[1])/2 }; };
-    whiteWall(Z.p,true,() => Z.h+.1,2.2,.62,i => side(i)!=='wall');
-    Z.p.forEach((_,i) => { const s=side(i), { a, b, l }=face(i); if (s==='wall'||s==='coping') guard(Z.p,true,i,.0,1.3,Z.h-3,Z.h+(s==='wall'?2.6:.4),{ more:.5, top:Z.h+(s==='wall'?40:.4) }); // the stones as single blocks, here and there
-      if (s==='drop') { const up=Z.name==='court'?20:Z.h; band([a,b],false,() => 0,(Z.name==='court'?[[0,Z.h-1],[0,up+.02],[1.4,up+.02],[1.4,Z.h-1]]:[[0,Z.h-.6],[0,Z.h+.05],[1.34,Z.h+.05],[1.34,Z.h-7]]).map(([o,y]) => [o*dirOf(Z.p,i),y]),'ishi',{ castShadow:true }); }
-      if (s==='none'||s==='gate') return; const dx=(b[0]-a[0])/l, dz=(b[1]-a[1])/l, e=dirOf(Z.p,i), ox=dz*e, oz=-dx*e, laid=[]; for (let k=0;k<l*1.1;k++) { const u=rr(.8,l-.8), dn=rr(.5,Z.name==='keep'?4.4:8), o=s==='drop'?(Z.name==='court'?0:1.32):1.32+dn*.1, yb=s==='drop'&&Z.name==='court'?rr(17.2,19.6):Z.h-(s==='drop'?rr(.6,5.6):dn); const w=rr(.6,1.3), h=rr(.4,.75), m=pick(['ishi2','ishi3','ishi2','ishi3']); if (laid.some(q => Math.abs(q[0]-u)<(q[2]+w)/2+.3&&Math.abs(q[1]-yb)<(q[3]+h)/2+.3)) continue; laid.push([u,yb,w,h]); add('box',[a[0]+dx*u+ox*o,yb,a[1]+dz*u+oz*o],[0,Math.atan2(dz,dx)/D,0],[w,.16,h],m,TRIM); } }); }
-  function dirOf(line, i) { const n=line.length; return Math.sign(line.reduce((s,[x,z],k) => { const [u,v]=line[(k+1)%n]; return s+x*v-u*z; },0)); }
+  const FOOT_Y = { keep: 20, arena: -6, terrace: -6, court: -6 };
+  for (const zone of map.ZONES) {
+    const count = zone.p.length,
+      side = i => zone.side[(i + count) % count],
+      low = FOOT_Y[zone.name] - zone.h,
+      none = i => side(i) === 'none',
+      out = 1.32 - low * 0.1; // the stones lean outwards towards the foot
+    const lone = i => !['wall', 'coping', 'gate'].includes(side(i)),
+      steep = i => side(i) !== 'drop';
+    if (zone.p.some((unused, i) => !lone(i))) {
+      band(
+        zone.p,
+        true,
+        () => zone.h,
+        [
+          [0.02, -0.6],
+          [0.02, 0.06],
+          [1.32, 0.06],
+          [out, low],
+          [0.02, low],
+        ],
+        'ishi',
+        { skip: lone, castShadow: true, trim: true },
+      );
+      band(
+        zone.p,
+        true,
+        () => zone.h,
+        [
+          [-0.06, -0.02],
+          [-0.06, 0.12],
+          [1.4, 0.12],
+          [1.4, -0.3],
+        ],
+        'ishi2',
+        { skip: i => lone(i) || side(i) === 'gate', castShadow: false },
+      );
+    }
+    const face = i => {
+      const [start, end] = [zone.p[i], zone.p[(i + 1) % count]],
+        distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
+      return { a: start, b: end, l: distance, x: (start[0] + end[0]) / 2, z: (start[1] + end[1]) / 2 };
+    };
+    whiteWall(
+      zone.p,
+      true,
+      () => zone.h + 0.1,
+      2.2,
+      0.62,
+      i => side(i) !== 'wall',
+    );
+    zone.p.forEach((unused, i) => {
+      const wallSide = side(i),
+        { a: start, b: end, l: length } = face(i);
+      if (wallSide === 'wall' || wallSide === 'coping')
+        guard(zone.p, true, i, 0.0, 1.3, zone.h - 3, zone.h + (wallSide === 'wall' ? 2.6 : 0.4), {
+          more: 0.5,
+          top: zone.h + (wallSide === 'wall' ? 40 : 0.4),
+        }); // the stones as single blocks, here and there
+      if (wallSide === 'drop') {
+        const up = zone.name === 'court' ? 20 : zone.h;
+        band(
+          [start, end],
+          false,
+          () => 0,
+          (zone.name === 'court'
+            ? [
+                [0, zone.h - 1],
+                [0, up + 0.02],
+                [1.4, up + 0.02],
+                [1.4, zone.h - 1],
+              ]
+            : [
+                [0, zone.h - 0.6],
+                [0, zone.h + 0.05],
+                [1.34, zone.h + 0.05],
+                [1.34, zone.h - 7],
+              ]
+          ).map(([options, y]) => [options * dirOf(zone.p, i), y]),
+          'ishi',
+          { castShadow: true },
+        );
+      }
+      if (wallSide === 'none' || wallSide === 'gate') return;
+      const offX = (end[0] - start[0]) / length,
+        offZ = (end[1] - start[1]) / length,
+        dir = dirOf(zone.p, i),
+        outX = offZ * dir,
+        outZ = -offX * dir,
+        laid = [];
+      for (let index = 0; index < length * 1.1; index++) {
+        const size = randomIn(0.8, length - 0.8),
+          nextSize = randomIn(0.5, zone.name === 'keep' ? 4.4 : 8),
+          options = wallSide === 'drop' ? (zone.name === 'court' ? 0 : 1.32) : 1.32 + nextSize * 0.1,
+          bottomY =
+            wallSide === 'drop' && zone.name === 'court'
+              ? randomIn(17.2, 19.6)
+              : zone.h - (wallSide === 'drop' ? randomIn(0.6, 5.6) : nextSize);
+        const width = randomIn(0.6, 1.3),
+          height = randomIn(0.4, 0.75),
+          material = pick(['ishi2', 'ishi3', 'ishi2', 'ishi3']);
+        if (
+          laid.some(
+            earlier =>
+              Math.abs(earlier[0] - size) < (earlier[2] + width) / 2 + 0.3 &&
+              Math.abs(earlier[1] - bottomY) < (earlier[3] + height) / 2 + 0.3,
+          )
+        )
+          continue;
+        laid.push([size, bottomY, width, height]);
+        add(
+          'box',
+          [start[0] + offX * size + outX * options, bottomY, start[1] + offZ * size + outZ * options],
+          [0, Math.atan2(offZ, offX) / DEGREE, 0],
+          [width, 0.16, height],
+          material,
+          TRIM,
+        );
+      }
+    });
+  }
+  function dirOf(line, i) {
+    const count = line.length;
+    return Math.sign(
+      line.reduce((sum, [x, z], index) => {
+        const [nextX, nextZ] = line[(index + 1) % count];
+        return sum + x * nextZ - nextX * z;
+      }, 0),
+    );
+  }
   // the gate of the castle, between the two ends of its western wall
-  { const Z=L.ZONES[3].p, t=gatehouse(186.38,-2,0,2.2,4.4,{ post:.8, deep:1.7, roofed:2.4 }); for (const e of [-1,1]) { t('box',[0,1.6,e*3.05],[0,0,0],[1.7,.9,4.6],'plaster'); wallOff(186.38,-2+e*3.05,.85,.45,0,30); lantern(t.at(-1.3,3.1,e*1.7),1.4); } t('box',[-.5,3.6,0],[0,0,0],[.12,3,.7],'bone',TRIM); drop(thing([186.38,17,-2],180),[.58,3.6,0],.6); for (const e of [-1,1]) { t('box',[1.35,1.5,e*2.2],[0,0,0],[2.0,.18,3.2],'wood'); for (const u of [.6,1.5,2.4]) t('box',[1.35,u,e*2.08],[0,0,0],[2,.08,.16],'iron',TRIM); wallOff(...pickXZ(t.at(1.35,0,e*2.2)),1,.09,0,24); } }
+  {
+    const zone = map.ZONES[3].p,
+      tools = gatehouse(186.38, -2, 0, 2.2, 4.4, { post: 0.8, deep: 1.7, roofed: 2.4 });
+    for (const side of [-1, 1]) {
+      tools('box', [0, 1.6, side * 3.05], [0, 0, 0], [1.7, 0.9, 4.6], 'plaster');
+      wallOff(186.38, -2 + side * 3.05, 0.85, 0.45, 0, 30);
+      lantern(tools.at(-1.3, 3.1, side * 1.7), 1.4);
+    }
+    tools('box', [-0.5, 3.6, 0], [0, 0, 0], [0.12, 3, 0.7], 'bone', TRIM);
+    drop(thing([186.38, 17, -2], 180), [0.58, 3.6, 0], 0.6);
+    for (const side of [-1, 1]) {
+      tools('box', [1.35, 1.5, side * 2.2], [0, 0, 0], [2.0, 0.18, 3.2], 'wood');
+      for (const up of [0.6, 1.5, 2.4]) tools('box', [1.35, up, side * 2.08], [0, 0, 0], [2, 0.08, 0.16], 'iron', TRIM);
+      wallOff(...pickXZ(tools.at(1.35, 0, side * 2.2)), 1, 0.09, 0, 24);
+    }
+  }
   // ---------- 13 the court ----------
-  fire(on(206,0),1.2); // hedges round the fire
+  fire(on(206, 0), 1.2); // hedges round the fire
   // A hedge along a line, like the one round the Shogun's arena.
-  const hedge=line => { for (let i=1;i<line.length;i++) { const [a,b]=[line[i-1],line[i]], l=Math.hypot(b[0]-a[0],b[1]-a[1]), yaw=Math.atan2(b[1]-a[1],b[0]-a[0])/D, n=Math.round(l/.95); for (let k=0;k<n+(i===line.length-1);k++) { const x=lerp(a[0],b[0],k/n), z=lerp(a[1],b[1],k/n), h=1.35+.3*Math.abs(Math.sin(x*7.3+z*3.1)), w=1.25+.2*Math.abs(Math.sin(x*3.7+z)), y=ground(x,z), m=['bushA','bushB','bushA','bushC'][Math.floor(Math.abs(x*13+z*7))%4]; named('hedge'); add('cylinder',[x,y+h*.24,z],[0,x*50,0],[w*.8,w*.8,h*.52],m,{ sides:7, top:1.25 }); add('cylinder',[x,y+h*.74,z],[0,x*50,0],[w,w,h*.52],m,{ sides:7, top:.5 }); } wallOff((a[0]+b[0])/2,(a[1]+b[1])/2,l/2+.3,.42,yaw); } };
-  hedge([[199.4,-8.6],[204,-10.2],[208.6,-10.2],[213,-8.4]]); hedge([[199.4,8.6],[204,10.2],[208.6,10.2],[213,8.4]]); for (const [x,z] of [[198.2,-5.6],[198.2,5.6],[215,-4.8],[215,4.8]]) basket(x,z); rack(203.4,8.2,-90); rack(207,-8.6,90); crate(211.6,6.6,.8,15); crate(211.2,7.5,.6,50); nobori(222.6,5.6,180,6.2); nobori(222.6,-5.6,180,6.2);
+  const hedge = line => {
+    for (let i = 1; i < line.length; i++) {
+      const [start, end] = [line[i - 1], line[i]],
+        distance = Math.hypot(end[0] - start[0], end[1] - start[1]),
+        yaw = Math.atan2(end[1] - start[1], end[0] - start[0]) / DEGREE,
+        count = Math.round(distance / 0.95);
+      for (let index = 0; index < count + (i === line.length - 1); index++) {
+        const x = lerp(start[0], end[0], index / count),
+          z = lerp(start[1], end[1], index / count),
+          height = 1.35 + 0.3 * Math.abs(Math.sin(x * 7.3 + z * 3.1)),
+          width = 1.25 + 0.2 * Math.abs(Math.sin(x * 3.7 + z)),
+          y = ground(x, z),
+          material = ['bushA', 'bushB', 'bushA', 'bushC'][Math.floor(Math.abs(x * 13 + z * 7)) % 4];
+        named('hedge');
+        add('cylinder', [x, y + height * 0.24, z], [0, x * 50, 0], [width * 0.8, width * 0.8, height * 0.52], material, {
+          sides: 7,
+          top: 1.25,
+        });
+        add('cylinder', [x, y + height * 0.74, z], [0, x * 50, 0], [width, width, height * 0.52], material, { sides: 7, top: 0.5 });
+      }
+      wallOff((start[0] + end[0]) / 2, (start[1] + end[1]) / 2, distance / 2 + 0.3, 0.42, yaw);
+    }
+  };
+  hedge([
+    [199.4, -8.6],
+    [204, -10.2],
+    [208.6, -10.2],
+    [213, -8.4],
+  ]);
+  hedge([
+    [199.4, 8.6],
+    [204, 10.2],
+    [208.6, 10.2],
+    [213, 8.4],
+  ]);
+  for (const [x, z] of [
+    [198.2, -5.6],
+    [198.2, 5.6],
+    [215, -4.8],
+    [215, 4.8],
+  ])
+    basket(x, z);
+  rack(203.4, 8.2, -90);
+  rack(207, -8.6, 90);
+  crate(211.6, 6.6, 0.8, 15);
+  crate(211.2, 7.5, 0.6, 50);
+  nobori(222.6, 5.6, 180, 6.2);
+  nobori(222.6, -5.6, 180, 6.2);
   // two storehouses with white walls
-  for (const [x,z,yaw] of [[212.5,-23.5,90],[221,-19.5,150]]) { named('storehouse'); const t=thing([x,17,z],yaw); t('box',[0,1.9,0],[0,0,0],[4.6,5.6,4.2],'plaster'); t('box',[0,.5,0],[0,0,0],[4.75,5.75,1.4],'tile2',TRIM); t('box',[2.34,1.4,0],[0,0,0],[.14,1.7,2.4],'beam',TRIM); t('box',[2.42,1.4,0],[0,0,0],[.1,.12,2.4],'iron',TRIM); for (const e of [-1,1]) t('box',[2.33,3.1,e*1.7],[0,0,0],[.1,.7,.7],'dark',TRIM); roof(t,[0,3.95,0],2.8,2.3,1.8,.55,'tile'); wallOff(x,z,2.42,2.92,yaw,30); }
+  for (const [x, z, yaw] of [
+    [212.5, -23.5, 90],
+    [221, -19.5, 150],
+  ]) {
+    named('storehouse');
+    const tools = thing([x, 17, z], yaw);
+    tools('box', [0, 1.9, 0], [0, 0, 0], [4.6, 5.6, 4.2], 'plaster');
+    tools('box', [0, 0.5, 0], [0, 0, 0], [4.75, 5.75, 1.4], 'tile2', TRIM);
+    tools('box', [2.34, 1.4, 0], [0, 0, 0], [0.14, 1.7, 2.4], 'beam', TRIM);
+    tools('box', [2.42, 1.4, 0], [0, 0, 0], [0.1, 0.12, 2.4], 'iron', TRIM);
+    for (const side of [-1, 1]) tools('box', [2.33, 3.1, side * 1.7], [0, 0, 0], [0.1, 0.7, 0.7], 'dark', TRIM);
+    roof(tools, [0, 3.95, 0], 2.8, 2.3, 1.8, 0.55, 'tile');
+    wallOff(x, z, 2.42, 2.92, yaw, 30);
+  }
   // corner towers on the castle walls
-  const turret=(x, z, y, yaw, w=2.9) => { named('turret'); const t=thing([x,y,z],yaw); t('box',[0,1.6,0],[0,0,0],[2*w,2*w,4],'plaster'); t('box',[0,.4,0],[0,0,0],[2*w+.12,2*w+.12,1.5],'beam',TRIM); roof(t,[0,3.5,0],w,w,1.5,.8,'tile',{ gable:.75 }); t('box',[0,5.2,0],[0,0,0],[2*w-1.5,2*w-1.5,2.4],'plaster'); for (let i=0;i<4;i++) for (const e of [-1,0,1]) { const a=thing([x,y,z],yaw+i*90); a('box',[w-.73,5.3,e*1.25],[0,0,0],[.1,.55,.9],'dark',TRIM); a('box',[w+.02,2.1,e*1.7],[0,0,0],[.1,.5,1],'dark',TRIM); } roof(t,[0,6.3,0],w-.75,w-.75,2.1,.8,'tile'); for (const e of [-1,1]) t('cone',[0,8.9,e*1.35],[0,0,0],[.24,.4,.8],'gold',{ sides:5, ...TRIM }); wallOff(x,z,w+.06,w+.06,yaw,y+30); };
-  turret(193.3,-22.3,17,0); turret(228.2,-20.9,17,0); turret(230.1,20.1,17,0); turret(191.8,8.2,17,0,2.6); turret(266.2,-16.6,23,0,2.6); turret(266.2,16.6,23,0,2.6);
+  const turret = (x, z, y, yaw, width = 2.9) => {
+    named('turret');
+    const tools = thing([x, y, z], yaw);
+    tools('box', [0, 1.6, 0], [0, 0, 0], [2 * width, 2 * width, 4], 'plaster');
+    tools('box', [0, 0.4, 0], [0, 0, 0], [2 * width + 0.12, 2 * width + 0.12, 1.5], 'beam', TRIM);
+    roof(tools, [0, 3.5, 0], width, width, 1.5, 0.8, 'tile', { gable: 0.75 });
+    tools('box', [0, 5.2, 0], [0, 0, 0], [2 * width - 1.5, 2 * width - 1.5, 2.4], 'plaster');
+    for (let i = 0; i < 4; i++)
+      for (const edge of [-1, 0, 1]) {
+        const piece = thing([x, y, z], yaw + i * 90);
+        piece('box', [width - 0.73, 5.3, edge * 1.25], [0, 0, 0], [0.1, 0.55, 0.9], 'dark', TRIM);
+        piece('box', [width + 0.02, 2.1, edge * 1.7], [0, 0, 0], [0.1, 0.5, 1], 'dark', TRIM);
+      }
+    roof(tools, [0, 6.3, 0], width - 0.75, width - 0.75, 2.1, 0.8, 'tile');
+    for (const side of [-1, 1]) tools('cone', [0, 8.9, side * 1.35], [0, 0, 0], [0.24, 0.4, 0.8], 'gold', { sides: 5, ...TRIM });
+    wallOff(x, z, width + 0.06, width + 0.06, yaw, y + 30);
+  };
+  turret(193.3, -22.3, 17, 0);
+  turret(228.2, -20.9, 17, 0);
+  turret(230.1, 20.1, 17, 0);
+  turret(191.8, 8.2, 17, 0, 2.6);
+  turret(266.2, -16.6, 23, 0, 2.6);
+  turret(266.2, 16.6, 23, 0, 2.6);
   // ---------- 14 the hidden garden: raked sand, three rocks, a pine and a small chest ----------
-  add('cylinder',[205.5,17.03,22.4],[0,0,0],[13,8.4,.1],'bone',{ sides:12, ...TRIM, floor:true }); for (const [x,z,r0] of [[203.4,21.6,1.6],[208.2,23.6,1.3]]) for (let k=0;k<3;k++) for (let i=0;i<14;i++) { const r=r0+k*.36, a=i*360/14; add('box',[x+Math.cos(a*D)*r,17.085,z+Math.sin(a*D)*r],[0,a+90,0],[r*.46,.07,.03],'reed2',{ ...TRIM, floor:true }); }
-  rock(203.4,21.6,1.8,1.5); rock(208.2,23.6,1.3,2); rock(207,20.6,.8,.5); pine(213.6,25.2,1.1,200); maple(195.4,25,1.05,'maple'); maple(219.4,24.2,1,'maple2'); toro(212.4,18.2); toro(199.4,17.4);
+  add('cylinder', [205.5, 17.03, 22.4], [0, 0, 0], [13, 8.4, 0.1], 'bone', { sides: 12, ...TRIM, floor: true });
+  for (const [x, z, middleRight] of [
+    [203.4, 21.6, 1.6],
+    [208.2, 23.6, 1.3],
+  ])
+    for (let scale = 0; scale < 3; scale++)
+      for (let i = 0; i < 14; i++) {
+        const right = middleRight + scale * 0.36,
+          angle = (i * 360) / 14;
+        add(
+          'box',
+          [x + Math.cos(angle * DEGREE) * right, 17.085, z + Math.sin(angle * DEGREE) * right],
+          [0, angle + 90, 0],
+          [right * 0.46, 0.07, 0.03],
+          'reed2',
+          { ...TRIM, floor: true },
+        );
+      }
+  rock(203.4, 21.6, 1.8, 1.5);
+  rock(208.2, 23.6, 1.3, 2);
+  rock(207, 20.6, 0.8, 0.5);
+  pine(213.6, 25.2, 1.1, 200);
+  maple(195.4, 25, 1.05, 'maple');
+  maple(219.4, 24.2, 1, 'maple2');
+  toro(212.4, 18.2);
+  toro(199.4, 17.4);
   // ---------- 15 the great stairs and the terrace ----------
-  { const S=L.STAIR, n=26, w=(S.to-S.from)/n; for (let i=0;i<n;i++) { const h=lerp(S.y[0],S.y[1],(i+.5)/n); add('box',[S.from+(i+.5)*w,(h+16.6)/2,0],[0,0,0],[w+.01,2*S.w,h-16.6],['ishi2','step','ishi2'][i%3],{ floor:true, castShadow:true }); } add('box',[237.6,20,0],[0,0,0],[1.85,2*S.w,6.04],'ishi2',{ floor:true }); for (const e of [-1,1]) { toro(223.4,e*4.7,1.15); toro(240.6,e*5.2,1.15); nobori(244.5,e*11.5,180,6.4); nobori(251,e*12.4,180,6.4); basket(265.4,e*6.4,1.15); } }
-  sake(258.5,12.3,2); sake(259.5,12.8,2); bale(262,11.8,20,3); rack(254.6,16.2,-90); rack(247,-15.6,90); pine(243.4,16.4,1.15); pine(243,-16.4,1.15); maple(256,-17.8,1.1,'maple'); crate(256.6,-13.4,.9,10);
+  {
+    const stair = map.STAIR,
+      count = 26,
+      width = (stair.to - stair.from) / count;
+    for (let i = 0; i < count; i++) {
+      const height = lerp(stair.y[0], stair.y[1], (i + 0.5) / count);
+      add(
+        'box',
+        [stair.from + (i + 0.5) * width, (height + 16.6) / 2, 0],
+        [0, 0, 0],
+        [width + 0.01, 2 * stair.w, height - 16.6],
+        ['ishi2', 'step', 'ishi2'][i % 3],
+        { floor: true, castShadow: true },
+      );
+    }
+    add('box', [237.6, 20, 0], [0, 0, 0], [1.85, 2 * stair.w, 6.04], 'ishi2', { floor: true });
+    for (const side of [-1, 1]) {
+      toro(223.4, side * 4.7, 1.15);
+      toro(240.6, side * 5.2, 1.15);
+      nobori(244.5, side * 11.5, 180, 6.4);
+      nobori(251, side * 12.4, 180, 6.4);
+      basket(265.4, side * 6.4, 1.15);
+    }
+  }
+  sake(258.5, 12.3, 2);
+  sake(259.5, 12.8, 2);
+  bale(262, 11.8, 20, 3);
+  rack(254.6, 16.2, -90);
+  rack(247, -15.6, 90);
+  pine(243.4, 16.4, 1.15);
+  pine(243, -16.4, 1.15);
+  maple(256, -17.8, 1.1, 'maple');
+  crate(256.6, -13.4, 0.9, 10);
   // ---------- 16 the great gate ----------
-  { const Q=L.DOOR, x=Q.x, y=23; named('threshold'); add('box',[x,y-.08,0],[0,0,0],[2.8,2*Q.half+.1,.2],'ishi2',TRIM); for (const e of [-1,1]) { const line=[[x,e*(Q.half+1.5)],[x,e*20.6]]; whiteWall(line,false,() => y,3.4); band(line,false,() => y,[[-.55,-.5],[-.5,.9],[.5,.9],[.55,-.5]],'ishi',{ castShadow:false }); guard(line,false,0,-.55,.55,y-.5,y+3.6,{ top:60 }); named('gate post'); add('box',[x,y+3,e*(Q.half+.75)],[0,0,0],[1.5,1.5,7],'beam'); add('box',[x,y+.3,e*(Q.half+.75)],[0,0,0],[1.8,1.8,.9],'ishi2',TRIM); for (const u of [1.6,4.4]) add('box',[x,y+u,e*(Q.half+.75)],[0,0,0],[1.6,1.6,.22],'iron',TRIM); wallOff(x,e*(Q.half+.8),.8,.8,0,60); }
-    add('box',[x,y+Q.high+.45,0],[0,0,0],[1.3,2*Q.half+3.4,.9],'beam'); const t=thing([x,y,0],0); roof(t,[0,Q.high+1,0],Q.half+2,1.9,1.1,.9,'tile',{ gable:.86 }); add('box',[x,y+Q.high+2.5,0],[0,0,0],[2.6,2*Q.half+2,2.2],'plaster'); for (let i=-3;i<4;i++) for (const e of [-1,1]) add('box',[x+e*1.31,y+Q.high+2.7,i*1.05],[0,0,0],[.08,.6,1],i%2?'dark':'beam',TRIM); roof(t,[0,Q.high+3.5,0],Q.half+1.4,1.5,2.6,1.3,'tile'); for (const e of [-1,1]) { t('cone',[0,Q.high+6.9,e*2.7],[0,0,0],[.34,.5,1.2],'gold',{ sides:5, ...TRIM }); warCloth(thing([x,y,e*(Q.half+.75)],180),[1.02,5.3,0],1.1,3.4,[1]); } }
+  {
+    const door = map.DOOR,
+      x = door.x,
+      y = 23;
+    named('threshold');
+    add('box', [x, y - 0.08, 0], [0, 0, 0], [2.8, 2 * door.half + 0.1, 0.2], 'ishi2', TRIM);
+    for (const side of [-1, 1]) {
+      const line = [
+        [x, side * (door.half + 1.5)],
+        [x, side * 20.6],
+      ];
+      whiteWall(line, false, () => y, 3.4);
+      band(
+        line,
+        false,
+        () => y,
+        [
+          [-0.55, -0.5],
+          [-0.5, 0.9],
+          [0.5, 0.9],
+          [0.55, -0.5],
+        ],
+        'ishi',
+        { castShadow: false },
+      );
+      guard(line, false, 0, -0.55, 0.55, y - 0.5, y + 3.6, { top: 60 });
+      named('gate post');
+      add('box', [x, y + 3, side * (door.half + 0.75)], [0, 0, 0], [1.5, 1.5, 7], 'beam');
+      add('box', [x, y + 0.3, side * (door.half + 0.75)], [0, 0, 0], [1.8, 1.8, 0.9], 'ishi2', TRIM);
+      for (const up of [1.6, 4.4]) add('box', [x, y + up, side * (door.half + 0.75)], [0, 0, 0], [1.6, 1.6, 0.22], 'iron', TRIM);
+      wallOff(x, side * (door.half + 0.8), 0.8, 0.8, 0, 60);
+    }
+    add('box', [x, y + door.high + 0.45, 0], [0, 0, 0], [1.3, 2 * door.half + 3.4, 0.9], 'beam');
+    const tools = thing([x, y, 0], 0);
+    roof(tools, [0, door.high + 1, 0], door.half + 2, 1.9, 1.1, 0.9, 'tile', { gable: 0.86 });
+    add('box', [x, y + door.high + 2.5, 0], [0, 0, 0], [2.6, 2 * door.half + 2, 2.2], 'plaster');
+    for (let i = -3; i < 4; i++)
+      for (const side of [-1, 1])
+        add('box', [x + side * 1.31, y + door.high + 2.7, i * 1.05], [0, 0, 0], [0.08, 0.6, 1], i % 2 ? 'dark' : 'beam', TRIM);
+    roof(tools, [0, door.high + 3.5, 0], door.half + 1.4, 1.5, 2.6, 1.3, 'tile');
+    for (const side of [-1, 1]) {
+      tools('cone', [0, door.high + 6.9, side * 2.7], [0, 0, 0], [0.34, 0.5, 1.2], 'gold', { sides: 5, ...TRIM });
+      warCloth(thing([x, y, side * (door.half + 0.75)], 180), [1.02, 5.3, 0], 1.1, 3.4, [1]);
+    }
+  }
   // ---------- 17 the keep ----------
-  { const x=330, y=28, t=thing([x,y,0],180); let u=0; [[13,11,5.2,2.6],[10.4,8.8,4.4,2.3],[8,6.8,4,2.1],[5.8,5,3.8,3.6]].forEach(([w,d,h,rise],i) => { t('box',[0,u+h/2-.4,0],[0,0,0],[2*d,2*w,h+1.4],'plaster'); t('box',[0,u+h*.2,0],[0,0,0],[2*d+.14,2*w+.14,h*.42],'beam',TRIM); for (let k=0;k<4;k++) { const a=thing([x,y,0],180+k*90), [f,s]=k%2?[w,d]:[d,w], n=Math.floor(s*.62); for (let j=0;j<n;j++) { const r=((j+.5)/n-.5)*2*(s-1); a('box',[f+.04,u+h*.68,r],[0,0,0],[.14,.8,h*.26],'dark',TRIM); for (const q of [-.2,.1]) a('box',[f+.12,u+h*.68,r+q],[0,0,0],[.06,.09,h*.26],'paper2',TRIM); } }
-      const last=i===3; roof(t,[0,u+h,0],w,d,last?rise:rise+1.4,1.7,'tile',{ gable:last?.7:.72, turn:.5, thick:.34 }); if (!last) for (const [k,s] of i%2?[[0,1.2]]:[[0,1],[90,.8],[-90,.8]]) { const a=thing([x,y,0],180+k), f=(k?w:d)+.7, W=(3.4-i*.4)*s, H=W*.95, z=u+h+.35; const q=(p, v, r) => a.at(p,v,r); shell([[q(f,z,-W),q(f,z,W),q(f,z+H,0)],[q(f,z,-W),q(f,z+H,0),q(f-3,z+H,0),q(f-3,z,-W)],[q(f,z,W),q(f,z+H,0),q(f-3,z+H,0),q(f-3,z,W)]],'tile',{ from:q(f-1.5,z+H*.25,0), castShadow:true }); shell([[q(f+.04,z+.12,-W*.72),q(f+.04,z+.12,W*.72),q(f+.04,z+H*.8,0)]],'plaster',{ normal:a.at(1,0,0).map((v,j) => v-a.at(0,0,0)[j]), castShadow:false }); if (i===0&&!k) drop(a,[f+.08,z+H*.34,0],1.3); } u+=h+rise*.62; });
-    for (const e of [-1,1]) { const p=[0,u+3.6*.38+.1,e*4.3]; t('cone',[0,p[1]+.8,p[2]],[0,0,e*-14],[.6,1,2],'gold',{ sides:5, ...TRIM }); t('box',[0,p[1]+.1,p[2]],[0,0,0],[.6,1.1,.5],'gold',TRIM); } }
+  {
+    const x = 330,
+      y = 28,
+      tools = thing([x, y, 0], 180);
+    let up = 0;
+    [
+      [13, 11, 5.2, 2.6],
+      [10.4, 8.8, 4.4, 2.3],
+      [8, 6.8, 4, 2.1],
+      [5.8, 5, 3.8, 3.6],
+    ].forEach(([width, depth, height, rise], i) => {
+      tools('box', [0, up + height / 2 - 0.4, 0], [0, 0, 0], [2 * depth, 2 * width, height + 1.4], 'plaster');
+      tools('box', [0, up + height * 0.2, 0], [0, 0, 0], [2 * depth + 0.14, 2 * width + 0.14, height * 0.42], 'beam', TRIM);
+      for (let index = 0; index < 4; index++) {
+        const piece = thing([x, y, 0], 180 + index * 90),
+          [ahead, sideways] = index % 2 ? [width, depth] : [depth, width],
+          groundHeight = Math.floor(sideways * 0.62);
+        for (let row = 0; row < groundHeight; row++) {
+          const right = ((row + 0.5) / groundHeight - 0.5) * 2 * (sideways - 1);
+          piece('box', [ahead + 0.04, up + height * 0.68, right], [0, 0, 0], [0.14, 0.8, height * 0.26], 'dark', TRIM);
+          for (const lean of [-0.2, 0.1])
+            piece('box', [ahead + 0.12, up + height * 0.68, right + lean], [0, 0, 0], [0.06, 0.09, height * 0.26], 'paper2', TRIM);
+        }
+      }
+      const last = i === 3;
+      roof(tools, [0, up + height, 0], width, depth, last ? rise : rise + 1.4, 1.7, 'tile', {
+        gable: last ? 0.7 : 0.72,
+        turn: 0.5,
+        thick: 0.34,
+      });
+      if (!last)
+        for (const [index, scale] of i % 2
+          ? [[0, 1.2]]
+          : [
+              [0, 1],
+              [90, 0.8],
+              [-90, 0.8],
+            ]) {
+          const piece = thing([x, y, 0], 180 + index),
+            ahead = (index ? width : depth) + 0.7,
+            ridgeWide = (3.4 - i * 0.4) * scale,
+            ridgeDeep = ridgeWide * 0.95,
+            z = up + height + 0.35;
+          const partAt = (place, value, right) => piece.at(place, value, right);
+          shell(
+            [
+              [partAt(ahead, z, -ridgeWide), partAt(ahead, z, ridgeWide), partAt(ahead, z + ridgeDeep, 0)],
+              [
+                partAt(ahead, z, -ridgeWide),
+                partAt(ahead, z + ridgeDeep, 0),
+                partAt(ahead - 3, z + ridgeDeep, 0),
+                partAt(ahead - 3, z, -ridgeWide),
+              ],
+              [
+                partAt(ahead, z, ridgeWide),
+                partAt(ahead, z + ridgeDeep, 0),
+                partAt(ahead - 3, z + ridgeDeep, 0),
+                partAt(ahead - 3, z, ridgeWide),
+              ],
+            ],
+            'tile',
+            { from: partAt(ahead - 1.5, z + ridgeDeep * 0.25, 0), castShadow: true },
+          );
+          shell(
+            [
+              [
+                partAt(ahead + 0.04, z + 0.12, -ridgeWide * 0.72),
+                partAt(ahead + 0.04, z + 0.12, ridgeWide * 0.72),
+                partAt(ahead + 0.04, z + ridgeDeep * 0.8, 0),
+              ],
+            ],
+            'plaster',
+            { normal: piece.at(1, 0, 0).map((value, axis) => value - piece.at(0, 0, 0)[axis]), castShadow: false },
+          );
+          if (i === 0 && !index) drop(piece, [ahead + 0.08, z + ridgeDeep * 0.34, 0], 1.3);
+        }
+      up += height + rise * 0.62;
+    });
+    for (const side of [-1, 1]) {
+      const place = [0, up + 3.6 * 0.38 + 0.1, side * 4.3];
+      tools('cone', [0, place[1] + 0.8, place[2]], [0, 0, side * -14], [0.6, 1, 2], 'gold', { sides: 5, ...TRIM });
+      tools('box', [0, place[1] + 0.1, place[2]], [0, 0, 0], [0.6, 1.1, 0.5], 'gold', TRIM);
+    }
+  }
 
   // ---------- trees and rocks on the rest of the land ----------
-  const clear=(x, z, m) => !L.zoneAt(x,z)&&L.ZONES.every(Z => L.zoned(x,z,Z)>4)&&L.edge(x,z)>3.7&&floorAt(x,z).d>m&&L.gorge(x,z)>7.4&&!L.FENCES.some(({ p:[a,b] }) => { const l=(b[0]-a[0])**2+(b[1]-a[1])**2, t=Math.min(1,Math.max(0,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l)); return Math.hypot(x-a[0]-(b[0]-a[0])*t,z-a[1]-(b[1]-a[1])*t)<1.4; })&&!solid.some(s => Math.hypot(s[0]-x,s[1]-z)<Math.hypot(s[2],s[3]||0)+m)&&L.land(x+.6,z)-L.land(x-.6,z)<1&&L.land(x,z+.6)-L.land(x,z-.6)<1;
-  const grow=(n, x0, x1, z0, z1, m, fn) => { for (let i=0;i<n;i++) { const x=rr(x0,x1), z=rr(z0,z1); if (clear(x,z,m)) fn(x,z,i); } };
-  grow(70,-6,66,-28,28,1.7,(x,z,i) => i%5===0?maple(x,z,rr(.85,1.1)):i%5===1?pine(x,z,rr(.85,1.1)):i%5===2?rock(x,z,rr(.7,1.5)):small(x,z,rr(.8,1.15))); grow(40,80,99,-20,16,1.8,(x,z,i) => i%3?maple(x,z,rr(.85,1.05)):rock(x,z,rr(.7,1.3))); grow(110,83,102,-78,-18,1.5,(x,z,i) => i%4?small(x,z,rr(.7,1.1)):rock(x,z,rr(.6,1.2))); grow(60,104,170,-18,-10,1.6,(x,z,i) => i%3?maple(x,z,rr(.8,1)):small(x,z,rr(.8,1))); grow(50,94,133,-110,-74,1.8,(x,z,i) => i%3?small(x,z,rr(.8,1.1)):dead(x,z,rr(.8,1.1))); grow(60,130,206,-100,-36,1.7,(x,z,i) => i%3?small(x,z,rr(.7,1)):rock(x,z,rr(.7,1.3))); grow(60,146,188,-14,26,1.8,(x,z,i) => i%3===0?pine(x,z,rr(.85,1)):i%3===1?maple(x,z,rr(.8,1)):rock(x,z,rr(.7,1.2)));
-  grow(420,-6,99,-28,30,.9,(x,z) => R()<.6?reeds(x,z,rr(.8,1.1)):grass(x,z)); grow(260,80,206,-108,26,.9,(x,z) => R()<.25?reeds(x,z,.9):grass(x,z));
-  // What stands round the Shogun's arena is in the way: the hedge up to where it stops short of the gate's wall, the lanterns, his standard, stool and sword rack.
-  for (let a=-150;a<=150;a+=10) wallOff(bx+Math.cos(a*D)*18.1,bz+Math.sin(a*D)*18.1,1.62,.8,a+90,L.BOSS.up+2);
-  for (const e of [-1,1]) for (const f of [-1,1]) block(bx+f*12.06,bz+e*9.42,.37,L.BOSS.up+1.7);
-  block(bx+16.35,bz,.25); block(bx+15.6,bz+1.9,.33,L.BOSS.up+.5); wallOff(bx+15.76,bz-2,.68,.2,90,L.BOSS.up+.85);
-  if (!ramp) return { pieces:P, solid };
+  const clear = (x, z, margin) =>
+    !map.zoneAt(x, z) &&
+    map.ZONES.every(zone => map.zoned(x, z, zone) > 4) &&
+    map.edge(x, z) > 3.7 &&
+    floorAt(x, z).d > margin &&
+    map.gorge(x, z) > 7.4 &&
+    !map.FENCES.some(({ p: [start, end] }) => {
+      const length = (end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2,
+        share = Math.min(1, Math.max(0, ((x - start[0]) * (end[0] - start[0]) + (z - start[1]) * (end[1] - start[1])) / length));
+      return Math.hypot(x - start[0] - (end[0] - start[0]) * share, z - start[1] - (end[1] - start[1]) * share) < 1.4;
+    }) &&
+    !solid.some(stone => Math.hypot(stone[0] - x, stone[1] - z) < Math.hypot(stone[2], stone[3] || 0) + margin) &&
+    map.land(x + 0.6, z) - map.land(x - 0.6, z) < 1 &&
+    map.land(x, z + 0.6) - map.land(x, z - 0.6) < 1;
+  const grow = (count, fromX, toX, fromZ, toZ, margin, action) => {
+    for (let i = 0; i < count; i++) {
+      const x = randomIn(fromX, toX),
+        z = randomIn(fromZ, toZ);
+      if (clear(x, z, margin)) action(x, z, i);
+    }
+  };
+  grow(70, -6, 66, -28, 28, 1.7, (x, z, i) =>
+    i % 5 === 0
+      ? maple(x, z, randomIn(0.85, 1.1))
+      : i % 5 === 1
+        ? pine(x, z, randomIn(0.85, 1.1))
+        : i % 5 === 2
+          ? rock(x, z, randomIn(0.7, 1.5))
+          : small(x, z, randomIn(0.8, 1.15)),
+  );
+  grow(40, 80, 99, -20, 16, 1.8, (x, z, i) => (i % 3 ? maple(x, z, randomIn(0.85, 1.05)) : rock(x, z, randomIn(0.7, 1.3))));
+  grow(110, 83, 102, -78, -18, 1.5, (x, z, i) => (i % 4 ? small(x, z, randomIn(0.7, 1.1)) : rock(x, z, randomIn(0.6, 1.2))));
+  grow(60, 104, 170, -18, -10, 1.6, (x, z, i) => (i % 3 ? maple(x, z, randomIn(0.8, 1)) : small(x, z, randomIn(0.8, 1))));
+  grow(50, 94, 133, -110, -74, 1.8, (x, z, i) => (i % 3 ? small(x, z, randomIn(0.8, 1.1)) : dead(x, z, randomIn(0.8, 1.1))));
+  grow(60, 130, 206, -100, -36, 1.7, (x, z, i) => (i % 3 ? small(x, z, randomIn(0.7, 1)) : rock(x, z, randomIn(0.7, 1.3))));
+  grow(60, 146, 188, -14, 26, 1.8, (x, z, i) =>
+    i % 3 === 0 ? pine(x, z, randomIn(0.85, 1)) : i % 3 === 1 ? maple(x, z, randomIn(0.8, 1)) : rock(x, z, randomIn(0.7, 1.2)),
+  );
+  grow(420, -6, 99, -28, 30, 0.9, (x, z) => (random() < 0.6 ? reeds(x, z, randomIn(0.8, 1.1)) : grass(x, z)));
+  grow(260, 80, 206, -108, 26, 0.9, (x, z) => (random() < 0.25 ? reeds(x, z, 0.9) : grass(x, z)));
+  // What stands round the Shogun's arena is in the way: the hedge up to where it stops short of the gate's wall, the lanterns, his
+  // standard, stool and sword rack.
+  for (let angle = -150; angle <= 150; angle += 10)
+    wallOff(endX + Math.cos(angle * DEGREE) * 18.1, endZ + Math.sin(angle * DEGREE) * 18.1, 1.62, 0.8, angle + 90, map.BOSS.up + 2);
+  for (const side of [-1, 1]) for (const end of [-1, 1]) block(endX + end * 12.06, endZ + side * 9.42, 0.37, map.BOSS.up + 1.7);
+  block(endX + 16.35, endZ, 0.25);
+  block(endX + 15.6, endZ + 1.9, 0.33, map.BOSS.up + 0.5);
+  wallOff(endX + 15.76, endZ - 2, 0.68, 0.2, 90, map.BOSS.up + 0.85);
+  if (!ramp) return { pieces: points, solid };
 
   // ---------- what lies far away ----------
-  for (const [x,z,r,h,m] of [[40,-360,80,64,'far2'],[150,-420,110,92,'far3'],[290,-380,90,74,'far2'],[470,-300,100,86,'far3'],[560,-90,90,70,'far2'],[600,140,110,84,'far3'],[430,300,90,60,'far2'],[250,340,100,70,'far3'],[60,320,90,58,'far2'],[-160,260,90,66,'far3'],[-300,60,90,60,'far2'],[-260,-190,110,84,'far3'],[-90,-300,80,58,'far2']]) { add('cone',[x,L.LOW+h*.46,z],[0,x%50,0],[r*2.7,r*2.4,h],m,{ sides:7, castShadow:false }); add('cone',[x+r*.95,L.LOW+h*.3,z+r*.25],[0,x%70,0],[r*1.9,r*1.7,h*.66],m,{ sides:6, castShadow:false }); }
-  add('cone',[520,L.LOW+62,-470],[0,10,0],[430,430,172],'far',{ sides:12, castShadow:false }); add('cone',[520,L.LOW+62+59.4,-470],[0,10,0],[134,134,53.6],'snow',{ sides:12, castShadow:false }); // the one great mountain
-  { for (let i=0;i<260;i++) { const a=rr(0,6.28), r=rr(1.1,2.3), x=170+Math.cos(a)*170*r, z=-10+Math.sin(a)*105*r; if (L.shore(x,z)>-7) continue; const k=rr(1,1.9), m=pick(['cedar','cedar2','maple','maple2','ginkgo','cedar']); add('cone',[x,L.LOW+3*k,z],[0,rr(0,60),0],[4.4*k,4.4*k,7*k],m,{ sides:6, castShadow:false, trim:true }); } for (let i=0;i<90;i++) { const x=rr(108,180), z=rr(-68,-24); if (L.shore(x,z)>-4) continue; const k=rr(.9,1.5); add('cone',[x,L.LOW+3*k,z],[0,rr(0,60),0],[4.4*k,4.4*k,7*k],pick(['cedar','cedar2','maple2']),{ sides:6, castShadow:false, trim:true }); } }
+  for (const [x, z, right, height, material] of [
+    [40, -360, 80, 64, 'far2'],
+    [150, -420, 110, 92, 'far3'],
+    [290, -380, 90, 74, 'far2'],
+    [470, -300, 100, 86, 'far3'],
+    [560, -90, 90, 70, 'far2'],
+    [600, 140, 110, 84, 'far3'],
+    [430, 300, 90, 60, 'far2'],
+    [250, 340, 100, 70, 'far3'],
+    [60, 320, 90, 58, 'far2'],
+    [-160, 260, 90, 66, 'far3'],
+    [-300, 60, 90, 60, 'far2'],
+    [-260, -190, 110, 84, 'far3'],
+    [-90, -300, 80, 58, 'far2'],
+  ]) {
+    add('cone', [x, map.LOW + height * 0.46, z], [0, x % 50, 0], [right * 2.7, right * 2.4, height], material, {
+      sides: 7,
+      castShadow: false,
+    });
+    add(
+      'cone',
+      [x + right * 0.95, map.LOW + height * 0.3, z + right * 0.25],
+      [0, x % 70, 0],
+      [right * 1.9, right * 1.7, height * 0.66],
+      material,
+      { sides: 6, castShadow: false },
+    );
+  }
+  add('cone', [520, map.LOW + 62, -470], [0, 10, 0], [430, 430, 172], 'far', { sides: 12, castShadow: false });
+  // the one great mountain
+  add('cone', [520, map.LOW + 62 + 59.4, -470], [0, 10, 0], [134, 134, 53.6], 'snow', { sides: 12, castShadow: false });
+  {
+    for (let i = 0; i < 260; i++) {
+      const angle = randomIn(0, 6.28),
+        size = randomIn(1.1, 2.3),
+        x = 170 + Math.cos(angle) * 170 * size,
+        z = -10 + Math.sin(angle) * 105 * size;
+      if (map.shore(x, z) > -7) continue;
+      const scale = randomIn(1, 1.9),
+        material = pick(['cedar', 'cedar2', 'maple', 'maple2', 'ginkgo', 'cedar']);
+      add('cone', [x, map.LOW + 3 * scale, z], [0, randomIn(0, 60), 0], [4.4 * scale, 4.4 * scale, 7 * scale], material, {
+        sides: 6,
+        castShadow: false,
+        trim: true,
+      });
+    }
+    for (let i = 0; i < 90; i++) {
+      const x = randomIn(108, 180),
+        z = randomIn(-68, -24);
+      if (map.shore(x, z) > -4) continue;
+      const scale = randomIn(0.9, 1.5);
+      add(
+        'cone',
+        [x, map.LOW + 3 * scale, z],
+        [0, randomIn(0, 60), 0],
+        [4.4 * scale, 4.4 * scale, 7 * scale],
+        pick(['cedar', 'cedar2', 'maple2']),
+        { sides: 6, castShadow: false, trim: true },
+      );
+    }
+  }
 
-  const draw=list => pieces({ ...J, materials:M, pieces:list },ramp); G.add(...draw(P));
-  { const keep=P, g=new T.Group(); P=[]; for (const [x,z,y,k] of [[140,-190,6,1.5],[330,-210,14,1.7],[20,-170,-2,1.3],[-120,-60,2,1.3],[430,-40,22,1.6],[420,130,8,1.6],[240,150,-2,1.6],[90,130,-6,1.4],[-90,110,0,1.4],[140,-45,-9,.5]]) for (let i=0;i<5;i++) add('box',[x+(i-2)*21*k,y+(i%2)*3*k,z+rr(-9,9)*k],[0,rr(-8,8),0],[rr(28,40)*k,rr(12,18)*k,rr(3,5)*k],i%2?'mist':'mist2',{ castShadow:false }); g.add(...draw(P)); P=keep; g.userData.mist=true; G.add(g); } // mist in the valleys, which the map leaves out
+  const draw = list => pieces({ ...nextSky, materials: materials, pieces: list }, ramp);
+  nextGroup.add(...draw(points));
+  {
+    const keep = points,
+      group = new THREE.Group();
+    points = [];
+    for (const [x, z, y, scale] of [
+      [140, -190, 6, 1.5],
+      [330, -210, 14, 1.7],
+      [20, -170, -2, 1.3],
+      [-120, -60, 2, 1.3],
+      [430, -40, 22, 1.6],
+      [420, 130, 8, 1.6],
+      [240, 150, -2, 1.6],
+      [90, 130, -6, 1.4],
+      [-90, 110, 0, 1.4],
+      [140, -45, -9, 0.5],
+    ])
+      for (let i = 0; i < 5; i++)
+        add(
+          'box',
+          [x + (i - 2) * 21 * scale, y + (i % 2) * 3 * scale, z + randomIn(-9, 9) * scale],
+          [0, randomIn(-8, 8), 0],
+          [randomIn(28, 40) * scale, randomIn(12, 18) * scale, randomIn(3, 5) * scale],
+          i % 2 ? 'mist' : 'mist2',
+          { castShadow: false },
+        );
+    group.add(...draw(points));
+    points = keep;
+    group.userData.mist = true;
+    nextGroup.add(group);
+  } // mist in the valleys, which the map leaves out
   // ---------- what moves: the witch's gate and the great doors ----------
-  const moving=(at, fn) => { const keep=P, g=new T.Group(); P=[]; fn(); g.add(...draw(P)); for (const m of g.children) { m.position.set(0,0,0); m.matrixAutoUpdate=true; } P=keep; g.position.set(...at); g.userData.moves=true; G.add(g); return g; }; // userData.moves: the camera asks where it is now
-  const gates=L.GATES.map(({ at:[x,z], dir:[u,w], half }) => moving(on(x,z),() => { const t=thing([0,0,0],Math.atan2(w,u)/D); for (let i=0;i<14;i++) t('box',[0,1.35,-half+.24+i*(2*half-.48)/13],[0,0,0],[.16,.4,2.9],i%2?'wood':'plank2'); for (const y of [.6,2.1]) t('box',[-.12,y,0],[0,0,0],[.14,2*half-.1,.24],'beam'); for (const e of [-1,1]) for (let i=0;i<3;i++) t('box',[e*.14,1.7,-1.3+i*1.3],[0,0,0],[.03,.34,.8],'paper2',TRIM); }));
-  L.GATES.forEach(({ at:[x,z], dir:[u,w], half }) => { const keep=P; P=[]; const y=ground(x,z), t=thing([x,y,z],Math.atan2(w,u)/D); for (const e of [-1,1]) t('box',[0,1.6,e*(half+.05)],[0,0,0],[.5,.5,4.4],'trunk2'); t('box',[0,3.6,0],[0,0,0],[.4,2*half+1.4,.4],'trunk2'); shime(t.at(-.3,3.3,-half),t.at(-.3,3.3,half),1.4); G.add(...draw(P)); P=keep; });
-  const Q=L.DOOR, doors=[-1,1].map(e => moving([Q.x,23,e*Q.half],() => { const t=thing([0,0,0],0), z=u => -e*u, w=Q.long; for (let i=0;i<5;i++) t('box',[0,Q.high/2,z((i+.5)*w/5)],[0,0,0],[Q.thick-.08,w/5-.03,Q.high],i%2?'wood2':'wood'); t('box',[0,Q.high/2,z((Q.half-.01)/2)],[0,0,0],[Q.thick-.16,Q.half-.01,Q.high],'dark'); for (const f of [-1,1]) for (const u of [.7,2.6,4.6]) { t('box',[f*.2,u,z(w/2)],[0,0,0],[.1,w-.06,.34],'iron',TRIM); for (let i=0;i<4;i++) t('box',[f*.26,u,z(.4+i*.75)],[45,0,0],[.1,.17,.17],'gold',TRIM); } const b=thing([0,0,0],180); drop(b,[.27,3.65,e*w/2],1.25); t('box',[-.3,1.45,z(w-.5)],[45,0,0],[.1,.5,.5],'gold',TRIM); }));
+  const moving = (at, action) => {
+    const keep = points,
+      group = new THREE.Group();
+    points = [];
+    action();
+    group.add(...draw(points));
+    for (const part of group.children) {
+      part.position.set(0, 0, 0);
+      part.matrixAutoUpdate = true;
+    }
+    points = keep;
+    group.position.set(...at);
+    group.userData.moves = true;
+    nextGroup.add(group);
+    return group;
+  }; // userData.moves: the camera asks where it is now
+  const gates = map.GATES.map(({ at: [x, z], dir: [up, width], half }) =>
+    moving(on(x, z), () => {
+      const tools = thing([0, 0, 0], Math.atan2(width, up) / DEGREE);
+      for (let i = 0; i < 14; i++)
+        tools('box', [0, 1.35, -half + 0.24 + (i * (2 * half - 0.48)) / 13], [0, 0, 0], [0.16, 0.4, 2.9], i % 2 ? 'wood' : 'plank2');
+      for (const y of [0.6, 2.1]) tools('box', [-0.12, y, 0], [0, 0, 0], [0.14, 2 * half - 0.1, 0.24], 'beam');
+      for (const side of [-1, 1])
+        for (let i = 0; i < 3; i++) tools('box', [side * 0.14, 1.7, -1.3 + i * 1.3], [0, 0, 0], [0.03, 0.34, 0.8], 'paper2', TRIM);
+    }),
+  );
+  map.GATES.forEach(({ at: [x, z], dir: [up, width], half }) => {
+    const keep = points;
+    points = [];
+    const y = ground(x, z),
+      tools = thing([x, y, z], Math.atan2(width, up) / DEGREE);
+    for (const side of [-1, 1]) tools('box', [0, 1.6, side * (half + 0.05)], [0, 0, 0], [0.5, 0.5, 4.4], 'trunk2');
+    tools('box', [0, 3.6, 0], [0, 0, 0], [0.4, 2 * half + 1.4, 0.4], 'trunk2');
+    shime(tools.at(-0.3, 3.3, -half), tools.at(-0.3, 3.3, half), 1.4);
+    nextGroup.add(...draw(points));
+    points = keep;
+  });
+  const door = map.DOOR,
+    doors = [-1, 1].map(side =>
+      moving([door.x, 23, side * door.half], () => {
+        const tools = thing([0, 0, 0], 0),
+          z = up => -side * up,
+          long = door.long;
+        for (let i = 0; i < 5; i++)
+          tools(
+            'box',
+            [0, door.high / 2, z(((i + 0.5) * long) / 5)],
+            [0, 0, 0],
+            [door.thick - 0.08, long / 5 - 0.03, door.high],
+            i % 2 ? 'wood2' : 'wood',
+          );
+        tools('box', [0, door.high / 2, z((door.half - 0.01) / 2)], [0, 0, 0], [door.thick - 0.16, door.half - 0.01, door.high], 'dark');
+        for (const side of [-1, 1])
+          for (const up of [0.7, 2.6, 4.6]) {
+            tools('box', [side * 0.2, up, z(long / 2)], [0, 0, 0], [0.1, long - 0.06, 0.34], 'iron', TRIM);
+            for (let i = 0; i < 4; i++) tools('box', [side * 0.26, up, z(0.4 + i * 0.75)], [45, 0, 0], [0.1, 0.17, 0.17], 'gold', TRIM);
+          }
+        const piece = thing([0, 0, 0], 180);
+        drop(piece, [0.27, 3.65, (side * long) / 2], 1.25);
+        tools('box', [-0.3, 1.45, z(long - 0.5)], [45, 0, 0], [0.1, 0.5, 0.5], 'gold', TRIM);
+      }),
+    );
 
   // ---------- the Shogun's arena ----------
-  if (arena) { const g=new T.Group(); g.add(...pieces({ ...arena, sky:LOOK.sky, pieces:arena.pieces.filter(p => !p.tags?.includes('arena-only')&&!(p.tags?.includes('bush')&&bx+p.location.x/100<L.DOOR.x+1.6)).map(p => p.motion&&!(p.motion.kind in KINDS)?{ ...p, motion:undefined }:p) },ramp,{ uMid:{ value:new T.Vector3(bx,L.BOSS.up,bz) } })); g.position.set(bx,L.BOSS.up,bz); G.add(g); for (const m of g.children) m.updateMatrix(); }
-  const air=buildArena({ ...J, pieces:[] },ramp), sky=air.children[0]; G.userData.mood=air.userData.mood; /* the Shogun turns the sky red, see shogun-blood.js */ sky.scale.setScalar(3.6); sky.userData.air=true; G.add(sky);
-  const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, shut=gates.map(g => g.position.y);
-  // cam: where the camera is. now: { witch, doors, shuts }: seconds since the witch was beaten, and since the great gate was pushed, or -1, and how far it has fallen shut again, from 0 to 1. See shows in castle.js.
-  const frame=(dt, cam, fired, { now }={}) => { now??={ witch:-1, doors:-1, shuts:0 }; sky.position.copy(cam); const o=now.witch<0?0:ease(now.witch/1.6); gates.forEach((g,i) => { g.position.y=shut[i]-o*3.2; g.visible=o<1; }); const k=now.shuts?L.DOOR.wide*(1-ease(now.shuts)):L.doorAt(now.doors); doors.forEach((g,i) => { g.rotation.y=(i?-1:1)*k; }); };
-  return { group:G, frame, sky, haze:LOOK.haze, pieces:P, solid }; }
+  if (arena) {
+    const group = new THREE.Group();
+    group.add(
+      ...pieces(
+        {
+          ...arena,
+          sky: LOOK.sky,
+          pieces: arena.pieces
+            .filter(
+              piece =>
+                !piece.tags?.includes('arena-only') && !(piece.tags?.includes('bush') && endX + piece.location.x / 100 < map.DOOR.x + 1.6),
+            )
+            .map(piece => (piece.motion && !(piece.motion.kind in KINDS) ? { ...piece, motion: undefined } : piece)),
+        },
+        ramp,
+        { uMid: { value: new THREE.Vector3(endX, map.BOSS.up, endZ) } },
+      ),
+    );
+    group.position.set(endX, map.BOSS.up, endZ);
+    nextGroup.add(group);
+    for (const part of group.children) part.updateMatrix();
+  }
+  const air = buildArena({ ...nextSky, pieces: [] }, ramp),
+    sky = air.children[0];
+  nextGroup.userData.mood = air.userData.mood;
+  /* the Shogun turns the sky red, see shogun-blood.js */ sky.scale.setScalar(3.6);
+  sky.userData.air = true;
+  nextGroup.add(sky);
+  const ease = x => {
+      x = Math.min(1, Math.max(0, x));
+      return x * x * (3 - 2 * x);
+    },
+    shut = gates.map(gate => gate.position.y);
+  // cam: where the camera is. now: { witch, doors, shuts }: seconds since the witch was beaten, and since the great gate was pushed, or -1,
+  // and how far it has fallen shut again, from 0 to 1. See shows in castle.js.
+  const frame = (dt, cam, fired, { now } = {}) => {
+    now ??= { witch: -1, doors: -1, shuts: 0 };
+    sky.position.copy(cam);
+    const options = now.witch < 0 ? 0 : ease(now.witch / 1.6);
+    gates.forEach((gate, i) => {
+      gate.position.y = shut[i] - options * 3.2;
+      gate.visible = options < 1;
+    });
+    const scale = now.shuts ? map.DOOR.wide * (1 - ease(now.shuts)) : map.doorAt(now.doors);
+    doors.forEach((door, i) => {
+      door.rotation.y = (i ? -1 : 1) * scale;
+    });
+  };
+  return { group: nextGroup, frame, sky, haze: LOOK.haze, pieces: points, solid };
+}
 // Everything of an arena file but its sky, which stays round the camera.
-function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogDensity:0 } },ramp,over); return g.children.filter(m => m.renderOrder!==-1); }
+function pieces(sky, ramp, over) {
+  const group = buildArena({ ...sky, fog: { ...sky.fog, fogDensity: 0 } }, ramp, over);
+  return group.children.filter(mesh => mesh.renderOrder !== -1);
+}
 
-// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
-FORGET.castle=L.forget;
-WORLDS.castle=(M, ramp) => buildSamurai(ramp,M.shogun);
+// For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come
+// along with it.
+FORGET.castle = map.forget;
+WORLDS.castle = (materials, ramp) => buildSamurai(ramp, materials.shogun);

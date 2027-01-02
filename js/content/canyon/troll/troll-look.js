@@ -4,7 +4,20 @@ import * as HUNTER from './troll-model.js';
 import { TrollSpears } from './troll-spear.js';
 import { appears } from '../../../definitions/registry.js';
 
-appears('trollspear',{ moves:hunter, parts:HUNTER.PARTS, paint:HUNTER.PAINT, fury:HUNTER.FURY, trail:['#fff1d6','#fff1d6'], eyes:.212, pupils:.210, mouth:.042,
-  hands:['spear'], chest:1.35, flows:true, jaw:true, calmBrows:true,
-  frame:{ long:1.18, from:1.8, near:.9, tilt:-9 },
-  extras:() => [TrollSpears] });
+appears('trollspear', {
+  moves: hunter,
+  parts: HUNTER.PARTS,
+  paint: HUNTER.PAINT,
+  fury: HUNTER.FURY,
+  trail: ['#fff1d6', '#fff1d6'],
+  eyes: 0.212,
+  pupils: 0.21,
+  mouth: 0.042,
+  hands: ['spear'],
+  chest: 1.35,
+  flows: true,
+  jaw: true,
+  calmBrows: true,
+  frame: { long: 1.18, from: 1.8, near: 0.9, tilt: -9 },
+  extras: () => [TrollSpears],
+});

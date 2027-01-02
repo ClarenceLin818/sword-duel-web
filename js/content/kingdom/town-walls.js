@@ -1,95 +1,863 @@
-// The two largest things of a kingdom's look: the walls along the ways, and the round tower with floors above each other. They follow the land (town-land.js, area-tower.js), wherever it puts them.
-// draw: for the screen: then their faces are made as well, with a texture where they have one. Without it only the pieces come out that the rules look at. t: the things of town-props.js. L: the land.
+// The two largest things of a kingdom's look: the walls along the ways, and the round tower with floors above each other. They follow the
+// land (town-land.js, area-tower.js), wherever it puts them.
+// draw: for the screen: then their faces are made as well, with a texture where they have one. Without it only the pieces come out that the
+// rules look at. t: the things of town-props.js. L: the land.
 import { RIM, freeAt } from '../../engines/areas/area-tower.js';
 import { roomOf } from '../../engines/areas/area-kinds.js';
 import { TRIM } from './town-props.js';
-const D=Math.PI/180, lerp=(a,b,k) => a+(b-a)*k, STONE=['#7D7B78','#6E6D70','#8A8680','#64636A'], SLAB='#8B8C92';
+const DEGREE = Math.PI / 180,
+  lerp = (from, to, storey) => from + (to - from) * storey,
+  STONE = ['#7D7B78', '#6E6D70', '#8A8680', '#64636A'],
+  SLAB = '#8B8C92';
 
-// Whatever stops the player is something one sees. Each wall is one band along the edge: at every bend both pieces are cut to the same slant, so they meet without a gap and never reach into each other. The boxes that the rules look at are there as well, but aren't drawn.
-export function walls(t, L, draw) { const { R, rr, pick }=t, add=(shape, at, turn, size, mat, o={}) => { if (draw?o.visible!==false:o.visible===false) t.add(shape,at,turn,size,mat,o); };
-  const all=L.edges(), drawn=e => e&&e.style&&!L.end?.mouth(e.x-1,e.z), same=(p, q) => p&&p[0]===q[0]&&p[1]===q[1], from=new Map(all.map(e => [e.a+'',e])), upto=new Map(all.map(e => [e.b+'',e]));
-    // How the edge's end at `p` is cut: the way from the edge's line to a line one metre further out.
-    const slant=(e, o) => { if (!drawn(o)||o===e) return [e.ox,e.oz]; const c=e.ox*o.ox+e.oz*o.oz; if (c<-.35) return [e.ox,e.oz]; return [(e.ox+o.ox)/(1+c),(e.oz+o.oz)/(1+c)]; }, look={ field:.5, cobble:.8, parapet:.52, town:.6, yard:.6, castle:1 };
-    all.forEach((e,i) => { if (!drawn(e)) return; const { x, z, ox, oz, l, ha, hb, style }=e, before=upto.get(e.a+''), after=from.get(e.b+''), A=slant(e,before), B=slant(e,after), yaw=Math.atan2(e.b[1]-e.a[1],e.b[0]-e.a[0])/D, c=Math.cos(yaw*D), s=Math.sin(yaw*D), mid=(ha+hb)/2, low=Math.min(ha,hb), at=(k, o) => [lerp(e.a[0]+A[0]*o,e.b[0]+B[0]*o,k),lerp(e.a[1]+A[1]*o,e.b[1]+B[1]*o,k)], rise=u => (hb-ha)*u/l;
-      const joins=o => drawn(o)&&o.style===style&&e.ox*o.ox+e.oz*o.oz>=-.35;
-      // A piece of the band from k0 to k1 of its length, o0 to o1 metres out and y0 to y1 above the edge's floor. deep: its foot is level, this far below the floor.
-      const band=(o0, o1, y0, y1, m, { k0=0, k1=1, deep=0, ends=false, trim=true }={}) => { const v=(k, o, y) => { const [a,b]=at(k,o); return [a*100,b*100,(lerp(ha,hb,k)+y)*100]; }, faces=[], face=(q, n) => { const t=[c,s], up=Math.abs(n[2])>.5; faces.push({ verts:q, normal:n, uv:q.map(p => [p[0]*t[0]+p[1]*t[1],up?p[0]*-t[1]+p[1]*t[0]:p[2]]) }); }, foot=y0-deep, P=[[o0,foot],[o0,y1],[o1,y1],[o1,foot]].map(([o,y]) => [v(k0,o,y),v(k1,o,y)]), out=[ox,oz,0], L_=[...P[0][0].map((q,n) => P[0][1][n]-q)];
-        face([P[0][0],P[0][1],P[1][1],P[1][0]],[-ox,-oz,0]); face([P[3][0],P[3][1],P[2][1],P[2][0]],out); face([P[1][0],P[1][1],P[2][1],P[2][0]],[0,0,1]); face([P[0][0],P[0][1],P[3][1],P[3][0]],[0,0,-1]);
-        if (k0>0||ends||!joins(before)) face(P.map(q => q[0]),[-c,-s,0]); if (k1<1||ends||!joins(after)) face(P.map(q => q[1]),[c,s,0]); P.length=0;
-        const p0=at((k0+k1)/2,(o0+o1)/2); add('box',[p0[0],mid+(y0+y1)/2,p0[1]],[0,yaw,0],[l*(k1-k0),o1-o0,y1-y0],m,{ own:faces, trim:true, castShadow:!trim }); };
-      const hide=(out, y0, y1, w, m) => add('box',[x+ox*out,mid+(y0+y1)/2,z+oz*out],[0,yaw,0],[l+.12,w,y1-y0],m,{ visible:false }), W=look[style];
-      const bit=(out, u, h, len, w, y, m) => { if (len>l-.1) return; u=Math.max(-(l-len)/2,Math.min((l-len)/2,u)); add('box',[x+ox*out+c*u,mid+rise(u)+y+h/2,z+oz*out+s*u],[0,yaw,0],[len,w,h],m,TRIM); };
-      if (style==='field') { hide(.27,-.5,1.45,.54,'stoneWarm'); band(0,.54,-.5,1.18,['stoneWarm','stoneMid','stoneWarm'][i%3],{ trim:false }); const n=Math.max(1,Math.round(l/.7)); for (let k=0;k<n;k++) band(-.03,.57,1.18,1.36+R()*.22,pick(['stoneLight','stoneWarm','stoneDark']),{ k0:k/n, k1:(k+1)/n, ends:true }); if (i%2) bit(.02,rr(-.6,.6),.3,.6,.1,rr(.2,.8),'stoneDark'); }
-      else if (style==='cobble') { const h=Math.max(1.9,L.bank(x,z)+.3); hide(.4,-.6,h,.8,'stone'); band(0,.8,-.8,h-.14,'stone',{ trim:false }); band(-.06,.05,-.2,.26,'stoneDark'); const n=Math.max(1,Math.round(l/.8)); for (let k=0;k<n;k++) band(-.05,.85,h-.14,h+R()*.1,['stoneLight','stoneMid','stoneWarm'][(i+k)%3],{ k0:k/n, k1:(k+1)/n, ends:true }); for (let k=0;k<Math.round(l*1.6);k++) bit(.0,rr(-l/2,l/2),rr(.2,.34),rr(.3,.55),.1,rr(.3,h-.6),pick(['stoneLight','stoneDark','stoneMid','stoneWarm'])); }
-      else if (style==='parapet') { hide(.26,-1.5,1,.52,'stoneMid'); band(0,.52,-1.5,.92,'stoneMid',{ trim:false }); band(-.08,.6,.92,1.06,'stoneLight'); if (i%2||l>1.8) bit(.26,0,.45,.8,.52,1.03,'stoneMid'); }
-      else if (style==='town') { hide(.3,-1,2.9,.6,'stone'); band(0,.6,-1,2.8,'stone',{ trim:false }); band(-.1,.7,2.8,2.98,'stoneLight'); band(-.07,.05,-.2,.34,'stoneDark'); if (i%2) bit(.0,rr(-.5,.5),.34,.7,.1,rr(.7,2),pick(['stoneDark','stoneLight'])); }
-      else if (style==='yard') { hide(.3,-1,2.7,.6,'stoneWarm'); band(0,.6,-1,1.5,'stoneWarm',{ trim:false }); band(-.08,.68,1.5,1.66,'stoneLight'); band(.24,.36,1.66,2.75,i%2?'banner':'white',{ trim:false }); const q=at(0,.3); add('cylinder',[q[0],ha+2,q[1]],[0,0,0],[.2,.2,4.2],'plank2',{ sides:6, trim:true }); if (i%2) add('box',[q[0]+c*.45,ha+3.75,q[1]+s*.45],[0,yaw,0],[.85,.05,.55],i%4===1?'gold':'banner',TRIM); }
-      else { hide(.5,-1.5,3.8,1,'stone'); band(0,1,-1.5,3.7,'stone',{ trim:false }); band(-.12,1.12,3.7,3.9,'stoneLight'); band(-.08,.05,-.2,.4,'stoneDark'); const n=Math.max(1,Math.round(l/1.05)); for (let k=0;k<n;k++) bit(.75,((k+.5)/n-.5)*l,.62,Math.min(.62,l*.6),.5,3.88,'stoneLight'); if (i%2) bit(-.0,rr(-.5,.5),.34,.7,.1,rr(.9,2.8),pick(['stoneDark','stoneLight'])); if (i%5===2&&l>1.2) { bit(-.05,0,1.9,1.0,.08,1.5,'banner'); bit(-.11,0,.4,.4,.06,2.3,'gold'); } } }); }
+// Whatever stops the player is something one sees. Each wall is one band along the edge: at every bend both pieces are cut to the same
+// slant, so they meet without a gap and never reach into each other. The boxes that the rules look at are there as well, but aren't drawn.
+export function walls(tools, map, draw) {
+  const { R: random, rr: randomIn, pick } = tools,
+    add = (shape, at, turn, size, mat, off = {}) => {
+      if (draw ? off.visible !== false : off.visible === false) tools.add(shape, at, turn, size, mat, off);
+    };
+  const all = map.edges(),
+    drawn = edge => edge && edge.style && !map.end?.mouth(edge.x - 1, edge.z),
+    same = (place, corners) => place && place[0] === corners[0] && place[1] === corners[1],
+    from = new Map(all.map(mesh => [mesh.a + '', mesh])),
+    upto = new Map(all.map(mesh => [mesh.b + '', mesh]));
+  // How the edge's end at `p` is cut: the way from the edge's line to a line one metre further out.
+  const slant = (edge, off) => {
+      if (!drawn(off) || off === edge) return [edge.ox, edge.oz];
+      const alongBoth = edge.ox * off.ox + edge.oz * off.oz;
+      if (alongBoth < -0.35) return [edge.ox, edge.oz];
+      return [(edge.ox + off.ox) / (1 + alongBoth), (edge.oz + off.oz) / (1 + alongBoth)];
+    },
+    look = { field: 0.5, cobble: 0.8, parapet: 0.52, town: 0.6, yard: 0.6, castle: 1 };
+  all.forEach((mesh, i) => {
+    if (!drawn(mesh)) return;
+    const { x, z, ox: outX, oz: outZ, l: length, ha: highA, hb: highB, style } = mesh,
+      before = upto.get(mesh.a + ''),
+      after = from.get(mesh.b + ''),
+      startSlant = slant(mesh, before),
+      endSlant = slant(mesh, after),
+      yaw = Math.atan2(mesh.b[1] - mesh.a[1], mesh.b[0] - mesh.a[0]) / DEGREE,
+      cos = Math.cos(yaw * DEGREE),
+      sin = Math.sin(yaw * DEGREE),
+      mid = (highA + highB) / 2,
+      low = Math.min(highA, highB),
+      at = (storey, off) => [
+        lerp(mesh.a[0] + startSlant[0] * off, mesh.b[0] + endSlant[0] * off, storey),
+        lerp(mesh.a[1] + startSlant[1] * off, mesh.b[1] + endSlant[1] * off, storey),
+      ],
+      rise = share => ((highB - highA) * share) / length;
+    const joins = off => drawn(off) && off.style === style && mesh.ox * off.ox + mesh.oz * off.oz >= -0.35;
+    // A piece of the band from k0 to k1 of its length, o0 to o1 metres out and y0 to y1 above the edge's floor. deep: its foot is level,
+    // this far below the floor.
+    const band = (
+      innerOff,
+      outerOff,
+      low,
+      high,
+      material,
+      { k0: fromIndex = 0, k1: toIndex = 1, deep = 0, ends = false, trim = true } = {},
+    ) => {
+      const cornerAt = (storey, off, y) => {
+          const [spotX, spotZ] = at(storey, off);
+          return [spotX * 100, spotZ * 100, (lerp(highA, highB, storey) + y) * 100];
+        },
+        faces = [],
+        face = (corners, count) => {
+          const tools = [cos, sin],
+            up = Math.abs(count[2]) > 0.5;
+          faces.push({
+            verts: corners,
+            normal: count,
+            uv: corners.map(corner => [
+              corner[0] * tools[0] + corner[1] * tools[1],
+              up ? corner[0] * -tools[1] + corner[1] * tools[0] : corner[2],
+            ]),
+          });
+        },
+        foot = low - deep,
+        outline = [
+          [innerOff, foot],
+          [innerOff, high],
+          [outerOff, high],
+          [outerOff, foot],
+        ].map(([off, y]) => [cornerAt(fromIndex, off, y), cornerAt(toIndex, off, y)]),
+        out = [outX, outZ, 0],
+        lengths = [...outline[0][0].map((corners, index) => outline[0][1][index] - corners)];
+      face([outline[0][0], outline[0][1], outline[1][1], outline[1][0]], [-outX, -outZ, 0]);
+      face([outline[3][0], outline[3][1], outline[2][1], outline[2][0]], out);
+      face([outline[1][0], outline[1][1], outline[2][1], outline[2][0]], [0, 0, 1]);
+      face([outline[0][0], outline[0][1], outline[3][1], outline[3][0]], [0, 0, -1]);
+      if (fromIndex > 0 || ends || !joins(before))
+        face(
+          outline.map(corners => corners[0]),
+          [-cos, -sin, 0],
+        );
+      if (toIndex < 1 || ends || !joins(after))
+        face(
+          outline.map(corners => corners[1]),
+          [cos, sin, 0],
+        );
+      outline.length = 0;
+      const middle = at((fromIndex + toIndex) / 2, (innerOff + outerOff) / 2);
+      add(
+        'box',
+        [middle[0], mid + (low + high) / 2, middle[1]],
+        [0, yaw, 0],
+        [length * (toIndex - fromIndex), outerOff - innerOff, high - low],
+        material,
+        { own: faces, trim: true, castShadow: !trim },
+      );
+    };
+    const hide = (out, low, high, width, material) =>
+        add('box', [x + outX * out, mid + (low + high) / 2, z + outZ * out], [0, yaw, 0], [length + 0.12, width, high - low], material, {
+          visible: false,
+        }),
+      wallLook = look[style];
+    const bit = (out, share, height, len, width, y, material) => {
+      if (len > length - 0.1) return;
+      share = Math.max(-(length - len) / 2, Math.min((length - len) / 2, share));
+      add(
+        'box',
+        [x + outX * out + cos * share, mid + rise(share) + y + height / 2, z + outZ * out + sin * share],
+        [0, yaw, 0],
+        [len, width, height],
+        material,
+        TRIM,
+      );
+    };
+    if (style === 'field') {
+      hide(0.27, -0.5, 1.45, 0.54, 'stoneWarm');
+      band(0, 0.54, -0.5, 1.18, ['stoneWarm', 'stoneMid', 'stoneWarm'][i % 3], { trim: false });
+      const count = Math.max(1, Math.round(length / 0.7));
+      for (let storey = 0; storey < count; storey++)
+        band(-0.03, 0.57, 1.18, 1.36 + random() * 0.22, pick(['stoneLight', 'stoneWarm', 'stoneDark']), {
+          k0: storey / count,
+          k1: (storey + 1) / count,
+          ends: true,
+        });
+      if (i % 2) bit(0.02, randomIn(-0.6, 0.6), 0.3, 0.6, 0.1, randomIn(0.2, 0.8), 'stoneDark');
+    } else if (style === 'cobble') {
+      const height = Math.max(1.9, map.bank(x, z) + 0.3);
+      hide(0.4, -0.6, height, 0.8, 'stone');
+      band(0, 0.8, -0.8, height - 0.14, 'stone', { trim: false });
+      band(-0.06, 0.05, -0.2, 0.26, 'stoneDark');
+      const count = Math.max(1, Math.round(length / 0.8));
+      for (let storey = 0; storey < count; storey++)
+        band(-0.05, 0.85, height - 0.14, height + random() * 0.1, ['stoneLight', 'stoneMid', 'stoneWarm'][(i + storey) % 3], {
+          k0: storey / count,
+          k1: (storey + 1) / count,
+          ends: true,
+        });
+      for (let storey = 0; storey < Math.round(length * 1.6); storey++)
+        bit(
+          0.0,
+          randomIn(-length / 2, length / 2),
+          randomIn(0.2, 0.34),
+          randomIn(0.3, 0.55),
+          0.1,
+          randomIn(0.3, height - 0.6),
+          pick(['stoneLight', 'stoneDark', 'stoneMid', 'stoneWarm']),
+        );
+    } else if (style === 'parapet') {
+      hide(0.26, -1.5, 1, 0.52, 'stoneMid');
+      band(0, 0.52, -1.5, 0.92, 'stoneMid', { trim: false });
+      band(-0.08, 0.6, 0.92, 1.06, 'stoneLight');
+      if (i % 2 || length > 1.8) bit(0.26, 0, 0.45, 0.8, 0.52, 1.03, 'stoneMid');
+    } else if (style === 'town') {
+      hide(0.3, -1, 2.9, 0.6, 'stone');
+      band(0, 0.6, -1, 2.8, 'stone', { trim: false });
+      band(-0.1, 0.7, 2.8, 2.98, 'stoneLight');
+      band(-0.07, 0.05, -0.2, 0.34, 'stoneDark');
+      if (i % 2) bit(0.0, randomIn(-0.5, 0.5), 0.34, 0.7, 0.1, randomIn(0.7, 2), pick(['stoneDark', 'stoneLight']));
+    } else if (style === 'yard') {
+      hide(0.3, -1, 2.7, 0.6, 'stoneWarm');
+      band(0, 0.6, -1, 1.5, 'stoneWarm', { trim: false });
+      band(-0.08, 0.68, 1.5, 1.66, 'stoneLight');
+      band(0.24, 0.36, 1.66, 2.75, i % 2 ? 'banner' : 'white', { trim: false });
+      const corners = at(0, 0.3);
+      add('cylinder', [corners[0], highA + 2, corners[1]], [0, 0, 0], [0.2, 0.2, 4.2], 'plank2', { sides: 6, trim: true });
+      if (i % 2)
+        add(
+          'box',
+          [corners[0] + cos * 0.45, highA + 3.75, corners[1] + sin * 0.45],
+          [0, yaw, 0],
+          [0.85, 0.05, 0.55],
+          i % 4 === 1 ? 'gold' : 'banner',
+          TRIM,
+        );
+    } else {
+      hide(0.5, -1.5, 3.8, 1, 'stone');
+      band(0, 1, -1.5, 3.7, 'stone', { trim: false });
+      band(-0.12, 1.12, 3.7, 3.9, 'stoneLight');
+      band(-0.08, 0.05, -0.2, 0.4, 'stoneDark');
+      const count = Math.max(1, Math.round(length / 1.05));
+      for (let storey = 0; storey < count; storey++)
+        bit(0.75, ((storey + 0.5) / count - 0.5) * length, 0.62, Math.min(0.62, length * 0.6), 0.5, 3.88, 'stoneLight');
+      if (i % 2) bit(-0.0, randomIn(-0.5, 0.5), 0.34, 0.7, 0.1, randomIn(0.9, 2.8), pick(['stoneDark', 'stoneLight']));
+      if (i % 5 === 2 && length > 1.2) {
+        bit(-0.05, 0, 1.9, 1.0, 0.08, 1.5, 'banner');
+        bit(-0.11, 0, 0.4, 0.4, 0.06, 2.3, 'gold');
+      }
+    }
+  });
+}
 
-// The tower. What comes back, if it is drawn: decks: triangles for its stairs and the edges of its floors, rim: those of the wall round the roof, as [a, b, c, colour, how much lighter].
-export function tower(t, L, draw) {
-  const { R, rr, pick, add, thing, block, beam, wallOff, bell, flag, flames, level, named }=t, C={ stone:STONE, slab:SLAB };
-  const [cx,cz]=L.CAVE.mid, F=L.CAVE.floor, door=L.CAVE.door, da=door.a/D, wallAt=L.CAVE.r-L.CAVE.wall, U=L.CAVE.storey, TOP=L.ROOF.floor, [r0,r1]=L.STAIRS.r, around=(a, r, y=F) => [cx+Math.cos(a*D)*r,y,cz+Math.sin(a*D)*r];
-  const decks=[], rim=[], quad=(list, a, b, c, d, col) => { const j=(R()-.5)*.07; list.push([a,b,c,col,j],[a,c,d,col,j]); };
-  // Faces of the tower with a texture: four corners in metres, seen from the side of `eye`. round: the texture runs along the wall, otherwise it lies on the floor.
-  const sheet=(m, o={}) => { const own=[]; if (draw) add('box',[cx,F,cz],[0,0,0],[1,1,1],m,{ own, trim:true, ...o }); return (q, eye, round=true) => { const u=q[1].map((v,i) => v-q[0][i]), v=q[2].map((b,i) => b-q[0][i]), n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], l=Math.hypot(...n); if (l<1e-6) return; const s=n.reduce((t,k,i) => t+k*(eye[i]-q[0][i]),0)<0?-1:1; own.push({ verts:q.map(([x,y,z]) => [x*100,z*100,y*100]), normal:[n[0]/l*s,n[2]/l*s,n[1]/l*s], uv:q.map(([x,y,z]) => round===true?[(((Math.atan2(z-cz,x-cx)-door.a)/D+720.01)%360)*D*1300,y*100]:round?[(x*round[0]+z*round[1])*100,y*100]:[x*100,z*100]) }); }; };
-  const wallOut=sheet('cobbles',{ over:true }), wallIn=sheet('cobbles',{ castShadow:false }), inner=sheet('cobbles'), boards=sheet('boards',{ floor:true }), under=sheet('beams',{ castShadow:false });
-  { const H=TOP-F, rad=a => a*D, mid=(a, r, y) => around(a,r,y), W=door.half/D;
-    const A=[...[...Array(72)].map((_,i) => i*5-180).filter(a => Math.abs(a)>W),...[-1,-.6,-.2,.2,.6,1].map(k => k*W)].sort((a,b) => a-b);
-    A.forEach((a0,i) => { const b0=i+1<A.length?A[i+1]:180, a=da+a0, b=da+b0, way=Math.abs((a0+b0)/2)<W, la=way?Math.max(L.lintel(rad(a)),2.9):0, lb=way?Math.max(L.lintel(rad(b)),2.9):0, far=around((a+b)/2,40,F+6), mids=y => [cx,y,cz];
-      const rows=k => way?[k?lb:la,5.5,H]:[-9,2.6,5.5,H], ra=rows(0), rb=rows(1), wide=y => L.CAVE.r+(y<0?.5:y<3?.25:0); for (let k=1;k<ra.length;k++) wallOut([around(a,wide(ra[k-1]),F+ra[k-1]),around(b,wide(rb[k-1]),F+rb[k-1]),around(b,wide(rb[k]),F+rb[k]),around(a,wide(ra[k]),F+ra[k])],far);
-      for (let k=0;k<L.LAST;k++) { const lo=k?[k*U,k*U]:way?[la,lb]:[-.8,-.8]; wallIn([around(a,wallAt,F+lo[0]),around(b,wallAt,F+lo[1]),around(b,wallAt,F+(k+1)*U),around(a,wallAt,F+(k+1)*U)],mids(F+k*U+2)); }
-      if (way) for (const e of [0,1]) { const r=L.CAVE.r+.26; if (e) inner([around(a,wallAt,F+la),around(b,wallAt,F+lb),around(b,r,F+lb),around(a,r,F+la)],around(da,13,F+1),[Math.sin(rad(da)),-Math.cos(rad(da))]); } });
+// The tower. What comes back, if it is drawn: decks: triangles for its stairs and the edges of its floors, rim: those of the wall round the
+// roof, as [a, b, c, colour, how much lighter].
+export function tower(tools, map, draw) {
+  const { R: random, rr: randomIn, pick, add, thing, block, beam, wallOff, bell, flag, flames, level, named } = tools,
+    colours = { stone: STONE, slab: SLAB };
+  const [middleX, middleZ] = map.CAVE.mid,
+    floor = map.CAVE.floor,
+    door = map.CAVE.door,
+    doorAngle = door.a / DEGREE,
+    wallAt = map.CAVE.r - map.CAVE.wall,
+    storey = map.CAVE.storey,
+    TOP = map.ROOF.floor,
+    [innerRadius, outerRadius] = map.STAIRS.r,
+    around = (angle, radius, y = floor) => [middleX + Math.cos(angle * DEGREE) * radius, y, middleZ + Math.sin(angle * DEGREE) * radius];
+  const decks = [],
+    rim = [],
+    quad = (list, first, second, third, fourth, col) => {
+      const variation = (random() - 0.5) * 0.07;
+      list.push([first, second, third, col, variation], [first, third, fourth, col, variation]);
+    };
+  // Faces of the tower with a texture: four corners in metres, seen from the side of `eye`. round: the texture runs along the wall,
+  // otherwise it lies on the floor.
+  const sheet = (material, options = {}) => {
+    const own = [];
+    if (draw) add('box', [middleX, floor, middleZ], [0, 0, 0], [1, 1, 1], material, { own, trim: true, ...options });
+    return (pointAt, eye, round = true) => {
+      const toSecond = pointAt[1].map((value, i) => value - pointAt[0][i]),
+        toThird = pointAt[2].map((value, i) => value - pointAt[0][i]),
+        normal = [
+          toSecond[1] * toThird[2] - toSecond[2] * toThird[1],
+          toSecond[2] * toThird[0] - toSecond[0] * toThird[2],
+          toSecond[0] * toThird[1] - toSecond[1] * toThird[0],
+        ],
+        length = Math.hypot(...normal);
+      if (length < 1e-6) return;
+      const facing = normal.reduce((sum, value, i) => sum + value * (eye[i] - pointAt[0][i]), 0) < 0 ? -1 : 1;
+      own.push({
+        verts: pointAt.map(([x, y, z]) => [x * 100, z * 100, y * 100]),
+        normal: [(normal[0] / length) * facing, (normal[2] / length) * facing, (normal[1] / length) * facing],
+        uv: pointAt.map(([x, y, z]) =>
+          round === true
+            ? [(((Math.atan2(z - middleZ, x - middleX) - door.a) / DEGREE + 720.01) % 360) * DEGREE * 1300, y * 100]
+            : round
+              ? [(x * round[0] + z * round[1]) * 100, y * 100]
+              : [x * 100, z * 100],
+        ),
+      });
+    };
+  };
+  const wallOut = sheet('cobbles', { over: true }),
+    wallIn = sheet('cobbles', { castShadow: false }),
+    inner = sheet('cobbles'),
+    boards = sheet('boards', { floor: true }),
+    under = sheet('beams', { castShadow: false });
+  {
+    const wallHigh = TOP - floor,
+      rad = angle => angle * DEGREE,
+      mid = (angle, radius, y) => around(angle, radius, y),
+      doorHalf = door.half / DEGREE;
+    const bearings = [
+      ...[...Array(72)].map((unused, i) => i * 5 - 180).filter(angle => Math.abs(angle) > doorHalf),
+      ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map(storey => storey * doorHalf),
+    ].sort((one, other) => one - other);
+    bearings.forEach((bearing, i) => {
+      const fromBack = i + 1 < bearings.length ? bearings[i + 1] : 180,
+        angle = doorAngle + bearing,
+        endAngle = doorAngle + fromBack,
+        way = Math.abs((bearing + fromBack) / 2) < doorHalf,
+        lowA = way ? Math.max(map.lintel(rad(angle)), 2.9) : 0,
+        lowB = way ? Math.max(map.lintel(rad(endAngle)), 2.9) : 0,
+        far = around((angle + endAngle) / 2, 40, floor + 6),
+        mids = y => [middleX, y, middleZ];
+      const rows = storey => (way ? [storey ? lowB : lowA, 5.5, wallHigh] : [-9, 2.6, 5.5, wallHigh]),
+        nearRows = rows(0),
+        farRows = rows(1),
+        wide = y => map.CAVE.r + (y < 0 ? 0.5 : y < 3 ? 0.25 : 0);
+      for (let storey = 1; storey < nearRows.length; storey++)
+        wallOut(
+          [
+            around(angle, wide(nearRows[storey - 1]), floor + nearRows[storey - 1]),
+            around(endAngle, wide(farRows[storey - 1]), floor + farRows[storey - 1]),
+            around(endAngle, wide(farRows[storey]), floor + farRows[storey]),
+            around(angle, wide(nearRows[storey]), floor + nearRows[storey]),
+          ],
+          far,
+        );
+      for (let index = 0; index < map.LAST; index++) {
+        const low = index ? [index * storey, index * storey] : way ? [lowA, lowB] : [-0.8, -0.8];
+        wallIn(
+          [
+            around(angle, wallAt, floor + low[0]),
+            around(endAngle, wallAt, floor + low[1]),
+            around(endAngle, wallAt, floor + (index + 1) * storey),
+            around(angle, wallAt, floor + (index + 1) * storey),
+          ],
+          mids(floor + index * storey + 2),
+        );
+      }
+      if (way)
+        for (const edge of [0, 1]) {
+          const radius = map.CAVE.r + 0.26;
+          if (edge)
+            inner(
+              [
+                around(angle, wallAt, floor + lowA),
+                around(endAngle, wallAt, floor + lowB),
+                around(endAngle, radius, floor + lowB),
+                around(angle, radius, floor + lowA),
+              ],
+              around(doorAngle, 13, floor + 1),
+              [Math.sin(rad(doorAngle)), -Math.cos(rad(doorAngle))],
+            );
+        }
+    });
     // the two sides of the doorway, as thick as the wall is
-    for (const e of [-1,1]) { const a=da+W*e; inner([around(a,wallAt,F-.5),around(a,L.CAVE.r+.45,F-.5),around(a,L.CAVE.r+.26,F+3),around(a,wallAt,F+3)],around(da,13.2,F+1),[Math.cos(rad(a)),Math.sin(rad(a))]); }
+    for (const side of [-1, 1]) {
+      const angle = doorAngle + doorHalf * side;
+      inner(
+        [
+          around(angle, wallAt, floor - 0.5),
+          around(angle, map.CAVE.r + 0.45, floor - 0.5),
+          around(angle, map.CAVE.r + 0.26, floor + 3),
+          around(angle, wallAt, floor + 3),
+        ],
+        around(doorAngle, 13.2, floor + 1),
+        [Math.cos(rad(angle)), Math.sin(rad(angle))],
+      );
+    }
     // the ground floor
-    for (let i=0;i<72;i++) { const a=da+i*5, b=a+5; for (const [i0,i1] of [[.02,6.8],[6.8,wallAt]]) boards([around(a,i0,F+.03),around(b,i0,F+.03),around(b,i1,F+.03),around(a,i1,F+.03)],around(a,1,F+40),false); }
+    for (let i = 0; i < 72; i++) {
+      const angle = doorAngle + i * 5,
+        endAngle = angle + 5;
+      for (const [fromIndex, toIndex] of [
+        [0.02, 6.8],
+        [6.8, wallAt],
+      ])
+        boards(
+          [
+            around(angle, fromIndex, floor + 0.03),
+            around(endAngle, fromIndex, floor + 0.03),
+            around(endAngle, toIndex, floor + 0.03),
+            around(angle, toIndex, floor + 0.03),
+          ],
+          around(angle, 1, floor + 40),
+          false,
+        );
+    }
     // The boards end in one clean circle. In the doorway a curved doorstep of cut stone lies outside it.
-    const step=sheet('stoneLight',{ floor:true }); for (let i=0;i<8;i++) { const a=da+W*(i/4-1), b=a+W/4, o=L.CAVE.r+.55; step([around(a,wallAt,F+.05),around(b,wallAt,F+.05),around(b,o,F+.05),around(a,o,F+.05)],around(a,1,F+40),false); step([around(a,o,F-.3),around(b,o,F-.3),around(b,o,F+.05),around(a,o,F+.05)],around(a,40,F)); step([around(a,wallAt,F),around(b,wallAt,F),around(b,wallAt,F+.05),around(a,wallAt,F+.05)],[cx,F,cz]); }
+    const step = sheet('stoneLight', { floor: true });
+    for (let i = 0; i < 8; i++) {
+      const angle = doorAngle + doorHalf * (i / 4 - 1),
+        endAngle = angle + doorHalf / 4,
+        options = map.CAVE.r + 0.55;
+      step(
+        [
+          around(angle, wallAt, floor + 0.05),
+          around(endAngle, wallAt, floor + 0.05),
+          around(endAngle, options, floor + 0.05),
+          around(angle, options, floor + 0.05),
+        ],
+        around(angle, 1, floor + 40),
+        false,
+      );
+      step(
+        [
+          around(angle, options, floor - 0.3),
+          around(endAngle, options, floor - 0.3),
+          around(endAngle, options, floor + 0.05),
+          around(angle, options, floor + 0.05),
+        ],
+        around(angle, 40, floor),
+      );
+      step(
+        [
+          around(angle, wallAt, floor),
+          around(endAngle, wallAt, floor),
+          around(endAngle, wallAt, floor + 0.05),
+          around(angle, wallAt, floor + 0.05),
+        ],
+        [middleX, floor, middleZ],
+      );
+    }
     // The floors. Where a flight comes up, the floor leaves room for it.
-    const slab=(k, a, b, i0, i1) => { const y=F+k*U, q=h => [around(a,i0,h),around(b,i0,h),around(b,i1,h),around(a,i1,h)]; boards(q(y),[cx,y+40,cz],false); under(q(y-.45),[cx,y-40,cz],false); };
-    for (let k=1;k<=L.LAST;k++) { const y=F+k*U, from=L.STAIRS.from[k-1], hole=w => ((w-from)%360+360)%360<L.STAIRS.arc-.01, out=k===L.LAST?L.CAVE.r:wallAt; for (let i=0;i<72;i++) { const a=da+i*5, b=a+5; for (const [i0,i1] of [[.02,3.4],[3.4,6.8],[6.8,r0]]) slab(k,a,b,i0,i1); if (!hole(i*5+2.5)) slab(k,a,b,r0,out); else { if (out>r1) slab(k,a,b,r1,out); quad(decks,around(a,r0,y),around(b,r0,y),around(b,r0,y-.45),around(a,r0,y-.45),'#5A4030'); } } for (const w of [from,from+L.STAIRS.arc]) quad(decks,around(da+w,r0,y),around(da+w,r1,y),around(da+w,r1,y-.45),around(da+w,r0,y-.45),'#5A4030'); }
+    const slab = (scale, angle, endAngle, fromIndex, toIndex) => {
+      const y = floor + scale * storey,
+        pointAt = height => [
+          around(angle, fromIndex, height),
+          around(endAngle, fromIndex, height),
+          around(endAngle, toIndex, height),
+          around(angle, toIndex, height),
+        ];
+      boards(pointAt(y), [middleX, y + 40, middleZ], false);
+      under(pointAt(y - 0.45), [middleX, y - 40, middleZ], false);
+    };
+    for (let index = 1; index <= map.LAST; index++) {
+      const y = floor + index * storey,
+        from = map.STAIRS.from[index - 1],
+        hole = width => (((width - from) % 360) + 360) % 360 < map.STAIRS.arc - 0.01,
+        out = index === map.LAST ? map.CAVE.r : wallAt;
+      for (let i = 0; i < 72; i++) {
+        const angle = doorAngle + i * 5,
+          endAngle = angle + 5;
+        for (const [fromIndex, toIndex] of [
+          [0.02, 3.4],
+          [3.4, 6.8],
+          [6.8, innerRadius],
+        ])
+          slab(index, angle, endAngle, fromIndex, toIndex);
+        if (!hole(i * 5 + 2.5)) slab(index, angle, endAngle, innerRadius, out);
+        else {
+          if (out > outerRadius) slab(index, angle, endAngle, outerRadius, out);
+          quad(
+            decks,
+            around(angle, innerRadius, y),
+            around(endAngle, innerRadius, y),
+            around(endAngle, innerRadius, y - 0.45),
+            around(angle, innerRadius, y - 0.45),
+            '#5A4030',
+          );
+        }
+      }
+      for (const width of [from, from + map.STAIRS.arc])
+        quad(
+          decks,
+          around(doorAngle + width, innerRadius, y),
+          around(doorAngle + width, outerRadius, y),
+          around(doorAngle + width, outerRadius, y - 0.45),
+          around(doorAngle + width, innerRadius, y - 0.45),
+          '#5A4030',
+        );
+    }
     // The flights: solid wooden steps along the cobblestone wall, each with a balustrade towards the room, and one round the opening above.
-    for (let k=0;k<L.LAST;k++) { const y=F+k*U, n=24, w=L.STAIRS.arc/n, rail=(a, b, i0, i1, lo, ha, hb, c) => { inner([around(a,i0,lo),around(b,i0,lo),around(b,i0,hb),around(a,i0,ha)],[cx,lo+1,cz]); inner([around(a,i1,lo),around(b,i1,lo),around(b,i1,hb),around(a,i1,ha)],around(a,40,lo+1)); quad(decks,around(a,i0,ha),around(b,i0,hb),around(b,i1,hb),around(a,i1,ha),C.slab); };
-      for (let i=0;i<n;i++) { const a=da+L.STAIRS.from[k]+i*w, b=a+w, h=y+(i+.8)/n*U, was=i?y+(i-.2)/n*U:y; quad(decks,around(a,r0,h),around(a,r1,h),around(b,r1,h),around(b,r0,h),'#79573C'); quad(decks,around(a,r0,was),around(a,r1,was),around(a,r1,h),around(a,r0,h),'#5A4030');
-        const t=q => y+q/n*U+1; rail(a,b,r0-.24,r0,y,t(i),t(i+1),C.stone[i%2?1:3]); if (y+U+.95>t(i+1)) rail(a,b,r0-.24,r0,y+U,y+U+.95,y+U+.95,C.stone[i%2?1:3]);
-        if (i%2===0) { const p=around(a+w,(r0+r1)/2,(y+h)/2); add('box',p,[0,a+w,0],[r1-r0,1.6,h-y],'stone',{ visible:false }); } }
-      const end=da+L.STAIRS.from[k]+L.STAIRS.arc; { const q=[around(end,r0-.24,y),around(end,r1,y),around(end,r1,y+U),around(end,r0-.24,y+U)], d=[Math.cos(end*D),Math.sin(end*D)]; inner(q,around(end+20,11,y+2),d); inner(q,around(end-20,11,y+2),d); }
-      { const a=da+L.STAIRS.from[k], p=around(a-.9,(r0+r1)/2,y+U+.475); add('box',p,[0,a,0],[r1-r0+.2,.24,.95],'stoneMid'); add('box',[p[0],y+U+1,p[2]],[0,a,0],[r1-r0+.3,.36,.12],'stoneLight',TRIM); }
-      for (const q of [0,1]) { const p=around(da+L.STAIRS.from[k]+q*L.STAIRS.arc,r0-.12,y); add('box',[p[0],y+q*U+.65,p[2]],[0,da+L.STAIRS.from[k]+q*L.STAIRS.arc,0],[.44,.44,1.3],'stone'); add('box',[p[0],y+q*U+1.36,p[2]],[0,da+L.STAIRS.from[k]+q*L.STAIRS.arc,0],[.56,.56,.14],'gold',TRIM); } } }
+    for (let index = 0; index < map.LAST; index++) {
+      const y = floor + index * storey,
+        count = 24,
+        width = map.STAIRS.arc / count,
+        rail = (angle, end, fromIndex, toIndex, low, highA, highB, colour) => {
+          inner(
+            [around(angle, fromIndex, low), around(end, fromIndex, low), around(end, fromIndex, highB), around(angle, fromIndex, highA)],
+            [middleX, low + 1, middleZ],
+          );
+          inner(
+            [around(angle, toIndex, low), around(end, toIndex, low), around(end, toIndex, highB), around(angle, toIndex, highA)],
+            around(angle, 40, low + 1),
+          );
+          quad(
+            decks,
+            around(angle, fromIndex, highA),
+            around(end, fromIndex, highB),
+            around(end, toIndex, highB),
+            around(angle, toIndex, highA),
+            colours.slab,
+          );
+        };
+      for (let i = 0; i < count; i++) {
+        const angle = doorAngle + map.STAIRS.from[index] + i * width,
+          endAngle = angle + width,
+          height = y + ((i + 0.8) / count) * storey,
+          was = i ? y + ((i - 0.2) / count) * storey : y;
+        quad(
+          decks,
+          around(angle, innerRadius, height),
+          around(angle, outerRadius, height),
+          around(endAngle, outerRadius, height),
+          around(endAngle, innerRadius, height),
+          '#79573C',
+        );
+        quad(
+          decks,
+          around(angle, innerRadius, was),
+          around(angle, outerRadius, was),
+          around(angle, outerRadius, height),
+          around(angle, innerRadius, height),
+          '#5A4030',
+        );
+        const tools = pointAt => y + (pointAt / count) * storey + 1;
+        rail(angle, endAngle, innerRadius - 0.24, innerRadius, y, tools(i), tools(i + 1), colours.stone[i % 2 ? 1 : 3]);
+        if (y + storey + 0.95 > tools(i + 1))
+          rail(
+            angle,
+            endAngle,
+            innerRadius - 0.24,
+            innerRadius,
+            y + storey,
+            y + storey + 0.95,
+            y + storey + 0.95,
+            colours.stone[i % 2 ? 1 : 3],
+          );
+        if (i % 2 === 0) {
+          const place = around(angle + width, (innerRadius + outerRadius) / 2, (y + height) / 2);
+          add('box', place, [0, angle + width, 0], [outerRadius - innerRadius, 1.6, height - y], 'stone', { visible: false });
+        }
+      }
+      const end = doorAngle + map.STAIRS.from[index] + map.STAIRS.arc;
+      {
+        const pointAt = [
+            around(end, innerRadius - 0.24, y),
+            around(end, outerRadius, y),
+            around(end, outerRadius, y + storey),
+            around(end, innerRadius - 0.24, y + storey),
+          ],
+          outwards = [Math.cos(end * DEGREE), Math.sin(end * DEGREE)];
+        inner(pointAt, around(end + 20, 11, y + 2), outwards);
+        inner(pointAt, around(end - 20, 11, y + 2), outwards);
+      }
+      {
+        const angle = doorAngle + map.STAIRS.from[index],
+          place = around(angle - 0.9, (innerRadius + outerRadius) / 2, y + storey + 0.475);
+        add('box', place, [0, angle, 0], [outerRadius - innerRadius + 0.2, 0.24, 0.95], 'stoneMid');
+        add('box', [place[0], y + storey + 1, place[2]], [0, angle, 0], [outerRadius - innerRadius + 0.3, 0.36, 0.12], 'stoneLight', TRIM);
+      }
+      for (const pointAt of [0, 1]) {
+        const place = around(doorAngle + map.STAIRS.from[index] + pointAt * map.STAIRS.arc, innerRadius - 0.12, y);
+        add(
+          'box',
+          [place[0], y + pointAt * storey + 0.65, place[2]],
+          [0, doorAngle + map.STAIRS.from[index] + pointAt * map.STAIRS.arc, 0],
+          [0.44, 0.44, 1.3],
+          'stone',
+        );
+        add(
+          'box',
+          [place[0], y + pointAt * storey + 1.36, place[2]],
+          [0, doorAngle + map.STAIRS.from[index] + pointAt * map.STAIRS.arc, 0],
+          [0.56, 0.56, 0.14],
+          'gold',
+          TRIM,
+        );
+      }
+    }
+  }
   // The rules look at pieces, so the wall is also there as pieces that aren't drawn.
-  for (let i=0;i<40;i++) { const a=da+i*9, off=Math.abs(((i*9+180)%360)-180); if (off<13) continue; const p=around(a,L.CAVE.r-.75,(F+TOP)/2-.25); add('box',p,[0,a,0],[1.5,2.3,TOP-F+.5],'stone',{ visible:false }); }
+  for (let i = 0; i < 40; i++) {
+    const angle = doorAngle + i * 9,
+      off = Math.abs(((i * 9 + 180) % 360) - 180);
+    if (off < 13) continue;
+    const place = around(angle, map.CAVE.r - 0.75, (floor + TOP) / 2 - 0.25);
+    add('box', place, [0, angle, 0], [1.5, 2.3, TOP - floor + 0.5], 'stone', { visible: false });
+  }
   // outside: rings, windows, the door, and the low wall with four turrets round the balcony
-  { for (let k=1;k<L.LAST;k++) for (let i=0;i<24;i++) add('box',around(i*15+7.5,13.95,F+k*U),[0,i*15+7.5,0],[.7,3.75,.4],'stoneLight',{ over:true, trim:true });
-    for (let i=0;i<12;i++) { const a=da+i*30+15; for (let k=0;k<L.LAST;k++) { if (!k&&i%11===0) continue; const y=F+k*U+2.9, w=((i*30+15-L.STAIRS.from[k])%360+360)%360, inside=w>L.STAIRS.arc+3||w<1; add('box',around(a,L.CAVE.r,y),[0,a,0],[.5,1.6,2.7],'stoneLight',{ trim:true, over:true }); add('box',around(a,L.CAVE.r+.12,y),[0,a,0],[.5,1,2],'window',{ trim:true, over:true }); if (inside) { add('box',around(a,wallAt+.03,y),[0,a,0],[.16,1.5,2.5],'stoneLight',TRIM); add('box',around(a,wallAt-.04,y),[0,a,0],[.16,1,2],'window',TRIM); } } }
-    for (const e of [-1,1]) { const p=around(da+e*11.35,L.CAVE.r+.5,F); add('box',[p[0],F+1.9,p[2]],[0,da,0],[.9,.7,4],'stoneLight'); } add('box',around(da,L.CAVE.r+.35,F+7.6),[0,da,0],[.1,2.4,2.8],'banner',{ trim:true, over:true }); bell(thing(around(da,L.CAVE.r+.43,F+7.6),da),[0,0,0],1.4);
+  {
+    for (let scale = 1; scale < map.LAST; scale++)
+      for (let i = 0; i < 24; i++)
+        add('box', around(i * 15 + 7.5, 13.95, floor + scale * storey), [0, i * 15 + 7.5, 0], [0.7, 3.75, 0.4], 'stoneLight', {
+          over: true,
+          trim: true,
+        });
+    for (let i = 0; i < 12; i++) {
+      const angle = doorAngle + i * 30 + 15;
+      for (let index = 0; index < map.LAST; index++) {
+        if (!index && i % 11 === 0) continue;
+        const y = floor + index * storey + 2.9,
+          width = (((i * 30 + 15 - map.STAIRS.from[index]) % 360) + 360) % 360,
+          inside = width > map.STAIRS.arc + 3 || width < 1;
+        add('box', around(angle, map.CAVE.r, y), [0, angle, 0], [0.5, 1.6, 2.7], 'stoneLight', { trim: true, over: true });
+        add('box', around(angle, map.CAVE.r + 0.12, y), [0, angle, 0], [0.5, 1, 2], 'window', { trim: true, over: true });
+        if (inside) {
+          add('box', around(angle, wallAt + 0.03, y), [0, angle, 0], [0.16, 1.5, 2.5], 'stoneLight', TRIM);
+          add('box', around(angle, wallAt - 0.04, y), [0, angle, 0], [0.16, 1, 2], 'window', TRIM);
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      const place = around(doorAngle + side * 11.35, map.CAVE.r + 0.5, floor);
+      add('box', [place[0], floor + 1.9, place[2]], [0, doorAngle, 0], [0.9, 0.7, 4], 'stoneLight');
+    }
+    add('box', around(doorAngle, map.CAVE.r + 0.35, floor + 7.6), [0, doorAngle, 0], [0.1, 2.4, 2.8], 'banner', { trim: true, over: true });
+    bell(thing(around(doorAngle, map.CAVE.r + 0.43, floor + 7.6), doorAngle), [0, 0, 0], 1.4);
     // A low, broad wall: one can jump on to it, and off the tower from it. One ring, so that no pieces overlap.
-    { const { in:i0, out:i1, high:h }=L.RIM, N=48, lap=.08, c=h-.13; for (let i=0;i<N;i++) { const a=da+i*360/N, b=a+360/N, side=(r, y0, y1, col) => { const q=r>i1-.1?[a,b]:[b,a]; quad(rim,around(q[0],r,TOP+y0),around(q[0],r,TOP+y1),around(q[1],r,TOP+y1),around(q[1],r,TOP+y0),col); }, flat_=(r, q, y, col) => { const e=y===h?[a,b]:[b,a]; quad(rim,around(e[0],q,TOP+y),around(e[0],r,TOP+y),around(e[1],r,TOP+y),around(e[1],q,TOP+y),col); }; side(i0,0,c,'#74757D'); side(i1,-.45,c,'#74757D'); flat_(L.CAVE.r-.1,i1,-.45,C.stone[1]); for (const r of [i0-lap,i1+lap]) side(r,c,h,C.stone[2]); flat_(i0-lap,i0,c,C.stone[1]); flat_(i1,i1+lap,c,C.stone[1]); flat_(i0-lap,i1+lap,h,C.slab); } }
-    { const M=L.MERLON, r=(M.in+L.RIM.out)/2; level(0); for (const a of M.at) { const [px,,pz]=around(da+a,r); add('box',[px,TOP+L.RIM.high+M.high/2-.02,pz],[0,da+a,0],[L.RIM.out-M.in,M.wide*D*r,M.high+.04],'stoneMid'); } }
-    for (let i=0;i<36;i++) { const a=da+i*10+5; add('box',around(a,14.2,TOP-.75),[0,a,0],[.6,.7,.6],'stoneDark',TRIM); }
-    for (const a of [40,130,220,310]) { const [x,,z]=around(da+a,14.6); add('cylinder',[x,TOP+.6,z],[0,15,0],[3.2,3.2,6],'stone',{ sides:10 }); add('cylinder',[x,TOP+3.7,z],[0,15,0],[3.8,3.8,.7],'stoneLight',{ sides:10, trim:true }); add('cone',[x,TOP+6.5,z],[0,15,0],[4.3,4.3,5],'roof',{ sides:10 }); add('cylinder',[x,TOP+9.3,z],[0,0,0],[.28,.28,.9],'gold',{ sides:6, trim:true }); add('box',around(da+a,13.0,TOP+2.2),[0,da+a,0],[.2,.5,1.2],'window',TRIM); level(L.LAST); block(x,z,1.6); level(0); } }
+    {
+      const { in: fromIndex, out: toIndex, high: height } = map.RIM,
+        sides = 48,
+        lap = 0.08,
+        bottom = height - 0.13;
+      for (let i = 0; i < sides; i++) {
+        const angle = doorAngle + (i * 360) / sides,
+          endAngle = angle + 360 / sides,
+          side = (radius, low, high, col) => {
+            const pointAt = radius > toIndex - 0.1 ? [angle, endAngle] : [endAngle, angle];
+            quad(
+              rim,
+              around(pointAt[0], radius, TOP + low),
+              around(pointAt[0], radius, TOP + high),
+              around(pointAt[1], radius, TOP + high),
+              around(pointAt[1], radius, TOP + low),
+              col,
+            );
+          },
+          flat_ = (radius, pointAt, y, col) => {
+            const edge = y === height ? [angle, endAngle] : [endAngle, angle];
+            quad(
+              rim,
+              around(edge[0], pointAt, TOP + y),
+              around(edge[0], radius, TOP + y),
+              around(edge[1], radius, TOP + y),
+              around(edge[1], pointAt, TOP + y),
+              col,
+            );
+          };
+        side(fromIndex, 0, bottom, '#74757D');
+        side(toIndex, -0.45, bottom, '#74757D');
+        flat_(map.CAVE.r - 0.1, toIndex, -0.45, colours.stone[1]);
+        for (const radius of [fromIndex - lap, toIndex + lap]) side(radius, bottom, height, colours.stone[2]);
+        flat_(fromIndex - lap, fromIndex, bottom, colours.stone[1]);
+        flat_(toIndex, toIndex + lap, bottom, colours.stone[1]);
+        flat_(fromIndex - lap, toIndex + lap, height, colours.slab);
+      }
+    }
+    {
+      const merlon = map.MERLON,
+        radius = (merlon.in + map.RIM.out) / 2;
+      level(0);
+      for (const angle of merlon.at) {
+        const [pointX, , pointZ] = around(doorAngle + angle, radius);
+        add(
+          'box',
+          [pointX, TOP + map.RIM.high + merlon.high / 2 - 0.02, pointZ],
+          [0, doorAngle + angle, 0],
+          [map.RIM.out - merlon.in, merlon.wide * DEGREE * radius, merlon.high + 0.04],
+          'stoneMid',
+        );
+      }
+    }
+    for (let i = 0; i < 36; i++) {
+      const angle = doorAngle + i * 10 + 5;
+      add('box', around(angle, 14.2, TOP - 0.75), [0, angle, 0], [0.6, 0.7, 0.6], 'stoneDark', TRIM);
+    }
+    for (const angle of [40, 130, 220, 310]) {
+      const [x, , z] = around(doorAngle + angle, 14.6);
+      add('cylinder', [x, TOP + 0.6, z], [0, 15, 0], [3.2, 3.2, 6], 'stone', { sides: 10 });
+      add('cylinder', [x, TOP + 3.7, z], [0, 15, 0], [3.8, 3.8, 0.7], 'stoneLight', { sides: 10, trim: true });
+      add('cone', [x, TOP + 6.5, z], [0, 15, 0], [4.3, 4.3, 5], 'roof', { sides: 10 });
+      add('cylinder', [x, TOP + 9.3, z], [0, 0, 0], [0.28, 0.28, 0.9], 'gold', { sides: 6, trim: true });
+      add('box', around(doorAngle + angle, 13.0, TOP + 2.2), [0, doorAngle + angle, 0], [0.2, 0.5, 1.2], 'window', TRIM);
+      level(map.LAST);
+      block(x, z, 1.6);
+      level(0);
+    }
+  }
   // ---------- what the storeys hold ----------
-  const Y=k => F+k*U, spot=(k, a, r) => { const p=around(da+a,r,Y(k)); level(k); named('in the tower, storey '+k+' at '+a+' degrees,'); return p; }, BOOKS=['book1','book2','banner','gold','plaster'];
-  const shelf=(k, a, r, yaw, h=2.6) => { const [x,y,z]=spot(k,a,r), t=thing([x,y,z],da+yaw); t('box',[0,h/2,0],[0,0,0],[.75,2.6,h],'plank2'); for (let u=0;u<4;u++) for (const f of [-1,1]) { let q=-1.1; while (q<1) { const w=rr(.12,.24); t('box',[f*.36,.42+u*.58,q+w/2],[0,0,0],[.12,w*.92,rr(.34,.48)],pick(BOOKS),TRIM); q+=w; } } wallOff(x,z,.4,1.3,da+yaw); level(0); };
+  const floorAt = scale => floor + scale * storey,
+    spot = (storey, angle, radius) => {
+      const place = around(doorAngle + angle, radius, floorAt(storey));
+      level(storey);
+      named('in the tower, storey ' + storey + ' at ' + angle + ' degrees,');
+      return place;
+    },
+    BOOKS = ['book1', 'book2', 'banner', 'gold', 'plaster'];
+  const shelf = (storey, angle, radius, yaw, height = 2.6) => {
+    const [x, y, z] = spot(storey, angle, radius),
+      tools = thing([x, y, z], doorAngle + yaw);
+    tools('box', [0, height / 2, 0], [0, 0, 0], [0.75, 2.6, height], 'plank2');
+    for (let index = 0; index < 4; index++)
+      for (const side of [-1, 1]) {
+        let pointAt = -1.1;
+        while (pointAt < 1) {
+          const size = randomIn(0.12, 0.24);
+          tools(
+            'box',
+            [side * 0.36, 0.42 + index * 0.58, pointAt + size / 2],
+            [0, 0, 0],
+            [0.12, size * 0.92, randomIn(0.34, 0.48)],
+            pick(BOOKS),
+            TRIM,
+          );
+          pointAt += size;
+        }
+      }
+    wallOff(x, z, 0.4, 1.3, doorAngle + yaw);
+    level(0);
+  };
   // A window is always halfway between two of these places, 30 degrees apart, so no shelf stands in front of one.
-  const wallShelf=(k, a) => { const [x,y,z]=spot(k,a,wallAt-.5), t=thing([x,y,z],da+a+180); t('box',[0,1.7,0],[0,0,0],[.7,3,3.4],'plank2',TRIM); for (let u=0;u<5;u++) for (let q=0;q<7;q++) t('box',[.36,.5+u*.64,-1.2+q*.4],[0,0,0],[.1,.3,rr(.36,.5)],pick(BOOKS),TRIM); wallOff(x,z,.4,1.5,da+a); level(0); };
+  const wallShelf = (storey, angle) => {
+    const [x, y, z] = spot(storey, angle, wallAt - 0.5),
+      tools = thing([x, y, z], doorAngle + angle + 180);
+    tools('box', [0, 1.7, 0], [0, 0, 0], [0.7, 3, 3.4], 'plank2', TRIM);
+    for (let index = 0; index < 5; index++)
+      for (let pointAt = 0; pointAt < 7; pointAt++)
+        tools('box', [0.36, 0.5 + index * 0.64, -1.2 + pointAt * 0.4], [0, 0, 0], [0.1, 0.3, randomIn(0.36, 0.5)], pick(BOOKS), TRIM);
+    wallOff(x, z, 0.4, 1.5, doorAngle + angle);
+    level(0);
+  };
   // On the wall of storey k, `up` metres above its floor; on the stairs, above the steps.
-  for (const e of [-1,1]) t.wallTorch(around(da+e*11.35,L.CAVE.r+.95,F+3.15),da,.55); // high on the door posts outside
-  const hang=(k, a) => { const w=((a-(L.STAIRS.from[k]??999))%360+360)%360, h=k<L.LAST&&w<L.STAIRS.arc?w/L.STAIRS.arc*U:0; t.wallTorch(around(da+a,wallAt-.08,Y(k)+h+2.35),da+a+180); };
-  const pillar=(k, a, r) => { const [x,y,z]=spot(k,a,r); add('cylinder',[x,y+U/2-.2,z],[0,0,0],[1.1,1.1,U-.4],'stoneLight',{ sides:8 }); add('cylinder',[x,y+.3,z],[0,0,0],[1.6,1.6,.6],'stoneDark',{ sides:8 }); add('cylinder',[x,y+U-.75,z],[0,0,0],[1.6,1.6,.5],'stoneDark',{ sides:8, trim:true }); block(x,z,.75); level(0); const q=da+a+180; t.wallTorch([x+Math.cos(q*D)*.5,y+2.45,z+Math.sin(q*D)*.5],q); }; // one torch, towards the middle of the tower
-  const table=(k, a, r, yaw, l=2.4, w=1.1) => { const [x,y,z]=spot(k,a,r), t=thing([x,y,z],da+yaw); t('box',[0,.92,0],[0,0,0],[w,l,.12],'plank'); for (const e of [-1,1]) for (const f of [-1,1]) t('box',[f*(w/2-.12),.45,e*(l/2-.15)],[0,0,0],[.14,.14,.9],'plank2',TRIM); wallOff(x,z,w/2,l/2,da+yaw); level(0); return t; };
-  const rug=(k, r, m, m2) => { for (const [q,mat,h] of [[r,m,.02],[r*.8,m2,.035],[r*.28,'gold',.05]]) add('cylinder',[cx,Y(k)+h,cz],[0,0,0],[2*q,2*q,.05],mat,{ sides:18, ...TRIM, floor:true }); };
-  const ROOMS={
-  library:k => { // the library
-    rug(k,4.2,'rug','banner'); shelf(k,-52,6.2,18); shelf(k,58,6,-22); shelf(k,30,8.2,100); shelf(k,-22,8.2,80); shelf(k,118,6.4,28); for (const a of [100,-100]) pillar(k,a,7.8); for (const a of [30,60,90,120,270,300,330]) if (freeAt(L.LAST,k,a,10)) wallShelf(k,a); },
-  study:k => { // the study: tables with flasks, and a kettle over a fire
-    rug(k,3.6,'book2','gold'); for (const a of [105,285]) pillar(k,a,6.8); shelf(k,250,6.6,250); shelf(k,325,6.4,325); shelf(k,65,7,65); for (const [a,r,yaw] of [[45,3.6,50],[165,5.2,160],[110,10.6,110]]) { if (r>9.4&&!freeAt(L.LAST,k,a,8)) continue; const t=table(k,a,r,yaw); for (let i=0;i<5;i++) { const q=-.9+i*.45, c=pick(['orb','flower','flower2','book2']); t('cylinder',[rr(-.25,.25),1.1,q],[0,0,0],[.22,.22,.26],c,{ sides:7, ...TRIM }); t('cylinder',[rr(-.25,.25),1.28,q],[0,0,0],[.09,.09,.18],c,{ sides:6, ...TRIM }); } }
-    { const [x,y,z]=spot(k,205,5.8); add('cylinder',[x,y+.62,z],[0,0,0],[1.5,1.5,.9],'iron',{ sides:9 }); add('cylinder',[x,y+1.04,z],[0,0,0],[1.25,1.25,.1],'orb',{ sides:9, ...TRIM }); flames([x,y+.0,z],.5); block(x,z,.8); level(0); } for (const a of [90,120,270,300]) if (freeAt(L.LAST,k,a,10)) wallShelf(k,a); },
-  stars:k => { // the star room: a globe of rings in the middle
-    rug(k,4.8,'banner','rug'); for (const a of [15,140,300]) pillar(k,a,7.4); shelf(k,95,6.4,95); shelf(k,165,7.6,165); shelf(k,240,5.6,240); shelf(k,330,6,330); { const [x,y,z]=[cx,Y(k),cz]; level(k); add('cylinder',[x,y+.5,z],[0,0,0],[1.7,1.7,1],'stoneLight',{ sides:9 }); add('cylinder',[x,y+2.5,z],[0,0,0],[.9,.9,.85],'orb',{ sides:8, ...TRIM }); block(x,z,.9); level(0); for (const [p,w,q] of [[90,0,1.5],[60,60,1.8],[70,-50,2.1]]) for (let i=0;i<16;i++) { const v=i*22.5*D, c=[Math.cos(v)*q,Math.sin(v)*q*Math.cos(p*D),Math.sin(v)*q*Math.sin(p*D)], u=[c[0]*Math.cos(w*D)-c[2]*Math.sin(w*D),c[1],c[0]*Math.sin(w*D)+c[2]*Math.cos(w*D)], v2=v+22.5*D, d=[Math.cos(v2)*q,Math.sin(v2)*q*Math.cos(p*D),Math.sin(v2)*q*Math.sin(p*D)], e=[d[0]*Math.cos(w*D)-d[2]*Math.sin(w*D),d[1],d[0]*Math.sin(w*D)+d[2]*Math.cos(w*D)]; beam([x+u[0],y+2.5+u[1],z+u[2]],[x+e[0],y+2.5+e[1],z+e[2]],.09,'gold',TRIM); } }
-    for (const a of [120,150,300,330]) if (freeAt(L.LAST,k,a,10)) wallShelf(k,a); } };
-  for (let k=0;k<L.LAST;k++) { ROOMS[roomOf(k,L.LAST)](k); for (const [n,list] of [[k,k?(k===L.LAST-1?[25,97]:[25,65]):[-8,35,72]],[k-1,k===L.LAST-1?[45,105]:[-8,30,90]]]) if (n>=0) for (const a of list) hang(k,(L.STAIRS.from[n]+a)%360); if (!k) for (const a of [17,279.3]) if (freeAt(L.LAST,0,a,4)) hang(0,a); }
-  { // the balcony: a star in the paving, two braziers, and the chest on a low step
-    const y=TOP; for (let i=0;i<8;i++) { const a=da+i*45; add('box',around(a,3.4,y+.02),[0,a,0],[5.6,i%2?.5:.9,.06],i%2?'gold':'banner',{ ...TRIM, floor:true }); } add('cylinder',[cx,y+.03,cz],[0,0,0],[2.6,2.6,.08],'gold',{ sides:10, ...TRIM, floor:true }); for (const a of [63,107]) { const [x,,z]=spot(L.LAST,a,r0+1); add('cylinder',[x,y+.45,z],[0,0,0],[1,1,.9],'stoneDark',{ sides:8 }); add('cylinder',[x,y+1,z],[0,0,0],[1.3,1.3,.25],'iron',{ sides:8, ...TRIM }); flames([x,y+1.05,z],.85); block(x,z,.55); level(0); }
-    const [x,,z]=around(da+85,11); add('cylinder',[x,y+.02,z],[0,da+85,0],[3.4,3.4,.12],'stoneLight',{ sides:10, floor:true, ...TRIM }); for (const e of [-1,1]) { const p=around(da+85+e*9,12.2,y); flag(p[0],p[2],da+85+180,3.6,y,false); } }
-  return { decks, rim }; }
+  // high on the door posts outside
+  for (const side of [-1, 1]) tools.wallTorch(around(doorAngle + side * 11.35, map.CAVE.r + 0.95, floor + 3.15), doorAngle, 0.55);
+  const hang = (index, angle) => {
+    const width = (((angle - (map.STAIRS.from[index] ?? 999)) % 360) + 360) % 360,
+      height = index < map.LAST && width < map.STAIRS.arc ? (width / map.STAIRS.arc) * storey : 0;
+    tools.wallTorch(around(doorAngle + angle, wallAt - 0.08, floorAt(index) + height + 2.35), doorAngle + angle + 180);
+  };
+  const pillar = (index, angle, radius) => {
+    const [x, y, z] = spot(index, angle, radius);
+    add('cylinder', [x, y + storey / 2 - 0.2, z], [0, 0, 0], [1.1, 1.1, storey - 0.4], 'stoneLight', { sides: 8 });
+    add('cylinder', [x, y + 0.3, z], [0, 0, 0], [1.6, 1.6, 0.6], 'stoneDark', { sides: 8 });
+    add('cylinder', [x, y + storey - 0.75, z], [0, 0, 0], [1.6, 1.6, 0.5], 'stoneDark', { sides: 8, trim: true });
+    block(x, z, 0.75);
+    level(0);
+    const pointAt = doorAngle + angle + 180;
+    tools.wallTorch([x + Math.cos(pointAt * DEGREE) * 0.5, y + 2.45, z + Math.sin(pointAt * DEGREE) * 0.5], pointAt);
+  }; // one torch, towards the middle of the tower
+  const table = (storey, angle, radius, yaw, length = 2.4, width = 1.1) => {
+    const [x, y, z] = spot(storey, angle, radius),
+      tools = thing([x, y, z], doorAngle + yaw);
+    tools('box', [0, 0.92, 0], [0, 0, 0], [width, length, 0.12], 'plank');
+    for (const side of [-1, 1])
+      for (const end of [-1, 1])
+        tools('box', [end * (width / 2 - 0.12), 0.45, side * (length / 2 - 0.15)], [0, 0, 0], [0.14, 0.14, 0.9], 'plank2', TRIM);
+    wallOff(x, z, width / 2, length / 2, doorAngle + yaw);
+    level(0);
+    return tools;
+  };
+  const rug = (storey, radius, material, secondMaterial) => {
+    for (const [pointAt, mat, height] of [
+      [radius, material, 0.02],
+      [radius * 0.8, secondMaterial, 0.035],
+      [radius * 0.28, 'gold', 0.05],
+    ])
+      add('cylinder', [middleX, floorAt(storey) + height, middleZ], [0, 0, 0], [2 * pointAt, 2 * pointAt, 0.05], mat, {
+        sides: 18,
+        ...TRIM,
+        floor: true,
+      });
+  };
+  const ROOMS = {
+    library: storey => {
+      // the library
+      rug(storey, 4.2, 'rug', 'banner');
+      shelf(storey, -52, 6.2, 18);
+      shelf(storey, 58, 6, -22);
+      shelf(storey, 30, 8.2, 100);
+      shelf(storey, -22, 8.2, 80);
+      shelf(storey, 118, 6.4, 28);
+      for (const angle of [100, -100]) pillar(storey, angle, 7.8);
+      for (const angle of [30, 60, 90, 120, 270, 300, 330]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+    },
+    study: storey => {
+      // the study: tables with flasks, and a kettle over a fire
+      rug(storey, 3.6, 'book2', 'gold');
+      for (const angle of [105, 285]) pillar(storey, angle, 6.8);
+      shelf(storey, 250, 6.6, 250);
+      shelf(storey, 325, 6.4, 325);
+      shelf(storey, 65, 7, 65);
+      for (const [angle, radius, yaw] of [
+        [45, 3.6, 50],
+        [165, 5.2, 160],
+        [110, 10.6, 110],
+      ]) {
+        if (radius > 9.4 && !freeAt(map.LAST, storey, angle, 8)) continue;
+        const tools = table(storey, angle, radius, yaw);
+        for (let i = 0; i < 5; i++) {
+          const pointAt = -0.9 + i * 0.45,
+            thing = pick(['orb', 'flower', 'flower2', 'book2']);
+          tools('cylinder', [randomIn(-0.25, 0.25), 1.1, pointAt], [0, 0, 0], [0.22, 0.22, 0.26], thing, { sides: 7, ...TRIM });
+          tools('cylinder', [randomIn(-0.25, 0.25), 1.28, pointAt], [0, 0, 0], [0.09, 0.09, 0.18], thing, { sides: 6, ...TRIM });
+        }
+      }
+      {
+        const [x, y, z] = spot(storey, 205, 5.8);
+        add('cylinder', [x, y + 0.62, z], [0, 0, 0], [1.5, 1.5, 0.9], 'iron', { sides: 9 });
+        add('cylinder', [x, y + 1.04, z], [0, 0, 0], [1.25, 1.25, 0.1], 'orb', { sides: 9, ...TRIM });
+        flames([x, y + 0.0, z], 0.5);
+        block(x, z, 0.8);
+        level(0);
+      }
+      for (const angle of [90, 120, 270, 300]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+    },
+    stars: storey => {
+      // the star room: a globe of rings in the middle
+      rug(storey, 4.8, 'banner', 'rug');
+      for (const angle of [15, 140, 300]) pillar(storey, angle, 7.4);
+      shelf(storey, 95, 6.4, 95);
+      shelf(storey, 165, 7.6, 165);
+      shelf(storey, 240, 5.6, 240);
+      shelf(storey, 330, 6, 330);
+      {
+        const [x, y, z] = [middleX, floorAt(storey), middleZ];
+        level(storey);
+        add('cylinder', [x, y + 0.5, z], [0, 0, 0], [1.7, 1.7, 1], 'stoneLight', { sides: 9 });
+        add('cylinder', [x, y + 2.5, z], [0, 0, 0], [0.9, 0.9, 0.85], 'orb', { sides: 8, ...TRIM });
+        block(x, z, 0.9);
+        level(0);
+        for (const [pitch, roll, radius] of [
+          [90, 0, 1.5],
+          [60, 60, 1.8],
+          [70, -50, 2.1],
+        ])
+          for (let i = 0; i < 16; i++) {
+            const value = i * 22.5 * DEGREE,
+              pointNow = [
+                Math.cos(value) * radius,
+                Math.sin(value) * radius * Math.cos(pitch * DEGREE),
+                Math.sin(value) * radius * Math.sin(pitch * DEGREE),
+              ],
+              turnedNow = [
+                pointNow[0] * Math.cos(roll * DEGREE) - pointNow[2] * Math.sin(roll * DEGREE),
+                pointNow[1],
+                pointNow[0] * Math.sin(roll * DEGREE) + pointNow[2] * Math.cos(roll * DEGREE),
+              ],
+              nextTurn = value + 22.5 * DEGREE,
+              pointNext = [
+                Math.cos(nextTurn) * radius,
+                Math.sin(nextTurn) * radius * Math.cos(pitch * DEGREE),
+                Math.sin(nextTurn) * radius * Math.sin(pitch * DEGREE),
+              ],
+              turnedNext = [
+                pointNext[0] * Math.cos(roll * DEGREE) - pointNext[2] * Math.sin(roll * DEGREE),
+                pointNext[1],
+                pointNext[0] * Math.sin(roll * DEGREE) + pointNext[2] * Math.cos(roll * DEGREE),
+              ];
+            beam(
+              [x + turnedNow[0], y + 2.5 + turnedNow[1], z + turnedNow[2]],
+              [x + turnedNext[0], y + 2.5 + turnedNext[1], z + turnedNext[2]],
+              0.09,
+              'gold',
+              TRIM,
+            );
+          }
+      }
+      for (const angle of [120, 150, 300, 330]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+    },
+  };
+  for (let storey = 0; storey < map.LAST; storey++) {
+    ROOMS[roomOf(storey, map.LAST)](storey);
+    for (const [count, list] of [
+      [storey, storey ? (storey === map.LAST - 1 ? [25, 97] : [25, 65]) : [-8, 35, 72]],
+      [storey - 1, storey === map.LAST - 1 ? [45, 105] : [-8, 30, 90]],
+    ])
+      if (count >= 0) for (const item of list) hang(storey, (map.STAIRS.from[count] + item) % 360);
+    if (!storey) for (const angle of [17, 279.3]) if (freeAt(map.LAST, 0, angle, 4)) hang(0, angle);
+  }
+  {
+    // the balcony: a star in the paving, two braziers, and the chest on a low step
+    const y = TOP;
+    for (let i = 0; i < 8; i++) {
+      const angle = doorAngle + i * 45;
+      add('box', around(angle, 3.4, y + 0.02), [0, angle, 0], [5.6, i % 2 ? 0.5 : 0.9, 0.06], i % 2 ? 'gold' : 'banner', {
+        ...TRIM,
+        floor: true,
+      });
+    }
+    add('cylinder', [middleX, y + 0.03, middleZ], [0, 0, 0], [2.6, 2.6, 0.08], 'gold', { sides: 10, ...TRIM, floor: true });
+    for (const angle of [63, 107]) {
+      const [x, , z] = spot(map.LAST, angle, innerRadius + 1);
+      add('cylinder', [x, y + 0.45, z], [0, 0, 0], [1, 1, 0.9], 'stoneDark', { sides: 8 });
+      add('cylinder', [x, y + 1, z], [0, 0, 0], [1.3, 1.3, 0.25], 'iron', { sides: 8, ...TRIM });
+      flames([x, y + 1.05, z], 0.85);
+      block(x, z, 0.55);
+      level(0);
+    }
+    const [x, , z] = around(doorAngle + 85, 11);
+    add('cylinder', [x, y + 0.02, z], [0, doorAngle + 85, 0], [3.4, 3.4, 0.12], 'stoneLight', { sides: 10, floor: true, ...TRIM });
+    for (const side of [-1, 1]) {
+      const place = around(doorAngle + 85 + side * 9, 12.2, y);
+      flag(place[0], place[2], doorAngle + 85 + 180, 3.6, y, false);
+    }
+  }
+  return { decks, rim };
+}

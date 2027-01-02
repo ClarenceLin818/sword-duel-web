@@ -5,6 +5,17 @@ import { Cracks } from '../../../drawing/ground-cracks.js';
 import { FlyingAxe, Trample } from './big-chop-axe.js';
 import { appears } from '../../../definitions/registry.js';
 
-appears('greataxe',{ moves:orc, parts:ORC.PARTS, paint:ORC.PAINT, fury:ORC.FURY, trail:['#fff1d6','#ffb347'], eyes:.205, pupils:.203, mouth:.085,
-  hands:['axe'], chest:2.5, flows:true,
-  extras:() => [Cracks,FlyingAxe,Trample] });
+appears('greataxe', {
+  moves: orc,
+  parts: ORC.PARTS,
+  paint: ORC.PAINT,
+  fury: ORC.FURY,
+  trail: ['#fff1d6', '#ffb347'],
+  eyes: 0.205,
+  pupils: 0.203,
+  mouth: 0.085,
+  hands: ['axe'],
+  chest: 2.5,
+  flows: true,
+  extras: () => [Cracks, FlyingAxe, Trample],
+});
