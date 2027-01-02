@@ -1,81 +1,432 @@
 // The map of every level, on its own page of the menu, and the minimap at the top left. Asked for by Clarence.
-// Both draw on a picture of the level from straight above, made by tools/level-maps.html, and show only the players and the places, never the enemies.
+// Both draw on a picture of the level from straight above, made by tools/level-maps.html, and show only the players and the places, never
+// the enemies.
 import { INK as BARRIER, linesOf } from '../engines/barrier-lines.js';
 import { LEVELS } from '../definitions/catalog.js';
 
-// The part of a level that its picture shows, in metres: its corner, how wide and how high, and the colour of what is beyond it; from the cards. DOTS: how many pixels a metre has.
-export const PICTURES=Object.fromEntries(LEVELS.map(l => [l.id,l.picture])), DOTS=10;
-export const ZOOM={ most:5, step:1.25 }; // how many times larger the big map can get, and by how much one notch of the wheel changes it
-export const MINI={ sees:64, dots:3 }; // how many metres the minimap shows in every direction, and how many pixels a metre has in its own, smaller copy of the picture: shrinking the large one every time would make it flicker
-const INK='#2b2636', CREAM='#f4e8cf', FONT='Rubik,sans-serif';
+// The part of a level that its picture shows, in metres: its corner, how wide and how high, and the colour of what is beyond it; from the
+// cards. DOTS: how many pixels a metre has.
+export const PICTURES = Object.fromEntries(LEVELS.map(level => [level.id, level.picture])),
+  DOTS = 10;
+export const ZOOM = { most: 5, step: 1.25 }; // how many times larger the big map can get, and by how much one notch of the wheel changes it
+// how many metres the minimap shows in every direction, and how many pixels a metre has in its own, smaller copy of the picture: shrinking
+// the large one every time would make it flicker
+export const MINI = { sees: 64, dots: 3 };
+const INK = '#2b2636',
+  CREAM = '#f4e8cf',
+  FONT = 'Rubik,sans-serif';
 
-const upper=t => t[0].toUpperCase()+t.slice(1);
+const upper = text => text[0].toUpperCase() + text.slice(1);
 // The places with a name: where one starts, what takes one to the boss, and his arena. Clarence didn't want the campfires on either map.
-export function places(L, land) {
-  const { at }=land, spot=(kind, name, p) => ({ kind, name, x:at(...p)[0], z:at(...p)[1] });
-  return [spot('start',upper(L.start),land.SPAWN.at),spot('ride',upper(L.ride),land.CANNON?.at||[land.DOOR.x,0]),spot('boss',L.boss,land.BOSS.at)]; }
+export function places(level, land) {
+  const { at } = land,
+    spot = (kind, name, place) => ({ kind, name, x: at(...place)[0], z: at(...place)[1] });
+  return [
+    spot('start', upper(level.start), land.SPAWN.at),
+    spot('ride', upper(level.ride), land.CANNON?.at || [land.DOOR.x, 0]),
+    spot('boss', level.boss, land.BOSS.at),
+  ];
+}
+
 // Where someone is and which way he faces. In the air between the two islands that is not in his place in the rules.
-export function whereIs(land, f) { const t=f.shot>=0?f.shot-land.SHOT.load:-1; if (!(t>0)) return { x:f.x, z:f.z, face:f.face }; const [x,,z]=land.flight(t); return { x, z, face:Math.PI/2 }; }
-// Where a place is on the minimap, in metres to the right of its middle and down from it, when up is the direction the player looks in. rim: it is further away than the minimap shows, and is moved to the edge.
-export function turned(p, me, dir, most=MINI.sees) {
-  const x=p.x-me.x, z=p.z-me.z, s=Math.sin(dir), c=Math.cos(dir), right=-x*c+z*s, down=-x*s-z*c, d=Math.hypot(right,down), k=d>most?most/d:1; return { right:right*k, down:down*k, rim:d>most }; }
-// How the big map lies in a space of W by H: how many of its units a metre has, and where the corner of the picture is. In a high, narrow space only a part fits, with the player in it.
+export function whereIs(land, fighter) {
+  const time = fighter.shot >= 0 ? fighter.shot - land.SHOT.load : -1;
+  if (!(time > 0)) return { x: fighter.x, z: fighter.z, face: fighter.face };
+  const [x, , z] = land.flight(time);
+  return { x, z, face: Math.PI / 2 };
+}
+
+// Where a place is on the minimap, in metres to the right of its middle and down from it, when up is the direction the player looks in.
+// rim: it is further away than the minimap shows, and is moved to the edge.
+export function turned(place, me, dir, most = MINI.sees) {
+  const x = place.x - me.x,
+    z = place.z - me.z,
+    sin = Math.sin(dir),
+    cos = Math.cos(dir),
+    right = -x * cos + z * sin,
+    down = -x * sin - z * cos,
+    distance = Math.hypot(right, down),
+    factor = distance > most ? most / distance : 1;
+  return { right: right * factor, down: down * factor, rim: distance > most };
+}
+
+// How the big map lies in a space of width by height: how many of its units a metre has, and where the corner of the picture is. In a high,
+// narrow
+// space only a part fits, with the player in it.
 // look: { zoom, x, z }, how far the player has zoomed in and which place they have moved to the middle. Without x that is the player.
-export function laid(P, W, H, me, look={ zoom:1 }) {
-  const all=Math.min(W/P.w,H/P.h), tall=Math.min(H/P.h,2.6*W/P.w), k=(tall>all*1.5?tall:all)*look.zoom, mid=look.x===undefined?me:look, along=(size, room, at) => size<=room?(room-size)/2:Math.min(0,Math.max(room-size,room/2-at)); return { k, left:along(P.w*k,W,(mid.x-P.x)*k), top:along(P.h*k,H,(mid.z-P.z)*k) }; }
+export function laid(extent, width, height, me, look = { zoom: 1 }) {
+  const all = Math.min(width / extent.w, height / extent.h),
+    tall = Math.min(height / extent.h, (2.6 * width) / extent.w),
+    scale = (tall > all * 1.5 ? tall : all) * look.zoom,
+    mid = look.x === undefined ? me : look,
+    along = (size, room, target) => (size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, room / 2 - target)));
+  return {
+    k: scale,
+    left: along(extent.w * scale, width, (mid.x - extent.x) * scale),
+    top: along(extent.h * scale, height, (mid.z - extent.z) * scale),
+  };
+}
+
 // The same map after the place at x, y of the space has moved by dx, dy and everything has become by times larger, seen from there.
-export function moved(P, W, H, me, look, x, y, dx=0, dy=0, by=1) {
-  const was=laid(P,W,H,me,look), zoom=Math.min(ZOOM.most,Math.max(1,look.zoom*by)), k=was.k*zoom/look.zoom, X=(x-was.left)/was.k, Y=(y-was.top)/was.k, to={ zoom, x:P.x+X+(W/2-x-dx)/k, z:P.z+Y+(H/2-y-dy)/k };
-  const now=laid(P,W,H,me,to); return { zoom, x:P.x+(W/2-now.left)/k, z:P.z+(H/2-now.top)/k }; } // as far as the edge of the picture and no further
-// Zooming and dragging: the wheel and the left mouse button, or one finger and two. get and set: where the player looks, see laid. at(): where the player is.
-export function handle(cv, P, at, get, set) {
-  const on=new Map(), spot=e => { const r=cv.getBoundingClientRect(), s=cv.clientWidth/r.width; return { x:(e.clientX-r.left)*s, y:(e.clientY-r.top)*s }; }, go=(...a) => set(moved(P,cv.clientWidth,cv.clientHeight,at(),get(),...a));
-  cv.addEventListener('wheel',e => { e.preventDefault(); if (!e.deltaY) return; const p=spot(e), notch=Math.max(-1,Math.min(1,e.deltaY*(e.deltaMode?33:1)/100)); go(p.x,p.y,0,0,ZOOM.step**-notch); },{ passive:false }); // a touchpad sends many small steps
-  cv.addEventListener('pointerdown',e => { if (e.button) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); on.set(e.pointerId,spot(e)); cv.classList.add('held'); });
-  cv.addEventListener('pointermove',e => { const was=on.get(e.pointerId); if (!was) return; const p=spot(e), other=[...on].find(([id]) => id!==e.pointerId)?.[1]; on.set(e.pointerId,p);
-    if (!other) return go(was.x,was.y,p.x-was.x,p.y-was.y); const far=q => Math.max(20,Math.hypot(q.x-other.x,q.y-other.y)); go((was.x+other.x)/2,(was.y+other.y)/2,(p.x-was.x)/2,(p.y-was.y)/2,far(p)/far(was)); });
-  for (const t of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(t,e => { on.delete(e.pointerId); if (!on.size) cv.classList.remove('held'); }); }
+export function moved(extent, width, height, me, look, x, y, shiftX = 0, shiftY = 0, factor = 1) {
+  const was = laid(extent, width, height, me, look),
+    zoom = Math.min(ZOOM.most, Math.max(1, look.zoom * factor)),
+    scale = (was.k * zoom) / look.zoom,
+    pictureX = (x - was.left) / was.k,
+    pictureY = (y - was.top) / was.k,
+    target = {
+      zoom,
+      x: extent.x + pictureX + (width / 2 - x - shiftX) / scale,
+      z: extent.z + pictureY + (height / 2 - y - shiftY) / scale,
+    };
+  const now = laid(extent, width, height, me, target);
+  return { zoom, x: extent.x + (width / 2 - now.left) / scale, z: extent.z + (height / 2 - now.top) / scale };
+} // as far as the edge of the picture and no further
 
-const pictures={}; const picture=id => { if (!pictures[id]) { const i=pictures[id]=new Image(); i.src=`img/level-${id}.jpg`; } const i=pictures[id]; return i.complete&&i.naturalWidth?i:null; };
-const smaller={}; const copyOf=(id, P) => { const i=picture(id); if (!i) return null; if (!smaller[id]) { const c=smaller[id]=document.createElement('canvas'), x=c.getContext('2d'); c.width=P.w*MINI.dots; c.height=P.h*MINI.dots; x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height); } return smaller[id]; };
+// Zooming and dragging: the wheel and the left mouse button, or one finger and two. get and set: where the player looks, see laid. at():
+// where the player is.
+export function handle(canvas, extent, playerPlace, get, set) {
+  const pointers = new Map(),
+    spot = event => {
+      const box = canvas.getBoundingClientRect(),
+        scale = canvas.clientWidth / box.width;
+      return { x: (event.clientX - box.left) * scale, y: (event.clientY - box.top) * scale };
+    },
+    change = (...args) => set(moved(extent, canvas.clientWidth, canvas.clientHeight, playerPlace(), get(), ...args));
+  canvas.addEventListener(
+    'wheel',
+    event => {
+      event.preventDefault();
+      if (!event.deltaY) return;
+      const point = spot(event),
+        notch = Math.max(-1, Math.min(1, (event.deltaY * (event.deltaMode ? 33 : 1)) / 100));
+      change(point.x, point.y, 0, 0, ZOOM.step ** -notch);
+    },
+    { passive: false },
+  ); // a touchpad sends many small steps
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, spot(event));
+    canvas.classList.add('held');
+  });
+  canvas.addEventListener('pointermove', event => {
+    const was = pointers.get(event.pointerId);
+    if (!was) return;
+    const point = spot(event),
+      other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+    pointers.set(event.pointerId, point);
+    if (!other) return change(was.x, was.y, point.x - was.x, point.y - was.y);
+    const far = place => Math.max(20, Math.hypot(place.x - other.x, place.y - other.y));
+    change((was.x + other.x) / 2, (was.y + other.y) / 2, (point.x - was.x) / 2, (point.y - was.y) / 2, far(point) / far(was));
+  });
+  for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    canvas.addEventListener(eventName, event => {
+      pointers.delete(event.pointerId);
+      if (!pointers.size) canvas.classList.remove('held');
+    });
+}
+
+const pictures = {};
+const picture = levelId => {
+  if (!pictures[levelId]) {
+    const image = (pictures[levelId] = new Image());
+    image.src = `img/level-${levelId}.jpg`;
+  }
+  const image = pictures[levelId];
+  return image.complete && image.naturalWidth ? image : null;
+};
+
+const smaller = {};
+const copyOf = (levelId, extent) => {
+  const image = picture(levelId);
+  if (!image) return null;
+  if (!smaller[levelId]) {
+    const canvas = (smaller[levelId] = document.createElement('canvas')),
+      context = canvas.getContext('2d');
+    canvas.width = extent.w * MINI.dots;
+    canvas.height = extent.h * MINI.dots;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  }
+  return smaller[levelId];
+};
+
 // Gets a canvas ready for drawing in its own units, however large it is on the screen.
-function begin(cv) { const r=cv.getBoundingClientRect(), W=cv.clientWidth, H=cv.clientHeight, s=r.width/W*Math.min(2,devicePixelRatio||1), w=Math.round(W*s), h=Math.round(H*s); if (!w||!h) return null; if (cv.width!==w||cv.height!==h) { cv.width=w; cv.height=h; } const c=cv.getContext('2d'); c.setTransform(s,0,0,s,0,0); c.clearRect(0,0,W,H); c.lineJoin='round'; return { c, W, H }; }
-const shape=(c, fill, path, wide=5) => { c.beginPath(); path(); c.closePath(); c.strokeStyle=INK; c.lineWidth=wide; c.stroke(); c.fillStyle=fill; c.fill(); };
-const poly=(c, pts) => pts.forEach(([x,y],i) => i?c.lineTo(x,y):c.moveTo(x,y));
-// An arrow that points up, turned by a, for whoever this screen belongs to.
-const arrow=(c, x, y, a, size, colour) => { c.save(); c.translate(x,y); c.rotate(a); c.scale(size,size); const p=[[0,-1.25],[.95,1],[0,.5],[-.95,1]]; c.beginPath(); poly(c,p); c.closePath(); c.strokeStyle=INK; c.lineWidth=.85; c.stroke(); c.strokeStyle='#fff'; c.lineWidth=.4; c.stroke(); c.fillStyle=colour; c.fill(); c.restore(); };
-const dot=(c, x, y, r, colour, down) => { c.globalAlpha=down?.55:1; shape(c,'#fff',() => c.arc(x,y,r+2,0,7),4); c.beginPath(); c.arc(x,y,r,0,7); c.fillStyle=colour; c.fill(); if (down) { c.beginPath(); c.moveTo(x-r*.55,y-r*.55); c.lineTo(x+r*.55,y+r*.55); c.moveTo(x+r*.55,y-r*.55); c.lineTo(x-r*.55,y+r*.55); c.strokeStyle='#fff'; c.lineWidth=3; c.stroke(); } c.globalAlpha=1; };
-const SIGNS={
-  start:(c, x, y, r) => shape(c,CREAM,() => poly(c,[[x-r*.7,y-r],[x+r,y-r*.45],[x-r*.3,y+r*.1],[x-r*.3,y+r],[x-r*.7,y+r]])),
-  ride:(c, x, y, r) => shape(c,'#ffc93c',() => poly(c,[...Array(10)].map((_,i) => { const a=i*Math.PI/5, q=i%2?r*.55:r*1.2; return [x+Math.sin(a)*q,y-Math.cos(a)*q]; }))),
-  boss:(c, x, y, r) => { shape(c,'#d8412f',() => c.arc(x,y,r,0,7)); c.fillStyle='#fff'; for (const e of [-1,1]) { c.beginPath(); poly(c,[[x+e*r*.65,y-r*.35],[x+e*r*.12,y-r*.02],[x+e*r*.6,y+r*.12]]); c.fill(); } c.fillRect(x-r*.4,y+r*.4,r*.8,r*.18); } };
-// The gates of the shortcut in Orc Canyon and on Kingsbell Road, as long as they are shut.
-const gates=(c, sim) => { const L=sim.land; if (!L.GATES||sim.through) return; for (const { at:[x,z], dir:[u,w] } of L.GATES) { c.beginPath(); c.moveTo(x-w*2.6,z+u*2.6); c.lineTo(x+w*2.6,z-u*2.6); c.strokeStyle=INK; c.lineWidth=1.7; c.stroke(); c.strokeStyle='#e9b44c'; c.lineWidth=.8; c.stroke(); } };
-const ground=(c, id, P, sim, i=picture(id)) => { if (i) c.drawImage(i,P.x,P.z,P.w,P.h); gates(c,sim); };
+function begin(canvas) {
+  const box = canvas.getBoundingClientRect(),
+    width = canvas.clientWidth,
+    height = canvas.clientHeight,
+    scale = (box.width / width) * Math.min(2, devicePixelRatio || 1),
+    pixelsWide = Math.round(width * scale),
+    pixelsHigh = Math.round(height * scale);
+  if (!pixelsWide || !pixelsHigh) return null;
+  if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
+  }
+  const context = canvas.getContext('2d');
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.lineJoin = 'round';
+  return { context, width, height };
+}
 
-// The invisible barriers, only in God mode, asked for by Clarence. In metres like the picture, and k: how many units of the map a metre has, so that the lines stay thin however large the map is.
-const paths={}; const barriers=(c, id, sim, k) => {
-  if (!sim.god) return; const P=paths[id]??=Object.fromEntries(Object.entries(linesOf(id,sim.land)).map(([kind,lines]) => { const p=new Path2D(); for (const l of lines) for (let i=0;i<l.length;i+=3) i?p.lineTo(l[i],l[i+2]):p.moveTo(l[i],l[i+2]); return [kind,p]; }));
-  for (const [ink,wide] of [[INK,5],[null,2.6]]) for (const kind of ['hill','edge']) { c.strokeStyle=ink||BARRIER[kind]; c.lineWidth=wide/k; c.stroke(P[kind]); } };
+const shape = (context, fill, path, wide = 5) => {
+  context.beginPath();
+  path();
+  context.closePath();
+  context.strokeStyle = INK;
+  context.lineWidth = wide;
+  context.stroke();
+  context.fillStyle = fill;
+  context.fill();
+};
+
+const poly = (context, points) => points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+// An arrow that points up, turned by a, for whoever this screen belongs to.
+const arrow = (context, x, y, angle, size, colour) => {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.scale(size, size);
+  const points = [
+    [0, -1.25],
+    [0.95, 1],
+    [0, 0.5],
+    [-0.95, 1],
+  ];
+  context.beginPath();
+  poly(context, points);
+  context.closePath();
+  context.strokeStyle = INK;
+  context.lineWidth = 0.85;
+  context.stroke();
+  context.strokeStyle = '#fff';
+  context.lineWidth = 0.4;
+  context.stroke();
+  context.fillStyle = colour;
+  context.fill();
+  context.restore();
+};
+
+const dot = (context, x, y, radius, colour, down) => {
+  context.globalAlpha = down ? 0.55 : 1;
+  shape(context, '#fff', () => context.arc(x, y, radius + 2, 0, 7), 4);
+  context.beginPath();
+  context.arc(x, y, radius, 0, 7);
+  context.fillStyle = colour;
+  context.fill();
+  if (down) {
+    context.beginPath();
+    context.moveTo(x - radius * 0.55, y - radius * 0.55);
+    context.lineTo(x + radius * 0.55, y + radius * 0.55);
+    context.moveTo(x + radius * 0.55, y - radius * 0.55);
+    context.lineTo(x - radius * 0.55, y + radius * 0.55);
+    context.strokeStyle = '#fff';
+    context.lineWidth = 3;
+    context.stroke();
+  }
+  context.globalAlpha = 1;
+};
+
+const SIGNS = {
+  start: (context, x, y, radius) =>
+    shape(context, CREAM, () =>
+      poly(context, [
+        [x - radius * 0.7, y - radius],
+        [x + radius, y - radius * 0.45],
+        [x - radius * 0.3, y + radius * 0.1],
+        [x - radius * 0.3, y + radius],
+        [x - radius * 0.7, y + radius],
+      ]),
+    ),
+  ride: (context, x, y, radius) =>
+    shape(context, '#ffc93c', () =>
+      poly(
+        context,
+        [...Array(10)].map((_, i) => {
+          const angle = (i * Math.PI) / 5,
+            reach = i % 2 ? radius * 0.55 : radius * 1.2;
+          return [x + Math.sin(angle) * reach, y - Math.cos(angle) * reach];
+        }),
+      ),
+    ),
+  boss: (context, x, y, radius) => {
+    shape(context, '#d8412f', () => context.arc(x, y, radius, 0, 7));
+    context.fillStyle = '#fff';
+    for (const side of [-1, 1]) {
+      context.beginPath();
+      poly(context, [
+        [x + side * radius * 0.65, y - radius * 0.35],
+        [x + side * radius * 0.12, y - radius * 0.02],
+        [x + side * radius * 0.6, y + radius * 0.12],
+      ]);
+      context.fill();
+    }
+    context.fillRect(x - radius * 0.4, y + radius * 0.4, radius * 0.8, radius * 0.18);
+  },
+};
+
+// The gates of the shortcut in Orc Canyon and on Kingsbell Road, as long as they are shut.
+const gates = (context, sim) => {
+  const land = sim.land;
+  if (!land.GATES || sim.through) return;
+  for (const {
+    at: [x, z],
+    dir: [directionX, directionZ],
+  } of land.GATES) {
+    context.beginPath();
+    context.moveTo(x - directionZ * 2.6, z + directionX * 2.6);
+    context.lineTo(x + directionZ * 2.6, z - directionX * 2.6);
+    context.strokeStyle = INK;
+    context.lineWidth = 1.7;
+    context.stroke();
+    context.strokeStyle = '#e9b44c';
+    context.lineWidth = 0.8;
+    context.stroke();
+  }
+};
+
+const ground = (context, levelId, extent, sim, image = picture(levelId)) => {
+  if (image) context.drawImage(image, extent.x, extent.z, extent.w, extent.h);
+  gates(context, sim);
+};
+
+// The invisible barriers, only in God mode, asked for by Clarence. In metres like the picture, and scale: how many units of the map a metre
+// has, so that the lines stay thin however large the map is.
+const paths = {};
+const barriers = (context, levelId, sim, scale) => {
+  if (!sim.god) return;
+  const shapes = (paths[levelId] ??= Object.fromEntries(
+    Object.entries(linesOf(levelId, sim.land)).map(([kind, lines]) => {
+      const path = new Path2D();
+      for (const line of lines)
+        for (let i = 0; i < line.length; i += 3) i ? path.lineTo(line[i], line[i + 2]) : path.moveTo(line[i], line[i + 2]);
+      return [kind, path];
+    }),
+  ));
+  for (const [ink, wide] of [
+    [INK, 5],
+    [null, 2.6],
+  ])
+    for (const kind of ['hill', 'edge']) {
+      context.strokeStyle = ink || BARRIER[kind];
+      context.lineWidth = wide / scale;
+      context.stroke(shapes[kind]);
+    }
+};
 
 // The big map. mates: the numbers of the friends, colour(i): the colour of fighter i.
-export function drawMap(cv, G, colour, look) {
-  const b=begin(cv); if (!b) return; const { c, W, H }=b, sim=G.sim, land=sim.land, id=G.land.id, P=PICTURES[id], f=sim.s.f, me=whereIs(land,f[G.me]), { k, left, top }=laid(P,W,H,me,look), X=x => left+(x-P.x)*k, Y=z => top+(z-P.z)*k, seen=p => X(p.x)>0&&X(p.x)<W&&Y(p.z)>0&&Y(p.z)<H;
-  c.save(); c.translate(left-P.x*k,top-P.z*k); c.scale(k,k); ground(c,id,P,sim); barriers(c,id,sim,k); c.restore();
-  const taken=[], label=(t, x, y, size, fill) => { c.font=`700 ${size}px ${FONT}`; c.textAlign='center'; c.textBaseline='middle'; const w=c.measureText(t).width+8, h=size*1.15; x=Math.min(W-w/2,Math.max(w/2,x)); const hits=() => taken.find(q => Math.abs(q.x-x)<(q.w+w)/2&&Math.abs(q.y-y)<(q.h+h)/2); for (let n=0,q;n<8&&(q=hits());n++) y=q.y+(q.h+h)/2+1; taken.push({ x, y, w, h }); c.strokeStyle=INK; c.lineWidth=size*.32; c.strokeText(t,x,y); c.fillStyle=fill; c.fillText(t,x,y); };
-  const spots=places(G.land,land); for (const p of spots) SIGNS[p.kind](c,X(p.x),Y(p.z),p.kind==='boss'?15:12);
-  const mates=G.mates.map(i => ({ i, down:f[i].state==='dead', ...whereIs(land,f[i]) })); for (const p of [...mates,me]) taken.push({ x:X(p.x), y:Y(p.z), w:30, h:30 });
-  for (const m of mates) dot(c,X(m.x),Y(m.z),9,colour(m.i),m.down); arrow(c,X(me.x),Y(me.z),Math.PI-me.face,15,colour(G.me));
-  for (const p of spots) if (seen(p)) label(p.name,X(p.x),Y(p.z)+28,20,CREAM); for (const m of mates) if (seen(m)) label(G.nameOf(m.i),X(m.x),Y(m.z)+24,19,'#fff'); }
+export function drawMap(canvas, game, colour, look) {
+  const started = begin(canvas);
+  if (!started) return;
+  const { context, width, height } = started,
+    sim = game.sim,
+    land = sim.land,
+    levelId = game.land.id,
+    extent = PICTURES[levelId],
+    fighters = sim.s.f,
+    me = whereIs(land, fighters[game.me]),
+    { k: scale, left, top } = laid(extent, width, height, me, look),
+    screenX = x => left + (x - extent.x) * scale,
+    screenY = z => top + (z - extent.z) * scale,
+    seen = place => screenX(place.x) > 0 && screenX(place.x) < width && screenY(place.z) > 0 && screenY(place.z) < height;
+  context.save();
+  context.translate(left - extent.x * scale, top - extent.z * scale);
+  context.scale(scale, scale);
+  ground(context, levelId, extent, sim);
+  barriers(context, levelId, sim, scale);
+  context.restore();
+  const taken = [],
+    label = (text, x, y, size, fill) => {
+      context.font = `700 ${size}px ${FONT}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      const textWidth = context.measureText(text).width + 8,
+        textHeight = size * 1.15;
+      x = Math.min(width - textWidth / 2, Math.max(textWidth / 2, x));
+      const hits = () =>
+        taken.find(other => Math.abs(other.x - x) < (other.w + textWidth) / 2 && Math.abs(other.y - y) < (other.h + textHeight) / 2);
+      for (let tries = 0, hit; tries < 8 && (hit = hits()); tries++) y = hit.y + (hit.h + textHeight) / 2 + 1;
+      taken.push({ x, y, w: textWidth, h: textHeight });
+      context.strokeStyle = INK;
+      context.lineWidth = size * 0.32;
+      context.strokeText(text, x, y);
+      context.fillStyle = fill;
+      context.fillText(text, x, y);
+    };
+  const spots = places(game.land, land);
+  for (const place of spots) SIGNS[place.kind](context, screenX(place.x), screenY(place.z), place.kind === 'boss' ? 15 : 12);
+  const mates = game.mates.map(i => ({ i, down: fighters[i].state === 'dead', ...whereIs(land, fighters[i]) }));
+  for (const place of [...mates, me]) taken.push({ x: screenX(place.x), y: screenY(place.z), w: 30, h: 30 });
+  for (const mate of mates) dot(context, screenX(mate.x), screenY(mate.z), 9, colour(mate.i), mate.down);
+  arrow(context, screenX(me.x), screenY(me.z), Math.PI - me.face, 15, colour(game.me));
+  for (const place of spots) if (seen(place)) label(place.name, screenX(place.x), screenY(place.z) + 28, 20, CREAM);
+  for (const mate of mates) if (seen(mate)) label(game.nameOf(mate.i), screenX(mate.x), screenY(mate.z) + 24, 19, '#fff');
+}
 
 // The minimap. dir: the way the player's camera looks, which is always up here. key: the button that opens the big map, shown at the edge.
-export function drawMini(cv, G, dir, colour, key='') {
-  const b=begin(cv); if (!b) return; const { c, W }=b, r=W/2, edge=r-5, k=edge/MINI.sees, sim=G.sim, land=sim.land, id=G.land.id, f=sim.s.f, me=whereIs(land,f[G.me]);
-  c.save(); c.beginPath(); c.arc(r,r,edge,0,7); c.clip(); c.fillStyle=PICTURES[id].sea; c.fillRect(0,0,W,W); c.translate(r,r); c.scale(k,k); c.rotate(dir-Math.PI); c.translate(-me.x,-me.z); ground(c,id,PICTURES[id],sim,copyOf(id,PICTURES[id])); c.restore();
-  c.beginPath(); c.arc(r,r,edge,0,7); c.strokeStyle=INK; c.lineWidth=8; c.stroke(); c.strokeStyle=CREAM; c.lineWidth=2.5; c.stroke();
+export function drawMini(canvas, game, dir, colour, key = '') {
+  const started = begin(canvas);
+  if (!started) return;
+  const { context, width } = started,
+    middle = width / 2,
+    edge = middle - 5,
+    scale = edge / MINI.sees,
+    sim = game.sim,
+    land = sim.land,
+    levelId = game.land.id,
+    fighters = sim.s.f,
+    me = whereIs(land, fighters[game.me]);
+  context.save();
+  context.beginPath();
+  context.arc(middle, middle, edge, 0, 7);
+  context.clip();
+  context.fillStyle = PICTURES[levelId].sea;
+  context.fillRect(0, 0, width, width);
+  context.translate(middle, middle);
+  context.scale(scale, scale);
+  context.rotate(dir - Math.PI);
+  context.translate(-me.x, -me.z);
+  ground(context, levelId, PICTURES[levelId], sim, copyOf(levelId, PICTURES[levelId]));
+  context.restore();
+  context.beginPath();
+  context.arc(middle, middle, edge, 0, 7);
+  context.strokeStyle = INK;
+  context.lineWidth = 8;
+  context.stroke();
+  context.strokeStyle = CREAM;
+  context.lineWidth = 2.5;
+  context.stroke();
   // What is too far away waits at the edge if it matters: the way to the boss, and friends.
-  const put=(p, size, draw) => { const q=turned(p,me,dir,(edge-size)/k); return draw(r+q.right*k,r+q.down*k,q.rim); }, s=Math.max(7,W/22), top=f[G.me].top;
-  for (const p of places(G.land,land)) if (p.kind!=='boss') put(p,s,(x,y,rim) => { if (!rim||p.kind==='ride'&&!top) SIGNS[p.kind](c,x,y,s); });
-  for (const i of G.mates) put(whereIs(land,f[i]),s,(x,y) => dot(c,x,y,s*.75,colour(i),f[i].state==='dead'));
-  arrow(c,r,r,dir-me.face,s*.85,colour(G.me));
-  if (key) { c.font=`700 18px ${FONT}`; c.textAlign='center'; c.textBaseline='middle'; const w=Math.max(26,c.measureText(key).width+14), x=W-w/2-2, y=W-16; c.fillStyle=INK; c.fillRect(x-w/2-2,y-15,w+4,30); c.fillStyle=CREAM; c.fillRect(x-w/2,y-13,w,26); c.fillStyle=INK; c.fillText(key,x,y+1); } }
+  const put = (place, size, draw) => {
+      const shown = turned(place, me, dir, (edge - size) / scale);
+      return draw(middle + shown.right * scale, middle + shown.down * scale, shown.rim);
+    },
+    signSize = Math.max(7, width / 22),
+    top = fighters[game.me].top;
+  for (const place of places(game.land, land))
+    if (place.kind !== 'boss')
+      put(place, signSize, (x, y, rim) => {
+        if (!rim || (place.kind === 'ride' && !top)) SIGNS[place.kind](context, x, y, signSize);
+      });
+  for (const i of game.mates)
+    put(whereIs(land, fighters[i]), signSize, (x, y) => dot(context, x, y, signSize * 0.75, colour(i), fighters[i].state === 'dead'));
+  arrow(context, middle, middle, dir - me.face, signSize * 0.85, colour(game.me));
+  if (key) {
+    context.font = `700 18px ${FONT}`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    const keyWidth = Math.max(26, context.measureText(key).width + 14),
+      x = width - keyWidth / 2 - 2,
+      y = width - 16;
+    context.fillStyle = INK;
+    context.fillRect(x - keyWidth / 2 - 2, y - 15, keyWidth + 4, 30);
+    context.fillStyle = CREAM;
+    context.fillRect(x - keyWidth / 2, y - 13, keyWidth, 26);
+    context.fillStyle = INK;
+    context.fillText(key, x, y + 1);
+  }
+}
