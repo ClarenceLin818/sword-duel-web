@@ -38,7 +38,7 @@ test('scoutmaster: a practice fight with endless health goes on after the scream
 
 test('the view keeps no value under the name of one of its methods', () => {
   const code=fs.readFileSync(new URL('../js/drawing/view.js',import.meta.url),'utf8'), methods=[...code.matchAll(/^  (?:get )?(\w+)\([^\n]*\) \{/gm)].map(m => m[1]);
-  assert.ok(methods.includes('grip')); assert.deepEqual(methods.filter(m => new RegExp(`this\\.${m}=(?!=)`).test(code)),[]); });
+  assert.ok(methods.includes('grip')); assert.deepEqual(methods.filter(m => new RegExp(`this\\.${m} ?=(?!=)`).test(code)),[]); });
 
 // ---------- the mini-boss ----------
 const HIM=BOSSES.find(b => b.kit.id==='scoutmaster'), duel=(d, players=1) => { const g=new HIM.Sim({ seed:5, players }); g.begin(Array(players).fill(0)); while (g.s.phase==='count') g.tick(Array(players).fill(NEUTRAL)); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; b.target=0; a.x=0; a.z=d; g.events.length=0; return g; };

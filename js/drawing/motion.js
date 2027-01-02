@@ -2,18 +2,31 @@
 // copied into the browser version as it is. Everything is cosmetic: nothing here may be read by the fight.
 
 // Two numbers per vertex: the thing's own phase 0..1, and 2 * kind + how strongly this point moves (0..1).
-export const KINDS = { flame:0, spark:1, sway:2, tide:3, pillar:4, ember:5, cloth:6 };
-export function motionData(p, v) {
-  const m=p.motion, reach=Math.min(1,Math.max(0,m.kind==='flame'?(v[2]-m.base)/100:m.kind==='sway'?Math.hypot(v[0]-m.x,v[1]-m.y)/400:m.kind==='cloth'?(m.top-v[2])/m.len:0));
-  return [m.phase, 2*KINDS[m.kind]+Math.min(.999,reach)];
+export const KINDS = { flame: 0, spark: 1, sway: 2, tide: 3, pillar: 4, ember: 5, cloth: 6 };
+export function motionData(piece, corner) {
+  const motion = piece.motion,
+    reach = Math.min(
+      1,
+      Math.max(
+        0,
+        motion.kind === 'flame'
+          ? (corner[2] - motion.base) / 100
+          : motion.kind === 'sway'
+            ? Math.hypot(corner[0] - motion.x, corner[1] - motion.y) / 400
+            : motion.kind === 'cloth'
+              ? (motion.top - corner[2]) / motion.len
+              : 0,
+      ),
+    );
+  return [motion.phase, 2 * KINDS[motion.kind] + Math.min(0.999, reach)];
 }
 
 // uErupt 0..1 turns the campfires into pillars of flame, uSince is the seconds since that began. Pillars and embers are built at
 // full size and shrink to nothing in the middle of their fire while uErupt is 0. fires are 1.761 m apart, three to each of 16
 // sides, 13.28 m from the middle. A side that the camera is outside of keeps small fires, so none stands between camera and floor.
 // uTime in seconds. The position is in metres with y up; the arena's middle is at 0.
-export const MOTION_HEAD='attribute vec2 aMotion;uniform float uTime,uErupt,uSince;\n';
-export const MOTION_BODY=`{
+export const MOTION_HEAD = 'attribute vec2 aMotion;uniform float uTime,uErupt,uSince;\n';
+export const MOTION_BODY = `{
   float ph=aMotion.x, kind=floor(aMotion.y*.5+.0001), w=aMotion.y-2.*kind, big=0.; vec2 mid=vec2(0.);
   if(uErupt>0.&&(kind<1.5||kind>3.5&&kind<5.5)){
     float a=floor(atan(transformed.z,transformed.x)/.3926991+.5)*.3926991; vec2 n=vec2(cos(a),sin(a)), t=vec2(-n.y,n.x);
@@ -33,7 +46,8 @@ export const MOTION_BODY=`{
     transformed.xz+=normalize(transformed.xz)*sin(uTime*.55+ph*6.3)*.55;
   }else if(kind<4.5){ // pillar: shoots up past its height and settles, bulges run up it, the top sways
     float y=transformed.y, tall=big*(1.+.35*exp(-uSince*2.4)+.07*sin(uTime*7.+ph*40.)), lean=y*y*.012;
-    transformed.xz=mid+(transformed.xz-mid)*sqrt(big)*(1.+.24*sin(y*2.1-uTime*13.+ph*6.3)+.5*exp(-uSince*4.))+vec2(sin(uTime*4.3-y*.8+ph*50.),cos(uTime*3.7-y*.8+ph*31.))*lean*big;
+    transformed.xz=mid+(transformed.xz-mid)*sqrt(big)*(1.+.24*sin(y*2.1-uTime*13.+ph*6.3)+.5*exp(-uSince*4.))
+      +vec2(sin(uTime*4.3-y*.8+ph*50.),cos(uTime*3.7-y*.8+ph*31.))*lean*big;
     transformed.y=y*tall;
   }else if(kind>5.5){ // banner: hangs from its top and swings in towards the middle and out, a slow wave running down it
     vec2 n=normalize(transformed.xz); float s=sin(uTime*1.5+ph*6.3-w*2.4)*.16+sin(uTime*2.7+ph*17.-w*4.)*.05;
