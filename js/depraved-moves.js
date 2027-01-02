@@ -5,7 +5,7 @@ import { NUMBERS } from './numbers.js';
 import { enlist, swing, attuned } from './scout-moves.js';
 
 // Bent forward, the stick trailing low in one hand, the other hand clawing at the air.
-export const guard={ p:[0,-.15,-.03], c:[27,-16,-5], g:[.36,.80,.22], d:[.42,-.34,.84], e:[.2,-.9,-.3], hs:.17, lw:0, l:[-.34,.98,.40], look:-20 };
+export const guard={ p:[0,-.15,-.03], c:[27,-16,-5], g:[.38,.62,.26], d:[.42,-.14,.90], e:[.2,-.9,-.3], hs:.17, lw:0, l:[-.34,.98,.40], look:-20 };
 const FR=[.16,0,.20], FL=[-.17,0,-.20], ready=(t, root) => ({ t, root, ...guard, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root] });
 const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
 

@@ -16,9 +16,9 @@ const free=k => { if (!k.g||!k.c||!k.p||k.ld) return k; const [r,u,f]=axes(k.c),
 const S=(l, ld, le) => ({ lw:0, hs:.17, l, ld, le });
 
 // Ready: the shield in front of his left side, the sword drawn back beside his right hip with its point at the enemy.
-export const guard={ p:[0,-.09,0], c:[6,-20,0], g:[.37,.98,.12], d:[-.06,.62,.78], e:[0,-.78,.62], ...S([-.13,1.04,.47],[-.04,.99,.08],[-.10,-.08,.99]) };
+export const guard={ p:[0,-.09,0], c:[6,-20,0], g:[.38,.62,.14], d:[-.06,.50,.86], e:[0,-.86,.50], ...S([-.13,1.04,.47],[-.04,.99,.08],[-.10,-.08,.99]) };
 // The block: he ducks behind the shield and looks over its edge.
-export const hold={ p:[0,-.14,-.04], c:[8,-10,0], g:[.40,.98,-.02], d:[-.02,.70,.71], e:[0,-.71,.70], ...S([.00,1.08,.50],[-.02,.99,.10],[.02,-.10,.99]) };
+export const hold={ p:[0,-.14,-.04], c:[8,-10,0], g:[.40,.72,.02], d:[-.02,.70,.71], e:[0,-.71,.70], ...S([.00,1.08,.50],[-.02,.99,.10],[.02,-.10,.99]) };
 const FR=[.14,0,.20], FL=[-.16,0,-.20], at=(pose, t, root, more) => ({ t, root, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
 const L=(x, y, z) => ({ lw:0, hs:.17, l:[x,y,z] }); // only where the hand is: the shield finds its own way
 

@@ -1,7 +1,8 @@
 // The boss of Ember Isle, "Big Toast": a giant scout with a marshmallow stick in each hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Made to be copied as it is.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward], as in moves.js.
-import { R, add, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit, outwards } from './body.js';
+import { R, add, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, track, along, blowsOf, feetOf, retimed, sharing, sub, dot, len, unit, elbow } from './body.js';
+import { ledAt, lowOf, restsOf } from './handling.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('toast'); // damage and posture of every attack
@@ -25,7 +26,7 @@ export function bossBones(q) {
   const spine=put(L.pelvis,[0,S.spine-S.hip,0]); L.chest=frame(spine,pitch,yaw,roll);
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), {hand}=arm(L,s,sh,q[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3));
+    const sh=shoulderOf(S,L.chest,k), {hand}=arm(L,s,sh,q[s],S.upper,S.fore,elbow(L.chest,k,0),false,q.led);
     L['stick_'+s]=pointing(hand,q[s+'d'],Math.abs(q[s+'d'][1])>.9?[0,0,1]:[0,1,0]); }
   legs(L,S,q,.25,-8);
   for (const k in L) { const b=L[k]; B[k]={ at:W(b.at), x:D(b.x), y:D(b.y), z:D(b.z) }; } return B; }
@@ -37,7 +38,7 @@ export const bossStretch = q => { const B=bossBones(q); return Math.max(...['r',
 // ---------- sampling ----------
 // far: how much further he goes in this attack than drawn, for one with backs; his feet go by it, see feetOf in body.js.
 const feet = new WeakMap();
-export function bossPose(clip, t, far=1) { const q=posed(clip,t); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); [q.fr,q.fl]=F.at.map(f => f(t)); return q; }
+export function bossPose(clip, t, far=1) { const q=posed(clip,t); q.led=ledAt(clip,t); q.low=lowOf(clip); q.rests=restsOf(clip); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); [q.fr,q.fl]=F.at.map(f => f(t)); return q; }
 function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);

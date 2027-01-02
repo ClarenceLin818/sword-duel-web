@@ -1,6 +1,7 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
 // Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, hanging } from './body.js';
+import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, sharing, blowsOf, feetOf, arm, elbow } from './body.js';
+import { ledAt, lowOf } from './handling.js';
 import { NUMBERS, blows } from './numbers.js';
 // When a thrown spear leaves his hand, and when he has the new one.
 export const THROWN={ out:.80, next:1.26 };
@@ -25,7 +26,7 @@ function bossBones(q) {
   const S=BODY, [pitch,yaw,roll]=q.c, L=trunk(q); L.head=frame(put(L.chest,[0,S.neck-S.spine,S.headZ]),pitch*.25+q.look,yaw*.25,roll*.5+q.tilt);
   const g=shafted(S,q,L), wide=unit(sub(q.wd,g.dir.map(v => v*dot(q.wd,g.dir)))); L.spear={ at:g.at, y:g.dir, x:wide, z:cross(wide,g.dir) };
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,hanging(L.chest,k),true);
+    const {hand,y}=arm(L,s,shoulder(L.chest,k),g[s],S.upper,S.fore,elbow(L.chest,k,0),true);
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
     const on=s==='r'?1:q.hold[2], along=unit(add(y,g.dir,-dot(y,g.dir)*on*.9)); L['hand_'+s]=pointing(hand,along,on>.5?g.dir:L.chest.z); }
   legs(L,S,q,.45,-12);
@@ -42,7 +43,7 @@ const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k].at,B['
 // hand: the right fist on his chest [right, up, forward]. spear: where it points [degrees to the right of straight ahead, degrees up, roll of the blade], whichever way he is turned. hold, off: as above.
 // body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open].
 // right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the floor.
-const REST={ hand:[.27,.02,.10], spear:[-15,13,0], hold:[0,.46,1], off:[-.30,.10,.30], body:[24,-20,0], hips:[0,-.090,-.02], head:[-12,0,0], fr:[.17,0,-.17], fl:[-.14,0,.19] }, LEAD=.08, LINES=['hand','spear','hold','off','body','hips','head'];
+const REST={ hand:[.27,-.17,.14], spear:[-15,13,0], hold:[0,.46,1], off:[-.30,.10,.30], body:[24,-20,0], hips:[0,-.090,-.02], head:[-12,0,0], fr:[.17,0,-.17], fl:[-.14,0,.19] }, LEAD=.08, LINES=['hand','spear','hold','off','body','hips','head'];
 function drawn(m) {
   const K=m.tracks||{}, end=m.stays?null:m.total, start=m.after&&(name => track(m.after.lines[name],m.after.chain)), lines={};
   for (const name of LINES) lines[name]=[[0,...(m.from?.[name]||start?.(name)||REST[name])],...(K[name]||[]),...(end?[[end,...REST[name]]]:[])];
@@ -55,7 +56,7 @@ const feet=new WeakMap(); // the last way of his feet in each attack, for the vi
 function bossPose(clip, t, far=1) { const q=posed(clip,t); if (far===1||!clip.backs) return q; let F=feet.get(clip); if (!F||F.far!==far) feet.set(clip,F={ far, at:clip.treads(far) }); const u=Math.max(0,Math.min(clip.total,t)); [q.fr,q.fl]=F.at.map(f => f(u)); return q; }
 function posed(clip, t) {
   t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), s=track(L.spear,t), was=track(L.head,Math.max(0,t-.09))[0]+track(L.body,Math.max(0,t-.09))[0]*.25;
-  const q={ p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:.8*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
+  const q={ led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], late:.8*(h[0]+track(L.body,t)[0]*.25-was), spin:0, up:0, r:[0,0,0], l:[0,0,0], hand:track(L.hand,t), rd:aimed(s[0],s[1]), wd:flat(...s), hold:track(L.hold,t), off:track(L.off,t), fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (stoop&&!clip.props&&!clip.stays) q.c[0]-=stoop;
   if (clip.props) { const b=bossBones(q).spear, low=(b.at[1]-b.y[1]*BODY.butt)-.01; if (low<0&&b.y[1]>.2) q.hold[0]+=low/b.y[1]; } // the end of the shaft stands on the floor: it slides up through his fist
   return q; }
@@ -63,7 +64,7 @@ function posed(clip, t) {
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in boss-moves.js.
 const thrust = { name:'Long stab', side:'parryL', total:1.45, aim:.46, chain:.80, ...HURT.stab, hits:[{ at:.56, end:.66, by:'spear' }], go:[[.30,0],[.60,.95]], tracks:{
-  hand:[[.18,.31,.08,-.06],[.36,.34,.13,-.27],[.44,.33,.14,-.29],[.52,.22,.17,.18],[.58,.16,.21,.56],[.66,.14,.21,.60],[.82,.12,.17,.48],[1.10,.26,.06,.12]],
+  hand:[[.18,.31,.08,-.06],[.36,.46,.10,-.02],[.44,.47,.11,-.04],[.52,.22,.17,.18],[.58,.16,.21,.56],[.66,.14,.21,.60],[.82,.12,.17,.48],[1.10,.26,.06,.12]],
   spear:[[.20,-10,7,0],[.36,-7,3,30],[.46,-6,2,50],[.56,-3,0,90],[.68,2,-1,96],[.86,-6,3,80],[1.12,-14,11,20]], hold:[[.36,0,.52,1],[.48,0,.46,1],[.58,0,.17,1],[.70,0,.15,1],[.92,0,.30,1],[1.15,0,.46,1]],
   body:[[.20,24,-32,2],[.40,16,-50,4],[.48,20,-40,3],[.58,33,24,-2],[.68,36,36,-3],[.86,33,28,-2],[1.14,27,-12,0]], hips:[[.36,.02,-.13,-.11],[.52,0,-.17,.05],[.64,-.01,-.20,.12],[.86,0,-.17,.08],[1.16,0,-.12,0]], head:[[.36,-12,-6,.2],[.56,-20,0,.8],[.80,-18,0,.3]],
   left:[[.30,.54,-.15,.36,.11],[1.02,1.24,-.14,.19]], right:[[.10,.28,.19,-.24,.05],[1.20,1.40,.17,-.17]] } };
@@ -87,7 +88,7 @@ const plunge = { name:'Leaping plunge', side:'parryL', heavy:true, slam:true, to
 // He draws the spear back over his shoulder, aims with his free hand and throws; then he reaches behind him for the next one. There always is a next one.
 // out: when it leaves his hand. next: when he has the new one in his hand.
 const javelin = { name:'Thrown spear', side:'parryL', total:1.95, aim:0, ...HURT.javelin, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.46,0],[.80,.40]], tracks:{
-  hand:[[.18,.36,.24,.02],[.34,.40,.50,-.14],[.52,.38,.58,-.28],[.64,.37,.60,-.30],[.72,.33,.66,-.02],[.80,.22,.62,.46],[.90,.04,.30,.60],[1.00,.02,.10,.42],[1.14,.32,.52,.10],[1.26,.20,.60,-.17],[1.38,.30,.76,-.02],[1.52,.36,.50,.16],[1.72,.29,.08,.12]],
+  hand:[[.18,.36,.24,.02],[.34,.46,.50,.00],[.52,.52,.58,.02],[.64,.52,.60,.02],[.72,.44,.64,.14],[.80,.22,.62,.46],[.90,.04,.30,.60],[1.00,.02,.10,.42],[1.14,.32,.52,.10],[1.26,.20,.60,-.17],[1.38,.30,.76,-.02],[1.52,.36,.50,.16],[1.72,.29,.08,.12]],
   spear:[[.18,-4,22,10],[.36,-2,14,60],[.52,-1,9,90],[.66,-1,7,90],[.80,-1,3,90],[1.00,-2,-4,90],[1.10,10,108,90],[1.26,10,112,90],[1.38,8,96,80],[1.54,-2,50,50],[1.74,-14,16,10]], hold:[[.16,.12,.40,1],[.30,.26,.36,0],[.60,.30,.36,0],[.90,.30,.36,0],[1.05,.50,.40,0],[1.26,.50,.40,0],[1.40,.44,.40,0],[1.62,.08,.46,.7],[1.72,0,.46,1]],
   off:[[.16,-.10,.18,.42],[.36,-.16,.44,.60],[.54,-.10,.50,.64],[.66,-.12,.48,.62],[.78,-.36,.20,.24],[.92,-.42,.12,-.08],[1.20,-.38,.14,.18],[1.50,-.20,.20,.44]],
   body:[[.20,22,-34,3],[.40,8,-56,7],[.56,2,-62,8],[.66,2,-58,8],[.76,18,-6,2],[.88,36,32,-3],[1.00,38,36,-3],[1.18,22,-6,2],[1.34,18,-22,2],[1.72,26,-20,0]], hips:[[.30,.03,-.14,-.10],[.56,.03,-.10,-.14],[.74,0,-.15,.04],[.90,-.01,-.20,.12],[1.10,0,-.16,.06],[1.50,0,-.11,0]], head:[[.40,-6,-6,.1],[.64,-4,-8,.3],[.80,-20,0,.9],[1.00,-20,0,.3],[1.24,-10,8,0]],

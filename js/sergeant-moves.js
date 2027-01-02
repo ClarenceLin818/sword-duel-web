@@ -13,10 +13,10 @@ const mirrored=c => ({ ...c, keys:c.keys.map(mirror) });
 const R=(g,d,e) => ({ g, d, e }), L=(g,d,e) => ({ l:flip(g), ld:flip(d), le:flip(e) }); // a left hand is written down as if it were a right one
 
 const two={ lw:0, hs:.17 }, FR=[.13,0,.20], FL=[-.15,0,-.20], feet=root => ({ fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root] });
-// Ready like a drummer: elbows at his sides, hands at the height of his belt and both sticks up in front, the left one a little further forward.
-export const guard={ p:[0,-.07,0], c:[5,-6,0], ...R([.22,.86,.33],[-.10,.74,.67],[0,-.67,.74]), ...L([.20,.90,.40],[-.18,.74,.65],[0,-.66,.75]), ...two };
+// Ready like a drummer: arms hanging long at his sides and both sticks up in front, the left one a little further forward.
+export const guard={ p:[0,-.07,0], c:[5,-6,0], ...R([.28,.62,.24],[-.08,.55,.83],[0,-.83,.55]), ...L([.26,.64,.30],[-.12,.55,.82],[0,-.83,.55]), ...two };
 // The block: the sticks crossed in front of his face and chest, one just behind the other.
-export const hold={ p:[0,-.11,-.03], c:[3,0,0], ...R([.17,.96,.44],[-.46,.88,.10],[.1,0,1]), ...L([.17,.96,.37],[-.46,.88,.12],[.1,0,1]), ...two };
+export const hold={ p:[0,-.11,-.03], c:[3,0,0], ...R([.17,.90,.46],[-.46,.88,.10],[.1,0,1]), ...L([.17,.90,.39],[-.46,.88,.12],[.1,0,1]), ...two };
 const ready=(t, root) => ({ t, root, ...guard, ...feet(root) }), held=(t, root) => ({ t, root, ...hold, ...feet(root) });
 
 // ---------- the combo ----------

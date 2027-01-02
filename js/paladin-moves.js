@@ -1,7 +1,8 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, bend, shoulderOf, arm, ease, smooth, along, blowsOf, retimed, sharing, sub, dot, len, unit, elbow, hilted } from './body.js';
+import { ledAt, lowOf, restsOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -140,7 +141,7 @@ function foot(clip, t, k, far, turn) {
   const a=-turn(t)*R, c=Math.cos(a), s=Math.sin(a), z=at[1]-gone(clip,t,far); return [[at[0]*c-z*s,y,z*c+at[0]*s],at[2]-turn(t)]; }
 function posed(clip, t, far=1) {
   let b=baked.get(clip); if (!b) baked.set(clip,b=bake(clip)); const read=(a,t) => { const u=Math.max(0,Math.min(b.n,t/TURN)), i=Math.floor(u), j=Math.min(b.n,i+1); return a[i]+(a[j]-a[i])*(u-i); }, o={}; for (const ch in b.out) o[ch]=Array.isArray(b.out[ch])?b.out[ch].map(a => read(a,t)):read(b.out[ch],t);
-  o.up=0; o.toes=[0,0]; if (clip.steps) for (const [i,k] of [[0,'r'],[1,'l']]) [o['f'+k],o.toes[i]]=foot(clip,t,k,far,u => read(b.out.spin,u));
+  o.led=ledAt(clip,t); o.low=lowOf(clip); o.rests=restsOf(clip); o.up=0; o.toes=[0,0]; if (clip.steps) for (const [i,k] of [[0,'r'],[1,'l']]) [o['f'+k],o.toes[i]]=foot(clip,t,k,far,u => read(b.out.spin,u));
   if (clip.trembles) { const [from,to,much,often]=clip.trembles, u=(t-from)/(to-from); if (u>0&&u<1) o.w[0]+=much*4*u*(1-u)*Math.sin((t-from)*often*2*Math.PI); } return hands(o); }
 // From angles to places: r, the right hand, and rd, where the hammer points.
 function hands(o) { const c=trunk(o).chest, d=aimed(o.h[0],o.h[1]); o.r=add(put(c,[0,BODY.shoulder[1]-BODY.spine-.04,0]),d,o.h[2]); o.rd=aimed(...o.w); o.ld=unit(o.ld); return o; }
@@ -185,7 +186,7 @@ export function bossBones(q) {
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.35+q.look,yaw*.25,roll*.5);
   const H=hold(q,L);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,outwards(L.chest,k,.9,-.8,-.3),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
+    const {hand}=arm(L,s,shoulderOf(S,L.chest,k),H[s],S.upper,S.fore,elbow(L.chest,k,0),true); L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     const f=q['f'+s], hip=put(L.pelvis,[S.hipX*k,0,0]), [knee,ankle]=bend(hip,[f[0],f[1]+S.ankle,f[2]],S.thigh,S.shin,[k*.25,0,1]);
     L['thigh_'+s]=pointing(hip,sub(knee,hip),[0,0,1]); L['shin_'+s]=pointing(knee,sub(ankle,knee),[0,0,1]); L['foot_'+s]=frame(ankle,Math.min(50,f[1]*160),-k*8+(q.toes?q.toes[k>0?0:1]:0),0); }
   const [a,b,c]=q.trail||[0,0,0]; L.cape=frame(put(L.chest,[0,.24,-.21]),pitch+Math.max(-4,a)*.8-Math.abs(b)*.25,yaw+b*.6,roll-b*.35+c); L.hair=frame(put(L.head,[0,.30,-.12]),pitch*.35+q.look+Math.max(-3,a)*.6-Math.abs(b)*.18,yaw*.25+b*.35,roll*.5-b*.4+c); // hang loose

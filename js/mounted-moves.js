@@ -1,6 +1,7 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
 import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit, arm, fitted } from './body.js';
+import { ledAt, lowOf } from './handling.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
 const HURT=blows('mounted'); // damage and posture of every attack
@@ -36,7 +37,7 @@ export function bossBones(q) {
   // the rider
   const seat=within(L.body,frame(S.seat,q.rear*.5,0,-q.lean*.4)), off=frame(q.up,...q.ur), mix=(a,b) => unit(add(a.map(v => v*(1-q.u)),b,q.u)); let hips=seat; if (q.u>0) { const y=mix(seat.y,off.y), z0=mix(seat.z,off.z), z=unit(sub(z0,y.map(v => v*dot(z0,y)))); hips={ at:add(seat.at.map(v => v*(1-q.u)),off.at,q.u), y, z, x:cross(y,z) }; }
   L.pelvis=hips; L.chest=within(hips,frame([0,S.spine,0],q.c[0],q.c[1],q.c[2])); L.head=within(L.chest,frame([0,S.head,.01],q.look-q.c[0]*.55,-q.c[1]*.6+q.side,-q.c[2]*.5));
-  const y=unit(dir(hips,q.rd)), hand={}, far=S.arm+S.fore-.006; for (const [s,k] of [['r',1],['l',-1]]) { const sh=put(L.chest,mirror(S.shoulder,k)), want=fitted(put(hips,q[s]),sh,L.head.at,S.arm+S.fore,far); hand[s]=arm(L,s,sh,want,S.arm,S.fore,elbow(L.chest,k,q['e'+s]),true).hand;
+  const y=unit(dir(hips,q.rd)), hand={}, far=S.arm+S.fore-.006; for (const [s,k] of [['r',1],['l',-1]]) { const sh=put(L.chest,mirror(S.shoulder,k)), want=fitted(put(hips,q[s]),sh,L.head.at,S.arm+S.fore,far,q.led); hand[s]=arm(L,s,sh,want,S.arm,S.fore,elbow(L.chest,k,q['e'+s]),true).hand;
     // his legs: round the horse, or hanging from his hips
     const j=put(hips,mirror(S.thigh,k)), kneeOn=put(L.body,mirror(S.knee,k)), footOn=put(L.body,mirror(S.foot,k)), long=.38, w=Math.max(q.u,q.lg), kn=add(j,unit(add(unit(sub(kneeOn,j)).map(v => v*(1-w)),dir(hips,[.18*k,-1,.22]),w)),long), ft=add(kn,unit(add(unit(sub(footOn,kn)).map(v => v*(1-w)),dir(hips,[.05*k,-1,-.12]),w)),.40);
     L['thigh_'+s]=pointing(j,sub(kn,j),hips.z); L['shin_'+s]=pointing(kn,sub(ft,kn),hips.z); L['foot_'+s]={ at:ft, x:hips.x, y:hips.y, z:hips.z }; }
@@ -50,7 +51,8 @@ export function bossSticks(q) { const B=bossBones(q), b=B.sword, h=[0,1,2].map(i
 
 // ---------- sampling ----------
 const clamp=(x,a,b) => Math.min(b,Math.max(a,x));
-export function bossPose(clip, t) {
+export function bossPose(clip, t) { const q=posed(clip,t); q.led=ledAt(clip,t); q.low=lowOf(clip); return q; }
+function posed(clip, t) {
   const K=clip.keys, n=K.length; if (t<=K[0].t||n===1) return copy(K[0]); if (t>=K[n-1].t) return copy(K[n-1]);
   let i=1; while (K[i].t<t) i++; const a=K[i-2], b=K[i-1], c=K[i], d=K[i+1], o={}; for (const k in G) o[k]=Array.isArray(G[k])?G[k].map((_,j) => smooth(t,a,b,c,d,q => q[k][j])):smooth(t,a,b,c,d,q => q[k]);
   [o.rd,o.ed]=facing(b,c,q => smooth(t,a&&q(a),q(b),q(c),d&&q(d),x => x.v)); return o; }

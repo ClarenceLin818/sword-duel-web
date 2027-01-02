@@ -1,7 +1,8 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in the other hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
 // How the moves were chosen and what they are called in the arts: samurai-level/fighting-style-research.md in the project's files.
-import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, outwards, hilted } from './body.js';
+import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, elbow, hilted } from './body.js';
+import { ledAt, lowOf, restsOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';
 export { along };
 import { NUMBERS, blows } from './numbers.js';
@@ -169,7 +170,7 @@ function foot(clip, t, k, far) {
 const within=(L,t) => L&&t>=L[0]&&t<L[1]?1:0;
 function posed(clip, t, far=1) {
   let B=baked.get(clip); if (!B) baked.set(clip,B=bake(clip)); const read=a => { const u=Math.max(0,Math.min(B.n,t/TURN)), i=Math.floor(u), j=Math.min(B.n,i+1); return a[i]+(a[j]-a[i])*(u-i); }, o={}; for (const ch in B.out) o[ch]=Array.isArray(B.out[ch])?B.out[ch].map(read):read(B.out[ch]);
-  o.fr=foot(clip,t,'r',far); o.fl=foot(clip,t,'l',far); o.stay=within(clip.sheathed,t); return hands(o); }
+  o.led=ledAt(clip,t); o.low=lowOf(clip); o.rests=restsOf(clip); o.fr=foot(clip,t,'r',far); o.fl=foot(clip,t,'l',far); o.stay=within(clip.sheathed,t); return hands(o); }
 // The scabbard hangs from his hips.
 function saya(q, pelvis) { const y=unit(add(add(pelvis.x.map(v => v*(SAYA.way[0]-.35*q.y)),pelvis.y,SAYA.way[1]),pelvis.z,SAYA.way[2])), at=add(put(pelvis,SAYA.mouth),y,-SAYA.pull*q.y); return { at, y }; }
 // From angles to places: r and l, the hands, and rd and ld, where what they hold points.
@@ -212,7 +213,7 @@ export function bossBones(q) {
   const B={}, [pitch,yaw,roll]=q.c, S=BODY, whole=frame([0,0,0],0,q.spin,0), W=v => put(whole,v), D=v => sub(put(whole,v),whole.at), L=trunk(q), [ta,tb,tc]=q.trail||[0,0,0];
   L.head=frame(put(L.chest,[0,S.neck-S.spine,0]),pitch*.30+q.look,yaw*.22,roll*.4); const H=hold(q,L), sc=saya(q,L.pelvis);
   for (const [s,k] of [['r',1],['l',-1]]) {
-    const sh=shoulderOf(S,L.chest,k), {el,hand}=arm(L,s,sh,H[s],S.upper,S.fore,outwards(L.chest,k,.8,-1,-.25),true);
+    const sh=shoulderOf(S,L.chest,k), {el,hand}=arm(L,s,sh,H[s],S.upper,S.fore,elbow(L.chest,k,0),true);
     L['stick_'+s]=pointing(hand,H[s+'d'],Math.abs(H[s+'d'][1])>.9?[0,0,1]:[0,1,0]);
     // The shoulder plate hangs from the shoulder: it goes along with the arm only half the way, and never inwards.
     { const arm=unit(sub(el,sh)), out=Math.max(0,dot(arm,L.chest.x)*k), ahead=dot(arm,L.chest.z), y=unit(add(add(L.chest.y,L.chest.x,k*(.20+.55*out)*-1),L.chest.z,-.45*ahead-ta*.006)); L['sode_'+s]=pointing(add(sh,L.chest.x,k*.045),y,L.chest.z); } }

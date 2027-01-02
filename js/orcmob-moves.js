@@ -1,5 +1,6 @@
 // The two orcs' clips: for each weapon three swings, a block, two parries, and the fighters' own reactions with its stance put in. Same format, bones and tools as the
 // Scout's (scout-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
+import { CLASSES } from './weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from './moves.js';
 import { NUMBERS } from './numbers.js';
 import { swing, enlist, wield } from './scout-moves.js';
@@ -30,7 +31,7 @@ const gait=(type, name, guard, hold, attacks, carry, dash) => {
 export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; attacks.slash2.next=type+'_slash3'; return attacks; };
 
 // ---------- the wooden club: slow and heavy, thrown round with the whole body ----------
-{ const guard={ p:[0,-.09,0], c:[6,-16,0], g:[.20,1.02,.31], d:[.20,.92,-.34], e:[0,.35,.94], hs:.19 }, hold={ p:[0,-.12,-.04], c:[4,-8,0], g:[.13,.92,.42], d:[-.22,.96,.16], e:[-.2,-.2,.96], hs:.20 };
+{ const { guard, block:hold }=CLASSES.club.rest;
   // He jumps, with the club far behind his head, and both land together.
   const flatten=[ {}, { t:.11, e:[.6,-.8,0] },
     { t:.26, root:0, p:[0,-.17,-.03], c:[3,-22,1], g:[.19,1.38,.26], d:[.38,.80,-.46], e:[0,.5,.8], hs:.21, fr:[.14,0,.02], fl:[-.17,0,.14] },
@@ -49,7 +50,7 @@ export const joined=(type, attacks) => { attacks.slash1.next=type+'_slash2'; att
   gait('orcclub','Wooden club',guard,hold,attacks,{ g:[.33,1.02,.18], d:[.18,.66,-.73], e:[0,.74,.67], swing:0 },{ g:[.33,1.00,.22], d:[.20,.72,-.67], e:[0,.68,.73], swing:0 }); }
 
 // ---------- the small axe: the chops of every axe with one hand, and a leap of his own ----------
-{ const one=(x, y, z) => ({ lw:0, l:[x,y,z], hs:.17 }), guard={ p:[0,-.09,0], c:[7,-16,0], g:[.31,.98,.27], d:[.06,.87,.49], e:[0,-.49,.87], ...one(-.21,1.06,.42) }, hold={ p:[0,-.12,-.04], c:[4,-4,0], g:[.17,1.00,.44], d:[-.44,.89,.12], e:[.1,-.09,.99], ...one(-.06,1.27,.40) };
+{ const one=(x, y, z) => ({ lw:0, l:[x,y,z], hs:.17 }), guard={ p:[0,-.09,0], c:[7,-16,0], g:[.35,.62,.22], d:[-.04,.50,.86], e:[0,-.86,.50], ...one(-.34,.66,.20) }, hold={ p:[0,-.12,-.04], c:[4,-4,0], g:[.17,1.00,.44], d:[-.44,.89,.12], e:[.1,-.09,.99], ...one(-.06,1.27,.40) };
   // A low crouch, then he leaps at you with the axe high over his head.
   const leap=[ {},
     { t:.12, root:0, p:[.03,-.18,-.03], c:[6,-46,8], g:[.46,1.28,.00], d:[.62,.70,-.36], e:[.5,-.05,-.86], ...one(-.24,1.08,.42), fr:[.14,0,-.17], fl:[-.17,0,.17] },

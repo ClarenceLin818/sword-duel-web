@@ -313,6 +313,7 @@ export class View {
         if (dart>0) { const r=Math.min(1,SPRINT.speed/sp); q=mix(q,W.sprintPose(v.phase,v.vr*r,v.vf*r),dart); }
         if (guard) { const h=clip('block',.08); q={ ...h, p:[h.p[0],h.p[1]+q.p[1]*.3,h.p[2]], fr:q.fr, fl:q.fl }; id='guard'; } }
     }
+    if (type==='bare') { q.led=1; q.low=0; q.bare=true; } // no rule about how a weapon is held for bare fists, which guard the chin
     if (v.low>0&&f.state==='free') q=crouching(q,ease(v.low)); // so is this
     if (f.sip>=0) q=sipping(q,f.sip+extra); // only on Scout Island
     if (f.trig>=0&&f.state==='free') q=levelling(q,f.trig+extra);

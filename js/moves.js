@@ -3,6 +3,7 @@
 import { each } from './weapons.js';
 import { YELLOW } from './attack-types.js';
 import { CLASSES, timed } from './weapon-classes.js';
+import { ledAt, lowOf } from './handling.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -218,9 +219,9 @@ function walkPose(phase, vr, vf, relax=1) {
   const fr=foot(0,...mix([.13,.20],[.10,.01])), fl=foot(.5,...mix([-.15,-.20],[-.10,-.01]));
   // The hips rise and fall on a plain wave: highest over the standing leg, lowest when both feet are down.
   const high=-.022, low=Math.min(high, Math.sqrt(WALK.leg**2-(half*sp)**2)-.572), bob=(high+low)/2+(low-high)/2*Math.cos(TAU*2*(phase-.04));
-  return { root:0, p:[.016*sway*k, bob*relax+(-.06+(bob-high)*.6)*(1-relax), 0], c:[...mix([4,8],[1+1.2*vf*k,-6*swing]), (-1.5*sway+2*vr)*k],
-    g:mix([.04,.97,.42],[.32,.64,.05-.06*swing]), d:mix([-.02,.45,.89],[.10,-.41,.91]), e:mix([0,-.89,.45],[0,-.91,-.41]),
-    lw:1-relax, l:mix([.04,.89,.26],[-.32,.65,.03+.15*swing]), fr, fl };
+  return { root:0, p:[.016*sway*k, bob*relax+(-.06+(bob-high)*.6)*(1-relax), 0], c:[...mix(G.c.slice(0,2),[1+1.2*vf*k,-6*swing]), (-1.5*sway+2*vr)*k],
+    g:mix(G.g,[.32,.64,.05-.06*swing]), d:mix(G.d,[.10,-.41,.91]), e:mix(G.e,[0,-.91,-.41]),
+    lw:1-relax, l:mix(G.g.map((v,i) => v-G.d[i]*G.hs),[-.32,.65,.03+.15*swing]), fr, fl };
 }
 // Running: same arguments and foot timing as walkPose (right foot lands at phase 0, left at 0.5), so walk and run clips
 // blend at a shared phase. It keeps the walk's relaxed carry: sword low at the right side, only the free arm pumps.
@@ -363,6 +364,7 @@ function samplePose(id, t) {
   const o = {}, mv = MOVES[id] || DEFENCE[id] || REACT[id] || FINISH[id] || MOBILITY[id] || EXTRA[id], top = LETGO[id];
   const late = top ? (t < mv.release ? t*top/mv.release : top+(t-mv.release)*(mv.total-top)/(mv.total-mv.release)) : t;
   for (const [c,k] of Object.entries(mv.ch)) { const u = top && LETGO.arms.includes(c) ? late : t; o[c] = Array.isArray(k[0][0]) ? k.map(a=>curve(a,u)) : curve(k,u); }
+  o.led = ledAt(mv,t); o.low = /grab|hold|heave|critical|bare_/.test(id) ? 0 : lowOf(mv); // a throw, a grab and a critical strike aim at a place of their own, so their weapon isn't led to the waist
   return o;
 }
 
@@ -976,7 +978,7 @@ const addMomentum = (type, clips, { curve, prepare }) => {
     // Which way the weapon and the chest are going when the blow ends.
     const dE = unit(at(m.ch.d,end)), was = plan.time(end-.012,0), dW = unit(at(m.ch.d,was)), swung = angle(blade('d',E),dE)>25, axis = unit(cross(dW,dE));
     const pace = angle(dW,dE)/.012, cE = at(m.ch.c,end), cW = at(m.ch.c,was), turn = unit([cE[0]-cW[0],cE[1]-cW[1],0]);
-    const brief = m===clips.dashAttack && !!W.stay; // little time after the blow: it goes just a quarter turn on and sinks less
+    const brief = (m===clips.dashAttack||m===clips.rollAttack) && !!W.stay; // little time after the blow: it goes just a quarter turn on and sinks less
     let past = swung && !stuck ? (brief ? Math.min(W.past,90) : W.past) : 0; const still = end+Math.min(W.stay||0,(brief ? .29 : .36)*(total-end)), goneAt = () => W.stay && past>8 ? total : Math.max(rest,end+W.back+.06); let gone = goneAt();
     const beyond = t => { if (!past||t<=end) return 0; const v=Math.min(pace*W.at,3*past), b=end+W.back, r=.3*past; // peak, most of the way back, then a slow drift
       if (t<end+W.at) return glide((t-end)/W.at, past, v, 0); if (W.stay&&past>8) return t<still ? past : past*(1-ease((t-still)/(gone-still))); if (t<b) return past-glide((t-end-W.at)/(W.back-W.at), past-r, 0, r*(W.back-W.at)/(gone-b)); return r*(1-clamp((t-b)/(gone-b))); };
@@ -1279,9 +1281,9 @@ const spinClip = (type, G) => {
     { t:start*.72, ...still, turn:S.wind, p:[.03,-S.sink-.03,-.05], c:[5,-48,3], ...A, g:[A.g[0]*.74,A.g[1]+.08,-.08], d:[.60,.10,-.79], e:[.79,0,.60], ...wide } ];
   // Three times round at an even speed, a little higher each time. One foot pushes while the body pivots on the other.
   for (let k=0;k<=12;k++) { const y=.05*(k/4-1), step=k%4; keys.push({ t:start+S.turn*k/4, ...still, turn:-90*k, ...out(y), fr:[.20,step===1||step===2?.09:0,step===1?.24:.14], fl:[-.21,step===3?.07:0,step===3?-.26:-.16] }); }
-  // The weapon runs on across the front, and the body comes to rest facing the way it began.
-  keys.push({ t:end+S.home*.28, ...still, turn:-1080, p:[-.02,-S.sink-.04,.03], c:[13,30,-5], g:[-.12,.96,.44], d:[-.50,-.10,.86], e:[-.86,0,-.50], lw:1, l:G.l||A.l, ...(G.hs&&{ hs:G.hs }), ...wide },
-    { t:end+S.home*.50, ...still, turn:-1080, p:[-.02,-S.sink-.02,.03], c:[12,32,-4], g:[-.14,.95,.42], d:[-.56,-.06,.83], e:[-.83,0,-.56], ...wide },
+  // The weapon runs on across the front, and the body comes to rest facing the way it began. It slows down on the way, so that it doesn't stop with a jerk.
+  keys.push({ t:end+S.home*.42, ...still, turn:-1080, p:[-.02,-S.sink-.04,.03], c:[13,30,-5], g:[-.12,.96,.44], d:[-.50,-.10,.86], e:[-.86,0,-.50], lw:1, l:G.l||A.l, ...(G.hs&&{ hs:G.hs }), ...wide },
+    { t:end+S.home*.58, ...still, turn:-1080, p:[-.02,-S.sink-.02,.03], c:[12,32,-4], g:[-.14,.95,.42], d:[-.56,-.06,.83], e:[-.83,0,-.56], ...wide },
     { t:total, ...still, turn:-1080, ...G, ...stance });
   return { name:'Spin attack', cut:'Level, three times all the way round', as:'slash1', hit:start, end, turns:3, turn:S.turn, guard:end+S.home*.55, total, side:'parryL', keys }; };
 for (const [pre,type,stands] of [['','sword',G],['axe_','axe',WEAPONS.axe.guard],['spear_','spear',WEAPONS.spear.guard]]) prepare(EXTRA[pre+'spinAttack']=spinClip(type,{ lw:1, l:[-.1,1.1,.42], ...stands }));

@@ -16,7 +16,7 @@ const against=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); 
 const mine=(g,kind) => g.events.filter(e => e.by===0&&e.kind===kind), first=k => M[k].hits[0].at;
 
 test('nearly four times the health and double the posture of a player', () => { const [a,b]=calm().s.f; assert.equal(b.health,384); assert.equal(a.health,100); assert.equal(new BossSim().full(b),2*RULES.posture); });
-test('every move and clip keeps his hands within reach and his sticks out of the floor', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(BOSS_CLIPS)]) for (let t=0;t<=m.total;t+=1/60) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.02,k+' '+t); for (const s of Object.values(bossSticks(q))) assert.ok(s[1][1]>.1,k+' floor '+t); } });
+test('every move and clip keeps his hands within reach and his sticks out of the floor', () => { for (const [k,m] of [...Object.entries(M),...Object.entries(BOSS_CLIPS)]) for (let t=0;t<=m.total;t+=1/60) { const q=bossPose(m,t); assert.ok(bossStretch(q)<.04,k+' '+t); /* no arm is locked quite straight, see handling.js */ for (const s of Object.values(bossSticks(q))) assert.ok(s[1][1]>.1,k+' floor '+t); } });
 test('his sticks swing instead of jumping, his planted feet stay where they are, and one swat runs into the next', () => {
   const gap=(a,b) => Math.hypot(...a.map((v,i) => v-b[i])); let worst=0;
   for (const [k,m] of Object.entries(M)) { let was=null, slid=0; for (let i=0;i<=m.total*120;i++) { const t=i/120, q=bossPose(m,t), B=bossBones(q), go=m.leap?0:along(m.go,t), S=bossSticks(q), now={ r:S.r[1], l:S.l[1], fr:B.foot_r.at.map(v => v*3), fl:B.foot_l.at.map(v => v*3) }; for (const p of Object.values(now)) p[2]+=go;
