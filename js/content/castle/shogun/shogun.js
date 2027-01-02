@@ -4,7 +4,7 @@
 // reaches players far away.
 import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
 import { STEP_SECONDS, FIGHT_RULES, heightOf } from '../../../rules/sim.js';
-import { BossSim, BIG_TOAST, distanceToUpright, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BossSim, BOSS_DEFAULTS, distanceToUpright, bossSpec, registerKit } from '../../../engines/boss.js';
 import {
   SHOGUN_MOVES,
   SHOGUN_CLIPS,
@@ -48,11 +48,12 @@ export const SHOGUN = {
   nag: 0.04,
   // What waits on what: nextSpinAt, nextLeapAt, nextGrabAt, nextLanceAt, nextWavesAt: the gale, the charged draw, the grab and the two
   // attacks with blood
-  shock: { ...BIG_TOAST.shock, color: '#c4161c' },
+  shock: { ...BOSS_DEFAULTS.shock, color: '#c4161c' },
   reach: [1.75, 0.62],
 }; // the grab: how far in front of him it catches someone, between the two middles, and how far to either side
 
-// What he can do. See BIG_TOAST_STRINGS in boss.js. Clarence, 30 Dec 2026: "attacks should be unique, having the same attack combo but with
+// What he can do. See strings above registerKit in boss.js.
+// Clarence, 30 Dec 2026: "attacks should be unique, having the same attack combo but with
 // the final
 // strike delayed will make the game feel inconsistent and frustrating". So every move always takes the same time, and the Held cut, his
 // straight cut held for longer, comes on its own and not at the end of the combo that ends in the straight cut.

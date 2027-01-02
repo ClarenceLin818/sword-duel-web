@@ -5,7 +5,7 @@
 // without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and
 // he looks where he is going.
 import { FIGHT_RULES, STEP_SECONDS, Sim } from '../../../rules/sim.js';
-import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim } from '../../../engines/mob-abilities.js';
 import { MOUNTED_MOVES, MOUNTED_CLIPS, STRIDE_LENGTH, BODY_SIZES, BODY_SCALE, bossPose, weaponLines } from './mounted-moves.js';
 import { registerEnemy } from '../../../definitions/registry.js';
@@ -32,7 +32,7 @@ export const MOUNTED = {
   keep: [2.55, 1.65],
   follow: 4.4, // he rides up to within the first distance and backs under the second; a string goes on while the player is within follow
   waits: { nextLeapAt: 5.5 },
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 3 }, // seconds between two charges, and none sooner than this in a round
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 3 }, // seconds between two charges, and none sooner than this in a round
   fast: 6.2,
   far: 7,
 }; // how fast he canters, to somebody further away than this

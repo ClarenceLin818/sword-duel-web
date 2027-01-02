@@ -3,7 +3,7 @@
 // and in practice he fights in rounds like a duelist. His hug can't be blocked or parried: whoever is caught is lifted to his eyes and
 // screamed at.
 import { FIGHT_RULES } from '../../../rules/sim.js';
-import { BIG_TOAST, BossSim, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, BossSim, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim, withMobFighting } from '../../../engines/mob-abilities.js';
 import {
   SCOUTMASTER_MOVES,
@@ -45,7 +45,7 @@ export const SCOUTMASTER = {
   // the hug, see reach in grabs.js: how far in front of him it catches someone, between the two middles, and how far to either side
   hug: [2.05, 0.8],
   waits: { nextLeapAt: 5 },
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 2 }, // seconds between two hugs, and none sooner than this in a round
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 2 }, // seconds between two hugs, and none sooner than this in a round
   front: 0.6,
 };
 

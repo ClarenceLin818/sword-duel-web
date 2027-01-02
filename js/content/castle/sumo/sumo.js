@@ -4,7 +4,7 @@
 // Neither the hug nor the charge can be blocked or parried.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { WEAPON_STATS } from '../../../rules/sim.js';
-import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim, withCharges, CHARGE_FIELDS, isCharging } from '../../../engines/mob-abilities.js';
 import {
   SUMO_MOVES,
@@ -43,7 +43,7 @@ export const SUMO = {
   hug: [1.95, 0.75],
   waits: { nextLeapAt: 2.8, nextRushAt: 9 },
   // nextLeapAt: seconds between two hugs, and none sooner than this in a round. nextRushAt: the same for a charge that doesn't follow a hug
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1.2, nextRushAt: 3 },
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 1.2, nextRushAt: 3 },
   front: 0.62,
 };
 

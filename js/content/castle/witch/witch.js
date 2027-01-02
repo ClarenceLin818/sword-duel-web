@@ -4,7 +4,7 @@
 // can pull to her. At half her health she turns into an old hag who runs on hands and feet, leaps on people and rakes them with nails full
 // of poison.
 import { FIGHT_RULES, STEP_SECONDS, WEAPON_STATS, heightOf } from '../../../rules/sim.js';
-import { BossSim, BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BossSim, BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import {
   WITCH_MOVES,
   WITCH_CLIPS,
@@ -57,7 +57,7 @@ export const WITCH = {
     { far: 6.5, near: 4.0, comes: 3.2, backs: 1.3, round: 1.6, turns: [1.2, 2.6] },
     { far: 4.2, near: 2.4, comes: 4.6, backs: 1.5, round: 3.4, turns: [0.35, 0.9] },
   ],
-  shock: { ...BIG_TOAST.shock, color: '#9b5cf0' },
+  shock: { ...BOSS_DEFAULTS.shock, color: '#9b5cf0' },
   // What waits on what. nextLeapAt: the bite, nextSpinAt: a potion, or a run on all fours, nextFlitAt: a dash
   close: 2.8,
   slips: 0.35, // whoever comes this near makes her dash away this often

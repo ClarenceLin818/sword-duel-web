@@ -29,7 +29,7 @@ import { weaponWeightOf } from '../definitions/weapon-classes.js';
 
 // What every boss has unless his own file says otherwise. What is his alone isn't here: name, map (the arena), ignite (how long his rage at
 // half health takes) and what his entry in numbers.js says, see bossSpec.
-export const BIG_TOAST = {
+export const BOSS_DEFAULTS = {
   start: [-9, 7], // he and the player start this far along x from the middle
   // Against more than one: size (from numbers.js) is his health and posture against one, two, three and four, apart how far from each other
   // they start. How he picks whom to go for: He picks before every string:
@@ -69,13 +69,14 @@ export const BIG_TOAST = {
   shock: { reach: 9, speed: 16, deep: 0.9, ...SHOCK, push: 13, stun: [0.7, 0.55], color: '#ff8a2a' },
 };
 
-// The start of a spec for a boss or anybody built like one: everything of BIG_TOAST (or of from), with that one's own numbers. export const
+// The start of a spec for a boss or anybody built like one: everything of BOSS_DEFAULTS (or of from), with that one's own numbers.
+// export const
 // TROLL={ ...built('troll'), name:'Troll', ... }
 // Of his numbers: parried is the posture he loses when an attack of his is parried, see parries in numbers.js. pause: how long he rests
 // between two strings, before and after half health. first: how long before his first one.
 // waits: seconds from one string that waits on this to the next, before and after half health. firsts: none of them sooner than this in a
 // fight.
-export const bossSpec = (id, from = BIG_TOAST) => {
+export const bossSpec = (id, from = BOSS_DEFAULTS) => {
   const { blows, souls, shock, size = [[ENEMY_NUMBERS[id].health, ENEMY_NUMBERS[id].posture]], ...own } = ENEMY_NUMBERS[id];
   return { ...from, ...own, health: size[0][0], posture: size[0][1], pair: { ...from.pair, size } };
 };

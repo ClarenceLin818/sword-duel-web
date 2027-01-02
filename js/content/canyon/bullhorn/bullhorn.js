@@ -2,7 +2,7 @@
 // blows, and a heavy slam that can neither be blocked nor parried.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { STEP_SECONDS, WEAPON_STATS, heightOf } from '../../../rules/sim.js';
-import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim } from '../../../engines/mob-abilities.js';
 import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { BULLHORN_MOVES, BULLHORN_CLIPS, STRIDE_LENGTH, BODY_SIZES, BODY_SCALE, bossPose, weaponLines } from './bullhorn-moves.js';
@@ -28,7 +28,7 @@ export const BULLHORN = {
   // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
   follow: 4.6,
   waits: { nextLeapAt: 5 },
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 2 }, // seconds between two slams, and none sooner than this in a round
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 2 }, // seconds between two slams, and none sooner than this in a round
   lies: 2.15,
   long: 4.2, // until when the log lies on the ground after the slam, and how far in front of him it ends
   front: 0.72,

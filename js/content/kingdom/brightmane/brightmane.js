@@ -3,7 +3,7 @@
 // spears of light out of the sky, at the spots where the players stand.
 import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
 import { STEP_SECONDS } from '../../../rules/sim.js';
-import { BossSim, BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BossSim, BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import {
   PALADIN_MOVES,
   PALADIN_CLIPS,
@@ -79,12 +79,12 @@ export const BRIGHTMANE = {
   struck: 1.5,
   ignite: PALADIN_CLIPS.ignite.total,
   walk: STRIDE_LENGTH.speed,
-  shock: { ...BIG_TOAST.shock, color: '#ffd23c' },
+  shock: { ...BOSS_DEFAULTS.shock, color: '#ffd23c' },
   backs: 2.4,
   stretch: 0.8,
 };
 
-// What he can do. See BIG_TOAST_STRINGS in boss.js.
+// What he can do. See strings above registerKit in boss.js.
 const STRINGS = [
   { id: 'swing', moves: ['swing'], near: 0, far: 5.6, w: 2, hot: 1 },
   { id: 'swings', moves: ['swing', 'backswing'], near: 0, far: 5.6, w: 3, hot: 2 },

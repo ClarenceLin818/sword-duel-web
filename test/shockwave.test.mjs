@@ -1,13 +1,13 @@
 // The shockwave every boss sends out when his second phase begins.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, packInput, copyState, NO_INPUT, FIGHT_RULES } from '../js/rules/sim.js';
-import { BIG_TOAST, SHOCKWAVE, shockwaveDistance, shockwaveFlash } from '../js/engines/boss.js';
+import { BOSS_DEFAULTS, SHOCKWAVE, shockwaveDistance, shockwaveFlash } from '../js/engines/boss.js';
 import { BOSSES } from '../js/engines/bosses.js';
 import { PLAYABLE_LEVELS } from '../js/engines/boss-levels.js';
 import { drillsOf } from '../js/rules/drills.js';
 import { fetchAllScripts } from '../js/definitions/catalog.js'; await fetchAllScripts();
 loadWeapons();
-const S=BIG_TOAST.shock, idle=n => Array(n).fill(NO_INPUT);
+const S=BOSS_DEFAULTS.shock, idle=n => Array(n).fill(NO_INPUT);
 // A boss who has just dropped to half his health, with players at these distances round him.
 const angry=(B, far, opts={}) => { const n=far.length, g=new B.Sim({ seed:5, players:n, ...opts }); while (g.state.phase==='count') g.tick(idle(n)); const b=g.state.fighters[1]; b.x=b.z=0; b.restLeft=1e9; b.health=b.maxHealth/2; g.team.forEach((p,k) => { const a=k*2*Math.PI/n; p.x=Math.sin(a)*far[k]; p.z=Math.cos(a)*far[k]; p.velocityX=p.velocityZ=0; }); g.events.length=0; return g; };
 const rage=(g, press=() => NO_INPUT) => { const b=g.state.fighters[1], n=g.opts.players; let i=0; do { b.restLeft=1e9; g.tick(Array.from({ length:n },(_,k) => press(k,b,g))); } while ((b.state==='ignite'||i<3)&&i++<600); return g; };

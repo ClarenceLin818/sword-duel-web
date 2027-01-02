@@ -4,7 +4,7 @@
 // on somebody far away, which flashes red. At half health he roars himself into a frenzy, unless his posture is broken before the roar is
 // over; from then on his combo has five blows, and he leaps away and throws three spears at the player before he lands.
 import { arenaNumber } from '../../../definitions/catalog.js';
-import { BIG_TOAST, BossSim, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, BossSim, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim, withMobFighting, withThrows, withSpacing, THROW_FIELDS } from '../../../engines/mob-abilities.js';
 import {
   CHIEFTAIN_MOVES,
@@ -56,7 +56,7 @@ export const CHIEFTAIN = {
   stretch: 0.4, // see TROLL
   frenzy: 0.5, // from this share of his health on he wants to roar
   waits: { nextLeapAt: 4.5, nextDiveAt: 8, nextCryAt: 5, nextRainAt: 9 },
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1.5, nextDiveAt: 4, nextCryAt: 0, nextRainAt: 0 },
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 1.5, nextDiveAt: 4, nextCryAt: 0, nextRainAt: 0 },
 };
 
 // The flight of a spear, see withThrows in mob-abilities.js. Only one flies at a time: the one before is down when the next leaves his

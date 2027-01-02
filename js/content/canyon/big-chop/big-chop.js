@@ -2,7 +2,7 @@
 // it hurts everyone near him who stands on it, so it can be jumped.
 import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
 import { STEP_SECONDS, heightOf } from '../../../rules/sim.js';
-import { BossSim, BIG_TOAST, bossSpec, registerKit, attackPace } from '../../../engines/boss.js';
+import { BossSim, BOSS_DEFAULTS, bossSpec, registerKit, attackPace } from '../../../engines/boss.js';
 import {
   BOSS_MOVES,
   BOSS_CLIPS,
@@ -27,7 +27,7 @@ export const BIG_CHOP = {
   struck: BOSS_CLIPS.struck.total,
   ignite: BOSS_CLIPS.ignite.total,
   walk: STRIDE_LENGTH.speed,
-  shock: { ...BIG_TOAST.shock, color: '#d9803a' },
+  shock: { ...BOSS_DEFAULTS.shock, color: '#d9803a' },
   nag: 0.15,
   backs: 2.9,
   // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the edge of his axe
@@ -37,7 +37,7 @@ export const BIG_CHOP = {
   blade: 0.22,
 }; // how close to a player the haft and the edge of the axe have to come, besides the player's own radius
 
-// What he can do. See BIG_TOAST_STRINGS in boss.js.
+// What he can do. See strings above registerKit in boss.js.
 const STRINGS = [
   { id: 'chops', moves: ['chop', 'chop2'], near: 0, far: 5.6, w: 3, hot: 1.5 },
   { id: 'combo', moves: ['chop', 'chop2', 'cleave'], near: 0, far: 5.4, w: 3, hot: 3 },

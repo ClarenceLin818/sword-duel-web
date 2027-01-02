@@ -4,7 +4,7 @@
 // fire
 // puts it out.
 import { WEAPON_STATS } from '../../../rules/sim.js';
-import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { BOSS_DEFAULTS, bossSpec, registerKit } from '../../../engines/boss.js';
 import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { MobSim, withThrows, THROW_FIELDS } from '../../../engines/mob-abilities.js';
 import {
@@ -45,7 +45,7 @@ export const WIZARD = {
   quiet: true,
   flinch: 0.4, // quiet: he walks like a fighter. flinch: a hit makes him give way this long
   waits: { nextLeapAt: 2.3 },
-  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1 },
+  firsts: { ...BOSS_DEFAULTS.firsts, nextLeapAt: 1 },
   front: 0.42,
 }; // waits: seconds between two spells at least, firsts: none sooner than this in a round
 
