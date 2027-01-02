@@ -4,7 +4,7 @@
   "definitions": { "oneLetter": 2209, "longLines": 350 },
   "drawing": { "oneLetter": 7437, "longLines": 611 },
   "engines": { "oneLetter": 8317, "longLines": 810 },
-  "online": { "oneLetter": 923, "longLines": 103 },
+  "online": { "oneLetter": 3, "longLines": 0 },
   "rules": { "oneLetter": 3929, "longLines": 526 },
   "sound": { "oneLetter": 373, "longLines": 58 }
 }

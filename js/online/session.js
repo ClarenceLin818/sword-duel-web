@@ -6,125 +6,670 @@
 import { fits } from '../definitions/items.js';
 import { TOOL, TOOL_NUMBERS, TOOL_FLAGS } from '../rules/player-tools.js';
 import { whole } from '../rules/effects.js'; // status effects
-import { ARMS, TICK, NEUTRAL, unknown, tidied, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, SPIN, FLOORS, STRUCK, copyState } from '../rules/sim.js';
+import {
+  ARMS,
+  TICK,
+  NEUTRAL,
+  unknown,
+  tidied,
+  WEAPON_IDS,
+  ATTACKS,
+  SPECIALS,
+  CHARGES,
+  PLAIN,
+  SPIN,
+  FLOORS,
+  STRUCK,
+  copyState,
+} from '../rules/sim.js';
 import { NUMBERS } from '../definitions/souls-levels.js';
-const KEEP=240, SYNC=60, PIECE=11000; // PIECE: how many letters of the host's state go in one message. PeerJS refuses more than 16300 bytes, and Scout Island's state is about 20000
+
+const SNAPSHOTS_KEPT = 240;
+const TICKS_BETWEEN_CHECKS = 60;
+// How many letters of the host's state go in one message.
+// PeerJS refuses more than 16300 bytes, and Scout Island's state is about 20000.
+const PIECE_LENGTH = 11000;
 
 export class Session {
-  // idle: the input to use for the first ticks, before the first real one counts. count: how many players. id: which fight this is, so that late messages from the last one are left out.
-  constructor(sim, me, delay, idle, send, clock=() => performance.now(), count=2, id=0) {
-    Object.assign(this,{ sim, me, delay, idle, send, clock, count, id }); this.inputs=Array.from({ length:count },() => []); for (let i=0;i<delay;i++) this.inputs[me].push(idle);
-    this.used=Array.from({ length:count },() => []); this.gone=Array(count).fill(null); // gone: the tick a player left at, the same on every machine
-    this.lines=new Map(); for (const p of me?[0]:[...Array(count).keys()].slice(1)) this.lines.set(p,{ acked:Array(count).fill(0), rtt:0, lead:0, heard:clock(), stamp:null });
-    this.ahead=count>2?32:24; this.snaps=new Map(); this.dirty=Infinity; this.acc=0; this.prev=null; this.odd=false;
-    this.sync=null; this.synced=0; this.played=[]; this.stats={ rollbacks:0, deepest:0, repairs:0, stalls:0 }; this.onNudge=() => {};
+  // idle: the input to use for the first ticks, before the first real one counts. count: how many players.
+  // id: which fight this is, so that late messages from the last one are left out.
+  constructor(sim, me, delay, idle, send, clock = () => performance.now(), count = 2, id = 0) {
+    Object.assign(this, { sim, me, delay, idle, send, clock, count, id });
+    this.inputs = Array.from({ length: count }, () => []);
+    for (let i = 0; i < delay; i++) this.inputs[me].push(idle);
+    this.usedInputs = Array.from({ length: count }, () => []);
+    this.gone = Array(count).fill(null); // the tick a player left at, the same on every machine
+    this.lines = new Map();
+    for (const player of me ? [0] : [...Array(count).keys()].slice(1)) {
+      this.lines.set(player, { confirmed: Array(count).fill(0), rtt: 0, lead: 0, heardAt: clock(), stamp: null });
+    }
+    this.maxLead = count > 2 ? 32 : 24;
+    this.snaps = new Map();
+    this.firstWrongTick = Infinity;
+    this.acc = 0; // seconds that have passed and are not played yet
+    this.prev = null; // the state one tick ago
+    this.isOddUpdate = false;
+    this.sync = null; // the last state from the host that is still to be checked
+    this.lastCheckTick = 0;
+    this.shownEvents = [];
+    this.stats = { rollbacks: 0, deepest: 0, repairs: 0, stalls: 0 };
+    this.onNudge = () => {};
   }
-  get others() { return this.inputs.map((_,p) => p).filter(p => p!==this.me); }
-  get rtt() { return Math.max(0,...[...this.lines.values()].map(l => l.rtt)); } set rtt(v) { for (const l of this.lines.values()) l.rtt=v; }
+
+  get others() {
+    return this.inputs.map((_, player) => player).filter(player => player !== this.me);
+  }
+  get rtt() {
+    return Math.max(0, ...[...this.lines.values()].map(line => line.rtt));
+  }
+  set rtt(milliseconds) {
+    for (const line of this.lines.values()) line.rtt = milliseconds;
+  }
+
   // Up to which tick this player's buttons are known, and everyone's.
-  upTo(p) { const n=this.inputs[p].length; return this.gone[p]!=null&&n>=this.gone[p]?Infinity:n; }
-  get ready() { return Math.min(...this.others.map(p => this.upTo(p))); }
-  get known() { return Math.min(this.ready,this.inputs[this.me].length,this.sim.s.tick); }
-  get waiting() { return Math.max(0,...[...this.lines.values()].map(l => this.clock()-l.heard)); }
-  // Has this player been silent for so long that the others go on without them? Before the first word there is more time, because a slow computer takes a while to draw a map for the first time, and with several players also in the first twenty seconds, because it can stand still again when it first meets the enemies.
-  lost(p) { const l=this.lines.get(p); return !!l&&this.clock()-l.heard>(!l.met?25000:this.count<3?9000:this.sim.s.tick<20/TICK?15000:6000); }
+  getKnownTicks(player) {
+    const count = this.inputs[player].length;
+    return this.gone[player] != null && count >= this.gone[player] ? Infinity : count;
+  }
+  get ready() {
+    return Math.min(...this.others.map(player => this.getKnownTicks(player)));
+  }
+  get known() {
+    return Math.min(this.ready, this.inputs[this.me].length, this.sim.s.tick);
+  }
+  get waiting() {
+    return Math.max(0, ...[...this.lines.values()].map(line => this.clock() - line.heardAt));
+  }
+
+  // Has this player been silent for so long that the others go on without them? Before the first word there is more
+  // time, because a slow computer takes a while to draw a map for the first time, and with several players also in
+  // the first twenty seconds, because it can stand still again when it first meets the enemies.
+  lost(player) {
+    const line = this.lines.get(player);
+    return (
+      !!line && this.clock() - line.heardAt > (!line.hasSpoken ? 25000 : this.count < 3 ? 9000 : this.sim.s.tick < 20 / TICK ? 15000 : 6000)
+    );
+  }
+
   // Whom the fight is waiting for, or -1: a line that has gone quiet, or the player whose buttons are furthest behind.
-  get slow() { for (const [p,l] of this.lines) if (this.clock()-l.heard>700) return p; if (this.sim.s.tick-this.ready<this.ahead) return -1; return this.others.reduce((a,p) => this.upTo(p)<this.upTo(a)?p:a); }
-  input(p, t) { if (this.gone[p]!=null&&t>=this.gone[p]) return null; const q=this.inputs[p]; return t<q.length?q[t]:q.length?q.at(-1):this.idle==null?NEUTRAL:unknown(this.idle); }
-  receive(m, from=this.me?0:1) {
-    const now=this.clock(), l=this.lines.get(from); if (!l||(m.n|0)!==this.id) return; if (m.t==='w') { l.heard=now; return; } // still loading the map
-    if (m.t==='i' && Array.isArray(m.q) && Array.isArray(m.a)) {
-      l.heard=now; l.met=true;
-      for (const e of m.q) { if (!Array.isArray(e)) continue; const [p,f,list]=e; if (!Array.isArray(list)||!Number.isInteger(f)||p===this.me||(this.me?!this.inputs[p]:p!==from)) continue; const q=this.inputs[p];
-        list.forEach((x,n) => { const at=f+n; if (at!==q.length||!Number.isInteger(x)||this.gone[p]!=null&&at>=this.gone[p]) return; q.push(tidied(x)); if (at<this.sim.s.tick&&this.used[p][at]!==q[at]) this.dirty=Math.min(this.dirty,at); }); }
-      if (this.me&&Array.isArray(m.x)) for (const e of m.x) if (Array.isArray(e)&&e[0]!==this.me&&this.inputs[e[0]]&&this.gone[e[0]]==null&&Number.isInteger(e[1])&&e[1]>=this.inputs[e[0]].length) this.leave(e[0],e[1]);
-      m.a.forEach((n,p) => { if (this.inputs[p]) l.acked[p]=Math.max(l.acked[p],Math.min(n|0,this.inputs[p].length)); }); l.stamp=[m.c,now];
-      if (m.e!=null) { const r=now-m.e-m.h; if (r>=0&&r<5000) l.rtt=l.rtt?l.rtt*.9+r*.1:r; }
-      l.lead=l.lead*.9+(this.sim.s.tick-(m.k+l.rtt/2/1000/TICK))*.1;
-    } else if (m.t==='s' && this.me && valid(m.s,this.sim)) this.sync=m.s;
-    else if (m.t==='p' && this.me) { const s=this.gather(m); if (s && valid(s,this.sim)) this.sync=s; }
+  get slow() {
+    for (const [player, line] of this.lines) if (this.clock() - line.heardAt > 700) return player;
+    if (this.sim.s.tick - this.ready < this.maxLead) return -1;
+    return this.others.reduce((slowest, player) => (this.getKnownTicks(player) < this.getKnownTicks(slowest) ? player : slowest));
   }
-  // The host's state in pieces: k is its tick, i the piece and of how many there are. Returns the state once all are here. A lost piece doesn't matter, because the next state follows soon.
-  gather({ k, i, of, d }) {
-    if (!Number.isInteger(k)||!Number.isInteger(i)||!Number.isInteger(of)||of<1||of>20||i<0||i>=of||typeof d!=='string'||d.length>PIECE) return null;
-    if (this.parts?.k!==k) { if (this.parts?.k>k) return null; this.parts={ k, d:Array(of).fill(null) }; } if (i<this.parts.d.length) this.parts.d[i]=d; if (this.parts.d.includes(null)) return null;
-    const text=this.parts.d.join(''); this.parts.d=[null]; try { return JSON.parse(text); } catch { return null; } }
-  refer(s) { if (!this.sim.opts.island) { for (const p of this.lines.keys()) this.send({ t:'s', n:this.id, s },p); return; }
-    const d=JSON.stringify(s), of=Math.ceil(d.length/PIECE); for (let i=0;i<of;i++) for (const p of this.lines.keys()) this.send({ t:'p', n:this.id, k:s.tick, i, of, d:d.slice(i*PIECE,(i+1)*PIECE) },p); }
+
+  getInput(player, tick) {
+    if (this.gone[player] != null && tick >= this.gone[player]) return null;
+    const inputs = this.inputs[player];
+    return tick < inputs.length ? inputs[tick] : inputs.length ? inputs.at(-1) : this.idle == null ? NEUTRAL : unknown(this.idle);
+  }
+
+  receive(message, from = this.me ? 0 : 1) {
+    const now = this.clock();
+    const line = this.lines.get(from);
+    if (!line || (message.n | 0) !== this.id) return;
+    if (message.t === 'w') {
+      // still loading the map
+      line.heardAt = now;
+      return;
+    }
+    if (message.t === 'i' && Array.isArray(message.q) && Array.isArray(message.a)) {
+      line.heardAt = now;
+      line.hasSpoken = true;
+      for (const entry of message.q) {
+        if (!Array.isArray(entry)) continue;
+        const [player, firstTick, list] = entry;
+        if (
+          !Array.isArray(list) ||
+          !Number.isInteger(firstTick) ||
+          player === this.me ||
+          (this.me ? !this.inputs[player] : player !== from)
+        )
+          continue;
+        const inputs = this.inputs[player];
+        list.forEach((input, i) => {
+          const tick = firstTick + i;
+          if (tick !== inputs.length || !Number.isInteger(input) || (this.gone[player] != null && tick >= this.gone[player])) return;
+          inputs.push(tidied(input));
+          if (tick < this.sim.s.tick && this.usedInputs[player][tick] !== inputs[tick]) {
+            this.firstWrongTick = Math.min(this.firstWrongTick, tick);
+          }
+        });
+      }
+      if (this.me && Array.isArray(message.x)) {
+        for (const entry of message.x) {
+          if (
+            Array.isArray(entry) &&
+            entry[0] !== this.me &&
+            this.inputs[entry[0]] &&
+            this.gone[entry[0]] == null &&
+            Number.isInteger(entry[1]) &&
+            entry[1] >= this.inputs[entry[0]].length
+          )
+            this.leave(entry[0], entry[1]);
+        }
+      }
+      message.a.forEach((count, player) => {
+        if (this.inputs[player]) {
+          line.confirmed[player] = Math.max(line.confirmed[player], Math.min(count | 0, this.inputs[player].length));
+        }
+      });
+      line.stamp = [message.c, now];
+      if (message.e != null) {
+        const roundTrip = now - message.e - message.h;
+        if (roundTrip >= 0 && roundTrip < 5000) line.rtt = line.rtt ? line.rtt * 0.9 + roundTrip * 0.1 : roundTrip;
+      }
+      line.lead = line.lead * 0.9 + (this.sim.s.tick - (message.k + line.rtt / 2 / 1000 / TICK)) * 0.1;
+    } else if (message.t === 's' && this.me && isValidState(message.s, this.sim)) this.sync = message.s;
+    else if (message.t === 'p' && this.me) {
+      const state = this.joinPieces(message);
+      if (state && isValidState(state, this.sim)) this.sync = state;
+    }
+  }
+
+  // The host's state in pieces: k is its tick, i the piece and of how many there are. Returns the state once all are
+  // here. A lost piece doesn't matter, because the next state follows soon.
+  joinPieces({ k: tick, i: index, of: count, d: text }) {
+    if (
+      !Number.isInteger(tick) ||
+      !Number.isInteger(index) ||
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > 20 ||
+      index < 0 ||
+      index >= count ||
+      typeof text !== 'string' ||
+      text.length > PIECE_LENGTH
+    )
+      return null;
+    if (this.pieces?.tick !== tick) {
+      if (this.pieces?.tick > tick) return null;
+      this.pieces = { tick, texts: Array(count).fill(null) };
+    }
+    if (index < this.pieces.texts.length) this.pieces.texts[index] = text;
+    if (this.pieces.texts.includes(null)) return null;
+    const whole = this.pieces.texts.join('');
+    this.pieces.texts = [null];
+    try {
+      return JSON.parse(whole);
+    } catch {
+      return null;
+    }
+  }
+
+  sendState(state) {
+    if (!this.sim.opts.island) {
+      for (const player of this.lines.keys()) this.send({ t: 's', n: this.id, s: state }, player);
+      return;
+    }
+    const text = JSON.stringify(state);
+    const count = Math.ceil(text.length / PIECE_LENGTH);
+    for (let i = 0; i < count; i++) {
+      for (const player of this.lines.keys()) {
+        const piece = text.slice(i * PIECE_LENGTH, (i + 1) * PIECE_LENGTH);
+        this.send({ t: 'p', n: this.id, k: state.tick, i, of: count, d: piece }, player);
+      }
+    }
+  }
+
   // A player has left. The host decides at which tick, after their last button that reached him, and tells the others.
-  leave(p, at=this.inputs[p].length) { if (this.gone[p]!=null) return; this.gone[p]=at; if (at<this.sim.s.tick) this.dirty=Math.min(this.dirty,at); if (!this.me) this.lines.delete(p); }
+  leave(player, tick = this.inputs[player].length) {
+    if (this.gone[player] != null) return;
+    this.gone[player] = tick;
+    if (tick < this.sim.s.tick) this.firstWrongTick = Math.min(this.firstWrongTick, tick);
+    if (!this.me) this.lines.delete(player);
+  }
+
   replay() {
-    // The host's copy is the referee. Browsers can round sums differently, so once a second the others check and correct theirs.
-    const y=this.sync; if (y && this.ready>=y.tick && this.sim.s.tick>y.tick) { this.sync=null; const mine=this.snaps.get(y.tick);
-      if (mine && this.dirty>=y.tick && JSON.stringify(mine)!==JSON.stringify(y)) { this.snaps.set(y.tick,y); this.dirty=y.tick; this.stats.repairs++; } }
-    const to=this.sim.s.tick; if (this.dirty>=to) { this.dirty=Infinity; return; }
-    const from=this.snaps.get(this.dirty); this.dirty=Infinity; if (!from) return; // older than anything kept; the next check repairs it
-    for (const e of this.played) if (e.tick>from.tick) e.undone=true;
-    const old=this.sim.s.f.map(f => [f.x,f.z]); this.stats.rollbacks++; this.stats.deepest=Math.max(this.stats.deepest,to-from.tick);
-    this.sim.s=copyState(from); while (this.sim.s.tick<to) this.advance();
-    this.sim.s.f.forEach((f,i) => { if (old[i]&&(old[i][0]!==f.x||old[i][1]!==f.z)) this.onNudge(i,old[i][0]-f.x,old[i][1]-f.z); });
+    // The host's copy is the referee. Browsers can round sums differently, so once a second the others check and
+    // correct theirs.
+    const hostState = this.sync;
+    if (hostState && this.ready >= hostState.tick && this.sim.s.tick > hostState.tick) {
+      this.sync = null;
+      const ownState = this.snaps.get(hostState.tick);
+      if (ownState && this.firstWrongTick >= hostState.tick && JSON.stringify(ownState) !== JSON.stringify(hostState)) {
+        this.snaps.set(hostState.tick, hostState);
+        this.firstWrongTick = hostState.tick;
+        this.stats.repairs++;
+      }
+    }
+    const endTick = this.sim.s.tick;
+    if (this.firstWrongTick >= endTick) {
+      this.firstWrongTick = Infinity;
+      return;
+    }
+    const startState = this.snaps.get(this.firstWrongTick);
+    this.firstWrongTick = Infinity;
+    if (!startState) return; // older than anything kept; the next check repairs it
+    for (const event of this.shownEvents) if (event.tick > startState.tick) event.undone = true;
+    const oldPlaces = this.sim.s.f.map(fighter => [fighter.x, fighter.z]);
+    this.stats.rollbacks++;
+    this.stats.deepest = Math.max(this.stats.deepest, endTick - startState.tick);
+    this.sim.s = copyState(startState);
+    while (this.sim.s.tick < endTick) this.advance();
+    this.sim.s.f.forEach((fighter, i) => {
+      if (oldPlaces[i] && (oldPlaces[i][0] !== fighter.x || oldPlaces[i][1] !== fighter.z)) {
+        this.onNudge(i, oldPlaces[i][0] - fighter.x, oldPlaces[i][1] - fighter.z);
+      }
+    });
   }
+
   advance() {
-    const t=this.sim.s.tick, all=this.inputs.map((q,p) => { const x=this.input(p,t); this.used[p][t]=x; if (x===null&&q.length>=this.gone[p]) while (q.length<=t) q.push(null); return x; });
-    this.snaps.set(t,copyState(this.sim.s)); this.snaps.delete(t-KEEP); this.prev=this.snaps.get(t); if (this.sim.opts.boss||this.sim.opts.brawl||this.sim.opts.island) this.sim.tick(all); else this.sim.tick(all[0],all[1]);
+    const tick = this.sim.s.tick;
+    const inputsNow = this.inputs.map((inputs, player) => {
+      const input = this.getInput(player, tick);
+      this.usedInputs[player][tick] = input;
+      if (input === null && inputs.length >= this.gone[player]) while (inputs.length <= tick) inputs.push(null);
+      return input;
+    });
+    this.snaps.set(tick, copyState(this.sim.s));
+    this.snaps.delete(tick - SNAPSHOTS_KEPT);
+    this.prev = this.snaps.get(tick);
+    if (this.sim.opts.boss || this.sim.opts.brawl || this.sim.opts.island) this.sim.tick(inputsNow);
+    else this.sim.tick(inputsNow[0], inputsNow[1]);
   }
-  // Moves the fight on by dt seconds. read() gives this player's packed input and is asked once per tick.
-  update(dt, read) {
+
+  // Moves the fight on by this many seconds. readInput() gives this player's packed input and is asked once per tick.
+  update(seconds, readInput) {
     // If this computer itself stood still for a moment, that isn't the others' silence.
-    const now=this.clock(), gap=now-(this.woke??now); this.woke=now; if (gap>2000) for (const l of this.lines.values()) l.heard=Math.min(now,l.heard+gap);
+    const now = this.clock();
+    const gap = now - (this.updatedAt ?? now);
+    this.updatedAt = now;
+    if (gap > 2000) for (const line of this.lines.values()) line.heardAt = Math.min(now, line.heardAt + gap);
     this.replay();
     // Whoever is ahead of the others slows down by up to 5%, so all wait equally little.
-    const L=[...this.lines.values()], lead=L.length?L.reduce((a,l) => a+l.lead,0)/L.length:0; this.acc=Math.min(this.acc+dt*(1-Math.max(-.05,Math.min(.05,lead*.02))),.25); let sent=false;
-    while (this.acc>=TICK) {
-      if (this.sim.s.tick-this.ready>=this.ahead) { this.stats.stalls++; this.acc=0; break; }
-      this.acc-=TICK; this.inputs[this.me].push(tidied(read())); this.advance(); sent=true;
+    const lines = [...this.lines.values()];
+    const lead = lines.length ? lines.reduce((sum, line) => sum + line.lead, 0) / lines.length : 0;
+    const speed = 1 - Math.max(-0.05, Math.min(0.05, lead * 0.02));
+    this.acc = Math.min(this.acc + seconds * speed, 0.25);
+    let hasAdvanced = false;
+    while (this.acc >= TICK) {
+      if (this.sim.s.tick - this.ready >= this.maxLead) {
+        this.stats.stalls++;
+        this.acc = 0;
+        break;
+      }
+      this.acc -= TICK;
+      this.inputs[this.me].push(tidied(readInput()));
+      this.advance();
+      hasAdvanced = true;
     }
-    this.odd=!this.odd; if (sent&&(this.count<3||this.odd)||dt===0||this.clock()-(this.last||0)>50) this.flush(); // with more players the host has more to send, so every second time is enough
-    if (this.me===0) { const t=this.known; if (t-this.synced>=SYNC) { const s=t===this.sim.s.tick?this.sim.s:this.snaps.get(t); if (s) { this.synced=t; this.refer(s); } } }
+    // With more players the host has more to send, so every second time is enough.
+    this.isOddUpdate = !this.isOddUpdate;
+    if ((hasAdvanced && (this.count < 3 || this.isOddUpdate)) || seconds === 0 || this.clock() - (this.sentAt || 0) > 50) {
+      this.sendInputs();
+    }
+    if (this.me === 0) {
+      const tick = this.known;
+      if (tick - this.lastCheckTick >= TICKS_BETWEEN_CHECKS) {
+        const state = tick === this.sim.s.tick ? this.sim.s : this.snaps.get(tick);
+        if (state) {
+          this.lastCheckTick = tick;
+          this.sendState(state);
+        }
+      }
+    }
     return this.fresh();
   }
-  // Every packet repeats all inputs the other side has not confirmed, so a late one does no harm. q: [player, first tick, inputs]. a: how much of everyone's is known here. x: who has left, and when.
-  flush() { const now=this.last=this.clock(), a=this.inputs.map(q => q.length), x=this.gone.flatMap((t,p) => t==null?[]:[[p,t]]);
-    for (const [to,l] of this.lines) { const q=[]; this.inputs.forEach((list,p) => { if (p===to||this.me&&p!==this.me) return; const f=l.acked[p], some=list.slice(f,Math.min(f+120,this.gone[p]??Infinity)); if (some.length) q.push([p,f,some]); });
-      this.send({ t:'i', n:this.id, k:this.sim.s.tick, q, a, ...(this.me||!x.length?{}:{ x }), c:now, e:l.stamp?.[0], h:l.stamp?now-l.stamp[1]:0 },to); } }
-  // Events not shown yet. A replay makes the same hit again a few ticks earlier or later, and that must not sound twice. So each event of a replay is paired with one that was shown and that the replay has undone, the nearest in time.
-  // Whatever finds no partner is new, however soon it follows another like it: the blows of a spin are a few ticks apart.
+
+  // Every packet repeats all inputs the other side has not confirmed, so a late one does no harm.
+  // q: [player, first tick, inputs]. a: how much of everyone's is known here. x: who has left, and when.
+  sendInputs() {
+    const now = (this.sentAt = this.clock());
+    const knownCounts = this.inputs.map(inputs => inputs.length);
+    const departures = this.gone.flatMap((tick, player) => (tick == null ? [] : [[player, tick]]));
+    for (const [receiver, line] of this.lines) {
+      const unconfirmed = [];
+      this.inputs.forEach((inputs, player) => {
+        if (player === receiver || (this.me && player !== this.me)) return;
+        const firstTick = line.confirmed[player];
+        const list = inputs.slice(firstTick, Math.min(firstTick + 120, this.gone[player] ?? Infinity));
+        if (list.length) unconfirmed.push([player, firstTick, list]);
+      });
+      this.send(
+        {
+          t: 'i',
+          n: this.id,
+          k: this.sim.s.tick,
+          q: unconfirmed,
+          a: knownCounts,
+          ...(this.me || !departures.length ? {} : { x: departures }),
+          c: now,
+          e: line.stamp?.[0],
+          h: line.stamp ? now - line.stamp[1] : 0,
+        },
+        receiver,
+      );
+    }
+  }
+
+  // Events not shown yet. A replay makes the same hit again a few ticks earlier or later, and that must not sound
+  // twice. So each event of a replay is paired with one that was shown and that the replay has undone, the nearest in
+  // time. Whatever finds no partner is new, however soon it follows another like it: the blows of a spin are a few
+  // ticks apart.
   fresh() {
-    const out=[], now=this.sim.s.tick; this.played=this.played.filter(p => now-p.tick<120);
-    for (const e of this.sim.events) { let same=null; for (const p of this.played) if (p.undone&&p.kind===e.kind&&p.by===e.by&&p.who===e.who&&p.move===e.move&&Math.abs(p.tick-e.tick)<=14&&(!same||Math.abs(p.tick-e.tick)<Math.abs(same.tick-e.tick))) same=p;
-      if (same) { same.undone=false; same.tick=e.tick; } else { this.played.push({ kind:e.kind, by:e.by, who:e.who, move:e.move, tick:e.tick, undone:false }); out.push(e); } }
-    this.sim.events.length=0; return out;
+    const newEvents = [];
+    const now = this.sim.s.tick;
+    this.shownEvents = this.shownEvents.filter(shown => now - shown.tick < 120);
+    for (const event of this.sim.events) {
+      let partner = null;
+      for (const shown of this.shownEvents) {
+        if (
+          shown.undone &&
+          shown.kind === event.kind &&
+          shown.by === event.by &&
+          shown.who === event.who &&
+          shown.move === event.move &&
+          Math.abs(shown.tick - event.tick) <= 14 &&
+          (!partner || Math.abs(shown.tick - event.tick) < Math.abs(partner.tick - event.tick))
+        )
+          partner = shown;
+      }
+      if (partner) {
+        partner.undone = false;
+        partner.tick = event.tick;
+      } else {
+        const { kind, by, who, move, tick } = event;
+        this.shownEvents.push({ kind, by, who, move, tick, undone: false });
+        newEvents.push(event);
+      }
+    }
+    this.sim.events.length = 0;
+    return newEvents;
   }
 }
+
 // The other browser's word is not trusted blindly: a broken state would crash the drawing.
-function valid(s, sim) { return sim.opts.island?validIsland(s,sim): sim.opts.boss?validBoss(s,sim):sim.opts.brawl?validBrawl(s,sim):validDuel(s); }
-function validDuel(s, n=2, sides=2, more=[]) { // more: other states a player can be in
-  try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
-    return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===sides && s.wins.every(Number.isInteger) && s.again.length===n && s.f.length===n &&
-      s.f.every(f => num(f) && whole(f) && Number.isInteger(f.side) && typeof f.cause==='string' && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','seeks','span','spanV','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup',...more].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical',SPIN.move].includes(f.move):f.move==='') && typeof f.backed==='boolean' && typeof f.aimed==='boolean' && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS','floored',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
-  } catch { return false; }
+function isValidState(state, sim) {
+  return sim.opts.island
+    ? isValidIsland(state, sim)
+    : sim.opts.boss
+      ? isValidBossFight(state, sim)
+      : sim.opts.brawl
+        ? isValidBrawl(state, sim)
+        : isValidDuel(state);
 }
+
+const hasOnlyFiniteNumbers = object => Object.values(object).every(value => typeof value !== 'number' || Number.isFinite(value));
+const hasFinite = (object, fields) => fields.every(field => Number.isFinite(object[field]));
+const hasBooleans = (object, fields) => fields.every(field => typeof object[field] === 'boolean');
+const isPlainObject = object => !!object && typeof object === 'object' && !Array.isArray(object);
+
+const DUELLIST_NUMBERS = [
+  'x',
+  'z',
+  'face',
+  'health',
+  'posture',
+  't',
+  'flash',
+  'begun',
+  'still',
+  'clipT',
+  'air',
+  'coolAt',
+  'lockUntil',
+  'guardLock',
+  'lockFor',
+  'riposteTill',
+  'extra',
+  'extraWas',
+  'heading',
+  'rootWas',
+  'dive',
+  'pull',
+  'seeks',
+  'span',
+  'spanV',
+  'carry',
+  'carryFor',
+  'carryV',
+  'carryA',
+  'quietAt',
+  'flyFor',
+  'flyA',
+  'flyX',
+  'flyZ',
+  'fallX',
+  'fallZ',
+  'fallY',
+  'restX',
+  'restZ',
+  'restAt',
+];
+
+const DUELLIST_STATES = ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'dash', 'roll', 'jump', 'pickup'];
+
+// moreStates: other states a player can be in.
+function isValidDuel(state, playerCount = 2, sideCount = 2, moreStates = []) {
+  const isValidDuellist = fighter =>
+    hasOnlyFiniteNumbers(fighter) &&
+    whole(fighter) &&
+    Number.isInteger(fighter.side) &&
+    typeof fighter.cause === 'string' &&
+    DUELLIST_NUMBERS.every(field => typeof fighter[field] === 'number') &&
+    WEAPON_IDS.includes(fighter.w) &&
+    [...DUELLIST_STATES, ...moreStates].includes(fighter.state) &&
+    (fighter.state === 'attack'
+      ? [...ATTACKS, ...SPECIALS, ...CHARGES, ...PLAIN, 'critical', SPIN.move].includes(fighter.move)
+      : fighter.move === '') &&
+    hasBooleans(fighter, ['backed', 'aimed']) &&
+    ['', 'dash', 'roll', 'jump'].includes(fighter.want) &&
+    [0, 1, 2, 3, 4, 5, 6, 7].includes(fighter.way) &&
+    ['', 'parryL', 'parryR', 'hitL', 'hitR', 'hitH', 'hitS', 'floored', ...STRUCK].includes(fighter.from) &&
+    ['', 'jolt', 'joltH', 'parryL', 'parryR'].includes(fighter.clip);
+  try {
+    return (
+      hasOnlyFiniteNumbers(state) &&
+      Number.isInteger(state.tick) &&
+      ['count', 'fight', 'end', 'over'].includes(state.phase) &&
+      !!FLOORS[state.map] &&
+      state.wins.length === sideCount &&
+      state.wins.every(Number.isInteger) &&
+      state.again.length === playerCount &&
+      state.f.length === playerCount &&
+      state.f.every(isValidDuellist)
+    );
+  } catch {
+    return false;
+  }
+}
+
 // The same for a fight between several: each checked like a duellist, and whom they are up against has to exist.
-function validBrawl(s, sim) {
-  try { const n=sim.sides.length, who=(x,least) => Number.isInteger(x)&&x>=least&&x<n;
-    return validDuel(s,n,sim.s.wins.length) && s.f.every((f,i) => Number.isFinite(f.pause) && Number.isInteger(f.struck) && typeof f.gone==='boolean' && who(f.foe,0) && f.foe!==i && who(f.mark,0) && f.mark!==i && who(f.prey,-1) && who(f.hitBy,-1));
-  } catch { return false; }
+function isValidBrawl(state, sim) {
+  try {
+    const count = sim.sides.length;
+    const isFighter = (number, least) => Number.isInteger(number) && number >= least && number < count;
+    return (
+      isValidDuel(state, count, sim.s.wins.length) &&
+      state.f.every(
+        (fighter, i) =>
+          Number.isFinite(fighter.pause) &&
+          Number.isInteger(fighter.struck) &&
+          typeof fighter.gone === 'boolean' &&
+          isFighter(fighter.foe, 0) &&
+          fighter.foe !== i &&
+          isFighter(fighter.mark, 0) &&
+          fighter.mark !== i &&
+          isFighter(fighter.prey, -1) &&
+          isFighter(fighter.hitBy, -1),
+      )
+    );
+  } catch {
+    return false;
+  }
 }
-// The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with his own states, moves and numbers.
-function validBoss(s, sim) {
-  try { const b=s.f[1], K=sim.kit, num=(f,keys) => keys.every(k => Number.isFinite(f[k])), team=s.f.filter((_,i) => i!==1), n=sim.s.again.length;
-    return s.f.length===n+1 && validDuel({ ...s, f:team },n,2,[...(K.states||[]),...(K.holds||K.grabs?['held']:[])]) && team.every(p => !!TOOL[p.using] && num(p,['pause','took','dealt','trig','itch','ready','turned','point','boonX','boonZ']) && ['boon','used'].every(k => typeof p[k]==='boolean') && fits(p.bag) && p.took<32 && typeof p.gone==='boolean') &&
-      b.giant===true && b.w===K.arms && whole(b) && Object.values(b).every(v => typeof v!=='number'||Number.isFinite(v)) && num(b,['x','z','vx','vz','face','health','posture','most','brim','t','clipT','flash','begun','slide','lockUntil','guardLock','lockFor','calmAt','run','seed','hitN','wait','goWas','far','spinAt','leapAt',...(K.numbers||[])]) && b.most>0 && b.brim>0 && b.target!==1 && !!s.f[b.target] &&
-      ['free','attack','hit','recoil','stagger','dead','ignite'].includes(b.state) && (b.state==='attack'?!!K.M[b.move]:b.move==='') && typeof b.hot==='boolean' && typeof b.last==='string' && typeof b.moves==='string' && b.moves.split(',').every(k => !k||!!K.M[k]) && (!K.check||K.check(b)); // check: whatever else a kit keeps in his state
-  } catch { return false; }
+
+const BOSS_NUMBERS = [
+  'x',
+  'z',
+  'vx',
+  'vz',
+  'face',
+  'health',
+  'posture',
+  'most',
+  'brim',
+  't',
+  'clipT',
+  'flash',
+  'begun',
+  'slide',
+  'lockUntil',
+  'guardLock',
+  'lockFor',
+  'calmAt',
+  'run',
+  'seed',
+  'hitN',
+  'wait',
+  'goWas',
+  'far',
+  'spinAt',
+  'leapAt',
+];
+
+const BOSS_FIGHT_PLAYER_NUMBERS = ['pause', 'took', 'dealt', 'trig', 'itch', 'ready', 'turned', 'point', 'boonX', 'boonZ'];
+
+// The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with
+// his own states, moves and numbers.
+function isValidBossFight(state, sim) {
+  try {
+    const boss = state.f[1];
+    const kit = sim.kit;
+    const team = state.f.filter((_, i) => i !== 1);
+    const count = sim.s.again.length;
+    const moreStates = [...(kit.states || []), ...(kit.holds || kit.grabs ? ['held'] : [])];
+    const isValidPlayer = player =>
+      !!TOOL[player.using] &&
+      hasFinite(player, BOSS_FIGHT_PLAYER_NUMBERS) &&
+      hasBooleans(player, ['boon', 'used']) &&
+      fits(player.bag) &&
+      player.took < 32 &&
+      typeof player.gone === 'boolean';
+    return (
+      state.f.length === count + 1 &&
+      isValidDuel({ ...state, f: team }, count, 2, moreStates) &&
+      team.every(isValidPlayer) &&
+      boss.giant === true &&
+      boss.w === kit.arms &&
+      whole(boss) &&
+      hasOnlyFiniteNumbers(boss) &&
+      hasFinite(boss, [...BOSS_NUMBERS, ...(kit.numbers || [])]) &&
+      boss.most > 0 &&
+      boss.brim > 0 &&
+      boss.target !== 1 &&
+      !!state.f[boss.target] &&
+      ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'ignite'].includes(boss.state) &&
+      (boss.state === 'attack' ? !!kit.M[boss.move] : boss.move === '') &&
+      typeof boss.hot === 'boolean' &&
+      typeof boss.last === 'string' &&
+      typeof boss.moves === 'string' &&
+      boss.moves.split(',').every(move => !move || !!kit.M[move]) &&
+      (!kit.check || kit.check(boss))
+    ); // check: whatever else a kit keeps in his state
+  } catch {
+    return false;
+  }
 }
-// The same for Scout Island: the players are checked like duellists, and every mob has to be who he is, with a move that is his.
-function validIsland(s, sim) {
-  try { const num=(f,keys) => keys.every(k => Number.isFinite(f[k])), n=sim.seats.length, us=sim.seats.map(i => s.f[i]), who=i => Number.isInteger(i)&&i>=-1&&i<s.f.length;
-    return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise','push','cast',...(sim.scenes||[])]) &&
-      us.every(p => !!TOOL[p.using] && num(p,['pause','struck','dealt','shot','bx','bz','sip','thirst',...TOOL_NUMBERS,'falls','duck','leap','base','sink','due','skid','sunk','sx','sz','boonX','boonZ',...NUMBERS])&&p.most>0&&p.brim>0 && fits(p.bag) && ['gone','top','fresh','aloft','off','onward','hard','boon',...TOOL_FLAGS,'low','stoops','darts','used'].every(k => typeof p[k]==='boolean') && [p.foe,p.mark].every(i => who(i)&&(s.act===2?i>=0:i>0&&sim.playerAt(i)<0)) && who(p.prey) && who(p.hitBy)) &&
-      sim.mobs.every(i => { const m=s.f[i], own=sim.s.f[i]; return m.w===own.w && !!m.giant===!!own.giant && m.mob===own.mob && whole(m) && Object.values(m).every(v => typeof v!=='number'||Number.isFinite(v)) && num(m,Object.keys(own).filter(k => typeof own[k]==='number')) && ['after','alert','back','home'].includes(m.mood) && sim.seats.includes(m.hunts) &&
-        ['free','attack','hit','recoil','stagger','dead','ignite','dash','roll','jump'].includes(m.state) && (m.state==='attack'?!!ARMS[m.w].M[m.move]:m.move==='') && (m.moves??'').split(',').every(k => !k||!!ARMS[m.w].M[k]) && Array.isArray(m.home) && m.home.length===2 && m.home.every(Number.isFinite); });
-  } catch { return false; }
+
+const LEVEL_PLAYER_NUMBERS = [
+  'pause',
+  'struck',
+  'dealt',
+  'shot',
+  'bx',
+  'bz',
+  'sip',
+  'thirst',
+  ...TOOL_NUMBERS,
+  'falls',
+  'duck',
+  'leap',
+  'base',
+  'sink',
+  'due',
+  'skid',
+  'sunk',
+  'sx',
+  'sz',
+  'boonX',
+  'boonZ',
+  ...NUMBERS,
+];
+
+const LEVEL_PLAYER_FLAGS = [
+  'gone',
+  'top',
+  'fresh',
+  'aloft',
+  'off',
+  'onward',
+  'hard',
+  'boon',
+  ...TOOL_FLAGS,
+  'low',
+  'stoops',
+  'darts',
+  'used',
+];
+
+const MOB_STATES = ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'ignite', 'dash', 'roll', 'jump'];
+
+// The same for Scout Island: the players are checked like duellists, and every mob has to be who he is, with a move
+// that is his.
+function isValidIsland(state, sim) {
+  try {
+    const count = sim.seats.length;
+    const players = sim.seats.map(seat => state.f[seat]);
+    const isFighter = number => Number.isInteger(number) && number >= -1 && number < state.f.length;
+    const moreStates = ['held', 'shot', 'rise', 'push', 'cast', ...(sim.scenes || [])];
+    const isOpponent = number => isFighter(number) && (state.act === 2 ? number >= 0 : number > 0 && sim.playerAt(number) < 0);
+    const isValidPlayer = player =>
+      !!TOOL[player.using] &&
+      hasFinite(player, LEVEL_PLAYER_NUMBERS) &&
+      player.most > 0 &&
+      player.brim > 0 &&
+      fits(player.bag) &&
+      hasBooleans(player, LEVEL_PLAYER_FLAGS) &&
+      [player.foe, player.mark].every(isOpponent) &&
+      isFighter(player.prey) &&
+      isFighter(player.hitBy);
+    const isValidMob = number => {
+      const mob = state.f[number];
+      const ownCopy = sim.s.f[number];
+      return (
+        mob.w === ownCopy.w &&
+        !!mob.giant === !!ownCopy.giant &&
+        mob.mob === ownCopy.mob &&
+        whole(mob) &&
+        hasOnlyFiniteNumbers(mob) &&
+        hasFinite(
+          mob,
+          Object.keys(ownCopy).filter(field => typeof ownCopy[field] === 'number'),
+        ) &&
+        ['after', 'alert', 'back', 'home'].includes(mob.mood) &&
+        sim.seats.includes(mob.hunts) &&
+        MOB_STATES.includes(mob.state) &&
+        (mob.state === 'attack' ? !!ARMS[mob.w].M[mob.move] : mob.move === '') &&
+        (mob.moves ?? '').split(',').every(move => !move || !!ARMS[mob.w].M[move]) &&
+        Array.isArray(mob.home) &&
+        mob.home.length === 2 &&
+        mob.home.every(Number.isFinite)
+      );
+    };
+    return (
+      state.f.length === sim.s.f.length &&
+      Number.isInteger(state.falls) &&
+      sim.sound(state, players) &&
+      isPlainObject(state.minds) &&
+      isPlainObject(state.heard) &&
+      Object.values(state.heard).every(Array.isArray) &&
+      isValidDuel({ ...state, minds: 0, heard: 0, f: players }, count, 2, moreStates) &&
+      players.every(isValidPlayer) &&
+      sim.mobs.every(isValidMob)
+    );
+  } catch {
+    return false;
+  }
 }
-const plain=o => !!o && typeof o==='object' && !Array.isArray(o);
