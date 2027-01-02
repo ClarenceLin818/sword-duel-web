@@ -16,13 +16,14 @@ import { SPOTS, place } from '../definitions/jump-spots.js';
 import { Bot } from '../rules/bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
 import { View } from '../drawing/view.js';
-import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
+import { Input, LEVEL, nice as nameOf } from './input.js';
 import { UI, MAPS, restore, defaults, botSettings } from './ui.js';
 import { Net, newCode, codeIn, kindOf, split, uneven, VERSION } from '../online/connection.js';
 import { Recorder, logOnline, write } from '../online/fight-log.js';
 import { mobOf, mobCalled } from '../engines/mobs.js';
 import { Session } from '../online/session.js';
 import { createTargetLock } from './target-lock.js';
+import { createPointer } from './pointer.js';
 import { createEventSounds } from './event-sounds.js';
 import * as sound from '../sound/audio.js';
 
@@ -141,7 +142,7 @@ async function start() {
       const net=G.net?.kind==='run'&&G.net; if (G.mode==='net'&&net.me) return; if (net&&net.me===0&&G.room.length>1) return net.start();
       const { maps, at }=G.run, mine=G.sim.packs[G.playerOf(G.me)]; G.stage({ maps, at:at+1, packs:[mine] },() => { waits=performance.now()+4000; }); }, // if it doesn't load, again a little later
     fightBoss() { const who=G.chosen, b=BOSSES[who]; once({ boss:b.id },b.name,() => { G.run=G.tutor=null; G.brawl=G.island=false; G.boss=true; G.who=who; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }); }, // runs like practice, with the chosen boss's own rules in place of the AI
-    justLost:() => performance.now()-lostAt<250, grabbed:() => document.pointerLockElement===stage||noGrab||thumb,
+    justLost:() => pointer.justLost(), grabbed:() => pointer.isGrabbed(),
     get running() { return G.run?{ run:runOf(G.run), packs:G.run.packs }:singleOf(G.land); }, // what the game of a map has to know about the Run, or about being the only map
     restart(text) {
       if (G.tutor) return G.lesson(G.tutor.done?new Tutorial():G.tutor);
@@ -161,7 +162,7 @@ async function start() {
     host(kind='') { G.problem=''; G.hosting=true; G.hostKind=kind; G.team=-1; G.link=''; ui.draw(0); connect().host(newCode(kind)); },
     join() { G.team=-1; G.problem=''; G.joining=true; ui.draw(0); connect().join(room); },
     cancel(quiet) { G.net?.end(); G.net=null; G.hosting=G.joining=false; G.link=''; G.room=[]; if (!quiet) { if (G.mode==='title'&&ui.path.at(-1)==='room') ui.root('title'); else ui.draw(0); } },
-    resumed() { if (G.stale) return G.restart(`Now against ${G.rival.the}.`); input.clear(); grab(); },
+    resumed() { if (G.stale) return G.restart(`Now against ${G.rival.the}.`); input.clear(); pointer.grab(); },
     // While inspecting a fight against the AI, time can be stopped, slowed down or moved on one tick.
     rate() { return G.mode==='ai'&&S.inspect==='On' ? G.held?0:G.speed : 1; },
     // What the fight will need that everybody in a waiting room of this kind is waiting for.
@@ -277,7 +278,7 @@ async function start() {
   };
   let last=performance.now(), waits=0;
   const step=now => {
-    const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; if (G.loading) return 0; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,tilt()); input.settle(dt); } hold(); advance(dt);
+    const dt=Math.min(.25,Math.max(0,(now-last)/1000)); last=now; if (G.loading) return 0; ui.poll(input.pad()); if (!ui.open) { input.turn(dt,S.stick,pointer.tilt()); input.settle(dt); } pointer.hold(); advance(dt);
     if (!G.passing) waits=0; else if (!waits) waits=now; else if (now-waits>250) { waits=0; G.onward(); } return dt; };
   // spent: seconds that the timer below has moved the game on since the last picture. The drawing has to know of them, or every effect would nearly stand still on a slow computer.
   let drawn=0, spent=0;
@@ -291,17 +292,7 @@ async function start() {
     const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{ type:'text/javascript' })));
     w.onmessage=() => { const now=performance.now(); if (G.mode==='net'&&(document.hidden||now-drawn>150)) spent+=step(now); }; } catch {}
 
-  // ---------- the mouse turns the camera ----------
-  // The browser keeps the pointer inside the page while a fight is on, and gives it back for the menu. Browsers allow that only
-  // after a click or key press, and always let go on Escape, without telling the page about the key, so that opens the menu too.
-  let noGrab=!stage.requestPointerLock, freed=false, lostAt=-9999, thumb=false; addEventListener('pointerdown',e => { thumb=e.pointerType==='touch'; },true); const mine=() => document.pointerLockElement===stage;
-  const playing=() => !ui.open&&G.mode!=='title'&&!G.held&&!G.left;
-  const grab=() => { if (thumb||noGrab||mine()||ui?.dev!=='key'||!playing()||!document.hasFocus()) return; try { stage.requestPointerLock()?.catch?.(() => {}); } catch {} };
-  const hold=() => { if (mine()&&!playing()) { freed=true; document.exitPointerLock(); } };
-  document.addEventListener('pointerlockchange',() => { if (mine()) { freed=false; return; } if (!freed&&playing()) { lostAt=performance.now(); ui.show(); } freed=false; });
-  const clampMove=v => Math.max(-250,Math.min(250,v||0)); // browsers now and then report one huge jump
-  const tilt=() => S.invert==='On'?-1:1;
-  document.addEventListener('mousemove',e => { if (ui.open||thumb||!(mine()||noGrab)) return; const k=.0014*S.mouse; input.mouse(clampMove(e.movementX)*k,-clampMove(e.movementY)*k*tilt()); });
+  const pointer=createPointer({ G, input, stage, getUi:() => ui });
 
   // ---------- buttons ----------
   for (const e of ['pointerdown','pointerup','touchend','click','keydown']) addEventListener(e,sound.wake,true); // iPhones only allow sound once a finger is lifted, not when it touches
@@ -314,34 +305,9 @@ async function start() {
     G.tryJump(G.trial.at+d); });
   addEventListener('keyup',e => { input.release(nameOf(e)); if (e.key==='Alt') e.preventDefault(); }); // letting go of Alt would move the focus to the browser's menu
   addEventListener('beforeunload',e => { if (G.mode==='net'&&!G.left&&G.sim.s.phase!=='over') e.preventDefault(); });
-  // Mouse buttons are read from mousedown and mouseup, because a second button pressed while one is down sends no new pointerdown.
-  stage.addEventListener('mousedown',e => { if (ui.open||e.target.closest('button,#touch')) return; e.preventDefault(); ui.device('key'); stage.focus({ preventScroll:true }); input.press(MOUSE[e.button]); grab(); });
-  let wheeled=0;
-  stage.addEventListener('wheel',e => {
-    if (ui.open||!e.deltaY) return; const now=performance.now(); if (now-wheeled>150) input.hop(e.deltaY); wheeled=now; },{ passive:true }); // one turn of the wheel, or one stroke on a touchpad, is one step
-  // On a touch screen, dragging anywhere else turns the camera.
-  let finger=null;
-  stage.addEventListener('pointerdown',e => { if (e.pointerType!=='touch'||ui.open||finger||e.target.closest('button,#stick')) return; finger={ id:e.pointerId, x:e.clientX, y:e.clientY, from:e.clientX }; });
-  addEventListener('pointermove',e => {
-    if (finger?.id!==e.pointerId) return; const k=.0032*S.mouse; input.look((e.clientX-finger.x)*k,-(e.clientY-finger.y)*k*tilt()); finger.x=e.clientX; finger.y=e.clientY;
-    if (!finger.swiped&&Math.abs(finger.x-finger.from)>70) { finger.swiped=true; input.hop(finger.x-finger.from); } });
-  for (const t of ['pointerup','pointercancel']) addEventListener(t,e => { if (finger?.id===e.pointerId) finger=null; });
-  addEventListener('mouseup',e => input.release(MOUSE[e.button])); stage.addEventListener('contextmenu',e => { if (!e.target.closest('input,.link')) e.preventDefault(); });
   addEventListener('blur',() => { input.clear(); if (G.mode==='ai'&&!ui.open) ui.show(); });
   document.addEventListener('visibilitychange',() => { input.clear(); if (document.hidden&&G.mode==='ai'&&!ui.open) ui.show(); });
   addEventListener('pagehide',() => G.net?.bye()); addEventListener('hashchange',() => { const c=codeIn(location.hash); if (c&&G.mode==='title') { room=c; G.problem=''; ui.root('join'); } });
-  for (const b of document.querySelectorAll('#pads button,#use')) {
-    const n='touch '+b.dataset.a;
-    b.onpointerdown=e => {
-      e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (b.dataset.a!=='Throw') return input.press(n);
-      if (G.sim.s.f[G.me].armed) input.throw(() => G.pair?G.sim.as(G.me,() => G.sim.throws(G.sim.s.f[G.me])):G.sim.throws(G.sim.s.f[G.me])); else ui.pulse(); };
-    b.onpointerup=b.onpointercancel=() => { b.classList.remove('on'); input.release(n); }; }
-  const st=$('#stick'), knob=st.firstElementChild,
-    drag=e => {
-      const r=st.getBoundingClientRect(), k=r.width/2; let x=(e.clientX-r.left-k)/(k*.7), y=(e.clientY-r.top-k)/(k*.7); const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n;
-      input.tilt(x,-y,e.timeStamp); knob.style.transform=`translate(${x*53}px,${y*53}px)`; };
-  st.onpointerdown=e => { e.preventDefault(); st.setPointerCapture(e.pointerId); drag(e); }; st.onpointermove=e => { if (st.hasPointerCapture(e.pointerId)) drag(e); };
-  st.onpointerup=st.onpointercancel=() => { input.tilt(0,0); knob.style.transform=''; };
 
   view.onGiantStep=(i,loud=1) => {
     const s=G.sim.s, f=s.f[i], d=Math.hypot(f.x-s.f[G.me].x,f.z-s.f[G.me].z); if (G.island&&d>25) return;
