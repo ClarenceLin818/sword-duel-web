@@ -2,14 +2,14 @@
 // never blocks or parries. His health and posture are the Scout's. Once he starts swinging he can't stop until all five blows are done, and then he lies on the floor.
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { Sim, ARMS, IMPACT } from '../../../rules/sim.js';
-import { SCOUT, ScoutSim, armWith, carrying } from '../scout/scout.js';
+import { SmallEnemySim, armWith, carrying } from '../../../engines/small-enemies/small-enemy.js';
 import { FALL } from './depraved-moves.js';
 import { joins } from '../../../definitions/registry.js';
-export const DEPRAVED=carrying('splinter',{ ...SCOUT, ...NUMBERS.depraved, id:'depraved', aside:false, arm:'splinter', look:'depraved' });
+export const DEPRAVED=carrying('splinter',{ ...NUMBERS.depraved, id:'depraved', aside:false, arm:'splinter', look:'depraved' });
 export const LAST='slash'+DEPRAVED.damage.length;
 armWith(DEPRAVED); ARMS[DEPRAVED.arm].M[LAST].falls=true; IMPACT.dust.scale[DEPRAVED.arm]=1.2;
 
-export class DepravedSim extends ScoutSim {
+export class DepravedSim extends SmallEnemySim {
   get spec() { return DEPRAVED; }
   // The block button is dead, and every blow brings the next one. Unlike the Scout he may sprint, to get to you.
   buttons(f, i, idle) {

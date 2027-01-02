@@ -1,11 +1,12 @@
 // The Hatamoto's body, his standard and his sword as flat triangles, at a fighter's size and on the fighters' own skeleton (pose.js). One of the Shogun's own bannermen: cream
 // armour laced with red over blue-green cloth, a dark blue helmet with gold rivets and two golden blades on the brow, a red half mask, and a tall blue flag with a demon's face on
-// his back. Our own design, after a picture from Clarence. Real centimetres in the resting pose: x to his left, y backwards, z up, as in scout-model.js. No drawing here.
-import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
+// his back. Our own design, after a picture from Clarence. Real centimetres in the resting pose: x to his left, y backwards, z up, as in small-body-kit.js. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
 const { part, parts, loft, ring, blob, box, limb, disc, drawn }=kit;
 export const PAINT={ skin:'#EDB98A', cheek:'#E69A78', white:'#FFFDF6', ink:'#2B2636', scale:'#F6E3AE', scale2:'#E2C486', rim:'#D9973A', lace:'#CF4335', cloth:'#2E8C86', cloth2:'#1F6467', bowl:'#35507F', bowl2:'#263A60', gold:'#F6C445', gold2:'#C98F2B',
   mask:'#C23A2C', mask2:'#8E2620', hair:'#F4F1E8', sash:'#F7F3EA', sash2:'#D5CDBB', sheath:'#C93B2E', guard:'#5A4632', pole:'#4A3527', flag:'#2F7CC6', flag2:'#1F5C9B', demon:'#D8432F', demon2:'#A62C22', tabi:'#3D74B8', straw:'#D9B566', tongue:'#E5533D' };
-export const HEAD=BALL;
+export { HEAD };
 
 const S=k => [22.3*k,0,119.8], E=k => [45.1*k,0,99.2], W=k => [66.4*k,0,80.1], H=k => [76.6*k,0,70.9], HIP=k => [10.6*k,0,70], KNEE=k => [11.7*k,-1,40.3], FOOT=k => [12.7*k,0,11.7], both=make => { for (const [s,k] of [['l',1],['r',-1]]) make(s,k); };
 // One row of scales between two sets of corners: cream, with a gold lower edge. a, b: the upper and the lower edge, each a line of points; out: how thick.
@@ -79,8 +80,8 @@ const flag=drawn(() => {
     sheet(0,F.high,.8,'flag'); sheet(0,4,1.3,'flag2'); sheet(F.high-7,F.high-3,1.2,'white'); for (const [col,o,P] of PICTURE) slab(face(P),o,col); }
 }).map((P, i) => { const n=FLAG.strips, seams=[i?i:-1,i<n-1?i+1:-1].filter(k => k>0).map(k => FLAG.x-k*FLAG.wide/n); return pick(P,t => !seams.some(x => [0,3,6].every(j => Math.abs(P.v[t*9+j]-x)<.01))); }); // no lids between the strips
 // His head is the Scout's ball up to where the cap begins, and so are his eyes. His mouth is the mask's, further out.
-const bare=P => { const n=P.c.indexOf('cap2'); return { ...P, v:P.v.slice(0,n*9), c:P.c.slice(0,n) }; }, out=P => ({ ...P, v:P.v.map((v,i) => i%3===1?v-3.4:i%3===2?v-1.6:v) });
-export const PARTS=[...SCOUT.filter(P => P.bone==='head').map(P => P.group==='body'?bare(P):['mouth','grit'].includes(P.group)?out(P):{ ...P }),...body.map(clean),...flag];
+const out=P => ({ ...P, v:P.v.map((v,i) => i%3===1?v-3.4:i%3===2?v-1.6:v) });
+export const PARTS=[...roundHead().map(P => ['mouth','grit'].includes(P.group)?out(P):P),...body.map(clean),...flag];
 export const MOODS={ focus:[.72,1,.6,0], shout:[1,1,1.7,0], grit:[.6,1,0,1], strain:[.55,1,0,1], smirk:[.66,1,.9,0] };
 
 // ---------- the sword ----------

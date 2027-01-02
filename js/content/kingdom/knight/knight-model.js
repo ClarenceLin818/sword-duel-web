@@ -1,11 +1,12 @@
 // The Knight's body, his sword and his shield as flat triangles, at a fighter's size and on the fighters' own skeleton (pose.js). A foot soldier of Sir Brightmane's:
 // his steel, gold and blue and his rising sun, under a helmet with cheek plates and a plume that sweeps back. Our own design. Real centimetres in the resting pose: x to his
-// left, y backwards, z up, as in scout-model.js. No drawing here, so that both games can use it.
-import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
+// left, y backwards, z up, as in small-body-kit.js. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
 import { PAINT as ARMY } from '../brightmane/brightmane-model.js';
 const { part, parts, loft, ring, blob, box, limb, disc, drawn }=kit;
 export const PAINT={ skin:ARMY.skin, cheek:ARMY.cheek, white:ARMY.white, ink:ARMY.ink, plate:ARMY.plate, plate2:ARMY.plate2, plate3:'#6F7B94', gold:ARMY.gold, gold2:ARMY.gold2, cloth:ARMY.cloth, cloth2:ARMY.cloth2, leather:ARMY.leather, plume:'#D9AC55', plume2:'#C2923F', plume3:'#E6C173', brow:'#7A4B2C', tongue:'#E5533D' };
-export const HEAD=BALL;
+export { HEAD };
 
 const S=k => [22.3*k,0,119.8], E=k => [45.1*k,0,99.2], W=k => [66.4*k,0,80.1], H=k => [76.6*k,0,70.9], HIP=k => [10.6*k,0,70], KNEE=k => [11.7*k,-1,40.3], FOOT=k => [12.7*k,0,11.7], both=make => { for (const [s,k] of [['l',1],['r',-1]]) make(s,k); };
 // The army's sign, a rising sun: half a disc and five rays, on something flat that faces forwards. r: how wide.
@@ -65,8 +66,7 @@ const body=drawn(() => {
 for (const P of body) { const seen=new Map(), n=P.c.length, key=i => [0,3,6].map(j => P.v.slice(i*9+j,i*9+j+3).map(v => Math.round(v*20)).join()).sort().join('|'), gone=new Set(); for (let i=0;i<n;i++) { const k=key(i), o=seen.get(k); if (o!==undefined) { gone.add(o); gone.add(i); seen.delete(k); } else seen.set(k,i); }
   P.v=P.v.filter((_,i) => !gone.has(Math.floor(i/9))); P.c=P.c.filter((_,i) => !gone.has(i)); }
 // His head is the Scout's ball with its rosy cheeks, up to where the cap begins, and so are his eyes and his mouth.
-const bare=P => { const n=P.c.indexOf('cap2'); return { ...P, v:P.v.slice(0,n*9), c:P.c.slice(0,n) }; };
-export const PARTS=[...SCOUT.filter(P => P.bone==='head').map(P => P.group==='body'?bare(P):{ ...P }),...body];
+export const PARTS=[...roundHead(),...body];
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express).
 export const MOODS={ focus:[.85,1,.35,0], shout:[1,1,1.8,0], strain:[.62,1,0,1], smirk:[.8,1,.8,0] };
 

@@ -1,7 +1,7 @@
 // The jump attack against mobs: what it takes from them, and how they step aside from it.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, NEUTRAL, ARMS, WEAPON_IDS } from '../js/rules/sim.js';
-import { MOBS } from '../js/engines/mobs.js'; import { Bot, PRESETS } from '../js/rules/bot.js'; import { samplePose, HEADINGS } from '../js/definitions/moves.js'; import { ASIDE } from '../js/content/isle/scout/scout-moves.js';
+import { MOBS } from '../js/engines/mobs.js'; import { Bot, PRESETS } from '../js/rules/bot.js'; import { samplePose, HEADINGS } from '../js/definitions/moves.js'; import { ASIDE } from '../js/definitions/numbers.js';
 import { IslandSim } from '../js/engines/level-rules.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

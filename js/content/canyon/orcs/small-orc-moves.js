@@ -1,9 +1,10 @@
 // The two orcs' clips: for each weapon three swings, a block, two parries, and the fighters' own reactions with its stance put in. Same format, bones and tools as the
-// Scout's (scout-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
+// other small enemies' (small-enemy-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
 import { CLASSES } from '../../../definitions/weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing, enlist, wield } from '../../isle/scout/scout-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.14,0,.20], FL=[-.16,0,-.20];
 export const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });

@@ -2,7 +2,7 @@
 // He fights like the Wizard (wizard.js), and the teleport is the block Blinks (mob-abilities.js): he never blocks or parries, and a clean hit while he is casting stops the spell. His bolt can be blocked and parried, the storm can't, so his staff flashes red before it.
 import { ARMS, RULES, STEP, height } from '../../../rules/sim.js';
 import { built, enlist } from '../../../engines/boss.js';
-import { SCOUT } from '../../isle/scout/scout.js';
+import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { MobSim, Throws, Blinks, FLYING, BLINKING, vanished } from '../../../engines/mob-abilities.js';
 import { WIZARD, FIRE } from '../wizard/wizard.js';
 import { GRAND_MOVES as M, GRAND_CLIPS, STORM, BLINK, STREAM, CAST, BODY, SCALE, bossPose, bossBones, bossSticks } from './grand-wizard-moves.js';
@@ -29,7 +29,7 @@ export const GRANDSTAFF=enlist({ id:'grandwizard', spec:GRAND, M, clips:GRAND_CL
   fire:'zap', cries:{ out:'zapbolt', ends:'zapburst', mark:'zapmark', falls:'thunder' }, // his own sounds in place of the fire's and of the paladin's spears, see main.js
   sounds:{ zap:[['zapgather',CAST.gather]], storm:[['zapgather',.10]], stream:[['zapgather',.30],...Array.from({ length:Math.round((STREAM.to-STREAM.from)/.5) },(_,i) => ['zapstream',STREAM.from+i*.5])], blink:[['blinkout',BLINK.out-.10],['blinkin',BLINK.back-.10]] },
   check:b => Array.isArray(b.marks)&&b.marks.length<=STORM.calls.length*3&&b.marks.length%3===0&&b.marks.every(Number.isFinite) });
-ARMS.grandstaff.sounds=SCOUT.sounds; // wood
+ARMS.grandstaff.sounds=WOOD_SOUNDS; // wood
 const NOZZLE=(b => b.at.map((v,i) => (v+b.y[i]*BODY.mallow)*SCALE))(bossBones(bossPose(M.stream,STREAM.from)).staff); // the same for the stream
 export { vanished };
 

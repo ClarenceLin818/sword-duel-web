@@ -1,9 +1,10 @@
 // The Knight's clips with a sword in his right hand and a shield in his left: two cuts and a thrust, a block and two parries with the shield, and the fighters' own
-// reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get knight_ in front.
+// reactions with his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get knight_ in front.
 // The shield is held like the Sergeant's second stick: the left hand is at l, ld is up along the shield and le is where its front points.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose, G, prepare } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing, enlist, refit, wield } from '../../isle/scout/scout-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { enlist, refit, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), unit=v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, dot=(a, b) => a.reduce((s,v,i) => s+v*b[i],0), clamp=x => Math.min(1,Math.max(0,x));
 // His chest's own directions for a turn c: right, up and forward.

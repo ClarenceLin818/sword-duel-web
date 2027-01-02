@@ -1,6 +1,8 @@
 // The Scout Sergeant's looks: the Scout's body with a buzz cut and a stern face in place of the cap and the smile, a row of gold medals in place of the sash, and a short stick for each hand.
-// Real centimetres in the resting pose, as in scout-model.js. No drawing here, so that both games can use it.
-import { PARTS as SCOUT, PAINT as HIS, HEAD, kit } from '../scout/scout-model.js';
+// Real centimetres in the resting pose, as in small-body-kit.js. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD } from '../../../engines/small-enemies/round-head.js';
+import { PARTS as SCOUT, PAINT as HIS } from '../scout/scout-model.js';
 export { WOOD } from '../scout/scout-model.js';
 const { part, loft, limb, disc, drawn }=kit;
 export const PAINT={ ...HIS, gold:'#F7B52C', gold2:'#FFE07A', red:'#D8483A', blue:'#3F6FD0', hair:'#4A3A36', stubble:'#4A5F7C' };

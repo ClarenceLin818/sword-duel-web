@@ -120,3 +120,6 @@ export const NUMBERS={
 
 // The attacks of one enemy, for the file his moves are drawn in: { swat:{ damage, posture }, ... }
 export const blows=id => Object.fromEntries(Object.entries(NUMBERS[id].blows).map(([k,[damage,posture]]) => [k,posture===undefined?{ damage }:{ damage, posture }]));
+
+// How far a small enemy goes when he steps aside from a jump attack, in metres. His only dash.
+export const ASIDE = 1.6;

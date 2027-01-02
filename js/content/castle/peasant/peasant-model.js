@@ -1,11 +1,12 @@
 // The Peasant's body and his hoe as flat triangles, at a fighter's size and on the fighters' own skeleton (pose.js): a worn out farmer of the samurai level, in a patched
 // and torn jacket, with a frayed straw hat pushed back so that his tired face shows. Our own design. Real centimetres in the resting pose: x to his left, y backwards,
-// z up, as in scout-model.js. No drawing here.
-import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
+// z up, as in small-body-kit.js. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
 const { part, parts, loft, ring, blob, box, limb, disc, drawn }=kit;
 export const PAINT={ skin:'#D49C70', skin2:'#B9805A', bag:'#A8705A', cheek:'#C2845E', nose:'#C98D63', white:'#F6EFDC', ink:'#2B2430', tongue:'#B5564A', stubble:'#9C745C', hair:'#4A4246', hair2:'#6E6568',
   coat:'#9A8765', coat2:'#7F6D50', coat3:'#665640', lining:'#4B4036', patch:'#5F7391', patch2:'#A9614B', stitch:'#E2D6B4', trousers:'#6C6663', trousers2:'#524D4C', rope:'#CDB272', rope2:'#A88C4F', rag:'#CFC3A5', rag2:'#AFA283', straw:'#D9BA6A', straw2:'#BE9A4C', straw3:'#A07E3B' };
-export const HEAD=BALL;
+export { HEAD };
 
 const S=k => [22.3*k,0,119.8], E=k => [45.1*k,0,99.2], W=k => [66.4*k,0,80.1], H=k => [76.6*k,0,70.9], HIP=k => [10.6*k,0,70], KNEE=k => [11.7*k,-1,40.3], FOOT=k => [12.7*k,0,11.7], between=(a, b, u) => a.map((v,i) => v+(b[i]-v)*u);
 // A torn strip that hangs down from an edge: from its two upper corners to a point. in: the way to the inside, for its thickness.
@@ -65,7 +66,7 @@ const body=drawn(() => {
 });
 // His head is the Scout's ball without the cap and the rosy cheeks, and with the Scout's eyes.
 const ball=P => { const n=P.c.findIndex(c => c!=='skin'); return { ...P, v:P.v.slice(0,n*9), c:P.c.slice(0,n) }; };
-export const PARTS=[...SCOUT.filter(P => P.bone==='head'&&['body','eyes','pupils'].includes(P.group)).map(P => P.group==='body'?ball(P):{ ...P }),...body];
+export const PARTS=[...roundHead().filter(P => ['body','eyes','pupils'].includes(P.group)).map(P => P.group==='body'?ball(P):P),...body];
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express). He is never quite awake, not even when he shouts.
 export const MOODS={ focus:[.86,1,.6,0], shout:[1,1,1.7,0], strain:[.55,1,0,1], smirk:[.5,1,.6,0], dizzy:[.4,1,1,0], tired:[.62,1,.5,0] };
 

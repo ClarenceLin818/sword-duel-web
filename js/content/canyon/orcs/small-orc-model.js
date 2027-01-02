@@ -1,8 +1,8 @@
 // The two orcs' bodies and weapons as flat triangles, at a fighter's size and on the fighters' own skeleton (pose.js). They are Big Chop's people: the head, the face and
 // the chest are his own pieces (big-chop-model.js) made smaller, and hair, clothes and weapon are different for each. Real centimetres in the resting pose: x to his left,
-// y backwards, z up, as in scout-model.js. No drawing here, so that both games can use it.
+// y backwards, z up, as in small-body-kit.js. No drawing here.
 import { PARTS as CHOP, PAINT as HIS } from '../big-chop/big-chop-model.js';
-import { kit } from '../../isle/scout/scout-model.js';
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
 const { part, loft, ring, blob, box, limb, disc, drawn }=kit;
 
 // Big Chop's own pieces, brought to this size. cut: up to where in the piece, by the first triangle of a colour.
