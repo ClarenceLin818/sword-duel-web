@@ -4,13 +4,13 @@ import * as grand from './grand-wizard-moves.js';
 import * as GRAND from './grand-wizard-model.js';
 import { Robe } from '../wizard/wizard-fire.js';
 import { GrandStorm } from './grand-wizard-storm.js';
-import { appears } from '../../../definitions/registry.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
-appears('grandstaff', {
+registerLargeLook('grandstaff', {
   moves: grand,
-  parts: GRAND.PARTS,
-  paint: GRAND.PAINT,
-  fury: GRAND.FURY,
+  parts: GRAND.MODEL_PARTS,
+  paint: GRAND.PAINT_COLORS,
+  fury: GRAND.ENRAGED_PAINT,
   trail: ['#e6f6ff', '#e6f6ff'],
   eyes: 0.212,
   pupils: 0.208,

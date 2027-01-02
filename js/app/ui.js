@@ -1,22 +1,22 @@
 // The fight screen and the menu. Layout, wording and rules follow the game's menu design; the title and invite pages are new.
-import { ARMS, RULES, THROW, roundNumber } from '../rules/sim.js';
+import { WEAPON_STATS, FIGHT_RULES, THROW_RULES, currentRound } from '../rules/sim.js';
 import { WEAPONS, TOOLS } from '../definitions/catalog.js';
-import { has, count } from '../definitions/items.js';
-import { TOOL } from '../rules/player-tools.js';
-import { nearGift } from '../engines/helping-hand.js';
-import { gauge } from '../rules/effects.js';
-import { mobCalled } from '../engines/mobs.js';
-import { LESSONS } from './tutorial.js';
-import { LANDS } from '../engines/boss-levels.js';
-import { SPOTS } from '../definitions/jump-spots.js';
-import { soulsBar } from './souls-bar.js';
-import { FACE, LOOKS } from '../drawing/view.js';
-import { MAPS, TUNE, offers, levelSettings, wname } from './settings.js';
+import { hasItem, countOf } from '../definitions/items.js';
+import { TOOL_RULES } from '../rules/player-tools.js';
+import { isNearGift } from '../engines/helping-hand.js';
+import { effectBar } from '../rules/effects.js';
+import { mobByName } from '../engines/mobs.js';
+import { TUTORIAL_LESSONS } from './tutorial.js';
+import { PLAYABLE_LEVELS } from '../engines/boss-levels.js';
+import { JUMP_SPOTS } from '../definitions/jump-spots.js';
+import { updateSoulsBar } from './souls-bar.js';
+import { FACE, ENEMY_LOOKS } from '../drawing/view.js';
+import { ARENA_CHOICES, TUNE, offers, levelSettings, weaponLabel } from './settings.js';
 import { GUN_ICON, SPIN_ICON } from './menu/tool-icons.js';
-import { TABS, GOD, createMenuPages } from './menu/menu-pages.js';
-import { Inspector } from './inspect.js';
+import { MENU_TABS, GOD_TAB, createMenuPages } from './menu/menu-pages.js';
+import { FightInspector } from './inspect.js';
 import { LevelScreen } from './level-screen.js';
-import { PAD, MOUSE, nice } from './input.js';
+import { GAMEPAD_BUTTONS, MOUSE_BUTTONS, keyName } from './input.js';
 
 const find = selector => document.querySelector(selector),
   makeElement = (tag, className, text) => {
@@ -28,7 +28,7 @@ const find = selector => document.querySelector(selector),
 const LINES = Object.fromEntries(WEAPONS.map(weapon => [weapon.id, weapon.line]));
 const isTouchScreen = () => matchMedia('(pointer:coarse)').matches;
 
-export class UI {
+export class UserInterface {
   // game: the game, with its state (mode, me, sim, net...) and the things the menu can ask it to do
   constructor(game) {
     this.G = game;
@@ -52,7 +52,7 @@ export class UI {
       `<small class="bare" hidden>Unarmed</small></div>${bars}</div>` +
       `<div class="gun" data-tool="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div>` +
       `<div class="gun spin" data-tool="spin" hidden>${SPIN_ICON}<u></u><b></b><kbd></kbd></div>`;
-    this.insp = new Inspector(this);
+    this.insp = new FightInspector(this);
     this.levelScreen = new LevelScreen(this);
     this.pages = createMenuPages(this);
     this.events();
@@ -71,10 +71,10 @@ export class UI {
       ? 'next duel'
       : 'round ' +
           (this.G.sim.s.phase === 'count'
-            ? roundNumber(this.G.sim.s) + 1
+            ? currentRound(this.G.sim.s) + 1
             : this.G.sim.s.phase === 'end'
-              ? roundNumber(this.G.sim.s) + (this.G.sim.s.winner >= 0 ? 1 : 0)
-              : roundNumber(this.G.sim.s) + 1);
+              ? currentRound(this.G.sim.s) + (this.G.sim.s.winner >= 0 ? 1 : 0)
+              : currentRound(this.G.sim.s) + 1);
   }
   off(key) {
     const settings = this.S,
@@ -90,7 +90,7 @@ export class UI {
   choose(id) {
     const game = this.G,
       settings = this.S,
-      name = wname(id),
+      name = weaponLabel(id),
       hand = game.mode === 'title' ? settings.wep : game.sim.s.f[game.me].w,
       had = settings.wep !== hand;
     settings.wep = id;
@@ -117,8 +117,8 @@ export class UI {
   }
   info(id) {
     const numbersOf = id => {
-        const attack = ARMS[id].M.slash1;
-        return [attack.travel, attack.hit, attack.damage, attack.posture * RULES.blockCost];
+        const attack = WEAPON_STATS[id].M.slash1;
+        return [attack.travel, attack.hit, attack.damage, attack.posture * FIGHT_RULES.blockCost];
       },
       chosen = numbersOf(id),
       own = numbersOf(this.S.wep),
@@ -183,11 +183,11 @@ export class UI {
     if (row.map != null) {
       const element = makeElement('button', 'row map'),
         picture = makeElement('img'),
-        label = makeElement('span', '', MAPS[row.map][0]);
-      label.append(makeElement('small', 'size', MAPS[row.map][2] + ' m across'));
+        label = makeElement('span', '', ARENA_CHOICES[row.map][0]);
+      label.append(makeElement('small', 'size', ARENA_CHOICES[row.map][2] + ' m across'));
       element.type = 'button';
       element.r = row;
-      picture.src = 'img/' + MAPS[row.map][1];
+      picture.src = 'img/' + ARENA_CHOICES[row.map][1];
       picture.alt = '';
       element.append(picture, label);
       if (row.on) label.append(makeElement('small', '', game.mode === 'title' ? 'Chosen' : 'Playing now'));
@@ -200,7 +200,7 @@ export class UI {
             game.apply();
             return this.draw();
           }
-          if (row.on) return this.toast(`You’re already on ${MAPS[row.map][0]}.`);
+          if (row.on) return this.toast(`You’re already on ${ARENA_CHOICES[row.map][0]}.`);
           this.want = row.map;
           this.go('mapask');
         };
@@ -211,9 +211,9 @@ export class UI {
         picture = makeElement('img');
       element.type = 'button';
       element.r = row;
-      picture.src = `img/${row.wpn}_${LOOKS[game.sim.look(game.me)].team}.png`;
+      picture.src = `img/${row.wpn}_${ENEMY_LOOKS[game.sim.look(game.me)].team}.png`;
       picture.alt = '';
-      element.append(makeElement('span', '', wname(row.wpn)));
+      element.append(makeElement('span', '', weaponLabel(row.wpn)));
       if (row.hand) element.append(makeElement('small', row.floor ? 'tag floor' : 'tag', row.floor ? 'On the floor' : 'In hand'));
       if (row.next)
         element.append(makeElement('small', 'tag next', game.mode === 'ai' || game.fight.changesAtOnce ? 'Next' : 'From ' + this.when()));
@@ -365,7 +365,7 @@ export class UI {
   }
   // In a level the menu has three tabs.
   get all() {
-    return this.G.god && this.G.fight.hasTabs ? [...TABS, GOD] : TABS;
+    return this.G.god && this.G.fight.hasTabs ? [...MENU_TABS, GOD_TAB] : MENU_TABS;
   }
   get tabbed() {
     return this.open && this.G.fight.hasTabs && !this.over && this.path.length < 2 && this.all.some(([page]) => page === this.path[0]);
@@ -410,7 +410,7 @@ export class UI {
     const game = this.G;
     if (game.mode === 'title' || this.over) return;
     if (!game.fight.hasTabs) {
-      if (!this.open) this.toast(`There’s a map in ${LANDS.map(land => land.name).join(' and in ')}.`);
+      if (!this.open) this.toast(`There’s a map in ${PLAYABLE_LEVELS.map(land => land.name).join(' and in ')}.`);
       return;
     }
     if (!this.open || this.path[0] !== 'chart') return this.root('chart');
@@ -488,7 +488,7 @@ export class UI {
     if (row.k === 'diff') Object.assign(settings, levelSettings(value));
     this.G.apply();
     if (row.k === 'rival') {
-      const mob = mobCalled(value);
+      const mob = mobByName(value);
       if (!offers(mob, 'beh', settings.beh)) settings.beh = 'Full duel';
       if (!offers(mob, 'atk', settings.atk)) settings.atk = 'Any';
       this.G.apply();
@@ -564,9 +564,9 @@ export class UI {
       if (this.capture) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        return this.bind(nice(event));
+        return this.bind(keyName(event));
       }
-      if (!typing && nice(event) === this.S.keys.Map[0]) {
+      if (!typing && keyName(event) === this.S.keys.Map[0]) {
         event.preventDefault();
         this.device('key');
         if (!event.repeat) this.chart();
@@ -604,7 +604,7 @@ export class UI {
         if (!this.capture) return;
         event.preventDefault();
         event.stopPropagation();
-        this.bind(MOUSE[event.button]);
+        this.bind(MOUSE_BUTTONS[event.button]);
         if (event.button) return;
         const eat = click => {
           click.stopPropagation();
@@ -627,7 +627,7 @@ export class UI {
     });
     find('#esc').onclick = () => this.show();
     addEventListener('mousedown', event => {
-      if (event.button && !this.capture && MOUSE[event.button] === this.S.keys.Map[0]) this.chart();
+      if (event.button && !this.capture && MOUSE_BUTTONS[event.button] === this.S.keys.Map[0]) this.chart();
     });
     document.addEventListener('fullscreenchange', () => this.draw());
   }
@@ -646,14 +646,14 @@ export class UI {
     this.pressed = pressed;
     if (pressed.some((isPressed, i) => isPressed && !was[i]) || any) this.device('pad');
     if (this.capture) {
-      const i = pressed.findIndex((isPressed, i) => isPressed && !was[i] && i < PAD.length);
+      const i = pressed.findIndex((isPressed, i) => isPressed && !was[i] && i < GAMEPAD_BUTTONS.length);
       if (i === 9) this.back();
       else if (i === 10) this.toast('Left stick press is kept for sprinting.');
-      else if (i >= 0) this.bind(PAD[i]);
+      else if (i >= 0) this.bind(GAMEPAD_BUTTONS[i]);
       return;
     }
     if (isNew(9)) return this.open ? this.G.mode !== 'title' && !this.over && this.close() : this.show();
-    if (isNew(PAD.indexOf(this.S.keys.Map[1]))) return this.chart();
+    if (isNew(GAMEPAD_BUTTONS.indexOf(this.S.keys.Map[1]))) return this.chart();
     if (!this.open) return;
     if (isNew(0)) {
       const item = document.activeElement;
@@ -705,7 +705,7 @@ export class UI {
   // Poison (effects.js): the bar beside your name fills with every dose. Once you are poisoned it shows how much longer that lasts.
   poison(you) {
     const ill = you.ill > 0,
-      percent = Math.round(gauge(you) * 200) / 2;
+      percent = Math.round(effectBar(you) * 200) / 2;
     this.put('ven', ill ? 2 : percent > 0 ? (percent >= 70 ? 1 : 0) : -1, value => {
       const box = find('#you .ven');
       box.hidden = value < 0;
@@ -786,8 +786,8 @@ export class UI {
   weapon2(sim) {
     const player = sim?.p || {};
     for (const { id, key, name, mark } of TOOLS) {
-      const own = has(player, id);
-      this.tool(id, key, name, own, own ? sim.loads(player, id) : 0, TOOL[id].load, `#you [data-tool=${id}]`, mark);
+      const own = hasItem(player, id);
+      this.tool(id, key, name, own, own ? sim.loads(player, id) : 0, TOOL_RULES[id].load, `#you [data-tool=${id}]`, mark);
     }
   }
   tool(id, key, name, hasIt, wait, all, where, mark) {
@@ -820,7 +820,7 @@ export class UI {
     const game = this.G,
       tutor = !!game.tutor,
       hasTools = game.fight.hasTools,
-      what = !hasTools || game.left ? '' : nearGift(you) && sim.s.phase === 'fight' ? 'Pick up the shotgun' : game.fight.offer;
+      what = !hasTools || game.left ? '' : isNearGift(you) && sim.s.phase === 'fight' ? 'Pick up the shotgun' : game.fight.offer;
     this.put('use', !this.open && what ? `${this.key('Interact')}|${what}` : '', text => {
       const box = find('#use'),
         [key, say] = text.split('|');
@@ -857,7 +857,7 @@ export class UI {
   }
   // The healing pots beside the player's name: p has so many full ones in the bag, out of most.
   flasks(player, most) {
-    const full = count(player, 'pot');
+    const full = countOf(player, 'pot');
     this.put('pots', [full, most, this.dev, this.S.keys.Heal].join(), () => {
       [...document.querySelectorAll('#you .pots i')].forEach((flask, number) => {
         flask.className = number < full ? 'on' : '';
@@ -880,7 +880,7 @@ export class UI {
       foe = state.f[game.foe],
       pals = game.pals,
       left = state.wins[game.fight.side],
-      colour = i => LOOKS[game.sim.look(i)].colour;
+      colour = i => ENEMY_LOOKS[game.sim.look(i)].colour;
     const foeColour = game.fight.foeColour(colour);
     this.put('col', [me, colour(me), foeColour].join(), () => {
       for (const id of ['#you', '#lost']) find(id).style.setProperty('--c', colour(me));
@@ -918,7 +918,7 @@ export class UI {
     this.astray(view, you);
     const now = performance.now();
     this.levelScreen.maps(view);
-    soulsBar(this, Math.min(0.1, (now - (this.drawnAt || now)) / 1000));
+    updateSoulsBar(this, Math.min(0.1, (now - (this.drawnAt || now)) / 1000));
     this.drawnAt = now;
     this.levelScreen.grown();
     // The reticle: a ring in the middle of the screen, which is where attacks go, or a dot on the opponent's chest while locked on. Gold
@@ -941,10 +941,10 @@ export class UI {
     const asPlayer = ask => game.fight.as(ask); // the rules measure from the player in place 0
     const side = to - aim,
       toss = asPlayer(() => game.sim.throws(you)),
-      moves = ARMS[you.w].M,
+      moves = WEAPON_STATS[you.w].M,
       sure = asPlayer(() => game.sim.kneels(you, foe, aim)),
       far = toss
-        ? THROW[you.w].range
+        ? THROW_RULES[you.w].range
         : (!you.armed ? moves.punch : asPlayer(() => game.sim.rushing(you, yaw)) ? moves.sprintAttack : moves.slash1).travel,
       near =
         sure ||
@@ -1045,9 +1045,9 @@ export class UI {
     this.put(
       'rnd',
       game.tutor
-        ? `Lesson ${Math.min(LESSONS.length, game.tutor.at + 1)} of ${LESSONS.length}`
+        ? `Lesson ${Math.min(TUTORIAL_LESSONS.length, game.tutor.at + 1)} of ${TUTORIAL_LESSONS.length}`
         : game.fight.showsRound
-          ? 'Round ' + roundNumber(state)
+          ? 'Round ' + currentRound(state)
           : '',
       text => {
         find('#rnd').textContent = text;
@@ -1059,7 +1059,7 @@ export class UI {
       game.tutor
         ? 'Tutorial'
         : game.trial
-          ? `${SPOTS[game.trial.at].name}: ${SPOTS[game.trial.at].hint}${this.dev === 'key' ? '. T again, N next' : ''}`
+          ? `${JUMP_SPOTS[game.trial.at].name}: ${JUMP_SPOTS[game.trial.at].hint}${this.dev === 'key' ? '. T again, N next' : ''}`
           : game.fight.tag(),
       text => {
         find('#tag').textContent = text;
@@ -1116,7 +1116,7 @@ export class UI {
   // The countdown of a round, who fights whom, and how to lock on for whoever has never done it.
   countdown(who) {
     const state = this.G.sim.s,
-      number = Math.min(3, Math.ceil((RULES.count - state.t) / (RULES.count / 3))),
+      number = Math.min(3, Math.ceil((FIGHT_RULES.count - state.t) / (FIGHT_RULES.count / 3))),
       key = this.dev === 'touch' || isTouchScreen() ? 'The Lock on button' : this.S.keys.Lock[this.dev === 'pad' ? 1 : 0] || 'Lock on';
     return `${number}|${who}${this.S.lockUsed === 'On' || this.isLocked ? '' : `|${key} locks onto your opponent`}`;
   }

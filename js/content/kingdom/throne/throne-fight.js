@@ -2,22 +2,22 @@
 // left. When it begins and what follows is in kingdom.js.
 // The rules are a free-for-all's, see brawl.js. Everyone has their player number here, while in the level they have the one of their place
 // in its list, so who is up against whom is put into the one before each step and back into the other after it.
-import { busy } from '../../../rules/player-tools.js';
-import { Sim, RULES } from '../../../rules/sim.js';
+import { isToolArmBusy } from '../../../rules/player-tools.js';
+import { Sim, FIGHT_RULES } from '../../../rules/sim.js';
 import { BrawlSim } from '../../../rules/brawl.js';
-import { ISLAND } from '../../../engines/level-rules.js';
-import { harder } from '../../../definitions/souls-levels.js';
-import { RING, place } from './throne.js';
+import { LEVEL_ENGINE_RULES } from '../../../engines/level-rules.js';
+import { damageWithLevels } from '../../../definitions/souls-levels.js';
+import { FINAL_FIGHT_RING, toWorld } from './throne.js';
 
-const [FAR] = place(RING.to),
-  [NEAR] = place(RING.from),
+const [FAR] = toWorld(FINAL_FIGHT_RING.to),
+  [NEAR] = toWorld(FINAL_FIGHT_RING.from),
   WHO = ['foe', 'mark', 'prey', 'hitBy'];
 // Nobody gets out of the ring, and nothing stands in it. The weapons they throw stay in it too.
 const inside = {
-  open: (x, z) => Math.min(x - FAR, NEAR - x, RING.wide - Math.abs(z)),
+  open: (x, z) => Math.min(x - FAR, NEAR - x, FINAL_FIGHT_RING.wide - Math.abs(z)),
   keep: (fighter, room = 0) => {
     fighter.x = Math.min(NEAR - room, Math.max(FAR + room, fighter.x));
-    fighter.z = Math.min(RING.wide - room, Math.max(-RING.wide + room, fighter.z));
+    fighter.z = Math.min(FINAL_FIGHT_RING.wide - room, Math.max(-FINAL_FIGHT_RING.wide + room, fighter.z));
     if (fighter.lx !== undefined) {
       fighter.lx = fighter.x;
       fighter.lz = fighter.z;
@@ -27,9 +27,9 @@ const inside = {
 // What somebody's levels give them counts here as well.
 const levelled = road => ({
   full: fighter => road.full(fighter),
-  weak: fighter => fighter.health < (road.most(fighter) * RULES.hurtBelow) / 100,
+  weak: fighter => fighter.health < (road.most(fighter) * FIGHT_RULES.hurtBelow) / 100,
   blow(fighter, move) {
-    return harder(fighter, Object.getPrototypeOf(this).blow.call(this, fighter, move), move);
+    return damageWithLevels(fighter, Object.getPrototypeOf(this).blow.call(this, fighter, move), move);
   },
 });
 
@@ -51,7 +51,7 @@ export class ThroneFight extends BrawlSim {
     return !this.blasting && super.guarding(fighter);
   } // nobody blocks a shotgun
   poised(fighter) {
-    return !busy(fighter) && super.poised(fighter);
+    return !isToolArmBusy(fighter) && super.poised(fighter);
   }
   // Secondary weapons count too, but no healing pots. The shotgun is the level's own (player-tools.js, and blast in level-rules.js); here
   // is what happens to somebody it hits. a, b: their places in the level's list.
@@ -67,7 +67,7 @@ export class ThroneFight extends BrawlSim {
     } finally {
       this.blasting = false;
     }
-    if (quick.state !== 'dead') quick.slide = ISLAND.gun.throws;
+    if (quick.state !== 'dead') quick.slide = LEVEL_ENGINE_RULES.gun.throws;
     quick.hitBy = attacker;
     this.tells();
   }

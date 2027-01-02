@@ -1,13 +1,13 @@
 // The Depraved Scout's clips: a hunched stance, five flailing swings with one hand, and the fall at the end of them. Same format and tools
 // as the
 // other small enemies' (small-enemy-moves.js); the clips get splinter_ in front. He has no block and no parry, so there are none here.
-import { G, HOLD, curve, prepare, walkPose, runPose, sprintPose, MOVE_SETS } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing } from '../../../engines/small-enemies/key-poses.js';
-import { attuned, enlist } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { GUARD_POSE, BLOCK_POSE, curveAt, prepareClip, walkPose, runPose, sprintPose, MOVE_SETS } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { attacksAtClassTimes, registerClips } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // Bent forward, the stick trailing low in one hand, the other hand clawing at the air.
-export const guard = {
+export const guardPose = {
   p: [0, -0.15, -0.03],
   c: [27, -16, -5],
   g: [0.38, 0.62, 0.26],
@@ -23,7 +23,7 @@ const RIGHT_FOOT = [0.16, 0, 0.2],
   ready = (time, root) => ({
     t: time,
     root,
-    ...guard,
+    ...guardPose,
     fr: [RIGHT_FOOT[0], 0, RIGHT_FOOT[2] + root],
     fl: [LEFT_FOOT[0], 0, LEFT_FOOT[2] + root],
   });
@@ -608,23 +608,23 @@ const lunge = [
 ];
 
 const drawn = { from: 0.46, slam: 0.98, up: 2.14 }; // seconds into the last blow: he loses his feet, hits the floor, and is off it again
-const attacks = attuned(
+const attacks = attacksAtClassTimes(
   'splinter',
   'splinter',
-  NUMBERS.depraved,
+  ENEMY_NUMBERS.depraved,
   {
-    slash1: swing('Flail', 'High right to low left', [0.36, 0.45, 0.49, 0.62, 1.0], flail, 'parryL'),
-    slash2: swing('Swipe', 'Back again, left to right', [0.17, 0.26, 0.3, 0.45, 0.8], swipe, 'parryR'),
-    slash3: swing('Hack', 'Down from the right shoulder', [0.17, 0.25, 0.29, 0.45, 0.8], hack, 'parryL', { as: 'slash1' }),
-    slash4: swing('Rake', 'Low left to high right', [0.19, 0.27, 0.31, 0.45, 0.8], rake, 'parryR', { as: 'slash2' }),
-    slash5: swing('Last blow, and the fall', 'Straight down with both hands', [0.36, 0.46, null, 2.4, 2.5], lunge, 'parryL', {
+    slash1: swingClip('Flail', 'High right to low left', [0.36, 0.45, 0.49, 0.62, 1.0], flail, 'parryL'),
+    slash2: swingClip('Swipe', 'Back again, left to right', [0.17, 0.26, 0.3, 0.45, 0.8], swipe, 'parryR'),
+    slash3: swingClip('Hack', 'Down from the right shoulder', [0.17, 0.25, 0.29, 0.45, 0.8], hack, 'parryL', { as: 'slash1' }),
+    slash4: swingClip('Rake', 'Low left to high right', [0.19, 0.27, 0.31, 0.45, 0.8], rake, 'parryR', { as: 'slash2' }),
+    slash5: swingClip('Last blow, and the fall', 'Straight down with both hands', [0.36, 0.46, null, 2.4, 2.5], lunge, 'parryL', {
       as: 'slash3',
       heavy: true,
     }),
   },
   true,
 );
-export const FALL = Object.fromEntries(
+export const LAST_FALL_TIMES = Object.fromEntries(
   Object.entries(drawn).map(([name, time]) => [name, +(time + attacks.slash5.end - drawn.from).toFixed(4)]),
 ); // the fall goes on from the end of the blow, whenever that is
 
@@ -702,8 +702,8 @@ const patch = {
     1.28: { g: [0.36, 0.84, 0.32], d: [0.4, -0.3, 0.86] },
   },
 };
-for (const id in attacks) prepare(attacks[id]);
-enlist('splinter', { ...clips, ...attacks }, { guard, hold: guard, patch });
+for (const id in attacks) prepareClip(attacks[id]);
+registerClips('splinter', { ...clips, ...attacks }, { guard:guardPose, hold: guardPose, patch });
 
 // Until he notices somebody he is only tired: he hangs forward, arms dangling, the stick's end just off the floor, breathes slowly, and
 // drags his feet when he
@@ -719,7 +719,7 @@ const walk = (phase, speedRight, speedAhead, relax = 1, time = 0) => {
     sin = Math.sin(TAU * phase) * go,
     swing = Math.cos(TAU * (phase - 0.12)) * Math.max(-1, Math.min(1, speedAhead / 1.1)),
     jerk = Math.max(0, Math.sin(TAU * phase * 2 + 0.6)) ** 4 * go,
-    guarded = guard;
+    guarded = guardPose;
   const air = Math.sin(time * 1.7),
     lean = Math.sin(time * 0.55) * (1 - go),
     // one breath takes 3.7 s; now and then he shifts his weight
@@ -761,15 +761,15 @@ const rush = gait => (phase, speedRight, speedAhead) => {
     e: [0, -0.9, 0.3],
     lw: 0,
     l: [-0.24 + 0.08 * sin, 1.18 + 0.08 * sin, 0.54],
-    hs: guard.hs,
+    hs: guardPose.hs,
     look: -30,
   });
 };
 MOVE_SETS.splinter = {
   name: 'Broken stick',
   fits: ['splinter'],
-  guard,
-  hold: guard,
+  guard:guardPose,
+  hold: guardPose,
   attacks,
   walkPose: walk,
   runPose: rush(runPose),

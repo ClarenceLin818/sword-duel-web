@@ -2,9 +2,9 @@
 // hide a player. No drawing here.
 // Metres: x from the west edge, z across (minus is north), y up. What comes out has the names that the rules know from every level; those
 // of the drawbridge and the castle are in kingdom-endzone.js.
-import { mapOf } from '../../engines/areas/area.js';
-import { AREAS, ROADS, FAR } from './kingdom-places.js';
-import { LOOK } from './kingdom-look.js';
+import { buildMap } from '../../engines/areas/area.js';
+import { AREA_LIST, ROAD_LIST, ARENA_STARTS_AT } from './kingdom-places.js';
+import { LEVEL_LOOK } from './kingdom-look.js';
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   lerp = (from, to, share) => from + (to - from) * share;
 // How high the bank over the floor is, along the level.
@@ -76,19 +76,19 @@ const coast = (x, z) => {
   }
   return inside ? best : -best;
 };
-export const RECIPE = {
+export const MAP_RECIPE = {
   id: 'kingdom',
   seed: 23,
-  look: LOOK,
-  far: FAR,
+  look: LEVEL_LOOK,
+  far: ARENA_STARTS_AT,
   wall,
   cap,
   coast,
   low: -14,
   box: [-28, -58, 434, 60],
-  areas: AREAS,
-  roads: ROADS,
+  areas: AREA_LIST,
+  roads: ROAD_LIST,
 };
-export const KINGDOM_MAP = mapOf(RECIPE);
+export const KINGDOM_MAP = buildMap(MAP_RECIPE);
 export const LAND = KINGDOM_MAP.land,
   OBJECTS = KINGDOM_MAP.objects;

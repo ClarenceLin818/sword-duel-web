@@ -11,7 +11,7 @@ const phase = (all, kit) =>
     ? { hot: false, cold: false }
     : { hot: all.length > 0 && all.every(string => !string.w), cold: all.length > 0 && all.every(string => !string.hot) };
 
-export function drills(kit) {
+export function drillsOf(kit) {
   if (kit.drilled) return kit.drilled;
   const { skip = [], far = {}, hot = [], cold = [], names = {} } = kit.drills || {},
     name = move => names[move] || kit.M[move].name,
@@ -47,4 +47,4 @@ export function drills(kit) {
   return (kit.drilled = out);
 }
 
-export const drill = (kit, id) => (id && drills(kit).find(string => string.id === id)) || null;
+export const drillCalled = (kit, id) => (id && drillsOf(kit).find(string => string.id === id)) || null;

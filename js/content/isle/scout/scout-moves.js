@@ -2,20 +2,20 @@
 // stance put in.
 // Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are
 // none here.
-import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { CLASSES } from '../../../definitions/weapon-classes.js';
-import { at } from '../../../engines/small-enemies/key-poses.js';
-import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { GUARD_POSE, MOVE_SETS, walkPose, runPose, curveAt, prepareClip, addMomentum } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { WEAPON_CLASSES } from '../../../definitions/weapon-classes.js';
+import { keyAt } from '../../../engines/small-enemies/key-poses.js';
+import { registerClips, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
-const guard = CLASSES.stick.rest.guard;
-const hold = CLASSES.stick.rest.block;
-const ready = (time, root) => at(guard, time, root),
-  held = (time, root) => at(hold, time, root);
+const guard = WEAPON_CLASSES.stick.rest.guard;
+const hold = WEAPON_CLASSES.stick.rest.block;
+const ready = (time, root) => keyAt(guard, time, root),
+  held = (time, root) => keyAt(hold, time, root);
 
-const attacks = wield('stick', 'stick', NUMBERS.scout, { guard });
-addMomentum('sword', attacks, { curve, prepare });
+const attacks = attacksWith('stick', 'stick', ENEMY_NUMBERS.scout, { guard });
+addMomentum('sword', attacks, { curve:curveAt, prepare:prepareClip });
 
 const clips = {
   block: { name: 'Block, raise', total: 0.08, keys: [ready(0, 0), held(0.08, 0)] },
@@ -128,7 +128,7 @@ const patch = {
     0.9: { g: [0.32, 1.0, 0.14], d: [0.18, 0.64, -0.75], e: [0, 0.75, 0.66] },
   },
 }; // on his shoulder
-enlist('stick', { ...clips, ...attacks }, { guard, hold, patch });
+registerClips('stick', { ...clips, ...attacks }, { guard, hold, patch });
 
 // Between fights he marches with the stick on his shoulder. relax goes from 0 (guard) to 1, as for the other weapons.
 const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share),
@@ -136,8 +136,8 @@ const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) 
 const walk = (phase, speedRight, speedAhead, relax = 1) => {
   const pose = walkPose(phase, speedRight, speedAhead, relax),
     swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1));
-  pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
-  pose.c = pose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+  pose.p[1] += (guard.p[1] - GUARD_POSE.p[1]) * (1 - relax);
+  pose.c = pose.c.map((value, i) => value + (guard.c[i] - GUARD_POSE.c[i]) * (1 - relax));
   pose.g = mix(guard.g, [0.31, 1.0 + 0.012 * swing, 0.17], relax);
   pose.d = mix(guard.d, carry.d, relax);
   pose.e = mix(guard.e, carry.e, relax);

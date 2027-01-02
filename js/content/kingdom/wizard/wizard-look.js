@@ -2,13 +2,13 @@
 import * as mage from './wizard-moves.js';
 import * as MAGE from './wizard-model.js';
 import { Robe, WizardFire } from './wizard-fire.js';
-import { appears } from '../../../definitions/registry.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
-appears('wizardstaff', {
+registerLargeLook('wizardstaff', {
   moves: mage,
-  parts: MAGE.PARTS,
-  paint: MAGE.PAINT,
-  fury: MAGE.FURY,
+  parts: MAGE.MODEL_PARTS,
+  paint: MAGE.PAINT_COLORS,
+  fury: MAGE.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
   eyes: 0.212,
   pupils: 0.208,

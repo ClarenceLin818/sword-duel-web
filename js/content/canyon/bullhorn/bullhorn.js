@@ -1,16 +1,16 @@
 // Bullhorn, a bull twice a fighter's size who fights with a tree log. An opponent for practice, asked for by Clarence: a combo of three
 // blows, and a heavy slam that can neither be blocked nor parried.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
-import { STEP, ARMS, height } from '../../../rules/sim.js';
-import { BOSS, built, enlist } from '../../../engines/boss.js';
+import { STEP_SECONDS, WEAPON_STATS, heightOf } from '../../../rules/sim.js';
+import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
 import { MobSim } from '../../../engines/mob-abilities.js';
 import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
-import { BULLHORN_MOVES, BULLHORN_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
-import { joins } from '../../../definitions/registry.js';
+import { BULLHORN_MOVES, BULLHORN_CLIPS, STRIDE_LENGTH, BODY_SIZES, BODY_SCALE, bossPose, weaponLines } from './bullhorn-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
 
-// A Tank (TYPES in numbers.js), with twice an orc's damage.
+// A Tank (ENEMY_TYPES in numbers.js), with twice an orc's damage.
 export const BULLHORN = {
-  ...built('bullhorn'),
+  ...bossSpec('bullhorn'),
   name: 'Bullhorn',
   radius: 0.8,
   critical: 2.2,
@@ -18,7 +18,7 @@ export const BULLHORN = {
   ignite: BULLHORN_CLIPS.ignite.total,
   turn: 3.4,
   aim: 3.8,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   accel: 10,
   hot: 0,
   haste: 1, // hot 0: he never gets a second phase
@@ -28,7 +28,7 @@ export const BULLHORN = {
   // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
   follow: 4.6,
   waits: { leapAt: 5 },
-  firsts: { ...BOSS.firsts, leapAt: 2 }, // seconds between two slams, and none sooner than this in a round
+  firsts: { ...BIG_TOAST.firsts, leapAt: 2 }, // seconds between two slams, and none sooner than this in a round
   lies: 2.15,
   long: 4.2, // until when the log lies on the ground after the slam, and how far in front of him it ends
   front: 0.72,
@@ -40,14 +40,14 @@ const STRINGS = [
   { id: 'combo', moves: ['reap', 'reap2', 'ram'], near: 0, far: 3.7, w: 4 },
   { id: 'timber', moves: ['timber'], near: 0, far: 4.4, w: 4, wait: 'leapAt', guarded: 2.5 },
 ];
-export const LOG = enlist({
+export const BULLHORN_KIT = registerKit({
   id: 'bullhorn',
   spec: BULLHORN,
   M: BULLHORN_MOVES,
   clips: BULLHORN_CLIPS,
   pose: bossPose,
-  sticks: bossSticks,
-  thick: BODY.thick * SCALE,
+  sticks: weaponLines,
+  thick: BODY_SIZES.thick * BODY_SCALE,
   arms: 'treelog',
   variant: 'treelog',
   strings: STRINGS,
@@ -56,16 +56,16 @@ export const LOG = enlist({
   attacks: { combo: 'reap reap2', heavy: 'ram', area: 'timber' },
   body: 'ram',
 });
-ARMS.treelog.sounds = WOOD_SOUNDS; // wood
+WEAPON_STATS.treelog.sounds = WOOD_SOUNDS; // wood
 
 export class BullhornSim extends MobSim {
   get kit() {
-    return LOG;
+    return BULLHORN_KIT;
   }
   strikes(fighter, foe, move, hitNo) {
     if (super.strikes(fighter, foe, move, hitNo)) return true;
     const splash = move.hits[hitNo].splash;
-    if (!splash || height(foe) >= 0.5) return false;
+    if (!splash || heightOf(foe) >= 0.5) return false;
     return (
       Math.hypot(foe.x - fighter.x - Math.sin(fighter.face) * splash.ahead, foe.z - fighter.z - Math.cos(fighter.face) * splash.ahead) <=
       splash.r
@@ -79,7 +79,7 @@ export class BullhornSim extends MobSim {
     const [ahead, right] = this.aside(player, fighter.x, fighter.z, fighter.face),
       over = BULLHORN.front - Math.abs(right);
     if (ahead <= 0 || ahead > BULLHORN.long || over <= 0) return;
-    this.push(player, fighter.face + ((right < 0 ? 1 : -1) * Math.PI) / 2, Math.min(over, 4 * STEP));
+    this.push(player, fighter.face + ((right < 0 ? 1 : -1) * Math.PI) / 2, Math.min(over, 4 * STEP_SECONDS));
   }
   // No guard holds against the slam.
   guarding(fighter) {
@@ -94,4 +94,4 @@ export class BullhornSim extends MobSim {
     }
   }
 }
-joins('bullhorn', { name: 'Bullhorn', Sim: BullhornSim, kit: LOG, wide: 0.8, tall: 2 });
+registerEnemy('bullhorn', { name: 'Bullhorn', Sim: BullhornSim, kit: BULLHORN_KIT, wide: 0.8, tall: 2 });

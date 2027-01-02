@@ -1,7 +1,7 @@
-// Big Toast's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
+// Big Toast's body as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Metres, [right, up, forward]
 // from the bone, as in big-toast-moves.js. Chunky pieces like the two duelists'. No drawing here.
-import { BODY } from './big-toast-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './big-toast-moves.js';
+export const PAINT_COLORS = {
   skin: '#93D250',
   cheek: '#5E9F3A',
   white: '#FFFDF6',
@@ -27,7 +27,7 @@ export const PAINT = {
   cap2: '#E3E6EE',
 };
 // What changes on his body once he is furious.
-export const FURY = { skin: '#E23A26', cheek: '#A81E1C' };
+export const ENRAGED_PAINT = { skin: '#E23A26', cheek: '#A81E1C' };
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -317,7 +317,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.066, 0.066, 0.13],
-      [0.07, 0.07, BODY.upper + 0.02],
+      [0.07, 0.07, BODY_SIZES.upper + 0.02],
     ],
     'skin',
   );
@@ -349,15 +349,15 @@ for (const [side, sign] of [
       [0.012, 0.012, -0.2],
       [0.022, 0.022, -0.18],
       [0.022, 0.022, 0.45],
-      [0.018, 0.018, BODY.stick],
+      [0.018, 0.018, BODY_SIZES.stick],
     ],
     'stick',
     0,
     6,
   );
   part('stick_' + side, 'mallow');
-  const mallow = BODY.mallow,
-    thick = BODY.thick;
+  const mallow = BODY_SIZES.mallow,
+    thick = BODY_SIZES.thick;
   blob(
     [
       [thick * 0.72, thick * 0.72, mallow - 0.13],
@@ -406,7 +406,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.075, 0.075, 0.17],
-      [0.078, 0.078, BODY.thigh + 0.02],
+      [0.078, 0.078, BODY_SIZES.thigh + 0.02],
     ],
     'skin',
   );
@@ -431,7 +431,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.08, 0.08, 0.1],
-      [0.085, 0.085, BODY.shin],
+      [0.085, 0.085, BODY_SIZES.shin],
     ],
     'sock',
   );
@@ -461,4 +461,4 @@ for (const [side, sign] of [
   box(0, 0.06, 0.15, 0.05, 0.012, 0.03, 'sock', 0.3);
 }
 // Corners go anticlockwise seen from outside, in these left-handed axes turned to right-handed ones (right becomes minus x).
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

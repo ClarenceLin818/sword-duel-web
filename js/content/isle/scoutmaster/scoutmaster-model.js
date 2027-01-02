@@ -1,7 +1,8 @@
-// The Scoutmaster's body, long dead and mostly bone, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built
+// The Scoutmaster's body, long dead and mostly bone, as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE).
+// Built
 // like big-toast-model.js.
-import { BODY } from './scoutmaster-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './scoutmaster-moves.js';
+export const PAINT_COLORS = {
   skin: '#A9B59C',
   skin2: '#75846F',
   hollow: '#39413F',
@@ -27,7 +28,7 @@ export const PAINT = {
   sole: '#282024',
   badge: '#2F7F73',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -476,7 +477,7 @@ for (const [side, sign] of [
       ].map(([y, width]) => ring(width, 0.007, y, x, z, 4)),
       'shirt2',
     );
-  rod([0, 0.08, 0], [0, BODY.upper - 0.03, 0], 0.021, 'bone', 6);
+  rod([0, 0.08, 0], [0, BODY_SIZES.upper - 0.03, 0], 0.021, 'bone', 6);
   loft(
     [
       [0.03, 0.13, 0.008],
@@ -485,15 +486,15 @@ for (const [side, sign] of [
     ].map(([width, y, z]) => ring(width, width * 0.8, y, 0, z, 6)),
     'skin',
   );
-  knob(0, BODY.upper - 0.012, 0, 0.04, 'bone', 0.03);
+  knob(0, BODY_SIZES.upper - 0.012, 0, 0.04, 'bone', 0.03);
   part('fore_' + side, 'arms');
   knob(0, 0.028, -0.022, 0.026, 'bone2', 0.028);
   for (const [x, width] of [
     [-0.022, 0.015],
     [0.022, 0.018],
   ]) {
-    rod([x * 0.8, 0.03, 0], [x * 1.25, BODY.fore * 0.5, 0.004], width * 0.92, 'bone', 5);
-    rod([x * 1.25, BODY.fore * 0.5, 0.004], [x * 0.8, BODY.fore - 0.03, 0], width * 0.92, 'bone', 5);
+    rod([x * 0.8, 0.03, 0], [x * 1.25, BODY_SIZES.fore * 0.5, 0.004], width * 0.92, 'bone', 5);
+    rod([x * 1.25, BODY_SIZES.fore * 0.5, 0.004], [x * 0.8, BODY_SIZES.fore - 0.03, 0], width * 0.92, 'bone', 5);
   }
   loft(
     [
@@ -504,18 +505,18 @@ for (const [side, sign] of [
     ].map(([width, y]) => ring(width, width * 0.9, y, sign * 0.012, -0.006, 6)),
     'skin2',
   );
-  knob(0, BODY.fore - 0.03, 0, 0.034, 'bone', 0.022); // two bones, a last strip of flesh between them
+  knob(0, BODY_SIZES.fore - 0.03, 0, 0.034, 'bone', 0.022); // two bones, a last strip of flesh between them
   if (sign > 0)
     blob(
       [
-        [0.04, 0.04, BODY.fore - 0.085],
-        [0.044, 0.044, BODY.fore - 0.078],
-        [0.044, 0.044, BODY.fore - 0.055],
-        [0.038, 0.038, BODY.fore - 0.045],
+        [0.04, 0.04, BODY_SIZES.fore - 0.085],
+        [0.044, 0.044, BODY_SIZES.fore - 0.078],
+        [0.044, 0.044, BODY_SIZES.fore - 0.055],
+        [0.038, 0.038, BODY_SIZES.fore - 0.045],
       ],
       'belt',
     );
-  else rag(0, BODY.fore - 0.055, 0.04, 0.034, 0.07, 'sock2', 3);
+  else rag(0, BODY_SIZES.fore - 0.055, 0.04, 0.034, 0.07, 'sock2', 3);
   // the hand: thin bones across the palm, four long fingers and a thumb. Forwards is where the palm looks.
   part('hand_' + side, 'arms');
   knob(0, -0.02, 0, 0.03, 'bone2', 0.022);
@@ -565,20 +566,20 @@ for (const [side, sign] of [
   );
   rag(0, 0.15, 0.088, 0.06, -0.075, 'shorts', sign + 6);
   rag(0, 0.15, -0.088, 0.06, -0.06, 'shorts', sign + 9);
-  rod([0, 0.1, 0], [0, BODY.thigh - 0.02, 0], 0.024, 'bone', 6);
+  rod([0, 0.1, 0], [0, BODY_SIZES.thigh - 0.02, 0], 0.024, 'bone', 6);
   loft(
     [
       [0.034, 0.13],
       [0.036, 0.2],
-      [0.022, BODY.thigh - 0.05],
+      [0.022, BODY_SIZES.thigh - 0.05],
     ].map(([width, y]) => ring(width, width, y, 0, -0.006, 6)),
     'skin2',
   );
-  knob(0, BODY.thigh, 0, 0.04, 'bone', 0.032);
+  knob(0, BODY_SIZES.thigh, 0, 0.04, 'bone', 0.032);
   part('shin_' + side);
   knob(0, -0.004, 0.03, 0.027, 'bone2', 0.026);
-  rod([0.01 * sign, 0.02, 0.004], [0.004 * sign, BODY.shin, 0], 0.021, 'bone', 6);
-  rod([-0.024 * sign, 0.04, -0.012], [-0.018 * sign, BODY.shin, -0.006], 0.01, 'bone2', 5);
+  rod([0.01 * sign, 0.02, 0.004], [0.004 * sign, BODY_SIZES.shin, 0], 0.021, 'bone', 6);
+  rod([-0.024 * sign, 0.04, -0.012], [-0.018 * sign, BODY_SIZES.shin, -0.006], 0.01, 'bone2', 5);
   if (sign > 0) {
     blob(
       [
@@ -592,17 +593,17 @@ for (const [side, sign] of [
     blob(
       [
         [0.042, 0.042, 0.155],
-        [0.044, 0.044, BODY.shin],
+        [0.044, 0.044, BODY_SIZES.shin],
       ],
       'sock',
     );
   } else
     blob(
       [
-        [0.046, 0.046, BODY.shin - 0.075],
-        [0.056, 0.056, BODY.shin - 0.06],
-        [0.054, 0.054, BODY.shin - 0.03],
-        [0.048, 0.048, BODY.shin],
+        [0.046, 0.046, BODY_SIZES.shin - 0.075],
+        [0.056, 0.056, BODY_SIZES.shin - 0.06],
+        [0.054, 0.054, BODY_SIZES.shin - 0.03],
+        [0.048, 0.048, BODY_SIZES.shin],
       ],
       'sock',
     ); // one sock has slipped down
@@ -632,4 +633,4 @@ for (const [side, sign] of [
   // his toes come through this boot
   if (sign < 0) for (let i = 0; i < 3; i++) box((i - 1) * 0.03, -0.01, 0.186, 0.011, 0.011, 0.022, 'bone', 0.3);
 }
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

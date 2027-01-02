@@ -1,7 +1,7 @@
 // What can be used in a level with one button: chests, the lever of the shortcut and the portal, and what the prompt says.
-import { ISLAND } from './level-numbers.js';
-import { PORTAL } from '../../rules/run.js';
-import { dealt, Chest, BOX } from '../../rules/chests.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { PORTAL_RULES } from '../../rules/run.js';
+import { dealLoot, Chest, CHEST_RULES } from '../../rules/chests.js';
 
 export const withFinds = (Base, { BOXES, tier, at, land }) =>
   class extends Base {
@@ -12,7 +12,7 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
       const seed = this.opts.seed | 0;
       return this.deal?.seed === seed
         ? this.deal.all
-        : (this.deal = { seed, all: dealt(seed, BOXES, tier).map((contents, index) => new Chest(BOXES[index], index, contents, tier)) })
+        : (this.deal = { seed, all: dealLoot(seed, BOXES, tier).map((contents, index) => new Chest(BOXES[index], index, contents, tier)) })
             .all;
     }
     // It has reached the player.
@@ -36,10 +36,10 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
           const [x, z] = at(...place);
           return Math.hypot(player.x - x, player.z - z) <= distance;
         };
-      if (this.s.portal >= PORTAL.opens && near(land.PORTAL, PORTAL.near)) return 'portal';
+      if (this.s.portal >= PORTAL_RULES.opens && near(land.PORTAL, PORTAL_RULES.near)) return 'portal';
       for (const chest of this.stock)
-        if (chest.waits(player, this.cleared) && up === (chest.spot.up || 0) && near(chest.spot, BOX.near)) return chest.id;
-      return land.LEVER && !up && this.s.lever < 0 && near(land.LEVER, ISLAND.lever.near) ? 'lever' : this.other;
+        if (chest.waits(player, this.cleared) && up === (chest.spot.up || 0) && near(chest.spot, CHEST_RULES.near)) return chest.id;
+      return land.LEVER && !up && this.s.lever < 0 && near(land.LEVER, LEVEL_ENGINE_RULES.lever.near) ? 'lever' : this.other;
     }
     get other() {
       return '';
@@ -69,7 +69,7 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
       const player = this.p,
         lever = this.s.lever,
         chest = this.stock.find(chest => {
-          const since = chest.taking(player) - BOX.gives;
+          const since = chest.taking(player) - CHEST_RULES.gives;
           return chest.owns(player) && since >= 0 && since < 3.2;
         }),
         portal = this.s.portal;
@@ -77,7 +77,7 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
     }
     get worth() {
       const player = this.p;
-      return this.stock.find(chest => chest.taking(player) >= BOX.gives && chest.taking(player) < 9)?.worth(player) ?? 0;
+      return this.stock.find(chest => chest.taking(player) >= CHEST_RULES.gives && chest.taking(player) < 9)?.worth(player) ?? 0;
     } // the Souls in that chest
     get news() {
       return '';
@@ -85,7 +85,7 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
     // Does the button do something now? Once for each press, however long it is held.
     presses(i) {
       const player = this.p;
-      if (i.map !== BOX.button) return (player.used = false);
+      if (i.map !== CHEST_RULES.button) return (player.used = false);
       return !player.used && this.offers && player.state === 'free' && (player.used = true);
     }
     reach(i) {

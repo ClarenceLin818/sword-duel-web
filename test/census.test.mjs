@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { census, counts } from '../tools/census.mjs'; import { seen, STRIPS } from '../js/definitions/attack-types.js';
+import { census, counts } from '../tools/census.mjs'; import { checkZoneIsVisible, FLOOR_STRIPS } from '../js/definitions/attack-types.js';
 // The census of weapon handling and hits (step 2c-1, approved by Clarence, 31 Dec 2026): for each rule and each character, how many of his attacks miss it today. A limit may only ever go down.
 // Who isn't listed has 0, so a new character starts clean. `npm run census` says which attacks they are, `node tools/census.mjs --limits` prints this table. Floor hits have their limits in fair.test.mjs.
 // npm run test:quick picks this file when one of these changes: js/definitions/handling.js js/definitions/pose.js js/definitions/moves.js js/definitions/large-body.js js/rules/sim.js js/engines/boss.js js/definitions/weapon-classes.js js/definitions/weapons.js js/content/isle/big-toast/big-toast-moves.js js/content/kingdom/brightmane/brightmane-moves.js js/content/canyon/big-chop/big-chop-moves.js js/content/castle/shogun/shogun-moves.js
@@ -23,7 +23,7 @@ for (const [rule,c] of Object.entries(found)) test(`census, ${rule}: nobody has 
 
 test('a new weapon blow cannot hit where nothing is seen', () => {
   const blow=k => ({ hits:[{ by:'r', [k]:2 }] });
-  for (const k of ['front','near','ring']) assert.throws(() => seen('nobody','swing','combo',blow(k)),/nothing is seen/);
-  assert.throws(() => seen('shogun','new','combo',blow('front')),/nothing is seen/);
-  seen('nobody','quake','area',blow('ring')); seen('nobody','ram','heavy',blow('front'),{ body:true }); seen('nobody','stomp','jump',{ hits:[{ by:'body', ring:4 }] }); seen('shogun',STRIPS.shogun.split(' ')[0],'combo',blow('front'));
+  for (const k of ['front','near','ring']) assert.throws(() => checkZoneIsVisible('nobody','swing','combo',blow(k)),/nothing is seen/);
+  assert.throws(() => checkZoneIsVisible('shogun','new','combo',blow('front')),/nothing is seen/);
+  checkZoneIsVisible('nobody','quake','area',blow('ring')); checkZoneIsVisible('nobody','ram','heavy',blow('front'),{ body:true }); checkZoneIsVisible('nobody','stomp','jump',{ hits:[{ by:'body', ring:4 }] }); checkZoneIsVisible('shogun',FLOOR_STRIPS.shogun.split(' ')[0],'combo',blow('front'));
 });

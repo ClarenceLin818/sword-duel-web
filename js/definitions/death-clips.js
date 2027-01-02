@@ -8,14 +8,17 @@
 //   dies of one in front                   slain_<by>, slain
 //   dies of anything else, or without      defeat_<cause>, such as defeat_poison, defeat_shot, defeat_grab or defeat_jump; then defeat
 //   the player's strike on a big enemy     <clip>_<id of his kit>, such as critical_orc; then <clip>Big
-export const CAUSES = (types, effects) => [...Object.keys(types).filter(type => types[type].hurts !== false), ...Object.keys(effects)];
+export const DEATH_CAUSES = (types, effects) => [
+  ...Object.keys(types).filter(type => types[type].hurts !== false),
+  ...Object.keys(effects),
+];
 // has: is there a clip of this name? behind: struck from behind. by: the weapon of a critical strike, or '' if it was none. Gives back a
 // name, or 'defeat'.
-export const deathOf = ({ behind, by, cause }, has) =>
+export const deathClipFor = ({ behind, by, cause }, has) =>
   [...(behind ? [by && 'felled_' + by, 'felled'] : by ? ['slain_' + by, 'slain'] : []), cause && 'defeat_' + cause].find(
     name => name && has(name),
   ) || 'defeat';
-export const strikeOn = (clip, foe, has) => (!foe.giant ? clip : [`${clip}_${foe.id}`].find(has) || clip + 'Big');
+export const criticalClipFor = (clip, foe, has) => (!foe.giant ? clip : [`${clip}_${foe.id}`].find(has) || clip + 'Big');
 // Is this one of the clips of a critical strike that kills, in which the weapon drags him along? And is it any death?
-export const struckDead = id => /^(felled|slain)/.test(id),
-  dying = id => struckDead(id) || /^defeat/.test(id);
+export const isKillingStrike = id => /^(felled|slain)/.test(id),
+  isDyingClip = id => isKillingStrike(id) || /^defeat/.test(id);

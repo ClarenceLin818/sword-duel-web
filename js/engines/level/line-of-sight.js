@@ -1,17 +1,17 @@
 // What can be seen from where in a level: past its objects, its chests, its gates while they are shut, and its ground.
-import { soar } from '../../rules/sim.js';
-import { worldPolys } from '../../definitions/arena-geometry.js';
-import { ISLAND } from './level-numbers.js';
+import { heightAfterJump } from '../../rules/sim.js';
+import { worldPolygons } from '../../definitions/arena-geometry.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
 import { far } from './level-distances.js';
 
 // Every object as a round space that holds it, and the planes of its sides: [x, y, z, distance], less than 0 inside.
-export const sidesOf = list =>
+export const objectSides = list =>
   list.map(([sideCount, top, x, y, z, pitch, yaw, roll, sizeX, sizeY, sizeZ]) => ({
     x,
     y,
     z,
     r: (Math.hypot(sizeX, sizeY, sizeZ) / 2) * Math.max(1, top),
-    planes: worldPolys({
+    planes: worldPolygons({
       shape: sideCount ? (sideCount < 0 ? 'cone' : 'cylinder') : 'box',
       sides: Math.abs(sideCount),
       top,
@@ -25,13 +25,13 @@ export const sidesOf = list =>
     }),
   }));
 
-// land, objects: see trail in level-rules.js. stand: how high the ground is for a fighter.
+// land, objects: see makeTrailLevel in level-rules.js. stand: how high the ground is for a fighter.
 export const lineOfSight = ({ land, objects, stand }) => {
   const { at, ground, rock, CHESTS: BOXES } = land;
   // The gates of the shortcut as something nobody can look through, while they are shut.
   let barred;
   const gates = () =>
-    (barred ??= sidesOf(
+    (barred ??= objectSides(
       land.GATES.map(({ at: [x, z], dir: [dirX, dirZ] }) => [
         0,
         1,
@@ -62,7 +62,7 @@ export const lineOfSight = ({ land, objects, stand }) => {
     // more: what only sometimes stands there, as in sides
     const way = end.map((value, i) => value - start[i]),
       length = Math.hypot(...way);
-    sides ??= sidesOf([...objects, ...BOXES.map(box)]);
+    sides ??= objectSides([...objects, ...BOXES.map(box)]);
     for (const thing of more.length ? [...sides, ...more] : sides) {
       const share = Math.min(
         1,
@@ -97,8 +97,9 @@ export const lineOfSight = ({ land, objects, stand }) => {
     return true;
   }
   // Is anything of b's body open to a, from this height over the ground?
-  const feet = fighter => (fighter.aloft ? fighter.base + soar(fighter) : stand(fighter)); // how high somebody's feet are, also in a jump
-  const reaches = (watcher, up, target, more, parts = target.low ? ISLAND.low.seen : ISLAND.seen) => {
+  // how high somebody's feet are, also in a jump
+  const feet = fighter => (fighter.aloft ? fighter.base + heightAfterJump(fighter) : stand(fighter));
+  const reaches = (watcher, up, target, more, parts = target.low ? LEVEL_ENGINE_RULES.low.seen : LEVEL_ENGINE_RULES.seen) => {
     const distance = far(watcher, target),
       y = feet(target),
       from = [watcher.x, stand(watcher) + up, watcher.z],

@@ -1,30 +1,31 @@
-// How a weapon may be held, for everybody: players, small enemies (solve in pose.js) and big ones (arm, heaved, shafted and hilted in
+// How a weapon may be held, for everybody: players, small enemies (solvePose in pose.js) and big ones (arm, heaved, shafted and hilted in
 // large-body.js). One record, so that a rule about hands is written once and reaches the whole game.
 // Asked for by Clarence, 31 Dec 2026 (steps 2c-2 and 2c-3 of the plan for weapon handling). The rules are switched on one after the other,
 // each after Clarence has seen its clips; with `on:false` a rule changes nothing.
 // No rule ever changes when a weapon hits. Where it travels, and on how long an arm, they may change, in the blow too (Clarence, 2 Jan
-// 2027: "Yes, lower the blows too"); only the rule for the neck rests while a blow lands (ledAt below).
+// 2027: "Yes, lower the blows too"); only the rule for the neck rests while a blow lands (ruleShareAt below).
 // Lengths are shares of somebody's own arm, from the shoulder to the fist, so that they fit a Peasant and a Shogun alike. How the hands go
 // in a player's swings, how far apart they are and how a weapon is held at rest is in its class (weapon-classes.js).
-export const HANDLING = {
+export const HANDLING_RULES = {
   // no hand on a weapon comes nearer to the base of the neck than this; from soft further out it is already led round, so that it never
   // jumps
   neck: { on: true, near: 0.4, soft: 0.12 },
   arm: { on: true, most: 0.97 }, // no arm is straighter than this
-  // a weapon that lies level is swung in front of the waist or the middle of the body, not of the neck: see lowered. In shares of the way
+  // a weapon that lies level is swung in front of the waist or the middle of the body, not of the neck: see lowerWeapon. In shares of the
+  // way
   // from the hip joints to the base of the neck. arms: and on arms as straight as this while it strikes
   level: { on: true, by: 0.5, from: -0.45, blow: -0.9, to: 0.8, flat: [0.4, 0.8], arms: 0.93 },
-  // at the end of a chop the weapon is no further round than the arms: both make one straight line, see lined
+  // at the end of a chop the weapon is no further round than the arms: both make one straight line, see lineUpWeapon
   line: { on: true, past: 25, down: [0.05, 0.4] },
-  body: { on: true, soft: 0.15 }, // no hand and no weapon goes through the own trunk or head, see freed
+  body: { on: true, soft: 0.15 }, // no hand and no weapon goes through the own trunk or head, see keepHandsOffBody
   hand: { on: true },
-}; // the fist is straight in line with its forearm, see rolled
+}; // the fist is straight in line with its forearm, see rollWrist
 
 const lengthOf = vector => Math.hypot(...vector);
 // How far from the base of the neck a fist has to stay that is drawn at point, in the measure of `long`, his arm. 0 while the rule is off.
 // It grows gently out of the distance that is drawn, and depends on the pose alone: so the same pose always gives the same hands, online
 // too, and no fist jumps.
-export function room(point, neck, long, rule = HANDLING.neck) {
+export function roomAtNeck(point, neck, long, rule = HANDLING_RULES.neck) {
   if (!rule.on) return 0;
   const distance = lengthOf(point.map((x, i) => x - neck[i])),
     nearest = rule.near * long,
@@ -34,14 +35,15 @@ export function room(point, neck, long, rule = HANDLING.neck) {
 
 // The same for a hand that holds on only partly, on from 0 to 1, while it lets go or takes hold again: a hand that holds nothing may go
 // where it likes, to a flask or to its own chin, and must not drag the weapon about.
-export function counted(point, neck, long, on) {
-  const far = room(point, neck, long),
+export function reachWhileLettingGo(point, neck, long, on) {
+  const far = roomAtNeck(point, neck, long),
     distance = lengthOf(point.map((x, i) => x - neck[i]));
   return far > distance ? distance + (far - distance) * on : far * on;
 }
 
-// A fist led out of the neck's zone, straight away from the neck, until it is so far from it. Gives back the point itself if it is far enough away.
-export function away(point, neck, far) {
+// A fist led out of the neck's zone, straight away from the neck, until it is so far from it. Gives back the point itself if it is far
+// enough away.
+export function awayFromNeck(point, neck, far) {
   const offset = point.map((x, i) => x - neck[i]),
     distance = lengthOf(offset);
   if (distance >= far) return point;
@@ -49,10 +51,10 @@ export function away(point, neck, far) {
   return neck.map((x, i) => x + direction[i] * far);
 }
 
-// Both for one fist on its own. led: how much of the rule counts now, see ledAt.
-export function clear(point, neck, long, led = 1, rule = HANDLING.neck) {
+// Both for one fist on its own. led: how much of the rule counts now, see ruleShareAt.
+export function clearOfNeck(point, neck, long, led = 1, rule = HANDLING_RULES.neck) {
   if (!rule.on || led <= 0) return point;
-  const target = away(point, neck, room(point, neck, long, rule));
+  const target = awayFromNeck(point, neck, roomAtNeck(point, neck, long, rule));
   return target === point ? point : point.map((x, i) => x + (target[i] - x) * led);
 }
 
@@ -61,7 +63,7 @@ export function clear(point, neck, long, led = 1, rule = HANDLING.neck) {
 // away again. Every pose out of a clip carries it as `led`; one without it goes by the rules in full. A blow is hit to end, one of hits, or
 // the moment a weapon is let go of; after a critical strike the weapon stays in the body until free.
 const EASE = 0.14;
-export function ledAt(clip, time) {
+export function ruleShareAt(clip, time) {
   let share = 1;
   const countBlow = (from, to) => {
     const progress = Math.max(0, from - time, time - to) / EASE;
@@ -75,37 +77,40 @@ export function ledAt(clip, time) {
 
 // Whether the rule for level blows counts in a clip, 1 or 0: not for a throw, a spell or a critical strike, which go to a place of their
 // own.
-export const lowOf = clip =>
+export const levelRuleCounts = clip =>
   clip.release != null || clip.critical || clip.jump || (clip.hits?.length && clip.hits.every(hit => hit.by === 'none')) ? 0 : 1;
 // Whether his right hand only holds its sword still while the left one strikes, for whoever has one in each.
-export const restsOf = clip => !!clip.hits?.length && clip.hits.every(hit => hit.by === 'l');
+export const rightHandRests = clip => !!clip.hits?.length && clip.hits.every(hit => hit.by === 'l');
 // Between two poses.
-export const ledOf = (from, to, share) => {
+export const ruleShareBetween = (from, to, share) => {
   const fromLed = from.led ?? 1;
   return fromLed + ((to.led ?? 1) - fromLed) * share;
 };
 
 // How far an arm of this length may reach. far: where it ends without the rule.
-export const stretch = (long, far, rule = HANDLING.arm) => (rule.on ? Math.min(far, long * rule.most) : far);
+export const limitReach = (long, far, rule = HANDLING_RULES.arm) => (rule.on ? Math.min(far, long * rule.most) : far);
 // How far down the hands go with a weapon that lies level (Clarence, 1 Jan 2027: swings at "waist level" or "mid torso", "not neck
 // height"). under: how far the middle between the hands is under the base of the neck, long: from the hip joints to there, up: how much the
 // weapon points up or down, -1 to 1. high: how far they are over the floor, for whoever lies or kneels there.
 // At the height of the neck it is most; low hands stay where they are, and so do hands over the head, where a weapon is drawn back. Higher
 // hands always stay higher, so nothing jumps or turns back. Counts in the blow too.
-export const soft = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+export const smoothStep = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 // blow: 1 while it strikes, 0 long before and after: in the blow itself hands beside the face come down too, outside it they may be up
 // there to draw back.
 // how level a weapon lies, 0 to 1
-export const flat = (up, rule = HANDLING.level) => (rule.on ? 1 - soft((Math.abs(up) - rule.flat[0]) / (rule.flat[1] - rule.flat[0])) : 0);
-export function lowered(under, long, up, blow, high, rule = HANDLING.level) {
+export const levelness = (up, rule = HANDLING_RULES.level) =>
+  rule.on ? 1 - smoothStep((Math.abs(up) - rule.flat[0]) / (rule.flat[1] - rule.flat[0])) : 0;
+export function lowerWeapon(under, long, up, blow, high, rule = HANDLING_RULES.level) {
   if (!rule.on) return 0;
   const relativeHeight = under / long;
   return (
-    soft((high / long - 0.3) / 0.9) *
+    smoothStep((high / long - 0.3) / 0.9) *
     rule.by *
     long *
-    (relativeHeight < 0 ? soft(1 - relativeHeight / (rule.from + (rule.blow - rule.from) * blow)) : 1 - soft(relativeHeight / rule.to)) *
-    flat(up, rule)
+    (relativeHeight < 0
+      ? smoothStep(1 - relativeHeight / (rule.from + (rule.blow - rule.from) * blow))
+      : 1 - smoothStep(relativeHeight / rule.to)) *
+    levelness(up, rule)
   );
 }
 
@@ -113,11 +118,11 @@ export function lowered(under, long, up, blow, high, rule = HANDLING.level) {
 // alongEdge, acrossEdge: how much the arm goes the way the edge points, and square to it. An arm that goes along the handle says nothing
 // about it, and one that
 // goes the other way than the edge can't be followed all the way round.
-export function rolled(alongEdge, acrossEdge, rule = HANDLING.hand) {
+export function rollWrist(alongEdge, acrossEdge, rule = HANDLING_RULES.hand) {
   if (!rule.on) return 0;
   const angle = Math.atan2(acrossEdge, alongEdge),
     size = Math.hypot(alongEdge, acrossEdge);
-  return angle * soft(size / 0.35) * (1 - soft((Math.abs(angle) - 2.4) / 0.7));
+  return angle * smoothStep(size / 0.35) * (1 - smoothStep((Math.abs(angle) - 2.4) / 0.7));
 }
 
 // Where an elbow points, for everybody: down, a little back and outwards, seen from the chest as [outwards, up, ahead], for an arm in a
@@ -132,7 +137,7 @@ const dotProduct = (first, second) => first[0] * second[0] + first[1] * second[1
 const FRONT = [0, -0.2873, 0.9578],
   SIDE = (vector => vector.map(x => x / Math.hypot(...vector)))([0.6, -0.5, 0.62]),
   DOWN = carryAlong([0.53, -0.81, -0.243], FRONT, SIDE);
-export const hang = direction => carryAlong(DOWN, SIDE, direction);
+export const hangingEdge = direction => carryAlong(DOWN, SIDE, direction);
 // The end of a chop (Clarence, 2 Jan 2027: "the weapon should be an extension of the characters hand", "the arms and club follow the same
 // straight line instead of the club pointing further down than the forearm"). A wrist can hold a weapon back behind the arm, but hardly tip
 // it on past the arm.
@@ -143,16 +148,16 @@ export const hang = direction => carryAlong(DOWN, SIDE, direction);
 // middle between the fists, direction, edge: where the weapon points and its edge, tip: how far its head is from there.
 // Gives back [how far the fists move, where the weapon points], or null where there is nothing to do. It depends on the pose alone, and
 // grows gently from nothing with how far the weapon is past the arms.
-export function lined(origin, arm, fist, direction, edge, tip, rule = HANDLING.line) {
+export function lineUpWeapon(origin, arm, fist, direction, edge, tip, rule = HANDLING_RULES.line) {
   if (!rule.on) return null;
   const toFist = fist.map((value, i) => value - origin[i]),
     distance = lengthOf(toFist) || 1,
     past = (Math.atan2(-dotProduct(toFist, edge) / distance, dotProduct(toFist, direction) / distance) * 180) / Math.PI,
     share =
-      soft(past / rule.past) *
-      (1 - soft((past - 110) / 50)) *
-      soft((-direction[1] - rule.down[0]) / (rule.down[1] - rule.down[0])) *
-      soft((-edge[1] - 0.2) / 0.4);
+      smoothStep(past / rule.past) *
+      (1 - smoothStep((past - 110) / 50)) *
+      smoothStep((-direction[1] - rule.down[0]) / (rule.down[1] - rule.down[0])) *
+      smoothStep((-edge[1] - 0.2) / 0.4);
   if (share <= 0) return null;
   const horizontal = Math.hypot(direction[0], direction[2]);
   if (horizontal < 0.15) return null;
@@ -168,9 +173,9 @@ export function lined(origin, arm, fist, direction, edge, tip, rule = HANDLING.l
 // ---------- the own body ----------
 // What no hand and no weapon goes through: a trunk from the hips to the neck, `thick` round its middle, and a head, a ball. Sizes of the
 // players' model, in the centimetres of pose.js.
-export const BODY_SMALL = { trunk: 13, head: 17 };
+export const PLAYER_BODY_SIZE = { trunk: 13, head: 17 };
 // The same for somebody big, out of his sizes and his skeleton (js/definitions/large-body.js).
-export const bodyOf = (sizes, skeleton) => {
+export const bodySizeOf = (sizes, skeleton) => {
   const width = sizes.shoulder[0],
     headRadius = width * 0.62;
   return {
@@ -187,7 +192,7 @@ export const bodyOf = (sizes, skeleton) => {
 // for something that lies right through his middle.
 // The whole weapon moves with its hands, by as much as the deepest of them needs, always the nearest way out; from a little outside it is
 // already led round, so that nothing jumps. It gives back null where there is nothing to do.
-export function freed(fists, lines, body, front, limbs = [], rule = HANDLING.body) {
+export function keepHandsOffBody(fists, lines, body, front, limbs = [], rule = HANDLING_RULES.body) {
   if (!rule.on) return null;
   const shift = [0, 0, 0],
     moved = point => point.map((x, i) => x + shift[i]),

@@ -2,9 +2,9 @@
 // clouds.
 // Only for show: where everything is comes from the rules (witch.js), the shape of the kimono from witch-moves.js.
 import * as THREE from 'three';
-import { BODY, ROBE, MAUL, SCALE, THROWS, WITCH_CLIPS, robe, bossBones } from './witch-moves.js';
-import { PAINT, RAGS } from './witch-model.js';
-import { FLASK, HOW, knifeAt, flaskAt, spreads } from './witch.js';
+import { BODY_SIZES, ROBE_SHAPE, MAUL_TIMES, BODY_SCALE, WITCH_THROWS, WITCH_CLIPS, robePoints, bossBones } from './witch-moves.js';
+import { PAINT_COLORS, OLD_CLOTHES_PAINT } from './witch-model.js';
+import { FLASK_FLIGHT, KNIFE_ENDINGS, knifeAt, flaskAt, cloudRadius } from './witch.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   ease = x => {
     x = clamp(x);
@@ -13,7 +13,7 @@ const clamp = x => Math.max(0, Math.min(1, x)),
   GREEN = '#7ED348',
   BURST = WITCH_CLIPS.ignite.burst;
 // Is she the old one at this moment?
-export const aged = (fighter, time = fighter.t) => fighter.hot && (fighter.state !== 'ignite' || time > BURST);
+export const isOldWitch = (fighter, time = fighter.t) => fighter.hot && (fighter.state !== 'ignite' || time > BURST);
 const buffer = (count, colours) => {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -53,12 +53,12 @@ class Skirt {
     this.giant = giant;
     this.old = old;
     this.lag = [0, 0];
-    const round = ROBE.round,
-      rows = ROBE[old ? 'old' : 'young'].rows,
+    const round = ROBE_SHAPE.round,
+      rows = ROBE_SHAPE[old ? 'old' : 'young'].rows,
       rings = rows.length - 1,
       count = round * rings * 6,
       col = [],
-      points = { ...PAINT, ...(old ? RAGS : {}) };
+      points = { ...PAINT_COLORS, ...(old ? OLD_CLOTHES_PAINT : {}) };
     for (let i = 0; i < rings; i++)
       for (let index = 0; index < round; index++) {
         const flower = !old && i >= 2 && i < 5 && (i * 5 + index * 3) % 13 === 0,
@@ -87,9 +87,9 @@ class Skirt {
       acrossZ = fighter.vz + Math.cos(fighter.veer) * dash,
       to = [-0.042 * (acrossZ * sin - acrossX * cos), -0.042 * (acrossX * sin + acrossZ * cos)];
     this.lag = this.lag.map((value, i) => value + (Math.max(-0.22, Math.min(0.22, to[i])) - value) * scale);
-    const body = SCALE,
-      rows = robe(bossBones(this.giant.shown), this.lag, this.old),
-      round = ROBE.round,
+    const body = BODY_SCALE,
+      rows = robePoints(bossBones(this.giant.shown), this.lag, this.old),
+      round = ROBE_SHAPE.round,
       array = this.g.attributes.position.array,
       nextArray = this.h.attributes.position.array;
     let count = 0;
@@ -140,7 +140,7 @@ const LOCKS = [
     [0.15, 0.02],
   ],
   LINKS = 7,
-  LINK = 0.125 * SCALE;
+  LINK = 0.125 * BODY_SCALE;
 class Hair {
   constructor(giant, view) {
     this.giant = giant;
@@ -149,7 +149,7 @@ class Hair {
       col = [];
     LOCKS.forEach((unused, i) => {
       for (let row = 0; row < (LINKS - 1) * 4; row++) {
-        const colour = new THREE.Color((i + (row >> 2)) % 3 === 0 ? PAINT.hair2 : PAINT.hair);
+        const colour = new THREE.Color((i + (row >> 2)) % 3 === 0 ? PAINT_COLORS.hair2 : PAINT_COLORS.hair);
         for (let index = 0; index < 6; index++) col.push(colour.r, colour.g, colour.b);
       }
     });
@@ -235,8 +235,8 @@ class Hair {
         wide = side.clone().multiplyScalar(-Math.cos(angle)).addScaledVector(back, Math.sin(angle)),
         deep = wide.clone().cross(up).normalize(),
         ring = (axis, fat) => {
-          const width = [0.06, 0.062, 0.062, 0.06, 0.054, 0.044, 0.008][axis] * SCALE + fat,
-            distance = [0.03, 0.028, 0.026, 0.024, 0.022, 0.018, 0.004][axis] * SCALE + fat;
+          const width = [0.06, 0.062, 0.062, 0.06, 0.054, 0.044, 0.008][axis] * BODY_SCALE + fat,
+            distance = [0.03, 0.028, 0.026, 0.024, 0.022, 0.018, 0.004][axis] * BODY_SCALE + fat;
           return [
             [1, 0],
             [0, 1],
@@ -393,7 +393,7 @@ export class WitchThings {
     });
     this.flask = add(FLASKS());
     this.inhand = FLASKS();
-    this.inhand.scale.setScalar((0.82 / SCALE) * 1.15);
+    this.inhand.scale.setScalar((0.82 / BODY_SCALE) * 1.15);
     this.inhand.visible = false;
     giant.bones.hand_r.add(this.inhand);
     this.inhand.position.set(0, 0.1, 0.035);
@@ -414,7 +414,7 @@ export class WitchThings {
         ],
         56,
       );
-    this.clouds = Array.from({ length: FLASK.cloud.most }, () => {
+    this.clouds = Array.from({ length: FLASK_FLIGHT.cloud.most }, () => {
       const group = new THREE.Group();
       group.fill = new THREE.Mesh(flat, plain('#6cc23a', 0.3, { side: THREE.DoubleSide }));
       group.rim = new THREE.Mesh(rim, plain('#e9ffc0', 0.95, { side: THREE.DoubleSide }));
@@ -450,7 +450,7 @@ export class WitchThings {
   draw(fighter, at, time, dt) {
     this.hide();
     const now = this.view.time,
-      old = aged(fighter, time),
+      old = isOldWitch(fighter, time),
       groups = this.giant.groups,
       floor = (x, z) => this.view.floor(x, z),
       cast = fighter.state === 'attack' ? fighter.move : '';
@@ -464,7 +464,7 @@ export class WitchThings {
           ((cast === 'cut' && time < 0.8) ||
             cast === 'sleeveup' ||
             cast === 'sleeveturn' ||
-            (cast === 'knives' && time > 0.22 && time < THROWS.knives.out)),
+            (cast === 'knives' && time > 0.22 && time < WITCH_THROWS.knives.out)),
       ],
     ])
       for (const mesh of groups[name] || []) mesh.visible = on;
@@ -483,10 +483,10 @@ export class WitchThings {
           fighter.state === 'ignite'
             ? ease((time - BURST) / 0.22) * (1 + 0.22 * Math.exp(-(time - BURST) * 5) * Math.sin((time - BURST) * 26))
             : 1;
-      const bite = MAUL.at.at(-1),
+      const bite = MAUL_TIMES.at.at(-1),
         bare =
           fighter.state === 'attack' && fighter.move === 'maul'
-            ? ease((time - bite + 0.24) / 0.18) * (1 - ease((time - MAUL.until) / 0.25))
+            ? ease((time - bite + 0.24) / 0.18) * (1 - ease((time - MAUL_TIMES.until) / 0.25))
             : 0;
       /* her hair falls back while she bites, so that both faces are seen */ for (const mesh of groups.old)
         if (mesh.parent === this.giant.bones.mane) {
@@ -551,12 +551,12 @@ export class WitchThings {
         group.position.set(knife.x, knife.y, knife.z);
         this.look.set(sin, -keys[axis + 5], cos).normalize();
         group.quaternion.setFromUnitVectors(this.up, this.look);
-      } else if (keys[axis + 8] === HOW.ground || keys[axis + 8] === HOW.edge) {
+      } else if (keys[axis + 8] === KNIFE_ENDINGS.ground || keys[axis + 8] === KNIFE_ENDINGS.edge) {
         group.position.set(knife.x, Math.max(knife.y, floor(knife.x, knife.z) + 0.06), knife.z);
         this.look.set(sin, -0.9, cos).normalize();
         group.quaternion.setFromUnitVectors(this.up, this.look);
         group.scale.setScalar(1.25 * (1 - ease((since - 0.8) / 0.4)));
-      } else if (keys[axis + 8] === HOW.struck) group.visible = false;
+      } else if (keys[axis + 8] === KNIFE_ENDINGS.struck) group.visible = false;
       else {
         const share = since / 0.45,
           side = (i % 3) - 1;
@@ -569,7 +569,7 @@ export class WitchThings {
         group.scale.setScalar(1.25 * (1 - ease((share - 0.7) / 0.3)));
       }
     } // knocked away by a guard
-    this.inhand.visible = cast === 'potion' && time > 0.22 && time < THROWS.potion.out;
+    this.inhand.visible = cast === 'potion' && time > 0.22 && time < WITCH_THROWS.potion.out;
     if (!(fighter.flT >= 0)) return;
     const since = fighter.flEnd >= 0 ? fighter.flT - fighter.flEnd : -1,
       flask = flaskAt(fighter, fighter.flEnd >= 0 ? fighter.flEnd : fighter.flT + more);
@@ -588,7 +588,7 @@ export class WitchThings {
         drop.scale.setScalar(1.1 * (1 - share));
       }
     } else {
-      const share = since / FLASK.stays,
+      const share = since / FLASK_FLIGHT.stays,
         y = floor(flask.x, flask.z);
       for (const { m: drop, i } of this.drops) {
         if (share >= 1) break;
@@ -610,8 +610,8 @@ export class WitchThings {
     this.clouds.forEach((cloud, i) => {
       if (i * 4 >= colours.length) return;
       const [x, z, y, age] = colours.slice(i * 4, i * 4 + 4),
-        radius = spreads(age),
-        last = FLASK.cloud.lasts - age,
+        radius = cloudRadius(age),
+        last = FLASK_FLIGHT.cloud.lasts - age,
         scale = ease(age / 0.18) * ease(last / 0.5);
       cloud.visible = true;
       cloud.position.set(x, y, z);
@@ -648,7 +648,7 @@ export class WitchThings {
       const sin = i % 2 ? 'l' : 'r',
         share = (now * (0.8 + 0.07 * i) + i * 0.31) % 1;
       this.look
-        .set((i % 2 ? 1 : -1) * 0.02, BODY.hand + 0.16, (((i >> 1) % 4) - 1.5) * 0.035)
+        .set((i % 2 ? 1 : -1) * 0.02, BODY_SIZES.hand + 0.16, (((i >> 1) % 4) - 1.5) * 0.035)
         .applyMatrix4(this.giant.bones['hand_' + sin].matrixWorld);
       drip.visible = true;
       drip.position.copy(this.look);

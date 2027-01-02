@@ -3,33 +3,33 @@
 // Laid out like wizard-moves.js. Metres, seconds, degrees; [right, up, forward]. His body has the fighters' own proportions (pose.js), so
 // that he can wear what is made for them.
 import {
-  add,
-  cross,
-  aimed,
-  flat,
-  frame,
-  put,
-  pointing,
-  bend,
-  trunkOf,
-  ease,
-  track,
-  along,
-  mixed,
+  addVectors,
+  crossProduct,
+  directionTo,
+  edgeDirection,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  bendJoint,
+  trunkBones,
+  easeInOut,
+  trackAt,
+  valueAlong,
+  mixBodyPoses,
   sub,
   dot,
   len,
   unit,
-  arm,
-  elbow,
-  fitted,
+  placeArm,
+  elbowPole,
+  fistWithinRules,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-import { blows } from '../../../definitions/numbers.js';
-const HURT = blows('archer'); // damage and posture of every attack
-export { along, mixed as mixPose };
-export const SCALE = 1;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+import { attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('archer'); // damage and posture of every attack
+export { valueAlong, mixBodyPoses as mixBossPoses };
+export const BODY_SCALE = 1;
+export const BODY_SIZES = {
   hip: 0.742,
   hipX: 0.106,
   hipY: -0.042,
@@ -51,16 +51,16 @@ export const BODY = {
 // from his left fist to its upper end.
 // The bow. Like a Japanese one it is held well below its middle. up, low: how far its ends are from the fist. brace: how far the string is
 // behind the fist at rest. curl: how far its ends bend back at rest.
-export const BOW = { up: 1.12, low: 0.62, brace: 0.17, arrow: 1.1 };
+export const BOW_SIZES = { up: 1.12, low: 0.62, brace: 0.17, arrow: 1.1 };
 
 // ---------- skeleton ----------
-const trunk = pose => trunkOf(BODY, pose, 0.3);
-const shoulder = (chest, sign) => put(chest, [BODY.shoulder[0] * sign, BODY.shoulder[1], 0]),
-  LONG = BODY.upper + BODY.fore + BODY.fist,
+const trunk = pose => trunkBones(BODY_SIZES, pose, 0.3);
+const shoulder = (chest, sign) => pointOnBone(chest, [BODY_SIZES.shoulder[0] * sign, BODY_SIZES.shoulder[1], 0]),
+  LONG = BODY_SIZES.upper + BODY_SIZES.fore + BODY_SIZES.fist,
   REACH = LONG - 0.006;
 // Neither end of the bow goes into the ground: it turns level instead.
 const level = (at, y) => {
-  const up = Math.max(Math.min(1, (0.03 - at[1]) / BOW.up), Math.min(y[1], Math.max(0, at[1] - 0.03) / BOW.low));
+  const up = Math.max(Math.min(1, (0.03 - at[1]) / BOW_SIZES.up), Math.min(y[1], Math.max(0, at[1] - 0.03) / BOW_SIZES.low));
   if (Math.abs(up - y[1]) < 1e-6) return y;
   const distance = Math.hypot(y[0], y[2]) || 1,
     scale = Math.sqrt(Math.max(0, 1 - up * up)) / distance;
@@ -69,8 +69,8 @@ const level = (at, y) => {
 // Where the bow and both fists really are. nocked, from 0 to 1: how far his right hand is on the string, where it sits exactly, draw metres
 // behind its place at rest.
 function grip(pose, { chest, head }) {
-  const within = (value, shoulder) => fitted(value, shoulder, head.at, LONG, REACH, pose.led);
-  const leftHand = within(add(put(chest, pose.hand), pose.l), shoulder(chest, -1)),
+  const within = (value, shoulder) => fistWithinRules(value, shoulder, head.at, LONG, REACH, pose.led);
+  const leftHand = within(addVectors(pointOnBone(chest, pose.hand), pose.l), shoulder(chest, -1)),
     y = level(leftHand, unit(pose.rd)),
     z = unit(
       sub(
@@ -79,22 +79,22 @@ function grip(pose, { chest, head }) {
       ),
     ),
     [nocked, draw] = pose.string,
-    on = add(add(leftHand, z, -(BOW.brace + draw)), y, 0.03),
-    free = add(put(chest, pose.off), pose.r),
+    on = addVectors(addVectors(leftHand, z, -(BOW_SIZES.brace + draw)), y, 0.03),
+    free = addVectors(pointOnBone(chest, pose.off), pose.r),
     rightHand = within(
       free.map((value, i) => value + (on[i] - value) * nocked),
       shoulder(chest, 1),
     );
-  return { l: leftHand, r: rightHand, bow: { at: leftHand, y, z, x: cross(y, z) } };
+  return { l: leftHand, r: rightHand, bow: { at: leftHand, y, z, x: crossProduct(y, z) } };
 }
 // hand: his left fist with the bow, on his chest. rd: where the upper end points; wd: which way the bow's front is. off: his right fist
 // when it is free. string: see grip. arrow: where an arrow in his right hand points when it isn't on the string. elbow: 1 with the right
 // elbow up. r, l: his breathing.
 export function bossBones(pose) {
-  const body = BODY,
+  const body = BODY_SIZES,
     [pitch, yaw, roll] = pose.c,
     frames = trunk(pose);
-  frames.head = frame(put(frames.chest, [0, body.neck, 0]), pitch * 0.25 + pose.look, yaw * 0.14, roll * 0.5 + pose.tilt);
+  frames.head = boneFrame(pointOnBone(frames.chest, [0, body.neck, 0]), pitch * 0.25 + pose.look, yaw * 0.14, roll * 0.5 + pose.tilt);
   const guard = grip(pose, frames);
   frames.bow = guard.bow;
   for (const [side, sign] of [
@@ -103,77 +103,79 @@ export function bossBones(pose) {
   ]) {
     const nextShoulder = shoulder(frames.chest, sign),
       up = side === 'r' ? pose.elbow : 0,
-      { hand, y } = arm(
+      { hand, y } = placeArm(
         frames,
         side,
         nextShoulder,
         guard[side],
         body.upper,
         body.fore + body.fist,
-        elbow(frames.chest, sign, 55 * up),
+        elbowPole(frames.chest, sign, 55 * up),
         true,
       ),
-      wrist = add(hand, y, -body.fist);
-    frames['hand_' + side] = pointing(wrist, y, side === 'l' ? guard.bow.y : frames.chest.z);
+      wrist = addVectors(hand, y, -body.fist);
+    frames['hand_' + side] = frameAlong(wrist, y, side === 'l' ? guard.bow.y : frames.chest.z);
     frames['fist_' + side] = { ...frames['hand_' + side], at: hand };
     const fighter = pose['f' + side],
       toe = -sign * 12 + (side === 'r' ? pose.turn * 0.7 : pose.turn * 0.25),
-      foot = frame([fighter[0], fighter[1] + body.ankle, fighter[2]], Math.min(50, fighter[1] * 160) + (pose.lie || 0) * 70, toe, 0),
-      hip = put(frames.pelvis, [body.hipX * sign, body.hipY, 0]),
-      [knee, ankle] = bend(
+      foot = boneFrame([fighter[0], fighter[1] + body.ankle, fighter[2]], Math.min(50, fighter[1] * 160) + (pose.lie || 0) * 70, toe, 0),
+      hip = pointOnBone(frames.pelvis, [body.hipX * sign, body.hipY, 0]),
+      [knee, ankle] = bendJoint(
         hip,
         foot.at,
         body.thigh,
         body.shin,
-        add([Math.sin((-toe * Math.PI) / 180), 0, Math.cos((toe * Math.PI) / 180)], frames.pelvis.x, sign * 0.2),
+        addVectors([Math.sin((-toe * Math.PI) / 180), 0, Math.cos((toe * Math.PI) / 180)], frames.pelvis.x, sign * 0.2),
       );
-    frames['thigh_' + side] = pointing(hip, sub(knee, hip), foot.z);
-    frames['shin_' + side] = pointing(knee, sub(ankle, knee), foot.z);
+    frames['thigh_' + side] = frameAlong(hip, sub(knee, hip), foot.z);
+    frames['shin_' + side] = frameAlong(knee, sub(ankle, knee), foot.z);
     frames['foot_' + side] = { ...foot, at: ankle };
   }
   return frames;
 }
 // What hits: the upper part of the bow, [fist, end], in real metres.
-export function bossSticks(pose, size = SCALE) {
+export function weaponLines(pose, size = BODY_SCALE) {
   const frame = bossBones(pose).bow;
-  return { bow: [frame.at, add(frame.at, frame.y, BODY.tip)].map(list => list.map(x => x * size)) };
+  return { bow: [frame.at, addVectors(frame.at, frame.y, BODY_SIZES.tip)].map(list => list.map(x => x * size)) };
 }
 // The bow as it is bent now, in bones B of pose q: points from its lower to its upper end, and where the string is held. The further the
 // string is drawn, the more the ends come back and together.
-export function bent(pose, bones) {
+export function bowLine(pose, bones) {
   const bow = bones.bow,
     [nocked, draw] = pose.string,
     pull = Math.max(0, draw) * nocked,
-    at = (share, value) => add(add(bow.at, bow.y, share), bow.z, value),
+    at = (share, value) => addVectors(addVectors(bow.at, bow.y, share), bow.z, value),
     limb = (far, count) =>
       Array.from({ length: count + 1 }, (unused, i) => {
         const share = i / count,
           tight = 1 - 0.2 * pull * share * share,
-          back = (BOW.brace * 1.02 + 0.36 * pull) * share * share - 0.1 * Math.sin(share * Math.PI) * (1 - 0.7 * pull);
+          back = (BOW_SIZES.brace * 1.02 + 0.36 * pull) * share * share - 0.1 * Math.sin(share * Math.PI) * (1 - 0.7 * pull);
         return at(far * share * tight, -back);
       }),
-    low = limb(-BOW.low, 5).reverse(),
-    up = limb(BOW.up, 8);
-  const rest = at(0.03, -BOW.brace),
-    mid = nocked > 0.5 ? rest.map((value, i) => value + (bones.fist_r.at[i] - value) * ease((nocked - 0.5) * 2)) : rest;
+    low = limb(-BOW_SIZES.low, 5).reverse(),
+    up = limb(BOW_SIZES.up, 8);
+  const rest = at(0.03, -BOW_SIZES.brace),
+    mid = nocked > 0.5 ? rest.map((value, i) => value + (bones.fist_r.at[i] - value) * easeInOut((nocked - 0.5) * 2)) : rest;
   return { points: [...low, ...up.slice(1)], mid };
 }
 // The arrow in his hand: [its end, its point], or nothing while he has none.
-export function arrowOf(pose, bones) {
+export function arrowInHand(pose, bones) {
   if (pose.none > 0.5) return null;
   const bow = bones.bow,
-    eased = ease(pose.string[0]),
-    rest = add(bow.at, bow.y, 0.03),
+    eased = easeInOut(pose.string[0]),
+    rest = addVectors(bow.at, bow.y, 0.03),
     hand = bones.fist_r.at,
     on = unit(sub(rest, hand)),
     dir = unit(on.map((value, i) => pose.arrow[i] + (value - pose.arrow[i]) * eased));
-  return [hand, add(hand, dir, BOW.arrow)];
+  return [hand, addVectors(hand, dir, BOW_SIZES.arrow)];
 }
 // How far the fist is from the string while it holds it.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   const bones = bossBones(pose),
     bow = bones.bow;
-  return pose.string[0] > 0.99 ? len(sub(bones.fist_r.at, add(add(bow.at, bow.z, -(BOW.brace + pose.string[1])), bow.y, 0.03))) : 0;
+  return pose.string[0] > 0.99
+    ? len(sub(bones.fist_r.at, addVectors(addVectors(bow.at, bow.z, -(BOW_SIZES.brace + pose.string[1])), bow.y, 0.03)))
+    : 0;
 };
 
 // ---------- poses out of tracks ----------
@@ -204,19 +206,19 @@ const turnOf = body => body[1] * 0.55,
     const offset = sub(value, chest.at);
     return [dot(offset, chest.x), dot(offset, chest.y), dot(offset, chest.z)];
   };
-export function drawn(move, size = SCALE) {
+export function finishMove(move, size = BODY_SCALE) {
   const tracks = move.tracks || {},
     end = move.stays ? null : move.total,
     lines = {},
-    start = name => (move.after ? track(move.after.plain[name], move.after.chain) : move.from?.[name] || REST[name]),
+    start = name => (move.after ? trackAt(move.after.plain[name], move.after.chain) : move.from?.[name] || REST[name]),
     plain = {};
   for (const name of LINES) plain[name] = [[0, ...start(name)], ...(tracks[name] || []), ...(end ? [[end, ...REST[name]]] : [])];
   for (const name of LINES)
     lines[name] =
       name === 'hand' || name === 'off'
-        ? plain[name].map(([time, ...value]) => [time, ...inside(chestOf(track(plain.body, time), track(plain.hips, time)), value)])
+        ? plain[name].map(([time, ...value]) => [time, ...inside(chestOf(trackAt(plain.body, time), trackAt(plain.hips, time)), value)])
         : plain[name];
-  const go = time => (move.go ? along(move.go, time) / size : 0),
+  const go = time => (move.go ? valueAlong(move.go, time) / size : 0),
     feet = ['right', 'left'].map((name, i) => {
       const rest = move.after ? move.after.feet[i] : move.from?.[name] || (i ? REST.fl : REST.fr),
         steps = (tracks[name] || []).map(([start, end, x, z, hit = 0.08, y = 0]) => ({
@@ -233,7 +235,7 @@ export function drawn(move, size = SCALE) {
             continue;
           }
           if (time > step.a) {
-            const eased = ease(((time - step.a) / (step.b - step.a) - 0.12) / 0.76);
+            const eased = easeInOut(((time - step.a) / (step.b - step.a) - 0.12) / 0.76);
             at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
             at[1] += step.h * Math.sin(((time - step.a) / (step.b - step.a)) * Math.PI);
           }
@@ -249,16 +251,16 @@ export function drawn(move, size = SCALE) {
 export function bossPose(clip, time) {
   time = Math.max(0, Math.min(clip.total, time));
   const lines = clip.lines,
-    hands = track(lines.head, time),
-    value = track(lines.bow, time),
-    chest = track(lines.body, time),
-    nextValue = track(lines.arrow, time);
+    hands = trackAt(lines.head, time),
+    value = trackAt(lines.bow, time),
+    chest = trackAt(lines.body, time),
+    nextValue = trackAt(lines.arrow, time);
   return {
-    led: ledAt(clip, time),
-    low: lowOf(clip),
-    p: track(lines.hips, time),
+    led: ruleShareAt(clip, time),
+    low: levelRuleCounts(clip),
+    p: trackAt(lines.hips, time),
     c: chest,
-    turn: track(lines.body, time + LEAD)[1] * 0.55,
+    turn: trackAt(lines.body, time + LEAD)[1] * 0.55,
     look: hands[0],
     tilt: hands[1],
     jaw: hands[2],
@@ -266,15 +268,15 @@ export function bossPose(clip, time) {
     up: 0,
     r: [0, 0, 0],
     l: [0, 0, 0],
-    hand: track(lines.hand, time),
-    rd: aimed(value[0], value[1]),
-    wd: flat(...value),
-    string: track(lines.string, time),
-    off: track(lines.off, time),
-    arrow: aimed(nextValue[0], nextValue[1]),
-    elbow: track(lines.elbow, time)[0],
+    hand: trackAt(lines.hand, time),
+    rd: directionTo(value[0], value[1]),
+    wd: edgeDirection(...value),
+    string: trackAt(lines.string, time),
+    off: trackAt(lines.off, time),
+    arrow: directionTo(nextValue[0], nextValue[1]),
+    elbow: trackAt(lines.elbow, time)[0],
     none: +!!(clip.gone && time >= clip.gone[0] && time < clip.gone[1]),
-    lie: ease((Math.abs(chest[0]) - 45) / 35) * Math.sign(chest[0]),
+    lie: easeInOut((Math.abs(chest[0]) - 45) / 35) * Math.sign(chest[0]),
     fr: clip.footing[0](time),
     fl: clip.footing[1](time),
   };
@@ -318,7 +320,7 @@ const joined = (start, end) => {
   return result;
 };
 // out: when the arrow leaves the string.
-export const THROWN = { out: 0.96 },
+export const THROW_TIMES = { out: 0.96 },
   HEAVY = { out: 1.72, draws: 0.46 };
 // The usual shot: up with the bow, draw to the cheek, a short look along the arrow.
 const arrow = {
@@ -329,8 +331,8 @@ const arrow = {
   aim: 0,
   chain: 1.84,
   ...HURT.arrow,
-  hits: [{ at: THROWN.out, end: THROWN.out + 0.02, by: 'none' }],
-  gone: [THROWN.out, THROWN.out + TAKE],
+  hits: [{ at: THROW_TIMES.out, end: THROW_TIMES.out + 0.02, by: 'none' }],
+  gone: [THROW_TIMES.out, THROW_TIMES.out + TAKE],
   tracks: joined(
     {
       hand: [
@@ -394,11 +396,11 @@ const arrow = {
         [1.7, 1.92, 0.15, -0.17, 0.04],
       ],
     },
-    reload(THROWN.out, 0.69),
+    reload(THROW_TIMES.out, 0.69),
   ),
 };
 // The charged shot: a deep, wide stance, the string drawn far behind his ear and held there. The bow turns yellow before the arrow leaves,
-// see warning in sim.js.
+// see warningStrength in sim.js.
 const out = HEAVY.out,
   longdraw = {
     name: 'Charged arrow',
@@ -710,7 +712,7 @@ const hopback = {
 
 const PLAIN = { arrow, longdraw, bowswipe, bowreturn, hopback },
   finish = (moveId, move, more) =>
-    drawn({
+    finishMove({
       go: [[0, 0]],
       ...move,
       id: moveId,
@@ -1247,13 +1249,13 @@ const CLIPS = {
     },
   },
 };
-export const ARCHER_CLIPS = Object.fromEntries(Object.entries(CLIPS).map(([name, clip]) => [name, drawn(clip)]));
+export const ARCHER_CLIPS = Object.fromEntries(Object.entries(CLIPS).map(([name, clip]) => [name, finishMove(clip)]));
 
 // ---------- walking ----------
 // phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right; k how fast. calm, 0 to 1: he
 // suspects nothing and carries the bow at his side. stoop, 0 to 1: how far he bends down to a dead ally.
-export const STRIDE = { cycle: 0.6, speed: 2.7 };
-const CALM = (move => bossPose(drawn({ total: 1, stays: true, from: move }), 0))({
+export const STRIDE_LENGTH = { cycle: 0.6, speed: 2.7 };
+const CALM = (move => bossPose(finishMove({ total: 1, stays: true, from: move }), 0))({
   body: [2, -2, 0],
   hips: [0, 0, 0],
   hand: [-0.37, 0.8, 0.06],

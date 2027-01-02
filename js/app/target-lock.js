@@ -1,5 +1,5 @@
 // Whom the player is locked on to: when the lock begins and ends, and how it moves from one enemy to the next.
-import { aimed } from './input.js';
+import { chooseTarget } from './input.js';
 
 export function createTargetLock({ G: game, input }) {
   const settings = game.S;
@@ -79,7 +79,7 @@ export function createTargetLock({ G: game, input }) {
       input.off = 0;
       return;
     }
-    const change = aimed(
+    const change = chooseTarget(
       input.off,
       rest.map(i => {
         const angle = directionTo(now) - directionTo(i);

@@ -1,5 +1,5 @@
 // A Run alone. See run.js.
-import { RUN } from '../../rules/run.js';
+import { RUN_RULES } from '../../rules/run.js';
 import { BACK } from './menu-parts.js';
 
 export function runStartPage({ note, act, game, go, pick, god, weapon, back, ui, settings }) {
@@ -9,9 +9,9 @@ export function runStartPage({ note, act, game, go, pick, god, weapon, back, ui,
     sub: 'Three maps in a row, each harder than the last.',
     big: 1,
     rows: [
-      note(`First ${RUN.stops.join(', then ')}. Beat ${RUN.boss} at the end to complete it.`),
+      note(`First ${RUN_RULES.stops.join(', then ')}. Beat ${RUN_RULES.boss} at the end to complete it.`),
       act('Start the Run', () => game.startRun()),
-      ...(game.mode === 'title' ? [go('Play with friends', RUN.friends)] : []),
+      ...(game.mode === 'title' ? [go('Play with friends', RUN_RULES.friends)] : []),
       pick('Difficulty', 'diff', ['Easy', 'Normal', 'Hard']),
       god(),
       weapon(),

@@ -3,9 +3,9 @@
 // Pieces use the arenas' own format (centimetres, z up), so that an engine can get them the same way as the other maps.
 import * as THREE from 'three';
 import { buildArena } from '../../drawing/arena.js';
-import { KINDS } from '../../drawing/motion.js';
+import { MOTION_KINDS } from '../../drawing/motion.js';
 import * as map from './castle-map.js';
-import { FORGET, WORLDS } from '../../definitions/registry.js';
+import { LAND_FORGETTERS, LEVEL_WORLDS } from '../../definitions/registry.js';
 import './castle-barriers.js';
 import './castle-sound.js';
 const { ground, noise, floorAt } = map,
@@ -20,7 +20,7 @@ const random = () => {
   pick = list => list[(random() * list.length) | 0];
 const tex = (strength, pattern = 'pixel', cmPerTile = 800) => ({ pattern, px: 128, cmPerTile, strength, world: true });
 // The light and the sky of a late autumn afternoon.
-export const LOOK = {
+export const LEVEL_LOOK = {
   sky: {
     radius: 30000,
     horizonColor: '#F3DBA8',
@@ -143,8 +143,8 @@ export function buildSamurai(ramp, arena) {
   map.survey();
   seed = 7;
   const nextGroup = new THREE.Group(),
-    nextSky = LOOK,
-    materials = LOOK.materials,
+    nextSky = LEVEL_LOOK,
+    materials = LEVEL_LOOK.materials,
     solid = [],
     [endX, endZ] = map.BOSS.at;
   // ---------- the land ----------
@@ -2429,13 +2429,13 @@ export function buildSamurai(ramp, arena) {
       ...pieces(
         {
           ...arena,
-          sky: LOOK.sky,
+          sky: LEVEL_LOOK.sky,
           pieces: arena.pieces
             .filter(
               piece =>
                 !piece.tags?.includes('arena-only') && !(piece.tags?.includes('bush') && endX + piece.location.x / 100 < map.DOOR.x + 1.6),
             )
-            .map(piece => (piece.motion && !(piece.motion.kind in KINDS) ? { ...piece, motion: undefined } : piece)),
+            .map(piece => (piece.motion && !(piece.motion.kind in MOTION_KINDS) ? { ...piece, motion: undefined } : piece)),
         },
         ramp,
         { uMid: { value: new THREE.Vector3(endX, map.BOSS.up, endZ) } },
@@ -2471,7 +2471,7 @@ export function buildSamurai(ramp, arena) {
       door.rotation.y = (i ? -1 : 1) * scale;
     });
   };
-  return { group: nextGroup, frame, sky, haze: LOOK.haze, pieces: points, solid };
+  return { group: nextGroup, frame, sky, haze: LEVEL_LOOK.haze, pieces: points, solid };
 }
 // Everything of an arena file but its sky, which stays round the camera.
 function pieces(sky, ramp, over) {
@@ -2481,5 +2481,5 @@ function pieces(sky, ramp, over) {
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come
 // along with it.
-FORGET.castle = map.forget;
-WORLDS.castle = (materials, ramp) => buildSamurai(ramp, materials.shogun);
+LAND_FORGETTERS.castle = map.forget;
+LEVEL_WORLDS.castle = (materials, ramp) => buildSamurai(ramp, materials.shogun);

@@ -1,5 +1,5 @@
 // How the opponent in practice fights.
-import { BEHAVE, ATTACK, wname, defaults, TUNE } from '../settings.js';
+import { BEHAVE, ATTACK, weaponLabel, defaultSettings, TUNE } from '../settings.js';
 import { WEAPON_IDS } from '../../rules/sim.js';
 
 export function opponentPage({ game, fits, who, note, pick, can, settings, onoff, head, slide, pct, act, ui }) {
@@ -12,7 +12,7 @@ export function opponentPage({ game, fits, who, note, pick, can, settings, onoff
           note((settings().beh === 'Full duel' && game.rival.full) || BEHAVE[settings().beh][1]),
           pick('Difficulty', 'diff', ['Easy', 'Normal', 'Hard']),
           pick('Attack it uses', 'atk', can('atk', Object.keys(ATTACK))),
-          pick('Its weapon', 'botw', ['Same as yours', ...WEAPON_IDS.map(wname)]),
+          pick('Its weapon', 'botw', ['Same as yours', ...WEAPON_IDS.map(weaponLabel)]),
           onoff('Stay in place', 'hold'),
           onoff('Endless health for both', 'endless'),
           head('Fine tuning'),
@@ -25,7 +25,7 @@ export function opponentPage({ game, fits, who, note, pick, can, settings, onoff
           slide('Charged attack chance', 'thrust', 0, 100, 5, pct),
           slide('Dash chance', 'dash', 0, 100, 5, pct),
           act('Reset opponent', () => {
-            const initial = defaults();
+            const initial = defaultSettings();
             for (const key of ['beh', 'diff', 'atk', 'botw', 'hold', 'endless', ...TUNE]) settings()[key] = initial[key];
             game.apply();
             ui.draw();

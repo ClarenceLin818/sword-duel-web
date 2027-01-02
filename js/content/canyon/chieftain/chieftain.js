@@ -3,37 +3,37 @@
 // What the Troll does he does harder: the combo of three, and three spears one after the other instead of one. What only he does: he leaps
 // on somebody far away, which flashes red. At half health he roars himself into a frenzy, unless his posture is broken before the roar is
 // over; from then on his combo has five blows, and he leaps away and throws three spears at the player before he lands.
-import { arenaNo } from '../../../definitions/catalog.js';
-import { BOSS, BossSim, built, enlist } from '../../../engines/boss.js';
-import { MobSim, Brawls, Throws, Spaced, FLYING } from '../../../engines/mob-abilities.js';
+import { arenaNumber } from '../../../definitions/catalog.js';
+import { BIG_TOAST, BossSim, bossSpec, registerKit } from '../../../engines/boss.js';
+import { MobSim, withMobFighting, withThrows, withSpacing, THROW_FIELDS } from '../../../engines/mob-abilities.js';
 import {
   CHIEFTAIN_MOVES,
   CHIEFTAIN_CLIPS,
-  FLINGS,
-  RAIN,
-  CRY,
-  STRIDE,
-  BODY,
-  SCALE,
-  BLOWS,
+  SPEAR_THROWS,
+  SPEAR_RAIN,
+  WAR_CRY,
+  STRIDE_LENGTH,
+  BODY_SIZES,
+  BODY_SCALE,
+  HIT_PLACES,
   bossPose,
   bossBones,
-  bossSticks,
+  weaponLines,
 } from './chieftain-moves.js';
-import { BLADE } from '../troll/troll-shared-moves.js';
-import { joins } from '../../../definitions/registry.js';
-import { STEP } from '../../../rules/sim.js';
+import { BLADE_MIDDLE } from '../troll/troll-shared-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
+import { STEP_SECONDS } from '../../../rules/sim.js';
 
 // How far in front of him the middle of his blade is as he lands from the Skyfall.
-const DIVE = (([hilt, tip]) => tip[2] - ((tip[2] - hilt[2]) * BLADE) / BODY.tip)(
-  bossSticks(bossPose(CHIEFTAIN_MOVES.skyfall, CHIEFTAIN_MOVES.skyfall.hits[0].at)).spear,
+const DIVE = (([hilt, tip]) => tip[2] - ((tip[2] - hilt[2]) * BLADE_MIDDLE) / BODY_SIZES.tip)(
+  weaponLines(bossPose(CHIEFTAIN_MOVES.skyfall, CHIEFTAIN_MOVES.skyfall.hits[0].at)).spear,
 );
 // leapAt: between two volleys. diveAt: between two leaps. cryAt: until he tries to roar again, once he is on his feet. rainAt: between two
 // leaps with three spears
 export const CHIEFTAIN = {
-  ...built('chieftain'),
+  ...bossSpec('chieftain'),
   name: 'Troll Chieftain',
-  map: arenaNo('orcpit'),
+  map: arenaNumber('orcpit'),
   start: [-6, 4],
   radius: 0.62,
   kneel: 2.6,
@@ -42,7 +42,7 @@ export const CHIEFTAIN = {
   ignite: CHIEFTAIN_CLIPS.ignite.total,
   turn: 4.8,
   aim: 5.2,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   accel: 14,
   hot: 0,
   haste: 1, // hot 0: no second phase like a boss's, and no shockwave. His frenzy is f.wild
@@ -55,11 +55,12 @@ export const CHIEFTAIN = {
   stretch: 0.4, // see TROLL
   frenzy: 0.5, // from this share of his health on he wants to roar
   waits: { leapAt: 4.5, diveAt: 8, cryAt: 5, rainAt: 9 },
-  firsts: { ...BOSS.firsts, leapAt: 1.5, diveAt: 4, cryAt: 0, rainAt: 0 },
+  firsts: { ...BIG_TOAST.firsts, leapAt: 1.5, diveAt: 4, cryAt: 0, rainAt: 0 },
 };
 
-// The flight of a spear, see Throws in mob-abilities.js. Only one flies at a time: the one before is down when the next leaves his hand.
-export const FLIGHT = {
+// The flight of a spear, see withThrows in mob-abilities.js. Only one flies at a time: the one before is down when the next leaves his
+// hand.
+export const SPEAR_FLIGHT = {
   speed: 19,
   size: 0.15,
   high: 1.1,
@@ -71,10 +72,11 @@ export const FLIGHT = {
   edge: 0.1,
   over: 2.2,
 };
-// FALLING: that of the three out of the leap. They have further to go and still have to be down before the next one leaves his hand, so
+// RAIN_SPEAR_FLIGHT: that of the three out of the leap. They have further to go and still have to be down before the next one leaves his
+// hand, so
 // they are faster. f.spBig: whether the one in the air, or the last one, is one of these.
-export const FALLING = { ...FLIGHT, speed: 27 },
-  flightOf = fighter => (fighter.spBig ? FALLING : FLIGHT);
+export const RAIN_SPEAR_FLIGHT = { ...SPEAR_FLIGHT, speed: 27 },
+  flightOf = fighter => (fighter.spBig ? RAIN_SPEAR_FLIGHT : SPEAR_FLIGHT);
 // the first spear goes to where the player is, the second to where they are running, the third to either
 const LEADS = { fling1: 0, fling2: 0.9 };
 const STRINGS = [
@@ -86,32 +88,32 @@ const STRINGS = [
   { id: 'skyfall', moves: ['skyfall'], near: 3.6, far: 9, w: 5, wait: 'diveAt' },
   { id: 'rain', moves: ['rain'], near: 0, far: 5, w: 6, wild: true, wait: 'rainAt' },
 ];
-const from = (moveId, time) => bossBones(bossPose(CHIEFTAIN_MOVES[moveId], time)).spear.at.map(value => value * SCALE),
-  FROM = from('fling1', FLINGS.fling1.out),
-  REACH = BODY.tip * SCALE;
+const from = (moveId, time) => bossBones(bossPose(CHIEFTAIN_MOVES[moveId], time)).spear.at.map(value => value * BODY_SCALE),
+  FROM = from('fling1', SPEAR_THROWS.fling1.out),
+  REACH = BODY_SIZES.tip * BODY_SCALE;
 const SHOTS = Object.fromEntries(
-  Object.keys(FLINGS).map(moveId => [
+  Object.keys(SPEAR_THROWS).map(moveId => [
     moveId,
-    { move: moveId, back: 'leapback', out: FLINGS[moveId].out, flight: FLIGHT, from: FROM, reach: REACH, near: REACH },
+    { move: moveId, back: 'leapback', out: SPEAR_THROWS[moveId].out, flight: SPEAR_FLIGHT, from: FROM, reach: REACH, near: REACH },
   ]),
 );
 // each of the three leaves his hand somewhere else, high over the ground
-const DROPS = RAIN.outs.map(out => ({ ...SHOTS.fling1, move: 'rain', out, flight: FALLING, from: from('rain', out) }));
-export const WARSPEAR = enlist({
+const DROPS = SPEAR_RAIN.outs.map(out => ({ ...SHOTS.fling1, move: 'rain', out, flight: RAIN_SPEAR_FLIGHT, from: from('rain', out) }));
+export const CHIEFTAIN_KIT = registerKit({
   id: 'chieftain',
   spec: CHIEFTAIN,
   M: CHIEFTAIN_MOVES,
   clips: CHIEFTAIN_CLIPS,
   pose: bossPose,
-  sticks: bossSticks,
-  thick: BODY.thick * SCALE,
+  sticks: weaponLines,
+  thick: BODY_SIZES.thick * BODY_SCALE,
   arms: 'warspear',
   variant: 'warspear',
-  blows: BLOWS,
+  blows: HIT_PLACES,
   strings: STRINGS,
   spin: '',
   wakes: { leapAt: 0.6, diveAt: 3, rainAt: 0 },
-  own: { ...FLYING, spBig: 0, wild: 0 },
+  own: { ...THROW_FIELDS, spBig: 0, wild: 0 },
   check: fields => [0, 1].includes(fields.wild),
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'gore scythe reaper gore2', jump: 'crash crash2 skyfall', shot: 'fling1 fling2 fling3 rain', step: 'leapback warcry' },
@@ -119,34 +121,34 @@ export const WARSPEAR = enlist({
   drills: { skip: ['warcry'] },
   sounds: {
     warcry: [
-      ['roar', CRY.roars - 0.12],
-      ['roar', CRY.roars + 0.72],
+      ['roar', WAR_CRY.roars - 0.12],
+      ['roar', WAR_CRY.roars + 0.72],
     ],
   },
   shot: SHOTS.fling1,
   lobs: ['volley'],
 });
 // Does he hold a spear now?
-export const armed = (fighter, time = fighter.t) => {
+export const holdsSpear = (fighter, time = fighter.t) => {
   if (fighter.state === 'attack' && fighter.move === 'rain') {
-    const last = RAIN.outs.findLast(out => time >= out - 1e-6);
-    return last === undefined || time >= (last === RAIN.outs.at(-1) ? RAIN.again : last + RAIN.next);
+    const last = SPEAR_RAIN.outs.findLast(out => time >= out - 1e-6);
+    return last === undefined || time >= (last === SPEAR_RAIN.outs.at(-1) ? SPEAR_RAIN.again : last + SPEAR_RAIN.next);
   }
-  const fling = fighter.state === 'attack' && FLINGS[fighter.move];
+  const fling = fighter.state === 'attack' && SPEAR_THROWS[fighter.move];
   return !fling || (time >= fling.from && time < fling.out - 1e-6) || time >= fling.next;
 };
 
 const crying = fighter => fighter.state === 'attack' && fighter.move === 'warcry' && !fighter.wild;
 const Chief = Base =>
-  class extends Throws(Base) {
+  class extends withThrows(Base) {
     get kit() {
-      return WARSPEAR;
+      return CHIEFTAIN_KIT;
     }
     get shot() {
       const fighter = this.s.f[1],
         shot =
           fighter.state === 'attack' && fighter.move === 'rain'
-            ? DROPS.find(drop => fighter.t <= drop.out + STEP + 1e-6) || DROPS.at(-1)
+            ? DROPS.find(drop => fighter.t <= drop.out + STEP_SECONDS + 1e-6) || DROPS.at(-1)
             : (fighter.state === 'attack' && SHOTS[fighter.move]) || SHOTS.fling1;
       return this.draws ? shot : { ...shot, flight: flightOf(fighter) };
     } // draws: he is about to throw, so it is about the next spear and not about the one in the air
@@ -185,17 +187,17 @@ const Chief = Base =>
     acts(fighter, move, quick) {
       const foe = this.s.f[0];
       if (fighter.move === 'warcry') {
-        if (this.passes(fighter, CRY.out, quick)) fighter.wild = 1;
+        if (this.passes(fighter, WAR_CRY.out, quick)) fighter.wild = 1;
         return;
       }
       if (fighter.move === 'rain') {
         super.during(fighter, move, quick);
-        if (this.passes(fighter, RAIN.outs[0], quick)) fighter.spLead = FLIGHT.lead;
-        if (this.passes(fighter, RAIN.outs[1], quick)) fighter.spLead = 0;
+        if (this.passes(fighter, SPEAR_RAIN.outs[0], quick)) fighter.spLead = SPEAR_FLIGHT.lead;
+        if (this.passes(fighter, SPEAR_RAIN.outs[1], quick)) fighter.spLead = 0;
         return;
       } // the second goes to where the player is running
       const next = fighter.moves.split(',')[0];
-      if (FLINGS[fighter.move] && FLINGS[next] && fighter.t >= move.chain) {
+      if (SPEAR_THROWS[fighter.move] && SPEAR_THROWS[next] && fighter.t >= move.chain) {
         fighter.moves = fighter.moves.split(',').slice(1).join();
         this.begins(fighter, foe, next);
         return;
@@ -212,14 +214,14 @@ const Chief = Base =>
       super.breaks(i);
     }
   };
-export class ChieftainSim extends Spaced(Chief(MobSim)) {}
+export class ChieftainSim extends withSpacing(Chief(MobSim)) {}
 // The same in Fight the Boss: one fight decides it, alone or with friends.
-export class ChieftainBossSim extends Spaced(Chief(Brawls(BossSim))) {}
-joins('chieftain', {
+export class ChieftainBossSim extends withSpacing(Chief(withMobFighting(BossSim))) {}
+registerEnemy('chieftain', {
   name: 'Troll Chieftain',
   Sim: ChieftainSim,
   Duel: ChieftainBossSim,
-  kit: WARSPEAR,
+  kit: CHIEFTAIN_KIT,
   throws: true,
   wide: 0.62,
   tall: 1.5,

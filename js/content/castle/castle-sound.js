@@ -1,6 +1,6 @@
 // What the Road to the Shogun sounds like where the player stands. What is in a plan: level-sound.js.
-import { PLANS } from '../../definitions/registry.js';
-PLANS.castle = {
+import { SOUND_PLANS } from '../../definitions/registry.js';
+SOUND_PLANS.castle = {
   parts: [
     ['arena', (x, z) => x > 271],
     ['castle', (x, z) => x > 187],

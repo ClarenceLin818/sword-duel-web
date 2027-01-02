@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import * as paladin from './brightmane-moves.js';
 import * as PALADIN from './brightmane-model.js';
-import { LIGHT, SPEARS, called } from './brightmane.js';
-import { appears } from '../../../definitions/registry.js';
+import { HEALING_LIGHT, LIGHT_SPEARS, strikeCalledAt } from './brightmane.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 // A strip once round, from radius a at height y0 to radius b at height y1: a ring on the floor, a disc or an open tube.
@@ -36,7 +36,7 @@ class Spears {
     this.fade = 0;
   }
   one() {
-    const reach = SPEARS.reach,
+    const reach = LIGHT_SPEARS.reach,
       group = new THREE.Group(),
       add = (material, parts = group) => {
         parts.add(material);
@@ -93,8 +93,8 @@ class Spears {
       count = lights.length / 3;
     while (this.pool.length < count) this.pool.push(this.one());
     this.pool.forEach((parts, i) => {
-      const sinceCall = i < count ? this.t - called(this.of, lights[i * 3]) : -1,
-        left = SPEARS.falls - sinceCall,
+      const sinceCall = i < count ? this.t - strikeCalledAt(this.of, lights[i * 3]) : -1,
+        left = LIGHT_SPEARS.falls - sinceCall,
         scale = this.fade;
       parts.g.visible = sinceCall >= 0 && left > -0.6;
       if (!parts.g.visible) return;
@@ -105,10 +105,10 @@ class Spears {
         before = left > 0;
       parts.rim.material.opacity = 0.85 * seen * gone;
       parts.edge.material.opacity = 0.95 * seen * gone * (before && left < 0.3 ? 0.6 + 0.4 * Math.sin(sinceCall * 50) : 1);
-      parts.fill.material.opacity = seen * (before ? 0.22 + (0.3 * sinceCall) / SPEARS.falls : 0.75 * gone);
+      parts.fill.material.opacity = seen * (before ? 0.22 + (0.3 * sinceCall) / LIGHT_SPEARS.falls : 0.75 * gone);
       parts.close.visible = before;
       {
-        const width = SPEARS.reach * (0.08 + (0.92 * left) / SPEARS.falls);
+        const width = LIGHT_SPEARS.reach * (0.08 + (0.92 * left) / LIGHT_SPEARS.falls);
         parts.close.scale.set(Math.max(0.01, width), 1, Math.max(0.01, width));
       }
       parts.close.material.opacity = 0.9 * seen;
@@ -139,14 +139,14 @@ class Light {
     this.root = new THREE.Group();
     this.root.visible = false;
     scene.add(this.root);
-    this.edge = strip(LIGHT.reach - 0.1, LIGHT.reach, see('#ffd23c', 0.9), 0.035);
-    this.fill = strip(0, LIGHT.reach, see('#ffe88a', 0.25), 0.03);
+    this.edge = strip(HEALING_LIGHT.reach - 0.1, HEALING_LIGHT.reach, see('#ffd23c', 0.9), 0.035);
+    this.fill = strip(0, HEALING_LIGHT.reach, see('#ffe88a', 0.25), 0.03);
     this.wave = strip(0.86, 1, see('#fff6c8', 0.8), 0.045);
     this.beam = new THREE.Group();
     this.layers = [
       [1.2, 0.28],
       [2.4, 0.19],
-      [LIGHT.reach, 0.11],
+      [HEALING_LIGHT.reach, 0.11],
     ].map(([radius, opacity]) => {
       const material = strip(radius * 1.04, radius, see('#ffe88a', opacity), 0, 26);
       material.userData.a = opacity;
@@ -163,15 +163,15 @@ class Light {
   draw(fighter, at, time, dt) {
     const on = fighter.state === 'attack' && fighter.move === 'light';
     if (on) this.t = time;
-    this.shown = on ? Math.min(1, (time - LIGHT.raise) / 0.25) : Math.max(0, this.shown - dt / 0.25);
+    this.shown = on ? Math.min(1, (time - HEALING_LIGHT.raise) / 0.25) : Math.max(0, this.shown - dt / 0.25);
     this.root.visible = this.shown > 0;
     if (!this.root.visible) return;
     this.root.position.set(at.x, 0, at.z);
-    const since = this.t - LIGHT.at,
+    const since = this.t - HEALING_LIGHT.at,
       scale = this.shown,
       before = since < 0,
       fade = Math.max(0, 1 - since / 0.9),
-      full = Math.max(0, Math.min(1, (this.t - LIGHT.raise) / (LIGHT.at - LIGHT.raise)));
+      full = Math.max(0, Math.min(1, (this.t - HEALING_LIGHT.raise) / (HEALING_LIGHT.at - HEALING_LIGHT.raise)));
     this.edge.material.opacity = scale * (before ? 0.9 : 0.9 * fade);
     {
       const width = before ? Math.max(0.01, full) : 1;
@@ -185,18 +185,18 @@ class Light {
     const share = since / 0.45;
     this.wave.visible = share > 0 && share < 1;
     {
-      const width = Math.max(0.01, LIGHT.reach * Math.max(0, Math.min(1, share)));
+      const width = Math.max(0.01, HEALING_LIGHT.reach * Math.max(0, Math.min(1, share)));
       this.wave.scale.set(width, 1, width);
     }
     this.wave.material.opacity = 0.8 * (1 - Math.min(1, share)) * scale;
   }
 }
 
-appears('hammer', {
+registerLargeLook('hammer', {
   moves: paladin,
-  parts: PALADIN.PARTS,
-  paint: PALADIN.PAINT,
-  fury: PALADIN.FURY,
+  parts: PALADIN.MODEL_PARTS,
+  paint: PALADIN.PAINT_COLORS,
+  fury: PALADIN.ENRAGED_PAINT,
   trail: ['#fff1d6', '#ffe27a'],
   eyes: 0.25,
   pupils: 0.243,
@@ -206,6 +206,6 @@ appears('hammer', {
   brows: true,
   flows: true,
   glow: { color: '#ffd21f', times: [0.4, 0.8] },
-  blaze: { color: '#fff3b0', move: 'spears', from: 0.55, until: 3.95, calls: called },
+  blaze: { color: '#fff3b0', move: 'spears', from: 0.55, until: 3.95, calls: strikeCalledAt },
   extras: () => [Light, Spears],
 });

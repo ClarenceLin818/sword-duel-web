@@ -1,9 +1,9 @@
 // The three blows of every blunt weapon (stick, club, hoe, log and hammer), drawn with a stick in both hands. Whoever has such a weapon
-// plays them with his own stance, see wield in small-enemy-moves.js.
-import { BASICS } from '../../definitions/moves.js';
-import { CLASSES, timed } from '../../definitions/weapon-classes.js';
-import { at, free, from, swing } from './key-poses.js';
-const ready = (time, root) => at(CLASSES.stick.rest.guard, time, root);
+// plays them with his own stance, see attacksWith in small-enemy-moves.js.
+import { CLASS_MOVES } from '../../definitions/moves.js';
+import { WEAPON_CLASSES, retimeClip } from '../../definitions/weapon-classes.js';
+import { keyAt, FREE_LEFT_HAND, startFrom, swingClip } from './key-poses.js';
+const ready = (time, root) => keyAt(WEAPON_CLASSES.stick.rest.guard, time, root);
 
 const swat = [
   ready(0, 0),
@@ -15,7 +15,7 @@ const swat = [
     g: [0.29, 1.17, 0.18],
     d: [0.22, 0.9, -0.4],
     e: [0, 0.4, 0.91],
-    ...free,
+    ...FREE_LEFT_HAND,
     hs: 0.17,
   },
   {
@@ -75,7 +75,7 @@ const swat = [
     e: [-0.3, -0.3, -0.9],
     fr: [0.13, 0, 0.65],
     fl: [-0.15, 0.07, 0.12],
-    ...free,
+    ...FREE_LEFT_HAND,
     hs: 0.17,
   },
   {
@@ -92,7 +92,7 @@ const swat = [
 ];
 
 const backhand = [
-  from(swat, 0.62),
+  startFrom(swat, 0.62),
   {
     t: 0.13,
     root: 0.02,
@@ -149,7 +149,7 @@ const backhand = [
     e: [0.1, 0, -1],
     fr: [0.13, 0, 0.2],
     fl: [-0.16, 0, 0.44],
-    ...free,
+    ...FREE_LEFT_HAND,
     hs: 0.17,
   },
   {
@@ -168,7 +168,7 @@ const backhand = [
 
 // He goes up on his toes with the stick far behind his head, and bonks.
 const bonk = [
-  from(backhand, 0.52),
+  startFrom(backhand, 0.52),
   {
     t: 0.18,
     root: 0,
@@ -239,19 +239,19 @@ const bonk = [
     e: [0, -0.78, -0.62],
     fr: [0.13, 0, 0.72],
     fl: [-0.16, 0.08, 0.22],
-    ...free,
+    ...FREE_LEFT_HAND,
     hs: 0.17,
   },
   ready(1.4, 0.52),
 ];
 
 const drawn = {
-  slash1: swing('Swat', 'High right to low left', [0.45, 0.55, 0.62, 0.76, 1.1], swat, 'parryL'),
-  slash2: swing('Backhand', 'Level, left to right', [0.35, 0.45, 0.52, 0.66, 1.0], backhand, 'parryR'),
-  slash3: swing('Bonk', 'Straight down from overhead', [0.55, 0.65, null, 1.1, 1.4], bonk, 'parryL', { heavy: true }),
+  slash1: swingClip('Swat', 'High right to low left', [0.45, 0.55, 0.62, 0.76, 1.1], swat, 'parryL'),
+  slash2: swingClip('Backhand', 'Level, left to right', [0.35, 0.45, 0.52, 0.66, 1.0], backhand, 'parryR'),
+  slash3: swingClip('Bonk', 'Straight down from overhead', [0.55, 0.65, null, 1.1, 1.4], bonk, 'parryL', { heavy: true }),
 };
 
 for (const id of ['stick', 'club', 'hoe', 'log', 'hammer']) {
-  const inTime = ([name, move]) => [name, timed(move, CLASSES[id].moves[name])];
-  BASICS[id] = Object.fromEntries(Object.entries(drawn).map(inTime));
+  const inTime = ([name, move]) => [name, retimeClip(move, WEAPON_CLASSES[id].moves[name])];
+  CLASS_MOVES[id] = Object.fromEntries(Object.entries(drawn).map(inTime));
 }

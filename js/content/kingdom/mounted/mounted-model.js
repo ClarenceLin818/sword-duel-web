@@ -2,9 +2,9 @@
 // in mounted-moves.js.
 // The army's steel, blue and gold and its rising sun come from the Knight (knight-model.js), and so does his whole head with the helmet and
 // its plume, which is red here. Our own design. No drawing here.
-import { BODY } from './mounted-moves.js';
-import { PARTS as KNIGHT, PAINT as ARMY, HEAD } from '../knight/knight-model.js';
-export const PAINT = {
+import { BODY_SIZES } from './mounted-moves.js';
+import { MODEL_PARTS as KNIGHT, PAINT_COLORS as ARMY, HEAD } from '../knight/knight-model.js';
+export const PAINT_COLORS = {
   ...ARMY,
   coat: '#8A5636',
   coat2: '#744427',
@@ -22,7 +22,7 @@ export const PAINT = {
   plume2: '#A82A2C',
   plume3: '#E65A4C',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -542,7 +542,7 @@ for (const side of ['r', 'l']) {
       [0.115, 0.135, -0.04],
       [0.105, 0.115, 0.12],
       [0.078, 0.082, 0.32],
-      [0.068, 0.074, BODY.upper[0] + 0.02],
+      [0.068, 0.074, BODY_SIZES.upper[0] + 0.02],
     ],
     'coat',
   );
@@ -553,7 +553,7 @@ for (const side of ['r', 'l']) {
       [0.08, 0.086, 0.01],
       [0.058, 0.064, 0.12],
       [0.056, 0.06, 0.3],
-      [0.07, 0.074, BODY.lower[0] - 0.02],
+      [0.07, 0.074, BODY_SIZES.lower[0] - 0.02],
     ],
     ['coat', 'coat', 'sock', 'sock'],
   );
@@ -573,7 +573,7 @@ for (const side of ['r', 'l']) {
       [0.15, 0.205, -0.05],
       [0.14, 0.19, 0.1],
       [0.095, 0.12, 0.3],
-      [0.07, 0.085, BODY.upper[1] + 0.02],
+      [0.07, 0.085, BODY_SIZES.upper[1] + 0.02],
     ],
     'coat',
   );
@@ -584,13 +584,13 @@ for (const side of ['r', 'l']) {
       [0.074, 0.094, 0.01],
       [0.058, 0.066, 0.14],
       [0.056, 0.06, 0.34],
-      [0.07, 0.074, BODY.lower[1] - 0.02],
+      [0.07, 0.074, BODY_SIZES.lower[1] - 0.02],
     ],
     ['coat', 'coat', 'sock', 'sock'],
   );
   for (const pair of ['f', 'h']) {
     part('low_' + pair + side);
-    const lengths = BODY.lower[pair === 'f' ? 0 : 1];
+    const lengths = BODY_SIZES.lower[pair === 'f' ? 0 : 1];
     for (let i = 0; i < 7; i++) {
       const angle = ((i + 0.5) / 7) * 2 * Math.PI,
         x = Math.sin(angle),
@@ -634,7 +634,7 @@ for (const pose of KNIGHT)
       currentPart.c.push(pose.c[i]);
     }
   }
-export const EYES = (HEAD.eyes - HEAD.z) / 100 + 0.245;
+export const EYE_HEIGHT = (HEAD.eyes - HEAD.z) / 100 + 0.245;
 part('pelvis');
 blob(
   [
@@ -748,7 +748,7 @@ for (const [side, sign] of [
     [
       [0.07, 0.07, -0.04],
       [0.082, 0.082, 0.05],
-      [0.07, 0.07, BODY.arm],
+      [0.07, 0.07, BODY_SIZES.arm],
     ],
     'cloth2',
   );
@@ -798,7 +798,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.07, 0.07, 0.04],
-      [0.068, 0.068, BODY.fore],
+      [0.068, 0.068, BODY_SIZES.fore],
     ],
     'cloth2',
   );
@@ -813,10 +813,10 @@ for (const [side, sign] of [
   );
   blob(
     [
-      [0.066, 0.066, BODY.fore - 0.055],
-      [0.09, 0.092, BODY.fore - 0.02],
-      [0.092, 0.094, BODY.fore + 0.05],
-      [0.066, 0.068, BODY.fore + 0.085],
+      [0.066, 0.066, BODY_SIZES.fore - 0.055],
+      [0.09, 0.092, BODY_SIZES.fore - 0.02],
+      [0.092, 0.094, BODY_SIZES.fore + 0.05],
+      [0.066, 0.068, BODY_SIZES.fore + 0.085],
     ],
     'plate2',
   );
@@ -879,8 +879,8 @@ for (const [side, sign] of [
 // ---------- the sword: y along the blade, z the side of the edge ----------
 part('sword', 'spear');
 {
-  const blade = BODY.blade,
-    bladeLength = BODY.blade;
+  const blade = BODY_SIZES.blade,
+    bladeLength = BODY_SIZES.blade;
   tube(
     [
       [0, -0.17, 0, 0.02],
@@ -975,4 +975,4 @@ part('shield');
   loft([at(0.86, 0), at(0.85, 0.02), at(0.5, 0.038)], 'cloth');
   sun((up, value, offset) => [up, 0.0 + value, 0.034 + offset - 1.0 * up * up], 0.125);
 }
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

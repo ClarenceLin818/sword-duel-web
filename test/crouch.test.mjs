@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, copyState } from '../js/rules/sim.js';
-import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
+import { loadWeapons, packInput, copyState } from '../js/rules/sim.js';
+import { LEVEL_ENGINE_RULES } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
 import { Input, DEFAULT_KEYS } from '../js/app/input.js';
-import { needAll } from '../js/definitions/catalog.js'; await needAll();
-import { gives } from '../js/definitions/items.js';
+import { fetchAllScripts } from '../js/definitions/catalog.js'; await fetchAllScripts();
+import { giveItem } from '../js/definitions/items.js';
 loadWeapons();
-const N=ISLAND.low, E=ISLAND.ears, C={ map:N.button }, go=(yaw,o={}) => pack({ loose:true, yaw, ...o }), speed=p => Math.hypot(p.vx,p.vz), kinds=(g,k) => g.events.filter(e => e.kind===k);
+const N=LEVEL_ENGINE_RULES.low, E=LEVEL_ENGINE_RULES.ears, C={ map:N.button }, go=(yaw,o={}) => packInput({ loose:true, yaw, ...o }), speed=p => Math.hypot(p.vx,p.vz), kinds=(g,k) => g.events.filter(e => e.kind===k);
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), run=(g, n, press) => { for (let i=0;i<n;i++) g.tick([press(i)]); };
 // A player d metres straight behind mob i, on open ground, with everybody else out of the way.
 const behind=(d, i=5, g=game()) => { const m=g.s.f[i]; g.s.f.forEach((f,n) => { if (n&&n!==i&&n<14) Object.assign(f,{ state:'dead', health:0, t:9 }); }); put(m,57,37); m.home=[57,37]; m.face=m.eyes=0; put(g.p,57,37-d); return { g, m, p:g.p }; };
@@ -16,7 +16,7 @@ test('crouch: one press goes down and slows the player, the next one stands up a
   const { g, p }=behind(12); run(g,40,() => go(Math.PI,{ forward:1 })); assert.ok(Math.abs(speed(p)-5)<.05); run(g,30,() => go(0,{ forward:1, ...C })); assert.ok(p.low); assert.ok(Math.abs(speed(p)-5*N.pace)<.05);
   run(g,20,() => go(Math.PI,{ forward:1, side:1 })); assert.ok(p.low); assert.ok(Math.abs(speed(p)-5*N.pace)<.05,'no faster diagonally'); run(g,1,() => go(0,C)); assert.ok(!p.low); });
 test('crouch: attacking, blocking, dodging, jumping, a new sprint, a hit and the shotgun end it, a sprint already on does not', () => {
-  for (const o of [{ attack:true },{ block:true },{ dash:true },{ roll:true },{ jump:true },{ sprint:true, forward:1 },{ tool:1 }]) { const { g, p }=behind(12); gives(p,'gun'); run(g,1,() => go(0,C)); assert.ok(p.low); run(g,5,() => go(0)); run(g,6,() => go(0,o)); assert.ok(!p.low,JSON.stringify(o)); }
+  for (const o of [{ attack:true },{ block:true },{ dash:true },{ roll:true },{ jump:true },{ sprint:true, forward:1 },{ tool:1 }]) { const { g, p }=behind(12); giveItem(p,'gun'); run(g,1,() => go(0,C)); assert.ok(p.low); run(g,5,() => go(0)); run(g,6,() => go(0,o)); assert.ok(!p.low,JSON.stringify(o)); }
   const { g, p }=behind(12); run(g,20,() => go(Math.PI,{ forward:1, sprint:true })); run(g,1,() => go(0,{ forward:1, sprint:true, ...C })); run(g,20,() => go(0,{ forward:1, sprint:true })); assert.ok(p.low&&!p.sprint);
   g.set(p,'hit',{ from:'hitL', hitFor:.3 }); run(g,2,() => go(0)); assert.ok(!p.low); });
 test('crouch: a press during a roll counts once the roll is over', () => { const { g, p }=behind(12); run(g,2,() => go(0,{ roll:true })); run(g,30,() => go(0)); assert.equal(p.state,'roll'); run(g,1,() => go(0,C)); run(g,25,() => go(0)); assert.ok(p.low); });

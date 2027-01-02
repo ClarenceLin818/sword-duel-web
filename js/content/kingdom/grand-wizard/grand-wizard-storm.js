@@ -3,9 +3,9 @@
 // Only for show: where everything is comes from the rules (grand-wizard.js). Lightning is a chain of thin blocks along a crooked line,
 // bright inside with a blue coat, that jumps to another shape about twenty times a second.
 import * as THREE from 'three';
-import { BODY, CAST, STORM, STREAM, BLINK } from './grand-wizard-moves.js';
-import { LIGHTNING, vanished, flows, streamAt } from './grand-wizard.js';
-import { HOW, pointAt } from '../../../engines/mob-abilities.js';
+import { BODY_SIZES, BOLT_TIMES, STORM_TIMES, STREAM_TIMES, TELEPORT_MOVE_TIMES } from './grand-wizard-moves.js';
+import { LIGHTNING_FLIGHT, hasVanished, isStreamFlowing, streamAt } from './grand-wizard.js';
+import { FLIGHT_ENDINGS, spearPointAt } from '../../../engines/mob-abilities.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   ease = x => {
     x = clamp(x);
@@ -114,7 +114,7 @@ export class GrandStorm {
     this.shell = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), paint('#D5EEFF'));
     this.shell.scale.y = 1.4;
     this.halo = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), paint(COAT, 0.09, { blending: ADD }));
-    this.shell.position.y = this.halo.position.y = BODY.mallow;
+    this.shell.position.y = this.halo.position.y = BODY_SIZES.mallow;
     giant.bones.staff.add(this.shell, this.halo);
     this.shards = Array.from({ length: 4 }, (unused, i) => ({
       m: add(new THREE.Mesh(new THREE.OctahedronGeometry(0.03, 0), paint(i % 2 ? '#8FD0FF' : '#D5EEFF'))),
@@ -129,8 +129,8 @@ export class GrandStorm {
     this.flash = add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 1), paint(CORE)));
     this.wave = add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 1), paint(COAT, 0.5)));
     this.burst = arcs(6, 4);
-    this.spots = STORM.calls.map(() => {
-      const nextRing = STORM.ring,
+    this.spots = STORM_TIMES.calls.map(() => {
+      const nextRing = STORM_TIMES.ring,
         geometry = add(new THREE.Group()),
         parts = { g: geometry },
         ring = mesh => {
@@ -195,30 +195,30 @@ export class GrandStorm {
       beat = Math.floor(now * 20),
       [point, turned, entry] = this.v,
       on = share => fighter.state === 'attack' && fighter.move === share,
-      gone = vanished(fighter, time),
+      gone = hasVanished(fighter, time),
       floor = (x, z) => this.view.floor(x, z);
     if (gone) this.giant.root.visible = false;
     const casts = on('zap'),
       storms = on('storm'),
       pours = on('stream'),
       rise =
-        casts && time < CAST.out
-          ? ease((time - CAST.gather) / (CAST.out - 0.12 - CAST.gather))
+        casts && time < BOLT_TIMES.out
+          ? ease((time - BOLT_TIMES.gather) / (BOLT_TIMES.out - 0.12 - BOLT_TIMES.gather))
           : storms
             ? ease((time - 0.3) / 0.4) * (1 - ease((time - 2.75) / 0.3))
             : pours
-              ? ease((time - 0.3) / 0.5) * (1 - ease((time - STREAM.to) / 0.3))
+              ? ease((time - 0.3) / 0.5) * (1 - ease((time - STREAM_TIMES.to) / 0.3))
               : 0,
-      spent = casts && time >= CAST.out ? 1 - ease((time - CAST.out - 0.1) / 0.5) : 0,
+      spent = casts && time >= BOLT_TIMES.out ? 1 - ease((time - BOLT_TIMES.out - 0.1) / 0.5) : 0,
       live = fighter.state === 'dead' ? 1 - ease((time - 0.35) / 0.7) : 1,
-      SIZE = this.giant.is.moves.SCALE;
+      SIZE = this.giant.is.moves.BODY_SCALE;
     this.shell.visible = !gone && live > 0.02;
     this.shell.scale.set(1, 1.4, 1).multiplyScalar(Math.max(0.01, live * (1 + 0.1 * Math.sin(now * 7) + 0.55 * rise - 0.4 * spent)));
     this.shell.rotation.y = now * 1.6;
     this.halo.visible = !gone && live > 0.02;
     this.halo.scale.setScalar(Math.max(0.01, live * (0.8 + 0.7 * rise + 0.08 * Math.sin(now * 17))));
     const matrixWorld = this.giant.bones.staff.matrixWorld,
-      head = entry.set(0, BODY.mallow, 0).applyMatrix4(matrixWorld).clone();
+      head = entry.set(0, BODY_SIZES.mallow, 0).applyMatrix4(matrixWorld).clone();
     if (!gone && live > 0.05) {
       for (const { m: shard, a: nextShard } of this.shards) {
         const angle = nextShard + now * (1.7 + 3 * rise),
@@ -252,10 +252,10 @@ export class GrandStorm {
     if (fighter.spT < 0) return;
     const fly = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
       since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-      nextPoint = pointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, LIGHTNING);
+      nextPoint = spearPointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, LIGHTNING_FLIGHT);
     turned.set(nextPoint.x, nextPoint.y, nextPoint.z);
     // The bolt hangs on to the staff while it is young, and drags a tail behind it later.
-    const tail = pointAt(fighter, Math.max(0, (fighter.spEnd >= 0 ? fighter.spEnd : fly) - 0.15), LIGHTNING),
+    const tail = spearPointAt(fighter, Math.max(0, (fighter.spEnd >= 0 ? fighter.spEnd : fly) - 0.15), LIGHTNING_FLIGHT),
       fade = since < 0 ? 1 : 1 - since / 0.16;
     point.set(tail.x, tail.y, tail.z);
     if (fade > 0)
@@ -270,8 +270,8 @@ export class GrandStorm {
       this.glow.scale.setScalar(1 + 0.15 * Math.sin(now * 40));
       return;
     }
-    const share = since / LIGHTNING.stays,
-      back = fighter.spHow === HOW.parried ? -1 : 0.3,
+    const share = since / LIGHTNING_FLIGHT.stays,
+      back = fighter.spHow === FLIGHT_ENDINGS.parried ? -1 : 0.3,
       y = floor(nextPoint.x, nextPoint.z);
     if (share >= 1) return;
     this.flash.visible = since < 0.08;
@@ -298,16 +298,16 @@ export class GrandStorm {
   stream(fighter, at, time, head, beat) {
     const [point, turned] = this.v,
       y = this.view.floor(at.x, at.z),
-      geometry = time < STREAM.from ? 0 : clamp((time - STREAM.from) / 0.12) * (1 - clamp((time - STREAM.to) / 0.18)),
+      geometry = time < STREAM_TIMES.from ? 0 : clamp((time - STREAM_TIMES.from) / 0.12) * (1 - clamp((time - STREAM_TIMES.to) / 0.18)),
       far = fighter.beam || 12,
       put = (distance, entry) => {
         const stream = streamAt({ ...fighter, x: at.x, z: at.z }, distance);
         return entry.set(stream.x, y + stream.up, stream.z);
       };
     put(far, turned);
-    if (time >= 0.55 && time < STREAM.from)
+    if (time >= 0.55 && time < STREAM_TIMES.from)
       this.pour[3].set(head, turned, { wild: 0.03, thick: 0.006, thin: 0.004, seed: beat, fade: 0.35 + 0.5 * ease((time - 0.55) / 0.5) });
-    if (geometry <= 0.02 || time > STREAM.to + 0.18) return;
+    if (geometry <= 0.02 || time > STREAM_TIMES.to + 0.18) return;
     [
       [0.1, 0.06, 0.05],
       [0.24, 0.022, 0.018],
@@ -334,7 +334,7 @@ export class GrandStorm {
     };
     this.splash.slice(0, 4).forEach((arc, index) => spray(turned, arc, index, 0.7));
     const hurt = this.giant.sim.team.find(player => player.flash < 0.2 && player.state !== 'dead');
-    if (hurt && time < STREAM.to) {
+    if (hurt && time < STREAM_TIMES.to) {
       put(Math.max(0.3, Math.min(far, Math.hypot(hurt.x - at.x, hurt.z - at.z) - 1.2)), turned);
       this.splash.slice(4).forEach((arc, index) => spray(turned, arc, index + 5, 0.6));
     }
@@ -348,8 +348,8 @@ export class GrandStorm {
         x = fighter.marks[share + 1],
         z = fighter.marks[share + 2],
         y = this.view.floor(x, z),
-        along = time - STORM.calls[i],
-        left = STORM.falls - along,
+        along = time - STORM_TIMES.calls[i],
+        left = STORM_TIMES.falls - along,
         after = Math.max(0, -left),
         before = left > 0,
         seen = clamp(along / 0.1),
@@ -359,12 +359,12 @@ export class GrandStorm {
       parts.g.position.set(x, y, z);
       parts.rim.material.opacity = 0.85 * seen * out;
       parts.edge.material.opacity = 0.95 * seen * out * (before && left < 0.3 ? 0.6 + 0.4 * Math.sin(along * 50) : 1);
-      parts.fill.material.opacity = seen * (before ? 0.2 + (0.34 * along) / STORM.falls : 0.8 * out);
+      parts.fill.material.opacity = seen * (before ? 0.2 + (0.34 * along) / STORM_TIMES.falls : 0.8 * out);
       parts.close.visible = before;
       parts.close.scale.set(
-        Math.max(0.01, STORM.ring * (0.08 + (0.92 * left) / STORM.falls)),
+        Math.max(0.01, STORM_TIMES.ring * (0.08 + (0.92 * left) / STORM_TIMES.falls)),
         1,
-        Math.max(0.01, STORM.ring * (0.08 + (0.92 * left) / STORM.falls)),
+        Math.max(0.01, STORM_TIMES.ring * (0.08 + (0.92 * left) / STORM_TIMES.falls)),
       );
       parts.close.material.opacity = 0.9 * seen;
       parts.wave.visible = !before && after < 0.4;
@@ -396,7 +396,7 @@ export class GrandStorm {
       if (!before && after < 0.36)
         parts.feet.forEach((foot, index) => {
           const angle = index * 1.57 + noise(beat + index),
-            size = STORM.ring * (0.6 + 0.4 * ease(after / 0.1));
+            size = STORM_TIMES.ring * (0.6 + 0.4 * ease(after / 0.1));
           foot.set(turned.set(x, y + 0.05, z), point.set(x + Math.sin(angle) * size, y + 0.06, z + Math.cos(angle) * size), {
             wild: 0.16,
             thick: 0.022,
@@ -410,10 +410,10 @@ export class GrandStorm {
   // A pillar of light where he goes, and soon after one where he will be, so that one can turn round in time.
   door(fighter, at, time, beat) {
     const [point, turned] = this.v;
-    if (time < BLINK.moves - 0.02) this.from = [at.x, at.z];
+    if (time < TELEPORT_MOVE_TIMES.moves - 0.02) this.from = [at.x, at.z];
     [
-      [...this.from, BLINK.out, -0.1],
-      [fighter.toX, fighter.toZ, BLINK.back, -0.24],
+      [...this.from, TELEPORT_MOVE_TIMES.out, -0.1],
+      [fighter.toX, fighter.toZ, TELEPORT_MOVE_TIMES.back, -0.24],
     ].forEach(([x, z, when, first], i) => {
       const parts = this.doors[i],
         share = time - when;

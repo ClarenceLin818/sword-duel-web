@@ -1,6 +1,6 @@
 // The building blocks for mobs. A new mob takes the ones it needs and gives them numbers and clips, instead of having these rules written
 // again:
-//   class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }
+//   class SumoSim extends withCharges(MobSim) { get kit() { return SUMO_KIT; } }
 // MobSim: a big or unusual mob who fights by the bosses' rules (boss.js), but in rounds like a duelist. His combos, waits and favourite
 // attacks come from the list of strings in his kit.
 // A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them.
@@ -9,10 +9,10 @@
 // Tosses is for the small enemies (small-enemy.js), who have the combo, the block and the parry already: the grab with a throw over the
 // shoulder.
 // What each block reads from the kit, the spec and the clips is written above it.
-import { RULES, STEP, FLOORS, ATTACKS, ARMS, MOBILE, Sim, height } from '../rules/sim.js';
-import { goes } from '../definitions/large-body.js';
+import { FIGHT_RULES, STEP_SECONDS, ARENA_FLOORS, COMBO_ATTACKS, WEAPON_STATS, DODGE_MOVES, Sim, heightOf } from '../rules/sim.js';
+import { distanceGone } from '../definitions/large-body.js';
 import { BossSim, kitOf } from './boss.js';
-import { catches, squeezes } from '../rules/grabs.js';
+import { catchPlayer, squeezePlayer } from '../rules/grabs.js';
 import { leapt } from './small-enemies/small-enemy.js';
 
 const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -23,14 +23,14 @@ const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 // kit.bare: the states in which he can be struck from behind. kit.own: what else his state holds, see boss.js.
 // A string can have guarded: how much likelier it is against somebody who is blocking.
 // Brawls: how such a mob fights, without the rounds: also for one who is a boss as well, alone or against several, see scoutmaster.js.
-export const Brawls = Base =>
+export const withMobFighting = Base =>
   class extends Base {
     blow(fighter, move) {
       const blow = super.blow(fighter, move),
         { basic, dent } = this.spec;
       if (fighter.giant || !basic) return blow;
       if (move === 'jumpAttack') return leapt(blow, basic);
-      return ATTACKS.slice(0, 3).includes(move) ? { ...blow, damage: basic, posture: Math.min(blow.posture, dent), near: 0 } : blow;
+      return COMBO_ATTACKS.slice(0, 3).includes(move) ? { ...blow, damage: basic, posture: Math.min(blow.posture, dent), near: 0 } : blow;
     }
     // Clarence, 30 Dec 2026: a Tank's tackles and grabs "cannot be interrupted". So from the start of a red attack of his until its last
     // blow, and while he holds somebody, his posture stops just short of breaking, and nobody gets at his back. Only death stops him.
@@ -39,7 +39,7 @@ export const Brawls = Base =>
       return (
         this.spec.type === 'tank' &&
         fighter.state === 'attack' &&
-        (!!this.holding(fighter) || (ARMS[fighter.w].M[fighter.move].red && fighter.t <= move.hits.at(-1).end))
+        (!!this.holding(fighter) || (WEAPON_STATS[fighter.w].M[fighter.move].red && fighter.t <= move.hits.at(-1).end))
       );
     }
     unbroken(fighter) {
@@ -93,19 +93,19 @@ export const Brawls = Base =>
 // While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where the part that strikes will come past,
 // with the steps he still has to take. A dash, a roll or a jump still gets in. The same as SmallEnemySim has for the small ones. Needs
 // blows in his kit.
-export const Spaced = Base =>
+export const withSpacing = Base =>
   class extends Base {
     apart() {
       const [player, mob] = this.s.f,
         blow = mob.state === 'attack' && !mob.landed && this.kit.blows?.[mob.move];
-      if (blow && mob.t <= blow.t && !MOBILE[player.state] && player.state !== 'dead' && player.air < 0) {
+      if (blow && mob.t <= blow.t && !DODGE_MOVES[player.state] && player.state !== 'dead' && player.air < 0) {
         const move = this.kit.M[mob.move],
           distance = this.span() || 0.001,
           x = (player.x - mob.x) / distance,
           z = (player.z - mob.z) / distance,
           over = Math.min(
-            blow.reach + Math.max(0, goes(move, blow.t, mob.far) - mob.goWas) - distance,
-            -(player.vx * x + player.vz * z) * STEP,
+            blow.reach + Math.max(0, distanceGone(move, blow.t, mob.far) - mob.goWas) - distance,
+            -(player.vx * x + player.vz * z) * STEP_SECONDS,
           );
         if (over > 0) {
           player.x += x * over;
@@ -115,9 +115,9 @@ export const Spaced = Base =>
       super.apart();
     }
   };
-export class MobSim extends Brawls(BossSim) {
+export class MobSim extends withMobFighting(BossSim) {
   get goal() {
-    return RULES.wins;
+    return FIGHT_RULES.wins;
   }
   get fixed() {
     return false;
@@ -133,7 +133,7 @@ export class MobSim extends Brawls(BossSim) {
   place(weapons) {
     super.place(weapons);
     const [you, mob] = this.s.f,
-      at = FLOORS[this.s.map].spawn;
+      at = ARENA_FLOORS[this.s.map].spawn;
     you.x = -at;
     mob.x = at;
   }
@@ -142,7 +142,7 @@ export class MobSim extends Brawls(BossSim) {
 // ---------- the charge ----------
 // f.gait: how fast he runs, f.ran: how far he has run, f.past: how far since he passed the player, or -1. f.toss: how fast the player still
 // flies back from it.
-export const RUNNING = { gait: 0, ran: 0, past: -1, toss: 0 }; // for kit.own
+export const CHARGE_FIELDS = { gait: 0, ran: 0, past: -1, toss: 0 }; // for kit.own
 // kit.charge: { by, stop: his two moves, the run and the skid. The clip of the first one says in run when he sets off.
 //   speed, gain, brake: metres a second, and how quickly he gets there and stops again. steer: radians a second while he is further than
 //   blind from the player; nearer than that he goes straight on.
@@ -151,20 +151,20 @@ export const RUNNING = { gait: 0, ran: 0, past: -1, toss: 0 }; // for kit.own
 //   throws, slows: how fast whoever is hit flies back, in metres a second, and how quickly that ends. stun: how long they reel, and until
 //   when they can't block. after: how fast he still is himself then }
 // Its string waits on a field of its own, which starts again with every charge, also with one that follows something else.
-export const charging = fighter => {
+export const isCharging = fighter => {
   const kit = kitOf(fighter),
     charge = kit?.charge;
   return !!charge && fighter.state === 'attack' && fighter.move === charge.by && fighter.t >= kit.M[charge.by].run;
 };
 
-export const Charges = Base =>
+export const withCharges = Base =>
   class extends Base {
     get rush() {
       const charge = this.kit.charge;
       return this.kit.strings.find(string => string.moves[0] === charge.by);
     }
     covered(foe) {
-      return charging(foe) || super.covered(foe);
+      return isCharging(foe) || super.covered(foe);
     }
     seize(foe) {
       super.seize(foe);
@@ -229,7 +229,7 @@ export const Charges = Base =>
         return;
       }
       if (fighter.move === charge.stop) {
-        fighter.gait = Math.max(0, fighter.gait - charge.brake * STEP);
+        fighter.gait = Math.max(0, fighter.gait - charge.brake * STEP_SECONDS);
         this.trots(fighter);
         return;
       }
@@ -237,15 +237,15 @@ export const Charges = Base =>
     }
     // One step of the run. False: there is something in the way.
     trots(fighter) {
-      const x = fighter.x + Math.sin(fighter.face) * fighter.gait * STEP,
-        z = fighter.z + Math.cos(fighter.face) * fighter.gait * STEP;
+      const x = fighter.x + Math.sin(fighter.face) * fighter.gait * STEP_SECONDS,
+        z = fighter.z + Math.cos(fighter.face) * fighter.gait * STEP_SECONDS;
       if (!this.path(fighter, x, z)) {
         fighter.gait = 0;
         return false;
       }
       fighter.x = x;
       fighter.z = z;
-      fighter.ran += fighter.gait * STEP;
+      fighter.ran += fighter.gait * STEP_SECONDS;
       return true;
     }
     runs(fighter, foe) {
@@ -254,10 +254,10 @@ export const Charges = Base =>
         distance = this.span(),
         ahead = distance * Math.cos(to - fighter.face),
         up = this.s.phase === 'fight' && foe.state !== 'dead';
-      if (up && fighter.past < 0 && ahead > charge.blind) this.turn(fighter, to, charge.steer * STEP);
-      fighter.gait = Math.min(charge.speed, fighter.gait + charge.gain * STEP);
+      if (up && fighter.past < 0 && ahead > charge.blind) this.turn(fighter, to, charge.steer * STEP_SECONDS);
+      fighter.gait = Math.min(charge.speed, fighter.gait + charge.gain * STEP_SECONDS);
       if (fighter.past < 0 && (ahead < 0 || !up || fighter.hitN >= 0)) fighter.past = fighter.hitN >= 0 ? charge.past : 0;
-      else if (fighter.past >= 0) fighter.past += fighter.gait * STEP;
+      else if (fighter.past >= 0) fighter.past += fighter.gait * STEP_SECONDS;
       const free = this.trots(fighter);
       if (!free || fighter.past >= charge.past || fighter.ran >= charge.most) {
         const speed = fighter.gait;
@@ -268,22 +268,22 @@ export const Charges = Base =>
     }
     apart() {
       const [player, fighter] = this.s.f;
-      if (!charging(fighter)) return super.apart();
+      if (!isCharging(fighter)) return super.apart();
       this.keep(player, 0);
       this.keep(fighter, this.edge);
     } // he runs right through people
     giant(fighter, foe, idle) {
       const charge = this.kit.charge;
       if (fighter.toss > 0) {
-        fighter.toss = Math.max(0, fighter.toss - charge.slows * STEP);
+        fighter.toss = Math.max(0, fighter.toss - charge.slows * STEP_SECONDS);
         if (foe.state === 'hit' || foe.state === 'dead') {
-          this.push(foe, fighter.face, fighter.toss * STEP);
+          this.push(foe, fighter.face, fighter.toss * STEP_SECONDS);
           this.keep(foe, 0);
         }
       }
-      if (idle && charging(fighter)) {
-        fighter.t += STEP;
-        fighter.clipT += STEP;
+      if (idle && isCharging(fighter)) {
+        fighter.t += STEP_SECONDS;
+        fighter.clipT += STEP_SECONDS;
         this.runs(fighter, foe);
         return;
       } // the round is over, but nobody that heavy stops at once
@@ -293,14 +293,14 @@ export const Charges = Base =>
   };
 
 // ---------- something that flies ----------
-export const HOW = { flies: 0, ground: 1, struck: 2, parried: 3, edge: 4 };
+export const FLIGHT_ENDINGS = { flies: 0, ground: 1, struck: 2, parried: 3, edge: 4 };
 // f.spT: seconds since the last one left his hand, or -1; spX, spY, spZ: where its point was then; spA: which way it goes; spFall: how much
 // it sinks for every metre as far as spFar, where the player was;
-// spEnd: when its flight ended, or -1; spHow: how (HOW); spLead: how far ahead of the player he aims this time.
-export const FLYING = { spT: -1, spX: 0, spY: 0, spZ: 0, spA: 0, spFall: 0, spFar: 0, spEnd: -1, spHow: 0, spLead: 0 }; // for kit.own
+// spEnd: when its flight ended, or -1; spHow: how (FLIGHT_ENDINGS); spLead: how far ahead of the player he aims this time.
+export const THROW_FIELDS = { spT: -1, spX: 0, spY: 0, spZ: 0, spA: 0, spFall: 0, spFar: 0, spEnd: -1, spHow: 0, spLead: 0 }; // for kit.own
 // Where its point is this many seconds after it left his hand, and how far that is along its way. flight: as in his kit. fall: how steeply
 // it points down.
-export const pointAt = (thrower, time, flight) => {
+export const spearPointAt = (thrower, time, flight) => {
   const far = flight.speed * time,
     past = Math.max(0, far - thrower.spFar);
   return {
@@ -323,7 +323,7 @@ export const pointAt = (thrower, time, flight) => {
 //   edge: how far behind the edge of the floor it stops. through: the share of its damage that still reaches whoever blocks it; a parry
 //   lets nothing through }
 // A thrown thing is gone: nobody can pick it up, and he always has another. A mob with an ordinary and a charged one uses Shots below.
-export const Throws = Base =>
+export const withThrows = Base =>
   class extends Base {
     get shot() {
       return this.kit.shot;
@@ -347,7 +347,7 @@ export const Throws = Base =>
       const { move, back, out, flight: flight, from, reach, still = 0 } = this.shot;
       if (fighter.move === back && fighter.t >= drawn.chain) return this.begins(fighter, this.s.f[0], move);
       if (fighter.move !== move) return super.during(fighter, drawn, quick);
-      if (fighter.t > out + STEP) return;
+      if (fighter.t > out + STEP_SECONDS) return;
       const foe = this.s.f[0],
         late = fighter.spLead * (Math.max(0, out - fighter.t) + this.span() / flight.speed),
         x = foe.x + foe.vx * late,
@@ -359,7 +359,7 @@ export const Throws = Base =>
         this.turn(
           fighter,
           Math.atan2(x - fighter.x, z - fighter.z) + Math.asin(Math.min(0.5, from[0] / Math.max(1, distance))),
-          this.spec.aim * quick * STEP,
+          this.spec.aim * quick * STEP_SECONDS,
         ); // from[0]: his fist is to the right of his middle
       if (!this.passes(fighter, out, quick)) return;
       const handX = fighter.x + from[2] * sin - from[0] * cos,
@@ -377,7 +377,7 @@ export const Throws = Base =>
         spFall: Math.max(flight.drop, (from[1] - flight.high) / Math.max(1.5, far)) - under / Math.max(1.5, far),
         spFar: Math.max(1.5, far),
         spEnd: -1,
-        spHow: HOW.flies,
+        spHow: FLIGHT_ENDINGS.flies,
         flyX: handX,
         flyZ: handZ,
       });
@@ -405,18 +405,18 @@ export const Throws = Base =>
       const fighter = this.s.f[1],
         flight = this.shot.flight;
       if (fighter.spT < 0) return null;
-      fighter.spT += STEP;
+      fighter.spT += STEP_SECONDS;
       if (fighter.spEnd >= 0) {
         if (fighter.spT - fighter.spEnd > flight.stays) fighter.spT = -1;
         return null;
       }
-      const now = pointAt(fighter, fighter.spT, flight);
-      return { now, was: fighter.spT <= STEP + 1e-6 ? -this.shot.near : now.along - flight.speed * STEP };
+      const now = spearPointAt(fighter, fighter.spT, flight);
+      return { now, was: fighter.spT <= STEP_SECONDS + 1e-6 ? -this.shot.near : now.along - flight.speed * STEP_SECONDS };
     }
     // Where it is now, or where it ended.
     get point() {
       const fighter = this.s.f[1];
-      return pointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fighter.spT, this.shot.flight);
+      return spearPointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fighter.spT, this.shot.flight);
     }
     ended(how) {
       const fighter = this.s.f[1];
@@ -438,17 +438,18 @@ export const Throws = Base =>
         this.s.phase !== 'fight' ||
         foe.state === 'dead' ||
         this.immune(foe) ||
-        Math.hypot(along - Math.max(was, Math.min(now.along, along)), side) > flight.size + RULES.radius
+        Math.hypot(along - Math.max(was, Math.min(now.along, along)), side) > flight.size + FIGHT_RULES.radius
       )
         return false;
-      if (feet + height(foe) >= now.y + flight.size || now.y > feet + flight.over || this.slips(foe)) return false;
-      this.ended(this.resolve(1, 'throw') === 'parry' ? HOW.parried : HOW.struck);
+      if (feet + heightOf(foe) >= now.y + flight.size || now.y > feet + flight.over || this.slips(foe)) return false;
+      this.ended(this.resolve(1, 'throw') === 'parry' ? FLIGHT_ENDINGS.parried : FLIGHT_ENDINGS.struck);
       return true;
     }
     // Does it come down, or strike something?
     comes({ now, was }) {
-      if (now.y <= this.floor(now.x, now.z)) this.ended(HOW.ground);
-      else if (this.stops(pointAt(this.s.f[1], Math.max(0, was) / this.shot.flight.speed, this.shot.flight), now)) this.ended(HOW.edge);
+      if (now.y <= this.floor(now.x, now.z)) this.ended(FLIGHT_ENDINGS.ground);
+      else if (this.stops(spearPointAt(this.s.f[1], Math.max(0, was) / this.shot.flight.speed, this.shot.flight), now))
+        this.ended(FLIGHT_ENDINGS.edge);
       else return;
       this.emit('stuck', 1);
     }
@@ -491,8 +492,8 @@ export const Throws = Base =>
 // Shots: he has two kinds of them, an ordinary and a charged one: the Archer and the Troll. kit.shots: both, each like kit.shot above.
 // kit.own needs { ...FLYING, spBig:0 }.
 // f.spBig: whether the one in the air, or the last one, is a charged one. While he draws the next one that doesn't change yet.
-export const Shots = Base =>
-  class extends Throws(Base) {
+export const withShots = Base =>
+  class extends withThrows(Base) {
     get shot() {
       const fighter = this.s.f[1],
         shots = this.kit.shots;
@@ -526,19 +527,19 @@ export const Shots = Base =>
 
 // ---------- the teleport ----------
 // f.blinkAt: not sooner than this. f.toX, f.toZ: where it takes him.
-export const BLINKING = { blinkAt: 0, toX: 0, toZ: 0 }; // for kit.own
+export const TELEPORT_FIELDS = { blinkAt: 0, toX: 0, toZ: 0 }; // for kit.own
 // kit.blink: { by: his move. out, moves, back: when he is gone, when he moves, and when he is there again }
 // spec.blink: { close: a player nearer than this, from middle to middle, sets it off. wait: seconds until he can do it again. first: not
 // sooner in a fight.
 //   from, to: how far from the player he wants to end up. far: how far away he can get in one go. room: how much free floor there has to be
 //   round the place. tries: how many places he looks at }
 // Is he nowhere at the moment? Nothing can touch him then.
-export const vanished = (fighter, time = fighter.t) => {
+export const hasVanished = (fighter, time = fighter.t) => {
   const blink = kitOf(fighter)?.blink;
   return !!blink && fighter.state === 'attack' && fighter.move === blink.by && time >= blink.out - 1e-6 && time < blink.back - 1e-6;
 };
 
-export const Blinks = Base =>
+export const withTeleport = Base =>
   class extends Base {
     // In a level this can be a list of { x, z }, the only places he may go to. Without one he looks for free floor.
     spots = null;
@@ -550,13 +551,13 @@ export const Blinks = Base =>
       fighter.toZ = fighter.z;
     }
     immune(fighter) {
-      return (!!fighter.giant && vanished(fighter)) || super.immune(fighter);
+      return (!!fighter.giant && hasVanished(fighter)) || super.immune(fighter);
     }
     covered(foe) {
-      return vanished(foe) || super.covered(foe);
+      return hasVanished(foe) || super.covered(foe);
     }
     dodged(fighter, move) {
-      return (!fighter.giant && vanished(this.s.f[1])) || super.dodged(fighter, move);
+      return (!fighter.giant && hasVanished(this.s.f[1])) || super.dodged(fighter, move);
     }
     lands(fighter) {
       return fighter.giant && fighter.state === 'attack' && fighter.move === this.kit.blink.by ? false : super.lands(fighter);
@@ -652,8 +653,8 @@ export const Blinks = Base =>
 //   for.
 //   tossed(t, caught), turned(t): how far along and beside the way they are, and how far round he has turned. near2, lies, up: until when
 //   the throw can't hurt yet, when they lie, and when they stand again. down: where the clip of the dead one goes on }
-// armWith in small-enemy.js gives him the two moves, grab and hold.
-export const Tosses = Base =>
+// registerWeaponOf in small-enemy.js gives him the two moves, grab and hold.
+export const withTosses = Base =>
   class extends Base {
     lineup(weapons) {
       const fighters = super.lineup(weapons);
@@ -693,7 +694,7 @@ export const Tosses = Base =>
       fighter.landed = true;
       if (move === 'grab') {
         fighter.way = this.toward(player, fighter);
-        catches(this, player, fighter, move);
+        catchPlayer(this, player, fighter, move);
         this.start(fighter, 'hold');
         fighter.homing = false;
         fighter.grips = true;
@@ -701,7 +702,7 @@ export const Tosses = Base =>
       }
       if (player.state !== 'held') return '';
       this.emit('drop', 0, { move });
-      squeezes(this, player, move, { damage: this.blow(fighter, move).damage, pause: RULES.hitPause });
+      squeezePlayer(this, player, move, { damage: this.blow(fighter, move).damage, pause: FIGHT_RULES.hitPause });
       /* the last event, for God mode (level-rules.js), in which he throws them too, but without any damage */ if (player.health <= 0) {
         fighter.grips = false;
         this.set(player, 'dead', { block: false });
@@ -726,7 +727,7 @@ export const Tosses = Base =>
         player.block = false;
         player.face = this.toward(player, fighter);
         if (on) this.set(player, 'free', { queued: -9 });
-        else this.set(player, 'hit', { hitFor: RULES.heavy[0], hitGuard: RULES.heavy[1], from: 'hitH', queued: -9 });
+        else this.set(player, 'hit', { hitFor: FIGHT_RULES.heavy[0], hitGuard: FIGHT_RULES.heavy[1], from: 'hitH', queued: -9 });
         return;
       }
       // in a level one swing hits each player once, and the throw is a blow of its own after the grab

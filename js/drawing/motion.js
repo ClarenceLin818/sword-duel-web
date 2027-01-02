@@ -2,8 +2,8 @@
 // copied into the browser version as it is. Everything is cosmetic: nothing here may be read by the fight.
 
 // Two numbers per vertex: the thing's own phase 0..1, and 2 * kind + how strongly this point moves (0..1).
-export const KINDS = { flame: 0, spark: 1, sway: 2, tide: 3, pillar: 4, ember: 5, cloth: 6 };
-export function motionData(piece, corner) {
+export const MOTION_KINDS = { flame: 0, spark: 1, sway: 2, tide: 3, pillar: 4, ember: 5, cloth: 6 };
+export function motionVertexData(piece, corner) {
   const motion = piece.motion,
     reach = Math.min(
       1,
@@ -18,15 +18,15 @@ export function motionData(piece, corner) {
               : 0,
       ),
     );
-  return [motion.phase, 2 * KINDS[motion.kind] + Math.min(0.999, reach)];
+  return [motion.phase, 2 * MOTION_KINDS[motion.kind] + Math.min(0.999, reach)];
 }
 
 // uErupt 0..1 turns the campfires into pillars of flame, uSince is the seconds since that began. Pillars and embers are built at
 // full size and shrink to nothing in the middle of their fire while uErupt is 0. fires are 1.761 m apart, three to each of 16
 // sides, 13.28 m from the middle. A side that the camera is outside of keeps small fires, so none stands between camera and floor.
 // uTime in seconds. The position is in metres with y up; the arena's middle is at 0.
-export const MOTION_HEAD = 'attribute vec2 aMotion;uniform float uTime,uErupt,uSince;\n';
-export const MOTION_BODY = `{
+export const MOTION_SHADER_HEAD = 'attribute vec2 aMotion;uniform float uTime,uErupt,uSince;\n';
+export const MOTION_SHADER_BODY = `{
   float ph=aMotion.x, kind=floor(aMotion.y*.5+.0001), w=aMotion.y-2.*kind, big=0.; vec2 mid=vec2(0.);
   if(uErupt>0.&&(kind<1.5||kind>3.5&&kind<5.5)){
     float a=floor(atan(transformed.z,transformed.x)/.3926991+.5)*.3926991; vec2 n=vec2(cos(a),sin(a)), t=vec2(-n.y,n.x);

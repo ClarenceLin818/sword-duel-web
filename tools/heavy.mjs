@@ -3,8 +3,8 @@
 //   node tools/heavy.mjs                everybody        node tools/heavy.mjs troll   only these        --json  as data
 // A value with ! misses its target.
 import { fileURLToPath } from 'node:url'; import { filesOf, urlOf } from './scripts.mjs';
-import { needAll } from '../js/definitions/catalog.js'; import { loadWeapons } from '../js/rules/sim.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js';
-await needAll(); loadWeapons();
+import { fetchAllScripts } from '../js/definitions/catalog.js'; import { loadWeapons } from '../js/rules/sim.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js';
+await fetchAllScripts(); loadWeapons();
 const DT=1/120, deg=180/Math.PI;
 // Who hits with his own hands or claws: no shaft to turn and no edge to roll.
 const BARE=['sumo','scoutmaster','witch'];
@@ -22,12 +22,12 @@ const BONE={ r:['stick_r','sword_r','katana','sword','hammer','hand_r','fore_r']
 const targets=id => ({ head:id==='orc'?50:42, turn:15, ramp:.18, rampLight:.12, hold:.15, chest:320, spin:450, spinWhirl:660, slide:.15, roll:240, elbow:150, lead:.05, atShare:.7 });
 
 async function check(B, rows) {
-  const K=B.kit, id=K.id, M=await import(urlOf(`${filesOf(id)}-moves`)), T=targets(id), S=M.SCALE||1;
+  const K=B.kit, id=K.id, M=await import(urlOf(`${filesOf(id)}-moves`)), T=targets(id), S=M.BODY_SCALE||1;
   for (const [move,m] of Object.entries(K.M)) { if (!m.hits?.length||!m.total) continue;
     const h=m.hits[0], last=m.hits.at(-1), n=Math.round(m.total/DT), F=[];
     const names=Object.keys(K.sticks(M.bossPose(m,0))).filter(k => k!=='hoof'), by=h.by==='both'?'r':names.includes(h.by)?h.by:names[0];
     for (let i=0;i<=n;i++) { const t=i*DT, q=M.bossPose(m,t), L=M.bossBones(q), L0=M.bossBones({ ...q, spin:0 }), [a,b]=K.sticks(q)[by], w=L[by]||BONE[by]?.map(k => L[k]).find(Boolean);
-      const go=m.go&&M.along?M.along(m.go,t)*(m.leap?4:1):0, tip=add(b,[0,0,go]), foot=k => { const f=L['foot_'+k]; if (!f) return null; const p=f.at.map(v => v*S); return [p[0],p[1]-M.BODY.ankle*S,p[2]+go]; };
+      const go=m.go&&M.valueAlong?M.valueAlong(m.go,t)*(m.leap?4:1):0, tip=add(b,[0,0,go]), foot=k => { const f=L['foot_'+k]; if (!f) return null; const p=f.at.map(v => v*S); return [p[0],p[1]-M.BODY_SIZES.ankle*S,p[2]+go]; };
       F.push({ t, q, tip, dir:unit(sub(b,a)), edge:w?.z, chest:L0.chest&&yawOf(L0.chest), hips:L0.pelvis&&yawOf(L0.pelvis), spin:q.spin||0, fr:foot('r'), fl:foot('l') }); }
     const v=[0], turn=[0], roll=[0], chest=[0], hips=[0], spin=[0]; let slide=0, elbow=0;
     for (let i=1;i<=n;i++) { const a=F[i-1], b=F[i]; v.push(len(sub(b.tip,a.tip))/DT); turn.push(ang(a.dir,b.dir)*2); // degrees per 1/60 s

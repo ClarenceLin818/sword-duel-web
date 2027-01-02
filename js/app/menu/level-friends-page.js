@@ -1,6 +1,6 @@
 // A level or a Run with friends: the invite, and the waiting room.
 import { comeback } from './menu-parts.js';
-import { RUN } from '../../rules/run.js';
+import { RUN_RULES } from '../../rules/run.js';
 
 export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, weapon, room }) {
   return level => {
@@ -33,7 +33,7 @@ export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, 
           note(
             `${level.tier !== 0 ? comeback(level) : `If you fall, you’re back ${level.at} after a few seconds while the others go on.`} ` +
               `You can’t hurt each other. Every enemy has more health and hits harder the more of you there are. ` +
-              `${level === RUN ? 'The boss' : level.boss} waits until all of you have come across, unless somebody walks up to him.`,
+              `${level === RUN_RULES ? 'The boss' : level.boss} waits until all of you have come across, unless somebody walks up to him.`,
           ),
           note('Your browsers connect directly, so you and each friend can see each other’s internet address. Play with people you trust.'),
         ],
@@ -52,7 +52,7 @@ export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, 
                 ? [
                     act(
                       on
-                        ? level === RUN && game.run
+                        ? level === RUN_RULES && game.run
                           ? 'Start this map again with everyone here'
                           : 'Start again with everyone here'
                         : 'Start ' + level.at,
@@ -65,7 +65,7 @@ export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, 
               hard,
               weapon(),
               ...(game.mode === 'title'
-                ? [act('Play alone while you wait', () => (level === RUN ? game.startRun() : game.explore(level)))]
+                ? [act('Play alone while you wait', () => (level === RUN_RULES ? game.startRun() : game.explore(level)))]
                 : []),
             ]
           : [note('Making your link…')]),

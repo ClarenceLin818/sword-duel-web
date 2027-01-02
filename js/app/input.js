@@ -1,5 +1,5 @@
 // Reads keyboard, mouse, controller and touch as one set of game buttons. Buttons are known by the names the menu shows.
-export const PAD = [
+export const GAMEPAD_BUTTONS = [
     'A',
     'B',
     'X',
@@ -17,8 +17,8 @@ export const PAD = [
     'D-pad left',
     'D-pad right',
   ],
-  MOUSE = ['Left mouse', 'Middle mouse', 'Right mouse', 'Mouse 4', 'Mouse 5'];
-export const nice = event =>
+  MOUSE_BUTTONS = ['Left mouse', 'Middle mouse', 'Right mouse', 'Mouse 4', 'Mouse 5'];
+export const keyName = event =>
   event.code.startsWith('Key')
     ? event.code.slice(3)
     : event.code.startsWith('Digit')
@@ -89,7 +89,7 @@ class Flick {
     return !!twice;
   }
 }
-export const LEVEL = (-14 * Math.PI) / 180; // the camera's usual tilt
+export const USUAL_CAMERA_TILT = (-14 * Math.PI) / 180; // the camera's usual tilt
 // Aiming at another enemy with the mouse while locked on. off: how far the mouse has turned away from the current one, to the right if
 // positive, in radians. It takes twice the mouse movement
 // that turns the free camera as far, see effort, so that what the hand does in a fight keeps the target.
@@ -97,14 +97,18 @@ export const LEVEL = (-14 * Math.PI) / 180; // the camera's usual tilt
 // side.
 // After rest seconds without mouse movement the turn is forgotten at back radians a second, so that small movements never add up.
 const DEG = Math.PI / 180;
-export const AIM = { effort: 2, share: 0.6, least: 12 * DEG, most: 45 * DEG, rest: 0.15, back: 90 * DEG };
+export const TARGET_SWITCH_RULES = { effort: 2, share: 0.6, least: 12 * DEG, most: 45 * DEG, rest: 0.15, back: 90 * DEG };
 // others: the angles from the current enemy to each other one, right positive. Returns { to, off }: the place in others of the one to
 // switch to, or -1, and how far the aim is off from whoever is locked on to then.
-export const aimed = (off, others) => {
+export const chooseTarget = (off, others) => {
   let to = -1,
     gap = Infinity;
   others.forEach((angle, index) => {
-    if (angle * off <= 0 || Math.abs(off) < Math.min(AIM.most, Math.max(AIM.least, AIM.share * Math.abs(angle)))) return;
+    if (
+      angle * off <= 0 ||
+      Math.abs(off) < Math.min(TARGET_SWITCH_RULES.most, Math.max(TARGET_SWITCH_RULES.least, TARGET_SWITCH_RULES.share * Math.abs(angle)))
+    )
+      return;
     const distance = Math.abs(angle - off);
     if (distance < gap) {
       gap = distance;
@@ -113,7 +117,7 @@ export const aimed = (off, others) => {
   });
   if (to < 0) return { to, off };
   const left = off - others[to];
-  return { to, off: Math.abs(left) < AIM.least ? left : 0 };
+  return { to, off: Math.abs(left) < TARGET_SWITCH_RULES.least ? left : 0 };
 };
 export class Input {
   constructor(keys) {
@@ -125,7 +129,7 @@ export class Input {
     this.hush = new Set();
     this.locked = false;
     this.yaw = 0;
-    this.pitch = LEVEL;
+    this.pitch = USUAL_CAMERA_TILT;
     this.wasLock = false;
     this.pads = new Flick();
     this.thumb = new Flick();
@@ -173,7 +177,7 @@ export class Input {
     this.stick.y = y;
     if (this.thumb.move(x, y, now)) this.anew = true;
   } // the stick on a touch screen
-  // The touch screen's Throw button: holds block until ready() says that attack would throw, then presses attack. Gives up after 1.5 s.
+  // The touch screen's Throw button: holds block until isReady() says that attack would throw, then presses attack. Gives up after 1.5 s.
   throw(ready) {
     this.toss ??= { ready, for: 0, go: 0 };
   }
@@ -210,10 +214,10 @@ export class Input {
   hop(direction) {
     if (this.locked) this.hops += Math.sign(direction);
   }
-  // The mouse. Locked on it aims at other enemies, see AIM, and otherwise it turns the camera.
+  // The mouse. Locked on it aims at other enemies, see TARGET_SWITCH_RULES, and otherwise it turns the camera.
   mouse(right, up) {
     if (this.locked) {
-      this.off = Math.max(-AIM.most, Math.min(AIM.most, this.off + right / AIM.effort));
+      this.off = Math.max(-TARGET_SWITCH_RULES.most, Math.min(TARGET_SWITCH_RULES.most, this.off + right / TARGET_SWITCH_RULES.effort));
       this.idle = 0;
     } else this.look(right, up);
   }
@@ -221,7 +225,8 @@ export class Input {
   settle(dt) {
     if (!this.locked) this.off = 0;
     this.idle += dt;
-    if (this.idle > AIM.rest) this.off = Math.sign(this.off) * Math.max(0, Math.abs(this.off) - AIM.back * dt);
+    if (this.idle > TARGET_SWITCH_RULES.rest)
+      this.off = Math.sign(this.off) * Math.max(0, Math.abs(this.off) - TARGET_SWITCH_RULES.back * dt);
   }
   // The right stick, dt seconds of it. Gentle near the middle.
   turn(dt, speed, tilt = 1) {
@@ -248,7 +253,7 @@ export class Input {
       on = action => {
         const names = [...this.names(action), 'touch ' + action];
         if (names.some(name => this.down.has(name) || this.tapped.has(name))) return true;
-        const i = PAD.indexOf(keys[action][1]);
+        const i = GAMEPAD_BUTTONS.indexOf(keys[action][1]);
         return !!(pad && pad.buttons[i]?.pressed && !this.hush.has(i));
       };
     const ax = pad ? pad.axes.map(tilt => (Math.abs(tilt) < 0.18 ? 0 : tilt)) : [0, 0],

@@ -1,7 +1,7 @@
 // The cannon that shoots a player over to the boss's arena, and the landing there.
-import { ISLAND } from './level-numbers.js';
-import { STEP } from '../../rules/sim.js';
-import { slid, LANDING } from '../../rules/landing.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS } from '../../rules/sim.js';
+import { landingSlide, DEEP_LANDING } from '../../rules/landing.js';
 
 export const withCannon = (Base, { at, CANNON, SHOT, playerAt, flight, TOP }) =>
   class extends Base {
@@ -23,7 +23,7 @@ export const withCannon = (Base, { at, CANNON, SHOT, playerAt, flight, TOP }) =>
       if (
         this.barred ||
         busy ||
-        this.atCannon > ISLAND.board ||
+        this.atCannon > LEVEL_ENGINE_RULES.board ||
         this.crew.some(i => {
           const friend = state.f[i];
           return friend.shot >= 0 && friend.shot < SHOT.load + 0.25;
@@ -59,9 +59,9 @@ export const withCannon = (Base, { at, CANNON, SHOT, playerAt, flight, TOP }) =>
       const state = this.s,
         player = this.p,
         was = player.shot,
-        side = ISLAND.rows[playerAt(this.me)];
-      player.shot += STEP;
-      player.t += STEP;
+        side = LEVEL_ENGINE_RULES.rows[playerAt(this.me)];
+      player.shot += STEP_SECONDS;
+      player.t += STEP_SECONDS;
       player.face = Math.PI / 2;
       const since = player.shot - SHOT.load;
       if (since < 0) {
@@ -94,8 +94,8 @@ export const withCannon = (Base, { at, CANNON, SHOT, playerAt, flight, TOP }) =>
       const player = this.p;
       if (player.state === 'rise') {
         player.vx = player.vz = 0;
-        player.x += slid(player.t + STEP) - slid(player.t);
-        if (player.t >= LANDING.total - 1e-6) this.set(player, 'free');
+        player.x += landingSlide(player.t + STEP_SECONDS) - landingSlide(player.t);
+        if (player.t >= DEEP_LANDING.total - 1e-6) this.set(player, 'free');
         return;
       }
       if (player.fresh && (i.forward || i.side || i.attack || i.dash || i.roll || i.jump || player.trig >= 0 || player.state !== 'free'))

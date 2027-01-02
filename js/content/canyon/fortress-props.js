@@ -4,7 +4,7 @@
 // What the words mean and how they are turned with their area: area-props.js. Everything that somebody could walk into also stands in the
 // way.
 const DEGREE = Math.PI / 180;
-export const FORT_PAINT = {
+export const FORTRESS_PAINT = {
   roof: { hex: '#8E2F24' },
   roof2: { hex: '#74261F' },
   wall: { hex: '#7A4A38' },
@@ -13,7 +13,7 @@ export const FORT_PAINT = {
   glow: { hex: '#FF9A3C', unlit: true },
 };
 const PLACED = { gatehouse: 2, watchtower: 2, pole: 2, brazier: -1, drum: 2, burrow: 2, keep: 2, dais: 2, ribring: -1 };
-export const fortress = tools => {
+export const fortressProps = tools => {
   const { add, on, thing, block, flames, skull, rr: randomIn } = tools;
   // The way out of a thing's own directions into the world, for what stands in the way.
   const stops = (x, z, yaw) => (ahead, right, width, height) =>

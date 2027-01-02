@@ -25,7 +25,7 @@ export const noise = (x, y) => {
 };
 
 // How far x, z is from the line from start to end, each [x, z, height], and how high the line is there.
-export const seg = (x, z, start, end) => {
+export const distanceToSegment = (x, z, start, end) => {
   const alongX = end[0] - start[0],
     alongZ = end[1] - start[1],
     share = clamp(((x - start[0]) * alongX + (z - start[1]) * alongZ) / (alongX * alongX + alongZ * alongZ || 1), 0, 1);
@@ -40,7 +40,7 @@ const turn = (one, other) => Math.atan2(Math.sin(one - other), Math.cos(one - ot
     return lerp(height, (i + step(0.55, 1, part)) * tread, flatness);
   };
 // The line round a cave with rounded walls: how far its outside is from the middle, wide and deep in metres, turned by so many degrees.
-export const round = ([middleX, middleZ], wide, deep, by = 0) =>
+export const caveOutline = ([middleX, middleZ], wide, deep, by = 0) =>
   [...Array(24)].map((_, i) => {
     const angle = i * 15 * DEGREE,
       swell = 1 + 0.05 * Math.sin(i * 2.3),
@@ -53,14 +53,15 @@ export const round = ([middleX, middleZ], wide, deep, by = 0) =>
 
 const BODY = 0.35; // how far from things the middle of a body stays
 // a palisade: how far outside its place it stands, how thick it is, and how far from a way it has to be
-export const RIM = { off: 0.75, thick: 0.72, clear: 0.45 };
+export const PALISADE_SIZES = { off: 0.75, thick: 0.72, clear: 0.45 };
 // Someone can go as far as the rock itself: to where the ground is no longer level with a floor nearby. up, down: how much higher or lower
 // it may be. near, far: how far that floor may be away, for any floor and for the nearest one.
 const ROCK = { up: 0.9, down: 0.7, near: 1.6, far: 3.2 };
 
 // What a land is made of:
 // pads: level places [x, z, radius, height]. ways: { kind, w: half the width, p: [[x, z, height], ...] }.
-// caves: { mid, line: see round, floor, wall: how thick, high: inside, top: the height of the roof, door:{ a: its angle, half: half its
+// caves: { mid, line: see caveOutline, floor, wall: how thick, high: inside, top: the height of the roof, door:{ a: its angle, half: half
+// its
 // width as an angle, high }, shelf(x, z): how much higher the floor is there, near: [x, z], how far from the middle it still counts }.
 // decks: platforms with a ramp: { at, turn: the way one walks up, long, wide, up: height over base, base, ramp: how long, side: how much
 // narrower the ramp is on each side }.
@@ -157,7 +158,7 @@ export function landFrom({
       let closest = 1e9,
         y = 0;
       for (let i = 1; i < way.p.length; i++) {
-        const stretch = seg(x, z, way.p[i - 1], way.p[i]);
+        const stretch = distanceToSegment(x, z, way.p[i - 1], way.p[i]);
         if (stretch[0] < closest) [closest, y] = stretch;
       }
       take(closest - way.w, y, way.kind);
@@ -297,20 +298,23 @@ export function landFrom({
   // ---------- the fences, and what stops somebody ----------
   function fenced(x, z) {
     for (const [[padX, padZ, radius], from, to] of rims) {
-      const off = Math.hypot(x - padX, z - padZ) - radius - RIM.off;
-      if (Math.abs(off) > RIM.thick / 2 + BODY) continue;
+      const off = Math.hypot(x - padX, z - padZ) - radius - PALISADE_SIZES.off;
+      if (Math.abs(off) > PALISADE_SIZES.thick / 2 + BODY) continue;
       let angle = Math.atan2(z - padZ, x - padX) / DEGREE;
       while (angle < from - 2) angle += 360;
       while (angle - 360 >= from - 2) angle -= 360;
       if (
         angle <= to + 2 &&
-        floorAt(padX + Math.cos(angle * DEGREE) * (radius + RIM.off), padZ + Math.sin(angle * DEGREE) * (radius + RIM.off)).d >= RIM.clear
+        floorAt(
+          padX + Math.cos(angle * DEGREE) * (radius + PALISADE_SIZES.off),
+          padZ + Math.sin(angle * DEGREE) * (radius + PALISADE_SIZES.off),
+        ).d >= PALISADE_SIZES.clear
       )
         return true;
     }
     return ropes.some(rope =>
       rope.some((point, i) =>
-        i ? seg(x, z, [...rope[i - 1], 0], [...point, 0])[0] < BODY : Math.hypot(x - point[0], z - point[1]) < BODY + 0.08,
+        i ? distanceToSegment(x, z, [...rope[i - 1], 0], [...point, 0])[0] < BODY : Math.hypot(x - point[0], z - point[1]) < BODY + 0.08,
       ),
     );
   }
@@ -330,7 +334,7 @@ export function landFrom({
       if (fits(Math.hypot(x - padX, z - padZ) - radius, floorHeight)) return true;
     for (const way of ways)
       for (let i = 1; i < way.p.length; i++) {
-        const [distance, floorHeight] = seg(x, z, way.p[i - 1], way.p[i]);
+        const [distance, floorHeight] = distanceToSegment(x, z, way.p[i - 1], way.p[i]);
         if (fits(distance - way.w, floorHeight)) return true;
       }
     return nearest < ROCK.far && good(nearestHeight);

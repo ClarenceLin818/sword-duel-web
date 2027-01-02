@@ -1,11 +1,11 @@
 // How Bullhorn looks, for boss-view.js, which explains what is in a look. Fetched with the first fight that he is in, see catalog.js.
 import * as bull from './bullhorn-moves.js';
 import * as BULL from './bullhorn-model.js';
-import { Cracks } from '../../../drawing/ground-cracks.js';
-import { appears } from '../../../definitions/registry.js';
+import { GroundCracks } from '../../../drawing/ground-cracks.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
 // The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.
-class Split extends Cracks {
+class Split extends GroundCracks {
   constructor(...options) {
     super(...options);
     this.root.scale.setScalar(0.5);
@@ -19,11 +19,11 @@ class Split extends Cracks {
   }
 }
 
-appears('treelog', {
+registerLargeLook('treelog', {
   moves: bull,
-  parts: BULL.PARTS,
-  paint: BULL.PAINT,
-  fury: BULL.FURY,
+  parts: BULL.MODEL_PARTS,
+  paint: BULL.PAINT_COLORS,
+  fury: BULL.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
   eyes: 0.215,
   pupils: 0.21,

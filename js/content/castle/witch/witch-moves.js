@@ -3,34 +3,34 @@
 // From half her health on an old one, bent double, who runs on hands and feet and slashes with her long nails. Her size, moves, skeleton
 // and the shape of her kimono.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as scoutmaster-moves.js.
-// Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+// Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up, forward].
 import {
-  R,
-  add,
-  cross,
-  aimed,
-  frame,
-  put,
-  pointing,
-  trunkOf,
-  shoulderOf,
-  legs,
-  ease,
-  track,
-  along,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  directionTo,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  easeInOut,
+  trackAt,
+  valueAlong,
   sub,
   dot,
   len,
   unit,
-  arm,
-  elbow,
+  placeArm,
+  elbowPole,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-export { along };
-import { blows } from '../../../definitions/numbers.js';
-const HURT = blows('witch'); // damage and posture of every attack
-export const SCALE = 1.5;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+export { valueAlong };
+import { attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('witch'); // damage and posture of every attack
+export const BODY_SCALE = 1.5;
+export const BODY_SIZES = {
   hip: 0.86,
   spine: 0.97,
   shoulder: [0.16, 1.27, 0],
@@ -53,15 +53,15 @@ export const BODY = {
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from her own middle on the floor.
 // x points right, y up along the part (for arms and legs: from the joint outwards), z forwards.
-const trunk = pose => trunkOf(BODY, pose, 0.35 + 0.35 * pose.low);
+const trunk = pose => trunkBones(BODY_SIZES, pose, 0.35 + 0.35 * pose.low);
 // r, l: the palms. rc, lc: how far the fingers bend towards her middle, degrees. re, le: how high the elbows are held, 0 to 1. low: 1 while
 // she runs on hands and feet, 0 when upright. old: which of her two shapes.
 export function bossBones(pose) {
-  const body = BODY,
+  const body = BODY_SIZES,
     [pitch, yaw, roll] = pose.c,
     frames = trunk(pose);
-  frames.head = frame(
-    put(frames.chest, [0, body.neck - body.spine, 0]),
+  frames.head = boneFrame(
+    pointOnBone(frames.chest, [0, body.neck - body.spine, 0]),
     pitch * 0.3 + pose.look,
     yaw * 0.25 + (pose.aside || 0),
     roll * 0.5 + pose.tilt,
@@ -70,13 +70,23 @@ export function bossBones(pose) {
     ['r', 1],
     ['l', -1],
   ]) {
-    const shoulder = shoulderOf(body, frames.chest, sign),
+    const shoulder = shoulderPoint(body, frames.chest, sign),
       edge = pose[side + 'e'],
-      { hand, y } = arm(frames, side, shoulder, pose[side], body.upper, body.fore, elbow(frames.chest, sign, 85 * edge), false, pose.led),
-      angle = pose[side + 'c'] * R;
+      { hand, y } = placeArm(
+        frames,
+        side,
+        shoulder,
+        pose[side],
+        body.upper,
+        body.fore,
+        elbowPole(frames.chest, sign, 85 * edge),
+        false,
+        pose.led,
+      ),
+      angle = pose[side + 'c'] * RADIANS_PER_DEGREE;
     const inner = unit(
         sub(
-          add(
+          addVectors(
             frames.chest.x.map(value => -value * sign),
             frames.chest.z,
             0.35,
@@ -85,7 +95,7 @@ export function bossBones(pose) {
             value =>
               value *
               dot(
-                add(
+                addVectors(
                   frames.chest.x.map(value => -value * sign),
                   frames.chest.z,
                   0.35,
@@ -95,14 +105,14 @@ export function bossBones(pose) {
           ),
         ),
       ),
-      palm = add(
+      palm = addVectors(
         inner.map(value => value * Math.cos(angle)),
         y,
         -Math.sin(angle),
       ); // the palms face each other
-    frames['hand_' + side] = pointing(
+    frames['hand_' + side] = frameAlong(
       hand,
-      add(
+      addVectors(
         y.map(value => value * Math.cos(angle)),
         inner,
         Math.sin(angle),
@@ -110,26 +120,26 @@ export function bossBones(pose) {
       palm,
     );
   }
-  legs(frames, body, pose, 0.12 + 0.5 * pose.low, -6);
+  placeLegs(frames, body, pose, 0.12 + 0.5 * pose.low, -6);
   frames.mane = { ...frames.head };
   return frames;
 }
 // Where her arms are, in real metres: [elbow, tip of the nails or the knife] for each. This is what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const bones = bossBones(pose),
     result = {},
-    body = BODY;
+    body = BODY_SIZES;
   for (const side of ['r', 'l']) {
     const hand = bones['hand_' + side];
     result[side] = [
       bones['fore_' + side].at,
-      add(hand.at, hand.y, body.hand + (pose.old > 0.5 ? body.nails : side === 'r' ? body.knife : 0)),
-    ].map(list => list.map(x => x * SCALE));
+      addVectors(hand.at, hand.y, body.hand + (pose.old > 0.5 ? body.nails : side === 'r' ? body.knife : 0)),
+    ].map(list => list.map(x => x * BODY_SCALE));
   }
   return result;
 }
 // How far a pose asks a hand to be beyond the end of its arm. Close to zero for every move.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   const bones = bossBones(pose);
   return Math.max(...['r', 'l'].map(side => len(sub(bones['hand_' + side].at, pose[side]))));
 };
@@ -169,7 +179,7 @@ function drawn(move) {
     STOP = move.old || move.shifts ? OLD : YOUNG,
     size = move.tracks || {},
     end = move.stays ? null : move.total,
-    start = move.after && (name => track(move.after.lines[name], move.after.chain)),
+    start = move.after && (name => trackAt(move.after.lines[name], move.after.chain)),
     line = (name, part, keys = size[name] || []) => [
       [0, ...(move.from?.[name] || start?.(name) || REST[part])],
       ...keys,
@@ -183,7 +193,7 @@ function drawn(move) {
     head: line('head', 'head'),
     low: line('low', 'low'),
   };
-  const go = time => (move.go && !move.leap ? along(move.go, time) / SCALE : 0),
+  const go = time => (move.go && !move.leap ? valueAlong(move.go, time) / BODY_SCALE : 0),
     feet = ['right', 'left'].map((name, i) => {
       const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
         steps = (size[name] || []).map(([start, end, x, z, hold = 0.05, y = 0]) => ({
@@ -201,7 +211,7 @@ function drawn(move) {
           }
           if (time > step.a) {
             const share = (time - step.a) / (step.b - step.a),
-              eased = ease((share - 0.12) / 0.76);
+              eased = easeInOut((share - 0.12) / 0.76);
             at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
             at[1] += step.h * Math.sin(share * Math.PI);
           }
@@ -213,10 +223,10 @@ function drawn(move) {
   return { ...move, lines, footing: feet };
 }
 const reach = (pose, chest, side, scale, [out, up, far, curl, edge]) => {
-  pose[side] = add(
-    put(chest, [BODY.shoulder[0] * scale, BODY.shoulder[1] - BODY.spine, 0]),
+  pose[side] = addVectors(
+    pointOnBone(chest, [BODY_SIZES.shoulder[0] * scale, BODY_SIZES.shoulder[1] - BODY_SIZES.spine, 0]),
     (value => chest.x.map((unused, index) => chest.x[index] * value[0] + chest.y[index] * value[1] + chest.z[index] * value[2]))(
-      aimed(out * scale, up),
+      directionTo(out * scale, up),
     ),
     far,
   );
@@ -225,21 +235,21 @@ const reach = (pose, chest, side, scale, [out, up, far, curl, edge]) => {
   pose[side + 'e'] = edge;
 };
 export function bossPose(clip, time, far = 1) {
-  if (clip.gait === 'crawl') return { ...sprinting(clip, time), led: ledAt(clip, time), low: lowOf(clip) };
+  if (clip.gait === 'crawl') return { ...sprinting(clip, time), led: ruleShareAt(clip, time), low: levelRuleCounts(clip) };
   time = Math.max(0, Math.min(clip.total, time));
   const lines = clip.lines,
-    hands = track(lines.head, time),
+    hands = trackAt(lines.head, time),
     old = clip.shifts ? +(time > clip.burst) : +!!clip.old,
     pose = {
-      led: ledAt(clip, time),
-      p: track(lines.hips, time),
-      c: track(lines.body, time),
-      turn: track(lines.body, time + LEAD)[1] * 0.55,
+      led: ruleShareAt(clip, time),
+      p: trackAt(lines.hips, time),
+      c: trackAt(lines.body, time),
+      turn: trackAt(lines.body, time + LEAD)[1] * 0.55,
       look: hands[0],
       tilt: hands[1],
       jaw: hands[2],
       aside: 0,
-      low: track(lines.low, time)[0],
+      low: trackAt(lines.low, time)[0],
       old,
       spin: 0,
       up: 0,
@@ -248,14 +258,14 @@ export function bossPose(clip, time, far = 1) {
     };
   if (clip.shakes)
     for (const [before, after, much] of clip.shakes) {
-      const scale = ease((time - before) / 0.08) * (1 - ease((time - after + 0.12) / 0.12));
+      const scale = easeInOut((time - before) / 0.08) * (1 - easeInOut((time - after + 0.12) / 0.12));
       pose.look += much * scale * Math.sin(time * 61);
       pose.tilt += much * 1.3 * scale * Math.sin(time * 47);
       pose.c[1] += much * 0.5 * scale * Math.sin(time * 39);
       pose.c[2] += much * 0.35 * scale * Math.sin(time * 53);
     }
   if (clip.air) {
-    const [y] = track(clip.air, time);
+    const [y] = trackAt(clip.air, time);
     pose.p[1] += y;
     pose.fr[1] += y;
     pose.fl[1] += y;
@@ -265,11 +275,11 @@ export function bossPose(clip, time, far = 1) {
     ['r', 1],
     ['l', -1],
   ])
-    reach(pose, chest, side, sign, track(lines[side], time));
+    reach(pose, chest, side, sign, trackAt(lines[side], time));
   if (clip.grips) clip.grips(pose, time);
   return pose;
 }
-export const mixPose = (from, to, share) => {
+export const mixBossPoses = (from, to, share) => {
   const pose = {};
   for (const name in to)
     pose[name] = Array.isArray(to[name])
@@ -283,14 +293,14 @@ export const mixPose = (from, to, share) => {
 // A gallop: both hands land, one just after the other, then both feet come through on the outside of them, and she stretches out and flies
 // for a moment. phase 0..1 is one bound.
 // k: how fast, 0 to 1. Everything is seen from her middle, so what stands on the floor slides back.
-export const GALLOP = { cycle: 0.4 };
+export const GALLOP_STEPS = { cycle: 0.4 };
 function crawl(phase, share = 1) {
   const shareAt = x => ((x % 1) + 1) % 1,
     on = (at, from, to) => {
       const swing = shareAt(phase - at);
       if (swing < 0.3) return [from + ((to - from) * swing) / 0.3, 0];
       const value = (swing - 0.3) / 0.7;
-      return [to + (from - to) * ease(value), Math.sin(Math.PI * value)];
+      return [to + (from - to) * easeInOut(value), Math.sin(Math.PI * value)];
     },
     wave = Math.sin(phase * 2 * Math.PI),
     late = Math.cos(phase * 2 * Math.PI);
@@ -331,9 +341,9 @@ function crawl(phase, share = 1) {
   return pose;
 }
 const sprinting = (clip, time) => {
-  const pose = crawl(time / GALLOP.cycle),
-    eased = ease(time / 0.2);
-  return eased < 1 ? mixPose(guardOf(1), pose, eased) : pose;
+  const pose = crawl(time / GALLOP_STEPS.cycle),
+    eased = easeInOut(time / 0.2);
+  return eased < 1 ? mixBossPoses(guardOf(1), pose, eased) : pose;
 };
 
 // ---------- her two holds ----------
@@ -341,7 +351,7 @@ const sprinting = (clip, time) => {
 // then, in real metres. from, until: how long it goes on; release: when she lets go. at: when it hurts. pose: how they hang there, see
 // dangle in view.js.
 // feed: she draws them up against her, and her teeth go into the neck. maul: she has them on the floor under her.
-export const FEED = {
+export const BITE_TIMES = {
   near: 0.26,
   ahead: 0.6,
   lift: 0.42,
@@ -354,7 +364,7 @@ export const FEED = {
 };
 // eye: where the camera goes, for the one who is held: degrees from her front, metres away and up, the height it looks at, and how far in
 // front of her. then: from that second on it moves to a second place, low and beside the two faces, for the bite
-export const MAUL = {
+export const MAUL_TIMES = {
   near: 0.16,
   ahead: 0.32,
   lift: 0,
@@ -373,11 +383,12 @@ export const MAUL = {
     then: { from: 0.99, over: 0.34, turn: 68, away: 3.0, up: 0.8, look: 0.16, mid: 0.8 },
   },
 };
-export const HOLDS = { feed: FEED, maul: MAUL };
-export function carried(time, from, entry = FEED) {
-  const scale = ease((time - entry.up[0]) / (entry.up[1] - entry.up[0])) * (1 - ease((time - entry.until) / (entry.release - entry.until)));
+export const GRAB_TIMES = { feed: BITE_TIMES, maul: MAUL_TIMES };
+export function carriedAt(time, from, entry = BITE_TIMES) {
+  const scale =
+    easeInOut((time - entry.up[0]) / (entry.up[1] - entry.up[0])) * (1 - easeInOut((time - entry.until) / (entry.release - entry.until)));
   return [
-    from + (entry.ahead - from) * ease(time / entry.near) + 0.25 * ease((time - entry.until) / (entry.release - entry.until)),
+    from + (entry.ahead - from) * easeInOut(time / entry.near) + 0.25 * easeInOut((time - entry.until) / (entry.release - entry.until)),
     entry.lift * scale,
   ];
 }
@@ -386,8 +397,8 @@ export function carried(time, from, entry = FEED) {
 // hits, go, aim, chain, front, tall: as in big-toast-moves.js. steady times: everything is at speed 1. leap: how far go is, at least and at
 // most; she covers exactly the distance to the player.
 // A fan of three small knives out of her sleeve, while she glides backwards.
-export const THROWS = { knives: { out: 0.5, hand: 'r' }, knives2: { out: 0.36, hand: 'l' }, potion: { out: 0.86, hand: 'r' } };
-const thrown = key => [{ at: THROWS[key].out, end: THROWS[key].out + 0.02, by: 'none' }];
+export const WITCH_THROWS = { knives: { out: 0.5, hand: 'r' }, knives2: { out: 0.36, hand: 'l' }, potion: { out: 0.86, hand: 'r' } };
+const thrown = key => [{ at: WITCH_THROWS[key].out, end: WITCH_THROWS[key].out + 0.02, by: 'none' }];
 const knives = {
   name: 'Sleeve knives',
   side: 'parryL',
@@ -713,12 +724,12 @@ const flit = {
     head: [[0.2, 3, 0, 0]],
   },
 };
-export const FLIT = { from: 0.06, until: 0.4, far: 3.6 };
+export const FLIT_RULES = { from: 0.06, until: 0.4, far: 3.6 };
 // She has someone: she pulls them up against her, bends their head aside with one hand and bites.
 const grip = (pose, time, entry, hands, key) => {
-  const [ahead, lift] = carried(time, entry.ahead, entry);
+  const [ahead, lift] = carriedAt(time, entry.ahead, entry);
   for (const side of ['r', 'l']) {
-    const to = hands[side].map((value, axis) => value + (axis === 1 ? lift : axis === 2 ? ahead : 0)).map(value => value / SCALE);
+    const to = hands[side].map((value, axis) => value + (axis === 1 ? lift : axis === 2 ? ahead : 0)).map(value => value / BODY_SCALE);
     pose[side] = mix(pose[side], to, key);
     pose[side + 'c'] = mix(pose[side + 'c'], 30, key);
     pose[side + 'e'] = mix(pose[side + 'e'], 0.35, key);
@@ -732,7 +743,7 @@ const feed = {
   total: 2.6,
   aim: 0,
   ...HURT.feed,
-  hits: FEED.at.map(at => ({ at, end: at + 0.05, by: 'both' })),
+  hits: BITE_TIMES.at.map(at => ({ at, end: at + 0.05, by: 'both' })),
   go: [
     [0, 0],
     [1, 0],
@@ -743,7 +754,13 @@ const feed = {
     [1.36, 1.48, 3],
   ],
   grips: (pose, time) =>
-    grip(pose, time, FEED, { r: [0.05, 1.36, 0.2], l: [-0.26, 0.86, 0.24] }, ease(time / 0.18) * (1 - ease((time - FEED.until) / 0.1))),
+    grip(
+      pose,
+      time,
+      BITE_TIMES,
+      { r: [0.05, 1.36, 0.2], l: [-0.26, 0.86, 0.24] },
+      easeInOut(time / 0.18) * (1 - easeInOut((time - BITE_TIMES.until) / 0.1)),
+    ),
   from: {
     r: [-14, -2, 0.46, 50, 0.5],
     l: [-14, -2, 0.46, 50, 0.5],
@@ -755,8 +772,8 @@ const feed = {
   },
   tracks: {
     both: [
-      [FEED.until, -4, 0, 0.46, 20, 0.5],
-      [FEED.release, 16, -2, 0.66, -18, 0.5],
+      [BITE_TIMES.until, -4, 0, 0.46, 20, 0.5],
+      [BITE_TIMES.release, 16, -2, 0.66, -18, 0.5],
       [1.98, 34, -10, 0.64, -16, 0.3],
       [2.24, 16, -40, 0.52, 6, 0.2],
     ],
@@ -1121,19 +1138,19 @@ const skitter = {
     ],
   },
 };
-export const SCUTTLE = { from: 0.02, until: 0.4, far: 3.4 };
+export const SCUTTLE_RULES = { from: 0.02, until: 0.4, far: 3.4 };
 // She drops on hands and feet and runs. The rules decide when she jumps.
-export const RUN = { speed: 10.5, near: 7.6, most: 2.6, least: 0.32, turn: 2.6 };
+export const RUN_RULES_OF_WITCH = { speed: 10.5, near: 7.6, most: 2.6, least: 0.32, turn: 2.6 };
 const sprint = {
   name: 'On all fours',
   old: true,
   gait: 'crawl',
   side: 'parryL',
   calls: true,
-  total: RUN.most,
+  total: RUN_RULES_OF_WITCH.most,
   aim: 0,
   ...HURT.sprint,
-  hits: [{ at: RUN.most - 0.02, end: RUN.most - 0.01, by: 'none' }],
+  hits: [{ at: RUN_RULES_OF_WITCH.most - 0.02, end: RUN_RULES_OF_WITCH.most - 0.01, by: 'none' }],
   go: [
     [0, 0],
     [1, 0],
@@ -1255,8 +1272,8 @@ const swipe = time => [
     [time - 0.075, 58, -36 * scale, 9 * scale],
     [time + 0.05, 72, 32 * scale, -8 * scale],
   ],
-  RAKES = MAUL.at.slice(0, 4),
-  BITE = MAUL.at[4];
+  RAKES = MAUL_TIMES.at.slice(0, 4),
+  BITE = MAUL_TIMES.at[4];
 const maul = {
   name: 'Mauling',
   old: true,
@@ -1266,9 +1283,9 @@ const maul = {
   total: 2.74,
   aim: 0,
   ...HURT.maul,
-  hits: MAUL.at.map((at, i) => ({ at, end: at + 0.07, by: at === BITE ? 'teeth' : 'rl'[i % 2] })),
+  hits: MAUL_TIMES.at.map((at, i) => ({ at, end: at + 0.07, by: at === BITE ? 'teeth' : 'rl'[i % 2] })),
   go: [
-    [MAUL.until, 0],
+    [MAUL_TIMES.until, 0],
     [2.31, -2.6],
   ],
   slides: true,
@@ -1289,7 +1306,7 @@ const maul = {
       ...swipe(RAKES[2]),
       [BITE - 0.2, 46, 26, 0.6, 10, 0.7],
       [BITE - 0.02, 34, -18, 0.6, 26, 0.6],
-      [MAUL.until, 34, -18, 0.6, 26, 0.6],
+      [MAUL_TIMES.until, 34, -18, 0.6, 26, 0.6],
       [2.01, 20, 16, 0.66, 0, 0.5],
       [2.21, 30, 2, 0.6, 10, 0.5],
       [2.43, 24, -14, 0.56, 16, 0.4],
@@ -1300,7 +1317,7 @@ const maul = {
       ...swipe(RAKES[3]),
       [BITE - 0.2, 46, 26, 0.6, 10, 0.7],
       [BITE - 0.02, 34, -18, 0.6, 26, 0.6],
-      [MAUL.until, 34, -18, 0.6, 26, 0.6],
+      [MAUL_TIMES.until, 34, -18, 0.6, 26, 0.6],
       [2.01, 20, 16, 0.66, 0, 0.5],
       [2.21, 30, 2, 0.6, 10, 0.5],
       [2.43, 24, -14, 0.56, 16, 0.4],
@@ -1311,7 +1328,7 @@ const maul = {
       [BITE, 106, 0, 0],
       [BITE + 0.16, 104, 0, 0],
       [BITE + 0.28, 98, 0, 0],
-      [MAUL.until, 104, 0, 0],
+      [MAUL_TIMES.until, 104, 0, 0],
       [1.99, 60, 0, 0],
       [2.21, 74, 0, 0],
       [2.43, 60, 0, 0],
@@ -1321,7 +1338,7 @@ const maul = {
       [0.79, 0, -0.36, -0.14],
       [BITE - 0.2, 0, -0.34, -0.16],
       [BITE, 0, -0.47, 0.02],
-      [MAUL.until, 0, -0.47, 0.02],
+      [MAUL_TIMES.until, 0, -0.47, 0.02],
       [2.03, 0, -0.16, -0.1],
       [2.23, 0, -0.44, -0.16],
       [2.43, 0, -0.3, -0.12],
@@ -1331,7 +1348,7 @@ const maul = {
       [BITE - 0.18, -62, 0, 1],
       [BITE - 0.04, 14, 0, 1],
       [BITE + 0.02, 22, 0, 0.2],
-      [MAUL.until, 18, 0, 0.3],
+      [MAUL_TIMES.until, 18, 0, 0.3],
       [2.03, -60, 0, 1],
       [2.39, -54, 0, 0.4],
     ],
@@ -1872,7 +1889,7 @@ const guardOf = old => bossPose((old ? WITCH_WILD : WITCH_CLIPS).guard, 0);
 // The young one takes small steps that nobody sees under her kimono, so she seems to float, and leans a little into her way. The old one
 // scuttles with bent knees, her head low and her arms swinging.
 // phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right; k how fast.
-export const STRIDE = { cycle: 0.62, speed: 3.0 };
+export const STRIDE_LENGTH = { cycle: 0.62, speed: 3.0 };
 export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0, old = 0) {
   const pose = guardOf(old),
     foot = phaseNow => {
@@ -1938,7 +1955,7 @@ const WAYS = Array.from(
   { length: sides },
   (unused, index) => Math.PI / 2 + (index < 5 ? FRONT[index] : 0.4 + ((2 * Math.PI - 0.8) * (index - 4)) / 12),
 );
-export const ROBE = {
+export const ROBE_SHAPE = {
   round: sides,
   young: {
     fold: 0.006,
@@ -1966,38 +1983,38 @@ export const ROBE = {
     ],
   },
 }; // rows: [on the thigh or the shin, how far down it, half its width and depth there besides the distance between the legs]
-export function robe(bones, lag = [0, 0], old = false) {
-  const entry = old ? ROBE.old : ROBE.young,
+export function robePoints(bones, lag = [0, 0], old = false) {
+  const entry = old ? ROBE_SHAPE.old : ROBE_SHAPE.young,
     movedX = bones.pelvis.x;
   return entry.rows.map(([low, share, wide, deep], i) => {
     const on = key => {
         const after = bones[(low ? 'shin_' : 'thigh_') + key];
-        return add(after.at, after.y, share * (low ? BODY.shin : BODY.thigh));
+        return addVectors(after.at, after.y, share * (low ? BODY_SIZES.shin : BODY_SIZES.thigh));
       },
       spot = on('r'),
       nextSpot = on('l'),
-      chest = add(
-        add(spot, nextSpot).map(value => value / 2),
+      chest = addVectors(
+        addVectors(spot, nextSpot).map(value => value / 2),
         [lag[0], 0, lag[1]],
         ((i - 1) / (entry.rows.length - 2)) ** 2 * (i > 1),
       ),
       leg = low ? 'shin_' : 'thigh_';
-    let y = unit(add(bones[leg + 'r'].y, bones[leg + 'l'].y));
-    if (dot(y, bones.pelvis.y) > -0.05) y = unit(add(y, bones.pelvis.y, -0.6));
-    const up = ease((-y[1] - 0.45) / 0.4);
+    let y = unit(addVectors(bones[leg + 'r'].y, bones[leg + 'l'].y));
+    if (dot(y, bones.pelvis.y) > -0.05) y = unit(addVectors(y, bones.pelvis.y, -0.6));
+    const up = easeInOut((-y[1] - 0.45) / 0.4);
     y = unit(
-      add(
+      addVectors(
         y.map(value => value * (1 - up)),
         [0, -1, 0],
         up,
       ),
     );
-    const x = unit(add(movedX, y, -dot(movedX, y))),
-      z = cross(y, x),
+    const x = unit(addVectors(movedX, y, -dot(movedX, y))),
+      z = crossProduct(y, x),
       half = sub(spot, nextSpot).map(value => value / 2),
       last = i === entry.rows.length - 1;
     return WAYS.map((way, index) => {
-      const distance = add(
+      const distance = addVectors(
           x.map(value => value * Math.cos(way)),
           z,
           Math.sin(way),
@@ -2006,8 +2023,8 @@ export function robe(bones, lag = [0, 0], old = false) {
           Math.abs(dot(half, distance)) +
           1 / Math.hypot(Math.cos(way) / wide, Math.sin(way) / deep) +
           (i > 1 && index > 4 ? entry.fold * (index % 2 ? 1 : -1) : 0);
-      let hips = add(chest, distance, far);
-      if (last && entry.rag) hips = add(hips, y, (index % 2 ? -1 : 0.6) * entry.rag * (0.6 + 0.4 * Math.sin(index * 2.3)));
+      let hips = addVectors(chest, distance, far);
+      if (last && entry.rag) hips = addVectors(hips, y, (index % 2 ? -1 : 0.6) * entry.rag * (0.6 + 0.4 * Math.sin(index * 2.3)));
       return [hips[0], Math.max(0.012, hips[1]), hips[2]];
     });
   });

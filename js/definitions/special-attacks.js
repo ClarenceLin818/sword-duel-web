@@ -1,13 +1,13 @@
 // The rules of the attacks that are more than a plain blow: the first attack after a parry, the attacks out of a sprint, a dash, a roll
 // and a jump, and the critical strike. Their clips are in moves.js. Seconds, metres and degrees.
-import { YELLOW } from './attack-types.js';
-import { each } from './weapons.js';
+import { YELLOW_FLASH } from './attack-types.js';
+import { forEachWeapon } from './weapons.js';
 
 // A parry guarantees a hit. The parried fighter can do nothing until the winner's first attack has had time to land, even if it starts
 // window seconds after the parry freeze. An attack started within the lock also steps up to step metres further than usual, just enough
 // to reach.
 // reach: how far apart two fighters can stand for the first attack to land.
-export const RIPOSTE = { window: 0.4, step: 0.7, spare: 0.05, reach: each(weapon => weapon.riposte) };
+export const RIPOSTE = { window: 0.4, step: 0.7, spare: 0.05, reach: forEachWeapon(weapon => weapon.riposte) };
 // firstHit: the winner's first attack, press to hit, at its own speed.
 export const lockAfterParry = firstHit => firstHit + RIPOSTE.window;
 export const riposteStep = (weapon, gap) => Math.min(RIPOSTE.step, Math.max(0, gap - RIPOSTE.reach[weapon] + RIPOSTE.spare));
@@ -39,10 +39,10 @@ export const SPECIAL = {
   // when the blow lands. Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks
   // only: it starts at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin
   // attack.
-  // yellow: the same for a charged attack, which a parry stops, see YELLOW in attack-types.js.
+  // yellow: the same for a charged attack, which a parry stops, see YELLOW_FLASH in attack-types.js.
   unparryable: {
     moves: ['jumpAttack'],
-    yellow: YELLOW,
+    yellow: YELLOW_FLASH,
     flash: { color: '#ff1026', before: 0.4, rise: 0.05, hold: 0.18, time: 0.32 },
     glint: { color: '#ff1026', size: 1.5, time: 0.2 },
   },
@@ -56,13 +56,13 @@ export const diveGravity = (height, speedUp) => {
 // Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the contact distance
 // is added or taken off, spread from .03 s after the start to .05 s before the hit.
 export const CRITICAL = {
-  from: each(weapon => weapon.critical.from),
+  from: forEachWeapon(weapon => weapon.critical.from),
   until: 1.3,
-  contact: each(weapon => weapon.critical.contact),
+  contact: forEachWeapon(weapon => weapon.critical.contact),
   push: 1,
   angle: 60,
   // The pale streak behind the blade: this long before the hit it starts (the axe is already fast by then), and in the hit pause it runs
   // out in fade seconds.
-  streak: { from: each(weapon => weapon.critical.streak), fade: 0.09 },
+  streak: { from: forEachWeapon(weapon => weapon.critical.streak), fade: 0.09 },
 };
 export const criticalStep = (weapon, gap, travel) => gap - CRITICAL.contact[weapon] - travel;

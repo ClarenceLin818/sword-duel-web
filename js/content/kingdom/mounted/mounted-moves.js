@@ -2,35 +2,35 @@
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's
 // hands count from the saddle, so that they go along when the horse rears.
 import {
-  R,
-  add,
-  cross,
-  turned,
-  frame,
-  put,
-  pointing,
-  bend,
-  elbow,
-  ease,
-  smooth,
-  track,
-  along,
-  sharing,
-  facing,
-  mixedTurn,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  turnVector,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  bendJoint,
+  elbowPole,
+  easeInOut,
+  smoothBetween,
+  trackAt,
+  valueAlong,
+  playAtClassTimes,
+  mixTurns,
+  mixPosesWithTurn,
   sub,
   dot,
   len,
   unit,
-  arm,
-  fitted,
+  placeArm,
+  fistWithinRules,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-export { along };
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
-const HURT = blows('mounted'); // damage and posture of every attack
-export const SCALE = 1;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+export { valueAlong };
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('mounted'); // damage and posture of every attack
+export const BODY_SCALE = 1;
+export const BODY_SIZES = {
   height: 1.04,
   hip: [0, -0.06, -0.52],
   chest: [0, -0.1, 0.46],
@@ -64,7 +64,7 @@ export const BODY = {
 // where its edge does; l: his left fist; er, el: how far each elbow swings out.
 // u: how far he is out of the saddle, up and ur: where his hips are then, from the middle of the horse on the floor, and how they lie; lg:
 // his legs hanging down instead of round the horse.
-export const G = {
+export const RIDING_POSE = {
   p: [0, 0, 0],
   rear: 0,
   lean: 0,
@@ -92,8 +92,8 @@ export const G = {
   lg: 0,
 };
 // At ease: the sword over his shoulder, the horse's head hangs.
-export const EASE = {
-  ...G,
+export const RESTING_POSE = {
+  ...RIDING_POSE,
   n: [24, 58, 0],
   tl: [4, 0],
   c: [7, 3, 0],
@@ -106,8 +106,8 @@ export const EASE = {
   el: 4,
 };
 // Looking at a dead ally: the horse sniffs at him, the rider leans over its neck.
-export const SNIFF = {
-  ...G,
+export const SNIFFING_POSE = {
+  ...RIDING_POSE,
   n: [-32, 64, 0],
   tl: [2, 0],
   c: [26, 2, 8],
@@ -122,8 +122,8 @@ export const SNIFF = {
 // hooves z points to the front.
 const mirror = ([x, y, z], key) => [x * key, y, z];
 const dir = (frame, value) =>
-  add(
-    add(
+  addVectors(
+    addVectors(
       frame.x.map(pose => pose * value[0]),
       frame.y,
       value[1],
@@ -132,45 +132,48 @@ const dir = (frame, value) =>
     value[2],
   );
 const within = (frame, inside) => ({
-  at: put(frame, inside.at),
+  at: pointOnBone(frame, inside.at),
   x: dir(frame, inside.x),
   y: dir(frame, inside.y),
   z: dir(frame, inside.z),
 }); // a frame that is given inside another
 export function bossBones(pose) {
-  const body = BODY,
+  const body = BODY_SIZES,
     frames = {},
-    whole = frame([pose.p[0], body.height + body.hip[1] + pose.p[1], body.hip[2] + pose.p[2]], -pose.rear, pose.turn, pose.lean);
+    whole = boneFrame([pose.p[0], body.height + body.hip[1] + pose.p[1], body.hip[2] + pose.p[2]], -pose.rear, pose.turn, pose.lean);
   frames.body = {
     ...whole,
-    at: put(
+    at: pointOnBone(
       whole,
       body.hip.map(value => -value),
     ),
   };
   // neck and head keep half of how far the horse rears
-  const neck = frame(put(frames.body, body.neck), pose.rear * 0.35, pose.n[2] * 0.6, 0),
-    up = pose.n[0] * R,
-    normalY = dir(frames.body, turned([0, Math.sin(up), Math.cos(up)], pose.rear * 0.35, pose.n[2] * 0.6, 0));
-  frames.hneck = pointing(
+  const neck = boneFrame(pointOnBone(frames.body, body.neck), pose.rear * 0.35, pose.n[2] * 0.6, 0),
+    up = pose.n[0] * RADIANS_PER_DEGREE,
+    normalY = dir(frames.body, turnVector([0, Math.sin(up), Math.cos(up)], pose.rear * 0.35, pose.n[2] * 0.6, 0));
+  frames.hneck = frameAlong(
     neck.at,
     normalY,
     dir(frames.body, [0, Math.cos(up), -Math.sin(up)]).map(value => -value),
   );
-  const poll = add(frames.hneck.at, normalY, body.neckLong),
-    nose = dir(frames.body, turned([0, -Math.sin(pose.n[1] * R), Math.cos(pose.n[1] * R)], pose.rear * 0.55, pose.n[2], 0)),
-    side = dir(frames.body, turned([1, 0, 0], 0, pose.n[2], 0)),
+  const poll = addVectors(frames.hneck.at, normalY, body.neckLong),
+    nose = dir(
+      frames.body,
+      turnVector([0, -Math.sin(pose.n[1] * RADIANS_PER_DEGREE), Math.cos(pose.n[1] * RADIANS_PER_DEGREE)], pose.rear * 0.55, pose.n[2], 0),
+    ),
+    side = dir(frames.body, turnVector([1, 0, 0], 0, pose.n[2], 0)),
     handX = unit(
       sub(
         side,
         nose.map(value => value * dot(side, nose)),
       ),
     );
-  frames.hhead = { at: poll, x: handX, z: nose, y: cross(nose, handX) };
-  const tail = pose.tl[0] * R;
-  frames.tail = pointing(
-    put(frames.body, body.tail),
-    dir(frames.body, [Math.sin(pose.tl[1] * R), -Math.cos(tail), -Math.sin(tail)]),
+  frames.hhead = { at: poll, x: handX, z: nose, y: crossProduct(nose, handX) };
+  const tail = pose.tl[0] * RADIANS_PER_DEGREE;
+  frames.tail = frameAlong(
+    pointOnBone(frames.body, body.tail),
+    dir(frames.body, [Math.sin(pose.tl[1] * RADIANS_PER_DEGREE), -Math.cos(tail), -Math.sin(tail)]),
     frames.body.z.map(value => -value),
   );
   for (const [side, sign] of [
@@ -182,33 +185,38 @@ export function bossBones(pose) {
       ['h', 1, body.hip],
     ]) {
       const fighter = pose['f' + word + side],
-        joint = put(frames.body, [body.legX * sign, at[1], at[2]]),
+        joint = pointOnBone(frames.body, [body.legX * sign, at[1], at[2]]),
         ankle = [fighter[0], fighter[1] + body.hoof, fighter[2]],
-        [knee, end] = bend(
+        [knee, end] = bendJoint(
           joint,
           ankle,
           body.upper[count],
           body.lower[count],
-          add(
+          addVectors(
             frames.body.z.map(value => value * (count ? -1 : 1)),
             frames.body.x,
             sign * 0.12,
           ),
         ),
         id = word + side;
-      frames['up_' + id] = pointing(joint, sub(knee, joint), frames.body.z);
-      frames['low_' + id] = pointing(knee, sub(end, knee), frames.body.z);
+      frames['up_' + id] = frameAlong(joint, sub(knee, joint), frames.body.z);
+      frames['low_' + id] = frameAlong(knee, sub(end, knee), frames.body.z);
       const lift = Math.max(0, fighter[1]),
         shin = unit(sub(end, knee)),
         flat = Math.min(1, lift / 0.16);
-      frames['hoof_' + id] = frame(end, ((flat * Math.atan2(-shin[2], -shin[1])) / R) * 0.75 + flat * 20, pose.turn, 0);
+      frames['hoof_' + id] = boneFrame(
+        end,
+        ((flat * Math.atan2(-shin[2], -shin[1])) / RADIANS_PER_DEGREE) * 0.75 + flat * 20,
+        pose.turn,
+        0,
+      );
     }
   // the rider
-  const seat = within(frames.body, frame(body.seat, pose.rear * 0.5, 0, -pose.lean * 0.4)),
-    off = frame(pose.up, ...pose.ur),
+  const seat = within(frames.body, boneFrame(body.seat, pose.rear * 0.5, 0, -pose.lean * 0.4)),
+    off = boneFrame(pose.up, ...pose.ur),
     mix = (one, other) =>
       unit(
-        add(
+        addVectors(
           one.map(value => value * (1 - pose.u)),
           other,
           pose.u,
@@ -225,21 +233,21 @@ export function bossBones(pose) {
         ),
       );
     hips = {
-      at: add(
+      at: addVectors(
         seat.at.map(value => value * (1 - pose.u)),
         off.at,
         pose.u,
       ),
       y,
       z,
-      x: cross(y, z),
+      x: crossProduct(y, z),
     };
   }
   frames.pelvis = hips;
-  frames.chest = within(hips, frame([0, body.spine, 0], pose.c[0], pose.c[1], pose.c[2]));
+  frames.chest = within(hips, boneFrame([0, body.spine, 0], pose.c[0], pose.c[1], pose.c[2]));
   frames.head = within(
     frames.chest,
-    frame([0, body.head, 0.01], pose.look - pose.c[0] * 0.55, -pose.c[1] * 0.6 + pose.side, -pose.c[2] * 0.5),
+    boneFrame([0, body.head, 0.01], pose.look - pose.c[0] * 0.55, -pose.c[1] * 0.6 + pose.side, -pose.c[2] * 0.5),
   );
   const y = unit(dir(hips, pose.rd)),
     hand = {},
@@ -248,19 +256,19 @@ export function bossBones(pose) {
     ['r', 1],
     ['l', -1],
   ]) {
-    const shoulder = put(frames.chest, mirror(body.shoulder, sign)),
-      want = fitted(put(hips, pose[side]), shoulder, frames.head.at, body.arm + body.fore, far, pose.led);
-    hand[side] = arm(frames, side, shoulder, want, body.arm, body.fore, elbow(frames.chest, sign, pose['e' + side]), true).hand;
+    const shoulder = pointOnBone(frames.chest, mirror(body.shoulder, sign)),
+      want = fistWithinRules(pointOnBone(hips, pose[side]), shoulder, frames.head.at, body.arm + body.fore, far, pose.led);
+    hand[side] = placeArm(frames, side, shoulder, want, body.arm, body.fore, elbowPole(frames.chest, sign, pose['e' + side]), true).hand;
     // his legs: round the horse, or hanging from his hips
-    const joint = put(hips, mirror(body.thigh, sign)),
-      kneeOn = put(frames.body, mirror(body.knee, sign)),
-      footOn = put(frames.body, mirror(body.foot, sign)),
+    const joint = pointOnBone(hips, mirror(body.thigh, sign)),
+      kneeOn = pointOnBone(frames.body, mirror(body.knee, sign)),
+      footOn = pointOnBone(frames.body, mirror(body.foot, sign)),
       long = 0.38,
       bent = Math.max(pose.u, pose.lg),
-      knee = add(
+      knee = addVectors(
         joint,
         unit(
-          add(
+          addVectors(
             unit(sub(kneeOn, joint)).map(value => value * (1 - bent)),
             dir(hips, [0.18 * sign, -1, 0.22]),
             bent,
@@ -268,10 +276,10 @@ export function bossBones(pose) {
         ),
         long,
       ),
-      foot = add(
+      foot = addVectors(
         knee,
         unit(
-          add(
+          addVectors(
             unit(sub(footOn, knee)).map(value => value * (1 - bent)),
             dir(hips, [0.05 * sign, -1, -0.12]),
             bent,
@@ -279,8 +287,8 @@ export function bossBones(pose) {
         ),
         0.4,
       );
-    frames['thigh_' + side] = pointing(joint, sub(knee, joint), hips.z);
-    frames['shin_' + side] = pointing(knee, sub(foot, knee), hips.z);
+    frames['thigh_' + side] = frameAlong(joint, sub(knee, joint), hips.z);
+    frames['shin_' + side] = frameAlong(knee, sub(foot, knee), hips.z);
     frames['foot_' + side] = { at: foot, x: hips.x, y: hips.y, z: hips.z };
   }
   const wantedEdge = dir(hips, pose.ed),
@@ -288,13 +296,13 @@ export function bossBones(pose) {
       wantedEdge,
       y.map(value => value * dot(wantedEdge, y)),
     ),
-    z = len(offset) > 0.02 ? unit(offset) : unit(cross(y, hips.x));
-  frames.sword = { at: hand.r, y, z, x: cross(y, z) };
+    z = len(offset) > 0.02 ? unit(offset) : unit(crossProduct(y, hips.x));
+  frames.sword = { at: hand.r, y, z, x: crossProduct(y, z) };
   {
     const fore_l = frames.fore_l,
       direction = unit(
-        add(
-          add(
+        addVectors(
+          addVectors(
             frames.chest.x.map(value => -value),
             frames.chest.z,
             0.45,
@@ -308,34 +316,42 @@ export function bossBones(pose) {
         direction.map(value => value * dot(frames.chest.y, direction)),
       ),
       sizeY = unit(up);
-    frames.shield = { at: add(add(fore_l.at, fore_l.y, 0.17), direction, 0.09), z: direction, y: sizeY, x: cross(sizeY, direction) };
+    frames.shield = {
+      at: addVectors(addVectors(fore_l.at, fore_l.y, 0.17), direction, 0.09),
+      z: direction,
+      y: sizeY,
+      x: crossProduct(sizeY, direction),
+    };
   }
   // the reins, as long as it is from the bit to his left hand
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    const bit = put(frames.hhead, [0.115 * sign, -0.1, 0.3]),
-      point = sub(pose.u > 0.3 ? put(frames.body, [0.1 * sign, 0.36, 0.3]) : hand.l, bit),
-      reinsFrame = pointing(bit, point, frames.body.y);
+    const bit = pointOnBone(frames.hhead, [0.115 * sign, -0.1, 0.3]),
+      point = sub(pose.u > 0.3 ? pointOnBone(frames.body, [0.1 * sign, 0.36, 0.3]) : hand.l, bit),
+      reinsFrame = frameAlong(bit, point, frames.body.y);
     frames['rein_' + side] = { ...reinsFrame, y: point };
   }
   return frames;
 }
 // The blade in metres, from his fist to its point, and the front hooves as one upright piece. These are what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const bones = bossBones(pose),
     frame = bones.sword,
     hand = [0, 1, 2].map(i => (bones.hoof_fr.at[i] + bones.hoof_fl.at[i]) / 2);
-  return { sword: [0, BODY.blade].map(y => add(frame.at, frame.y, y)), hoof: [add(hand, [0, 0.35, 0]), add(hand, [0, -BODY.hoof, 0])] };
+  return {
+    sword: [0, BODY_SIZES.blade].map(y => addVectors(frame.at, frame.y, y)),
+    hoof: [addVectors(hand, [0, 0.35, 0]), addVectors(hand, [0, -BODY_SIZES.hoof, 0])],
+  };
 }
 
 // ---------- sampling ----------
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 export function bossPose(clip, time) {
   const pose = posed(clip, time);
-  pose.led = ledAt(clip, time);
-  pose.low = lowOf(clip);
+  pose.led = ruleShareAt(clip, time);
+  pose.low = levelRuleCounts(clip);
   return pose;
 }
 function posed(clip, time) {
@@ -350,41 +366,44 @@ function posed(clip, time) {
     after = keys[i],
     later = keys[i + 1],
     pose = {};
-  for (const name in G)
-    pose[name] = Array.isArray(G[name])
-      ? G[name].map((unused, index) => smooth(time, earlier, before, after, later, key => key[name][index]))
-      : smooth(time, earlier, before, after, later, key => key[name]);
-  [pose.rd, pose.ed] = facing(before, after, key =>
-    smooth(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
+  for (const name in RIDING_POSE)
+    pose[name] = Array.isArray(RIDING_POSE[name])
+      ? RIDING_POSE[name].map((unused, index) => smoothBetween(time, earlier, before, after, later, key => key[name][index]))
+      : smoothBetween(time, earlier, before, after, later, key => key[name]);
+  [pose.rd, pose.ed] = mixTurns(before, after, key =>
+    smoothBetween(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
   );
   return pose;
 }
 // The sword turns as one piece, always the short way round.
 const copy = key => {
   const pose = {};
-  for (const name in G) pose[name] = Array.isArray(key[name]) ? [...key[name]] : key[name];
+  for (const name in RIDING_POSE) pose[name] = Array.isArray(key[name]) ? [...key[name]] : key[name];
   pose.rd = unit(pose.rd);
   pose.ed = unit(pose.ed);
   return pose;
 };
-export const mixPose = (from, to, share) => mixedTurn(from, to, share, G);
+export const mixBossPoses = (from, to, share) => mixPosesWithTurn(from, to, share, RIDING_POSE);
 
 // ---------- the gaits ----------
 // By speed in metres a second: walk, trot, canter, gallop. cycle: seconds for one step with every hoof; down: for how much of it a hoof is
 // on the floor; lift: how high it goes; at: when each comes down (front right, front left, hind right, hind left).
-export const GAITS = [
+export const HORSE_GAITS = [
   { v: 0, cycle: 1.1, down: 0.7, lift: 0.09, at: [0.75, 0.25, 0.5, 0], bob: 0.008, rock: 0, nod: 3 },
   { v: 1.5, cycle: 1.0, down: 0.62, lift: 0.11, at: [0.75, 0.25, 0.5, 0], bob: 0.012, rock: 0, nod: 5 },
   { v: 3.4, cycle: 0.62, down: 0.5, lift: 0.17, at: [1, 0.5, 0.5, 0], bob: 0.04, rock: 0, nod: 1 },
   { v: 6, cycle: 0.5, down: 0.34, lift: 0.22, at: [0.46, 0.25, 0.2, 0], bob: 0.055, rock: 4.5, nod: 6 },
   { v: 11.5, cycle: 0.4, down: 0.22, lift: 0.3, at: [0.43, 0.22, 0.18, 0], bob: 0.07, rock: 7, nod: 9 },
 ];
-export const STRIDE = { cycle: 0.62, speed: 3.4 };
+export const STRIDE_LENGTH = { cycle: 0.62, speed: 3.4 };
 const gaitAt = value => {
   const speed = Math.abs(value),
-    i = Math.max(1, GAITS.findIndex(gait => gait.v >= speed) < 0 ? GAITS.length - 1 : GAITS.findIndex(gait => gait.v >= speed)),
-    slower = GAITS[i - 1],
-    faster = GAITS[i],
+    i = Math.max(
+      1,
+      HORSE_GAITS.findIndex(gait => gait.v >= speed) < 0 ? HORSE_GAITS.length - 1 : HORSE_GAITS.findIndex(gait => gait.v >= speed),
+    ),
+    slower = HORSE_GAITS[i - 1],
+    faster = HORSE_GAITS[i],
     scale = clamp((speed - slower.v) / (faster.v - slower.v), 0, 1),
     blend = (x, y) => x + (y - x) * scale;
   return {
@@ -397,16 +416,16 @@ const gaitAt = value => {
     at: slower.at.map((x, index) => blend(x, faster.at[index])),
   };
 };
-export const HOOVES = ['ffr', 'ffl', 'fhr', 'fhl'];
+export const HOOF_NAMES = ['ffr', 'ffl', 'fhr', 'fhl'];
 // how fast the hooves go for a speed forwards and a turn in radians a second
-export const hurry = (value, hurried) => Math.max(Math.abs(value), Math.abs(hurried) * 0.7);
-export const paceOf = (value, hurried = 0) => 1 / gaitAt(hurry(value, hurried)).cycle; // cycles a second
+export const hoofSpeed = (value, hurried) => Math.max(Math.abs(value), Math.abs(hurried) * 0.7);
+export const stepsPerSecond = (value, hurried = 0) => 1 / gaitAt(hoofSpeed(value, hurried)).cycle; // cycles a second
 // Where the hooves are at this phase of a cycle, for a speed and a turn, so that a hoof on the floor doesn't slide: [[x, y, z, on the
 // floor] for each, and how the body goes along].
-export function tread(phase, value, hurried = 0) {
-  const gait = gaitAt(hurry(value, hurried)),
-    feet = HOOVES.map((hoof, index) => {
-      const [x, , z] = G[hoof],
+export function hoovesAt(phase, value, hurried = 0) {
+  const gait = gaitAt(hoofSpeed(value, hurried)),
+    feet = HOOF_NAMES.map((hoof, index) => {
+      const [x, , z] = RIDING_POSE[hoof],
         share = (((phase - gait.at[index]) % 1) + 1) % 1,
         on = share < gait.down,
         half = (gait.down * gait.cycle) / 2,
@@ -416,7 +435,7 @@ export function tread(phase, value, hurried = 0) {
         return [ahead, 0, up, true];
       }
       const swing = (share - gait.down) / (1 - gait.down),
-        eased = ease(swing),
+        eased = easeInOut(swing),
         [fromAngle, fromBack] = at(half),
         [toAngle, toBack] = at(-half);
       return [
@@ -439,9 +458,9 @@ export function tread(phase, value, hurried = 0) {
 }
 // For whoever draws him without mounted-view.js: standing, or going at a steady trot.
 export function bossWalk(phase, ahead, aside, strength) {
-  const pose = copy(G),
-    treadNow = tread(phase, STRIDE.speed * strength * Math.sign(ahead || 1));
-  HOOVES.forEach((hoof, i) => {
+  const pose = copy(RIDING_POSE),
+    treadNow = hoovesAt(phase, STRIDE_LENGTH.speed * strength * Math.sign(ahead || 1));
+  HOOF_NAMES.forEach((hoof, i) => {
     pose[hoof] = treadNow.feet[i].slice(0, 3);
   });
   pose.p[1] += treadNow.up * strength;
@@ -457,13 +476,13 @@ export function bossWalk(phase, ahead, aside, strength) {
 // other side, so its angles are counted from there.
 const FPS = 60,
   points = ([side, up]) => {
-    const angle = side * R,
-      hit = up * R;
+    const angle = side * RADIANS_PER_DEGREE,
+      hit = up * RADIANS_PER_DEGREE;
     return [Math.sin(angle) * Math.cos(hit), Math.sin(hit), Math.cos(angle) * Math.cos(hit)];
   };
 const angles = value => {
   const y = unit(value);
-  return [Math.atan2(y[0], y[2]) / R, Math.asin(y[1]) / R];
+  return [Math.atan2(y[0], y[2]) / RADIANS_PER_DEGREE, Math.asin(y[1]) / RADIANS_PER_DEGREE];
 };
 // The edge goes the way the blade cuts, and comes back to how he holds it at rest.
 function edges(dirs, first, last) {
@@ -484,7 +503,7 @@ function edges(dirs, first, last) {
     if (fast > 0.15) {
       let bestAngle = square(go, y);
       if (dot(bestAngle, edge) < 0) bestAngle = bestAngle.map(pose => -pose);
-      edge = square(add(edge, bestAngle, 0.35 * fast), y);
+      edge = square(addVectors(edge, bestAngle, 0.35 * fast), y);
     }
     out.push(edge);
   });
@@ -492,12 +511,12 @@ function edges(dirs, first, last) {
     z = out[count];
   let to = square(last, y);
   if (dot(to, z) < 0) to = to.map(pose => -pose);
-  const off = Math.atan2(dot(cross(z, to), y), dot(z, to));
+  const off = Math.atan2(dot(crossProduct(z, to), y), dot(z, to));
   return out.map((list, i) => {
-    const undone = ease((i / count - 0.6) / 0.4) * off;
-    return add(
+    const undone = easeInOut((i / count - 0.6) / 0.4) * off;
+    return addVectors(
       list.map(item => item * Math.cos(undone)),
-      cross(dirs[i], list),
+      crossProduct(dirs[i], list),
       Math.sin(undone),
     );
   });
@@ -507,7 +526,7 @@ const WAYS = ['p', 'rear', 'lean', 'n', 'tl', 'c', 'look', 'side', 'r', 'l', 'er
 function flow(move, swing) {
   const { total } = move,
     start = swing.after,
-    end = swing.ends || G,
+    end = swing.ends || RIDING_POSE,
     lines = {},
     turn = swing.over ? ([time, turned, tipped]) => [time, turned - 180, 180 - tipped] : row => row;
   const line = (name, rest, last, fix = row => row) => {
@@ -516,23 +535,23 @@ function flow(move, swing) {
         .filter(point => point[0] < start.chain - 0.001)
         .slice(-2)
         .map(([time, ...values]) => fix([time - start.chain, ...values])),
-      fix([0, ...track(start.lines[name], start.chain)]),
+      fix([0, ...trackAt(start.lines[name], start.chain)]),
     ];
     return (lines[name] = [...(was || [[0, ...rest]]), ...(swing[name] || []).filter(row => row[0] < total - 0.01), [total, ...last]]);
   };
-  line('sword', angles(G.rd), angles(end.rd), turn);
-  for (const way of WAYS) line(way, flat(G[way]), flat(end[way]));
+  line('sword', angles(RIDING_POSE.rd), angles(end.rd), turn);
+  for (const way of WAYS) line(way, flat(RIDING_POSE[way]), flat(end[way]));
   const count = Math.round(total * FPS),
     list = Array.from({ length: count + 1 }, (unused, i) => (i / count) * total),
-    dirs = list.map(item => points(track(lines.sword, item))),
-    edgesNow = edges(dirs, start ? start.ed : G.ed, end.ed);
+    dirs = list.map(item => points(trackAt(lines.sword, item))),
+    edgesNow = edges(dirs, start ? start.ed : RIDING_POSE.ed, end.ed);
   return {
     lines,
     keys: list.map((item, i) => {
-      const pose = { ...G, t: +item.toFixed(4), rd: dirs[i], ed: edgesNow[i] };
+      const pose = { ...RIDING_POSE, t: +item.toFixed(4), rd: dirs[i], ed: edgesNow[i] };
       for (const way of WAYS) {
-        const values = track(lines[way], item);
-        pose[way] = Array.isArray(G[way]) ? values : values[0];
+        const values = trackAt(lines[way], item);
+        pose[way] = Array.isArray(RIDING_POSE[way]) ? values : values[0];
       }
       return pose;
     }),
@@ -541,7 +560,7 @@ function flow(move, swing) {
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs.
 // Clarence, 31 Dec 2026.
-const share = sharing('sabre', NUMBERS.mounted);
+const share = playAtClassTimes('sabre', ENEMY_NUMBERS.mounted);
 // hits: when each blow can land. by: with the sword or the hooves. front: also hits everyone straight ahead up to this far, for the hooves,
 // because the whole horse comes down. go: metres travelled by time. aim: until when he still turns to the player.
 // slant: he keeps the player this many degrees to the right of straight ahead, because a rider can't strike over his horse's head. chain:
@@ -874,7 +893,8 @@ const trample = {
     ],
   },
 };
-// THE CHARGE. Can't be blocked or parried. The horse rears, the blade goes up and comes down level, and they ride straight through whoever
+// THE CHARGE_RULES. Can't be blocked or parried. The horse rears, the blade goes up and comes down level, and they ride straight through
+// whoever
 // is in the way. How far and how fast is up to the rules (mounted.js), so from `run` on this pose only holds, and the gallop is added to
 // it.
 const RUNS = {
@@ -898,7 +918,7 @@ const ridedown = {
   hits: [{ at: 0.96, end: 5.9, by: 'sword' }],
   go: [[0, 0]],
   swing: {
-    ends: { ...G, ...RUNS, rd: points([5, -11]), ed: [0, -1, 0] },
+    ends: { ...RIDING_POSE, ...RUNS, rd: points([5, -11]), ed: [0, -1, 0] },
     rear: [
       [0.12, -4],
       [0.28, 4],
@@ -1015,9 +1035,9 @@ export const MOUNTED_MOVES = {};
 }
 
 const fill = move => {
-    let last = { ...G };
+    let last = { ...RIDING_POSE };
     for (const key of move.keys) {
-      for (const name in G) if (!(name in key)) key[name] = last[name];
+      for (const name in RIDING_POSE) if (!(name in key)) key[name] = last[name];
       last = key;
     }
     return move;
@@ -1055,7 +1075,7 @@ const CAUGHT = {
   l: [-0.24, 0.2, 0.24],
 };
 const IN = [
-  { t: 0, ...G, ...CAUGHT },
+  { t: 0, ...RIDING_POSE, ...CAUGHT },
   { t: 0.1, c: [-26, -8, 0], look: -28, rear: 7, p: [0, -0.09, 0.08], n: [84, 4, 0], hold: [0, 0] },
   { t: 0.35, c: [-22, -6, 2], look: -22, rear: 6, p: [0, -0.08, 0.08] },
 ];
@@ -1086,12 +1106,12 @@ const LIES = {
 const GONE = { rd: [0.9, -0.1, 0.42], ed: [-0.1, 0, 1] };
 export const MOUNTED_CLIPS = Object.fromEntries(
   Object.entries({
-    guard: { total: 1, keys: [{ t: 0, ...G }] },
+    guard: { total: 1, keys: [{ t: 0, ...RIDING_POSE }] },
     // a parry throws the sword arm back, and the horse shies
     recoil: {
       total: 0.85,
       keys: [
-        { t: 0, ...G },
+        { t: 0, ...RIDING_POSE },
         {
           t: 0.1,
           c: [-14, -30, 6],
@@ -1107,13 +1127,13 @@ export const MOUNTED_CLIPS = Object.fromEntries(
         },
         { t: 0.26, c: [-18, -38, 8], r: [0.7, 0.5, -0.2], rd: [0.74, 0.42, -0.52], rear: 9, p: [0, -0.05, -0.1], n: [82, 12, 16] },
         { t: 0.52, c: [-6, -20, 3], look: -2, r: [0.6, 0.32, 0.06], rd: [0.52, 0.7, -0.1], rear: 2, p: [0, -0.03, -0.04], n: [62, 34, 6] },
-        { t: 0.85, ...G },
+        { t: 0.85, ...RIDING_POSE },
       ],
     },
     stagger: {
       total: 2.4,
       keys: [
-        { t: 0, ...G, c: [-12, -14, 4], n: [78, 14, 0], rear: 5 },
+        { t: 0, ...RIDING_POSE, c: [-12, -14, 4], n: [78, 14, 0], rear: 5 },
         {
           t: 0.16,
           hold: [0.6, 0.6],
@@ -1139,7 +1159,7 @@ export const MOUNTED_CLIPS = Object.fromEntries(
           r: [0.5, 0.1, 0.26],
           rd: [0.32, 0.4, 0.8],
         },
-        { t: 2.4, ...G },
+        { t: 2.4, ...RIDING_POSE },
       ],
     },
     // struck on its knees: hauled forwards over the horse's neck, then flung back as the weapon tears free, and the horse scrambles up
@@ -1190,13 +1210,13 @@ export const MOUNTED_CLIPS = Object.fromEntries(
           l: [-0.36, 0.34, 0.24],
         },
         { t: 1.1, hold: [0.7, 0.5], rear: 0, ffr: [0.19, 0, 0.5], fhr: [0.19, 0, -0.56], fhl: [-0.19, 0, -0.56] },
-        { t: 1.5, ...G },
+        { t: 1.5, ...RIDING_POSE },
       ],
     },
     seized: {
       total: 0.85,
       keys: [
-        { t: 0, ...G },
+        { t: 0, ...RIDING_POSE },
         { t: 0.12, ...CAUGHT },
         { t: 0.85, ...CAUGHT },
       ],
@@ -1250,7 +1270,7 @@ export const MOUNTED_CLIPS = Object.fromEntries(
         },
         { t: 0.98, hold: [0, 1], rear: 0, p: [0, -0.06, 0], fhr: [0.19, 0, -0.58], fhl: [-0.19, 0, -0.58] },
         { t: 1.1, hold: [0, 0], c: [26, 0, 0], look: 2, n: [48, 40, 0] },
-        { t: 1.5, ...G },
+        { t: 1.5, ...RIDING_POSE },
       ],
     },
     // struck dead from behind: he drops backwards off the horse's right side, clear of whoever struck him, and the horse sinks down
@@ -1376,12 +1396,12 @@ export const MOUNTED_CLIPS = Object.fromEntries(
         { t: 2.3 },
       ],
     },
-    ignite: { total: 0.2, burst: 0.1, keys: [{ t: 0, ...G }] }, // no second phase
+    ignite: { total: 0.2, burst: 0.1, keys: [{ t: 0, ...RIDING_POSE }] }, // no second phase
     // the end of a charge: the horse sits back on its haunches, with all four hooves sliding
     halt: {
       total: 1.05,
       keys: [
-        { t: 0, ...G, ...RUNS, rd: points([5, -11]), ed: [0, -1, 0], hold: [0, 0] },
+        { t: 0, ...RIDING_POSE, ...RUNS, rd: points([5, -11]), ed: [0, -1, 0], hold: [0, 0] },
         {
           t: 0.16,
           hold: [1, 1],
@@ -1426,14 +1446,14 @@ export const MOUNTED_CLIPS = Object.fromEntries(
           fhr: [0.19, 0, -0.56],
           fhl: [-0.19, 0, -0.56],
         },
-        { t: 1.05, ...G },
+        { t: 1.05, ...RIDING_POSE },
       ],
     },
     // beaten: the sword sinks, he tips out of the saddle to the left, and the horse lies down beside him and hangs its head
     defeat: {
       total: 2.6,
       keys: [
-        { t: 0, ...G },
+        { t: 0, ...RIDING_POSE },
         {
           t: 0.2,
           c: [-18, -14, -4],
@@ -1483,7 +1503,7 @@ export const MOUNTED_CLIPS = Object.fromEntries(
     victory: {
       total: 1.7,
       keys: [
-        { t: 0, ...G },
+        { t: 0, ...RIDING_POSE },
         {
           t: 0.22,
           hold: [1, 0],

@@ -1,17 +1,25 @@
 // The Level tab of the menu in a level: what the Souls buy. The rules are in souls-levels.js.
-import { ARMS } from '../../rules/sim.js';
-import { STATS, points, level, price, worth, refuses, harder } from '../../definitions/souls-levels.js';
+import { WEAPON_STATS } from '../../rules/sim.js';
+import {
+  PLAYER_STATS,
+  pointsIn,
+  playerLevel,
+  levelPrice,
+  statWorth,
+  whyNoLevel,
+  damageWithLevels,
+} from '../../definitions/souls-levels.js';
 import { el, drawn } from './page-elements.js';
-import { BADGE } from '../souls-bar.js';
+import { LEVEL_BADGE } from '../souls-bar.js';
 
 const share = x => `+${Math.round((x - 1) * 100)}%`,
-  shown = (stat, value) => (({ damage: share, speed: share })[stat.id] || Math.round)(worth(stat, value));
+  shown = (stat, value) => (({ damage: share, speed: share })[stat.id] || Math.round)(statWorth(stat, value));
 const WHY = {
-  poor: sim => `You need ${price(sim.p, sim.costs) - sim.p.souls} more Souls.`,
+  poor: sim => `You need ${levelPrice(sim.p, sim.costs) - sim.p.souls} more Souls.`,
   chased: () => 'Not while somebody is after you.',
 };
 const whyNot = sim => {
-  const why = refuses(sim.p, sim.costs) || (sim.calm ? '' : 'chased');
+  const why = whyNoLevel(sim.p, sim.costs) || (sim.calm ? '' : 'chased');
   return why && WHY[why](sim);
 };
 
@@ -19,7 +27,7 @@ const whyNot = sim => {
 function row(ui, stat, index) {
   const sim = ui.G.sim,
     player = sim.p,
-    current = points(player, stat),
+    current = pointsIn(player, stat),
     reason = whyNot(sim),
     element = el(
       'button',
@@ -50,29 +58,29 @@ export function levelUpPage(ui) {
     purse = () => {
       const element = el('div', 'purse');
       element.append(
-        drawn('badge', BADGE),
+        drawn('badge', LEVEL_BADGE),
         el('b', '', player.souls),
         el('span', '', 'Souls'),
-        el('em', '', `Next level up: ${price(player, sim.costs)}`),
+        el('em', '', `Next level up: ${levelPrice(player, sim.costs)}`),
       );
       return element;
     };
   return {
-    h: `Level ${level(player)}`,
+    h: `Level ${playerLevel(player)}`,
     big: 1,
     info: () => weaponInfo(player),
     rows: [
       { make: purse },
       ...(sim.calm ? [] : [{ note: 'You can only level up while nobody is after you.', warn: 1 }]),
-      ...STATS.map((stat, index) => ({ make: () => row(ui, stat, index) })),
+      ...PLAYER_STATS.map((stat, index) => ({ make: () => row(ui, stat, index) })),
       { note: 'Each level up also fills your health.' + (ui.G.mode === 'net' ? '' : ' You keep Souls and levels until you start again.') },
     ],
   };
 }
 // What the weapon in hand does with these levels. The mark on a bar is the weapon without them.
 function weaponInfo(player) {
-  const attack = ARMS[player.w].M.slash1,
-    grown = harder(player, attack, 'slash1'),
+  const attack = WEAPON_STATS[player.w].M.slash1,
+    grown = damageWithLevels(player, attack, 'slash1'),
     lines = [
       ['Damage of a hit', grown.damage, attack.damage, value => value / 20, value => +value.toFixed(1)],
       ['Time to first hit', attack.hit / player.fast, attack.hit, value => 0.25 / value, value => value.toFixed(2) + ' s'],

@@ -15,10 +15,10 @@
 // lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the
 // middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-endzone.js: {
 // from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z), names: what else the land has of it }.
-import { soar } from '../../rules/sim.js';
+import { heightAfterJump } from '../../rules/sim.js';
 import { noise } from './area-land.js';
-import { towerOf, TOWER, RIM } from './area-tower.js';
-// As seg in area-land.js: how far x, z is from the line from start to end, and how high it is there.
+import { buildTowerLand, TOWER_SIZES, ROOF_WALL } from './area-tower.js';
+// As distanceToSegment in area-land.js: how far x, z is from the line from start to end, and how high it is there.
 const seg = (x, z, start, end) => {
   const alongX = end[0] - start[0],
     alongZ = end[1] - start[1],
@@ -48,11 +48,13 @@ const DEGREE = Math.PI / 180,
     const wave = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
     return wave - Math.floor(wave);
   };
-// The edge of where one can walk runs along the sides of triangles, and so do the foot and the top of the bank, LIP and EDGE metres further
-// out. The wall that stands on the edge covers the ground up to LIP, which stays as flat as the floor, so that the bank rises behind the
+// The edge of where one can walk runs along the sides of triangles, and so do the foot and the top of the bank, EDGE_WIDTH and CANAL_EDGE
+// metres further
+// out. The wall that stands on the edge covers the ground up to EDGE_WIDTH, which stays as flat as the floor, so that the bank rises behind
+// the
 // wall and never through it.
-export const LIP = 0.6,
-  EDGE = 1.25;
+export const EDGE_WIDTH = 0.6,
+  CANAL_EDGE = 1.25;
 const WALLS = {
   field: [0.55, 1.42],
   cobble: [0.8, 2.2],
@@ -64,7 +66,7 @@ const WALLS = {
 
 const BODY = 0.35;
 
-export function townFrom({
+export function townLandFrom({
   pads,
   ways = [],
   decks = [],
@@ -91,7 +93,7 @@ export function townFrom({
 }) {
   const PADS = pads,
     WAYS = [...ways],
-    towerShape = tower && towerOf(tower),
+    towerShape = tower && buildTowerLand(tower),
     CAVE = towerShape?.CAVE,
     LAST = towerShape?.LAST ?? 0,
     SOLID = solid,
@@ -141,7 +143,7 @@ export function townFrom({
       );
     }
     const fromTower = away(x, z);
-    if (fromTower < 19) take(fromTower - TOWER.r + TOWER.wall, CAVE.floor, 'hall');
+    if (fromTower < 19) take(fromTower - TOWER_SIZES.r + TOWER_SIZES.wall, CAVE.floor, 'hall');
     return { d: nearest, h: heightSum / weightSum, kind };
   }
 
@@ -224,13 +226,13 @@ export function townFrom({
       return Math.abs(aside) < house[3] / 2 + margin && behind > -margin && behind < house[4] + margin;
     });
   const plot = (x, z, level, past) => {
-    if (past > LIP)
+    if (past > EDGE_WIDTH)
       for (const house of HOUSES) {
         if (!nigh(house, x, z)) continue;
         const [behind, aside] = within(house, x, z),
           fromWalls = Math.max(Math.abs(aside) - house[3] / 2, -behind, behind - house[4]) - 0.7;
         if (fromWalls < 1.8)
-          level = lerp(level, Math.min(level, house[5] - 0.05), (1 - step(0, 1.8, fromWalls)) * step(LIP, LIP + 0.35, past));
+          level = lerp(level, Math.min(level, house[5] - 0.05), (1 - step(0, 1.8, fromWalls)) * step(EDGE_WIDTH, EDGE_WIDTH + 0.35, past));
       }
     return level;
   };
@@ -247,10 +249,11 @@ export function townFrom({
       top = cap ? cap(x, z) : 1e9;
     const bumps = noise(x / 9 + 4, z / 9),
       openness = seen(x, z) * step(5, 12, onPath(x, z)),
-      out = Math.max(0, distance - EDGE);
+      out = Math.max(0, distance - CANAL_EDGE);
     let level =
-      floorHeight + openness * (bank * step(LIP, EDGE, distance) + step(0, 6, out) * (bumps - 0.25) * 2.4 + Math.min(out, 12) * 0.06);
-    if (distance > EDGE) level = Math.min(level, Math.max(floorHeight + openness * bank * 0.8, top));
+      floorHeight +
+      openness * (bank * step(EDGE_WIDTH, CANAL_EDGE, distance) + step(0, 6, out) * (bumps - 0.25) * 2.4 + Math.min(out, 12) * 0.06);
+    if (distance > CANAL_EDGE) level = Math.min(level, Math.max(floorHeight + openness * bank * 0.8, top));
     const fromRavine = ravine(x, z);
     if (fromRavine < 5) level = Math.min(level, lerp(water - 0.9 + noise(x, z) * 0.4, level, step(2.6, 4.4, fromRavine)));
     const toShore = rough(x, z);
@@ -286,8 +289,8 @@ export function townFrom({
           z = minZ + row * cellSize,
           distance = far(x, z);
         let spot = [x + (hash(i, row * 1.7) - 0.5) * 0.55 * cellSize, z + (hash(i * 2.3, row) - 0.5) * 0.55 * cellSize];
-        if (distance > -cellSize * 1.5 && distance < EDGE + cellSize) spot = [x, z];
-        for (const to of [0, LIP, EDGE])
+        if (distance > -cellSize * 1.5 && distance < CANAL_EDGE + cellSize) spot = [x, z];
+        for (const to of [0, EDGE_WIDTH, CANAL_EDGE])
           if (Math.abs(distance - to) < 0.17) {
             const gap = 0.02,
               slopeX = (far(x + gap, z) - far(x - gap, z)) / (2 * gap),
@@ -300,7 +303,7 @@ export function townFrom({
       }
     const distances = points.map(([x, z]) => {
         const distance = far(x, z);
-        return [0, LIP, EDGE].find(to => Math.abs(distance - to) < 0.012) ?? distance;
+        return [0, EDGE_WIDTH, CANAL_EDGE].find(to => Math.abs(distance - to) < 0.012) ?? distance;
       }),
       cuts = new Map();
     // Where the line at the distance `to` crosses the side between two corners.
@@ -357,7 +360,7 @@ export function townFrom({
           farRight = cornerAt(i + 1, row + 1),
           farLeft = cornerAt(i, row + 1),
           from = TRI.length;
-        for (const triangle of [0, LIP, EDGE].reduce(
+        for (const triangle of [0, EDGE_WIDTH, CANAL_EDGE].reduce(
           cleave,
           hash(i + 0.5, row + 0.5) < 0.5
             ? [
@@ -386,7 +389,7 @@ export function townFrom({
     }
     const soft = corners.map(
         ([x, , z], i) =>
-          x < far - 8 && distances[i] > LIP + 0.01 && shore(x, z) + (noise(x / 5, z / 5 + 9) - 0.5) * 3 > 4.4 && ravine(x, z) > 5.2,
+          x < far - 8 && distances[i] > EDGE_WIDTH + 0.01 && shore(x, z) + (noise(x / 5, z / 5 + 9) - 0.5) * 3 > 4.4 && ravine(x, z) > 5.2,
       ),
       first = corners.map(corner => corner[1]);
     for (let round = 0; round < 14; round++) {
@@ -396,7 +399,7 @@ export function townFrom({
         let sum = 0;
         for (const neighbour of near[i]) sum += y[neighbour];
         let level = lerp(y[i], sum / near[i].size, 0.6);
-        if (distances[i] <= EDGE + 0.01) level = Math.max(first[i] - 1, Math.min(level, first[i]));
+        if (distances[i] <= CANAL_EDGE + 0.01) level = Math.max(first[i] - 1, Math.min(level, first[i]));
         corner[1] = Math.min(level, plot(corner[0], corner[2], level, distances[i]));
       });
     }
@@ -432,7 +435,7 @@ export function townFrom({
   // The land as it is drawn, with the platforms on it. up: the storey, for somebody in the tower.
   const planks = decks.map(deck => ({ ...deck, c: Math.cos(deck.turn * DEGREE), s: Math.sin(deck.turn * DEGREE), side: deck.side ?? 0.6 }));
   function ground(x, z, up = 0) {
-    if (away(x, z) < (up === LAST ? RIM.out : TOWER.r - (up ? 0 : TOWER.wall - 0.02))) return towerShape.deck(x, z, up);
+    if (away(x, z) < (up === LAST ? ROOF_WALL.out : TOWER_SIZES.r - (up ? 0 : TOWER_SIZES.wall - 0.02))) return towerShape.deck(x, z, up);
     if (atPit(x, z) < isle?.r) return isle.up;
     if (end && x > end.from) {
       const floor = end.floor(x, z);
@@ -473,7 +476,7 @@ export function townFrom({
   // through: the gates are open. bare: as if no carts, stalls and the like stood there. after: how far what lies behind the boss is open,
   // as end.open wants it. up: the storey.
   function open(x, z, through, bare, after, up = 0) {
-    if (up || away(x, z) < TOWER.stairs.r[1] - 0.4) return towerShape.within(x, z, up) && (!!bare || !inside(x, z, BODY, up));
+    if (up || away(x, z) < TOWER_SIZES.stairs.r[1] - 0.4) return towerShape.within(x, z, up) && (!!bare || !inside(x, z, BODY, up));
     if (end && after && x > end.from && end.open(x, z, after, floorAt)) return !!bare || !inside(x, z, BODY, 0);
     if (x > far) return atPit(x, z) < 12;
     if (floorAt(x, z).d > -0.4 && !end?.mouth(x, z)) return false;
@@ -488,9 +491,10 @@ export function townFrom({
       const fromTower = away(x, z);
       if (up === LAST) return inside(x, z, BODY, up);
       if (up) return !towerShape.within(x, z, up) || inside(x, z, BODY, up);
-      if (fromTower < TOWER.r + 0.35 && y < CAVE.top) {
+      if (fromTower < TOWER_SIZES.r + 0.35 && y < CAVE.top) {
         const lintel = towerShape.lintel(Math.atan2(z - CAVE.mid[1], x - CAVE.mid[0]));
-        if (fromTower > TOWER.r - TOWER.wall - 0.35 ? !lintel || y > CAVE.floor + lintel - 1.6 : y > CAVE.floor + CAVE.storey) return true;
+        if (fromTower > TOWER_SIZES.r - TOWER_SIZES.wall - 0.35 ? !lintel || y > CAVE.floor + lintel - 1.6 : y > CAVE.floor + CAVE.storey)
+          return true;
       }
     }
     return (!through && gated(x, z)) || (y < ground(x, z) + TALL && inside(x, z, BODY, 0));
@@ -506,7 +510,7 @@ export function townFrom({
     )
       return true;
     if (end?.rock(x, y, z)) return true;
-    if (!towerShape || away(x, z) > TOWER.r + 0.5) return false;
+    if (!towerShape || away(x, z) > TOWER_SIZES.r + 0.5) return false;
     if (towerShape.rock(x, y, z)) return true;
     const heightInside = y - CAVE.floor;
     for (const [thingX, thingZ, radius, halfAcross, yaw, storey] of SOLID)
@@ -612,11 +616,11 @@ export function townFrom({
   function stand(fighter, x = fighter.x, z = fighter.z) {
     const fromTower = away(x, z),
       up = fighter.up || 0,
-      off = up === LAST && fromTower >= RIM.out;
+      off = up === LAST && fromTower >= ROOF_WALL.out;
     if (up && !off) return ground(x, z, up);
-    if ((!off && !fighter.out) || fromTower < TOWER.r) return ground(x, z, 0);
+    if ((!off && !fighter.out) || fromTower < TOWER_SIZES.r) return ground(x, z, 0);
     if ((end && x > end.from && end.floor(x, z).d <= 0.4) || floorAt(x, z).d <= 0) return ground(x, z, 0);
-    return wild(x, z, fighter.aloft ? fighter.base + soar(fighter) : -1e9).h;
+    return wild(x, z, fighter.aloft ? fighter.base + heightAfterJump(fighter) : -1e9).h;
   }
 
   // ---------- the edges ----------
@@ -625,7 +629,7 @@ export function townFrom({
   // town, castle: high walls.
   function styleAt(x, z, kind) {
     if (housed(x, z, 0.12)) return ''; // the house itself is the wall there
-    if (away(x, z) < TOWER.r + 0.4) return '';
+    if (away(x, z) < TOWER_SIZES.r + 0.4) return '';
     if (ravine(x, z) < 5.6 && floorAt(x, z).d < 1.5) return 'parapet';
     const floor = { kind },
       style = styles.find(patch => patch.holds(x, z, floor));
@@ -636,7 +640,7 @@ export function townFrom({
   const all = [
       ...PADS.map(([x, z, radius]) => [x, z, radius]),
       ...WAYS.flatMap(way => way.p.map(([x, z]) => [x, z, way.w])),
-      ...(towerShape ? [[...CAVE.mid, TOWER.r]] : []),
+      ...(towerShape ? [[...CAVE.mid, TOWER_SIZES.r]] : []),
     ],
     reach = [0, 1]
       .map(axis => Math.floor(Math.min(...all.map(circle => circle[axis] - circle[2]))) - 2)
@@ -740,8 +744,8 @@ export function townFrom({
     ...end?.names,
     K: 1,
     at: (x, z) => [x, z],
-    LIP,
-    EDGE,
+    LIP: EDGE_WIDTH,
+    EDGE: CANAL_EDGE,
     PADS,
     WAYS,
     CAVES: [],
@@ -800,12 +804,12 @@ export function townFrom({
           STAIRS: towerShape.STAIRS,
           LAST,
           ROOF: towerShape.ROOF,
-          RIM,
+          RIM: ROOF_WALL,
           MERLON: towerShape.MERLON,
           deck: towerShape.deck,
           lintel: towerShape.lintel,
           round: towerShape.round,
-          caveAt: (x, z) => ({ a: Math.atan2(z - CAVE.mid[1], x - CAVE.mid[0]), r: away(x, z), edge: TOWER.r }),
+          caveAt: (x, z) => ({ a: Math.atan2(z - CAVE.mid[1], x - CAVE.mid[0]), r: away(x, z), edge: TOWER_SIZES.r }),
         }
       : {}),
   };

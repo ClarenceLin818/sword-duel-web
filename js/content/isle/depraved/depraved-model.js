@@ -3,10 +3,10 @@
 // the same round head, big eyes and cap, after far too long out there. Everything about him is a little darker, his uniform is in rags, one
 // boot is gone,
 // and his face has come apart: tiny pupils, tired eyes, pleading brows and a mouth that never stops wailing. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD } from '../../../engines/small-enemies/round-head.js';
-import { PAINT, WOOD } from '../scout/scout-model.js';
-const { part, parts, loft, ring, blob, box, limb, disc } = kit,
+import { PAINT_COLORS, STICK_PAINT } from '../scout/scout-model.js';
+const { part, parts, loft, ring, blob, box, limb, disc } = modelKit,
   first = parts.length;
 // The Scout's own colours, a little darker, but for his skin, which has gone grey.
 const darker = (colour, scale = 0.84) =>
@@ -18,9 +18,9 @@ const darker = (colour, scale = 0.84) =>
         .padStart(2, '0'),
     )
     .join('');
-export const GRIME = {
-  ...Object.fromEntries(Object.entries(PAINT).map(([name, colour]) => [name, darker(colour)])),
-  ink: PAINT.ink,
+export const DIRTY_PAINT = {
+  ...Object.fromEntries(Object.entries(PAINT_COLORS).map(([name, colour]) => [name, darker(colour)])),
+  ink: PAINT_COLORS.ink,
   skin: '#7F95A3',
   cheek: '#A2B5C0',
   white: '#F6EFDC',
@@ -31,7 +31,10 @@ export const GRIME = {
   tooth: '#EFE3BE',
   cloth: '#CFC5AC',
 };
-export const ROT = { ...Object.fromEntries(Object.entries(WOOD).map(([name, colour]) => [name, darker(colour)])), pit: '#4A4654' };
+export const ROTTEN_WOOD_PAINT = {
+  ...Object.fromEntries(Object.entries(STICK_PAINT).map(([name, colour]) => [name, darker(colour)])),
+  pit: '#4A4654',
+};
 
 // Torn cloth: a band round the body whose lower edge hangs in points. rows as for blob, from the top down; hang: how far each point of the
 // edge drops.
@@ -421,7 +424,7 @@ for (const [side, sign] of [
 }
 // ---------- head ----------
 // The Scout's own ball, with the eyes and the mouth where his are. Only the look on it is different.
-export const SKULL = HEAD;
+export const SKULL_SHAPE = HEAD;
 part('head');
 loft(
   Array.from({ length: 10 }, (unused, i) => {
@@ -595,10 +598,10 @@ loft(
   'ink',
 );
 fang(-1.4, -0.2, 1.2, 1.3);
-export const RAGS = parts.slice(first);
+export const RAG_PARTS = parts.slice(first);
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express). He is never calm, only
 // tired: that one is for when nobody is about, and then the lids and the slack mouth show too.
-export const MOODS = {
+export const FACE_EXPRESSIONS = {
   focus: [1, 1, 0.75, 0],
   shout: [1.08, 1.03, 1.15, 0],
   grit: [1, 1, 0, 1],
@@ -612,7 +615,7 @@ export const MOODS = {
 };
 
 // ---------- the stick ----------
-// The Scout's stick, broken off short of its end and splintered. Same axes as STICK.
+// The Scout's stick, broken off short of its end and splintered. Same axes as STICK_MODEL.
 part('stick');
 {
   const bend = y => 2.2 * Math.sin((y + 30) / 21),
@@ -666,4 +669,4 @@ part('stick');
       5,
     );
 } // two bent nails
-export const SPLINTER = { name: 'Broken stick', base: 5, hit: [14, 86, 0], tip: 87, butt: -22, part: parts.pop() };
+export const BROKEN_STICK = { name: 'Broken stick', base: 5, hit: [14, 86, 0], tip: 87, butt: -22, part: parts.pop() };

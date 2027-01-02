@@ -8,7 +8,7 @@
 // in kingdom.js, the king's body in king-model.js, his drawing in king-view.js.
 // Everything is measured from the middle of the throne on its dais: f metres in front of it, z metres to its side as on the map, up metres
 // above the dais. t: seconds since it began.
-import { EXTRA, prepare, samplePose } from '../../../definitions/moves.js';
+import { EXTRA_CLIPS, prepareClip, samplePose } from '../../../definitions/moves.js';
 import { THRONES } from '../kingdom-endzone.js';
 
 const [THRONE_X, THRONE_Z] = THRONES[0],
@@ -22,7 +22,7 @@ const [THRONE_X, THRONE_Z] = THRONES[0],
 // comes: the player stands before the king. stab: the weapon hits. takes: the crown comes off his head. grab: a fist on his collar. flings:
 // he is let go of. falls: he hits the floor. crowns: the crown sits on the player's head. sits: the player is on the seat. total: then the
 // result shows.
-export const THRONE = {
+export const THRONE_TIMES = {
   comes: 1.2,
   stab: 2.05,
   frees: 3.1,
@@ -50,15 +50,15 @@ export const THRONE = {
   walk: 4.6,
 }; // if the winner wears it already: when this begins, because they only have to turn round and sit, and how far off they start
 // how: 0 the king is killed, 1 the winner takes the crown off the empty seat, 2 the winner wears it already and only sits down.
-export const place = (fighter, z = 0) => [THRONE_X - fighter, THRONE_Z + z];
-export const front = (x, z) => [THRONE_X - x, z - THRONE_Z]; // the other way round
+export const toWorld = (fighter, z = 0) => [THRONE_X - fighter, THRONE_Z + z];
+export const fromWorld = (x, z) => [THRONE_X - x, z - THRONE_Z]; // the other way round
 
 // ---------- the player ----------
 // from: [f, z, yaw] where they stood, type: of their weapon. Gives { f, z, yaw, up }. Yaw as in the rules: towards the throne is a quarter
 // turn.
 const IN = Math.PI / 2;
-export function playerStands(time, from, type, how) {
-  const timing = THRONE,
+export function playerPlaceAt(time, from, type, how) {
+  const timing = THRONE_TIMES,
     long = how ? (how > 1 ? 0.7 : timing.second) : timing[type],
     starts = how > 1 ? timing.back : 0,
     there = how ? (how > 1 ? timing.turns[0] : timing.walks) : timing.comes,
@@ -353,15 +353,15 @@ const clip = (how, planted) =>
     { t: 7.6, p: [0, -0.225, 0], c: [16, 0, 0], ...planted, l: [-0.72, 0.8, 0.26], look: -8, ...seat },
     { t: 7.98, p: [0, -0.2, 0], c: [-7, 0, 0], ...planted, l: [-0.74, 0.79, 0.22], look: 4, ...seat },
     { t: 8.6, p: [0, -0.205, 0], c: [-5, 3, 0], ...planted, l: [-0.74, 0.79, 0.22], look: 0, ...seat },
-    { t: THRONE.total, p: [0, -0.2, 0], c: [-6, 0, 0], ...planted, l: [-0.74, 0.79, 0.22], look: -3, ...seat },
+    { t: THRONE_TIMES.total, p: [0, -0.2, 0], c: [-6, 0, 0], ...planted, l: [-0.74, 0.79, 0.22], look: -3, ...seat },
   ].map(blend => ({ root: 0, lw: 0, ...blend }));
 const tip = grip([0.47, 0.98, 0.4], [0.2, -0.85, 0.5], [0, 0.5, 0.85]),
   butt = grip([0.52, 0.84, 0.42], [0.05, 1, 0], [0, 0, 1]);
 const CLIPS = ['throne_', 'throne2_', 'throne3_'],
   add = (name, keys) => {
-    const clip = { name: 'The throne', total: THRONE.total, keys };
-    prepare(clip);
-    EXTRA[name] = clip;
+    const clip = { name: 'The throne', total: THRONE_TIMES.total, keys };
+    prepareClip(clip);
+    EXTRA_CLIPS[name] = clip;
   };
 for (const [type, planted] of [
   ['sword', tip],
@@ -371,14 +371,14 @@ for (const [type, planted] of [
   for (const how of [0, 1, 2]) add(CLIPS[how] + type, clip(how, planted));
 }
 // walk(phase): the walking pose. mix: blends two poses.
-export const playerPose = (time, type, walk, mix, how) => {
+export const playerPoseAt = (time, type, walk, mix, how) => {
   const pose = samplePose(CLIPS[how || 0] + type, time),
-    there = how ? (how > 1 ? THRONE.turns[0] : THRONE.walks) : THRONE.comes,
+    there = how ? (how > 1 ? THRONE_TIMES.turns[0] : THRONE_TIMES.walks) : THRONE_TIMES.comes,
     blend = over(time, there - 0.35, there);
   return blend < 1 ? mix(walk((time * (how ? 1.45 : 1.25)) % 1), pose, blend) : pose;
 };
-export const playerFace = (time, how) => {
-  const timing = THRONE;
+export const playerFaceAt = (time, how) => {
+  const timing = THRONE_TIMES;
   return how
     ? how < 2 && time < timing.lifts + 0.3
       ? 'focus'
@@ -483,9 +483,9 @@ add(
     },
   ].map(blend => ({ root: 0, lw: 0, ...blend })),
 );
-export const kingPose = time => samplePose('throne_king', Math.max(0, time));
-export const kingFace = time => {
-  const timing = THRONE;
+export const kingPoseAt = time => samplePose('throne_king', Math.max(0, time));
+export const kingFaceAt = time => {
+  const timing = THRONE_TIMES;
   return time < 0.4
     ? 'focus'
     : time < timing.stab
@@ -499,8 +499,8 @@ export const kingFace = time => {
             : 'out';
 };
 // He sits, is pulled out of the throne past the player's left side, flies and slides a little further.
-export function kingStands(time) {
-  const timing = THRONE,
+export function kingPlaceAt(time) {
+  const timing = THRONE_TIMES,
     pull = ease((time - timing.grab - 0.12) / (timing.flings - timing.grab - 0.12)),
     fly = clamp((time - timing.flings) / (timing.falls - timing.flings)),
     slide = 1 - (1 - clamp((time - timing.falls) / 0.45)) ** 2,
@@ -516,10 +516,10 @@ export function kingStands(time) {
 // Where it is: [on whose head or in whose hand it was, where it goes, how far it has got, how high it flies on the way]. old: where it is
 // taken from, the king's head, the seat of the empty throne, or with loot the head of the first player. hand, head: of the one who takes
 // it.
-export function crownGoes(time, loot) {
-  const timing = THRONE,
-    off = loot === 2 ? REAP.lifts : loot ? timing.lifts : timing.takes,
-    on = loot === 2 ? REAP.crowns : timing.crowns,
+export function crownPathAt(time, loot) {
+  const timing = THRONE_TIMES,
+    off = loot === 2 ? LOOTING_TIMES.lifts : loot ? timing.lifts : timing.takes,
+    on = loot === 2 ? LOOTING_TIMES.crowns : timing.crowns,
     steps = [
       [off, off + 0.12, 'old', 'hand', 0],
       [on - 0.12, on + 0.04, 'hand', 'head', 0.02],
@@ -532,13 +532,13 @@ export function crownGoes(time, loot) {
   }
   return [at, at, 0, 0];
 }
-export const LIES = [-0.02, 0, 0.7]; // where it lies on the seat if whoever wore it has left the game, as [f, z, up]
+export const CROWN_ON_SEAT = [-0.02, 0, 0.7]; // where it lies on the seat if whoever wore it has left the game, as [f, z, up]
 
 // ---------- everyone who fights for it roars ----------
 // each: how long everybody has, one after the other. bursts: they draw breath until then. down: how long the first player takes to step
 // down from the throne before their own turn, which is the last one. rises: how much of that they need to get up. pace: how fast they walk.
 // All whole ticks.
-export const ROAR = { each: 2, bursts: 0.5, down: 4.2, rises: 1.1, pace: 2 };
+export const ROAR_TIMES = { each: 2, bursts: 0.5, down: 4.2, rises: 1.1, pace: 2 };
 {
   const legs = { fr: [0.24, 0, -0.1], fl: [-0.24, 0, 0.14] },
     loud = (time, by) => ({
@@ -571,48 +571,49 @@ export const ROAR = { each: 2, bursts: 0.5, down: 4.2, rises: 1.1, pace: 2 };
       loud(1.28, 1.5),
       loud(1.46, -1),
       loud(1.66, 1),
-      loud(THRONE.total, 0),
+      loud(THRONE_TIMES.total, 0),
     ].map(blend => ({ root: 0, lw: 0, ...blend })),
   );
 }
-export const roarPose = time => samplePose('throne_roar', Math.max(0, time));
-export const roarFace = time => (time < ROAR.bursts - 0.04 ? 'grit' : 'roar');
+export const roarPoseAt = time => samplePose('throne_roar', Math.max(0, time));
+export const roarFaceAt = time => (time < ROAR_TIMES.bursts - 0.04 ? 'grit' : 'roar');
 // Close to one of them, from a little below, and closer still while they roar. x, z, face: where they stand. n: which of them it is,
 // because the camera changes sides. Gives where it is and where it looks, as [x, z, over the ground].
-export function roarAt(time, x, z, face, count) {
-  const blend = clamp(time / ROAR.each),
+export function roarShotAt(time, x, z, face, count) {
+  const blend = clamp(time / ROAR_TIMES.each),
     far = lerp(1.95, 1.5, 1 - (1 - blend) ** 2),
     from = face + (count % 2 ? -1 : 1) * lerp(0.42, 0.3, blend);
   return { at: [x + Math.sin(from) * far, z + Math.cos(from) * far, 1.28], look: [x, z, 1.5] };
 }
 // The first player gets up, which is sitting down played backwards, and walks down the steps to the others. t: seconds since they began.
-const upright = time => lerp(7.98, 6.85, clamp(time / ROAR.rises));
-export function stepsDown(time) {
-  const timing = ROAR,
+const upright = time => lerp(7.98, 6.85, clamp(time / ROAR_TIMES.rises));
+export function walkDownAt(time) {
+  const timing = ROAR_TIMES,
     width = Math.max(0, time - timing.rises),
     left = Math.max(0, timing.down - time),
     whole = timing.down - timing.rises,
     fighter =
       time < timing.rises
-        ? playerStands(upright(time), [0, 0, IN], 'sword', 2).f
+        ? playerPlaceAt(upright(time), [0, 0, IN], 'sword', 2).f
         : 0.7 + timing.pace * (width < 0.4 ? (width * width) / 0.8 : left < 0.4 ? whole - 0.4 - (left * left) / 0.8 : width - 0.2);
-  return { f: fighter, z: 0, yaw: -IN, up: THRONE.plate * (1 - over(fighter, 0.8, 1.1)) };
+  return { f: fighter, z: 0, yaw: -IN, up: THRONE_TIMES.plate * (1 - over(fighter, 0.8, 1.1)) };
 }
-export const downPose = (time, type, walk, mix) => {
+export const walkDownPoseAt = (time, type, walk, mix) => {
   const pose = samplePose('throne_' + type, upright(time)),
-    blend = over(time, ROAR.rises - 0.1, ROAR.rises + 0.25),
-    stops = over(time, ROAR.down - 0.35, ROAR.down);
-  return stops > 0 ? mix(walk((time * 1.45) % 1), roarPose(0), stops) : blend > 0 ? mix(pose, walk((time * 1.45) % 1), blend) : pose;
+    blend = over(time, ROAR_TIMES.rises - 0.1, ROAR_TIMES.rises + 0.25),
+    stops = over(time, ROAR_TIMES.down - 0.35, ROAR_TIMES.down);
+  return stops > 0 ? mix(walk((time * 1.45) % 1), roarPoseAt(0), stops) : blend > 0 ? mix(pose, walk((time * 1.45) % 1), blend) : pose;
 };
 // All of that and the first player's own roar in one single movement, asked for by Clarence: in front of the throne, backwards down the
-// steps ahead of them, and up to their face. t goes on to ROAR.down+ROAR.each. [f, z, up] over the platform, which is .5 above the hall.
-export function downAt(time) {
-  const { f: fighter } = stepsDown(Math.min(time, ROAR.down)),
-    eased = ease(time / (ROAR.down + 0.4)),
-    ends = stepsDown(ROAR.down).f;
+// steps ahead of them, and up to their face. t goes on to ROAR_TIMES.down+ROAR_TIMES.each. [f, z, up] over the platform, which is .5 above
+// the hall.
+export function walkDownShotAt(time) {
+  const { f: fighter } = walkDownAt(Math.min(time, ROAR_TIMES.down)),
+    eased = ease(time / (ROAR_TIMES.down + 0.4)),
+    ends = walkDownAt(ROAR_TIMES.down).f;
   return {
     at: [
-      lerp(3.1, ends + 1.75, eased) - 0.3 * over(time, ROAR.down - 0.2, ROAR.down + ROAR.each),
+      lerp(3.1, ends + 1.75, eased) - 0.3 * over(time, ROAR_TIMES.down - 0.2, ROAR_TIMES.down + ROAR_TIMES.each),
       lerp(1.0, 0.55, eased),
       lerp(1.15, 0.78, eased),
     ],
@@ -626,11 +627,12 @@ export function downAt(time) {
 // crowns: it is on their head. drops: they let go of whom they drag.
 // apart: from the crown to where they stand when they reach for it, and pull: from the neck to where they walk when they drag somebody.
 // from, to: how far in front of the throne they walk meanwhile, straight down the middle of the hall. drops: when the last one is let go.
-// LANES: for one, two or three bodies, how far beside the winner each one is. Below zero is the left hand, and a hand takes up to two.
-// DROPS: when each of them is let go, one after the other. SPOTS: where they lie from the next picture on, [f, z, and how far they are
+// DRAG_LANES: for one, two or three bodies, how far beside the winner each one is. Below zero is the left hand, and a hand takes up to two.
+// DROP_TIMES: when each of them is let go, one after the other. RESTING_SPOTS: where they lie from the next picture on, [f, z, and how far
+// they are
 // turned], spread out before the throne: beside the carpet on the side of the hand that let them go, and whoever fell first lies furthest
 // out. Nobody sees them get there, both asked for by Clarence.
-export const REAP = {
+export const LOOTING_TIMES = {
   loot: 4.4,
   comes: 1.2,
   lifts: 1.85,
@@ -645,17 +647,17 @@ export const REAP = {
   falls: 0.3,
   under: -2.2,
 };
-export const LANES = [[-0.34], [-0.42, 0.42], [-0.4, 0.42, -0.96]],
-  DROPS = [[REAP.drops], [2, REAP.drops], [2.7, REAP.drops, 1.4]],
-  SPOTS = [
+export const DRAG_LANES = [[-0.34], [-0.42, 0.42], [-0.4, 0.42, -0.96]],
+  DROP_TIMES = [[LOOTING_TIMES.drops], [2, LOOTING_TIMES.drops], [2.7, LOOTING_TIMES.drops, 1.4]],
+  RESTING_SPOTS = [
     [6.1, -2.3, -0.4],
     [5.7, 2.4, 0.5],
     [7.5, -3.9, 0.45],
   ];
 // What the winner does t seconds after the fight was decided. loots: they take the crown off a body. n: how many they drag. Gives ['loot'
 // or 'haul' or 'sits', seconds since that began].
-export function reapAt(time, loots, count) {
-  const timing = REAP;
+export function lootingPhaseAt(time, loots, count) {
+  const timing = LOOTING_TIMES;
   time += 1e-6;
   if (loots) {
     if (time < timing.loot) return ['loot', time];
@@ -665,17 +667,23 @@ export function reapAt(time, loots, count) {
   return time < long ? ['haul', time] : ['sits', time - long];
 }
 // f: where the body is. They come from the side of the throne and stand at its head
-export const looter = (time, fighter, up) => fighter - lerp(REAP.far, LIMP[+up].crown + REAP.apart, over(time, -0.3, REAP.comes));
+export const looterPlaceAt = (time, fighter, up) =>
+  fighter - lerp(LOOTING_TIMES.far, LIMP_BODIES[+up].crown + LOOTING_TIMES.apart, over(time, -0.3, LOOTING_TIMES.comes));
 // Where the winner walks, and where a body is: its neck in their hand, in the lane beside them, until it is let go. Then it falls and waits
 // below the picture, falls: seconds after that, under: how far to the side the camera is on.
-export const hauled = time => lerp(REAP.from, REAP.to, clamp(time / REAP.haul));
-export function dragged(time, count, blend, up) {
-  const drop = DROPS[count - 1][blend],
-    fighter = hauled(Math.min(time, drop)) + REAP.pull + LIMP[+up].neck;
-  return { f: fighter, z: time < drop + REAP.falls ? LANES[count - 1][blend] : REAP.under, yaw: up ? -IN : IN, fell: time - drop };
+export const haulDistanceAt = time => lerp(LOOTING_TIMES.from, LOOTING_TIMES.to, clamp(time / LOOTING_TIMES.haul));
+export function draggedBodyAt(time, count, blend, up) {
+  const drop = DROP_TIMES[count - 1][blend],
+    fighter = haulDistanceAt(Math.min(time, drop)) + LOOTING_TIMES.pull + LIMP_BODIES[+up].neck;
+  return {
+    f: fighter,
+    z: time < drop + LOOTING_TIMES.falls ? DRAG_LANES[count - 1][blend] : LOOTING_TIMES.under,
+    yaw: up ? -IN : IN,
+    fell: time - drop,
+  };
 }
-export function rests(blend, up) {
-  const [fighter, z, turn] = SPOTS[blend];
+export function bodyRestingPlace(blend, up) {
+  const [fighter, z, turn] = RESTING_SPOTS[blend];
   return { f: fighter, z, yaw: (up ? -IN : IN) + turn };
 }
 {
@@ -709,14 +717,14 @@ export function rests(blend, up) {
       { t: 3.42, p: [0, -0.01, 0], c: [-3, 0, 0], ...rest, l: [-0.22, 1.8, 0.18], look: 4, ...feet },
       { t: 3.56, p: [0, -0.01, 0], c: [-3, 0, 0], ...rest, l: [-0.24, 1.72, 0.24], look: 2, ...feet },
       { t: 3.95, p: [0, -0.02, 0], c: [-3, 0, 0], ...rest, l: [-0.33, 0.72, 0.1], look: 0, ...feet },
-      { t: THRONE.total, p: [0, -0.02, 0], c: [-3, 0, 0], ...rest, l: [-0.33, 0.7, 0.08], look: 0, ...feet },
+      { t: THRONE_TIMES.total, p: [0, -0.02, 0], c: [-3, 0, 0], ...rest, l: [-0.33, 0.7, 0.08], look: 0, ...feet },
     ].map(blend => ({ root: 0, lw: 0, ...blend })),
   );
 }
 // Whoever is dragged hangs from a hand at their neck, face down or face up, their feet on the floor, and then falls flat. up: face up, and
 // then they look away from the throne. Both ways the head points towards it. neck: from the middle of the body to their neck, and crown: to
 // the crown on their head, lying flat.
-export const LIMP = [
+export const LIMP_BODIES = [
   {
     neck: 0.63,
     crown: 1.16,
@@ -734,9 +742,9 @@ export const LIMP = [
     l: [-0.42, 0.84, -0.14],
   },
 ];
-export function draggedPose(time, up, count = 0, drop = REAP.drops) {
+export function draggedPoseAt(time, up, count = 0, drop = LOOTING_TIMES.drops) {
   // n: which of them, so that they don't all sway together. drop: when they are let go
-  const { hangs, flat, g: grip, d: direction, e: elbow, l: hold } = LIMP[+up],
+  const { hangs, flat, g: grip, d: direction, e: elbow, l: hold } = LIMP_BODIES[+up],
     blend = time < 0 ? 1 : clamp((time - drop) / 0.24) ** 2,
     sways = (1 - blend) * Math.sin(time * 8.5 + count * 2.1);
   return {
@@ -754,19 +762,21 @@ export function draggedPose(time, up, count = 0, drop = REAP.drops) {
     go: [0, 0, 0],
     turn: 0,
     flip: lerp(hangs.flip, flat.flip, blend),
-    rise: lerp(hangs.rise + 0.012 * sways, flat.rise, blend) - (time < REAP.haul ? 0.6 * over(time, drop, drop + REAP.falls) : 0),
+    rise:
+      lerp(hangs.rise + 0.012 * sways, flat.rise, blend) -
+      (time < LOOTING_TIMES.haul ? 0.6 * over(time, drop, drop + LOOTING_TIMES.falls) : 0),
   };
 } // let go, they drop right out of the picture, even through the floor, which nobody sees
-export const lootPose = (time, walk, mix) => {
+export const lootPoseAt = (time, walk, mix) => {
   const pose = samplePose('throne_loot', time),
-    blend = over(time, REAP.comes - 0.35, REAP.comes);
+    blend = over(time, LOOTING_TIMES.comes - 0.35, LOOTING_TIMES.comes);
   return blend < 1 ? mix(walk((time * 1.6) % 1), pose, blend) : pose;
 };
-// n: how many. With more than one the right hand pulls as well, and the weapon is on their back meanwhile, see stowed in pose.js.
-export function haulPose(time, walk, mix, count = 1) {
-  const drops = DROPS[count - 1],
+// n: how many. With more than one the right hand pulls as well, and the weapon is on their back meanwhile, see stowedWeapon in pose.js.
+export function haulPoseAt(time, walk, mix, count = 1) {
+  const drops = DROP_TIMES[count - 1],
     frees = side => {
-      const leftDrops = drops.filter((unused, blend) => LANES[count - 1][blend] * side > 0);
+      const leftDrops = drops.filter((unused, blend) => DRAG_LANES[count - 1][blend] * side > 0);
       return leftDrops.length ? over(time, Math.max(...leftDrops), Math.max(...leftDrops) + 0.35) : 1;
     };
   const right = count > 1 ? 1 - frees(1) : 0,
@@ -787,7 +797,7 @@ export function haulPose(time, walk, mix, count = 1) {
   };
 }
 // The camera meanwhile, as [f, z, up] over the floor. f, z: where the body lies. side: 1 or -1, towards the middle of the hall.
-export function lootShot(time, fighter, z, side, up) {
+export function lootShotAt(time, fighter, z, side, up) {
   if (time < 2.2) {
     const eased = ease(time / 2.2);
     return {
@@ -795,15 +805,15 @@ export function lootShot(time, fighter, z, side, up) {
       look: [fighter - 1.2, z, lerp(0.85, 0.65, eased)],
     };
   }
-  const width = looter(9, fighter, up),
+  const width = looterPlaceAt(9, fighter, up),
     eased = ease((time - 2.2) / 2.2);
   return { at: [width + lerp(1.75, 1.5, eased), z + side * 0.75, 1.35], look: [width, z, lerp(1.45, 1.6, eased)] };
 }
 // Level, from the side, with the winner in the middle all the way and the picture ending at their knees, so that nobody sees the bodies
 // touch the floor, asked for by Clarence. knees: how high the lower edge is, and high: how much of the winner's height above that is in the
 // picture. The view raises the camera to fit.
-export function haulShot(time) {
-  const fighter = hauled(time) - 0.12;
+export function haulShotAt(time) {
+  const fighter = haulDistanceAt(time) - 0.12;
   return { at: [fighter, -4.5, 1.4], look: [fighter, 0, 1.4], knees: 0.31, high: 2.0 };
 }
 
@@ -832,26 +842,26 @@ export function haulShot(time) {
     },
     { t: 0.7, ...down, c: [24, 0, 0], l: [-0.05, 0.66, 0.34], look: 14 },
     { t: 1.2, ...down, c: [20, 0, 0], l: [-0.04, 0.66, 0.34], look: 20 },
-    { t: THRONE.total, ...down, c: [20, 0, 0], l: [-0.04, 0.66, 0.34], look: 20 },
+    { t: THRONE_TIMES.total, ...down, c: [20, 0, 0], l: [-0.04, 0.66, 0.34], look: 20 },
   ]);
 }
-export const kneelPose = time => samplePose('throne_kneel', Math.min(1.2, time));
+export const kneelPoseAt = time => samplePose('throne_kneel', Math.min(1.2, time));
 // Their places on the platform beside the throne, on the side the king isn't thrown to.
-export const KNEEL = [
+export const KNEELING_PLACES = [
   [1.5, 2.15],
   [1.9, 3.25],
   [1.5, 4.75],
 ];
 // Where they fight for it: the middle of the hall between the pillars. f from and to, and how far to the sides.
-export const RING = { from: 6.4, to: 26, wide: 5 };
+export const FINAL_FIGHT_RING = { from: 6.4, to: 26, wide: 5 };
 
 // ---------- the camera ----------
 // Four shots, each a little in motion: [begins, ends, from where, to where, looks at, and at the end], as [f, z, up].
 const SITS = [
   [5.05, 6.2, [-0.1, 1.7, 1.65], [0.1, 1.75, 1.6], [0.8, 0, 1.5], [0.7, 0, 1.45]], // the crown goes on, and the player turns round
-  [6.2, THRONE.total, [4.6, -0.5, 1.45], [1.0, 0.1, 1.62], [0.2, 0, 1.05], [0, 0, 1.6]],
+  [6.2, THRONE_TIMES.total, [4.6, -0.5, 1.45], [1.0, 0.1, 1.62], [0.2, 0, 1.05], [0, 0, 1.6]],
 ]; // sits down, and the camera comes all the way to their face, where the last shot goes on from
-export const SHOTS = [
+export const CAMERA_SHOTS = [
   [0, 1.62, [4.3, 1.55, 1.75], [3.55, 1.35, 1.6], [0.3, -0.05, 1.0], [0.3, -0.05, 1.0]], // over the player's shoulder at the king
   [1.62, 3.2, [1.35, 3.35, 1.3], [1.2, 3.0, 1.25], [0.62, 0, 1.0], [0.5, 0, 1.0]], // the stab, from the side
   [3.2, 3.98, [1.25, -2.4, 1.75], [1.2, -2.15, 1.75], [0.5, 0, 1.35], [0.55, 0, 1.45]], // the crown comes off his head
@@ -869,11 +879,11 @@ const AGAIN = [
 ];
 // And if they wear it already: past those they have beaten, and then from the front.
 const HOME = [
-  [THRONE.back, 5.35, [9.2, 1.3, 1.7], [7.2, 0.9, 1.6], [2.5, 0, 0.7], [1.4, 0, 0.95]],
+  [THRONE_TIMES.back, 5.35, [9.2, 1.3, 1.7], [7.2, 0.9, 1.6], [2.5, 0, 0.7], [1.4, 0, 0.95]],
   [5.35, ...SITS[1].slice(1)],
 ];
-export function shotAt(time, how) {
-  const shots = [SHOTS, AGAIN, HOME][how || 0],
+export function cameraShotAt(time, how) {
+  const shots = [CAMERA_SHOTS, AGAIN, HOME][how || 0],
     shot = shots.find(shot => time < shot[1]) || shots.at(-1),
     blend = clamp((time - shot[0]) / (shot[1] - shot[0])),
     share = shot === shots.at(-1) ? ease(blend) : blend;
@@ -886,15 +896,15 @@ export function shotAt(time, how) {
 // The last shot, asked for: from close to the new king's face slowly backwards down the hall, past whoever kneels beside the throne and
 // whoever lies in front of it. It begins exactly where the shot before ends and as slowly, so that the two are one movement, asked for as
 // well.
-export function finaleAt(time) {
-  const finale = THRONE.finale,
+export function finalShotAt(time) {
+  const finale = THRONE_TIMES.finale,
     blend = clamp(time / (finale - 0.2)),
     share = blend * blend * (3 - 2 * blend),
     far = 1.0 * 28 ** share;
   return { n: 9, at: [far, 0.1 * (1 - share), lerp(1.62, 3.3, share)], look: [0, 0, lerp(1.6, 1.15, share)] };
 }
 // Where friends stand and watch, by their number.
-export const WATCH = [
+export const WATCHING_PLACES = [
   [4.6, 2.9],
   [5.4, -2.9],
   [5.8, 3.2],

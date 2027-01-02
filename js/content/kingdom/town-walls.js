@@ -2,9 +2,9 @@
 // land (town-land.js, area-tower.js), wherever it puts them.
 // draw: for the screen: then their faces are made as well, with a texture where they have one. Without it only the pieces come out that the
 // rules look at. t: the things of town-props.js. L: the land.
-import { RIM, freeAt } from '../../engines/areas/area-tower.js';
-import { roomOf } from '../../engines/areas/area-kinds.js';
-import { TRIM } from './town-props.js';
+import { ROOF_WALL, isWallFree } from '../../engines/areas/area-tower.js';
+import { roomOnFloor } from '../../engines/areas/area-kinds.js';
+import { TRIM_MATERIAL } from './town-props.js';
 const DEGREE = Math.PI / 180,
   lerp = (from, to, storey) => from + (to - from) * storey,
   STONE = ['#7D7B78', '#6E6D70', '#8A8680', '#64636A'],
@@ -12,7 +12,7 @@ const DEGREE = Math.PI / 180,
 
 // Whatever stops the player is something one sees. Each wall is one band along the edge: at every bend both pieces are cut to the same
 // slant, so they meet without a gap and never reach into each other. The boxes that the rules look at are there as well, but aren't drawn.
-export function walls(tools, map, draw) {
+export function buildWalls(tools, map, draw) {
   const { R: random, rr: randomIn, pick } = tools,
     add = (shape, at, turn, size, mat, off = {}) => {
       if (draw ? off.visible !== false : off.visible === false) tools.add(shape, at, turn, size, mat, off);
@@ -123,7 +123,7 @@ export function walls(tools, map, draw) {
         [0, yaw, 0],
         [len, width, height],
         material,
-        TRIM,
+        TRIM_MATERIAL,
       );
     };
     if (style === 'field') {
@@ -184,7 +184,7 @@ export function walls(tools, map, draw) {
           [0, yaw, 0],
           [0.85, 0.05, 0.55],
           i % 4 === 1 ? 'gold' : 'banner',
-          TRIM,
+          TRIM_MATERIAL,
         );
     } else {
       hide(0.5, -1.5, 3.8, 1, 'stone');
@@ -205,7 +205,7 @@ export function walls(tools, map, draw) {
 
 // The tower. What comes back, if it is drawn: decks: triangles for its stairs and the edges of its floors, rim: those of the wall round the
 // roof, as [a, b, c, colour, how much lighter].
-export function tower(tools, map, draw) {
+export function buildTower(tools, map, draw) {
   const { R: random, rr: randomIn, pick, add, thing, block, beam, wallOff, bell, flag, flames, level, named } = tools,
     colours = { stone: STONE, slab: SLAB };
   const [middleX, middleZ] = map.CAVE.mid,
@@ -512,7 +512,14 @@ export function tower(tools, map, draw) {
         const angle = doorAngle + map.STAIRS.from[index],
           place = around(angle - 0.9, (innerRadius + outerRadius) / 2, y + storey + 0.475);
         add('box', place, [0, angle, 0], [outerRadius - innerRadius + 0.2, 0.24, 0.95], 'stoneMid');
-        add('box', [place[0], y + storey + 1, place[2]], [0, angle, 0], [outerRadius - innerRadius + 0.3, 0.36, 0.12], 'stoneLight', TRIM);
+        add(
+          'box',
+          [place[0], y + storey + 1, place[2]],
+          [0, angle, 0],
+          [outerRadius - innerRadius + 0.3, 0.36, 0.12],
+          'stoneLight',
+          TRIM_MATERIAL,
+        );
       }
       for (const pointAt of [0, 1]) {
         const place = around(doorAngle + map.STAIRS.from[index] + pointAt * map.STAIRS.arc, innerRadius - 0.12, y);
@@ -529,7 +536,7 @@ export function tower(tools, map, draw) {
           [0, doorAngle + map.STAIRS.from[index] + pointAt * map.STAIRS.arc, 0],
           [0.56, 0.56, 0.14],
           'gold',
-          TRIM,
+          TRIM_MATERIAL,
         );
       }
     }
@@ -560,8 +567,8 @@ export function tower(tools, map, draw) {
         add('box', around(angle, map.CAVE.r, y), [0, angle, 0], [0.5, 1.6, 2.7], 'stoneLight', { trim: true, over: true });
         add('box', around(angle, map.CAVE.r + 0.12, y), [0, angle, 0], [0.5, 1, 2], 'window', { trim: true, over: true });
         if (inside) {
-          add('box', around(angle, wallAt + 0.03, y), [0, angle, 0], [0.16, 1.5, 2.5], 'stoneLight', TRIM);
-          add('box', around(angle, wallAt - 0.04, y), [0, angle, 0], [0.16, 1, 2], 'window', TRIM);
+          add('box', around(angle, wallAt + 0.03, y), [0, angle, 0], [0.16, 1.5, 2.5], 'stoneLight', TRIM_MATERIAL);
+          add('box', around(angle, wallAt - 0.04, y), [0, angle, 0], [0.16, 1, 2], 'window', TRIM_MATERIAL);
         }
       }
     }
@@ -628,7 +635,7 @@ export function tower(tools, map, draw) {
     }
     for (let i = 0; i < 36; i++) {
       const angle = doorAngle + i * 10 + 5;
-      add('box', around(angle, 14.2, TOP - 0.75), [0, angle, 0], [0.6, 0.7, 0.6], 'stoneDark', TRIM);
+      add('box', around(angle, 14.2, TOP - 0.75), [0, angle, 0], [0.6, 0.7, 0.6], 'stoneDark', TRIM_MATERIAL);
     }
     for (const angle of [40, 130, 220, 310]) {
       const [x, , z] = around(doorAngle + angle, 14.6);
@@ -636,7 +643,7 @@ export function tower(tools, map, draw) {
       add('cylinder', [x, TOP + 3.7, z], [0, 15, 0], [3.8, 3.8, 0.7], 'stoneLight', { sides: 10, trim: true });
       add('cone', [x, TOP + 6.5, z], [0, 15, 0], [4.3, 4.3, 5], 'roof', { sides: 10 });
       add('cylinder', [x, TOP + 9.3, z], [0, 0, 0], [0.28, 0.28, 0.9], 'gold', { sides: 6, trim: true });
-      add('box', around(doorAngle + angle, 13.0, TOP + 2.2), [0, doorAngle + angle, 0], [0.2, 0.5, 1.2], 'window', TRIM);
+      add('box', around(doorAngle + angle, 13.0, TOP + 2.2), [0, doorAngle + angle, 0], [0.2, 0.5, 1.2], 'window', TRIM_MATERIAL);
       level(map.LAST);
       block(x, z, 1.6);
       level(0);
@@ -666,7 +673,7 @@ export function tower(tools, map, draw) {
             [0, 0, 0],
             [0.12, size * 0.92, randomIn(0.34, 0.48)],
             pick(BOOKS),
-            TRIM,
+            TRIM_MATERIAL,
           );
           pointAt += size;
         }
@@ -678,10 +685,17 @@ export function tower(tools, map, draw) {
   const wallShelf = (storey, angle) => {
     const [x, y, z] = spot(storey, angle, wallAt - 0.5),
       tools = thing([x, y, z], doorAngle + angle + 180);
-    tools('box', [0, 1.7, 0], [0, 0, 0], [0.7, 3, 3.4], 'plank2', TRIM);
+    tools('box', [0, 1.7, 0], [0, 0, 0], [0.7, 3, 3.4], 'plank2', TRIM_MATERIAL);
     for (let index = 0; index < 5; index++)
       for (let pointAt = 0; pointAt < 7; pointAt++)
-        tools('box', [0.36, 0.5 + index * 0.64, -1.2 + pointAt * 0.4], [0, 0, 0], [0.1, 0.3, randomIn(0.36, 0.5)], pick(BOOKS), TRIM);
+        tools(
+          'box',
+          [0.36, 0.5 + index * 0.64, -1.2 + pointAt * 0.4],
+          [0, 0, 0],
+          [0.1, 0.3, randomIn(0.36, 0.5)],
+          pick(BOOKS),
+          TRIM_MATERIAL,
+        );
     wallOff(x, z, 0.4, 1.5, doorAngle + angle);
     level(0);
   };
@@ -709,7 +723,7 @@ export function tower(tools, map, draw) {
     tools('box', [0, 0.92, 0], [0, 0, 0], [width, length, 0.12], 'plank');
     for (const side of [-1, 1])
       for (const end of [-1, 1])
-        tools('box', [end * (width / 2 - 0.12), 0.45, side * (length / 2 - 0.15)], [0, 0, 0], [0.14, 0.14, 0.9], 'plank2', TRIM);
+        tools('box', [end * (width / 2 - 0.12), 0.45, side * (length / 2 - 0.15)], [0, 0, 0], [0.14, 0.14, 0.9], 'plank2', TRIM_MATERIAL);
     wallOff(x, z, width / 2, length / 2, doorAngle + yaw);
     level(0);
     return tools;
@@ -722,7 +736,7 @@ export function tower(tools, map, draw) {
     ])
       add('cylinder', [middleX, floorAt(storey) + height, middleZ], [0, 0, 0], [2 * pointAt, 2 * pointAt, 0.05], mat, {
         sides: 18,
-        ...TRIM,
+        ...TRIM_MATERIAL,
         floor: true,
       });
   };
@@ -736,7 +750,7 @@ export function tower(tools, map, draw) {
       shelf(storey, -22, 8.2, 80);
       shelf(storey, 118, 6.4, 28);
       for (const angle of [100, -100]) pillar(storey, angle, 7.8);
-      for (const angle of [30, 60, 90, 120, 270, 300, 330]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+      for (const angle of [30, 60, 90, 120, 270, 300, 330]) if (isWallFree(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
     },
     study: storey => {
       // the study: tables with flasks, and a kettle over a fire
@@ -750,24 +764,24 @@ export function tower(tools, map, draw) {
         [165, 5.2, 160],
         [110, 10.6, 110],
       ]) {
-        if (radius > 9.4 && !freeAt(map.LAST, storey, angle, 8)) continue;
+        if (radius > 9.4 && !isWallFree(map.LAST, storey, angle, 8)) continue;
         const tools = table(storey, angle, radius, yaw);
         for (let i = 0; i < 5; i++) {
           const pointAt = -0.9 + i * 0.45,
             thing = pick(['orb', 'flower', 'flower2', 'book2']);
-          tools('cylinder', [randomIn(-0.25, 0.25), 1.1, pointAt], [0, 0, 0], [0.22, 0.22, 0.26], thing, { sides: 7, ...TRIM });
-          tools('cylinder', [randomIn(-0.25, 0.25), 1.28, pointAt], [0, 0, 0], [0.09, 0.09, 0.18], thing, { sides: 6, ...TRIM });
+          tools('cylinder', [randomIn(-0.25, 0.25), 1.1, pointAt], [0, 0, 0], [0.22, 0.22, 0.26], thing, { sides: 7, ...TRIM_MATERIAL });
+          tools('cylinder', [randomIn(-0.25, 0.25), 1.28, pointAt], [0, 0, 0], [0.09, 0.09, 0.18], thing, { sides: 6, ...TRIM_MATERIAL });
         }
       }
       {
         const [x, y, z] = spot(storey, 205, 5.8);
         add('cylinder', [x, y + 0.62, z], [0, 0, 0], [1.5, 1.5, 0.9], 'iron', { sides: 9 });
-        add('cylinder', [x, y + 1.04, z], [0, 0, 0], [1.25, 1.25, 0.1], 'orb', { sides: 9, ...TRIM });
+        add('cylinder', [x, y + 1.04, z], [0, 0, 0], [1.25, 1.25, 0.1], 'orb', { sides: 9, ...TRIM_MATERIAL });
         flames([x, y + 0.0, z], 0.5);
         block(x, z, 0.8);
         level(0);
       }
-      for (const angle of [90, 120, 270, 300]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+      for (const angle of [90, 120, 270, 300]) if (isWallFree(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
     },
     stars: storey => {
       // the star room: a globe of rings in the middle
@@ -781,7 +795,7 @@ export function tower(tools, map, draw) {
         const [x, y, z] = [middleX, floorAt(storey), middleZ];
         level(storey);
         add('cylinder', [x, y + 0.5, z], [0, 0, 0], [1.7, 1.7, 1], 'stoneLight', { sides: 9 });
-        add('cylinder', [x, y + 2.5, z], [0, 0, 0], [0.9, 0.9, 0.85], 'orb', { sides: 8, ...TRIM });
+        add('cylinder', [x, y + 2.5, z], [0, 0, 0], [0.9, 0.9, 0.85], 'orb', { sides: 8, ...TRIM_MATERIAL });
         block(x, z, 0.9);
         level(0);
         for (const [pitch, roll, radius] of [
@@ -817,21 +831,21 @@ export function tower(tools, map, draw) {
               [x + turnedNext[0], y + 2.5 + turnedNext[1], z + turnedNext[2]],
               0.09,
               'gold',
-              TRIM,
+              TRIM_MATERIAL,
             );
           }
       }
-      for (const angle of [120, 150, 300, 330]) if (freeAt(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
+      for (const angle of [120, 150, 300, 330]) if (isWallFree(map.LAST, storey, angle, 10)) wallShelf(storey, angle);
     },
   };
   for (let storey = 0; storey < map.LAST; storey++) {
-    ROOMS[roomOf(storey, map.LAST)](storey);
+    ROOMS[roomOnFloor(storey, map.LAST)](storey);
     for (const [count, list] of [
       [storey, storey ? (storey === map.LAST - 1 ? [25, 97] : [25, 65]) : [-8, 35, 72]],
       [storey - 1, storey === map.LAST - 1 ? [45, 105] : [-8, 30, 90]],
     ])
       if (count >= 0) for (const item of list) hang(storey, (map.STAIRS.from[count] + item) % 360);
-    if (!storey) for (const angle of [17, 279.3]) if (freeAt(map.LAST, 0, angle, 4)) hang(0, angle);
+    if (!storey) for (const angle of [17, 279.3]) if (isWallFree(map.LAST, 0, angle, 4)) hang(0, angle);
   }
   {
     // the balcony: a star in the paving, two braziers, and the chest on a low step
@@ -839,21 +853,21 @@ export function tower(tools, map, draw) {
     for (let i = 0; i < 8; i++) {
       const angle = doorAngle + i * 45;
       add('box', around(angle, 3.4, y + 0.02), [0, angle, 0], [5.6, i % 2 ? 0.5 : 0.9, 0.06], i % 2 ? 'gold' : 'banner', {
-        ...TRIM,
+        ...TRIM_MATERIAL,
         floor: true,
       });
     }
-    add('cylinder', [middleX, y + 0.03, middleZ], [0, 0, 0], [2.6, 2.6, 0.08], 'gold', { sides: 10, ...TRIM, floor: true });
+    add('cylinder', [middleX, y + 0.03, middleZ], [0, 0, 0], [2.6, 2.6, 0.08], 'gold', { sides: 10, ...TRIM_MATERIAL, floor: true });
     for (const angle of [63, 107]) {
       const [x, , z] = spot(map.LAST, angle, innerRadius + 1);
       add('cylinder', [x, y + 0.45, z], [0, 0, 0], [1, 1, 0.9], 'stoneDark', { sides: 8 });
-      add('cylinder', [x, y + 1, z], [0, 0, 0], [1.3, 1.3, 0.25], 'iron', { sides: 8, ...TRIM });
+      add('cylinder', [x, y + 1, z], [0, 0, 0], [1.3, 1.3, 0.25], 'iron', { sides: 8, ...TRIM_MATERIAL });
       flames([x, y + 1.05, z], 0.85);
       block(x, z, 0.55);
       level(0);
     }
     const [x, , z] = around(doorAngle + 85, 11);
-    add('cylinder', [x, y + 0.02, z], [0, doorAngle + 85, 0], [3.4, 3.4, 0.12], 'stoneLight', { sides: 10, floor: true, ...TRIM });
+    add('cylinder', [x, y + 0.02, z], [0, doorAngle + 85, 0], [3.4, 3.4, 0.12], 'stoneLight', { sides: 10, floor: true, ...TRIM_MATERIAL });
     for (const side of [-1, 1]) {
       const place = around(doorAngle + 85 + side * 9, 12.2, y);
       flag(place[0], place[2], doorAngle + 85 + 180, 3.6, y, false);

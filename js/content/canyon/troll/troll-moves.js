@@ -1,11 +1,11 @@
 // The Troll: a tall, stooping spearman, a quarter taller than a player. His size and moves; how he stands and fights is in
 // troll-shared-moves.js, which the Troll Chieftain shares. No drawing and no rules here, only numbers.
-import { hunter, THROWN } from './troll-shared-moves.js';
-import { heaved, heaving } from './troll-charged-throw.js';
-export { along } from '../../../definitions/large-body.js';
-export { THROWN };
-export const HEAVED = heaving(THROWN); // the same as THROWN, for the charged throw
-export const BODY = {
+import { trollMoves, THROW_TIMES } from './troll-shared-moves.js';
+import { chargedThrowClip, chargedThrowTimes } from './troll-charged-throw.js';
+export { valueAlong } from '../../../definitions/large-body.js';
+export { THROW_TIMES };
+export const CHARGED_THROW_TIMES = chargedThrowTimes(THROW_TIMES); // the same as THROW_TIMES, for the charged throw
+export const BODY_SIZES = {
   hip: 0.9,
   spine: 1.01,
   shoulder: [0.255, 1.46, 0],
@@ -25,24 +25,24 @@ export const BODY = {
 };
 // upper, fore: arm lengths, the second up to the fist. tip, butt: how far the spear stands out before and behind the place where his right
 // fist holds it. thick: how close the point has to come to hit. quiver: where the spears on his back are, on his chest.
-const TROLL = hunter({
+const TROLL = trollMoves({
   id: 'troll',
   variant: 'trollspear',
   SCALE: 1.25,
-  BODY,
+  BODY:BODY_SIZES,
   backs: { stab: [0.05, 0.39], sweep: [0.02, 0.35], plunge: [0.1, 0.7] },
-  more: ({ javelin }, HURT) => ({ heave: heaved(javelin, THROWN, HURT.heave) }),
+  more: ({ javelin }, HURT) => ({ heave: chargedThrowClip(javelin, THROW_TIMES, HURT.heave) }),
 });
 export const {
-  SCALE,
-  STRIDE,
+  SCALE:BODY_SCALE,
+  STRIDE:STRIDE_LENGTH,
   MOVES: TROLL_MOVES,
   CLIPS: TROLL_CLIPS,
   bossPose,
   bossBones,
-  bossSticks,
-  bossStretch,
+  bossSticks:weaponLines,
+  bossStretch:attackStretch,
   bossWalk,
-  mixPose,
-  BLOWS,
+  mixPose:mixBossPoses,
+  BLOWS:HIT_PLACES,
 } = TROLL;

@@ -3,10 +3,10 @@
 // only this map has. How it works: area.js.
 // at: [x, z, height] of the middle, in metres. v: what differs from how the kind usually is, who: who stands on which spot, if not the
 // usual one.
-import { made } from '../../engines/areas/area.js';
+import { defineAreaKind } from '../../engines/areas/area.js';
 import '../../engines/areas/area-kinds.js';
-export const FAR = 232; // past this x lies The Bonepit
-export const AREAS = [
+export const ARENA_STARTS_AT = 232; // past this x lies The Bonepit
+export const AREA_LIST = [
   { id: 'ford', is: 'opening', at: [6, 0, 1] },
   { id: 'sentry', is: 'crossing', at: [26, 0, 1.5] },
   { id: 'totem', is: 'shrine', at: [42, -15, 2.5] },
@@ -24,7 +24,7 @@ export const AREAS = [
   { id: 'endzone', is: 'fortress', at: [266, 0, 22] },
 ];
 // torches, pikes: how far along the road they stand, from 0 to 1.
-export const ROADS = [
+export const ROAD_LIST = [
   {
     from: 'ford.out',
     to: 'sentry.in',
@@ -66,7 +66,7 @@ export const ROADS = [
 // what one walks on.
 const TOTEM = { from: [-20.4, -6.2], to: [-50.4, -3.9], half: 1.5, falls: [1.3, 3.2] },
   TALL = Math.hypot(TOTEM.to[0] - TOTEM.from[0], TOTEM.to[1] - TOTEM.from[1]);
-made('bonepit', {
+defineAreaKind('bonepit', {
   name: 'The Bonepit',
   of: 'canyon',
   free: {},
@@ -152,7 +152,7 @@ const YARD = 5,
     [115, 6.2],
     [116, 0],
   ];
-made('fortress', {
+defineAreaKind('fortress', {
   name: 'Endzone: the fortress',
   of: 'canyon',
   free: {},

@@ -1,39 +1,39 @@
 // The orc boss with the great one-sided axe. His size, moves and skeleton. No drawing and no rules here, only numbers.
-// Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+// Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up, forward].
 import {
-  R,
-  add,
-  cross,
-  frame,
-  put,
-  elbow,
-  trunkOf,
-  shoulderOf,
-  legs,
-  arm,
-  heaved,
-  ease,
-  smooth,
-  track,
-  along,
-  blowsOf,
-  feetOf,
-  retimed,
-  sharing,
-  facing,
-  mixedTurn,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  boneFrame,
+  pointOnBone,
+  elbowPole,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  placeArm,
+  holdHeavyWeapon,
+  easeInOut,
+  smoothBetween,
+  trackAt,
+  valueAlong,
+  hitsOfMoves,
+  placeFeet,
+  retimeMove,
+  playAtClassTimes,
+  mixTurns,
+  mixPosesWithTurn,
   sub,
   dot,
   len,
   unit,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-import { VARIANTS } from '../../../definitions/weapon-classes.js';
-export { along };
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
-const HURT = blows('chop'); // damage and posture of every attack
-export const SCALE = 3;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+import { WEAPON_VARIANTS } from '../../../definitions/weapon-classes.js';
+export { valueAlong };
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('chop'); // damage and posture of every attack
+export const BODY_SCALE = 3;
+export const BODY_SIZES = {
   hip: 0.56,
   spine: 0.66,
   shoulder: [0.36, 1.06, 0],
@@ -58,7 +58,7 @@ export const BODY = {
 // r: right fist, high on the haft; rd: from it towards the axe head; ed: where the edge points; l: the left hand when it is free; two: 1
 // while it holds the haft too. sl: how far the right fist has slid up the haft from there, towards the head; turn: how far his hips are
 // turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
-export const GRIP = VARIANTS.greataxe.grip; // how far below the right fist the left one holds the haft
+export const GRIP_POINTS = WEAPON_VARIANTS.greataxe.grip; // how far below the right fist the left one holds the haft
 const GUARD = {
   p: [0, -0.05, 0],
   c: [12, 8, 0],
@@ -84,34 +84,39 @@ const GUARD = {
 export function bossBones(pose) {
   const result = {},
     [pitch, yaw, roll] = pose.c,
-    body = BODY,
-    whole = frame([0, pose.up, 0], 0, pose.spin, 0),
-    toWorld = point => put(whole, point),
-    turnToWorld = point => sub(put(whole, point), whole.at);
+    body = BODY_SIZES,
+    whole = boneFrame([0, pose.up, 0], 0, pose.spin, 0),
+    toWorld = point => pointOnBone(whole, point),
+    turnToWorld = point => sub(pointOnBone(whole, point), whole.at);
   const local = {},
     frames = local;
-  frames.pelvis = frame([pose.p[0], body.hip + pose.p[1], pose.p[2]], pitch * 0.35, pose.turn, roll * 0.4);
-  const spine = put(frames.pelvis, [0, body.spine - body.hip, 0]);
-  frames.chest = frame(spine, pitch, yaw, roll);
-  frames.head = frame(put(frames.chest, [0, body.neck - body.spine, body.headZ]), pitch * 0.35 + pose.look, yaw * 0.25, roll * 0.5);
-  const { hands, at, dir, edge } = heaved(body, pose, frames, GRIP);
-  frames.axe = { at, y: dir, z: edge, x: cross(dir, edge) };
+  frames.pelvis = boneFrame([pose.p[0], body.hip + pose.p[1], pose.p[2]], pitch * 0.35, pose.turn, roll * 0.4);
+  const spine = pointOnBone(frames.pelvis, [0, body.spine - body.hip, 0]);
+  frames.chest = boneFrame(spine, pitch, yaw, roll);
+  frames.head = boneFrame(
+    pointOnBone(frames.chest, [0, body.neck - body.spine, body.headZ]),
+    pitch * 0.35 + pose.look,
+    yaw * 0.25,
+    roll * 0.5,
+  );
+  const { hands, at, dir, edge } = holdHeavyWeapon(body, pose, frames, GRIP_POINTS);
+  frames.axe = { at, y: dir, z: edge, x: crossProduct(dir, edge) };
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    arm(
+    placeArm(
       frames,
       side,
-      shoulderOf(body, frames.chest, sign),
+      shoulderPoint(body, frames.chest, sign),
       hands[side],
       body.upper,
       body.fore,
-      elbow(frames.chest, sign, pose['e' + side]),
+      elbowPole(frames.chest, sign, pose['e' + side]),
       true,
     );
   }
-  legs(frames, body, pose, 0.25, -8);
+  placeLegs(frames, body, pose, 0.25, -8);
   for (const sign in frames) {
     const frame = frames[sign];
     result[sign] = { at: toWorld(frame.at), x: turnToWorld(frame.x), y: turnToWorld(frame.y), z: turnToWorld(frame.z) };
@@ -119,10 +124,10 @@ export function bossBones(pose) {
   return result;
 }
 // Where the axe is, in real metres: [grip, middle of the blade] and [low corner, high corner] of its edge. This is what hits.
-export function bossAxe(pose) {
+export function axeLine(pose) {
   const bones = bossBones(pose).axe,
-    body = BODY,
-    at = (y, z) => add(add(bones.at, bones.y, y), bones.z, z).map(value => value * SCALE);
+    body = BODY_SIZES,
+    at = (y, z) => addVectors(addVectors(bones.at, bones.y, y), bones.z, z).map(value => value * BODY_SCALE);
   return [
     [at(0, 0), at(body.blade, 0)],
     [at(body.blade - body.half, body.edge), at(body.blade + body.half, body.edge)],
@@ -130,26 +135,26 @@ export function bossAxe(pose) {
 }
 // How far the left fist is from the haft while it should hold it.
 // The fist and the middle of the blade's edge, for the trail.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const frame = bossBones(pose).axe,
-    at = (y, z) => add(add(frame.at, frame.y, y), frame.z, z).map(value => value * SCALE);
-  return { axe: [at(0, 0), at(BODY.blade, BODY.edge)] };
+    at = (y, z) => addVectors(addVectors(frame.at, frame.y, y), frame.z, z).map(value => value * BODY_SCALE);
+  return { axe: [at(0, 0), at(BODY_SIZES.blade, BODY_SIZES.edge)] };
 }
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   if (pose.two < 0.99) return 0;
   const bones = bossBones(pose),
-    hand = add(bones.fore_l.at, bones.fore_l.y, BODY.fore),
-    whole = add(bones.axe.at, bones.axe.y, -GRIP);
+    hand = addVectors(bones.fore_l.at, bones.fore_l.y, BODY_SIZES.fore),
+    whole = addVectors(bones.axe.at, bones.axe.y, -GRIP_POINTS);
   return len(sub(hand, whole));
 };
 
 // ---------- sampling ----------
-// far: how far he goes against what is drawn, see goes in large-body.js; only his feet differ.
+// far: how far he goes against what is drawn, see distanceGone in large-body.js; only his feet differ.
 const feet = new WeakMap();
 export function bossPose(clip, time, far = 1) {
   const pose = posed(clip, time);
-  pose.led = ledAt(clip, time);
-  pose.low = lowOf(clip);
+  pose.led = ruleShareAt(clip, time);
+  pose.low = levelRuleCounts(clip);
   if (far === 1 || !clip.backs) return pose;
   let footing = feet.get(clip);
   if (!footing || footing.far !== far) feet.set(clip, (footing = { far, at: clip.treads(far) }));
@@ -170,10 +175,10 @@ function posed(clip, time) {
     pose = {};
   for (const name in GUARD)
     pose[name] = Array.isArray(GUARD[name])
-      ? GUARD[name].map((unused, index) => smooth(time, earlier, before, after, later, key => key[name][index]))
-      : smooth(time, earlier, before, after, later, key => key[name]);
-  [pose.rd, pose.ed] = facing(before, after, key =>
-    smooth(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
+      ? GUARD[name].map((unused, index) => smoothBetween(time, earlier, before, after, later, key => key[name][index]))
+      : smoothBetween(time, earlier, before, after, later, key => key[name]);
+  [pose.rd, pose.ed] = mixTurns(before, after, key =>
+    smoothBetween(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
   );
   return pose;
 }
@@ -185,9 +190,9 @@ const copy = key => {
   pose.ed = unit(pose.ed);
   return pose;
 };
-export const mixPose = (from, to, share) => mixedTurn(from, to, share, GUARD);
+export const mixBossPoses = (from, to, share) => mixPosesWithTurn(from, to, share, GUARD);
 // Heavy steps. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right.
-export const STRIDE = { cycle: 1.2, speed: 2.6 };
+export const STRIDE_LENGTH = { cycle: 1.2, speed: 2.6 };
 export function bossWalk(phase, ahead, aside, strength) {
   const pose = copy(GUARD),
     foot = phaseNow => {
@@ -221,17 +226,17 @@ export function bossWalk(phase, ahead, aside, strength) {
 // z] seen from his middle when it lands: in between it stays where it is
 // on the floor, whatever go and spin do. air: true: these are plain [time, right, up, forward] keys instead. after: the move this one comes
 // out of, with its speed.
-const EASED = ease,
+const EASED = easeInOut,
   LEAD = 0.09,
   FPS = 60;
 // The right fist from the middle of his chest, for an axe that points this far to the side of his chest and this far up.
 const reach = (side, up) => {
-  const aim = Math.max(-100, Math.min(100, side)) * R,
+  const aim = Math.max(-100, Math.min(100, side)) * RADIANS_PER_DEGREE,
     sin = Math.sin(aim),
     high = EASED(up / 135);
   return [0.27 * sin + 0.06, (up < 0 ? 0.004 * up : 0) + 0.07 + 0.62 * high, 0.6 - 0.2 * Math.abs(sin) - 0.24 * high];
 };
-const chestOf = pose => trunkOf(BODY, pose, 0.35).chest;
+const chestOf = pose => trunkBones(BODY_SIZES, pose, 0.35).chest;
 const inChest = (pose, point) => {
   const chest = chestOf(pose),
     offset = sub(point, chest.at);
@@ -239,8 +244,8 @@ const inChest = (pose, point) => {
 };
 // The haft's direction, and there the ways "right" and "down" that a roll is counted from.
 const haft = ([side, up]) => {
-  const angle = side * R,
-    hit = up * R;
+  const angle = side * RADIANS_PER_DEGREE,
+    hit = up * RADIANS_PER_DEGREE;
   return [
     [Math.sin(angle) * Math.cos(hit), Math.sin(hit), Math.cos(angle) * Math.cos(hit)],
     [Math.cos(angle), 0, -Math.sin(angle)],
@@ -249,12 +254,12 @@ const haft = ([side, up]) => {
 };
 const rollOf = (at, edge) => {
     const [, right, ahead] = haft(at);
-    return Math.atan2(dot(edge, right), dot(edge, ahead)) / R;
+    return Math.atan2(dot(edge, right), dot(edge, ahead)) / RADIANS_PER_DEGREE;
   },
   edgeOf = (at, roll) => {
     const [, right, ahead] = haft(at),
-      turned = roll * R;
-    return add(
+      turned = roll * RADIANS_PER_DEGREE;
+    return addVectors(
       ahead.map(x => x * Math.cos(turned)),
       right,
       Math.sin(turned),
@@ -262,7 +267,7 @@ const rollOf = (at, edge) => {
   };
 const STAND = (() => {
   const y = unit(GUARD.rd),
-    at = [Math.atan2(y[0], y[2]) / R, Math.asin(y[1]) / R],
+    at = [Math.atan2(y[0], y[2]) / RADIANS_PER_DEGREE, Math.asin(y[1]) / RADIANS_PER_DEGREE],
     reached = reach(at[0] + GUARD.c[1], at[1]);
   return {
     axe: at,
@@ -317,8 +322,8 @@ function rolls(at, times, set, even) {
   });
 }
 const turnBack = (point, degrees, strength) => {
-  const cos = Math.cos(degrees * R),
-    sin = Math.sin(degrees * R) * strength;
+  const cos = Math.cos(degrees * RADIANS_PER_DEGREE),
+    sin = Math.sin(degrees * RADIANS_PER_DEGREE) * strength;
   return [point[0] * cos - point[2] * sin, point[1], point[2] * cos + point[0] * sin];
 };
 function flow(move, swing) {
@@ -331,7 +336,7 @@ function flow(move, swing) {
               .filter(row => row[0] < swing.after.chain - 0.001)
               .slice(-2)
               .map(([time, ...values]) => [time - swing.after.chain, ...values]),
-            [0, ...track(swing.after.tracks[name], swing.after.chain)],
+            [0, ...trackAt(swing.after.tracks[name], swing.after.chain)],
             ...rows,
           ]
         : null;
@@ -341,35 +346,39 @@ function flow(move, swing) {
     look = ends0(swing.look, [GUARD.look], total),
     spin = [[0, 0], ...(swing.spin || []), [total, turns]],
     up = ends0(swing.up, [0], total);
-  const go = time => (move.go && !move.leap ? along(move.go, time) / SCALE : 0),
-    turned0 = time => track(spin, time)[0],
+  const go = time => (move.go && !move.leap ? valueAlong(move.go, time) / BODY_SCALE : 0),
+    turned0 = time => trackAt(spin, time)[0],
     count = Math.round(total * FPS),
     list = Array.from({ length: count + 1 }, (unused, i) => (i / count) * total),
-    at = list.map(item => track(tracks.axe, item));
+    at = list.map(item => trackAt(tracks.axe, item));
   // the edge points where the head is going, at the start, middle and end of the blow
   const way = time => {
     const step = 0.01,
-      aim = track(tracks.axe, time - step),
-      value = track(tracks.axe, time + step),
-      chest = track(tracks.axe, time),
-      side = (value[0] - aim[0] - (turned0(time + step) - turned0(time - step))) * Math.cos(chest[1] * R);
-    return Math.atan2(side, -(value[1] - aim[1])) / R;
+      aim = trackAt(tracks.axe, time - step),
+      value = trackAt(tracks.axe, time + step),
+      chest = trackAt(tracks.axe, time),
+      side = (value[0] - aim[0] - (turned0(time + step) - turned0(time - step))) * Math.cos(chest[1] * RADIANS_PER_DEGREE);
+    return Math.atan2(side, -(value[1] - aim[1])) / RADIANS_PER_DEGREE;
   };
   // lead: the same, but counted from the head's whole path, with his body, arms and steps; for blows where these carry the axe as much as
   // the haft's own swing.
   // Given as [time, degrees short of leading], so that the edge can come in evenly instead of snapping round.
   const headAt = time => {
-    const aim = track(tracks.axe, time),
-      chest = track(tracks.body, time),
-      pose = { p: track(tracks.hips, time), c: chest, turn: track(tracks.body, time + LEAD)[1] * 0.58 },
-      hit = add(put(chestOf(pose), reach(aim[0] + chest[1], aim[1])), haft(aim)[0], BODY.blade + track(tracks.slide, time)[0]),
+    const aim = trackAt(tracks.axe, time),
+      chest = trackAt(tracks.body, time),
+      pose = { p: trackAt(tracks.hips, time), c: chest, turn: trackAt(tracks.body, time + LEAD)[1] * 0.58 },
+      hit = addVectors(
+        pointOnBone(chestOf(pose), reach(aim[0] + chest[1], aim[1])),
+        haft(aim)[0],
+        BODY_SIZES.blade + trackAt(tracks.slide, time)[0],
+      ),
       fighter = turnBack(hit, turned0(time), 1);
     fighter[2] += go(time);
     return fighter;
   };
   const leadAt = time => {
     const values = turnBack(sub(headAt(time + 0.01), headAt(time - 0.01)), turned0(time), -1),
-      at = track(tracks.axe, time),
+      at = trackAt(tracks.axe, time),
       y = haft(at)[0];
     return rollOf(
       at,
@@ -396,21 +405,21 @@ function flow(move, swing) {
       [total, STAND.roll],
     ],
     roll = rolls(at, list, set, !!swing.after);
-  const { pacing, treads } = feetOf({
+  const { pacing, treads } = placeFeet({
     m: move,
     turns,
     steps: [swing.right || [], swing.left || []],
     rest: [GUARD.fr, GUARD.fl],
     first: start ? [start.right, start.left] : [GUARD.fr, GUARD.fl],
     turned: turned0,
-    scale: SCALE,
+    scale: BODY_SCALE,
     high: 0.07,
     quick: 0.6,
   });
   const feet = ['right', 'left'].map((name, i) => {
     if (swing.air) {
       const rows = ends(name, i ? GUARD.fl : GUARD.fr);
-      return time => track(rows, time);
+      return time => trackAt(rows, time);
     }
     return pacing(i);
   });
@@ -418,18 +427,18 @@ function flow(move, swing) {
     last = swing.axe.at(-1)[0];
   const pose = (time, i) => {
     const aim = at[i],
-      hipsAt = track(tracks.body, time + LEAD)[1] * 0.58,
+      hipsAt = trackAt(tracks.body, time + LEAD)[1] * 0.58,
       fromIndex = start ? 1 : EASED(time / 0.12),
       pose = {
         ...GUARD,
         t: +time.toFixed(4),
-        p: track(tracks.hips, time),
-        c: track(tracks.body, time),
-        sl: track(tracks.slide, time)[0],
+        p: trackAt(tracks.hips, time),
+        c: trackAt(tracks.body, time),
+        sl: trackAt(tracks.slide, time)[0],
         turn: GUARD.turn + (hipsAt - GUARD.turn) * fromIndex,
-        look: track(look, time)[0],
+        look: trackAt(look, time)[0],
         spin: turned0(time),
-        up: track(up, time)[0],
+        up: trackAt(up, time)[0],
         fr: feet[0](time),
         fl: feet[1](time),
       };
@@ -437,7 +446,7 @@ function flow(move, swing) {
       values = reach(aim[0] + pose.c[1], aim[1]).map((x, index) => x + STAND.hand[index] * row);
     pose.rd = haft(aim)[0];
     pose.ed = edgeOf(aim, roll[i]);
-    pose.r = put(chestOf(pose), values);
+    pose.r = pointOnBone(chestOf(pose), values);
     return pose;
   };
   const keys = list.map(pose);
@@ -447,7 +456,7 @@ const ends0 = (rows = [], value, total) => [[0, ...value], ...rows, [total, ...v
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs.
 // Clarence, 31 Dec 2026.
-const share = sharing('greataxe', NUMBERS.chop, 0.22);
+const share = playAtClassTimes('greataxe', ENEMY_NUMBERS.chop, 0.22);
 // hits: when each blow can land and with what. by: axe, or body for the stomp (then only ring counts); ring: also hits everyone standing
 // within this
 // many metres. follows: how fast he goes after somebody thrown back between two turns of a whirl, in metres a second. go: metres travelled
@@ -1296,20 +1305,21 @@ const whirl = {
   },
 };
 
-// THE SHOULDER CHARGE. Can't be blocked or parried: he steps back, scrapes the ground with his foot like a bull, turns his left shoulder to
-// the player with the axe trailing behind him, and runs. RAMS.run: when he sets off; from then on big-chop.js moves him,
+// THE SHOULDER CHARGE_RULES. Can't be blocked or parried: he steps back, scrapes the ground with his foot like a bull, turns his left
+// shoulder to
+// the player with the axe trailing behind him, and runs. RAM_TIMES.run: when he sets off; from then on big-chop.js moves him,
 // as far as the arena goes. cycle: seconds for a step with each foot, stand: the share of it a foot is on the ground, long: how far it
 // reaches to the front and back then.
-export const RAMS = { run: 1.1, cycle: 0.4, stand: 0.45, long: 0.36, most: 4.0 };
+export const RAM_TIMES = { run: 1.1, cycle: 0.4, stand: 0.45, long: 0.36, most: 4.0 };
 const ramming = (name, every, key) => {
   const out = [];
-  for (let time = RAMS.run + 0.1; time < RAMS.most + 1e-6; time += every)
-    out.push([+time.toFixed(4), ...key((time - RAMS.run) / RAMS.cycle)]);
+  for (let time = RAM_TIMES.run + 0.1; time < RAM_TIMES.most + 1e-6; time += every)
+    out.push([+time.toFixed(4), ...key((time - RAM_TIMES.run) / RAM_TIMES.cycle)]);
   return out;
 };
 const ramFoot = (side, off) => share => {
     share = (((share + off) % 1) + 1) % 1;
-    const { stand: standing, long: longStep } = RAMS,
+    const { stand: standing, long: longStep } = RAM_TIMES,
       scale = (share - standing) / (1 - standing);
     return share < standing
       ? [side * 0.17, 0, longStep - (2 * longStep * share) / standing]
@@ -1322,10 +1332,10 @@ const shoulder = {
   heavy: true,
   total: 4.6,
   aim: 0.9,
-  run: RAMS.run,
-  chain: RAMS.run + 2 * RAMS.cycle,
+  run: RAM_TIMES.run,
+  chain: RAM_TIMES.run + 2 * RAM_TIMES.cycle,
   ...HURT.shoulder,
-  hits: [{ at: RAMS.run, end: RAMS.most, by: 'body' }],
+  hits: [{ at: RAM_TIMES.run, end: RAM_TIMES.most, by: 'body' }],
   go: [
     [0.1, 0],
     [0.5, -1.3],
@@ -1360,7 +1370,7 @@ const shoulder = {
       [0.5, -8],
       [0.98, -16],
       [1.2, -12],
-      [RAMS.most, -12],
+      [RAM_TIMES.most, -12],
     ],
     left: [
       [0.1, ...GUARD.fl],
@@ -1451,7 +1461,8 @@ const build = (id, move) => {
 // Clarence, 30 Dec 2026: "Make his 3rd blow faster". It lands .30 s sooner than it was drawn; the axe stays in the ground as long as
 // before.
 // Clarence, 31 Dec 2026: "make it so all hits are aimed with the edge of his axe". When he may give way in each blow with the axe, in
-// seconds, so that the player stands where the edge comes past and not under the haft; how far is up to the player's distance, see BLOWS.
+// seconds, so that the player stands where the edge comes past and not under the haft; how far is up to the player's distance, see
+// HIT_PLACES.
 const BACKS = {
   chop: [0.14, 0.66],
   chop2: [0.04, 0.52],
@@ -1467,10 +1478,10 @@ const BACKS = {
 const order = {
   chop,
   chop2,
-  cleave: retimed(cleave, [[0.98, 0.68]]),
+  cleave: retimeMove(cleave, [[0.98, 0.68]]),
   hook,
   charge,
-  short: retimed(short, [[0.44, 0.54]]),
+  short: retimeMove(short, [[0.44, 0.54]]),
   behind,
   behindL,
   rush,
@@ -1508,14 +1519,14 @@ export const BOSS_MOVES = Object.fromEntries(
   }),
 );
 // Where the edge of the axe comes past, for every blow with it.
-export const BLOWS = blowsOf(
+export const HIT_PLACES = hitsOfMoves(
   Object.entries(BOSS_MOVES).filter(([, bossMove]) => bossMove.backs),
   (move, time) => {
-    const [low, high] = bossAxe(bossPose(move, time))[1];
+    const [low, high] = axeLine(bossPose(move, time))[1];
     return low.map((value, axis) => (value + high[axis]) / 2);
   },
 );
-for (const name in BLOWS) BOSS_MOVES[name].backs[2] = BLOWS[name].share;
+for (const name in HIT_PLACES) BOSS_MOVES[name].backs[2] = HIT_PLACES[name].share;
 
 const fill = move => {
   let last = { ...GUARD };
@@ -1727,11 +1738,11 @@ export const BOSS_CLIPS = Object.fromEntries(
 // open hand, and catches it. out: when it leaves his hands. wait: from when he waits, over loops equal rounds
 // of round seconds; the rules leave out the rounds he doesn't need (big-chop.js). back: when it lands in his hand again. pivot: how far up
 // the haft from the right fist it spins.
-export const HURL = { out: 1.16, wait: 1.55, loops: 4, round: 0.7, back: 4.7, pivot: 0.35 };
+export const AXE_THROW_TIMES = { out: 1.16, wait: 1.55, loops: 4, round: 0.7, back: 4.7, pivot: 0.35 };
 const throwOf = (id, name, throwing) => {
-  const thrown = flow(throwing, throwing.swing).keys.filter(field => field.t <= HURL.out + 0.1),
+  const thrown = flow(throwing, throwing.swing).keys.filter(field => field.t <= AXE_THROW_TIMES.out + 0.1),
     last = thrown.at(-1),
-    free = thrown.map(field => ({ ...field, two: 1 - EASED((field.t - HURL.out) / 0.1) }));
+    free = thrown.map(field => ({ ...field, two: 1 - EASED((field.t - AXE_THROW_TIMES.out) / 0.1) }));
   const stand = { fr: last.fr, fl: last.fl, two: 0, sl: 0, spin: 0, up: 0 },
     open = { rd: [0, 0.8, 0.6], ed: [0, -0.6, 0.8] };
   // one round: he sinks and rises and beckons with his open hand
@@ -1748,10 +1759,13 @@ const throwOf = (id, name, throwing) => {
       el: 50,
     },
     high = { ...low, p: [0, -0.08, 0.01], c: [9, -18, 0], turn: -8, r: [0.46, 1.18, 0.68], l: [-0.58, 0.62, 0.1], look: -14 };
-  const keys = [...free, { ...low, t: HURL.wait }];
-  for (let i = 0; i < HURL.loops; i++)
-    keys.push({ ...high, t: HURL.wait + (i + 0.5) * HURL.round }, { ...low, t: HURL.wait + (i + 1) * HURL.round });
-  const back = HURL.back;
+  const keys = [...free, { ...low, t: AXE_THROW_TIMES.wait }];
+  for (let i = 0; i < AXE_THROW_TIMES.loops; i++)
+    keys.push(
+      { ...high, t: AXE_THROW_TIMES.wait + (i + 0.5) * AXE_THROW_TIMES.round },
+      { ...low, t: AXE_THROW_TIMES.wait + (i + 1) * AXE_THROW_TIMES.round },
+    );
+  const back = AXE_THROW_TIMES.back;
   keys.push(
     { ...high, t: back - 0.1, r: [0.46, 1.14, 0.7], c: [8, -14, 0] },
     { ...high, t: back, r: [0.46, 1.12, 0.64], c: [6, -20, 0] },
@@ -1811,7 +1825,7 @@ const throwOf = (id, name, throwing) => {
     side: 'parryL',
     heavy: true,
     total,
-    aim: HURL.out - 0.18,
+    aim: AXE_THROW_TIMES.out - 0.18,
     ...HURT.hurl,
     go: [
       [0.24, 0],
@@ -1820,7 +1834,7 @@ const throwOf = (id, name, throwing) => {
     turns: 0,
     keys: [...feet, ...rest],
     hits: [
-      { ...blow, at: HURL.out, end: HURL.out + 0.05 },
+      { ...blow, at: AXE_THROW_TIMES.out, end: AXE_THROW_TIMES.out + 0.05 },
       { ...blow, at: back - 0.05, end: back },
     ],
   };

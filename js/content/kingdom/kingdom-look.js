@@ -4,11 +4,11 @@
 // areas: for a kind of area: parts(v, P): what this look adds to its parts, or puts in their place, such as houses, the ground (meadow,
 // cobble, sand) and what stands along the edge (field, cobble, parapet, town, yard, castle), see area.js. dress(t, v, P): what stands
 // there. Everything in the area's own metres; most of these areas are flipped on the map, so z is the other way round there.
-import { townFrom } from '../../engines/areas/town-land.js';
-import { town, PAINT, TRIM } from './town-props.js';
-import { walls, tower } from './town-walls.js';
-import { castle } from './kingdom-endzone-look.js';
-import { along } from '../../engines/areas/area-props.js';
+import { townLandFrom } from '../../engines/areas/town-land.js';
+import { townProps, PAINT_COLORS, TRIM_MATERIAL } from './town-props.js';
+import { buildWalls, buildTower } from './town-walls.js';
+import { drawEndzone } from './kingdom-endzone-look.js';
+import { placeAlongLine } from '../../engines/areas/area-props.js';
 const DEGREE = Math.PI / 180,
   SMALL = ['crate', 'barrel', 'hay'],
   small = (tools, entry, list) => {
@@ -55,8 +55,8 @@ const AREAS = {
         const piece = tools.thing(-10.4 - extra, 0, 0, tools.ground(-2, 0) - tools.ground(-10.4 - extra, 0));
         piece('box', [0, 3.9, 0], [0, 0, 0], [1.4, 5, 1.5], 'stone');
         piece('box', [0, 1.6, 0], [0, 0, 0], [0.5, 4.4, 3.6], 'timber');
-        for (const share of [0.7, 2.3]) piece('box', [0.28, share, 0], [0, 0, 0], [0.12, 4.2, 0.24], 'iron', TRIM);
-        for (const size of [-1.6, 0, 1.6]) piece('box', [0, 4.95, size], [0, 0, 0], [1.5, 0.8, 0.7], 'stoneLight', TRIM);
+        for (const share of [0.7, 2.3]) piece('box', [0.28, share, 0], [0, 0, 0], [0.12, 4.2, 0.24], 'iron', TRIM_MATERIAL);
+        for (const size of [-1.6, 0, 1.6]) piece('box', [0, 4.95, size], [0, 0, 0], [1.5, 0.8, 0.7], 'stoneLight', TRIM_MATERIAL);
       } // the toll gate behind the start
       tools.sign(4.4 + extra, 5.6, 0, 150);
       tools.cart(-4.4, -5.6 - extra, 28);
@@ -107,7 +107,7 @@ const AREAS = {
     dress: (tools, entry) => {
       for (const side of [-1, 1]) {
         const piece = tools.thing(0, side * 3.42, 0, -tools.ground(0, side * 3.42) + tools.frame.up(-2.8));
-        piece('cylinder', [0, 0, 0], [0, 0, 90], [4.6, 4.6, 0.12], 'dark', { sides: 14, ...TRIM });
+        piece('cylinder', [0, 0, 0], [0, 0, 90], [4.6, 4.6, 0.12], 'dark', { sides: 14, ...TRIM_MATERIAL });
         for (const x of [-1, 1]) {
           const movedX = x * (entry.long / 2 - 0.1);
           tools.lamp(movedX, side * 3.5, tools.frame.up(0.95));
@@ -198,10 +198,10 @@ const AREAS = {
             [0, 0, 0],
             [0.5, 0.5, 4.4],
             'stoneLight',
-            TRIM,
+            TRIM_MATERIAL,
           );
         const piece = tools.thing(x, 4.62, -90, tools.frame.up(3.4) - tools.ground(x, 4.62));
-        piece('box', [0, 0.9, 0], [0, 0, 0], [0.1, 1.5, 2.2], 'banner', TRIM);
+        piece('box', [0, 0.9, 0], [0, 0, 0], [0.1, 1.5, 2.2], 'banner', TRIM_MATERIAL);
         tools.bell(piece, [0.08, 1, 0], 0.8);
       } // the balcony over the street: a stone front with a banner
       tools.flag(...tools.beside(long + 7.4, -2, 0, -1, 0.7), 0, 4.8, undefined, false);
@@ -234,7 +234,7 @@ const AREAS = {
       sound: { phrase: 'tower', singles: [{ files: ['spark1', 'spark2'], every: [8, 17], loud: 0.32 }] },
     }),
     dress: tools => {
-      tower(tools.world, tools.world.land, false);
+      buildTower(tools.world, tools.world.land, false);
     },
   },
   green: {
@@ -386,7 +386,7 @@ const AREAS = {
           const x = 1 + long * share,
             piece = tools.thing(x, side * 4.5, 0, tools.frame.up(entry.up * share) - tools.ground(x, side * 4.5));
           piece('box', [0, 1.1, 0], [0, 0, 0], [1, 1, 3.6], 'stoneLight');
-          piece('box', [0, 3, 0], [0, 0, 0], [1.25, 1.25, 0.25], 'stoneDark', TRIM);
+          piece('box', [0, 3, 0], [0, 0, 0], [1.25, 1.25, 0.25], 'stoneDark', TRIM_MATERIAL);
           tools.flag(x, side * 4.5, 180, 5.4, tools.frame.up(entry.up * share + 3), false);
         }
     },
@@ -421,16 +421,16 @@ const AREAS = {
   },
   castle: {
     dress: tools => {
-      castle(tools.world, tools.world.land);
+      drawEndzone(tools.world, tools.world.land);
     },
   },
 };
 
-export const LOOK = {
-  land: townFrom,
+export const LEVEL_LOOK = {
+  land: townLandFrom,
   lacks: ['caves', 'rocks'],
-  things: [town],
-  paint: PAINT,
+  things: [townProps],
+  paint: PAINT_COLORS,
   areas: AREAS,
   sea: '#6d9a4e',
   river: [
@@ -452,7 +452,7 @@ export const LOOK = {
   floor: '#B79B6C',
   dust: ['#D8D2C2'],
   road: (tools, { p: path }, radius) => {
-    for (const torch of radius.torches || []) tools.pair(...along(path, torch));
+    for (const torch of radius.torches || []) tools.pair(...placeAlongLine(path, torch));
   },
   // What stands all over the map: the walls and the houses first, then fields, trees and stones on the hill, and what grows in the paving
   // and the meadows.
@@ -460,7 +460,7 @@ export const LOOK = {
     const { rr: randomIn, R: random, pick, add, ground } = tools,
       far = map.FAR - 38,
       floorAt = map.floorAt;
-    walls(tools, map, false);
+    buildWalls(tools, map, false);
     map.HOUSES.forEach((unused, count) => tools.house(count));
     const full = [
       ...wilds.map(([x, z, radius]) => [x, z, radius + 0.9]),
@@ -518,7 +518,7 @@ export const LOOK = {
           [0, randomIn(0, 90), 0],
           [0.17, 0.17, 0.4],
           pick(['flower', 'flower2', 'white']),
-          TRIM,
+          TRIM_MATERIAL,
         );
     });
     // cobbles that stand out of the paving, and tufts in the meadow
@@ -542,7 +542,7 @@ export const LOOK = {
           [0, randomIn(0, 90), 0],
           [randomIn(0.4, 0.8), randomIn(0.35, 0.6), 0.09],
           pick(['cobbleA', 'cobbleB', 'stoneWarm']),
-          TRIM,
+          TRIM_MATERIAL,
         );
       else if (on === 'meadow')
         for (let index = 0; index < 3; index++)
@@ -552,7 +552,7 @@ export const LOOK = {
             [randomIn(-18, 18), randomIn(0, 360), 0],
             [0.12, 0.12, 0.34],
             'hedge2',
-            { sides: 4, ...TRIM },
+            { sides: 4, ...TRIM_MATERIAL },
           );
     }
   },

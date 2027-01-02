@@ -1,5 +1,5 @@
 // The menu of a boss fight, alone or with friends: paused, over, and when somebody leaves.
-import { wname } from '../settings.js';
+import { weaponLabel } from '../settings.js';
 import { createDuelPages } from './duel-mode-pages.js';
 import { pausedPage } from './paused-page.js';
 
@@ -32,7 +32,7 @@ export function createBossPages(parts, fight) {
         hasWon = sim.s.wins[0] > 0,
         left = Math.ceil((boss.health / boss.most) * 100),
         friends = fight.hasSeveral ? ` and ${foe()}` : '',
-        won = `You won with ${wname(sim.s.f[game.me].w)}${friends}.`,
+        won = `You won with ${weaponLabel(sim.s.f[game.me].w)}${friends}.`,
         lost = `${he().her ? 'She' : 'He'} had ${left}% of ${he().her ? 'her' : 'his'} health left.`;
       return {
         h: hasWon ? he().won : he().lost,

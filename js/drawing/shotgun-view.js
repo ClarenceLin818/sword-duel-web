@@ -1,10 +1,10 @@
 // The shotgun on Scout Island: how it looks, the arm that fires it, and the shot itself. Our own design. The rules are in level-rules.js
 // and player-tools.js.
 import * as THREE from 'three';
-import { ISLAND } from '../engines/level-rules.js';
-import { kit } from '../engines/small-enemies/small-body-kit.js';
-const { part, loft, limb, disc, drawn } = kit,
-  GUN_RULES = ISLAND.gun;
+import { LEVEL_ENGINE_RULES } from '../engines/level-rules.js';
+import { modelKit } from '../engines/small-enemies/small-body-kit.js';
+const { part, loft, limb, disc, drawn } = modelKit,
+  GUN_RULES = LEVEL_ENGINE_RULES.gun;
 const PAINT = { steel: '#5A566B', dark: '#3E3B4C', bore: '#17141E', brass: '#E9B44C', wood: '#9A5B31', wood2: '#7A4426', band: '#D8483A' };
 
 // ---------- the model ----------
@@ -128,7 +128,7 @@ const [GUN] = drawn(() => {
   );
 });
 
-export const make = view => {
+export const makeShotgun = view => {
   const pal = {};
   return view.mesh(
     GUN.v,
@@ -140,7 +140,7 @@ export const make = view => {
 };
 
 // Any convex piece from its rings of points, flat shaded. round: a ring about the y axis.
-export const piece = rings => {
+export const roundPiece = rings => {
   const [built] = drawn(() => {
       part('piece');
       loft(rings, '');
@@ -151,7 +151,7 @@ export const piece = rings => {
   return geometry;
 };
 
-export const round = (radius, y, count) =>
+export const ringOfPoints = (radius, y, count) =>
   Array.from({ length: count }, (_, i) => [
     Math.cos(((i + 0.5) / count) * 2 * Math.PI) * radius,
     y,
@@ -165,7 +165,7 @@ const easeInOut = share => {
   },
   between = (from, to, share) => from.map((value, j) => value + (to[j] - value) * share);
 // How far the arm is up this many seconds after the button, from 0 to 1, and how hard it is thrown up by the shot.
-export const levelled = time =>
+export const armRaised = time =>
   easeInOut(time / (GUN_RULES.at * 0.85)) * (1 - easeInOut((time - GUN_RULES.free - 0.02) / (GUN_RULES.total - GUN_RULES.free - 0.02)));
 const kicked = time => {
   const since = time - GUN_RULES.at;
@@ -174,8 +174,8 @@ const kicked = time => {
 
 // The pose with the shotgun in the left hand, stretched out in front, the left shoulder forwards. The other weapon stays in the right
 // hand, held out of the way.
-export const levelling = (pose, time) => {
-  const share = levelled(time),
+export const shootingPose = (pose, time) => {
+  const share = armRaised(time),
     kick = kicked(time),
     free = pose.l && (pose.lw ?? 1) < 0.5,
     direction = pose.d || [0, 1, 0],
@@ -201,14 +201,14 @@ export const levelling = (pose, time) => {
 };
 
 // ---------- in the hand, on the back, and the shot ----------
-export class Shotgun {
+export class ShotgunView {
   constructor(view) {
     this.view = view;
     this.hand = new THREE.Group();
     this.hand.matrixAutoUpdate = false;
-    this.gun = make(view);
+    this.gun = makeShotgun(view);
     this.hand.add(this.gun);
-    this.back = make(view);
+    this.back = makeShotgun(view);
     this.shots = [];
     this.tip = new THREE.Vector3();
     // On the back it hangs across, muzzle down to the right.
@@ -225,7 +225,7 @@ export class Shotgun {
       figure.up.add(this.hand);
       figure.bones.spine_03.add(this.back);
     }
-    const out = has && time >= 0 && !!bones.w2 && levelled(time) > 0.02;
+    const out = has && time >= 0 && !!bones.w2 && armRaised(time) > 0.02;
     this.hand.visible = out;
     this.back.visible = has && !out;
     if (out) this.hand.matrix.copy(bones.w2);
@@ -248,10 +248,10 @@ export class Shotgun {
         const angle = i * 2.4,
           spread = i ? 0.32 + 0.12 * (i % 3) : 0,
           spike = new THREE.Mesh(
-            piece([
-              round(0.02 * size, 0, 4),
-              round(0.13 * size, 0.12 * size, 4),
-              round(0.004, (i ? 0.75 + 0.25 * (i % 2) : 1.35) * size, 4),
+            roundPiece([
+              ringOfPoints(0.02 * size, 0, 4),
+              ringOfPoints(0.13 * size, 0.12 * size, 4),
+              ringOfPoints(0.004, (i ? 0.75 + 0.25 * (i % 2) : 1.35) * size, 4),
             ]),
             material,
           );
@@ -388,11 +388,11 @@ export class Shotgun {
 // ---------- the Gods' gift ----------
 // The shotgun as it waits to be picked up, see helping-hand.js: it drops out of the sky, then turns slowly in a pillar of light. Everyone
 // sees only their own.
-export class Boon {
+export class GiftView {
   constructor(view) {
     const light = (radius, height, opacity) => {
       const mesh = new THREE.Mesh(
-        piece([round(radius, 0, 10), round(radius * 0.8, height, 10)]),
+        roundPiece([ringOfPoints(radius, 0, 10), ringOfPoints(radius * 0.8, height, 10)]),
         new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
       );
       this.root.add(mesh);
@@ -400,7 +400,7 @@ export class Boon {
     };
     this.t = 0;
     this.root = new THREE.Group();
-    this.gun = make(view);
+    this.gun = makeShotgun(view);
     this.gun.scale.setScalar(0.018);
     this.spin = new THREE.Group();
     this.spin.add(this.gun);

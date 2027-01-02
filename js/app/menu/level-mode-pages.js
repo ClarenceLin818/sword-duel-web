@@ -1,6 +1,6 @@
 // The menu in a level or a Run: paused, over, and when somebody leaves.
-import { RUN } from '../../rules/run.js';
-import { wname } from '../settings.js';
+import { RUN_RULES } from '../../rules/run.js';
+import { weaponLabel } from '../settings.js';
 import { createDuelPages } from './duel-mode-pages.js';
 
 export function createLevelPages(parts, fight) {
@@ -29,7 +29,7 @@ export function createLevelPages(parts, fight) {
       const keeps = land.tier > 1 ? 'the levels that this map begins with' : 'no Souls or levels';
       return `${standing()}You start again ${land.at}, with ${keeps}.`;
     }
-    const where = run.at ? `on map ${run.at + 1} of ${RUN.tiers.length}, ${land.name}` : `on the first map, ${land.name}`;
+    const where = run.at ? `on map ${run.at + 1} of ${RUN_RULES.tiers.length}, ${land.name}` : `on the first map, ${land.name}`;
     return (
       `${fight.isCrew ? 'All of you fell' : 'You fell'} ${where}. ${standing()}A new Run starts from the first map, without ` +
       `Souls or levels.`
@@ -49,7 +49,7 @@ export function createLevelPages(parts, fight) {
       rest = left
         ? `${left} of the ${land.others} others ${left === 1 ? 'is' : 'are'} still standing.`
         : `All ${land.others} enemies on the way are down.`,
-      weaponName = wname(sim.s.f[game.me].w);
+      weaponName = weaponLabel(sim.s.f[game.me].w);
     return (
       `You made it through ${place} with ${weaponName}${friends}, ${falls ? fell : never}. ` +
       `${rest}${sim.helped ? ' God mode was on.' : ''}`
@@ -97,7 +97,7 @@ export function createLevelPages(parts, fight) {
     ...createDuelPages(parts),
     paused: () => ({
       h: isOnline() ? 'Menu' : 'Paused',
-      sub: game.run ? `${game.land.name}, map ${game.run.at + 1} of ${RUN.tiers.length} of your Run` : game.land.name,
+      sub: game.run ? `${game.land.name}, map ${game.run.at + 1} of ${RUN_RULES.tiers.length} of your Run` : game.land.name,
       big: 1,
       rows: [
         act(isOnline() ? 'Back to the game' : 'Resume', () => ui.close()),

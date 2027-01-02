@@ -1,7 +1,7 @@
 // The portal to the next map in a Run, and the light that takes everybody there. Only the drawing: when it opens and who is gone when is
 // decided in run.js and level-rules.js.
 import * as THREE from 'three';
-import { PORTAL, beamed } from '../rules/run.js';
+import { PORTAL_RULES, teleportProgress } from '../rules/run.js';
 const easeInOut = share => {
     share = Math.min(1, Math.max(0, share));
     return share * share * (3 - 2 * share);
@@ -59,7 +59,7 @@ const arm = (turn, wide) => {
   return shape(positions);
 };
 
-export class Portal {
+export class PortalView {
   constructor(view) {
     const root = (this.root = new THREE.Group()),
       addMesh = (parent, geometry, material) => {
@@ -144,7 +144,7 @@ export class Portal {
       );
       group.rotation.set(out * 2.4, out * 1.7, angle - Math.PI / 2 + out * 3);
     } // out of the ground and into their places
-    const open = easeInOut((time - PORTAL.opens + 0.65) / 0.6),
+    const open = easeInOut((time - PORTAL_RULES.opens + 0.65) / 0.6),
       beat = 1 + 0.02 * Math.sin(clock * 2.2);
     this.gate.visible = open > 0;
     this.gate.scale.setScalar(Math.max(0.001, open * beat));
@@ -169,7 +169,7 @@ const HIGH = 9,
   headPlace = new THREE.Vector3(),
   hipPlace = new THREE.Vector3(),
   SIDES = 10;
-export class Beams {
+export class TeleportBeams {
   constructor(view) {
     this.S = view.S;
     this.all = [];
@@ -212,7 +212,7 @@ export class Beams {
     for (const beam of this.all) if (beam) beam.g.visible = false;
     if (time < 0) return;
     who.forEach((figure, n) => {
-      const { light, wide, body } = beamed(time, n);
+      const { light, wide, body } = teleportProgress(time, n);
       if (body < 0.35) figure.root.visible = figure.loose.visible = false;
       if (light <= 0) return;
       const beam = this.one(n),

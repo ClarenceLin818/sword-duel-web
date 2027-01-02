@@ -2,16 +2,29 @@
 // now and then a charged one that flashes yellow, and he never blocks or parries.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. A thrown spear is gone:
 // nobody can pick it up, and he always has another.
-import { built, enlist } from '../../../engines/boss.js';
-import { MobSim, Shots, Spaced, FLYING } from '../../../engines/mob-abilities.js';
-import { TROLL_MOVES, TROLL_CLIPS, THROWN, HEAVED, STRIDE, BODY, SCALE, BLOWS, bossPose, bossBones, bossSticks } from './troll-moves.js';
-import { joins } from '../../../definitions/registry.js';
+import { bossSpec, registerKit } from '../../../engines/boss.js';
+import { MobSim, withShots, withSpacing, THROW_FIELDS } from '../../../engines/mob-abilities.js';
+import {
+  TROLL_MOVES,
+  TROLL_CLIPS,
+  THROW_TIMES,
+  CHARGED_THROW_TIMES,
+  STRIDE_LENGTH,
+  BODY_SIZES,
+  BODY_SCALE,
+  HIT_PLACES,
+  bossPose,
+  bossBones,
+  weaponLines,
+} from './troll-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
 
-// A Basic Ranged mob (TYPES in numbers.js), with one and a half times the Scout's damage. Like the Scout he loses the same to every basic
+// A Basic Ranged mob (ENEMY_TYPES in numbers.js), with one and a half times the Scout's damage. Like the Scout he loses the same to every
+// basic
 // hit, whatever the weapon, and one parry breaks his posture.
 // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the point meets them
 export const TROLL = {
-  ...built('troll'),
+  ...bossSpec('troll'),
   name: 'Troll',
   radius: 0.52,
   kneel: 2.4,
@@ -20,7 +33,7 @@ export const TROLL = {
   ignite: TROLL_CLIPS.ignite.total,
   turn: 5.2,
   aim: 5.6,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   accel: 16,
   hot: 0,
   haste: 1, // hot 0: he never gets a second phase
@@ -36,9 +49,10 @@ export const TROLL = {
   stretch: 0.4,
 };
 
-// The flight of a spear, see Throws in mob-abilities.js. stays: seconds it stands in the ground before it crumbles. FAST: that of the
+// The flight of a spear, see withThrows in mob-abilities.js. stays: seconds it stands in the ground before it crumbles.
+// CHARGED_SPEAR_FLIGHT: that of the
 // charged one. still: so long before it leaves he no longer turns, so that a late dodge gets out of the way.
-export const FLIGHT = {
+export const SPEAR_FLIGHT = {
   speed: 17,
   size: 0.14,
   high: 1.1,
@@ -50,8 +64,8 @@ export const FLIGHT = {
   edge: 0.1,
   over: 2.2,
 };
-export const FAST = { ...FLIGHT, speed: 25, lead: 0.9, odds: 0.75, drop: 0.04, bend: 0.018 };
-export const flightOf = fighter => (fighter.spBig ? FAST : FLIGHT); // of the one in the air, or the last one
+export const CHARGED_SPEAR_FLIGHT = { ...SPEAR_FLIGHT, speed: 25, lead: 0.9, odds: 0.75, drop: 0.04, bend: 0.018 };
+export const spearFlightOf = fighter => (fighter.spBig ? CHARGED_SPEAR_FLIGHT : SPEAR_FLIGHT); // of the one in the air, or the last one
 const STRINGS = [
   { id: 'stab', moves: ['stab'], near: 0, far: 3.7, w: 1.5 },
   { id: 'stabs', moves: ['stab', 'sweep'], near: 0, far: 3.7, w: 2 },
@@ -61,46 +75,46 @@ const STRINGS = [
   { id: 'spring', moves: ['skip'], near: 0, far: 3.3, w: 1.6, wait: 'leapAt' },
 ];
 // His two throws. from: where the spear's fist place is when he lets go of it, in real metres.
-const REACH = BODY.tip * SCALE,
+const REACH = BODY_SIZES.tip * BODY_SCALE,
   shot = (move, out, flight, still) => ({
     move,
     back: 'skip',
     out,
     flight,
     still,
-    from: bossBones(bossPose(TROLL_MOVES[move], out)).spear.at.map(value => value * SCALE),
+    from: bossBones(bossPose(TROLL_MOVES[move], out)).spear.at.map(value => value * BODY_SCALE),
     reach: REACH,
     near: REACH,
   });
-export const SPEARS = enlist({
+export const TROLL_KIT = registerKit({
   id: 'troll',
   spec: TROLL,
   M: TROLL_MOVES,
   clips: TROLL_CLIPS,
   pose: bossPose,
-  sticks: bossSticks,
-  thick: BODY.thick * SCALE,
+  sticks: weaponLines,
+  thick: BODY_SIZES.thick * BODY_SCALE,
   arms: 'trollspear',
   variant: 'trollspear',
-  blows: BLOWS,
+  blows: HIT_PLACES,
   strings: STRINGS,
   spin: '',
   wakes: { leapAt: 0.6, spinAt: 4 },
-  own: { ...FLYING, spBig: 0 },
+  own: { ...THROW_FIELDS, spBig: 0 },
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'stab sweep', jump: 'plunge', shot: 'javelin', charged: 'heave', step: 'skip' },
   lobs: ['charged', 'throw'],
-  shots: [shot('javelin', THROWN.out, FLIGHT, 0), shot('heave', HEAVED.out, FAST, 0.14)],
+  shots: [shot('javelin', THROW_TIMES.out, SPEAR_FLIGHT, 0), shot('heave', CHARGED_THROW_TIMES.out, CHARGED_SPEAR_FLIGHT, 0.14)],
 });
 // Does he hold a spear now?
-export const armed = (fighter, time = fighter.t) => {
-  const thrown = fighter.state === 'attack' && { javelin: THROWN, heave: HEAVED }[fighter.move];
+export const holdsSpear = (fighter, time = fighter.t) => {
+  const thrown = fighter.state === 'attack' && { javelin: THROW_TIMES, heave: CHARGED_THROW_TIMES }[fighter.move];
   return !thrown || time < thrown.out - 1e-6 || time >= thrown.next;
 };
 
-export class TrollSim extends Spaced(Shots(MobSim)) {
+export class TrollSim extends withSpacing(withShots(MobSim)) {
   get kit() {
-    return SPEARS;
+    return TROLL_KIT;
   }
 }
-joins('troll', { name: 'Troll', Sim: TrollSim, kit: SPEARS, throws: true, wide: 0.52, tall: 1.25 });
+registerEnemy('troll', { name: 'Troll', Sim: TrollSim, kit: TROLL_KIT, throws: true, wide: 0.52, tall: 1.25 });

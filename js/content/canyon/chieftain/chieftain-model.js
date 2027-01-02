@@ -2,9 +2,9 @@
 // (troll-model.js); what shows his rank is his own.
 // Our own design: a broad old Troll with a fan of red feathers, half a mask of bone, a cloak of hide with a red hem, a skull on his left
 // shoulder, bronze rings on longer tusks and a belt of trophies.
-import { BODY } from './chieftain-moves.js';
-import { PAINT as TROLL, modelOf } from '../troll/troll-model.js';
-export const PAINT = {
+import { BODY_SIZES } from './chieftain-moves.js';
+import { PAINT_COLORS as TROLL, modelOf } from '../troll/troll-model.js';
+export const PAINT_COLORS = {
   ...TROLL,
   skin: '#37998C',
   skin2: '#27716E',
@@ -26,7 +26,7 @@ export const PAINT = {
   steel: '#C6D0D8',
   steel2: '#8C9AA6',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 const skull = ({ part, box, disc, tube }, [x, y, z], scale) => {
   box(x, y, z, 0.058 * scale, 0.05 * scale, 0.055 * scale, 'bone', 0.4);
   box(x, y - 0.05 * scale, z + 0.022 * scale, 0.036 * scale, 0.024 * scale, 0.034 * scale, 'bone2', 0.3);
@@ -616,4 +616,4 @@ const own = {
     }
   },
 };
-export const PARTS = modelOf(BODY, own);
+export const MODEL_PARTS = modelOf(BODY_SIZES, own);

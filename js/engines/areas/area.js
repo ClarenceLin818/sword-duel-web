@@ -2,7 +2,7 @@
 // This file knows how to describe one and how to join several into a map; which areas there are is in files of their own, by what Clarence
 // says counts as one.
 //
-// A kind of area, made(id, { ... }):
+// A kind of area, defineAreaKind(id, { ... }):
 //   name: what it is called. may: what can differ from one to the next, by name: { least, most, base } for a whole number, or { of:[...],
 //   base } for a choice. base: how it is on the map that Clarence approved.
 //   keeps: what is always true of it, as [words, (parts, v) => yes or no]. It is checked whenever one is built (area-check.js).
@@ -42,25 +42,26 @@
 //   sound: { phrase, loops, singles } as in level-sound.js, heard in this area.
 //   A look can add to the parts of a kind, or take their place, and dress it in its own way: look.areas[kind]={ parts(v, P), dress(t, v, P)
 //   }.
-//   dress(t, v, P): what stands there, with the things of the map's look, see inside() in area-props.js. moves(t, v): what moves by itself,
+//   dress(t, v, P): what stands there, with the things of the map's look, see insideArea() in area-props.js. moves(t, v): what moves by
+//   itself,
 //   see area-world.js.
 //
-// A map, mapOf({ ... }): id, seed, look (see orc-look in the tests, or a map's own), far: the arena lies past this x.
+// A map, buildMap({ ... }): id, seed, look (see orc-look in the tests, or a map's own), far: the arena lies past this x.
 //   areas: [{ id, is: the kind, at:[x, z, height], turn: in degrees, flip: left and right the other way round, v: values other than base,
 //   who: { spot: enemy, or '' for nobody }, apart: no road leads there, fire: what the place it gathers round is called }].
 //   roads: [{ from:'area.door', to:'area.door', via:[[x, z, height]], w, kind, plain: nothing along it, cut: it ends square, for a road to
 //   a stair, torches, pikes: how far along it they stand, from 0 to 1 }]. A height that isn't said lies on the line between the two ends.
 //   wall, cap, coast, low, views: for the whole map, as in area-land.js.
-import { landFrom, round, ropeAlong } from './area-land.js';
-import { TOWER } from './area-tower.js';
-import { props, inside, chance, seedOf } from './area-props.js';
+import { landFrom, caveOutline, ropeAlong } from './area-land.js';
+import { TOWER_SIZES } from './area-tower.js';
+import { placeProps, insideArea, seededRandom, seedFromWord } from './area-props.js';
 const DEGREE = Math.PI / 180;
-export const KINDS = {},
-  made = (id, kind) => (KINDS[id] = { id, may: {}, keeps: [], ...kind });
+export const AREA_KINDS = {},
+  defineAreaKind = (id, kind) => (AREA_KINDS[id] = { id, may: {}, keeps: [], ...kind });
 
 // Where things in an area are in the world. put: a place, back: the other way round, way: a direction, yaw: a turn in degrees, up: a
 // height.
-export function frameOf({ at: [originX, originZ, originY = 0], turn = 0, flip = false }) {
+export function areaFrame({ at: [originX, originZ, originY = 0], turn = 0, flip = false }) {
   const degrees = ((turn % 360) + 360) % 360,
     cos = degrees % 90 ? Math.cos(degrees * DEGREE) : [1, 0, -1, 0][degrees / 90],
     sin = degrees % 90 ? Math.sin(degrees * DEGREE) : [0, 1, 0, -1][degrees / 90],
@@ -81,7 +82,7 @@ export function frameOf({ at: [originX, originZ, originY = 0], turn = 0, flip = 
 }
 
 // The values of one area: what it says, on top of base. Says so if there is no such value.
-export function valuesOf(kind, values = {}) {
+export function areaValues(kind, values = {}) {
   for (const name in values) if (!(name in kind.may)) throw Error(`${kind.id}: nothing called ${name} may change`);
   return Object.fromEntries(
     Object.entries(kind.may).map(([name, range]) => {
@@ -94,7 +95,7 @@ export function valuesOf(kind, values = {}) {
 }
 // The ends of what may change: base, everything at its least, everything at its most, and each choice. For the checks and for pictures of a
 // kind.
-export const endsOf = kind => {
+export const extremeValues = kind => {
   const ranges = Object.entries(kind.may),
     all = pick => Object.fromEntries(ranges.map(([name, range]) => [name, pick(range)])),
     list = [
@@ -107,21 +108,21 @@ export const endsOf = kind => {
 };
 
 // The parts of one area, still in its own metres.
-export const partsOf = (area, seed = 0, look) => {
-  const kind = KINDS[area.is];
+export const partsInArea = (area, seed = 0, look) => {
+  const kind = AREA_KINDS[area.is];
   if (!kind) throw Error(`no kind of area called ${area.is}`);
   if (look?.lacks?.includes(kind.needs)) throw Error(`${area.is} needs ${kind.needs}, which this look has none of`);
   if (kind.sided && area.flip) throw Error(`${area.is} can't be flipped`);
-  const values = valuesOf(kind, area.v),
-    parts = { v: values, kind, ...kind.build(values, chance(seedOf(`${seed}:${area.id}:build`))) },
+  const values = areaValues(kind, area.v),
+    parts = { v: values, kind, ...kind.build(values, seededRandom(seedFromWord(`${seed}:${area.id}:build`))) },
     own = look?.areas?.[area.is];
   return { ...parts, ...own?.parts?.(values, parts), ...(own?.dress ? { dress: own.dress } : {}) };
 };
 
-export function mapOf(recipe) {
+export function buildMap(recipe) {
   const areas = recipe.areas.map(area => {
-      const frame = frameOf(area),
-        areaParts = partsOf(area, recipe.seed, recipe.look);
+      const frame = areaFrame(area),
+        areaParts = partsInArea(area, recipe.seed, recipe.look);
       return { ...area, F: frame, P: areaParts };
     }),
     by = Object.fromEntries(areas.map(area => [area.id, area]));
@@ -181,7 +182,7 @@ export function mapOf(recipe) {
           : {}),
         area: id,
         mid: at(cave.mid),
-        line: round(at(cave.mid), cave.wide, cave.deep, frame.turn),
+        line: caveOutline(at(cave.mid), cave.wide, cave.deep, frame.turn),
         floor: frame.up(low),
         top: frame.up(low + (cave.top ?? cave.high + 3)),
         door: { a: Math.atan2(dirZ, dirX), half: cave.door.half * DEGREE, high: cave.door.high },
@@ -197,7 +198,7 @@ export function mapOf(recipe) {
         ...house.slice(6),
       ]);
     for (const brook of areaParts.brooks || []) {
-      const brookFrame = frameOf({ at: at(brook.at), turn: frame.yaw(brook.turn || 0), flip: frame.flip });
+      const brookFrame = areaFrame({ at: at(brook.at), turn: frame.yaw(brook.turn || 0), flip: frame.flip });
       lists.brooks.push({ back: brookFrame.back, put: brookFrame.put, water: frame.up(brook.y) });
     }
     for (const what of ['grounds', 'styles'])
@@ -322,7 +323,7 @@ export function mapOf(recipe) {
     ...(areaParts.caves || []).map(cave => [id, ...frame.put(...cave.mid), Math.max(cave.wide, cave.deep)]),
     ...(areaParts.ways || []).flatMap(way => way.p.map(([x, z]) => [id, ...frame.put(x, z), way.w])),
     ...(areaParts.arena ? [[id, ...frame.put(...areaParts.arena.at), areaParts.arena.r]] : []),
-    ...(areaParts.tower ? [[id, ...frame.put(...areaParts.tower.mid), TOWER.r]] : []),
+    ...(areaParts.tower ? [[id, ...frame.put(...areaParts.tower.mid), TOWER_SIZES.r]] : []),
   ]);
   const areaAt = (x, z) => {
     let best = 1e9,
@@ -394,8 +395,8 @@ export function mapOf(recipe) {
     solid = [],
     wilds = [],
     use = (word, frame) => {
-      const tools = props(land, seedOf(`${recipe.seed}:${word}`), ...look.things),
-        own = frame ? inside(tools, frame) : tools;
+      const tools = placeProps(land, seedFromWord(`${recipe.seed}:${word}`), ...look.things),
+        own = frame ? insideArea(tools, frame) : tools;
       own.done = () => {
         for (const piece of tools.pieces) if (piece.tag) piece.tag = word + ', ' + piece.tag;
         pieces.push(...tools.pieces);
@@ -427,7 +428,7 @@ export function mapOf(recipe) {
   }
   {
     const tools = use('shut');
-    lists.gates.forEach(gate => tools.jambs?.(tools.on(...gate.at), Math.atan2(gate.dir[1], gate.dir[0]) / DEGREE, GATE));
+    lists.gates.forEach(gate => tools.jambs?.(tools.on(...gate.at), Math.atan2(gate.dir[1], gate.dir[0]) / DEGREE, GATE_SIZE));
     if (one['a lever']) tools.leverBase?.(...one['a lever'].at);
     tools.done();
   }
@@ -483,7 +484,7 @@ export function mapOf(recipe) {
     extra = { MOBS, FIRES, SPAWN: one['a start'] };
   // the large one first, and last what stands behind the boss
   extra.CHESTS = [first, ...own.filter(chest => chest !== first), ...chests.filter(chest => chest.after)].filter(Boolean);
-  if (lists.gates.length) Object.assign(extra, { GATES: lists.gates, GATE });
+  if (lists.gates.length) Object.assign(extra, { GATES: lists.gates, GATE: GATE_SIZE });
   if (one['a lever']) extra.LEVER = one['a lever'];
   if (isle) {
     extra.BOSS = { at: isle.at, r: isle.r, up: isle.up };
@@ -542,13 +543,13 @@ export function mapOf(recipe) {
     box,
     far,
     picture: { x: box[0] + 4, z: box[1] + 4, w: box[2] - box[0] - 8, h: box[3] - box[1] - 8, sea: look.sea },
-    plan: planOf(areas, areaAt, far),
+    plan: soundPlanOf(areas, areaAt, far),
   };
 }
-export const GATE = [0.55, 4.8, 3.9]; // the size of a gate of a shortcut: along the way, across it and up
+export const GATE_SIZE = [0.55, 4.8, 3.9]; // the size of a gate of a shortcut: along the way, across it and up
 
 // What the map sounds like, for level-sound.js: every area has its own background, and its phrase.
-export function planOf(areas, areaAt, far = Infinity) {
+export function soundPlanOf(areas, areaAt, far = Infinity) {
   const loops = {},
     singles = [],
     phrases = {},

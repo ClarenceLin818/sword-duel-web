@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import { buildArena } from './arena.js';
 import { noise } from '../engines/areas/area-land.js';
-import { props, inside, chance, seedOf } from '../engines/areas/area-props.js';
-import { GATE } from '../engines/areas/area.js';
+import { placeProps, insideArea, seededRandom, seedFromWord } from '../engines/areas/area-props.js';
+import { GATE_SIZE } from '../engines/areas/area.js';
 const DEGREE = Math.PI / 180,
   easeInOut = share => {
     share = Math.min(1, Math.max(0, share));
@@ -115,12 +115,13 @@ function caveMeshes(cave, { ground }, colours, strata, random) {
 const meshesOf = (model, ramp, over) =>
   buildArena({ ...model, fog: { ...model.fog, fogDensity: 0 } }, ramp, over).children.filter(mesh => mesh.renderOrder !== -1);
 
-// map: from mapOf. sky: the model whose sky and materials it uses, pit: that of the boss's arena, both from data/. What comes back is what
+// map: from buildMap. sky: the model whose sky and materials it uses, pit: that of the boss's arena, both from data/. What comes back is
+// what
 // view.js asks of a level's world.
-export function drawMap(map, { sky, pit = sky }, ramp) {
+export function drawAreaMap(map, { sky, pit = sky }, ramp) {
   const { land, look, far } = map,
     soilColours = look.soil,
-    { R: random } = chance(seedOf(map.seed + ':ground')),
+    { R: random } = seededRandom(seedFromWord(map.seed + ':ground')),
     group = new THREE.Group(),
     toon = options => new THREE.MeshToonMaterial({ gradientMap: ramp, vertexColors: true, ...options }),
     materials = { ...sky.materials, ...look.paint },
@@ -197,7 +198,7 @@ export function drawMap(map, { sky, pit = sky }, ramp) {
     }
 
   // ---------- what stands there, and what moves ----------
-  const scenery = props(land, seedOf(map.seed + ':far'), ...look.things);
+  const scenery = placeProps(land, seedFromWord(map.seed + ':far'), ...look.things);
   look.far?.(scenery);
   group.add(...meshesOf({ ...model, pieces: [...map.pieces, ...scenery.pieces] }, ramp));
   const moving = (place, addParts) => {
@@ -215,12 +216,12 @@ export function drawMap(map, { sky, pit = sky }, ramp) {
     },
     groundPlace = ([x, z], up = 0) => [x, land.ground(x, z) + up, z];
   const gates = (land.GATES || []).map(({ at: place, dir: [directionX, directionZ] }) =>
-      moving(groundPlace(place), () => scenery.shutter(Math.atan2(directionZ, directionX) / DEGREE, GATE)),
+      moving(groundPlace(place), () => scenery.shutter(Math.atan2(directionZ, directionX) / DEGREE, GATE_SIZE)),
     ),
     shutAt = gates.map(gate => gate.position.y),
     lever = land.LEVER && moving(groundPlace(land.LEVER.at, 0.7), () => scenery.leverArm());
   const more = map.areas.flatMap(({ F: areaFrame, P: areaPlan }) =>
-    (areaPlan.moves?.(inside(scenery, areaFrame), areaPlan.v) || []).map(({ at: [x, up, z], parts, frame }) => {
+    (areaPlan.moves?.(insideArea(scenery, areaFrame), areaPlan.v) || []).map(({ at: [x, up, z], parts, frame }) => {
       const [worldX, worldZ] = areaFrame.put(x, z),
         holder = moving([worldX, areaFrame.up(up), worldZ], parts);
       holder.rotation.y = -areaFrame.yaw(0) * DEGREE;

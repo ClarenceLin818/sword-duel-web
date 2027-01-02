@@ -1,12 +1,12 @@
 // Fights between more than two players: free-for-all, or two teams. Everything that isn't here works as in a duel (sim.js).
 // The duel's rules know one fighter and one enemy. duel(i, j, fn) runs fn with the state cut down to those two, so that any
 // two of them fight by the same rules as in a duel. Inside it they are numbers 0 and 1; outside, everyone has their player number.
-import { Sim, RULES, STEP, FLOORS, WEAPON_IDS, NEUTRAL, fighter as newFighter, waits } from './sim.js';
+import { Sim, FIGHT_RULES, STEP_SECONDS, ARENA_FLOORS, WEAPON_IDS, NO_INPUT, newFighter, postponeMarks } from './sim.js';
 
 // players; metres between team mates at the start; metres a second at which team mates who stand in the same place are eased apart
-export const BRAWL = { most: 4, apart: 2.5, ease: 3 };
-export const MODES = ['ffa', 'team'];
-// Colours by player, see LOOKS in view.js. Side one of a team fight wears warm ones, side two cool ones.
+export const BRAWL_RULES = { most: 4, apart: 2.5, ease: 3 };
+export const BRAWL_MODES = ['ffa', 'team'];
+// Colours by player, see ENEMY_LOOKS in view.js. Side one of a team fight wears warm ones, side two cool ones.
 const WARM = [0, 4, 5],
   COOL = [1, 6, 7];
 
@@ -41,7 +41,7 @@ export class BrawlSim extends Sim {
   lineup(weapons) {
     const state = this.s,
       count = this.sides.length,
-      radius = FLOORS[state.map].spawn,
+      radius = ARENA_FLOORS[state.map].spawn,
       old = state.f,
       fighters = this.everyone.map(i => {
         const fighter = newFighter(0, WEAPON_IDS[(weapons[i] || 0) % WEAPON_IDS.length], state.map),
@@ -50,7 +50,7 @@ export class BrawlSim extends Sim {
         if (this.opts.team) {
           const dir = this.sides[i] ? 1 : -1;
           fighter.x = dir * radius;
-          fighter.z = (mates.indexOf(i) - (mates.length - 1) / 2) * BRAWL.apart;
+          fighter.z = (mates.indexOf(i) - (mates.length - 1) / 2) * BRAWL_RULES.apart;
           fighter.face = (-dir * Math.PI) / 2;
         } else {
           const angle = (i * 2 * Math.PI) / count - Math.PI / 2;
@@ -267,7 +267,7 @@ export class BrawlSim extends Sim {
     super.tick(
       all.map((x, i) => {
         if (x === null) this.quit(i);
-        return x ?? NEUTRAL;
+        return x ?? NO_INPUT;
       }),
     );
     const state = this.s,
@@ -309,12 +309,12 @@ export class BrawlSim extends Sim {
       on = this.everyone.filter(i => !fighters[i].gone),
       busy = on.filter(i => !(fighters[i].pause > 0)),
       held = on.filter(i => fighters[i].pause > 0);
-    for (const fighter of fighters) fighter.flash += STEP;
-    state.now += STEP;
+    for (const fighter of fighters) fighter.flash += STEP_SECONDS;
+    state.now += STEP_SECONDS;
     for (const i of held) {
       const fighter = fighters[i];
-      fighter.pause -= STEP;
-      waits(fighter);
+      fighter.pause -= STEP_SECONDS;
+      postponeMarks(fighter);
     }
     for (const i of on) this.choose(i, input[i]);
     for (const i of on) this.as(i, () => this.buttons(fighters[i], input[i], idle));
@@ -346,7 +346,7 @@ export class BrawlSim extends Sim {
         }
         if (!this.standing(i) || !this.standing(other) || past(first) || past(second)) continue;
         const distance = Math.hypot(second.x - first.x, second.z - first.z),
-          over = Math.min(2 * RULES.radius - distance, BRAWL.ease * STEP);
+          over = Math.min(2 * FIGHT_RULES.radius - distance, BRAWL_RULES.ease * STEP_SECONDS);
         if (over <= 0) continue;
         const ux = distance > 0.001 ? (second.x - first.x) / distance : 0,
           uz = distance > 0.001 ? (second.z - first.z) / distance : 1,

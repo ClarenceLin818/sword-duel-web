@@ -1,12 +1,12 @@
 // What a player can do in a level besides fighting: crouch, take the Gods' offer, aim the shotgun and the spin attack. Drinking and firing
 // are in pots-and-shotgun.js.
-import { BOX } from '../../rules/chests.js';
-import { GIFT, lays, picks } from '../helping-hand.js';
-import { ISLAND } from './level-numbers.js';
-import { STEP, ARMS, SPIN, RULES } from '../../rules/sim.js';
-import { busy } from '../../rules/player-tools.js';
+import { CHEST_RULES } from '../../rules/chests.js';
+import { GIFT_RULES, layGift, pickUpGift } from '../helping-hand.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS, WEAPON_STATS, SPIN_ATTACK, FIGHT_RULES } from '../../rules/sim.js';
+import { isToolArmBusy } from '../../rules/player-tools.js';
 import { far, wrap } from './level-distances.js';
-import { has } from '../../definitions/items.js';
+import { hasItem } from '../../definitions/items.js';
 
 export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
   class extends Base {
@@ -15,7 +15,7 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
     // too.
     stoop(i) {
       const player = this.p,
-        low = ISLAND.low,
+        low = LEVEL_ENGINE_RULES.low,
         press = i.map === low.button,
         fresh = press && !player.stoops,
         sprints = !!i.sprint && !player.darts;
@@ -27,7 +27,7 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
         return i;
       }
       if (fresh) player.duck = low.wait;
-      else if (!player.held_) player.duck = Math.max(0, player.duck - STEP);
+      else if (!player.held_) player.duck = Math.max(0, player.duck - STEP_SECONDS);
       if (!player.low && player.duck > 0 && player.state === 'free' && player.air < 0 && player.trig < 0 && !i.block) {
         player.low = true;
         player.duck = 0;
@@ -41,17 +41,17 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
     gift(i) {
       const state = this.s,
         player = this.p;
-      if (i.map === GIFT.gives && !this.god && !state.act) {
+      if (i.map === GIFT_RULES.gives && !this.god && !state.act) {
         const from = player.aloft ? [player.sx, player.sz] : [player.x, player.z];
-        if (lays(player, (x, z) => this.path({ x: from[0], z: from[1], up: player.up }, x, z), ...from)) this.say('boon');
+        if (layGift(player, (x, z) => this.path({ x: from[0], z: from[1], up: player.up }, x, z), ...from)) this.say('boon');
       }
-      if (i.map === BOX.button && picks(player, true, state.now)) this.say('found', { what: 'gun', boon: true });
+      if (i.map === CHEST_RULES.button && pickUpGift(player, true, state.now)) this.say('found', { what: 'gun', boon: true });
     }
     // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise to the reticle.
     points(i) {
       const player = this.p,
         foe = this.s.f[player.foe],
-        can = this.stands(player.foe) && far(player, foe) < ISLAND.near;
+        can = this.stands(player.foe) && far(player, foe) < LEVEL_ENGINE_RULES.near;
       if (!i.loose) return can ? this.toward(player, foe) : player.face;
       const to = this.judge(player.foe).heads(player, foe, i);
       return can && this.aims(player, foe, to) ? this.toward(player, foe) : to;
@@ -60,13 +60,13 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
     spinCovers() {
       const player = this.p;
       return (
-        has(player, 'spin') &&
+        hasItem(player, 'spin') &&
         player.armed &&
         this.loads(player, 'spin') <= 1e-6 &&
         player.state !== 'dead' &&
         player.shot < 0 &&
         this.s.phase === 'fight' &&
-        this.targets().some(i => this.dist(i) <= ARMS[player.w].M[SPIN.move].reach && this.level(player, this.s.f[i]))
+        this.targets().some(i => this.dist(i) <= WEAPON_STATS[player.w].M[SPIN_ATTACK.move].reach && this.level(player, this.s.f[i]))
       );
     }
     // Whom a shot in this direction hits, and what it does to them.
@@ -76,15 +76,15 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
     pellets(mobNo) {
       const mob = this.s.f[mobNo + 1];
       this.J[mobNo].resolve(0, 'shotgun');
-      if (!mob.giant) mob.slide = ISLAND.gun.throws;
+      if (!mob.giant) mob.slide = LEVEL_ENGINE_RULES.gun.throws;
     }
     // Is this mob in front of the barrels, near enough, with nothing but air in between?
     inCone(mobNo, face = this.p.face) {
       const player = this.p,
         mob = this.s.f[mobNo + 1],
-        gun = ISLAND.gun,
+        gun = LEVEL_ENGINE_RULES.gun,
         distance = far(player, mob),
-        width = kindOf(mobNo).wide || RULES.radius;
+        width = kindOf(mobNo).wide || FIGHT_RULES.radius;
       if (mob.state === 'dead' || distance - width > gun.far) return false;
       return (
         Math.abs(wrap(this.toward(player, mob) - face)) <= gun.arc + Math.asin(Math.min(1, width / Math.max(distance, 0.01))) &&
@@ -98,7 +98,7 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
       const player = this.p;
       if (this.spinCovers()) return true;
       if (
-        !has(player, 'gun') ||
+        !hasItem(player, 'gun') ||
         this.loads(player, 'gun') > 1e-6 ||
         player.state === 'dead' ||
         player.shot >= 0 ||
@@ -109,6 +109,6 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
       return this.coned(face).length > 0;
     }
     poised(fighter) {
-      return !busy(fighter) && super.poised(fighter);
+      return !isToolArmBusy(fighter) && super.poised(fighter);
     } // no attack comes out before the arm is free again
   };

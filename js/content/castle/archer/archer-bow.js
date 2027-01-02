@@ -3,9 +3,9 @@
 // Only for show: where an arrow is comes from the rules (ArcherSim in archer.js), the shape of the bow from archer-moves.js.
 import { SPECIAL } from '../../../definitions/special-attacks.js';
 import * as THREE from 'three';
-import { BOW, HEAVY, bent, arrowOf, bossBones } from './archer-moves.js';
-import { ARROWS } from './archer.js';
-import { HOW, pointAt } from '../../../engines/mob-abilities.js';
+import { BOW_SIZES, HEAVY, bowLine, arrowInHand, bossBones } from './archer-moves.js';
+import { ARROW_FLIGHTS } from './archer.js';
+import { FLIGHT_ENDINGS, spearPointAt } from '../../../engines/mob-abilities.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   ease = x => {
     x = clamp(x);
@@ -36,7 +36,7 @@ const SIDES = 6,
   STAY = 7,
   KEEP = 8; // STAY: seconds an arrow stands in the ground. KEEP: how many at once.
 
-// An arrow along y, its point at 0 and its end at minus BOW.arrow, big enough to be seen across an arena: [triangles, colours].
+// An arrow along y, its point at 0 and its end at minus BOW_SIZES.arrow, big enough to be seen across an arena: [triangles, colours].
 const ARROW = (() => {
   const positions = [],
     colours = [],
@@ -62,8 +62,8 @@ const ARROW = (() => {
     };
   tube(
     [
-      [-BOW.arrow, 0.001],
-      [-BOW.arrow, 0.013],
+      [-BOW_SIZES.arrow, 0.001],
+      [-BOW_SIZES.arrow, 0.013],
       [-0.09, 0.013],
     ],
     'shaft',
@@ -87,7 +87,7 @@ const ARROW = (() => {
   for (let index = 0; index < 3; index++) {
     const first = (index / 3) * 2 * Math.PI,
       at = (radius, y, side) => [Math.cos(first) * radius - Math.sin(first) * side, y, -Math.sin(first) * radius - Math.cos(first) * side],
-      arrow = BOW.arrow,
+      arrow = BOW_SIZES.arrow,
       thickness = 0.006,
       corner = [
         [0.01, -arrow + 0.04],
@@ -196,7 +196,7 @@ export class ArcherBow {
     } else mesh.position.copy(vector).addScaledVector(offset, length);
   }
   bend(pose, bones) {
-    const { points, mid } = bent(pose, bones),
+    const { points, mid } = bowLine(pose, bones),
       array = this.g.attributes.position.array,
       outlines = this.h.attributes.position.array,
       side = bones.bow.x;
@@ -249,16 +249,16 @@ export class ArcherBow {
       pose = this.giant.shown,
       bones = bossBones(pose);
     this.bend(pose, bones);
-    const start = arrowOf(pose, bones);
+    const start = arrowInHand(pose, bones);
     this.held.visible = !!start;
     if (start) this.spans(this.held, start[0], start[1]);
     for (const chip of this.chips) chip.m.visible = false;
     this.flying.visible = false;
     if (fighter.spT >= 0) {
-      const arrow = ARROWS[fighter.spBig || 0],
+      const arrow = ARROW_FLIGHTS[fighter.spBig || 0],
         fly = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
         since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-        point = pointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, arrow),
+        point = spearPointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, arrow),
         low = Math.cos(point.fall),
         dir = new THREE.Vector3(Math.sin(fighter.spA) * low, -Math.sin(point.fall), Math.cos(fighter.spA) * low).normalize(),
         first = this.last !== fighter.spEnd && since >= 0;
@@ -271,7 +271,7 @@ export class ArcherBow {
         this.flame.visible = !!fighter.spBig;
         this.streak.scale.set(1, share, 1);
         this.flame.scale.set(1 + 0.2 * Math.sin(now * 50), share, 1);
-      } else if (fighter.spHow === HOW.ground || fighter.spHow === HOW.edge) {
+      } else if (fighter.spHow === FLIGHT_ENDINGS.ground || fighter.spHow === FLIGHT_ENDINGS.edge) {
         if (first) {
           this.stuck.push({
             x: point.x + dir.x * DEEP,
@@ -287,7 +287,7 @@ export class ArcherBow {
       // it breaks on whoever it strikes. Off a parry the pieces fly up
       else if (since < 0.5)
         for (const chip of this.chips) {
-          const lift = fighter.spHow === HOW.parried ? 2.1 : 1;
+          const lift = fighter.spHow === FLIGHT_ENDINGS.parried ? 2.1 : 1;
           chip.m.visible = true;
           chip.m.position.set(
             point.x - dir.x * chip.along * 0.7 + Math.sin(chip.a) * chip.v * since,

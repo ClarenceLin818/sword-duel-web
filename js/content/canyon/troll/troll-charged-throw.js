@@ -4,7 +4,7 @@
 const HELD = 0.7; // how much longer he holds it than the ordinary one
 const FROM = 0.56,
   ON = 0.68; // between these two moments of the ordinary throw he waits
-export const heaving = throwing => ({ out: throwing.out + HELD, next: throwing.next + HELD });
+export const chargedThrowTimes = throwing => ({ out: throwing.out + HELD, next: throwing.next + HELD });
 // Leaning back, further with every moment: [how far on he is with waiting, the pose]. The spear trembles a little.
 const DRAWN = {
   hand: [
@@ -48,8 +48,8 @@ const DRAWN = {
     [1, -2, -8, 0.8],
   ],
 };
-export function heaved(javelin, throwing, hurt) {
-  const { out } = heaving(throwing),
+export function chargedThrowClip(javelin, throwing, hurt) {
+  const { out } = chargedThrowTimes(throwing),
     late = name => (javelin.tracks[name] || []).filter(right => right[0] > ON).map(right => [right[0] + HELD, ...right.slice(1)]),
     early = name => (javelin.tracks[name] || []).filter(right => right[0] < FROM - 0.03);
   const tracks = Object.fromEntries(

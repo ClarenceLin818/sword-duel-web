@@ -1,6 +1,6 @@
 // The healing pot on Scout Island: how it looks, and the arm that lifts it. Centimetres in the figures' own space: z up, facing -y.
 import { Color } from 'three';
-import { ISLAND } from '../engines/level-rules.js';
+import { LEVEL_ENGINE_RULES } from '../engines/level-rules.js';
 const COLOURS = { glass: '#f2e6c8', red: '#e5394f', dark: '#b4233c', cork: '#8a5a34' },
   SIDES = 7;
 // Rings from the bottom to the top: radius, height, and the colour of the band above it. The hand holds it at the origin, and the neck is
@@ -35,17 +35,17 @@ RINGS.slice(1).forEach((ring, n) => {
   }
 });
 
-export const FLASK = { tris: triangles, cols: colours };
+export const FLASK_MODEL = { tris: triangles, cols: colours };
 const easeInOut = share => {
   share = Math.min(1, Math.max(0, share));
   return share * share * (3 - 2 * share);
 };
 
 // How far the pot is lifted this many seconds into the drink, from 0 to 1.
-export const raised = time => easeInOut(time / 0.24) * (1 - easeInOut((time - ISLAND.pot.total + 0.2) / 0.2));
+export const flaskRaised = time => easeInOut(time / 0.24) * (1 - easeInOut((time - LEVEL_ENGINE_RULES.pot.total + 0.2) / 0.2));
 // The pose with the left hand at the mouth and the head tipped back a little.
-export const sipping = (pose, time) => {
-  const share = raised(time),
+export const drinkingPose = (pose, time) => {
+  const share = flaskRaised(time),
     blend = (from, to) => from.map((value, j) => value + (to[j] - value) * share);
   return {
     ...pose,

@@ -1,6 +1,6 @@
 // The sounds of the game, each with its pitch and volume.
-import { bossMusic, follower } from './music.js';
-import { levelSound, PLANS } from './level-sound.js';
+import { createBossMusic, createMusicFollower } from './music.js';
+import { createLevelSound, SOUND_PLANS } from './level-sound.js';
 import { ARENAS, LEVELS } from '../definitions/catalog.js';
 
 let ctx; // the browser's audio device, from the first click on
@@ -122,7 +122,7 @@ function createAudio(AudioDevice) {
   addOutput('music', ctx.destination);
   addOutput('place', compressor);
   addOutput('phrase', ctx.destination);
-  level();
+  applyVolume();
   for (const name in TAKES) {
     bank[name] = [];
     for (let i = 1; i <= TAKES[name]; i++) {
@@ -135,7 +135,7 @@ function createAudio(AudioDevice) {
 }
 
 // Browsers only allow sound after a click or key press.
-export function wake() {
+export function wakeAudio() {
   if (!ctx) {
     const AudioDevice = window.AudioContext || window.webkitAudioContext;
     if (!AudioDevice) return;
@@ -146,7 +146,7 @@ export function wake() {
 }
 
 // Sets the outputs to the volumes that the player has chosen.
-export function level() {
+export function applyVolume() {
   if (!ctx) return;
   outputs.fx.gain.value = volume.master * volume.fx;
   outputs.music.gain.value = volume.master * volume.music * 0.7;
@@ -177,7 +177,7 @@ function startLoop(buffer, seconds, output, now) {
 }
 
 // pitch 1 is as recorded. Every play is up to 5% higher or lower, unless exact is set.
-export function play(name, { pitch = 1, loud = 1, exact } = {}) {
+export function playSound(name, { pitch = 1, loud = 1, exact } = {}) {
   const takes = bank[name];
   if (!takes?.length || !canPlay()) return;
   const { source, gain } = createSound(pickAny(takes), loud * volume.near, outputs.fx);
@@ -186,8 +186,8 @@ export function play(name, { pitch = 1, loud = 1, exact } = {}) {
   return gain;
 }
 
-// Ends a sound that play() gave back.
-export const fade = gain => {
+// Ends a sound that playSound() gave back.
+export const fadeOut = gain => {
   if (gain) gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
 };
 
@@ -230,7 +230,7 @@ function fetchCheers(voice) {
 }
 
 // mood runs from 0 to 1 and makes the murmur louder; the menu halves it (quiet). share: see crowdShare.
-export function crowd(place, mood = 0, quiet = false, share = 1) {
+export function playCrowd(place, mood = 0, quiet = false, share = 1) {
   crowdShare = share;
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -269,15 +269,15 @@ let campfires; // the loop of their burning: { source, gain, risenAt }
 const ERUPTION_FADES_AFTER = 2.2;
 const BURNING = { loud: 0.65, startsAfter: 1.8, riseSeconds: 0.9, loopSeconds: 12 };
 
-export function erupt() {
-  const eruption = play('erupt', { exact: true });
+export function playEruption() {
+  const eruption = playSound('erupt', { exact: true });
   if (!ctx) return;
   const now = ctx.currentTime;
   calmUntil = now + BURNING.startsAfter;
   eruption?.gain.setTargetAtTime(0, now + ERUPTION_FADES_AFTER, 0.6);
 }
 
-export function burning(on, quiet = false) {
+export function playBurning(on, quiet = false) {
   if (!ctx || (!on && !campfires)) return;
   const now = ctx.currentTime;
   if (!on) {
@@ -313,7 +313,7 @@ function stopShout(fadeSeconds) {
 
 // One cheer at a time. A bigger one takes over; a smaller or equal one is skipped while the last is younger than a second.
 // size: 1 to 3. after: seconds until it begins.
-export function cheer(size, { loud = 1, after = 0.18, rank = size } = {}) {
+export function playCheer(size, { loud = 1, after = 0.18, rank = size } = {}) {
   const takes = bank[(CROWDS[murmur?.name]?.voice || '') + CHEERS[size - 1]];
   if (!murmur?.people || !takes?.length || !canPlay()) return;
   const now = ctx.currentTime;
@@ -326,7 +326,7 @@ export function cheer(size, { loud = 1, after = 0.18, rank = size } = {}) {
 }
 
 // So that blades are heard over the cheering.
-export function hush() {
+export function hushCrowd() {
   if (!stands) return;
   const now = ctx.currentTime;
   stands.gain.cancelScheduledValues(now);
@@ -337,19 +337,19 @@ export function hush() {
 // ---------- the music of the boss fights ----------
 let score;
 let followScene;
-// heard: what scene() in music.js says. With the music turned off nothing is played or fetched.
-export function music(heard, quiet = false) {
+// heard: what musicSceneOf() in music.js says. With the music turned off nothing is played or fetched.
+export function playMusic(heard, quiet = false) {
   if (!ctx) return;
   if (!score) {
     if (!heard) return;
-    score = bossMusic(ctx, outputs.music, new URL('../../sounds/music/', import.meta.url));
-    followScene = follower(score);
+    score = createBossMusic(ctx, outputs.music, new URL('../../sounds/music/', import.meta.url));
+    followScene = createMusicFollower(score);
   }
   followScene(volume.master * volume.music ? heard : null);
   score.quiet(quiet);
 }
 
-export const endingPlays = () => !!score?.ending; // the music has its own last chord for a win or a defeat
+export const hasMusicEnding = () => !!score?.ending; // the music has its own last chord for a win or a defeat
 
 // ---------- what a level sounds like where the player stands, and its short phrases of music ----------
 let surroundings;
@@ -357,10 +357,10 @@ let surroundings;
 // me and options. With its slider at 0 nothing is played or fetched.
 export function place(id, me, options) {
   if (!ctx) return;
-  const isOn = PLANS[id] && volume.master * volume.place;
+  const isOn = SOUND_PLANS[id] && volume.master * volume.place;
   if (!surroundings) {
     if (!isOn) return;
-    surroundings = levelSound(ctx, outputs.place, outputs.phrase, new URL('../../sounds/level/', import.meta.url));
+    surroundings = createLevelSound(ctx, outputs.place, outputs.phrase, new URL('../../sounds/level/', import.meta.url));
   }
   surroundings.frame(isOn ? id : '', me, options);
 }

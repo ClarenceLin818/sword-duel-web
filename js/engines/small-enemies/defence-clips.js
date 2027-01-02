@@ -36,7 +36,7 @@ const eased = (hold, hips, chest, hands) => ({
   g: hold.g.map((value, axis) => value + hands[axis]),
   ...(hold.l ? { l: hold.l.map((value, axis) => value + hands[axis]) } : {}),
 });
-export const defence = (guard, hold) => {
+export const defenceClips = (guard, hold) => {
   const parry = (side, name) => ({
     name,
     total: 0.34,

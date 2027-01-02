@@ -7,8 +7,8 @@
 // Every look has to know these words: gather (what a group stands around: a fire, a shrine, a cart), idol, hut, rack, logs, post, crate,
 // barrel, bones, head, pike, gate, banner, rock, boulder, dead, torch, pair (two torches, one on each side of a way), platform, ribs,
 // stakes, planks, steps, sign, stone, icicle, flinger, flingerArm, heap.
-import { made } from './area.js';
-import { roundAt, flightsOf, freeAt, TOWER } from './area-tower.js';
+import { defineAreaKind } from './area.js';
+import { placeInTower, flightsOf, isWallFree, TOWER_SIZES } from './area-tower.js';
 const DEGREE = Math.PI / 180,
   PROPS = { least: 1, most: 3, base: 1 },
   ease = share => {
@@ -27,7 +27,7 @@ const SMALL = ['crate', 'barrel', 'bones'],
 const crewOf = (count, list) => list.slice(0, count).map((spot, i) => ({ id: spot.id || `one ${i + 1}`, fits: ['small'], ...spot }));
 
 // Where one begins: open ground with a way out, and nobody near. (Dry Ford)
-made('opening', {
+defineAreaKind('opening', {
   name: 'The start',
   may: { size: { least: 8, most: 12, base: 9 }, props: PROPS },
   free: {},
@@ -55,7 +55,7 @@ made('opening', {
 });
 
 // One guard, or a few, who walk to and fro across the way, with something to hide behind in front of them. (Sentry crossing)
-made('crossing', {
+defineAreaKind('crossing', {
   name: 'Guarded crossing',
   may: { size: { least: 8, most: 11, base: 9 }, crew: { least: 1, most: 3, base: 1 }, props: PROPS },
   free: { place: true, many: true },
@@ -97,7 +97,7 @@ made('crossing', {
 });
 
 // Two who talk to each other in front of something they worship, off the way. (Totem camp)
-made('shrine', {
+defineAreaKind('shrine', {
   name: 'Shrine beside the way',
   may: { size: { least: 6, most: 8, base: 6 }, crew: { least: 1, most: 4, base: 2 }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -127,7 +127,7 @@ made('shrine', {
 });
 
 // A small camp: a group round something, a fence behind them, the way right through. (Skinners' fire)
-made('camp', {
+defineAreaKind('camp', {
   name: 'Small camp',
   may: { size: { least: 8, most: 11, base: 9 }, crew: { least: 1, most: 5, base: 3 }, huts: { least: 0, most: 3, base: 1 }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -176,7 +176,7 @@ made('camp', {
 
 // A narrow climb with cover, under somebody with something to throw. It ends on a lookout, from where a ledge goes out over the place
 // behind it: whoever is down there can be jumped at from above. (The Gullet)
-made('gorge', {
+defineAreaKind('gorge', {
   name: 'Climb under fire',
   needs: 'rocks',
   may: { long: { least: 19, most: 30, base: 22 }, crew: { least: 1, most: 2, base: 1 }, props: PROPS },
@@ -259,7 +259,7 @@ made('gorge', {
 
 // A narrow path along the rock, round behind whoever stands above a climb: it passes over their head, so that they can be jumped at from
 // there. Its other ways lead to where they stand and further off. (Goat ledge)
-made('ledge', {
+defineAreaKind('ledge', {
   name: 'Ledge round the back',
   may: { wide: { of: ['narrow', 'wide'], base: 'narrow' }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -297,7 +297,7 @@ made('ledge', {
 });
 
 // A cave with the strongest on this side of the map in it, who guard a chest. Where a map has a mini-boss, he lives here. (Troll den)
-made('lair', {
+defineAreaKind('lair', {
   name: 'Lair with a chest',
   needs: 'caves',
   may: { size: { least: 90, most: 115, base: 100 }, crew: { least: 1, most: 3, base: 2 }, props: PROPS },
@@ -380,7 +380,7 @@ made('lair', {
 });
 
 // Open ground where one very big enemy walks to and fro. (The Yard)
-made('yard', {
+defineAreaKind('yard', {
   name: 'Ground of a big one',
   may: { size: { least: 11, most: 14, base: 12 }, props: PROPS },
   free: { place: true, many: true },
@@ -458,7 +458,7 @@ const ROUTES = {
   ],
 }; // wall: up through a town's wall, as on Kingsbell Road
 
-made('winding', {
+defineAreaKind('winding', {
   name: 'Winding way up',
   may: { route: { of: Object.keys(ROUTES), base: 'bend' }, props: PROPS },
   free: { place: true, many: true },
@@ -501,7 +501,7 @@ made('winding', {
 
 // The great camp: a crowd round something big, a lane behind the huts to get past them unseen, and somebody who throws on a platform, from
 // which one can jump at those below. (War camp)
-made('warcamp', {
+defineAreaKind('warcamp', {
   name: 'Great camp',
   may: {
     size: { least: 12, most: 15, base: 13 },
@@ -606,7 +606,7 @@ made('warcamp', {
 });
 
 // A small place nobody sees from the way, with a chest. (Secret ledge)
-made('hideaway', {
+defineAreaKind('hideaway', {
   name: 'Hidden chest',
   may: { size: { least: 4, most: 6, base: 4 }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -629,7 +629,7 @@ made('hideaway', {
 });
 
 // A wide straight stair under three gates: the last climb. (Tusk Stair)
-made('stair', {
+defineAreaKind('stair', {
   name: 'The great stair',
   may: { long: { least: 9, most: 15, base: 11 }, up: { least: 4, most: 5, base: 4 }, props: PROPS },
   free: {},
@@ -665,7 +665,7 @@ made('stair', {
 // The end of the way on foot, guarded, with what throws one to the boss. It throws along x. (Catapult terrace)
 const ARM = { x: 8.9, y: 2.1, long: 4.4, up: 1.75 },
   swing = time => ease((time - 0.62) / 0.28) * (1 - ease((time - 1.8) / 1.6));
-made('launch', {
+defineAreaKind('launch', {
   name: 'What takes one to the boss',
   may: { size: { least: 12, most: 14, base: 12 }, crew: { least: 1, most: 4, base: 2 }, props: PROPS },
   free: {},
@@ -756,7 +756,7 @@ made('launch', {
 
 // A bridge over running water. Clarence: "Variations could have an enemy guarding the bridge standing in the middle or enemies guarding
 // either side of the bridge or an enemy patrolling the bridge". (Brook bridge)
-made('bridge', {
+defineAreaKind('bridge', {
   name: 'Bridge',
   may: { long: { least: 9, most: 13, base: 9 }, guard: { of: ['nobody', 'middle', 'ends', 'patrol'], base: 'nobody' }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -805,7 +805,7 @@ made('bridge', {
 // A street that climbs between houses, with cover, under somebody who throws from a balcony. Clarence: "Variations could change the number
 // and position of ranged enemies". crew: 1 on the right, 2 also one on the left further down, 3 also one at the top. Turned the other way
 // round (flip) they stand on the other sides. (Steep street)
-made('street', {
+defineAreaKind('street', {
   name: 'Street under fire',
   may: { long: { least: 20, most: 28, base: 22 }, crew: { least: 1, most: 3, base: 1 }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -875,7 +875,7 @@ made('street', {
 });
 
 // A narrow way up behind the houses, level with whoever throws from the balcony: one path leads to their back. (Rampart walk)
-made('rampart', {
+defineAreaKind('rampart', {
   name: 'Way round behind the houses',
   may: { long: { least: 20, most: 28, base: 22 }, wide: { of: ['narrow', 'wide'], base: 'narrow' }, props: PROPS },
   free: { place: true, many: true, skip: true },
@@ -935,7 +935,7 @@ made('rampart', {
 // not. The door looks along x. crew: at most so many in each room, and one less on the ground floor. (The Wizards' tower)
 // What stands in the rooms: 0 the library on the ground, 1 the study, 2 the star room, which is always the highest; more floors are studies
 // and libraries in turn.
-export const roomOf = (storey, floors) =>
+export const roomOnFloor = (storey, floors) =>
   storey === 0 ? 'library' : storey === floors - 1 ? 'stars' : ['study', 'library'][(storey - 1) % 2];
 const WAIT = {
   library: [
@@ -955,11 +955,11 @@ const WAIT = {
   ],
 };
 
-made('tower', {
+defineAreaKind('tower', {
   name: "The wizards' tower",
   needs: 'storeys',
   sided: true,
-  may: { floors: { least: TOWER.least, most: TOWER.most, base: 3 }, crew: { least: 1, most: 3, base: 2 }, props: PROPS },
+  may: { floors: { least: TOWER_SIZES.least, most: TOWER_SIZES.most, base: 3 }, crew: { least: 1, most: 3, base: 2 }, props: PROPS },
   free: { place: true },
   keeps: [
     [
@@ -976,12 +976,12 @@ made('tower', {
     ['one gets off the roof by jumping', parts => !!parts.tower],
   ],
   build: ({ floors: storeys, crew }) => {
-    const at = (deg, radius) => roundAt(0, deg, radius),
+    const at = (deg, radius) => placeInTower(0, deg, radius),
       flights = flightsOf(storeys),
       spot = (storey, i) => {
-        const room = roomOf(storey, storeys),
+        const room = roomOnFloor(storey, storeys),
           [degrees, radius] = WAIT[room][i],
-          from = storey ? flights[storey - 1] + TOWER.stairs.arc : 0;
+          from = storey ? flights[storey - 1] + TOWER_SIZES.stairs.arc : 0;
         return {
           id: `storey ${storey}, ${i + 1}`,
           at: at(degrees, radius),
@@ -1001,7 +1001,7 @@ made('tower', {
         {
           id: 'on the roof',
           at: at(85, 5.5),
-          face: at(flights[storeys - 1] + TOWER.stairs.arc, 11),
+          face: at(flights[storeys - 1] + TOWER_SIZES.stairs.arc, 11),
           up: storeys,
           fits: ['mini'],
           kind: 'chieftain',
@@ -1012,7 +1012,7 @@ made('tower', {
 });
 
 // Level ground at the foot of something high, where one lands who jumps off. It opens on to what lies beside it. (Tower green)
-made('green', {
+defineAreaKind('green', {
   name: 'Where one lands',
   may: { size: { least: 4, most: 6, base: 5 }, props: PROPS },
   free: {},
@@ -1039,7 +1039,7 @@ made('green', {
 
 // A long yard where one of the biggest rides or walks to and fro. Clarence: "have it that this area is not restricted to 1 specific enemy,
 // however it should remain an area for the tank class". (Jousting yard)
-made('lists', {
+defineAreaKind('lists', {
   name: 'Yard of a big one',
   may: { long: { least: 10, most: 16, base: 12 }, props: PROPS },
   free: { place: true, many: true },

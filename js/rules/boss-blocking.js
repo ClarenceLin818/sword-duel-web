@@ -16,11 +16,12 @@
 // and in numbers.js wards:{ odds: how likely he answers a swing, once he may. wait: seconds until he may again. first: none sooner than
 // this in a fight. parry: how often it is a parry, 0 to 1, for somebody who does both. lock: how long whoever he parried can't do anything
 // }
-import { STEP, RULES, ARMS, ATTACKS } from './sim.js';
+import { STEP_SECONDS, FIGHT_RULES, WEAPON_STATS, COMBO_ATTACKS } from './sim.js';
 
-const SEES = 1.5 * STEP; // a swing that has begun just now
-const GOES_ON = ATTACKS.slice(1); // the later blows of a combo: he never begins with the last one, there would be no combo left to meet
-export const Wards = Base =>
+const SEES = 1.5 * STEP_SECONDS; // a swing that has begun just now
+// the later blows of a combo: he never begins with the last one, there would be no combo left to meet
+const GOES_ON = COMBO_ATTACKS.slice(1);
+export const withBlocking = Base =>
   class extends Base {
     get raises() {
       const wards = this.kit.wards,
@@ -47,7 +48,9 @@ export const Wards = Base =>
       const moveData = player.state === 'attack' && this.blow(player, player.move);
       return (
         !!moveData &&
-        (player.t < moveData.hit ? !met || GOES_ON.includes(player.move) : !!moveData.next && player.t < moveData.chain + RULES.buffer)
+        (player.t < moveData.hit
+          ? !met || GOES_ON.includes(player.move)
+          : !!moveData.next && player.t < moveData.chain + FIGHT_RULES.buffer)
       );
     }
     // Would he answer this swing? One draw for each swing he sees coming.
@@ -71,7 +74,7 @@ export const Wards = Base =>
         !moveData.red &&
         !moveData.yellow &&
         this.dist() <= moveData.reach + 0.6 &&
-        this.off(fighter, player) <= RULES.guardArc &&
+        this.off(fighter, player) <= FIGHT_RULES.guardArc &&
         this.random(fighter) < wards.odds
       );
     }
@@ -99,7 +102,7 @@ export const Wards = Base =>
         moveData.red ||
         moveData.ranged ||
         !this.guarding(fighter) ||
-        this.off(fighter, player) > RULES.guardArc
+        this.off(fighter, player) > FIGHT_RULES.guardArc
       )
         return super.resolve(i, move);
       const wards = this.kit.wards,
@@ -115,8 +118,8 @@ export const Wards = Base =>
       const dist = this.dist(),
         say = (kind, broke, posture) => this.emit(kind, 1, { move, broke, dist, pressed: 0, window: 0, posture });
       if (parry) {
-        const toll = ARMS[player.w].parried;
-        state.freeze = Math.max(state.freeze, RULES.parryPause);
+        const toll = WEAPON_STATS[player.w].parried;
+        state.freeze = Math.max(state.freeze, FIGHT_RULES.parryPause);
         player.calmAt = state.now;
         player.posture += toll;
         player.slide = 0.25;
@@ -128,7 +131,7 @@ export const Wards = Base =>
           this.set(player, 'recoil', { from: moveData.parry, lockFor: this.spec.wards.lock, lockUntil: till, guardLock: till });
         }
       } else {
-        const cost = moveData.posture * RULES.blockCost;
+        const cost = moveData.posture * FIGHT_RULES.blockCost;
         state.freeze = Math.max(state.freeze, this.weight(player, moveData, true));
         fighter.posture += cost;
         const broke = fighter.posture >= fighter.brim;

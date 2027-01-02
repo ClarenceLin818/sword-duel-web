@@ -1,7 +1,7 @@
 // What Orc Canyon sounds like where the player stands. What is in a plan: level-sound.js.
 // Orc Canyon. The drums and the crowd of The Bonepit are heard from the start on and grow with every step.
-import { PLANS } from '../../definitions/registry.js';
-PLANS.canyon = {
+import { SOUND_PLANS } from '../../definitions/registry.js';
+SOUND_PLANS.canyon = {
   parts: [
     ['arena', x => x > 232],
     ['den', (x, z) => Math.hypot((x - 118) / 16, (z + 30) / 12.5) < 1],

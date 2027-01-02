@@ -4,12 +4,12 @@
 // Whoever renames or removes one of these methods in sim.js, boss.js or an enemy has to change it here too: otherwise the enemy goes on
 // without the level, and nothing else notices. test/enemy-link.test.mjs fails then. It also fails when an enemy gets a method of his own
 // that would never run in a level.
-import { ISLAND } from './level-numbers.js';
-import { RULES, ARMS, ATTACKS } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { FIGHT_RULES, WEAPON_STATS, COMBO_ATTACKS } from '../../rules/sim.js';
 import { far, holds } from './level-distances.js';
-import { harder } from '../../definitions/souls-levels.js';
+import { damageWithLevels } from '../../definitions/souls-levels.js';
 
-const BASICS = ATTACKS.slice(0, 3);
+const BASICS = COMBO_ATTACKS.slice(0, 3);
 
 // instead: only the level's answer counts, and the enemy's own method never runs there.
 // around: the enemy's own method still runs, and the level does something before it, after it, or for the player only.
@@ -55,12 +55,12 @@ export const withLink = (Base, { playerAt, stand, TOP, KINDS, MOBS, ground, clea
           if (!judge.asleep) isle.tell(mobNo, kind, by, judge.named ? judge.named(data) : data);
         },
         away: (fighter, foe) => up('away', fighter, isle.s.f[fighter.hitBy] || foe),
-        aims: (fighter, foe, yaw) => (!isPlayer(fighter) || far(fighter, foe) < ISLAND.near) && up('aims', fighter, foe, yaw),
+        aims: (fighter, foe, yaw) => (!isPlayer(fighter) || far(fighter, foe) < LEVEL_ENGINE_RULES.near) && up('aims', fighter, foe, yaw),
         executes: fighter => up('executes', fighter) && (!!fighter.mob || !!fighter.giant || fighter.mark === mobNo + 1),
         // The one somebody parried last gets his block back, not the one he is locked on to.
         prey: fighter => isle.s.f[fighter.prey],
         full: fighter => (isPlayer(fighter) ? isle.full(fighter) : up('full', fighter)),
-        weak: fighter => (isPlayer(fighter) ? fighter.health < (isle.most(fighter) * RULES.hurtBelow) / 100 : up('weak', fighter)),
+        weak: fighter => (isPlayer(fighter) ? fighter.health < (isle.most(fighter) * FIGHT_RULES.hurtBelow) / 100 : up('weak', fighter)),
         blow: (fighter, move) => {
           const blow = up('blow', fighter, move),
             god = isle.god,
@@ -71,7 +71,7 @@ export const withLink = (Base, { playerAt, stand, TOP, KINDS, MOBS, ground, clea
               : rank.damage > 1
                 ? { ...blow, damage: Math.round(blow.damage * rank.damage) }
                 : blow;
-          const harderBlow = harder(
+          const harderBlow = damageWithLevels(
             fighter,
             rank.dent && BASICS.includes(move) ? { ...blow, posture: Math.min(blow.posture, rank.dent) } : blow,
             move,
@@ -141,7 +141,7 @@ export const withLink = (Base, { playerAt, stand, TOP, KINDS, MOBS, ground, clea
             mob = judge.s.f[1],
             field = i && mob.giant && isle.many ? took() : '',
             was = mob.hitN;
-          if (i && ARMS[mob.w].M[move]?.kind === 'grab' && mob.move !== move) return ''; // he has only two hands
+          if (i && WEAPON_STATS[mob.w].M[move]?.kind === 'grab' && mob.move !== move) return ''; // he has only two hands
           const god = !!i && isle.god,
             { slide, flash, health, posture } = player;
           const had = mob.health,
@@ -180,7 +180,7 @@ export const withLink = (Base, { playerAt, stand, TOP, KINDS, MOBS, ground, clea
             if (how === 'parry') {
               player.prey = mobNo + 1;
               mob.hitBy = isle.me;
-              isle.stung(mobNo, ISLAND.threat.parry);
+              isle.stung(mobNo, LEVEL_ENGINE_RULES.threat.parry);
             }
             if (how === 'grab') mob.hunts = isle.me;
           } else {
@@ -240,7 +240,7 @@ export const withLink = (Base, { playerAt, stand, TOP, KINDS, MOBS, ground, clea
         judge.decide = (fighter, foe) => {
           const now = isle.s.now;
           if (isle.level(fighter, foe)) return up('decide', fighter, foe);
-          fighter.leapAt = Math.min(fighter.leapAt, now + ISLAND.throws);
+          fighter.leapAt = Math.min(fighter.leapAt, now + LEVEL_ENGINE_RULES.throws);
           if (now >= fighter.leapAt - 1e-6 && Math.cos(judge.toward(fighter, foe) - fighter.face) > 0.88)
             judge.string(
               fighter,
