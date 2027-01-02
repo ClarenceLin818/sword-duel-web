@@ -1,46 +1,41 @@
-// The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
-// another kit (brightmane.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
-import { NUMBERS, harms } from '../definitions/numbers.js';
+// The boss fight: one player, or up to four friends, against a boss. This file knows none of them: each has a file of his own with his numbers, his kit and a class that extends BossSim
+// (big-toast.js is the plainest one; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
+import { NUMBERS, SHOCK, harms } from '../definitions/numbers.js';
 import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, waits, height } from '../rules/sim.js';
 import { drill } from '../rules/drills.js';
 import { mark, sorted, seen } from '../definitions/attack-types.js';
 import { Grabs } from '../rules/grabs.js';
-import { goes } from '../definitions/large-body.js';
+import { along, goes } from '../definitions/large-body.js';
 import { weightOf } from '../definitions/weapon-classes.js';
-import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from '../content/isle/big-toast/big-toast-moves.js';
-import { joins, lord } from '../definitions/registry.js';
-import { arenaNo } from '../definitions/catalog.js';
 
-const HIS=NUMBERS.toast; // his health, posture, damage and rests, and everybody else's, are in numbers.js
+// What every boss has unless his own file says otherwise. What is his alone isn't here: name, map (the arena), ignite (how long his rage at half health takes) and what his entry in numbers.js says, see built.
 export const BOSS = {
-  name:'Big Toast', map:arenaNo('emberisle'), start:[-9,7], // he and the player start this far along x from the middle
-  health:HIS.size[0][0], posture:HIS.size[0][1], // when alone. Asked for by Clarence: double the player's posture, and three times his health at first, later more
-  // Against more than one: size is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
+  start:[-9,7], // he and the player start this far along x from the middle
+  // Against more than one: size (from numbers.js) is his health and posture against one, two, three and four, apart how far from each other they start. How he picks whom to go for: He picks before every string:
   // near and hurt make the closer one and the one who hurt him most since the last pick likelier, again what is left after two strings at the same one. Never a fourth.
-  pair:{ size:HIS.size, apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
-  parried:HIS.parried,                 // posture he loses when an attack of his is parried: see parries in numbers.js
+  pair:{ apart:3, near:1.5, hurt:1.5, again:.35, most:3, spin:2 },
   radius:1.10,                // his body on the floor
   kneel:3.0, critical:2.4,    // how long a posture break lasts, and until when a critical strike can start
-  struck:1.5, ignite:BOSS_CLIPS.ignite.total, // how long a critical strike and his rage at half health take
-  turn:2.4, aim:2.9, walk:STRIDE.speed, accel:8, // radians a second while walking and while winding up; metres a second
-  hot:.5,                     // from this share of his health on he is furious and red, and the marshmallows burn: shorter breaks, longer combos
+  struck:1.5,                 // how long a critical strike takes
+  turn:2.4, aim:2.9, walk:2.6, accel:8, // radians a second while walking and while winding up; metres a second
+  hot:.5,                     // from this share of his health on he is furious and red: shorter breaks, longer combos
   haste:1.25,                 // his attacks run this much faster from then on, asked for by Clarence
   keep:[3.2,1.4], follow:6.2, // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow. He steps back in most of his blows, so between them he comes in again
-  step:4,                     // the player's first attack after a parry can cover this much, because his sticks reach so far
-  // how long he rests between two strings, before and after the marshmallows burn; how much every hit he takes shortens it
-  pause:HIS.pause, nag:.20, first:HIS.first,
-  // waits: seconds from one string that waits on this to the next, before and after half health. firsts: none of them sooner than this in a fight.
-  waits:HIS.waits, firsts:HIS.firsts,
-  front:.95,                  // half the width of the strip his fists cover in front of him
-  backs:2.9, stretch:.8,      // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that his marshmallows meet them
+  step:4,                     // the player's first attack after a parry can cover this much, because big weapons reach so far
+  firsts:{ spinAt:0 },        // how long the strings that wait on a field can't be used after the start of a round, see waits in numbers.js. Everybody has spinAt
+  nag:.20,                    // how much every hit he takes shortens his rest between two strings, see pause in numbers.js
+  front:.95,                  // half the width of the strip that he covers in front of him
+  backs:2.9, stretch:.8,      // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that his weapon meets them
   body:[.30,1.45,.32],        // the player as an upright capsule: from, to, radius
   // The shockwave of his rage, asked for by Clarence: it throws everybody back and hurts them. It leaves him at the burst of his ignite clip, runs outwards at speed metres a second as far as reach, and is deep metres thick.
   // push: how fast it throws someone back, in metres a second, which RULES.accel brakes: 13 is about 3.5 m. stun: how long they reel, and until when they can't block. color: of the wave, for the view.
-  shock:{ reach:9, speed:16, deep:.9, damage:HIS.shock[0], posture:HIS.shock[1], push:13, stun:[.70,.55], color:'#ff8a2a' },
+  shock:{ reach:9, speed:16, deep:.9, ...SHOCK, push:13, stun:[.70,.55], color:'#ff8a2a' },
 };
-// The start of a spec for anybody built like him: everything of his (or of from), with that one's own numbers. export const TROLL={ ...built('troll'), name:'Troll', ... }
+// The start of a spec for a boss or anybody built like one: everything of BOSS (or of from), with that one's own numbers. export const TROLL={ ...built('troll'), name:'Troll', ... }
+// Of his numbers: parried is the posture he loses when an attack of his is parried, see parries in numbers.js. pause: how long he rests between two strings, before and after half health. first: how long before his first one.
+// waits: seconds from one string that waits on this to the next, before and after half health. firsts: none of them sooner than this in a fight.
 export const built=(id, from=BOSS) => { const { blows, souls, shock, size=[[NUMBERS[id].health,NUMBERS[id].posture]], ...own }=NUMBERS[id]; return { ...from, ...own, health:size[0][0], posture:size[0][1], pair:{ ...from.pair, size } }; };
-// Everything the rules need to know about each boss, by the name of his weapon. See the end of the list of strings for what is in a kit.
+// Everything the rules need to know about each boss, by the name of his weapon. What is in a kit: see enlist.
 export const KITS={}, kitOf = f => KITS[f.w];
 // How fast his clock runs during an attack. Every time in his moves is at speed 1.
 export const pace=f => f.giant&&f.hot&&f.state==='attack'&&!kitOf(f).steady?.includes(f.move)?kitOf(f).spec.haste:f.giant?1:tempo(f);
@@ -56,27 +51,20 @@ export const flares=(f, t=f.t) => { const { before, rise, hold, time }=SPECIAL.u
 const LANDS=1.7, leaps=(m, span) => Math.max(m.leap[0],Math.min(m.leap[1],span-(m.leap[2]??LANDS)));
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
-// What he can do, as strings of moves. near and far: the distances between the two middles he starts it from. hot: only, or more often, once the marshmallows burn.
-export const STRINGS=[
-  { id:'swat', moves:['swat'], near:0, far:5.6, w:2, hot:1 }, { id:'swats', moves:['swat','swat2'], near:0, far:5.6, w:3, hot:2 }, { id:'combo', moves:['swat','swat2','smash'], near:0, far:5.2, w:2, hot:5 },
-  { id:'smash', moves:['smash'], near:0, far:5.4, w:2, hot:1 }, { id:'drum', moves:['drum'], near:0, far:4.8, w:2, hot:3 }, { id:'clap', moves:['clap'], near:0, far:4.8, w:2.5, hot:2 },
-  { id:'poke', moves:['poke'], near:3.2, far:7.2, w:4, hot:3 }, { id:'spin', moves:['spin'], near:0, far:6.0, w:2.5, hot:4, wait:'spinAt' }, { id:'leap', moves:['flop'], near:0, far:12, w:1.5, hot:2.5, wait:'leapAt' } ];
-
 // spec: his numbers. M, clips, pose, sticks: his moves and where his weapon is. thick: the radius of its head. arms: its name.
-// strings: what he can do. wait: the field that says when he may do it again, see waits in his numbers; any name will do, and one number instead of two counts for both phases. holds: see waits below. spin is his answer to someone behind him.
+// strings: what he can do, as strings of moves. near and far: the distances between the two middles he starts it from. w: how likely it is, hot: the same after half health. wait: the field that says when he may do it again, see waits in his numbers; any name will do, and one number instead of two counts for both phases. holds: see waits below. spin is his answer to someone behind him.
 // own: what else his state holds and what it is at first: numbers, or lists of numbers, which are never changed but replaced, because copies of the state share them. The numbers are checked online by themselves, a list needs a check.
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
 // attacks: of which type each of his moves is, see attack-types.js. red: which of them flash red, where the type doesn't say. body: in which of them he hits with his whole body: those always flash red. enlist makes the list unparryable of all that do.
 // grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see boss-blocking.js. music: his piece in music.js.
 // Optional. parts: more of his weapon that hits, such as the edge of an axe: a function of a pose that gives [from, to, radius] for each. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player.
-// steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
+// erupts: the campfires of his arena burst into flames with his rage. steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
   k.numbers=[...new Set([...(k.numbers||[]),...Object.keys(k.own||{}).filter(n => !Array.isArray(k.own[n])),...Object.keys(k.spec.firsts||{})])];
   const type=sorted(k.attacks), red=k.red?.split(' ')||[], body=k.body?.split(' ')||[]; for (const n of [...red,...body]) if (!k.M[n]) throw new Error(`${k.id}: ${n} is no move of his`); for (const n of [...Object.keys(k.M),...Object.keys(type)]) if (!type[n]||!k.M[n]) throw new Error(`${k.id}: ${n} is ${k.M[n]?'of no type of attack':'no move of his'}`);
   for (const [n,m] of Object.entries(k.M)) seen(k.id,n,type[n],m,{ red:red.includes(n), body:body.includes(n) });
   ARMS[k.arms]={ id:k.arms, type:'boss', speed:1, parried:k.spec.parried, M:Object.fromEntries(Object.entries(k.M).map(([n,m]) => { const h=m.hits[0]; return [n,mark({ clip:n, speed:1, hit:h.at, end:m.hits.at(-1).end, chain:m.chain??null, guard:m.total, total:m.total, next:null, damage:h.damage, posture:h.posture, reach:5, near:0, travel:5, parry:h.side, heavy:h.heavy, arc:[-1,1], root:[[0,0]], ...(m.alarm!=null&&{ alarm:m.alarm }), ...(m.long&&{ long:true }), ...(m.shares&&weightOf(k.variant)&&{ weight:weightOf(k.variant) }) },n,type[n],{ red:red.includes(n), body:body.includes(n) })]; })) };
   k.unparryable=Object.keys(k.M).filter(n => ARMS[k.arms].M[n].red); return k; };
-export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIPS, pose:bossPose, sticks:bossSticks, drills:{ far:{ behind:4.4 } }, thick:BODY.thick*SCALE, arms:'sticks', variant:'mallows', by:HIS, alone:'drum poke behind behindL', strings:STRINGS, spin:'spin', music:'toast', blows:BLOWS, attacks:{ combo:'swat swat2 drum poke behind behindL', charged:'smash', heavy:'clap', jump:'flop', whirl:'spin' }, red:'spin', body:'flop' });
 
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
@@ -89,7 +77,7 @@ const path=(kit, k) => kit.paths[k]??=(m => m.hits.map(h => { const rows=[]; for
 export function apart([a,b,thick,shaft=thick], x, z, y0, y1) { let best=9, at=0; for (let i=0;i<=8;i++) { const u=i/8, px=a[0]+(b[0]-a[0])*u, py=a[1]+(b[1]-a[1])*u, pz=a[2]+(b[2]-a[2])*u, dy=py<y0?y0-py:py>y1?py-y1:0, d=Math.sqrt((px-x)**2+dy*dy+(pz-z)**2)-(u>.8?thick:shaft); if (d<best) { best=d; at=u; } } return [best,at]; }
 
 class Boss extends Sim {
-  get kit() { return TOAST; }
+  get kit() { throw new Error('a boss without a kit'); } // his own class brings it
   get spec() { return this.kit.spec; }
   get edge() { return this.spec.radius-RULES.radius; } // how much further out his body starts than a fighter's
   // opts.seed: any whole number. The same seed and buttons give the same fight. opts.players: how many, up to 4.
@@ -303,6 +291,10 @@ class Boss extends Sim {
 // Everybody with his rules can grab, see grabs.js: grabs and holds in his kit are all it takes.
 export class BossSim extends Grabs(Boss) {}
 
-// How far the campfires have erupted, 0 or 1, and the seconds since (0 before). Only for show: they hurt nobody. Only Big Toast has them.
-export function erupted(f, extra=0) { const t=f.w==='sticks'&&f.hot&&f.state!=='dead'?f.state==='ignite'?f.t+extra-BOSS_CLIPS.ignite.burst:9:-1; return t<0?[0,0]:[1,t]; }
-joins('toast',lord(TOAST,BossSim));
+// How far the campfires of his arena have erupted, 0 or 1, and the seconds since (0 before). Only for show: they hurt nobody. Only for a boss with erupts in his kit.
+export function erupted(fighter, extra = 0) {
+  const kit = kitOf(fighter);
+  if (!kit?.erupts || !fighter.hot || fighter.state === 'dead') return [0, 0];
+  const since = fighter.state === 'ignite' ? fighter.t + extra - kit.clips.ignite.burst : 9;
+  return since < 0 ? [0, 0] : [1, since];
+}

@@ -1,7 +1,7 @@
 import { fits } from '../js/definitions/items.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/rules/sim.js';
-import { BOSS, erupted, seat } from '../js/engines/boss.js';
+import { erupted, seat } from '../js/engines/boss.js'; import { BIG_TOAST as BOSS } from '../js/content/isle/big-toast/big-toast.js';
 import { BOSSES } from '../js/engines/bosses.js';
 import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along, BODY, SCALE } from '../js/content/isle/big-toast/big-toast-moves.js';
 import { Session } from '../js/online/session.js';

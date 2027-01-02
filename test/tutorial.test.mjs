@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, ARMS, pack, thought, RULES, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
 import { camera } from './aim.js'; import { Tutorial, LESSONS } from '../js/app/tutorial.js';
-import { IslandSim, ISLAND } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim } from '../js/content/isle/isle.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 import { has, ITEM } from '../js/definitions/items.js';
 loadWeapons();

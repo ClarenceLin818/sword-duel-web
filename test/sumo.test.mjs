@@ -9,7 +9,7 @@ import { PARTS, PAINT } from '../js/content/castle/sumo/sumo-model.js';
 import { trail } from '../js/engines/level-rules.js';
 import * as LAND from '../js/content/isle/isle-map.js';
 import { OBJECTS } from '../js/content/isle/isle-objects.js';
-import { BOSS, BossSim } from '../js/engines/boss.js';
+import { BIG_TOAST as BOSS, BigToastSim } from '../js/content/isle/big-toast/big-toast.js';
 import { ScoutSim } from '../js/content/isle/scout/scout.js'; import { smallEnemyBot } from '../js/engines/small-enemies/small-enemy.js';
 import { DepravedSim, depravedBot } from '../js/content/isle/depraved/depraved.js';
 import { SergeantSim, sergeantBot } from '../js/content/isle/sergeant/sergeant.js';
@@ -52,7 +52,7 @@ test('sumo: in God mode he still catches the player and drops them, and neither 
   const g=face(1.9,{ map:1, god:true }), [a,b]=g.s.f; let held=0; g.begins(b,a,'grab'); for (let i=0;i<500&&b.state==='attack';i++) { const x=a.x, z=a.z; g.tick(pack(g.keys),NEUTRAL); held+=a.state==='held'; if (b.move==='tackle'&&a.state==='free') assert.ok(Math.hypot(a.x-x,a.z-z)<.02); }
   assert.ok(held/60>1.5,`${held}`); assert.equal(of(g,'grab').length,1); assert.equal(of(g,'drop').length,1); const blows=of(g,'hit','hold'); assert.equal(blows.length,3); assert.ok(blows.every(e => e.god&&e.damage===0)); assert.equal(a.health,RULES.health); assert.equal(a.posture,0); assert.equal(a.state,'free'); });
 // Scout Island with him in the place of the Scoutmaster.
-const PLACE=13, PATH=trail({ land:LAND, objects:OBJECTS, map:4, far:205, boss:BOSS, kinds:{ scout:{ name:'Scout', Sim:ScoutSim, bot:smallEnemyBot }, depraved:{ name:'Depraved Scout', Sim:DepravedSim, bot:depravedBot }, sergeant:{ name:'Scout Sergeant', Sim:SergeantSim, bot:sergeantBot }, scoutmaster:{ name:'Sumo', Sim:SumoSim, wide:.66, tall:1.5 }, toast:{ name:'Big Toast', Sim:BossSim, wide:1.1 } } }).Sim;
+const PLACE=13, PATH=trail({ land:LAND, objects:OBJECTS, map:4, far:205, boss:BOSS, kinds:{ scout:{ name:'Scout', Sim:ScoutSim, bot:smallEnemyBot }, depraved:{ name:'Depraved Scout', Sim:DepravedSim, bot:depravedBot }, sergeant:{ name:'Scout Sergeant', Sim:SergeantSim, bot:sergeantBot }, scoutmaster:{ name:'Sumo', Sim:SumoSim, wide:.66, tall:1.5 }, toast:{ name:'Big Toast', Sim:BigToastSim, wide:1.1 } } }).Sim;
 const meets=(god, d, life=100) => { const g=new PATH({ seed:4, god }); g.begin([0]); const m=g.s.f[PLACE], x=m.x+Math.sin(m.face)*d, z=m.z+Math.cos(m.face)*d; Object.assign(g.p,{ x, z, lx:x, lz:z, face:m.face+Math.PI, health:life }); for (let n=1;n<g.s.f.length;n++) if (n<PLACE) Object.assign(g.s.f[n],{ state:'dead', health:0, t:9 }); g.wake(PLACE-1); g.p.foe=g.p.mark=PLACE; g.events.length=0; return [g,m]; };
 test('sumo, in a level: he hugs, drops and charges as in a duel, and in God mode it costs nothing, however little health is left', () => {
   const still=pack({ loose:true }), hug=(god, life) => { const [g,m]=meets(god,1.8,life); g.judge(PLACE).begins(m,g.p,'grab'); let held=0; for (let n=0;n<460&&m.state==='attack';n++) { g.tick([still]); held+=g.p.state==='held'; } m.wait=1e9; for (let n=0;n<120;n++) g.tick([still]); return [held,g]; }, mine=(g, k, move) => g.events.filter(e => e.by===0&&e.kind===k&&(!move||e.move===move));

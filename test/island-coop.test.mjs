@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState, RULES } from '../js/rules/sim.js';
-import { BOSS } from '../js/engines/boss.js';
-import { IslandSim, ISLAND, seat, playerAt } from '../js/engines/level-rules.js';
+import { BIG_TOAST as BOSS } from '../js/content/isle/big-toast/big-toast.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, seat, playerAt } from '../js/content/isle/isle.js';
 import { MOBS, CANNON, CHESTS, SHOT, SPAWN, at, open } from '../js/content/isle/isle-map.js';
 import { Session } from '../js/online/session.js';
 import { codeIn, kindOf, newCode } from '../js/online/connection.js';
