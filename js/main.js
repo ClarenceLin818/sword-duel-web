@@ -211,7 +211,8 @@ async function start() {
       open() { G.link=location.origin+location.pathname+location.search+'#'+net.code; if (ui.open) ui.draw(0); },
       // Meanwhile the others hear every second that this player is still loading, or they would go on without them.
       start(info) {
-        const land=info.run?stageOf(info.run):landOf(net.kind), b=BOSSES[bossNo(info.boss)], calls=setInterval(() => { for (let p=1;p<info.n;p++) if (net.me||p) net.send({ t:'w', n:info.id },p); },1000), [what,name]=land?[{ level:land.id },land.name]:net.kind==='boss'?[{ boss:b.id },b.name]:[{ arena:info.map },ARENAS[info.map].name];
+        clearInterval(net.calls); // the host began again while the last one was still loading
+        const land=info.run?stageOf(info.run):landOf(net.kind), b=BOSSES[bossNo(info.boss)], calls=net.calls=setInterval(() => { for (let p=1;p<info.n;p++) if (net.me||p) net.send({ t:'w', n:info.id },p); },1000), [what,name]=land?[{ level:land.id },land.name]:net.kind==='boss'?[{ boss:b.id },b.name]:[{ arena:info.map },ARENAS[info.map].name];
         const go=() => { clearInterval(calls); if (G.net===net&&net.live) this.begins(info); }; once(what,name,go,() => { clearInterval(calls); G.leave(); }); },
       begins(info) {
         G.tutor=null;

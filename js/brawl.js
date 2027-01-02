@@ -1,14 +1,12 @@
 // Fights between more than two players: free-for-all, or two teams. Everything that isn't here works as in a duel (sim.js).
 // The duel's rules know one fighter and one enemy. duel(i, j, fn) runs fn with the state cut down to those two, so that any
 // two of them fight by the same rules as in a duel. Inside it they are numbers 0 and 1; outside, everyone has their player number.
-import { Sim, RULES, STEP, FLOORS, WEAPON_IDS, NEUTRAL, fighter } from './sim.js';
+import { Sim, RULES, STEP, FLOORS, WEAPON_IDS, NEUTRAL, fighter, waits } from './sim.js';
 
 export const BRAWL = { most:4, apart:2.5, ease:3 }; // players; metres between team mates at the start; metres a second at which team mates who stand in the same place are eased apart
 export const MODES = ['ffa','team'];
 // Colours by player, see LOOKS in view.js. Side one of a team fight wears warm ones, side two cool ones.
 const WARM=[0,4,5], COOL=[1,6,7];
-// A pause holds only the two it is about, while the fight's clock goes on for the others. So everything timed on that clock moves along for whoever is held.
-const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','coolAt','lockUntil','guardLock','riposteTill','quietAt'];
 
 const tidy=x => Math.round(x*1e6)/1e6;
 
@@ -95,7 +93,7 @@ export class BrawlSim extends Sim {
   step(input) {
     const s=this.s, F=s.f, idle=s.phase!=='fight', on=this.everyone.filter(i => !F[i].gone), busy=on.filter(i => !(F[i].pause>0)), held=on.filter(i => F[i].pause>0);
     for (const f of F) f.flash+=STEP; s.now+=STEP;
-    for (const i of held) { const f=F[i]; f.pause-=STEP; for (const k of MARKS) if (f[k]>=0) f[k]+=STEP; }
+    for (const i of held) { const f=F[i]; f.pause-=STEP; waits(f); }
     for (const i of on) this.choose(i,input[i]);
     for (const i of on) this.as(i,() => this.buttons(F[i],input[i],idle));
     for (const i of busy) this.as(i,() => this.advance(F[i],F[F[i].mark],input[i],idle));

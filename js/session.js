@@ -59,6 +59,7 @@ export class Session {
       if (mine && this.dirty>=y.tick && JSON.stringify(mine)!==JSON.stringify(y)) { this.snaps.set(y.tick,y); this.dirty=y.tick; this.stats.repairs++; } }
     const to=this.sim.s.tick; if (this.dirty>=to) { this.dirty=Infinity; return; }
     const from=this.snaps.get(this.dirty); this.dirty=Infinity; if (!from) return; // older than anything kept; the next check repairs it
+    for (const e of this.played) if (e.tick>from.tick) e.undone=true;
     const old=this.sim.s.f.map(f => [f.x,f.z]); this.stats.rollbacks++; this.stats.deepest=Math.max(this.stats.deepest,to-from.tick);
     this.sim.s=copyState(from); while (this.sim.s.tick<to) this.advance();
     this.sim.s.f.forEach((f,i) => { if (old[i]&&(old[i][0]!==f.x||old[i][1]!==f.z)) this.onNudge(i,old[i][0]-f.x,old[i][1]-f.z); });
@@ -86,10 +87,12 @@ export class Session {
   flush() { const now=this.last=this.clock(), a=this.inputs.map(q => q.length), x=this.gone.flatMap((t,p) => t==null?[]:[[p,t]]);
     for (const [to,l] of this.lines) { const q=[]; this.inputs.forEach((list,p) => { if (p===to||this.me&&p!==this.me) return; const f=l.acked[p], some=list.slice(f,Math.min(f+120,this.gone[p]??Infinity)); if (some.length) q.push([p,f,some]); });
       this.send({ t:'i', n:this.id, k:this.sim.s.tick, q, a, ...(this.me||!x.length?{}:{ x }), c:now, e:l.stamp?.[0], h:l.stamp?now-l.stamp[1]:0 },to); } }
-  // Events not shown yet. A replay makes the same hit again a few ticks earlier or later, and that must not sound twice.
+  // Events not shown yet. A replay makes the same hit again a few ticks earlier or later, and that must not sound twice. So each event of a replay is paired with one that was shown and that the replay has undone, the nearest in time.
+  // Whatever finds no partner is new, however soon it follows another like it: the blows of a spin are a few ticks apart.
   fresh() {
-    const out=[], now=this.sim.s.tick; this.played=this.played.filter(e => now-e.tick<120);
-    for (const e of this.sim.events) if (!this.played.some(p => p.kind===e.kind&&p.by===e.by&&p.who===e.who&&p.move===e.move&&Math.abs(p.tick-e.tick)<=14)) { this.played.push(e); out.push(e); }
+    const out=[], now=this.sim.s.tick; this.played=this.played.filter(p => now-p.tick<120);
+    for (const e of this.sim.events) { let same=null; for (const p of this.played) if (p.undone&&p.kind===e.kind&&p.by===e.by&&p.who===e.who&&p.move===e.move&&Math.abs(p.tick-e.tick)<=14&&(!same||Math.abs(p.tick-e.tick)<Math.abs(same.tick-e.tick))) same=p;
+      if (same) { same.undone=false; same.tick=e.tick; } else { this.played.push({ kind:e.kind, by:e.by, who:e.who, move:e.move, tick:e.tick, undone:false }); out.push(e); } }
     this.sim.events.length=0; return out;
   }
 }
@@ -98,7 +101,7 @@ function valid(s, sim) { return sim.opts.island?validIsland(s,sim): sim.opts.bos
 function validDuel(s, n=2, sides=2, more=[]) { // more: other states a player can be in
   try { const num=o => Object.entries(o).every(([k,v]) => typeof v!=='number'||Number.isFinite(v));
     return num(s) && Number.isInteger(s.tick) && ['count','fight','end','over'].includes(s.phase) && !!FLOORS[s.map] && s.wins.length===sides && s.wins.every(Number.isInteger) && s.again.length===n && s.f.length===n &&
-      s.f.every(f => num(f) && whole(f) && Number.isInteger(f.side) && typeof f.cause==='string' && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','seeks','span','spanV','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup',...more].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical',SPIN.move].includes(f.move):f.move==='') && typeof f.backed==='boolean' && typeof f.aimed==='boolean' && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
+      s.f.every(f => num(f) && whole(f) && Number.isInteger(f.side) && typeof f.cause==='string' && ['x','z','face','health','posture','t','flash','begun','still','clipT','air','coolAt','lockUntil','guardLock','lockFor','riposteTill','extra','extraWas','heading','rootWas','dive','pull','seeks','span','spanV','carry','carryFor','carryV','carryA','quietAt','flyFor','flyA','flyX','flyZ','fallX','fallZ','fallY','restX','restZ','restAt'].every(k => typeof f[k]==='number') && WEAPON_IDS.includes(f.w) && ['free','attack','hit','recoil','stagger','dead','dash','roll','jump','pickup',...more].includes(f.state) && (f.state==='attack'?[...ATTACKS,...SPECIALS,...CHARGES,...PLAIN,'critical',SPIN.move].includes(f.move):f.move==='') && typeof f.backed==='boolean' && typeof f.aimed==='boolean' && ['','dash','roll','jump'].includes(f.want) && [0,1,2,3,4,5,6,7].includes(f.way) && ['','parryL','parryR','hitL','hitR','hitH','hitS','floored',...STRUCK].includes(f.from) && ['','jolt','joltH','parryL','parryR'].includes(f.clip));
   } catch { return false; }
 }
 // The same for a fight between several: each checked like a duellist, and whom they are up against has to exist.
@@ -118,7 +121,7 @@ function validBoss(s, sim) {
 // The same for Scout Island: the players are checked like duellists, and every mob has to be who he is, with a move that is his.
 function validIsland(s, sim) {
   try { const num=(f,keys) => keys.every(k => Number.isFinite(f[k])), n=sim.seats.length, us=sim.seats.map(i => s.f[i]), who=i => Number.isInteger(i)&&i>=-1&&i<s.f.length;
-    return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise','push','crown','reign','kneel','cast']) &&
+    return s.f.length===sim.s.f.length && Number.isInteger(s.falls) && sim.sound(s,us) && plain(s.minds) && plain(s.heard) && Object.values(s.heard).every(Array.isArray) && validDuel({ ...s, minds:0, heard:0, f:us },n,2,['held','shot','rise','push','cast',...(sim.scenes||[])]) &&
       us.every(p => !!TOOL[p.using] && num(p,['pause','struck','dealt','shot','bx','bz','sip','thirst',...TOOL_NUMBERS,'falls','duck','leap','base','sink','due','skid','sunk','sx','sz','boonX','boonZ',...NUMBERS])&&p.most>0&&p.brim>0 && fits(p.bag) && ['gone','top','fresh','aloft','off','onward','hard','boon',...TOOL_FLAGS,'low','stoops','darts','used'].every(k => typeof p[k]==='boolean') && [p.foe,p.mark].every(i => who(i)&&(s.act===2?i>=0:i>0&&sim.playerAt(i)<0)) && who(p.prey) && who(p.hitBy)) &&
       sim.mobs.every(i => { const m=s.f[i], own=sim.s.f[i]; return m.w===own.w && !!m.giant===!!own.giant && m.mob===own.mob && whole(m) && Object.values(m).every(v => typeof v!=='number'||Number.isFinite(v)) && num(m,Object.keys(own).filter(k => typeof own[k]==='number')) && ['after','alert','back','home'].includes(m.mood) && sim.seats.includes(m.hunts) &&
         ['free','attack','hit','recoil','stagger','dead','ignite','dash','roll','jump'].includes(m.state) && (m.state==='attack'?!!ARMS[m.w].M[m.move]:m.move==='') && (m.moves??'').split(',').every(k => !k||!!ARMS[m.w].M[k]) && Array.isArray(m.home) && m.home.length===2 && m.home.every(Number.isFinite); });

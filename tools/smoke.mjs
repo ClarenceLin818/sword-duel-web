@@ -54,6 +54,8 @@ async function plays({ page, errors }, way) {
     if (kind==='boss') await see('no health bar of the boss',() => window.seen('#boss .hp')&&document.querySelector('#boss b').textContent.length>2);
     if (kind==='level'||kind==='run') { await see('no map',() => window.seen('#mini')); // and the bars of the first enemy, once the player stands before him
       await page.evaluate(() => { const { G }=window.duel, S=G.sim, m=S.s.f[1], p=S.p; for (let r=3;r>1;r-=.25) { const x=m.x+Math.sin(m.face)*r, z=m.z+Math.cos(m.face)*r; if (S.open(x,z)>0) { Object.assign(p,{ x, z, lx:x, lz:z, face:m.face+Math.PI }); break; } } G.front(); }); await see('no bars over an enemy',() => window.seen('#foe .hp')); }
+    // Names of other players stand in the big letters, so these have to take everything as text. A name that became HTML could run code in this browser, as up to version 131.
+    if (kind==='boss') { await page.evaluate(() => window.duel.ui.shout('<i>A</i> against <u>B</u>|<s>C</s>',9)); await see('a name in the big letters is taken for HTML',() => document.querySelector('#say').textContent==='<i>A</i> against <u>B</u><s>C</s>'); await page.evaluate(() => { window.duel.ui.loud=null; }); }
     // It goes on for two seconds of the game, with somebody walking and striking, and is drawn all the while.
     const at=await page.evaluate(() => window.duel.G.sim.s.now);
     await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.s.now>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');

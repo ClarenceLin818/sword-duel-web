@@ -1,7 +1,7 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
 // another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
 import { NUMBERS, harms } from './numbers.js';
-import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, height } from './sim.js';
+import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, waits, height } from './sim.js';
 import { drill } from './drills.js';
 import { mark, sorted, seen } from './attack-types.js';
 import { Grabs } from './grabs.js';
@@ -212,7 +212,7 @@ class Boss extends Sim {
   step(input) {
     if (!this.opts.pair) return super.step(input);
     const s=this.s, F=s.f, idle=s.phase!=='fight', f=F[1], each=fn => { this.seats.forEach((i,k) => { if (!F[i].gone) this.as(i,() => fn(F[i],input[k])); }); };
-    for (const q of F) q.flash+=STEP; s.now+=STEP;
+    for (const q of F) q.flash+=STEP; s.now+=STEP; for (const i of this.seats) if (F[i].pause>0) waits(F[i]);
     each((p,b) => this.buttons(p,b,idle));
     each((p,b) => { if (s.freeze>0) s.freeze=Math.max(0,s.freeze-STEP); else this.advance(p,f,b,idle); });
     if (F[f.target].state==='dead'&&this.team.some(p => p.state!=='dead')) { f.moves=''; if (f.state==='free') this.pick(f); }

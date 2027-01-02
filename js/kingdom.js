@@ -15,6 +15,8 @@ import './knight.js'; import './wizard.js'; import './grandwizard.js'; import '.
 import { arenaNo } from './catalog.js';
 import { PUSH } from './push.js';
 const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt }=LAND, TOP=MOBS.length, FAR=270, SQUARE=12; // TOP: Sir Brightmane's number. FAR: past this x lies Kingsbell Square. SQUARE: how far one can go from its middle while he stands
+// What a player can be doing in the scenes round the throne. Nobody moves by their own buttons then. What a new scene adds belongs in here, or a friend's browser refuses the host's state.
+const SCENES=['crown','reign','kneel','roar','descend','loot','haul','dragged'];
 
 export const KINGDOM={
   lever:ISLAND.lever,
@@ -211,7 +213,8 @@ export class KingdomSim extends ROAD.Sim {
     if (this.s.act&&this.beams>=0) { this.s.now+=STEP; return; } // nobody moves any more while they are taken away
     if (this.s.act&&this.s.phase==='fight') return this.courtly(input); const s=this.s, still=s.crown>=0&&s.phase==='fight'; super.step(still?input.map(resting):input); if (s.phase!=='fight') return;
     if (s.crown<0&&s.since>=0&&s.doors>=0) for (const i of this.crew) { const p=s.f[i]; if (s.crown<0&&p.x>380&&!p.up&&p.state!=='dead'&&!this.rides(p)&&this.strikes(p)) this.as(i,() => this.crowns()); } this.ends(); }
-  rides(p) { return p.shot>=0||p.hop>=0||p.heave>=0||['crown','reign','kneel','roar','descend','loot','haul','dragged'].includes(p.state); }
+  rides(p) { return p.shot>=0||p.hop>=0||p.heave>=0||SCENES.includes(p.state); }
+  get scenes() { return SCENES; } // the other browsers accept them too, see validIsland in session.js
   carried() { const p=this.p; if (p.shot>=0) this.shoot(); else if (p.hop>=0) this.hops(); else if (p.state==='crown') this.crowned(); else if (p.heave>=0) this.heaves(); }
 
   // ---------- the enemies ----------

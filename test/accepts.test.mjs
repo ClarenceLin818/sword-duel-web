@@ -1,0 +1,36 @@
+// A friend's browser checks every state that the host sends before it mends its own copy with it (the valid... functions in session.js). If one of them misses something the rules can do, it refuses the host in silence and the two fights drift apart. So whoever is in the catalog is played here, and the host's real states have to be accepted.
+// covers: js/throne-fight.js js/grabs.js js/blocks.js
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { loadWeapons, pack, NEUTRAL, WEAPON_IDS } from '../js/sim.js'; import { Session } from '../js/session.js'; import { BOSSES } from '../js/bosses.js'; import { LANDS, landOf } from '../js/lands.js'; import { BrawlSim } from '../js/brawl.js';
+import { KINGDOM } from '../js/kingdom.js'; import { place } from '../js/throne.js'; import { drills } from '../js/drills.js'; import { gives } from '../js/items.js';
+import { needAll } from '../js/catalog.js'; await needAll(); loadWeapons();
+const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
+const hands=seed => { const r=seeded(seed); let n=0, now={}; return () => { if (n--<=0) { n=8+r()*26|0; const w=r(); now={ forward:r()<.75?1:-.5, side:r()<.3?1:0, attack:w<.4, block:w>=.4&&w<.55, roll:w>=.55&&w<.62, dash:w>=.62&&w<.67, jump:w>=.67&&w<.75, sprint:w>=.75&&w<.84, tool:w>=.84&&w<.92?1+(r()*2|0):0 }; } return now; }; };
+// A guest who is asked about each state, as it comes out of the network. What was refused is told with what the players were doing.
+const guest=sim => { const s=new Session(sim,1,2,NEUTRAL,() => {},() => 0,sim.seats?.length||sim.sides?.length||2,1), had=new Set(), no=new Set();
+  return { had, no, asks(g) { const us=g.seats?g.seats.map(i => g.s.f[i]):g.s.f, what=us.map(p => [p.state,p.move,p.from].filter(Boolean).join(' ')); for (const p of us) { had.add(p.state); had.add(p.from); } s.sync=null; s.receive({ t:'s', n:1, s:JSON.parse(JSON.stringify(g.s)) },0); if (!s.sync) no.add(what.join(' + ')); } }; };
+const fine=(no, who) => assert.deepEqual([...no].slice(0,5),[],`${who}: refused while the players did this`);
+
+for (const b of BOSSES) test(`accepts: everything that can happen with a friend against ${b.name}`, () => {
+  const mk=o => { const g=new b.Sim({ players:2, seed:3, ...o }); g.begin([0,1]); return g; }, ask=guest(mk());
+  for (const only of ['',...drills(b.kit).map(d => d.id)]) { const g=mk({ only, endless:true }), hs=[hands(5),hands(only.length+7)]; if (!only) g.s.f[1].health*=.55;
+    for (let t=0;t<(only?540:1500);t++) { if (only) for (const p of g.s.f) if (!p.giant&&p.state!=='dead') p.health=100; g.tick(hs.map((h,k) => pack({ weapon:k, ...(only&&t%360>180?{}:h()) }))); if (t%3===0) ask.asks(g); } }
+  fine(ask.no,b.name); if (b.id==='chop') assert.ok(ask.had.has('floored'),'somebody was run down'); });
+
+for (const L of LANDS) test(`accepts: everything that can happen with a friend on ${L.name}, beside one of each kind`, () => {
+  const mk=() => { const g=new L.Sim({ players:2, seed:4 }); g.begin([0,1]); return g; }, ask=guest(mk()), kinds=new Set();
+  mk().mobs.forEach(i => { const g=mk(), m=g.s.f[i], kind=m.w+m.mob; if (kinds.has(kind)) return; kinds.add(kind); const hs=[hands(i*3+1),hands(i*3+2)];
+    for (const n of g.seats) { const p=g.s.f[n], x=m.x+Math.sin(m.face)*(2+n%2), z=m.z+Math.cos(m.face)*(2+n%2); gives(p,'gun'); gives(p,'spin'); Object.assign(p,{ x, z, lx:x, lz:z, top:i===g.mobs.length }); if ('up' in p) p.up=m.up||0; }
+    for (let t=0;t<900;t++) { for (const n of g.seats) if (g.s.f[n].state!=='dead'&&t<700) g.s.f[n].health=g.s.f[n].most; g.tick(g.seats.map((n,k) => { const p=g.s.f[n]; return pack({ weapon:k, loose:true, yaw:Math.atan2(m.x-p.x,m.z-p.z), ...(t%300>200?{}:hs[k]()) }); })); if (t%5===0) ask.asks(g); } });
+  fine(ask.no,L.name); });
+
+test('accepts: every scene of the battle for the throne', () => {
+  const mk=() => { const g=new (landOf('kingdom').Sim)({ seed:4, players:3 }); g.begin([0,1,2]); return g; }, look=yaw => pack({ loose:true, yaw });
+  for (const kneels of [false,true]) { const g=mk(), ask=guest(mk()); for (const i of g.mobs) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); const [x,z]=place(2); g.seats.forEach((i,n) => Object.assign(g.s.f[i],{ x:x-n, z, lx:x-n, lz:z, face:Math.PI/2 }));
+    for (let t=0;t<30;t++) g.tick([NEUTRAL,NEUTRAL,NEUTRAL]); g.be(0); g.crowns();
+    for (let t=0;t<7000&&g.s.phase!=='over';t++) { if (g.s.act===2&&g.s.span>5) for (const i of kneels?g.seats.slice(1):[g.seats[0],g.seats[2]]) { const q=g.s.f[i]; if (q.state!=='dead'&&!g.rides(q)) { q.health=0; g.set(q,'dead'); } } // the king wins, or the one who challenged him
+      g.tick([look(0),pack({ loose:true, map:g.s.act===1?KINGDOM.vow.take:0 }),pack({ loose:true, map:g.s.act===1?kneels?KINGDOM.vow.kneel:KINGDOM.vow.take:0 })]); if (t%4===0) ask.asks(g); }
+    fine(ask.no,'the throne'); for (const s of ['crown','reign','roar','descend','haul','dragged',kneels?'kneel':'loot']) assert.ok(ask.had.has(s),`there was ${s}`); } });
+
+test('accepts: fights between three and four players, in teams too', () => {
+  for (const [sides,team] of [[[0,1,2],false],[[0,0,1,1],true]]) { const mk=() => { const g=new BrawlSim({ sides, team }); g.begin(sides.map((_,k) => k%WEAPON_IDS.length),0); return g; }, g=mk(), ask=guest(mk()), hs=sides.map((_,k) => hands(k+31)); for (let t=0;t<3600;t++) { g.tick(hs.map((h,k) => pack({ weapon:k%WEAPON_IDS.length, rematch:true, ...h() }))); if (t%4===0) ask.asks(g); } fine(ask.no,'PvP'); } });

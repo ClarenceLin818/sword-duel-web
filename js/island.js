@@ -7,7 +7,7 @@
 import { mark } from './attack-types.js';
 import { TOOL, toolkit, given, busy, using } from './tools.js';
 import { cure, touched } from './effects.js';
-import { Sim, typeOf, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, soar, SPECIAL } from './sim.js';
+import { Sim, typeOf, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, waits, soar, SPECIAL } from './sim.js';
 import { Bot, PRESETS } from './bot.js';
 import { BOSS, wakes } from './boss.js';
 import { CAST, opens } from './registry.js';
@@ -80,8 +80,6 @@ export const ISLAND={
   revive:{ near:.85, high:.45, health:.3, from:1.30 },
   again:RULES.roundEnd, rows:[0,1.7,-1.7,3.4], wary:6, ease:3,
 };
-// A pause holds only the two it is about. So whatever is timed on the fight's clock moves along for whoever is held, as in brawl.js.
-const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','coolAt','lockUntil','guardLock','riposteTill','quietAt'];
 const STILL={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, loose:false, yaw:0 };
 // The shot as an attack, so that a hit follows the same rules as a blow.
 export const SHOTGUN=mark({ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far,
@@ -580,7 +578,7 @@ class Trail extends Sim {
     const s=this.s, over=s.phase!=='fight', crew=this.crew; s.now+=STEP; for (const q of s.f) q.flash+=STEP;
     for (const i of crew) if (input[playerAt(i)].map===ISLAND.spawn.button) this.as(i,() => this.respawn()); this.watch(); this.close=this.nearby();
     this.J.forEach((J,k) => { J.s.now=s.now; J.s.phase=s.phase; J.s.freeze=0; if (!this.close.includes(k)) J.events.length=0; });
-    for (const q of [...crew.map(i => s.f[i]),...this.close.map(k => s.f[k+1])]) { q.held_=q.pause>0; if (q.held_) { q.pause-=STEP; for (const k of MARKS) if (q[k]>=0) q[k]+=STEP; } }
+    for (const q of [...crew.map(i => s.f[i]),...this.close.map(k => s.f[k+1])]) { q.held_=q.pause>0; if (q.held_) { q.pause-=STEP; waits(q); } }
     const each=fn => { for (const i of crew) { this.be(i); fn(s.f[i],playerAt(i)); } }, own=[];
     each((p,k) => {
       if (this.rides(p)) return this.carried(); const idle=over||p.state==='dead'; let i=input[k];

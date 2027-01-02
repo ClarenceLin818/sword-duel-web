@@ -186,6 +186,9 @@ export const fighter = (i, w, map) => ({ w, side:i?1:0, cause:'', x:i?FLOORS[map
   armed:true, thrown:false, quietAt:-9, toss:false, flyFor:-1, flyA:0, flyP:0, flyK:0, lift:0, draw:0, drawFor:0, head:false, flyX:0, flyZ:0, fallX:0, fallZ:0, fallY:0, restX:0, restZ:0, restAt:-1, stuck:0, stuckY:0, passed:'' }); // keys: dash, roll and jump buttons now down; lockUntil and guardLock: when someone who was parried can act and block again; riposteTill, extra: until when the first attack after a parry steps further, and by how much; air: seconds since leaving the ground, or -1; carry: seconds left to brake what an attack took over from a dash, roll or dive, over carryFor seconds from speed carryV, going carryA; backed: struck from behind, from the start of that critical strike until they are over it; asked: the sprint button is down, which keeps a sprint going but only a new press starts one (the AI needs no double tap, so for it this is always false); gap and slip: how close this swing came and what it passed through
 
 export const copyState = s => ({ ...s, wins:[...s.wins], again:[...s.again], f:s.f.map(f => ({...f})) });
+// With more than two in a fight a pause holds only those it is about, while the fight's clock goes on for the others. So for each step that somebody is held, everything of theirs that is timed on that clock moves along. Without it the pause would eat into the time they have to riposte.
+const MARKS=['queued','blockAt','lastBlockAt','guardUntil','calmAt','wantAt','coolAt','lockUntil','guardLock','riposteTill','quietAt'];
+export const waits=f => { for (const k of MARKS) if (f[k]>=0) f[k]+=STEP; };
 
 export class Sim {
   // opts: practice (weapon changes apply at once), endless (nobody loses health)
