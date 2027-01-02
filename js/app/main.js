@@ -455,6 +455,7 @@ async function start() {
     teach() {
       const current = game.tutor.lesson,
         wasLocked = current.locked ?? input.locked;
+      if (current.isle) game.land = landOf('isle'); // and not the level played last
       game.fight = current.isle ? modes.level() : modes.duel();
       game.fresh({ practice: true, endless: true, ...game.fight.lessonOptions }, [getWeapon(), 0], settings.map);
       game.tutor.begin(game.sim, [getWeapon(), 0], settings.map);
