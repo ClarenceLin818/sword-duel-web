@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState } from '../js/rules/sim.js';
-import { IslandSim, ISLAND, seat } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
 import { Input, DEFAULT_KEYS } from '../js/app/input.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 import { gives } from '../js/definitions/items.js';

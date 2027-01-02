@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, RULES, STEP } from '../js/rules/sim.js';
-import { IslandSim, ISLAND, clear } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, clear } from '../js/content/isle/isle.js';
 import { OBJECTS } from '../js/content/isle/isle-objects.js';
 import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/content/isle/isle-map.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();

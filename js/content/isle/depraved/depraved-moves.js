@@ -1,8 +1,9 @@
 // The Depraved Scout's clips: a hunched stance, five flailing swings with one hand, and the fall at the end of them. Same format and tools as the
-// Scout's (scout-moves.js); the clips get splinter_ in front. He has no block and no parry, so there are none here.
+// other small enemies' (small-enemy-moves.js); the clips get splinter_ in front. He has no block and no parry, so there are none here.
 import { G, HOLD, curve, prepare, walkPose, runPose, sprintPose, MOVE_SETS } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { enlist, swing, attuned } from '../scout/scout-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { attuned, enlist } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // Bent forward, the stick trailing low in one hand, the other hand clawing at the air.
 export const guard={ p:[0,-.15,-.03], c:[27,-16,-5], g:[.38,.62,.26], d:[.42,-.14,.90], e:[.2,-.9,-.3], hs:.17, lw:0, l:[-.34,.98,.40], look:-20 };

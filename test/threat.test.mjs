@@ -1,7 +1,7 @@
 // Whom a mob goes for among several players (ISLAND.threat in js/engines/level-rules.js), asked for by Clarence after play testers found the mobs too easy to steer.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack } from '../js/rules/sim.js';
-import { IslandSim, ISLAND, seat } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
 import { MOBS } from '../js/content/isle/isle-map.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

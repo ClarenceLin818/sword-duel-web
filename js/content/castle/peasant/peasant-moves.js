@@ -1,9 +1,10 @@
 // The Peasant's clips with his hoe: a sweep, a tired backhand, and the blow with which he breaks the ground, after which the hoe is stuck and he has to tug it out. A block
-// he ducks away behind, two parries, and the fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get
+// he ducks away behind, two parries, and the fighters' own reactions with his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get
 // peasant_ in front. Asked for by Clarence, who wants him like the Scout, so the blows come at the Scout's moments.
 import { G, MOVE_SETS, walkPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing, enlist, wield } from '../../isle/scout/scout-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.13,0,.20], FL=[-.15,0,-.20], TAU=Math.PI*2;
 const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });

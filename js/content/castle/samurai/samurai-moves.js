@@ -1,10 +1,11 @@
 // The Samurai's clips with his katana: the cuts of every sword with a rising one of his own in the middle, a block and two parries, and the fighters' own reactions with
-// his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get samurai_ in front. While nobody is about, the sword is in its scabbard.
+// his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get samurai_ in front. While nobody is about, the sword is in its scabbard.
 import { CLASSES } from '../../../definitions/weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing, enlist, wield } from '../../isle/scout/scout-moves.js';
-import { at, defence } from '../../canyon/orcs/small-orc-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { at, defence } from '../../../engines/small-enemies/defence-clips.js';
 import { SAYA } from './samurai-armor.js';
 
 const two={ lw:1, l:[-.1,1.1,.42], hs:.18 }, FL=[-.16,0,-.20];

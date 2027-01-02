@@ -1,7 +1,7 @@
 // covers: js/rules/ledges.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/rules/sim.js';
-import { IslandSim, ISLAND } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim } from '../js/content/isle/isle.js';
 import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
 loadWeapons();
 import { SPOTS, place } from '../js/definitions/jump-spots.js';

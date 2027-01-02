@@ -1,5 +1,5 @@
 // Big Toast's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
-// from the bone, as in big-toast-moves.js. Chunky pieces like the two duelists'. No drawing here, so that both games can use it.
+// from the bone, as in big-toast-moves.js. Chunky pieces like the two duelists'. No drawing here.
 import { BODY as S } from './big-toast-moves.js';
 export const PAINT={ skin:'#93D250', cheek:'#5E9F3A', white:'#FFFDF6', ink:'#2B2636', shirt:'#E6CB8E', shirt2:'#C9A866', shorts:'#6B4F3C', scarf:'#E5533D', scarf2:'#F4C542', sash:'#2F7F73', sock:'#F4E8CF', boot:'#5A3A2E', sole:'#3A2A2A', pack:'#A8443A', pack2:'#E9B44C', stick:'#8B5A33', mallow:'#FFF3E2', toast:'#E0A254', burnt:'#6A3B22', ember:'#FF8A1F', flame:'#FFD23C', cap:'#FFFFFF', cap2:'#E3E6EE' };
 // What changes on his body once he is furious.

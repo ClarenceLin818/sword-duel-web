@@ -1,5 +1,5 @@
 // Bullhorn's body and his log as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
-// from the bone, as in bullhorn-moves.js. The same chunky pieces as the other opponents. Our own design. No drawing here, so that both games can use it.
+// from the bone, as in bullhorn-moves.js. The same chunky pieces as the other opponents. Our own design. No drawing here.
 import { BODY as S } from './bullhorn-moves.js';
 export const PAINT={ fur:'#93603F', fur2:'#774A31', cream:'#EED3A8', cream2:'#D9B684', mane:'#4B2E27', mane2:'#5E3B2F', horn:'#F5E7C6', horn2:'#C9A877', tip:'#54423A', nose:'#C98274', white:'#FFFDF6', ink:'#2B2636', tongue:'#E5636B', gold:'#F4C542', gold2:'#C9952B', leather:'#6B4330', leather2:'#4F3128', cloth:'#C22F2B', wrap:'#EAD9B0', hoof:'#3B3036', hoof2:'#524249',
   bark:'#4A342A', bark2:'#3B2922', bark3:'#584034', wood:'#B08A5C', wood2:'#8F6B43', leaf:'#8CCB52', cap:'#E5533D' };

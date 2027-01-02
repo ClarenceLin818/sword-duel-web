@@ -269,7 +269,6 @@ export const NUMBERS = {
       flop: [26, 22],
       spin: [14, 11],
     },
-    shock: [20, 20], // the shockwave at half health, the same for every boss
     pause: [
       [1.0, 1.6],
       [0.45, 0.75],
@@ -414,3 +413,9 @@ export const blows = id =>
   Object.fromEntries(
     Object.entries(NUMBERS[id].blows).map(([name, [damage, posture]]) => [name, posture === undefined ? { damage } : { damage, posture }]),
   );
+
+// How far a small enemy goes when he steps aside from a jump attack, in metres. His only dash.
+export const ASIDE = 1.6;
+
+// What the shockwave takes that every boss sends out at half health.
+export const SHOCK = { damage: 20, posture: 20 };

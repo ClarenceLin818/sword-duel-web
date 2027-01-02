@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { loadWeapons, pack, RULES, ARMS } from '../js/rules/sim.js';
-import { IslandSim, ISLAND } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim } from '../js/content/isle/isle.js';
 import { SERGEANT } from '../js/content/isle/sergeant/sergeant.js';
 import { MOBS, CHESTS, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/content/isle/isle-map.js';
 import { seedFor } from './sample/chests.js';

@@ -1,8 +1,9 @@
-// The king of Kingsbell, whom the player finds on his throne at the end of the road: a round old man with a white beard, a red robe, a collar of white fur and a crown. Flat triangles on the fighters' own skeleton, as in scout-model.js. Our own design.
-import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
+// The king of Kingsbell, whom the player finds on his throne at the end of the road: a round old man with a white beard, a red robe, a collar of white fur and a crown. Flat triangles on the fighters' own skeleton, as in small-body-kit.js. Our own design.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
 const { part, loft, ring, blob, box, limb, disc, drawn }=kit;
 export const PAINT={ skin:'#F2B98A', cheek:'#E58F6E', nose:'#E9A57A', white:'#FFFDF6', ink:'#2B2636', tongue:'#E5533D', beard:'#EDEFF4', beard2:'#C7CDDA', robe:'#B3263A', robe2:'#8E1C30', robe3:'#6E1426', fur:'#F7F2E6', fur2:'#E2DAC8', spot:'#3A3346', gold:'#F2B632', gold2:'#B97A1C', shirt:'#F1E3C2', boot:'#5A2A2E', gem:'#3F7BE0', gem2:'#D8414F' };
-export const HEAD=BALL;
+export { HEAD };
 const S=k => [22.3*k,0,119.8], E=k => [45.1*k,0,99.2], W=k => [66.4*k,0,80.1], H=k => [76.6*k,0,70.9], HIP=k => [10.6*k,0,70], KNEE=k => [11.7*k,-1,40.3], FOOT=k => [12.7*k,0,11.7];
 const body=drawn(() => {
   part('pelvis'); blob([[19,17,62],[24.5,22,68],[26,24,78],[24.6,22.4,86]],'robe2');
@@ -30,8 +31,7 @@ const body=drawn(() => {
   for (const k of [-1,1]) limb([k*1.2,-24.6,146],[k*12.5,-21.4,142.6],[[0,1.8],[.35,3.5],[.75,2.7],[1,.7]],'beard',6);
   part('head','brows'); for (const k of [-1,1]) limb([k*3,-21.8,163.4],[k*14.4,-18.6,163.6],[[0,1.9],[.45,2.9],[1,1.3]],'beard',6);
 });
-const bare=P => { const n=P.c.indexOf('cap2'); return { ...P, v:P.v.slice(0,n*9), c:P.c.slice(0,n) }; }; // the Scout's ball without his cap
-export const PARTS=[...SCOUT.filter(P => P.bone==='head').map(P => P.group==='body'?bare(P):{ ...P }),...body];
+export const PARTS=[...roundHead(),...body];
 export const MOODS={ focus:[.72,1,.35,0], shout:[1,1.05,1.9,0], strain:[.4,1,0,1] };
 // The crown is a thing of its own, because it comes off. In the head's own place.
 const [crown,sceptre]=drawn(() => {
