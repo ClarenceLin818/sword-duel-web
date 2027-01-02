@@ -11,7 +11,7 @@ export default {
     // jumps: places to try the jump in God mode, see jump-spots.js.
     jumps:[
       { name:'The Shogun’s terrace', hint:'sprint and jump down into the courtyard', from:[244,10,-1.57] } ],
-    rules:() => import('./castle.js'), world:() => import('./samurai-world.js') },
+    rules:() => import('./castle.js'), world:() => import('./castle-world.js') },
   arenas:[ { id:'shogun', place:8, name:'The Shogun’s Camp', picture:'map-shogun.jpg', across:27, floor:{ arena:13.5, spawn:5 } } ],
   enemies:[
     { id:'archer', name:'Archer', the:'the Archer', weapon:'bow', who:'One of the Shogun’s archers, your size, in samurai armor. He never runs out of arrows, and up close he swings his bow at you. You can block and parry both. When the bow flashes yellow he shoots a charged arrow with twice the damage. It goes through a block: parry it, roll, dash or step aside. Hit him while he draws and the shot is gone. Three hits beat him, and one parry breaks his posture.',

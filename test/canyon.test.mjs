@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { loadWeapons, pack, NEUTRAL, RULES, copyState } from '../js/rules/sim.js';
-import { ISLAND } from '../js/engines/island.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/net.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { ranked } from '../js/definitions/numbers.js';
-import { CanyonSim } from '../js/content/canyon/canyon.js'; import { singleOf } from '../js/engines/lands.js'; import { aimLeap } from '../js/rules/aim.js'; import { WAY } from '../js/engines/areas/area-level.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/connection.js'; import { LANDS, landOf } from '../js/engines/boss-levels.js'; import { ranked } from '../js/definitions/numbers.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { singleOf } from '../js/engines/boss-levels.js'; import { aimLeap } from '../js/rules/aim.js'; import { WAY } from '../js/engines/areas/area-level.js';
 import { LAND, CANYON } from '../js/content/canyon/canyon-map.js';
 import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();

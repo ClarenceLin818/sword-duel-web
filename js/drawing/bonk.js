@@ -1,4 +1,4 @@
-// What it looks like when a thrown weapon brings a fallen friend back, asked for by Clarence: a comic burst with BONK! at their head, and a few stars that circle it while they get up. Only the drawing; the rule is bonks in island.js.
+// What it looks like when a thrown weapon brings a fallen friend back, asked for by Clarence: a comic burst with BONK! at their head, and a few stars that circle it while they get up. Only the drawing; the rule is bonks in level-rules.js.
 import * as T from 'three';
 const clamp=(x, a, b) => Math.max(a,Math.min(b,x)), flat=color => new T.MeshBasicMaterial({ color, transparent:true, depthTest:false, depthWrite:false, fog:false, side:T.DoubleSide });
 // t in seconds. pops: the burst has jumped to its largest. rests: it is as big as it stays. holds: until it begins to go. gone: it has. circles: how long the stars go round.

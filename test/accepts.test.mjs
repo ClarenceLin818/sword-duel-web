@@ -1,7 +1,7 @@
 // A friend's browser checks every state that the host sends before it mends its own copy with it (the valid... functions in session.js). If one of them misses something the rules can do, it refuses the host in silence and the two fights drift apart. So whoever is in the catalog is played here, and the host's real states have to be accepted.
-// covers: js/content/kingdom/throne/throne-fight.js js/rules/grabs.js js/engines/blocks.js
+// covers: js/content/kingdom/throne/throne-fight.js js/rules/grabs.js js/engines/mob-abilities.js
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, WEAPON_IDS } from '../js/rules/sim.js'; import { Session } from '../js/online/session.js'; import { BOSSES } from '../js/engines/bosses.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { BrawlSim } from '../js/rules/brawl.js';
+import { loadWeapons, pack, NEUTRAL, WEAPON_IDS } from '../js/rules/sim.js'; import { Session } from '../js/online/session.js'; import { BOSSES } from '../js/engines/bosses.js'; import { LANDS, landOf } from '../js/engines/boss-levels.js'; import { BrawlSim } from '../js/rules/brawl.js';
 import { KINGDOM } from '../js/content/kingdom/kingdom.js'; import { place } from '../js/content/kingdom/throne/throne.js'; import { drills } from '../js/rules/drills.js'; import { gives } from '../js/definitions/items.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll(); loadWeapons();
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;

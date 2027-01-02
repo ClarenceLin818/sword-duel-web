@@ -5,7 +5,7 @@ import { BOSSES } from '../js/engines/bosses.js'; import { pace } from '../js/en
 import { SHOGUN, DAISHO, bloody, wave } from '../js/content/castle/shogun/shogun.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, THROW, OATH, TIDES, bossPose, bossSticks, bossWalk, mixPose, bossBones } from '../js/content/castle/shogun/shogun-moves.js';
 import { Session } from '../js/online/session.js';
-import { Recorder, replay, write, read } from '../js/online/log.js';
+import { Recorder, replay, write, read } from '../js/online/fight-log.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const ShogunSim=BOSSES.find(b => b.kit.id==='shogun').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons();

@@ -1,7 +1,7 @@
 // The Scoutmaster: a tall, thin opponent who fights with nothing but his very long arms. His size, moves and skeleton.
-// No drawing and no rules here, only numbers, so that both games can use it. Same layout as boss-moves.js.
+// No drawing and no rules here, only numbers, so that both games can use it. Same layout as big-toast-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, retimed, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/body.js';
+import { R, add, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, retimed, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { blows } from '../../../definitions/numbers.js';
@@ -58,7 +58,7 @@ export const HOLD={ near:.20, up:[.26,.72], scream:[1.00,2.10], hurts:1.10, rele
 export function carried(t, from=HOLD.ahead) { const k=ease((t-HOLD.up[0])/(HOLD.up[1]-HOLD.up[0])), down=ease((t-HOLD.scream[1])/(HOLD.release-HOLD.scream[1])); return [from+(HOLD.ahead-from)*ease(t/HOLD.near)+.10*down,HOLD.lift*k-.16*down]; }
 
 // ---------- attacks ----------
-// hits, go, aim, chain, front, tall: as in boss-moves.js.
+// hits, go, aim, chain, front, tall: as in big-toast-moves.js.
 const swipe = { name:'Long swipe', side:'parryL', total:1.45, aim:.46, chain:.86, ...HURT.swipe, hits:[{ at:.60, end:.78, by:'r' }], go:[[.34,0],[.68,.95]], tracks:{
   r:[[.18,78,-22,.80,0,.3],[.34,122,8,.88,-14,.5],[.44,132,14,.92,-24,.5],[.52,116,4,.945,-28,.4],[.60,76,-3,.95,-20,.3],[.68,20,-3,.95,0,.3],[.77,-34,-4,.90,22,.4],[.88,-62,-14,.76,30,.4],[1.04,-54,-34,.72,26,.3],[1.24,-4,-58,.80,18,.2]],
   l:[[.30,40,-44,.70,10,.3],[.56,70,-34,.80,-4,.4],[.76,100,-28,.86,-10,.4],[1.00,84,-40,.86,0,.3]],

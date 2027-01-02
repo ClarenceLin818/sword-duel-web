@@ -4,7 +4,7 @@ import { CLASSES } from '../../../definitions/weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { swing, enlist, wield } from '../../isle/scout/scout-moves.js';
-import { at, defence } from '../../canyon/orcs/orcmob-moves.js';
+import { at, defence } from '../../canyon/orcs/small-orc-moves.js';
 import { SAYA } from './samurai-armor.js';
 
 const two={ lw:1, l:[-.1,1.1,.42], hs:.18 }, FL=[-.16,0,-.20];

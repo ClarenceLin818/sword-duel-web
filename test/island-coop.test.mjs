@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, copyState, RULES } from '../js/rules/sim.js';
 import { BOSS } from '../js/engines/boss.js';
-import { IslandSim, ISLAND, seat, playerAt } from '../js/engines/island.js';
-import { MOBS, CANNON, CHESTS, SHOT, SPAWN, at, open } from '../js/content/isle/island-map.js';
+import { IslandSim, ISLAND, seat, playerAt } from '../js/engines/level-rules.js';
+import { MOBS, CANNON, CHESTS, SHOT, SPAWN, at, open } from '../js/content/isle/isle-map.js';
 import { Session } from '../js/online/session.js';
-import { codeIn, kindOf, newCode } from '../js/online/net.js';
+import { codeIn, kindOf, newCode } from '../js/online/connection.js';
 import { seedFor } from './sample/chests.js';
 import { TYPES } from '../js/definitions/numbers.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();

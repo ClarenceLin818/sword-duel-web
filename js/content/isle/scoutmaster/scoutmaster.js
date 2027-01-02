@@ -2,7 +2,7 @@
 // but without a second phase. On Scout Island he has a boss's name and health bar, in Fight the Boss he stands alone against up to four, and in practice he fights in rounds like a duelist. His hug can't be blocked or parried: whoever is caught is lifted to his eyes and screamed at.
 import { RULES } from '../../../rules/sim.js';
 import { BOSS, BossSim, built, enlist } from '../../../engines/boss.js';
-import { MobSim, Brawls } from '../../../engines/blocks.js';
+import { MobSim, Brawls } from '../../../engines/mob-abilities.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './scoutmaster-moves.js';
 import { joins } from '../../../definitions/registry.js';
 import { arenaNo } from '../../../definitions/catalog.js';

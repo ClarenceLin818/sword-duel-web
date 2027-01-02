@@ -4,7 +4,7 @@ import { NUMBERS } from '../../../definitions/numbers.js';
 import { STEP, RULES, height } from '../../../rules/sim.js';
 import { BossSim, BOSS, apart, built, enlist } from '../../../engines/boss.js';
 import { SHOGUN_MOVES as M, SHOGUN_CLIPS, SHOGUN_CLIPS2, STRIDE, THROW, FLURRY, LANCE, TIDES, OATH, bossPose, bossSticks, thrown } from './shogun-moves.js';
-import { Wards } from '../../../rules/wards.js';
+import { Wards } from '../../../rules/boss-blocking.js';
 import { joins, lord } from '../../../definitions/registry.js';
 import { arenaNo } from '../../../definitions/catalog.js';
 

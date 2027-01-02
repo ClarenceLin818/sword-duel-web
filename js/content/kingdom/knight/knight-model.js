@@ -2,7 +2,7 @@
 // his steel, gold and blue and his rising sun, under a helmet with cheek plates and a plume that sweeps back. Our own design. Real centimetres in the resting pose: x to his
 // left, y backwards, z up, as in scout-model.js. No drawing here, so that both games can use it.
 import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
-import { PAINT as ARMY } from '../brightmane/paladin-model.js';
+import { PAINT as ARMY } from '../brightmane/brightmane-model.js';
 const { part, parts, loft, ring, blob, box, limb, disc, drawn }=kit;
 export const PAINT={ skin:ARMY.skin, cheek:ARMY.cheek, white:ARMY.white, ink:ARMY.ink, plate:ARMY.plate, plate2:ARMY.plate2, plate3:'#6F7B94', gold:ARMY.gold, gold2:ARMY.gold2, cloth:ARMY.cloth, cloth2:ARMY.cloth2, leather:ARMY.leather, plume:'#D9AC55', plume2:'#C2923F', plume3:'#E6C173', brow:'#7A4B2C', tongue:'#E5533D' };
 export const HEAD=BALL;

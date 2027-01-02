@@ -2,7 +2,7 @@
 // Only for show: where it is comes from the rules (TrollSim in troll.js).
 import * as T from 'three';
 import { SCALE, BODY } from './troll-moves.js';
-import { HOW, pointAt } from '../../../engines/blocks.js';
+import { HOW, pointAt } from '../../../engines/mob-abilities.js';
 import { FLIGHT, flightOf, armed } from './troll.js';
 const clamp=x => Math.max(0,Math.min(1,x)), DEEP=.22;
 // The same for anybody who throws like him: his size, his measures, the flight and whether he holds a spear now.

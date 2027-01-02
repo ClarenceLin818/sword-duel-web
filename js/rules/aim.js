@@ -11,7 +11,7 @@ const { ahead, height:from, rest:{ lie } }=THROW, clamp=(x, a, b) => Math.max(a,
 export const strides=f => Math.max(0,curve(ARMS[f.w].M.throw.root,THROW.release-STEP)-f.rootWas);
 const foes=(sim, me) => sim.quarry(me).map(j => { const q=sim.s.f[j], f=sim.s.f[me]; return { who:j, x:q.x, z:q.z, feet:sim.liesAt(f,q.x,q.z)+height(q), ...sim.bulk(j) }; });
 
-// Fallen friends whom a thrown weapon brings back, in a Run: low and wide, and only for a throw. See bonks in island.js.
+// Fallen friends whom a thrown weapon brings back, in a Run: low and wide, and only for a throw. See bonks in level-rules.js.
 const lying=(sim, me) => (sim.downed?.(me)||[]).map(j => { const q=sim.s.f[j]; return { who:j, x:q.x, z:q.z, feet:sim.liesAt(sim.s.f[me],q.x,q.z), ...sim.lies }; });
 
 // What the line through the middle of the screen meets first, not counting what is nearer to the camera than the thrower. eye: [x, y, z, which way, how far up] of the camera. on: 'ground', 'body' (who: whose), 'edge' (where a weapon can't go on) or 'air'. reach: from how many metres on nobody asks for an edge.

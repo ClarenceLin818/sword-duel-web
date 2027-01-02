@@ -6,9 +6,9 @@ import { SumoSim, SUMO, FLOORED, charging } from '../js/content/castle/sumo/sumo
 import { SUMO_MOVES as M, SUMO_CLIPS, HOLD, SCALE, BODY, bossPose, bossBones, bossStretch, bossWalk, carried, squashed } from '../js/content/castle/sumo/sumo-moves.js';
 import { PARTS, PAINT } from '../js/content/castle/sumo/sumo-model.js';
 
-import { trail } from '../js/engines/island.js';
-import * as LAND from '../js/content/isle/island-map.js';
-import { OBJECTS } from '../js/content/isle/island-objects.js';
+import { trail } from '../js/engines/level-rules.js';
+import * as LAND from '../js/content/isle/isle-map.js';
+import { OBJECTS } from '../js/content/isle/isle-objects.js';
 import { BOSS, BossSim } from '../js/engines/boss.js';
 import { ScoutSim, scoutBot } from '../js/content/isle/scout/scout.js';
 import { DepravedSim, depravedBot } from '../js/content/isle/depraved/depraved.js';

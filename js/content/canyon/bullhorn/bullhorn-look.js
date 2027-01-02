@@ -1,7 +1,7 @@
 // How Bullhorn looks, for boss-view.js, which explains what is in a look. Fetched with the first fight that he is in, see catalog.js.
 import * as bull from './bullhorn-moves.js';
 import * as BULL from './bullhorn-model.js';
-import { Cracks } from '../../../drawing/crack.js';
+import { Cracks } from '../../../drawing/ground-cracks.js';
 import { appears } from '../../../definitions/registry.js';
 
 // The ground breaks where the end of Bullhorn's log lands, like under the orc but smaller.

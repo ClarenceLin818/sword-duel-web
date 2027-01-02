@@ -29,7 +29,7 @@ export const ATTACK_TYPES={
   skid:     { says:'the end of a charge: he slides to a stop', after:'charge' },
   teleport: { says:'he vanishes and is somewhere else', red:false, hurts:false },
   step:     { says:'he moves and hurts nobody: a leap back or a dash', red:false, hurts:false },
-  ward:     { says:'he holds his weapon in the way of a blow, see wards.js', red:false, hurts:false },
+  ward:     { says:'he holds his weapon in the way of a blow, see boss-blocking.js', red:false, hurts:false },
   critical: { says:'the sure strike against somebody on their knees or from behind', red:false, hurts:true } };
 
 // Every attack in the game that flashes red, by name, as they arrive. The rules go by the mark on the attack itself, not by this list: two enemies can have attacks of the same name.

@@ -3,7 +3,7 @@ import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS, warning }
 import { MOBS, mobOf } from '../js/engines/mobs.js';
 
 import { SCOUT } from '../js/content/isle/scout/scout.js';
-import { HOW } from '../js/engines/blocks.js';
+import { HOW } from '../js/engines/mob-abilities.js';
 import { TrollSim, SPEARS, FLIGHT, FAST, armed } from '../js/content/canyon/troll/troll.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, HEAVED, SCALE, bossPose, bossBones, bossStretch, bossSticks } from '../js/content/canyon/troll/troll-moves.js';
 

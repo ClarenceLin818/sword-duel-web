@@ -1,4 +1,4 @@
-// The hard landing after the cannon and the catapult, asked for by Clarence: the player hits the ground, slides, lies there and gets up slowly. The rules are in island.js; here are the numbers and what it looks like.
+// The hard landing after the cannon and the catapult, asked for by Clarence: the player hits the ground, slides, lies there and gets up slowly. The rules are in level-rules.js; here are the numbers and what it looks like.
 import { EXTRA, prepare } from '../definitions/moves.js';
 
 // total: seconds until the player can do anything. slide, slows: how far they slide on along the ground, in metres, and for how many seconds. plants: when a foot comes down again. easy: for how many seconds at the end the clip turns into the relaxed stand.

@@ -6,7 +6,7 @@ import { WITCH, NAILS, VENOM, FLASK, KNIFE, HOW, flaskAt } from '../js/content/c
 import { POISON, healthy, dose, wears, gauge } from '../js/rules/effects.js';
 import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, FEED, MAUL, SCALE, bossPose, bossBones, bossStretch, bossSticks, bossWalk, robe } from '../js/content/castle/witch/witch-moves.js';
 import { Session } from '../js/online/session.js';
-import { Recorder, replay, write, read, describe } from '../js/online/log.js';
+import { Recorder, replay, write, read, describe } from '../js/online/fight-log.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const WitchSim=BOSSES.find(b => b.kit.id==='witch').Sim; // as the game has her, with the shotgun for whoever is given it
 loadWeapons();

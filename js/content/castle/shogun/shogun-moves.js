@@ -1,6 +1,6 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in the other hand. His size, moves and skeleton.
-// No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, elbow, hilted } from '../../../definitions/body.js';
+// No drawing and no rules here, only numbers. Same layout as brightmane-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, elbow, hilted } from '../../../definitions/large-body.js';
 import { ledAt, lowOf, restsOf } from '../../../definitions/handling.js';
 import { VARIANTS } from '../../../definitions/weapon-classes.js';
 export { along };
@@ -101,7 +101,7 @@ const twingale = two({ ...gale, name:'Flurry with both swords', steps:gale.steps
   ...eight((i,j) => { const [h0,w0,h1,w1]=EIGHT[i], flip=([a,b,c]) => c===undefined?[-a,b]:[-a,b-6,c-.02]; return j===1?{ k:[-8,-20,.52], b:[4,-6] }:{ k:flip(j?h1:h0), b:flip(j?w1:w0) }; }), { t:1.90, c:[16,-20,3], h:[48,-14,.55], w:[104,4], k:[-48,-20,.52], b:[-104,0], p:[.02,-.16,.08] }, { t:2.08, ...PANT, k:[-46,-40,.52], b:[-60,-34] }, { t:2.50, ...PANT, c:[30,-34,8], p:[.04,-.27,.05], k:[-46,-42,.52], b:[-60,-34], look:9 }, { t:3.00, ...G2 } ] });
 
 // ---------- blocking and parrying ----------
-// See wards.js. up: he puts the sword in the way, slanting from his left hand up across his body, for as long as wards says. held: a blow has met it, and pushes him back a little; he stays on guard until no further blow comes. turn: he strikes the other's weapon aside, and attacks at once. Only in his first phase: the second is for attacking.
+// See boss-blocking.js. up: he puts the sword in the way, slanting from his left hand up across his body, for as long as wards says. held: a blow has met it, and pushes him back a little; he stays on guard until no further blow comes. turn: he strikes the other's weapon aside, and attacks at once. Only in his first phase: the second is for attacking.
 const UP={ c:[6,14,-1], h:[-6,-8,.49], w:[58,40], p:[0,-.09,-.03] };
 const still4={ side:'parryL', calls:true, go:[[0,0],[1,0]], steps:[] }, raised={ ...still4, name:'Raised sword', total:1.00, aim:.70, wards:[.08,.72], hits:[{ at:.72, end:.73, by:'none' }] }, met={ ...still4, warded:true, aim:.30, hits:[{ at:.38, end:.39, by:'none' }] };
 const bladeup={ ...raised, ...HURT.bladeup, keys:[{ t:0, ...G }, { t:.10, ...UP }, { t:.72, ...UP, c:[6,16,-1] }, { t:1.00, ...G }] };
@@ -148,7 +148,7 @@ const oath={ total:3.9, burst:OATH.burst, feet:FEET, steps:[step('r',.10,.34,.16
 const made=(o, base) => Object.fromEntries(Object.entries(o).map(([k,m]) => [k,fill(m,base)]));
 export const SHOGUN_CLIPS = { ...made(clips(G,0,FEET),G), ignite:fill(oath,G) }, SHOGUN_CLIPS2 = made(clips(G2,1,FEET2),G2);
 
-// ---------- sampling, as in paladin-moves.js ----------
+// ---------- sampling, as in brightmane-moves.js ----------
 // Every clip is worked out once, 120 times a second, and rounded off. Hips and chest run a little ahead of the hands; what hangs loose follows.
 const TURN=1/120, SOFT=.014, LEAD={ p:.03, c:.03 }, baked=new WeakMap();
 function bake(clip) {

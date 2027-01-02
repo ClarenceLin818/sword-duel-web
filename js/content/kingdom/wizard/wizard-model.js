@@ -1,4 +1,4 @@
-// The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like paladin-model.js, in the colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
+// The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like brightmane-model.js, in the colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
 import { BODY as S } from './wizard-moves.js';
 export const PAINT={ skin:'#F2B98A', shade:'#D9966B', cheek:'#E58F6E', nose:'#E9A57A', white:'#FFFDF6', ink:'#2B2636', beard:'#EDEFF4', beard2:'#C7CDDA', robe:'#2F5FB8', robe2:'#264E9C', deep:'#1F3F86', deep2:'#1A3573', cream:'#EFE6CF', lining:'#16264F', gold:'#F2B632', gold2:'#B97A1C', leather:'#6B4530', leather2:'#4A2F22', page:'#F3E7C8', wood:'#7A5236', wood2:'#5C3C29', crystal:'#FF9A3D', crystal2:'#FF6A2B', crystal3:'#FFD25E' };
 export const FURY={};
@@ -72,5 +72,5 @@ part('staff','staff'); { const C=S.mallow;
   for (const k of [-1,1]) tube([[0,C-.120,k*.010,.014],[0,C-.075,k*.052,.012],[0,C-.030,k*.058,.003]],'gold2',5);
   loft([[-.074,.004],[-.030,.044],[.024,.048],[.084,.004]].map(([y,r]) => ring(r,r,C+y,0,0,6,.5,0)),(i,k) => ['crystal2','crystal','crystal3'][(i+k)%3]); }
 export const PARTS=T;
-// More pieces in the same style, for a mage who wears more than he does (grandwizard-model.js).
+// More pieces in the same style, for a mage who wears more than he does (grand-wizard-model.js).
 export const more=make => { const was=T; T=[]; make({ part, loft, ring, blob, box, disc, cone, tube, facing }); const made=T; T=was; return made; };

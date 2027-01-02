@@ -7,7 +7,7 @@ const reach=roots => { const all=new Set(roots); for (const f of all) for (const
 // Per level, by id: the names of its files without .js.
 export function ownFiles() {
   const reached=LEVELS.map(l => reach([...fetchesOf(l.rules),...fetchesOf(l.world)])), others=reach([...ENEMIES,...CHIEFS].flatMap(w => [...fetchesOf(w.rules),...fetchesOf(w.look)])), cards=SCRIPTS.filter(f => f.endsWith('-card'));
-  return Object.fromEntries(LEVELS.map((l,i) => { const first=fetchesOf(l.world)[0].split('-')[0]+'-'; // island.js, which all levels use, brings some of Scout Island's: those go by their name
+  return Object.fromEntries(LEVELS.map((l,i) => { const first=fetchesOf(l.world)[0].split('-')[0]+'-'; // level-rules.js, which all levels use, brings some of Scout Island's: those go by their name
     return [l.id,[...new Set([...[...reached[i]].filter(f => f.startsWith(first)||!others.has(f)&&!reached.every(r => r.has(f))),...cards.filter(c => new RegExp(`id:'${l.id}', tier:`).test(textOf(c)))])].sort()]; })); }
 // files: what has changed, as git names it. Comes back with the ids of the levels.
 export function mapsOf(files) { const own=ownFiles(), names=files.filter(f => f.startsWith('js/')).map(f => path.basename(f,'.js')); return files.some(f => f.startsWith('data/'))?Object.keys(own):Object.keys(own).filter(id => names.some(n => own[id].includes(n))); }

@@ -10,7 +10,7 @@
 // enemies. the: his name in a sentence. who: what the practice menu says. weapon: what he holds, for the log. bot: he fights with buttons, like a player, through the AI. basic: he has three blows, a block, a parry and nothing else. full, lacks, adds: see mobs.js.
 // bosses. place: where in the menu. her: she. calm: no second phase. parry, tips, shock: see bosses.js.
 import { WEAPON } from './weapons.js';
-import first from '../content/duel/first-card.js';
+import first from '../content/duel/duel-card.js';
 import isle from '../content/isle/isle-card.js';
 import canyon from '../content/canyon/canyon-card.js';
 import kingdom from '../content/kingdom/kingdom-card.js';

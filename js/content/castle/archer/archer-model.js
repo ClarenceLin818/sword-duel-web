@@ -1,6 +1,6 @@
 // The Archer's body as flat triangles, one group per bone, laid out like wizard-model.js. His armor is made for the fighters' skeleton and turned here into the bones of archer-moves.js. The bow and the arrows are in archer-bow.js, because they bend and fly.
 import { BODY as S } from './archer-moves.js';
-import { pointing, frame, sub, dot } from '../../../definitions/body.js';
+import { pointing, frame, sub, dot } from '../../../definitions/large-body.js';
 import { soldier, PAINT as ARMY, HEAD, on } from '../samurai/samurai-armor.js';
 import { kit } from '../../isle/scout/scout-model.js';
 const F=[0,0,1];

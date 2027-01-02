@@ -3,12 +3,12 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
 import { HANDLING, clear, stretch, lowered, lined, freed } from '../js/definitions/handling.js'; import { SCRIPTS, textOf, urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/definitions/catalog.js'; import { ARMS, loadWeapons } from '../js/rules/sim.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js';
 const { solve, NECK, WRIST }=await import('../js/definitions/pose.js'), { Vector3 }=await import('three'); loadWeapons(); await needAll();
-const BIG=['boss','orc','paladin','shogun','bullhorn','mounted','sumo','scoutmaster','witch','archer','wizard','troll','chieftain','grandwizard'], len=(a, b) => Math.hypot(...a.map((v,i) => v-b[i]));
+const BIG=['big-toast','big-chop','brightmane','shogun','bullhorn','mounted','sumo','scoutmaster','witch','archer','wizard','troll','chieftain','grand-wizard'], len=(a, b) => Math.hypot(...a.map((v,i) => v-b[i]));
 
 test('handling: every rule is on', () => { for (const [k,r] of Object.entries(HANDLING)) assert.equal(r.on,true,k); assert.equal(stretch(1,.99),HANDLING.arm.most); const v=[0,0,.01]; assert.equal(clear(v,[0,0,0],1,0),v); });
 test('handling: a fist is led round the neck gently: never nearer than the rule says, and no jump anywhere on the way', () => { const { near, soft }=HANDLING.neck; let was=near;
   for (let d=0;d<=.7;d+=.001) { const to=len(clear([0,0,d],[0,0,0],1),[0,0,0]); assert.ok(to>=near-1e-9,d); assert.ok(to>=was-1e-9&&to-was<=.0011,`${d}: ${was} to ${to}`); was=to; if (d>near+soft) assert.ok(Math.abs(to-d)<1e-9); } });
-test('handling: the arms of every big enemy go through the shared function', () => { for (const f of SCRIPTS.filter(f => f.endsWith('-moves'))) { const code=textOf(f); assert.ok(!/L\['(arm|fore)_'\+s\]=/.test(code),`${f} places an arm by itself: use arm in body.js`); } });
+test('handling: the arms of every big enemy go through the shared function', () => { for (const f of SCRIPTS.filter(f => f.endsWith('-moves'))) { const code=textOf(f); assert.ok(!/L\['(arm|fore)_'\+s\]=/.test(code),`${f} places an arm by itself: use arm in large-body.js`); } });
 // A pose is by the rules in full where its `led` is 1: away from every blow.
 test('handling: no big enemy brings a hand near his neck, and none lets go of his weapon', async () => {
   for (const id of BIG) { const M=await import(urlOf(id+'-moves')), S=M.BODY, fore=S.fore+(S.fist||0), arm=(S.upper?.length?S.arm:S.upper)+fore, all=M[Object.keys(M).find(k => /_MOVES$/.test(k))]; let n=0;

@@ -5,7 +5,7 @@
 // tower: { mid, floor, door, floors }, see area-tower.js; one at most. houses: [the middle of the front x, z, which way it looks, how wide and deep, how high the door is (null: as high as the hill there), how high the eaves are over that, how high the roof, whether its gable looks ahead, how far the roof reaches over the side walls].
 // brooks: { back: from the world to the brook's own metres, where it runs along z, water: how high it is }. grounds: { is, holds(x, z, q) }: what the floor is made of there: meadow, cobble, sand, dirt or slab; the first that holds counts, otherwise what groundAt(x, z) says. styles: the same for what stands along the edge: field, cobble, parapet, town, yard, castle; otherwise what edgeAt(x, z) says.
 // tracks: [from, to] as [x, z, 0]: where the trodden road goes on through a meadow that is no way, but a place.
-// lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-castle.js: { from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z), names: what else the land has of it }.
+// lows: lines [[x, z], ...] along which the walls and the ground beside them stay low, for the view. isle.town(x, z): how far from the middle of the hill that the boss's ground lies on, 50 at its foot. end: what opens once the boss is beaten, see kingdom-endzone.js: { from: past this x, floor(x, z): { d, h }, open(x, z, after, land), mouth(x, z), rock(x, y, z), names: what else the land has of it }.
 import { soar } from '../../rules/sim.js';
 import { noise } from './area-land.js';
 import { towerOf, TOWER, RIM } from './area-tower.js';
@@ -116,7 +116,7 @@ export function townFrom({ pads, ways=[], decks=[], gates=[], tower, houses=[], 
     return { h, slip }; }
   // From the hill one can always get back over the wall beside one: where one lands who jumps off at x, z towards yaw, [x, z, how high the wall in between is], or null where no way is near or a house or tower is in between.
   function over(x, z, yaw, through) { const s=Math.sin(yaw), c=Math.cos(yaw), y=land(x,z); let top=y; for (let q=.2;q<=3.4;q+=.2) { const u=x+s*q, v=z+c*q; if (open(u,v,through,false,null,0)) return top>y+7?null:[u+s*.3,v+c*.3,top]; const h=floorAt(u,v).d<=0?floorAt(u,v).h:wild(u,v,y+8).slip?99:wild(u,v,y).h; if (h>90) return null; top=Math.max(top,h); } return null; }
-  // For the rules in island.js: how high a fighter's ground is. f.up: the storey they are on. f.out: they are on the land beside the ways, or falling on to it. In the air it counts how high their feet are: over a roof or a wall they come down on it, against its side they are stopped (99).
+  // For the rules in level-rules.js: how high a fighter's ground is. f.up: the storey they are on. f.out: they are on the land beside the ways, or falling on to it. In the air it counts how high their feet are: over a roof or a wall they come down on it, against its side they are stopped (99).
   function stand(f, x=f.x, z=f.z) {
     const r=away(x,z), up=f.up||0, off=up===LAST&&r>=RIM.out; if (up&&!off) return ground(x,z,up); if (!off&&!f.out||r<TOWER.r) return ground(x,z,0);
     if (end&&x>end.from&&end.floor(x,z).d<=.4||floorAt(x,z).d<=0) return ground(x,z,0); return wild(x,z,f.aloft?f.base+soar(f):-1e9).h; }

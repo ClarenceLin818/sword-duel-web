@@ -1,4 +1,4 @@
-// The portal to the next map in a Run, and the light that takes everybody there. Only the drawing: when it opens and who is gone when is decided in run.js and island.js.
+// The portal to the next map in a Run, and the light that takes everybody there. Only the drawing: when it opens and who is gone when is decided in run.js and level-rules.js.
 import * as T from 'three';
 import { PORTAL, beamed } from '../rules/run.js';
 const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, glow=(color, opacity) => new T.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false, side:T.DoubleSide });

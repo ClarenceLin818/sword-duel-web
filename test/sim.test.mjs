@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, AIR } from '../js/rules/sim.js';
 import { Bot, PRESETS } from '../js/rules/bot.js';
-import { Recorder, replay, write, read, logOnline } from '../js/online/log.js';
+import { Recorder, replay, write, read, logOnline } from '../js/online/fight-log.js';
 import { DASH, ROLL, JUMP, JUMP_CLEARS, ATTACKS, tidied, FLOORS, MAP_IDS, thought } from '../js/rules/sim.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

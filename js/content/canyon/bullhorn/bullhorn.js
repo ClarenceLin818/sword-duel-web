@@ -2,7 +2,7 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { STEP, ARMS, height } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
-import { MobSim } from '../../../engines/blocks.js';
+import { MobSim } from '../../../engines/mob-abilities.js';
 import { SCOUT } from '../../isle/scout/scout.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
 import { joins } from '../../../definitions/registry.js';

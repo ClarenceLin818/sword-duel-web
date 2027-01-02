@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/rules/sim.js';
 import { BOSSES } from '../js/engines/bosses.js';
-import { Recorder, replay, write, read } from '../js/online/log.js';
+import { Recorder, replay, write, read } from '../js/online/fight-log.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 // A fight with the boss at the middle, doing nothing of his own, and the player d metres in front of him.

@@ -1,6 +1,6 @@
 // The Wizard: a hooded mage of Sir Brightmane's kingdom, a player's size, with a staff that shoots fire. His size, moves, skeleton and the shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
-import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/body.js';
+import { add, cross, aimed, flat, frame, put, pointing, trunkOf, shoulderOf, legs, shafted, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { blows } from '../../../definitions/numbers.js';
@@ -38,7 +38,7 @@ export const bossStretch = q => { const B=bossBones(q), at=k => add(B['fore_'+k]
 // body: chest [bend, turn, lean]; the hips follow its turn, a little earlier. hips: [right, up, forward]. head: [nod, tilt, how far the mouth is open].
 // right, left: steps as [foot leaves, foot lands, x, z, height], seen from his middle when it lands; in between it stays where it is on the floor.
 const REST={ hand:[.18,-.16,.27], staff:[-16,50,0], hold:[0,.30,1], off:[-.26,.04,.22], body:[7,-22,0], hips:[0,-.035,-.01], head:[-5,0,0], fr:[.13,0,-.16], fl:[-.12,0,.17] }, LEAD=.08, LINES=['hand','staff','hold','off','body','hips','head'];
-// size: how many times a fighter's size he is, for a bigger mage with the same skeleton (grandwizard-moves.js).
+// size: how many times a fighter's size he is, for a bigger mage with the same skeleton (grand-wizard-moves.js).
 export function drawn(m, size=SCALE) {
   const K=m.tracks||{}, end=m.stays?null:m.total, start=m.after&&(name => track(m.after.lines[name],m.after.chain)), lines={};
   for (const name of LINES) lines[name]=[[0,...(m.from?.[name]||start?.(name)||REST[name])],...(K[name]||[]),...(end?[[end,...REST[name]]]:[])];
@@ -55,7 +55,7 @@ export function bossPose(clip, t) {
 export const mixPose=mixed;
 
 // ---------- attacks ----------
-// hits, go, aim, chain, front, near, tall: as in boss-moves.js.
+// hits, go, aim, chain, front, near, tall: as in big-toast-moves.js.
 // He lifts the staff over his shoulder, the crystal flares up, and he whips it forward: the fire leaves it at out. gather: when it begins to flare up.
 export const THROWN={ out:.94, gather:.14 };
 const bolt = { name:'Fire bolt', side:'parryL', calls:true, total:1.72, aim:0, chain:1.40, ...HURT.bolt, hits:[{ at:THROWN.out, end:THROWN.out+.02, by:'none' }], go:[[.76,0],[.95,.22]], tracks:{

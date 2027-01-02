@@ -4,7 +4,7 @@ import { SPECIAL } from '../../../definitions/moves.js';
 import * as T from 'three';
 import { BOW, HEAVY, bent, arrowOf, bossBones } from './archer-moves.js';
 import { ARROWS } from './archer.js';
-import { HOW, pointAt } from '../../../engines/blocks.js';
+import { HOW, pointAt } from '../../../engines/mob-abilities.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, sub=(a,b) => a.map((v,i) => v-b[i]), unit=a => { const l=Math.hypot(...a)||1; return a.map(v => v/l); }, cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const COLOURS={ lacquer:'#33242B', cane:'#E8D3A0', wrap:'#C8352E', tip:'#E9B44C', shaft:'#D9B277', head:'#C9D4DC', feather:'#FFFDF6', feather2:'#C8352E' };
 const SIDES=6, DEEP=.16, STAY=7, KEEP=8; // STAY: seconds an arrow stands in the ground. KEEP: how many at once.

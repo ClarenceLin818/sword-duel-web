@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { loadWeapons, NEUTRAL } from '../js/rules/sim.js';
 import { BOSSES } from '../js/engines/bosses.js';
 import { drills, drill } from '../js/rules/drills.js';
-import { Recorder, replay, write, read } from '../js/online/log.js';
+import { Recorder, replay, write, read } from '../js/online/fight-log.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 

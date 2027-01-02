@@ -1,6 +1,6 @@
 // covers: js/rules/backstab.js
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS, BACKSTAB, copyState } from '../js/rules/sim.js'; import { EXTRA } from '../js/definitions/moves.js'; import { BrawlSim } from '../js/rules/brawl.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js'; import { IslandSim } from '../js/engines/island.js';
+import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS, BACKSTAB, copyState } from '../js/rules/sim.js'; import { EXTRA } from '../js/definitions/moves.js'; import { BrawlSim } from '../js/rules/brawl.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js'; import { IslandSim } from '../js/engines/level-rules.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const N=NEUTRAL, away=yaw => pack({ loose:true, yaw }), start=(S=Sim, opts={}, w=0) => { const g=new S({ seed:3, ...opts }); g.begin([w,0],0); g.s.phase='fight'; return g; };

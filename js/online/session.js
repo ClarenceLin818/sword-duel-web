@@ -4,10 +4,10 @@
 // Player 0 is the host. He has a line to everyone and passes the buttons on; the others only have a line to him.
 // No network code here: send(message, player) goes out, receive(message, player) comes in.
 import { fits } from '../definitions/items.js';
-import { TOOL, TOOL_NUMBERS, TOOL_FLAGS } from '../rules/tools.js';
+import { TOOL, TOOL_NUMBERS, TOOL_FLAGS } from '../rules/player-tools.js';
 import { whole } from '../rules/effects.js'; // status effects
 import { ARMS, TICK, NEUTRAL, unknown, tidied, WEAPON_IDS, ATTACKS, SPECIALS, CHARGES, PLAIN, SPIN, FLOORS, STRUCK, copyState } from '../rules/sim.js';
-import { NUMBERS } from '../definitions/levels.js';
+import { NUMBERS } from '../definitions/souls-levels.js';
 const KEEP=240, SYNC=60, PIECE=11000; // PIECE: how many letters of the host's state go in one message. PeerJS refuses more than 16300 bytes, and Scout Island's state is about 20000
 
 export class Session {

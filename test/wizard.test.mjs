@@ -3,7 +3,7 @@ import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '..
 import { MOBS, mobOf } from '../js/engines/mobs.js';
 
 import { SCOUT } from '../js/content/isle/scout/scout.js';
-import { HOW } from '../js/engines/blocks.js';
+import { HOW } from '../js/engines/mob-abilities.js';
 import { WizardSim, WIZARD, STAFF, FIRE } from '../js/content/kingdom/wizard/wizard.js';
 import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, SCALE, ROBE, robe, bossPose, bossBones, bossWalk, bossStretch, bossSticks } from '../js/content/kingdom/wizard/wizard-moves.js';
 import { PARTS, PAINT } from '../js/content/kingdom/wizard/wizard-model.js';

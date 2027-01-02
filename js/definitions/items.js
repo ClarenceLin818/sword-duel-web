@@ -1,7 +1,7 @@
 // The item class: everything a player can find, learn or carry besides the weapon in the hand. One record per item, in ITEM. The chests, the prompts, the big letters, the Inventory, the buttons, what goes over the network and what comes along in a Run all read it here.
 // Asked for by Clarence, 31 Dec 2026, so that a change to how items work is made once. Only words, numbers and what a player carries: no drawing, and no rules of a fight.
 //
-// A new item is one record here and its model in item-view.js. If it does something at the press of a button, also its rules in tools.js, under the same name. To put it in chests: one line in LOOT in chests.js.
+// A new item is one record here and its model in item-view.js. If it does something at the press of a button, also its rules in player-tools.js, under the same name. To put it in chests: one line in LOOT in chests.js.
 
 // ---------- the kinds ----------
 // What all items of a kind share. An item can say otherwise for itself.
@@ -21,7 +21,7 @@ export const KIND={
 // ---------- the items ----------
 // no: its number in the packed input, 1 to 31, for each of the two fields on its own. Never give a number to another item. begins: how many a player starts with. adds: how many more of another item one can have with it.
 // offer: what the prompt says when it lies there. got: the big letters, 'what|and what about it'. mark: the class on the page while a player has it. from: what it is called in the Inventory while there is none.
-// sub, about: the small line and the explanation in the Inventory. What the words are made from: key: the player's button, god: God mode, sim, N: its numbers in tools.js or here, n and most: how many there are and can be, heals: how much health, at: where one starts again.
+// sub, about: the small line and the explanation in the Inventory. What the words are made from: key: the player's button, god: God mode, sim, N: its numbers in player-tools.js or here, n and most: how many there are and can be, heals: how much health, at: where one starts again.
 const ready=(god, N) => god?'Always ready in God mode':`Ready again after ${N.load} seconds`;
 export const ITEM={
   // Healing pots, asked for by Clarence: three of them, each for half the player's health. at and total: when it works and when it is empty, in seconds. pace: how fast the player walks meanwhile. wait: how long a press is remembered.

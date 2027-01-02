@@ -1,9 +1,9 @@
-// The healing pots and the shotgun in a boss fight. Everybody has the levels' pots at every try, asked for by Clarence. The shotgun is for whoever has accepted the Gods' offer (gift.js). Its rules are the ones of the levels, borrowed from island.js; here is only what a fight against one boss does differently.
-import { ISLAND, IslandSim, SHOTGUN } from './island.js';
+// The healing pots and the shotgun in a boss fight. Everybody has the levels' pots at every try, asked for by Clarence. The shotgun is for whoever has accepted the Gods' offer (helping-hand.js). Its rules are the ones of the levels, borrowed from level-rules.js; here is only what a fight against one boss does differently.
+import { ISLAND, IslandSim, SHOTGUN } from './level-rules.js';
 import { ARMS, WEAPON_IDS, RULES } from '../rules/sim.js';
 import { has, filled } from '../definitions/items.js';
-import { toolkit, given, busy, using } from '../rules/tools.js';
-import { GIFT, PLAIN, lays, picks } from './gift.js';
+import { toolkit, given, busy, using } from '../rules/player-tools.js';
+import { GIFT, PLAIN, lays, picks } from './helping-hand.js';
 
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), KEPT=IslandSim.prototype;
 // Base: a boss's own rules, a class that extends BossSim. Players are always asked about through as, so the one in question is fighter 0.

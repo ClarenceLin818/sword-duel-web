@@ -13,8 +13,8 @@ const { needAll }=await import(here('js/definitions/catalog.js')); loadWeapons()
 const { MOBS }=await import(here('js/engines/mobs.js')), { BOSSES }=await import(here('js/engines/bosses.js')), { Bot, PRESETS }=await import(here('js/rules/bot.js')), { kitOf }=await import(here('js/engines/boss.js'));
 const shapes={ ...JSON.parse(read('data/weapons.json')).weapons };
 for (const [f,names] of [['scout',{ STICK:'scout' }],['depraved',{ SPLINTER:'depraved' }],['sergeant',{ STICKS:'sergeant' }],['knight',{ SWORD:'knight' }],['hatamoto',{ SWORD:'hatamoto' }],['samurai',{ KATANA:'samurai' }],['peasant',{ HOE:'peasant' }]]) { const M=await import(urlOf(f+'-model')), R=(await import(here('js/engines/mobs.js'))).MOBS.find(m => m.id===f); for (const k in names) { const arm=new R.Sim({ practice:true, mob:f }).spec.arm; shapes[arm]=M[k]; } }
-Object.assign(shapes,(await import(here('js/content/canyon/orcs/orcmob-model.js'))).WEAPONS);
-const { bossAxe }=await import(here('js/content/canyon/big-chop/orc-moves.js'));
+Object.assign(shapes,(await import(here('js/content/canyon/orcs/small-orc-model.js'))).WEAPONS);
+const { bossAxe }=await import(here('js/content/canyon/big-chop/big-chop-moves.js'));
 const { sorted }=await import(here('js/definitions/attack-types.js'));
 const args=process.argv.slice(2), json=args.includes('--json'), only=args.filter(a => !a.startsWith('--'));
 

@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js'; import fs from 'node:fs';
 import { PLANS } from '../js/sound/level-sound.js';
 import { loadWeapons, pack, copyState, STEP } from '../js/rules/sim.js';
-import { ISLAND } from '../js/engines/island.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/net.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { ranked } from '../js/definitions/numbers.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/connection.js'; import { LANDS, landOf } from '../js/engines/boss-levels.js'; import { ranked } from '../js/definitions/numbers.js';
 import { CastleSim, CASTLE, clear } from '../js/content/castle/castle.js';
 import { WITCH } from '../js/content/castle/witch/witch.js'; import { SHOGUN } from '../js/content/castle/shogun/shogun.js';
-import { OBJECTS, SOLID } from '../js/content/castle/samurai-objects.js';
-import { MOBS, SPAWN, BOSS, CHESTS, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/content/castle/samurai-map.js';
+import { OBJECTS, SOLID } from '../js/content/castle/castle-objects.js';
+import { MOBS, SPAWN, BOSS, CHESTS, GATES, WAYS, DOOR, STAIR, TOWERS, STEEP, open, ground, lost, zoneAt } from '../js/content/castle/castle-map.js';
 const [CHEST,CHEST2]=CHESTS;
 import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
@@ -24,7 +24,7 @@ test('castle: every way can be walked in both directions',due('castle'), () => {
   for (const W of WAYS) { const g=game(); beat(g,...all); g.s.hag=9; for (const P of [W.p,[...W.p].reverse()]) { const l=Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]), o=[2.6,3.4,4.2].map(d => d/l).find(o => g.open(P[0][0]+(P[1][0]-P[0][0])*o,P[0][1]+(P[1][1]-P[0][1])*o,g.p)>0); put(g,P[0][0]+(P[1][0]-P[0][0])*o,P[0][1]+(P[1][1]-P[0][1])*o); let from=P[0]; for (const q of P.slice(1)) { assert.ok(walk(g,q[0],q[1],2.4),`${W.kind}: stuck from ${from} to ${q} at ${g.p.x.toFixed(1)}, ${g.p.z.toFixed(1)}`); from=q; } } } });
 test('castle: from the rice fields on foot to the great gate, by the street and by the track beside it', () => {
   for (const by of [[[103,0],[118,0],[136,0]],[[97,14],[106,21],[120,23.4],[132,20.5],[140.5,11]]]) { const g=game(); beat(g,...all); for (const q of [[20,0],[38,2],[50,2.5],[59,0],[72,0],[92,0],...by,[150,7],[160,0],[166,0],[173,9.5],[180.4,4],[182.5,-1],[189,-2],[199,0],[203,5],[222,0],[230,0],[240,0],GATE]) assert.ok(walk(g,q[0],q[1],1.6),`stuck before ${q} at ${g.p.x.toFixed(1)}, ${g.p.z.toFixed(1)}`); assert.equal(g.s.falls,0); assert.equal(g.spot,'doors'); } });
-test('castle: what stands in the way and what hides a player are what is drawn',due('castle'), async () => { const now=await (await import('../tools/samurai-objects.mjs')).objects(); assert.deepEqual(OBJECTS,now.objects,'run node tools/samurai-objects.mjs'); assert.deepEqual(SOLID,now.solid); });
+test('castle: what stands in the way and what hides a player are what is drawn',due('castle'), async () => { const now=await (await import('../tools/castle-objects.mjs')).objects(); assert.deepEqual(OBJECTS,now.objects,'run node tools/castle-objects.mjs'); assert.deepEqual(SOLID,now.solid); });
 test('castle: the gate behind the hut opens once the witch is beaten, for everybody, and stays open', () => {
   const [G]=GATES, [x,z]=G.at, [u,w]=G.dir, g=game(); beat(g,...others); put(g,x-u*2,z-w*2); g.s.f[HAG].home=[0,0]; Object.assign(g.s.f[HAG],{ x:0, z:-20, lx:0, lz:-20 }); assert.ok(!walk(g,x+u*2,z+w*2,.8,300)); const eyes=[[x-u*2,ground(x,z)+1.6,z-w*2],[x+u*2,ground(x,z)+1.6,z+w*2]]; assert.ok(!clear(...eyes,g.shut));
   beat(g,HAG); run(g,Math.ceil(CASTLE.gate.opens*120)+3); assert.ok(g.through); assert.ok(walk(g,x+u*2,z+w*2,.8,300)); assert.ok(clear(...eyes,g.shut)); run(g,120); assert.equal(g.found,'witch'); g.round([{ weapon:0 }]); assert.ok(g.through); });

@@ -1,7 +1,7 @@
 // The weapon of a jump attack comes down on what is under the reticle, or on the enemy one is locked on to. Asked for by Clarence.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, pack, thought, loadWeapons, copyState, PLUNGE, SIGHT, ARMS, WEAPON_IDS, NEUTRAL, SPECIAL, dives, tipOf } from '../js/rules/sim.js'; import { aimLeap } from '../js/rules/aim.js'; import { Session } from '../js/online/session.js';
-import { BrawlSim } from '../js/rules/brawl.js'; import { LANDS } from '../js/engines/lands.js'; import { BOSSES } from '../js/engines/bosses.js';
+import { BrawlSim } from '../js/rules/brawl.js'; import { LANDS } from '../js/engines/boss-levels.js'; import { BOSSES } from '../js/engines/bosses.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const near=(a, b, by, what) => assert.ok(Math.abs(a-b)<=by,`${what}: ${a.toFixed(3)} instead of ${b.toFixed(3)}`);

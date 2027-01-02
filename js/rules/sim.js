@@ -56,7 +56,7 @@ export const stands = f => f.state==='attack' && f.move==='jumpAttack' && !f.lan
 export const typeOf = f => f.state==='attack' ? ARMS[f.w].M[f.move]?.kind||'' : ''; // which type of attack somebody is in, see attack-types.js
 export const yellows = f => f.state==='attack' && !!ARMS[f.w].M[f.move]?.yellow; // his weapon flashes yellow in this attack: only a parry or a dodge helps
 export const warns = f => yellows(f) || f.state==='attack' && !!ARMS[f.w].M[f.move]?.red; // it flashes, red or yellow
-// How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
+// How fast the clock of an attack runs. Every time in the tables is at speed 1. fast is set by souls-levels.js; only a fighter's own blows with the weapon run faster, not the jump attack, which goes by the fall, nor throws, punches and critical strikes.
 const QUICK=[...ATTACKS,...CHARGES,'sprintAttack','dashAttack','rollAttack',SPIN.move];
 export const rate=(f, move) => f.fast>1&&QUICK.includes(move)?f.fast:1, tempo=f => f.state==='attack'?rate(f,f.move):1;
 // The rhythm of a yellow attack: how long before the hit its warning begins, in seconds, and how much shorter than usual all of it is, 1 or less. quick: how fast the attack runs. Nobody can tell a charged attack from an ordinary one before tapHold.
@@ -73,7 +73,7 @@ export function warning(f, t, quick=1) {
 // Momentum in a jump, asked for by Clarence. The arc itself is JUMP's. hop: a jump from standing still, or from a slow walk, goes this fast towards the direction held, in metres a second. steer: how much a jump can be corrected in the air, in metres a second every second, never beyond the speed it began with.
 // keeps: how gently a landing brakes while the direction is still held, in place of RULES.accel. most: the fastest anybody falls. hard: a fall from more metres than this ends in a deep landing, which takes heavy times as long.
 export const AIR={ hop:3.5, steer:4, keeps:8, most:22, hard:3, heavy:2 };
-// How high the feet are over where they left the ground, air seconds later. Less than 0 once they are below that, which only happens where the land has ledges, see island.js.
+// How high the feet are over where they left the ground, air seconds later. Less than 0 once they are below that, which only happens where the land has ledges, see level-rules.js.
 const falls=(h, v, g, u) => { const top=(AIR.most+v)/g, w=Math.min(u,top); return h+v*w-g*w*w/2-AIR.most*(u-w); };
 const TOP=JUMP.launch/JUMP.gravity, PEAK=JUMP.launch*TOP/2;
 const speed=air => air<TOP?JUMP.launch-JUMP.gravity*air:Math.max(-AIR.most,-JUMP.fall*(air-TOP));
@@ -173,11 +173,11 @@ export const thought = n => { const { attack, block, dash, roll, jump, sprint, f
 // What to assume about a player whose next input has not arrived: they keep doing the same.
 export const held = n => n;
 
-// side: whose side they are on, see hostile. cause: what hurt them last, see ends.js.
+// side: whose side they are on, see hostile. cause: what hurt them last, see death-clips.js.
 export const fighter = (i, w, map) => ({ w, side:i?1:0, cause:'', x:i?FLOORS[map].spawn:-FLOORS[map].spawn, z:0, vx:0, vz:0, face:i?-Math.PI/2:Math.PI/2, health:RULES.health, posture:0, state:'free', t:0, move:'', landed:false,
   stopped:false, opening:false, rootWas:0, slide:0, held:false, heldFor:0, queued:-9, block:false, blockAt:-9, lastBlockAt:-9, window:RULES.parryWindow, guardUntil:-9,
   calmAt:-9, clip:'', clipT:0, hitFor:0, hitGuard:0, from:'', flash:9, begun:0, still:0, combo:0,
-  leap:0, hard:false, aloft:false, off:false, onward:false, base:0, sink:0, due:0, skid:0, sunk:-1, sx:0, sz:0, // leap: how fast the jump began. hard: it ends in a deep landing. The rest is for land with ledges, see island.js
+  leap:0, hard:false, aloft:false, off:false, onward:false, base:0, sink:0, due:0, skid:0, sunk:-1, sx:0, sz:0, // leap: how fast the jump began. hard: it ends in a deep landing. The rest is for land with ledges, see level-rules.js
   seeks:-1, span:0, spanV:0, aimed:false, // a jump attack, see PLUNGE. seeks: until when the place under the reticle can come in, or -1. span: steps left of the dive, spanV: its speed. aimed: it has its place
   keys:0, want:'', wantAt:-9, way:0, heading:0, coolAt:-9, lockUntil:-9, guardLock:-9, lockFor:0, riposteTill:-9, extra:0, extraWas:0, air:-1, dive:-1, pull:0, carry:0, carryFor:1, carryV:0, carryA:0, gap:99, slip:'', sprint:false, asked:false, backed:false, loose:false, aim:0, homing:false,
   // The weapon out of the hand. flyFor: seconds since it left, or -1; flyA, flyX, flyZ: which way it goes and from where; fall and
@@ -290,7 +290,7 @@ export class Sim {
   tall(foe) { return foe.giant?5.4:1.9; } // how high somebody is to a weapon that flies over them
   // Would attack throw the weapon now? Block has to be up for a while, and not have stopped anything just before, because then attack hits back.
   throws(f) { return f.armed && f.block && f.state==='free' && this.guarding(f) && this.s.now-f.blockAt>=THROW.held-1e-6 && this.s.now-f.quietAt>=THROW.quiet; }
-  // How much higher the ground is at a place than where f threw the weapon from. Level in the arenas; the levels say, see island.js.
+  // How much higher the ground is at a place than where f threw the weapon from. Level in the arenas; the levels say, see level-rules.js.
   under(f, x, z) { return this.liesAt(f,x,z)-this.liesAt(f,f.flyX,f.flyZ); }
   // For aiming, see aim.js. liesAt: how high the ground is there for f. airy: can a weapon that f throws fly over this place? quarry: whom fighter i's weapon could strike. bulk: how wide and how high fighter j is to it. number: which one of all this fighter is.
   liesAt(f, x, z) { return 0; }

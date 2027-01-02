@@ -1,4 +1,4 @@
-// How a weapon may be held, for everybody: players, small enemies (solve in pose.js) and big ones (arm, heaved, shafted and hilted in body.js). One record, so that a rule about hands is written once and reaches the whole game.
+// How a weapon may be held, for everybody: players, small enemies (solve in pose.js) and big ones (arm, heaved, shafted and hilted in large-body.js). One record, so that a rule about hands is written once and reaches the whole game.
 // Asked for by Clarence, 31 Dec 2026 (steps 2c-2 and 2c-3 of the plan for weapon handling). The rules are switched on one after the other, each after Clarence has seen its clips; with `on:false` a rule changes nothing.
 // No rule ever changes when a weapon hits. Where it travels, and on how long an arm, they may change, in the blow too (Clarence, 2 Jan 2027: "Yes, lower the blows too"); only the rule for the neck rests while a blow lands (ledAt below).
 // Lengths are shares of somebody's own arm, from the shoulder to the fist, so that they fit a Peasant and a Shogun alike. How the hands go in a player's swings, how far apart they are and how a weapon is held at rest is in its class (weapon-classes.js).
@@ -58,7 +58,7 @@ export function lined(at, arm, fist, dir, edge, tip, rule=HANDLING.line) {
 // ---------- the own body ----------
 // What no hand and no weapon goes through: a trunk from the hips to the neck, `thick` round its middle, and a head, a ball. Sizes of the players' model, in the centimetres of pose.js.
 export const BODY_SMALL={ trunk:13, head:17 };
-// The same for somebody big, out of his sizes S and his skeleton L (js/definitions/body.js).
+// The same for somebody big, out of his sizes S and his skeleton L (js/definitions/large-body.js).
 export const bodyOf=(S, L) => { const w=S.shoulder[0], r=w*.62; return { trunk:[L.pelvis.at,L.head.at], ball:L.head.at.map((v,i) => v+L.head.y[i]*r*1.05), thick:w*.62, round:r }; };
 // How far somebody has to hold his weapon further away, so that neither his fists nor the weapon go through his own body (Clarence, 2 Jan 2027: "the spear/hands clip through the model", for "all weapons, attacks and characters"). fists: the hands on it, lines: the weapon from end to end, as [from, to], limbs: forearms, as functions of how far all is moved. body: as above. front: which way his chest points, for something that lies right through his middle.
 // The whole weapon moves with its hands, by as much as the deepest of them needs, always the nearest way out; from a little outside it is already led round, so that nothing jumps. It gives back null where there is nothing to do.

@@ -1,7 +1,7 @@
 // How the items look (items.js) when they come up out of a chest: one entry for each that can be in one, under its name. Our own designs.
 import * as T from 'three';
-import { FLASK } from './flask.js';
-import { make, piece } from './shotgun.js';
+import { FLASK } from './flask-view.js';
+import { make, piece } from './shotgun-view.js';
 
 // What stands for the spin attack: three curved blades round a golden core. It turns flat, a little tilted, the way the attack goes.
 const PINWHEEL=view => { const g=new T.Group(), mats=['#FFE9A8','#E9B44C','#D8483A'].map(c => view.toon({ color:c, side:T.DoubleSide })), core=new T.Mesh(new T.OctahedronGeometry(.10,0),mats[1]); core.castShadow=true; g.add(core);

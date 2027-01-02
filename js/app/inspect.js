@@ -2,7 +2,7 @@
 import { ARMS, MOBILE, PICKUP, RULES, TICK } from '../rules/sim.js';
 import { kitOf } from '../engines/boss.js';
 import { INK } from '../drawing/view.js';
-import { describe, attackName } from '../online/log.js';
+import { describe, attackName } from '../online/fight-log.js';
 const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
 
 // What a fighter is doing, as a bar: how long it lasts, where it is now, and the stretches that matter.

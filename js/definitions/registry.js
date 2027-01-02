@@ -4,7 +4,7 @@
 // CAST: the rules of everybody one can fight, by the name that the levels' lists of places use (<level>-places.js). Whoever is here can be put into any level by writing where he stands, if the level's rules import his file.
 // name: what the screen calls him. Sim: the class with his rules. bot: how he fights, if he does it with buttons. kit: his moves, if they are his own like a boss's. Duel: the class for a fight against him alone, if it is another one.
 // wide: his body's radius, if it isn't a player's. tall: how many times a player's size he is, for where his eyes are. mini: a mini-boss, whose name and health stand on the screen like a boss's while he is after somebody near.
-// throws: he can reach somebody whom his blows can't, because one of the two stands on a ledge. turns: how fast he can turn at most while he isn't fighting, in radians a second. taste: whom he goes for among several players, see ISLAND.threat in island.js.
+// throws: he can reach somebody whom his blows can't, because one of the two stands on a ledge. turns: how fast he can turn at most while he isn't fighting, in radians a second. taste: whom he goes for among several players, see ISLAND.threat in level-rules.js.
 // What waits a while once he has noticed somebody is in his kit, see wakes in boss.js.
 export const CAST={}, joins=(id, line) => { CAST[id]=line; };
 // The start of the line for a boss: everything from his numbers.

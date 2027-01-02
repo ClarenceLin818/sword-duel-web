@@ -1,9 +1,9 @@
-// The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in levels.js.
+// The Map, Level and Inventory tabs of the menu on Scout Island and in Orc Canyon, and the Souls on the fight screen. The rules are in souls-levels.js.
 import { ARMS } from '../rules/sim.js';
 import { ITEM, IDS, KIND, count, has, mostOf, keyOf } from '../definitions/items.js';
-import { TOOL } from '../rules/tools.js';
+import { TOOL } from '../rules/player-tools.js';
 import { PICTURES, handle, whereIs } from '../drawing/level-map.js';
-import { STATS, points, level, price, worth, refuses, harder } from '../definitions/levels.js';
+import { STATS, points, level, price, worth, refuses, harder } from '../definitions/souls-levels.js';
 
 const el=(tag, cls, txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; }, drawn=(cls, html) => { const e=el('span',cls); e.innerHTML=html; return e; };
 export const BADGE='<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#2b2636" d="M20 1h24l19 19v24L44 63H20L1 44V20z"/><path fill="#ffc93c" d="M22 6h20l16 16v20L42 58H22L6 42V22z"/><path fill="#d8412f" d="M32 13l5.6 12.2L51 27l-9.8 9.2L43.8 50 32 43.2 20.2 50l2.6-13.800L13 27l13.4-1.800z"/></svg>';
