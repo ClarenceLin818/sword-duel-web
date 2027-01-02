@@ -471,8 +471,8 @@ export class UI {
   }
   poll(pad) {
     if (!pad||this.G.loading) return;
-    const b=pad.buttons.map(x => x.pressed), was=this.was||[], ax=pad.axes, now=performance.now(), up=b[12]||ax[1]<-.6, dn=b[13]||ax[1]>.6, lf=b[14]||ax[0]<-.6, rt=b[15]||ax[0]>.6, hit=i => b[i]&&!was[i], any=up||dn||lf||rt;
-    this.was=b;
+    const b=pad.buttons.map(x => x.pressed), was=this.pressed||[], ax=pad.axes, now=performance.now(), up=b[12]||ax[1]<-.6, dn=b[13]||ax[1]>.6, lf=b[14]||ax[0]<-.6, rt=b[15]||ax[0]>.6, hit=i => b[i]&&!was[i], any=up||dn||lf||rt;
+    this.pressed=b;
     if (b.some((x,i) => x&&!was[i])||any) this.device('pad');
     if (this.capture) { const i=b.findIndex((x,i) => x&&!was[i]&&i<PAD.length); if (i===9) this.back(); else if (i===10) this.toast('Left stick press is kept for sprinting.'); else if (i>=0) this.bind(PAD[i]); return; }
     if (hit(9)) return this.open?(this.G.mode!=='title'&&!this.over&&this.close()):this.show(); if (hit(PAD.indexOf(this.S.keys.Map[1]))) return this.chart(); if (!this.open) return;
