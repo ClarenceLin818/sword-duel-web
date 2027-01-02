@@ -173,8 +173,8 @@ export class KingdomSim extends ROAD.Sim {
     if (LAND.lost(x, z)) return true; // there is no staying, see lands
     const offRoad = floorAt(x, z).d;
     if (offRoad <= 0) return this.open(x, z, fighter) > 0;
-    const width = LAND.wild(x, z, fighter.aloft ? fighter.base + soar(fighter) + 0.5 : -1e9);
-    if (width.slip || width.h > 90) return false;
+    const entry = LAND.wild(x, z, fighter.aloft ? fighter.base + soar(fighter) + 0.5 : -1e9);
+    if (entry.slip || entry.h > 90) return false;
     return offRoad < 1.05 || super.holds(x, z, top, fighter);
   }
   // Over an edge: off the wall round the roof, down the hill, or off the watch platform. Everywhere else a wall stands at the edge of a
@@ -831,9 +831,9 @@ export class KingdomSim extends ROAD.Sim {
     }
     const felled = this.felled;
     felled.forEach((i, field) => {
-      const distance = dragged(time, felled.length, field, this.upturned(i));
-      this.lays(state.f[i], distance.f, distance.z, time);
-      if (Math.abs(distance.fell) < STEP / 2) this.as(state.heir, () => this.say('drops'));
+      const entry = dragged(time, felled.length, field, this.upturned(i));
+      this.lays(state.f[i], entry.f, entry.z, time);
+      if (Math.abs(entry.fell) < STEP / 2) this.as(state.heir, () => this.say('drops'));
     });
     at(hauled(time), 0, Math.PI / 2);
   }

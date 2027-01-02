@@ -9,9 +9,9 @@ import { swing } from '../../../engines/small-enemies/key-poses.js';
 import { enlist, refit, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share),
-  unit = value => {
-    const length = Math.hypot(...value) || 1;
-    return value.map(x => x / length);
+  unit = list => {
+    const length = Math.hypot(...list) || 1;
+    return list.map(x => x / length);
   },
   dot = (first, second) => first.reduce((sum, value, i) => sum + value * second[i], 0),
   clamp = x => Math.min(1, Math.max(0, x));

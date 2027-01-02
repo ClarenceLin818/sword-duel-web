@@ -313,13 +313,13 @@ export const joined = (type, attacks) => {
       const angle = key.c[0] * DEGREE,
         bearing = key.c[1] * DEGREE,
         right = [Math.cos(bearing), 0, Math.sin(bearing)],
-        share = [-Math.sin(bearing) * Math.sin(angle), Math.cos(angle), Math.cos(bearing) * Math.sin(angle)],
+        point = [-Math.sin(bearing) * Math.sin(angle), Math.cos(angle), Math.cos(bearing) * Math.sin(angle)],
         fighter = [-Math.sin(bearing) * Math.cos(angle), -Math.sin(angle), Math.cos(bearing) * Math.cos(angle)];
       return {
         ...key,
         lw: 0,
         hs: 0.17,
-        l: right.map((value, i) => key.p[i] + (i === 1 ? 0.7 : 0) - 0.36 * value + 0.34 * share[i] + 0.28 * fighter[i]),
+        l: right.map((value, i) => key.p[i] + (i === 1 ? 0.7 : 0) - 0.36 * value + 0.34 * point[i] + 0.28 * fighter[i]),
       };
     };
   const attacks = wield('orcaxe', 'smallaxe', NUMBERS.orcaxe, {

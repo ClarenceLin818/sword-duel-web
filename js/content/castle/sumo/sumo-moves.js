@@ -51,12 +51,12 @@ export const BODY = {
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms and legs: from the joint outwards), z forwards.
 const trunk = pose => trunkOf(BODY, pose, 0.45);
-const turnedBy = (value, axis, angle) => {
+const turnedBy = (list, axis, angle) => {
   const cos = Math.cos(angle),
     sin = Math.sin(angle),
-    scale = dot(axis, value) * (1 - cos),
-    swing = cross(axis, value);
-  return value.map((x, index) => x * cos + swing[index] * sin + axis[index] * scale);
+    scale = dot(axis, list) * (1 - cos),
+    swing = cross(axis, list);
+  return list.map((x, index) => x * cos + swing[index] * sin + axis[index] * scale);
 };
 // r, l: the palms. rc, lc: how far the hands bend towards his middle, degrees. re, le: how high the elbows are held, 0 to 1. rk, lk: how
 // far the wrists are bent back, so that the palms look forwards. rf, lf: how far the fingers are closed, 1 is a fist.
@@ -126,7 +126,7 @@ export function bossBones(pose) {
         ),
       );
     for (const frame of [frames['arm_' + side], frames['fore_' + side]]) frame.y = frame.y.map(value => value * guard);
-    const height = (frames['hand_' + side] = pointing(
+    const place = (frames['hand_' + side] = pointing(
       hand,
       add(
         bent.map(value => value * Math.cos(angle)),
@@ -142,10 +142,10 @@ export function bossBones(pose) {
     {
       const swing = pose[side + 'f'] * 1.9;
       frames['fing_' + side] = {
-        at: put(height, [0, 0.055, 0.005]),
-        x: height.x,
-        y: turnedBy(height.y, height.x, swing),
-        z: turnedBy(height.z, height.x, swing),
+        at: put(place, [0, 0.055, 0.005]),
+        x: place.x,
+        y: turnedBy(place.y, place.x, swing),
+        z: turnedBy(place.z, place.x, swing),
       };
     }
   }
@@ -159,7 +159,7 @@ export function bossSticks(pose) {
     result = {};
   for (const side of ['r', 'l']) {
     const hand = bones['hand_' + side];
-    result[side] = [bones['fore_' + side].at, add(hand.at, hand.y, 0.02)].map(value => value.map(x => x * SCALE));
+    result[side] = [bones['fore_' + side].at, add(hand.at, hand.y, 0.02)].map(list => list.map(x => x * SCALE));
   }
   return result;
 }

@@ -38,11 +38,11 @@ const turned = (rings, count) => {
     ];
   for (let i = 1; i < rings.length; i++)
     for (let index = 0; index < count; index++) {
-      const angle = pointAt(rings[i - 1], index),
+      const point = pointAt(rings[i - 1], index),
         bones = pointAt(rings[i - 1], index + 1),
         colour = pointAt(rings[i], index + 1),
-        distance = pointAt(rings[i], index);
-      points.push(...angle, ...colour, ...bones, ...angle, ...distance, ...colour);
+        corner = pointAt(rings[i], index);
+      points.push(...point, ...colour, ...bones, ...point, ...corner, ...colour);
     }
   return triangles(points);
 }; // a shape turned round the upright line: [how wide, how high]
@@ -112,11 +112,11 @@ class Skirt {
           [i, index],
           [i, next],
         ]) {
-          const angle = rows[radius][turned],
-            bones = fat(angle, radius);
-          array[count] = -angle[0] * body;
-          array[count + 1] = angle[1] * body;
-          array[count + 2] = angle[2] * body;
+          const point = rows[radius][turned],
+            bones = fat(point, radius);
+          array[count] = -point[0] * body;
+          array[count + 1] = point[1] * body;
+          array[count + 2] = point[2] * body;
           nextArray[count] = -bones[0] * body;
           nextArray[count + 1] = bones[1] * body;
           nextArray[count + 2] = bones[2] * body;
@@ -174,7 +174,7 @@ class Hair {
       root = this.giant.root,
       head = bones.head.matrixWorld,
       chest = bones.chest.matrixWorld,
-      value = this.v,
+      entry = this.v,
       colour = new THREE.Vector3(0, 0.16, 0).applyMatrix4(chest),
       up = new THREE.Vector3(0, 1, 0).transformDirection(chest),
       steps = Math.min(4, Math.max(1, Math.ceil(dt / 0.012))),
@@ -195,29 +195,29 @@ class Hair {
             frame.p.copy(root);
             return;
           }
-          value.copy(frame.p).sub(frame.o).multiplyScalar(Math.pow(0.004, height));
+          entry.copy(frame.p).sub(frame.o).multiplyScalar(Math.pow(0.004, height));
           frame.o.copy(frame.p);
-          frame.p.add(value);
+          frame.p.add(entry);
           frame.p.y -= 15 * height * height;
         });
         for (let index = 0; index < 3; index++)
           for (let row = 1; row < LINKS; row++) {
-            const angle = frames[row - 1].p,
+            const item = frames[row - 1].p,
               bones = frames[row].p;
-            value.copy(bones).sub(angle);
-            const distance = value.length() || 1;
-            if (row === 1) bones.copy(angle).addScaledVector(value, LINK / distance);
+            entry.copy(bones).sub(item);
+            const distance = entry.length() || 1;
+            if (row === 1) bones.copy(item).addScaledVector(entry, LINK / distance);
             else {
-              angle.addScaledVector(value, ((distance - LINK) / distance) * 0.5 * (row > 1));
-              bones.addScaledVector(value, (-(distance - LINK) / distance) * 0.5);
+              item.addScaledVector(entry, ((distance - LINK) / distance) * 0.5 * (row > 1));
+              bones.addScaledVector(entry, (-(distance - LINK) / distance) * 0.5);
             }
             // out of her back, which is a round post along her chest, and not into the floor
-            value.copy(bones).sub(colour);
-            const along = Math.max(-0.75, Math.min(0.35, value.dot(up)));
-            value.addScaledVector(up, -along);
-            const out = value.length() || 0.001,
+            entry.copy(bones).sub(colour);
+            const along = Math.max(-0.75, Math.min(0.35, entry.dot(up)));
+            entry.addScaledVector(up, -along);
+            const out = entry.length() || 0.001,
               thick = 0.215 + 0.05 * (along < -0.3);
-            if (out < thick) bones.addScaledVector(value, (thick - out) / out);
+            if (out < thick) bones.addScaledVector(entry, (thick - out) / out);
             if (bones.y < floor + 0.03) bones.y = floor + 0.03;
           }
       }
@@ -243,7 +243,7 @@ class Hair {
             [-1, 0],
             [0, -1],
           ].map(([x, z]) =>
-            value
+            entry
               .copy(frames[axis].p)
               .addScaledVector(wide, x * width)
               .addScaledVector(deep, z * distance)
@@ -476,7 +476,7 @@ export class WitchThings {
       const pose = this.giant.shown,
         scale = 1 - Math.exp(-dt / 0.1);
       this.sway = [pose.c[0] + pose.look, pose.c[1], pose.tilt].map((value, i) => this.sway[i] + (value - this.sway[i]) * scale);
-      const distance = [pose.c[0] + pose.look - this.sway[0], pose.c[1] - this.sway[1], pose.tilt - this.sway[2]].map(
+      const point = [pose.c[0] + pose.look - this.sway[0], pose.c[1] - this.sway[1], pose.tilt - this.sway[2]].map(
           value => (Math.max(-22, Math.min(22, value)) * Math.PI) / 180,
         ),
         grow =
@@ -492,9 +492,9 @@ export class WitchThings {
         if (mesh.parent === this.giant.bones.mane) {
           mesh.position.set(0, 0, -0.02 * bare);
           mesh.rotation.set(
-            -distance[0] * 0.55 * (1 - bare) - 0.42 * bare + 0.02 * Math.sin(now * 7),
-            distance[1] * 0.55,
-            distance[2] * 0.55 + 0.02 * Math.sin(now * 5.3),
+            -point[0] * 0.55 * (1 - bare) - 0.42 * bare + 0.02 * Math.sin(now * 7),
+            point[1] * 0.55,
+            point[2] * 0.55 + 0.02 * Math.sin(now * 5.3),
           );
           mesh.scale.set(
             Math.max(0.05, grow) * (1 + 0.012 * Math.sin(now * 9)),

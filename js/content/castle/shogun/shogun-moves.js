@@ -1519,15 +1519,15 @@ export function bossBones(pose) {
     frames = trunk(pose),
     [tailPitch, tailYaw, tailRoll] = pose.trail || [0, 0, 0];
   frames.head = frame(put(frames.chest, [0, body.neck - body.spine, 0]), pitch * 0.3 + pose.look, yaw * 0.22, roll * 0.4);
-  const height = hold(pose, frames),
+  const point = hold(pose, frames),
     scabbard = saya(pose, frames.pelvis);
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
     const shoulder = shoulderOf(body, frames.chest, sign),
-      { el: elbowAt, hand } = arm(frames, side, shoulder, height[side], body.upper, body.fore, elbow(frames.chest, sign, 0), true);
-    frames['stick_' + side] = pointing(hand, height[side + 'd'], Math.abs(height[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
+      { el: elbowAt, hand } = arm(frames, side, shoulder, point[side], body.upper, body.fore, elbow(frames.chest, sign, 0), true);
+    frames['stick_' + side] = pointing(hand, point[side + 'd'], Math.abs(point[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
     // The shoulder plate hangs from the shoulder: it goes along with the arm only half the way, and never inwards.
     {
       const arm = unit(sub(elbowAt, shoulder)),
@@ -1578,7 +1578,7 @@ export function bossBones(pose) {
 // Where the swords are, in real metres: [fist, point] for each hand. This is what hits.
 export function bossSticks(pose) {
   const bones = bossBones(pose),
-    on = (frame, left) => [frame.at, add(frame.at, frame.y, left)].map(value => value.map(x => x * SCALE));
+    on = (frame, left) => [frame.at, add(frame.at, frame.y, left)].map(list => list.map(x => x * SCALE));
   return { r: on(bones.katana, BODY.stick), l: on(bones.wakizashi, BODY.short) };
 }
 

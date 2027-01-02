@@ -103,28 +103,28 @@ export class FlyingAxe {
       for (const lane of this.lanes) lane.visible = false;
       return;
     }
-    const width = sim.course(fighter),
-      now = Math.max(0, Math.min(width.total, fighter.axeT + (time - fighter.t) * flies(fighter))),
-      angle = sim.axeAt(fighter, now, width),
+    const course = sim.course(fighter),
+      now = Math.max(0, Math.min(course.total, fighter.axeT + (time - fighter.t) * flies(fighter))),
+      angle = sim.axeAt(fighter, now, course),
       live = throwing(fighter);
     if (live) giant.warn.value = 0.55 + 0.15 * Math.sin(now * 22);
     if (this.due) {
       this.due = false;
       this.since = 0;
-      this.from = [width.x, width.z, Math.atan2(width.mx - width.x, width.mz - width.z)];
+      this.from = [course.x, course.z, Math.atan2(course.mx - course.x, course.mz - course.z)];
     }
     this.wide = fighter.axeFlat ? THROWN.flat.wide : LANE;
-    if (fighter.axeFlat) this.disc(fighter, angle, now, width);
+    if (fighter.axeFlat) this.disc(fighter, angle, now, course);
     else {
       // It keeps spinning the same way when it bounces off, so on the way back it is seen from its other side.
       const front = fighter.axeA,
         back = Math.atan2(-angle.dx, -angle.dz),
-        scale = angle.leg ? clamp((now - width.out) / 0.18) : 0,
+        scale = angle.leg ? clamp((now - course.out) / 0.18) : 0,
         turn = front + wrap(back - front) * scale,
-        count = Math.max(1, Math.round(width.total / THROWN.turn - (LANDS - LEAVES) / (2 * Math.PI))),
-        lean = LEAVES + ((LANDS - LEAVES + count * 2 * Math.PI) * now) / width.total;
+        count = Math.max(1, Math.round(course.total / THROWN.turn - (LANDS - LEAVES) / (2 * Math.PI))),
+        lean = LEAVES + ((LANDS - LEAVES + count * 2 * Math.PI) * now) / course.total;
       const ends = Math.min(1, now / 0.25),
-        near = clamp((width.total - now) / 0.25),
+        near = clamp((course.total - now) / 0.25),
         tilt = TILT * Math.min(ends, near),
         high = (UP + (HIGH - UP) * ends) * near + DOWN * (1 - near),
         forwards = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)),
@@ -140,26 +140,32 @@ export class FlyingAxe {
       this.blur.visible = ends >= 1 && near >= 1;
     }
     this.axe.matrixWorldNeedsUpdate = true;
-    this.lane(this.lanes[0], x => sim.axeAt(fighter, x, width), Math.min(now, width.out), width.out, live && now < width.out ? 0.42 : 0);
+    this.lane(
+      this.lanes[0],
+      x => sim.axeAt(fighter, x, course),
+      Math.min(now, course.out),
+      course.out,
+      live && now < course.out ? 0.42 : 0,
+    );
     this.lane(
       this.lanes[1],
-      x => sim.axeAt(fighter, x, width),
-      Math.max(now, width.out + 1e-6),
-      width.total,
+      x => sim.axeAt(fighter, x, course),
+      Math.max(now, course.out + 1e-6),
+      course.total,
       live ? (angle.leg ? 0.42 : 0.16) : 0,
     );
   }
   // Thrown from the side it spins like a disc, nearly level, the edge always first, and rises into his open hand at the end.
-  disc(fighter, angle, now, width) {
+  disc(fighter, angle, now, course) {
     const pointOf = (right, up, ahead, face) => {
         const sin = Math.sin(face),
           cos = Math.cos(face);
         return new THREE.Vector3(ahead * sin - right * cos, up, ahead * cos + right * sin);
       },
       ends = clamp(now / 0.2),
-      near = clamp((width.total - now) / 0.32),
-      count = Math.max(1, Math.round(width.total / THROWN.turn)),
-      turn = (count * 2 * Math.PI * now) / width.total + wrap(fighter.axeA - fighter.face) * (-now / width.total),
+      near = clamp((course.total - now) / 0.32),
+      count = Math.max(1, Math.round(course.total / THROWN.turn)),
+      turn = (count * 2 * Math.PI * now) / course.total + wrap(fighter.axeA - fighter.face) * (-now / course.total),
       tilt = SLOPE * Math.min(ends, near);
     const axeUp = pointOf(-Math.sin(turn), 0, Math.cos(turn), fighter.axeA),
       axeAhead = pointOf(-Math.cos(turn), 0, -Math.sin(turn), fighter.axeA),

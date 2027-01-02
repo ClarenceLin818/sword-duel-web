@@ -59,10 +59,10 @@ const shoulderAt = scale => [22.3 * scale, 0, 119.8],
 const lerp = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share);
 // Plates that hang from a line on his hips or shoulders. top, low: [left end, right end] of the upper and the lower edge, n: which way is
 // out, rows: how many. Each row lies a little over the next one.
-const hang = (top, low, count, rows, thick = 2.6) => {
+const hang = (top, low, point, rows, thick = 2.6) => {
   for (let i = 0; i < rows; i++) {
     const at = index => [0, 1].map(axis => lerp(top[axis], low[axis], index)),
-      shift = (left, offset) => left.map((value, axis) => value + count[axis] * offset),
+      shift = (left, offset) => left.map((value, axis) => value + point[axis] * offset),
       slab = (index, offset) => {
         const [left, right] = at(index);
         return [shift(left, offset), shift(right, offset), shift(right, offset - thick), shift(left, offset - thick)];
@@ -463,10 +463,10 @@ const body = drawn(() => {
     );
     {
       const up = [Math.sin((48 * Math.PI) / 180) * sign, 0, -Math.cos((48 * Math.PI) / 180)],
-        count = [Math.cos((48 * Math.PI) / 180) * sign, 0, Math.sin((48 * Math.PI) / 180)],
+        point = [Math.cos((48 * Math.PI) / 180) * sign, 0, Math.sin((48 * Math.PI) / 180)],
         at = (distance, y, offset) =>
-          shoulderAt(sign).map((value, axis) => value + up[axis] * distance + count[axis] * offset + (axis === 1 ? y : 0));
-      hang([at(-7, -12.4, 10.4), at(-7, 12.4, 10.4)], [at(24.5, -14.6, 14), at(24.5, 14.6, 14)], count, 4);
+          shoulderAt(sign).map((value, axis) => value + up[axis] * distance + point[axis] * offset + (axis === 1 ? y : 0));
+      hang([at(-7, -12.4, 10.4), at(-7, 12.4, 10.4)], [at(24.5, -14.6, 14), at(24.5, 14.6, 14)], point, 4);
       limb(
         at(-7.4, -12.6, 10.6),
         at(-7.4, 12.6, 10.6),
@@ -1000,8 +1000,8 @@ const flag = drawn(() => {
     const slab = (outline, offset, col) => {
         let nextClip = clip(clip(outline, fromShare, 1), toShare, -1);
         nextClip = nextClip.filter((point, index) => {
-          const count = nextClip[(index + 1) % nextClip.length];
-          return Math.hypot(point[0] - count[0], point[1] - count[1]) > 1e-3;
+          const corner = nextClip[(index + 1) % nextClip.length];
+          return Math.hypot(point[0] - corner[0], point[1] - corner[1]) > 1e-3;
         });
         if (nextClip.length > 2)
           loft(

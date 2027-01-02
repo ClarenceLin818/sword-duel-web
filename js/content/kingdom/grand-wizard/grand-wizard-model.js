@@ -50,14 +50,14 @@ export const PARTS = [
         if (i % 2 === 0) {
           const high = i === 0 ? 0.165 : 0.115,
             point = at(i, 1.17, high),
-            length = at(i - 0.8, 1.1, 0.06),
-            radius = at(i + 0.8, 1.1, 0.06),
+            corner = at(i - 0.8, 1.1, 0.06),
+            vector = at(i + 0.8, 1.1, 0.06),
             nextLeft = at(i - 0.8, 1.02, 0.06),
             nextRight = at(i + 0.8, 1.02, 0.06);
-          facing(length, radius, point, out, 'gold');
+          facing(corner, vector, point, out, 'gold');
           facing(nextLeft, nextRight, point, inn, 'gold2');
-          facing(length, nextLeft, point, [length[0] - radius[0], 0, length[2] - radius[2]], 'gold2');
-          facing(radius, nextRight, point, [radius[0] - length[0], 0, radius[2] - length[2]], 'gold2');
+          facing(corner, nextLeft, point, [corner[0] - vector[0], 0, corner[2] - vector[2]], 'gold2');
+          facing(vector, nextRight, point, [vector[0] - corner[0], 0, vector[2] - corner[2]], 'gold2');
         }
       }
       disc(0, y + 0.012, back + ringZ * 1.05, 0.026, 0.034, 0.022, 'gem', 6);

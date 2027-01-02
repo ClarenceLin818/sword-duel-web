@@ -63,12 +63,12 @@ export function walls(tools, map, draw) {
           return [spotX * 100, spotZ * 100, (lerp(highA, highB, storey) + y) * 100];
         },
         faces = [],
-        face = (corners, count) => {
+        face = (corners, point) => {
           const tools = [cos, sin],
-            up = Math.abs(count[2]) > 0.5;
+            up = Math.abs(point[2]) > 0.5;
           faces.push({
             verts: corners,
-            normal: count,
+            normal: point,
             uv: corners.map(corner => [
               corner[0] * tools[0] + corner[1] * tools[1],
               up ? corner[0] * -tools[1] + corner[1] * tools[0] : corner[2],

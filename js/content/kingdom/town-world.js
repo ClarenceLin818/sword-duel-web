@@ -47,7 +47,7 @@ export const bodies = (sky, ramp, over) =>
 // for flat(), moving(at, fn): a group of its own of the pieces that fn adds, on(x, z, up): a place on the ground, draw(pieces), and
 // frame(dt, cam, fired, now), as in area-world.js.
 export function drawTown(map, sky, ramp) {
-  const { land: land, look } = map,
+  const { land, look } = map,
     { R: random, pick } = chance(seedOf(map.seed + ':ground')),
     group = new THREE.Group(),
     toon = options => new THREE.MeshToonMaterial({ gradientMap: ramp, vertexColors: true, ...options }),
@@ -123,9 +123,9 @@ export function drawTown(map, sky, ramp) {
     for (let i = 1; i < river.length; i++) {
       const [start, end] = [river[i - 1], river[i]],
         sideOf = index => {
-          const [share, value] = [river[Math.max(0, index - 1)], river[Math.min(river.length - 1, index + 1)]],
-            distance = Math.hypot(value[0] - share[0], value[1] - share[1]);
-          return [(-(value[1] - share[1]) / distance) * 9, ((value[0] - share[0]) / distance) * 9];
+          const [point, value] = [river[Math.max(0, index - 1)], river[Math.min(river.length - 1, index + 1)]],
+            distance = Math.hypot(value[0] - point[0], value[1] - point[1]);
+          return [(-(value[1] - point[1]) / distance) * 9, ((value[0] - point[0]) / distance) * 9];
         },
         [fromSide, toSide] = [sideOf(i - 1), sideOf(i)],
         y = land.LOW + 0.12,
@@ -141,15 +141,15 @@ export function drawTown(map, sky, ramp) {
   }
   for (const brook of land.BROOKS) {
     const places = [],
-      width = 2.1,
+      world = 2.1,
       pointAt = (share, value) => {
         const [x, z] = brook.put(1.5 * Math.sin(value / 8) + share, value);
         return [x, brook.water, z];
       };
     for (let value = -34; value < 34; value += 2)
       places.push(
-        [pointAt(-width, value), pointAt(width, value + 2), pointAt(width, value), COLOURS.water],
-        [pointAt(-width, value), pointAt(-width, value + 2), pointAt(width, value + 2), COLOURS.water],
+        [pointAt(-world, value), pointAt(world, value + 2), pointAt(world, value), COLOURS.water],
+        [pointAt(-world, value), pointAt(-world, value + 2), pointAt(world, value + 2), COLOURS.water],
       );
     group.add(flat(places, sides()));
   }
@@ -160,9 +160,9 @@ export function drawTown(map, sky, ramp) {
     all_ = [...map.pieces];
   walls(wallTools, land, true);
   if (land.TOWER) {
-    const width = use('tower'),
-      { decks, rim } = tower(width, land, true);
-    all_.push(...width.pieces.filter(piece => piece.own));
+    const world = use('tower'),
+      { decks, rim } = tower(world, land, true);
+    all_.push(...world.pieces.filter(piece => piece.own));
     /* the rest of it is in map.pieces */ for (const list of [decks, rim]) {
       const mesh = flat(list, sides());
       mesh.castShadow = true;
@@ -229,10 +229,10 @@ export function drawTown(map, sky, ramp) {
       const [offX, offY, offZ] = land.SHOT.mouth,
         pointAt = i * 2.4,
         length = (1 + (i % 5)) * (1 - (1 - idle) ** 3),
-        width = 0.5 + (i % 3) * 0.5;
-      mesh.position.set(offX - 1.5 + length, offY - 3 + length * 0.7 + Math.cos(pointAt) * width, offZ + Math.sin(pointAt) * width);
+        world = 0.5 + (i % 3) * 0.5;
+      mesh.position.set(offX - 1.5 + length, offY - 3 + length * 0.7 + Math.cos(pointAt) * world, offZ + Math.sin(pointAt) * world);
       mesh.scale.setScalar((0.22 + (i % 4) * 0.1) * (1 - idle) * (1 + length * 0.4));
     });
   };
-  return { group: group, frame, haze: look.haze, floor: look.floor, t: moveTools, use, toon, moving, on, draw };
+  return { group, frame, haze: look.haze, floor: look.floor, t: moveTools, use, toon, moving, on, draw };
 }

@@ -129,9 +129,9 @@ const drop = (x, ahead, z, radius, col = 'mark') =>
 // ---------- the sword at his side ----------
 // Where the katana is while it is in its scabbard: the hand's place on the hilt, which way the blade points from there, and which way its
 // edge looks (upwards). The moves use it too.
-const unit = value => {
-    const length = Math.hypot(...value);
-    return value.map(x => x / length);
+const unit = list => {
+    const length = Math.hypot(...list);
+    return list.map(x => x / length);
   },
   along = unit([0.5, 0.8, -0.27]),
   up = (() => {
@@ -420,7 +420,7 @@ export const SLEEVES = ({ boards = true } = {}) =>
     const shoulder = shoulderAt(sign),
       elbow = elbowAt(sign),
       direction = unit(elbow.map((value, i) => value - shoulder[i])),
-      count = [-direction[2] * sign, 0, direction[0] * sign];
+      point = [-direction[2] * sign, 0, direction[0] * sign];
     part('clavicle_' + side);
     limb(
       [10 * sign, 0, 118],
@@ -448,7 +448,7 @@ export const SLEEVES = ({ boards = true } = {}) =>
     if (boards) {
       board(
         (colour, distance, offset) =>
-          shoulder.map((value, i) => value + direction[i] * (distance - 5) + count[i] * (9.8 + offset) + [0, -colour, 0][i]),
+          shoulder.map((value, i) => value + direction[i] * (distance - 5) + point[i] * (9.8 + offset) + [0, -colour, 0][i]),
         4,
         7.2,
         12,
@@ -456,8 +456,8 @@ export const SLEEVES = ({ boards = true } = {}) =>
         0.8,
       );
       limb(
-        shoulder.map((value, i) => value + direction[i] * -5.4 + count[i] * 10.6 + [0, -11.5, 0][i]),
-        shoulder.map((value, i) => value + direction[i] * -5.4 + count[i] * 10.6 + [0, 11.5, 0][i]),
+        shoulder.map((value, i) => value + direction[i] * -5.4 + point[i] * 10.6 + [0, -11.5, 0][i]),
+        shoulder.map((value, i) => value + direction[i] * -5.4 + point[i] * 10.6 + [0, 11.5, 0][i]),
         [
           [0, 1.6],
           [0.05, 2.2],
@@ -495,7 +495,7 @@ export const SLEEVES = ({ boards = true } = {}) =>
       10,
     );
     for (const offset of [-3.4, 0, 3.4]) {
-      const pointAt = share => elbow.map((value, i) => value + (wristAt(sign)[i] - value) * share + count[i] * 8.4 + [0, -offset, 0][i]);
+      const pointAt = share => elbow.map((value, i) => value + (wristAt(sign)[i] - value) * share + point[i] * 8.4 + [0, -offset, 0][i]);
       limb(
         pointAt(0.42),
         pointAt(0.92),
@@ -533,8 +533,8 @@ export const SLEEVES = ({ boards = true } = {}) =>
       6,
     );
     limb(
-      wristAt(sign).map((value, i) => value + count[i] * 4),
-      handAt(sign).map((value, i) => value + count[i] * 4.6),
+      wristAt(sign).map((value, i) => value + point[i] * 4),
+      handAt(sign).map((value, i) => value + point[i] * 4.6),
       [
         [0.1, 5],
         [0.3, 6.4],

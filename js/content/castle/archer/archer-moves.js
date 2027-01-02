@@ -136,7 +136,7 @@ export function bossBones(pose) {
 // What hits: the upper part of the bow, [fist, end], in real metres.
 export function bossSticks(pose, size = SCALE) {
   const frame = bossBones(pose).bow;
-  return { bow: [frame.at, add(frame.at, frame.y, BODY.tip)].map(value => value.map(x => x * size)) };
+  return { bow: [frame.at, add(frame.at, frame.y, BODY.tip)].map(list => list.map(x => x * size)) };
 }
 // The bow as it is bent now, in bones B of pose q: points from its lower to its upper end, and where the string is held. The further the
 // string is drawn, the more the ends come back and together.

@@ -17,9 +17,9 @@ export function castle(tools, map) {
             distance = Math.hypot(x, z);
           return [-z / distance, x / distance];
         },
-        share = normalBetween(line[Math.max(0, index - 1)], line[Math.max(1, index)]),
+        point = normalBetween(line[Math.max(0, index - 1)], line[Math.max(1, index)]),
         value = normalBetween(line[Math.min(line.length - 2, index)], line[Math.min(line.length - 1, index + 1)]),
-        material = [share[0] + value[0], share[1] + value[1]],
+        material = [point[0] + value[0], point[1] + value[1]],
         reach = (2 * options) / (material[0] * material[0] + material[1] * material[1]);
       return [line[index][0] + material[0] * reach, line[index][1] + material[1] * reach];
     };

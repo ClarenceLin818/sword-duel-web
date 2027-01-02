@@ -193,7 +193,7 @@ export class GrandStorm {
     this.hide();
     const now = this.view.time,
       beat = Math.floor(now * 20),
-      [point, turned, width] = this.v,
+      [point, turned, entry] = this.v,
       on = share => fighter.state === 'attack' && fighter.move === share,
       gone = vanished(fighter, time),
       floor = (x, z) => this.view.floor(x, z);
@@ -218,7 +218,7 @@ export class GrandStorm {
     this.halo.visible = !gone && live > 0.02;
     this.halo.scale.setScalar(Math.max(0.01, live * (0.8 + 0.7 * rise + 0.08 * Math.sin(now * 17))));
     const matrixWorld = this.giant.bones.staff.matrixWorld,
-      head = width.set(0, BODY.mallow, 0).applyMatrix4(matrixWorld).clone();
+      head = entry.set(0, BODY.mallow, 0).applyMatrix4(matrixWorld).clone();
     if (!gone && live > 0.05) {
       for (const { m: shard, a: nextShard } of this.shards) {
         const angle = nextShard + now * (1.7 + 3 * rise),
@@ -300,9 +300,9 @@ export class GrandStorm {
       y = this.view.floor(at.x, at.z),
       geometry = time < STREAM.from ? 0 : clamp((time - STREAM.from) / 0.12) * (1 - clamp((time - STREAM.to) / 0.18)),
       far = fighter.beam || 12,
-      put = (distance, value) => {
+      put = (distance, entry) => {
         const stream = streamAt({ ...fighter, x: at.x, z: at.z }, distance);
-        return value.set(stream.x, y + stream.up, stream.z);
+        return entry.set(stream.x, y + stream.up, stream.z);
       };
     put(far, turned);
     if (time >= 0.55 && time < STREAM.from)

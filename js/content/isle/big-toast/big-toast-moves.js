@@ -134,7 +134,7 @@ export function bossSticks(pose) {
     result = {};
   for (const side of ['r', 'l']) {
     const frame = bones['stick_' + side];
-    result[side] = [frame.at, add(frame.at, frame.y, BODY.mallow)].map(value => value.map(x => x * SCALE));
+    result[side] = [frame.at, add(frame.at, frame.y, BODY.mallow)].map(list => list.map(x => x * SCALE));
   }
   return result;
 }

@@ -6,7 +6,7 @@ import * as map from './isle-map.js';
 import { FORGET, WORLDS } from '../../definitions/registry.js';
 import './isle-barriers.js';
 import './isle-sound.js';
-const { K: KEYS, at, ground, shore, noise } = map,
+const { K: scale, at, ground, shore, noise } = map,
   DEGREE = Math.PI / 180;
 const COLOURS = {
   sand: '#E0BC7F',
@@ -81,8 +81,8 @@ export function buildIsland(ember, ramp) {
       normalY = alongZ * acrossX - alongX * acrossZ,
       normalZ = alongX * acrossY - alongY * acrossX,
       up = Math.abs(normalY) / Math.hypot(normalX, normalY, normalZ);
-    const pointX = x / KEYS,
-      pointY = z / KEYS,
+    const pointX = x / scale,
+      pointY = z / scale,
       noisy = noise(pointX / 22, pointY / 22),
       way = map.pathDist(pointX, pointY),
       offShore = shore(x, z),
@@ -108,7 +108,7 @@ export function buildIsland(ember, ramp) {
     wet = [],
     seaCell = 2.7,
     seaCol = distance => (distance > -2.2 ? '#7FD8CB' : distance > -5.5 ? '#46BDB6' : distance > -10 ? '#2FA3B4' : '#1D86AE'),
-    isleEdge = (x, z) => map.BOSS.beach - Math.hypot(x - map.BOSS.at[0] * KEYS, z - map.BOSS.at[1] * KEYS);
+    isleEdge = (x, z) => map.BOSS.beach - Math.hypot(x - map.BOSS.at[0] * scale, z - map.BOSS.at[1] * scale);
   const seaCorner = (i, row) => {
     const waveAt = (start, end) => {
       const nextColumn = Math.sin(start * 127.1 + end * 311.7) * 43758.5453;
@@ -163,15 +163,15 @@ export function buildIsland(ember, ramp) {
   sea.add(flat(wide, toon({})));
   // foam in broken strips along both coasts, two sets that come and go in turn
   const foam = [[], []];
-  const strip = (start, end, normalX, normalZ, index) => {
+  const strip = (start, nextEnd, normalX, normalZ, index) => {
     const options = randomIn(0.1, 0.5),
       wobble = randomIn(0.35, 0.8),
       y = 0.05;
     const startNear = [start[0] + normalX * options, y, start[1] + normalZ * options],
-      endNear = [end[0] + normalX * options, y, end[1] + normalZ * options],
-      endFar = [endNear[0] + normalX * wobble, y, endNear[2] + normalZ * wobble],
+      endNear = [nextEnd[0] + normalX * options, y, nextEnd[1] + normalZ * options],
+      end = [endNear[0] + normalX * wobble, y, endNear[2] + normalZ * wobble],
       startFar = [startNear[0] + normalX * wobble, y, startNear[2] + normalZ * wobble];
-    foam[index].push([startNear, endFar, endNear, '#F3FBF6'], [startNear, startFar, endFar, '#F3FBF6']);
+    foam[index].push([startNear, end, endNear, '#F3FBF6'], [startNear, startFar, end, '#F3FBF6']);
   };
   for (const loop of [map.coast])
     loop.forEach((place, i) => {
@@ -282,7 +282,7 @@ export function buildIsland(ember, ramp) {
   }
 
   // ---------- pieces ----------
-  const endFar = {
+  const materials = {
       ...isle.materials,
       iron: { hex: '#3E3B4C' },
       iron2: { hex: '#5A566B' },
@@ -296,9 +296,9 @@ export function buildIsland(ember, ramp) {
       bone: { hex: '#EDE3CE' },
       bush2: { hex: '#4C8C42' },
     },
-    pointAt = [];
+    props = [];
   const add = (shape, [x, y, z], [pitch, yaw, roll], [sizeX, sizeY, sizeZ], material, outward = {}) =>
-    pointAt.push({
+    props.push({
       shape,
       sides: 8,
       location: { x: x * 100, y: z * 100, z: y * 100 },
@@ -455,7 +455,7 @@ export function buildIsland(ember, ramp) {
     const [x, z] = at(...map.CANNON.at),
       y = ground(x, z) - 0.55,
       angle = map.SHOT.tilt,
-      radius = map.CANNON.r * KEYS,
+      radius = map.CANNON.r * scale,
       cos = Math.cos(angle * DEGREE),
       nextColumn = Math.sin(angle * DEGREE),
       piv = [x - 0.4, y + 2.35, z],
@@ -677,14 +677,14 @@ export function buildIsland(ember, ramp) {
     });
   });
   // the campfires on the way stay as they are when Big Toast's erupt
-  group.add(...pieces({ ...isle, materials: endFar, pieces: pointAt }, ramp, { uErupt: { value: 0 } }));
+  group.add(...pieces({ ...isle, materials, pieces: props }, ramp, { uErupt: { value: 0 } }));
 
   // ---------- Big Toast's island: the whole of Ember Isle, turned so that its hills and waterfall stand behind him and its wreck lies
   // between the islands ----------
   const nextGroup = new THREE.Group(),
     eye = { value: new THREE.Vector3() };
   nextGroup.add(...pieces(isle, ramp, { uEye: eye }));
-  nextGroup.position.set(map.BOSS.at[0] * KEYS, map.BOSS.up, map.BOSS.at[1] * KEYS);
+  nextGroup.position.set(map.BOSS.at[0] * scale, map.BOSS.up, map.BOSS.at[1] * scale);
   nextGroup.rotation.y = Math.PI / 2;
   group.add(nextGroup);
   // ---------- what moves ----------
@@ -701,7 +701,7 @@ export function buildIsland(ember, ramp) {
   sky.scale.setScalar(3);
   group.add(sky);
   let time = 0;
-  const [endX, by, endZ] = [map.BOSS.at[0] * KEYS, map.BOSS.up, map.BOSS.at[1] * KEYS];
+  const [endX, by, endZ] = [map.BOSS.at[0] * scale, map.BOSS.up, map.BOSS.at[1] * scale];
   const frame = (dt, cam, since) => {
     time += dt;
     sea.position.y = Math.sin(time * 0.7) * 0.09;
@@ -731,7 +731,7 @@ export function buildIsland(ember, ramp) {
       mesh.scale.setScalar((0.22 + (i % 4) * 0.1) * (1 - share) * (1 + outward));
     });
   };
-  return { group: group, frame, haze: ['#5597C8', 90, 560], floor: ember.materials[ember.floor].hex };
+  return { group, frame, haze: ['#5597C8', 90, 560], floor: ember.materials[ember.floor].hex };
 }
 
 // Everything of an arena but its sky, which stays round the camera here.

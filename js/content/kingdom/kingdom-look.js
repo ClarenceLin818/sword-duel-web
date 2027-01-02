@@ -11,10 +11,10 @@ import { castle } from './kingdom-endzone-look.js';
 import { along } from '../../engines/areas/area-props.js';
 const DEGREE = Math.PI / 180,
   SMALL = ['crate', 'barrel', 'hay'],
-  small = (tools, value, list) => {
+  small = (tools, entry, list) => {
     for (const [what, x, z, ...more] of list) {
       const index = SMALL.indexOf(what),
-        width = index >= 0 ? SMALL[(index + value.props - 1) % 3] : what;
+        width = index >= 0 ? SMALL[(index + entry.props - 1) % 3] : what;
       if (width === 'hay') tools.hay(x, z, 20, false);
       else tools[width](x, z, ...(width === what ? more : []));
     }
@@ -48,8 +48,8 @@ const AREAS = {
         },
       ],
     }),
-    dress: (tools, value) => {
-      const extra = value.size - 9;
+    dress: (tools, entry) => {
+      const extra = entry.size - 9;
       for (const right of [-3.4, 3.4]) tools.tower(-10.6 - extra, right, tools.ground(-2, 0), 1.4, 4.6, 2.6);
       {
         const piece = tools.thing(-10.4 - extra, 0, 0, tools.ground(-2, 0) - tools.ground(-10.4 - extra, 0));
@@ -61,35 +61,35 @@ const AREAS = {
       tools.sign(4.4 + extra, 5.6, 0, 150);
       tools.cart(-4.4, -5.6 - extra, 28);
       tools.milestone(6.6 + extra, -6, 20);
-      small(tools, value, [['barrel', -3.4, 6.6 + extra]]);
+      small(tools, entry, [['barrel', -3.4, 6.6 + extra]]);
       tools.mill(7, -18.6);
     },
   },
   crossing: {
     parts: () => ({ ground: 'meadow', edge: 'field', wall: 1.5, sound: MEADOW }),
-    dress: (tools, value) => {
-      const extra = value.size - 9;
+    dress: (tools, entry) => {
+      const extra = entry.size - 9;
       tools.hay(-7.2 - extra, -3.7, -80);
       tools.hay(-6 - extra, 4.3, -100);
       tools.flag(...tools.beside(0, 5, 0, 1, 0.8), -90, 5.4);
-      small(tools, value, [['hay', 5.8 + extra, -7.1]]);
+      small(tools, entry, [['hay', 5.8 + extra, -7.1]]);
     },
   },
   shrine: {
     parts: () => ({ ground: 'meadow', edge: 'field', wall: 1.5, sound: MEADOW }),
-    dress: (tools, value) => {
-      const size = value.size;
+    dress: (tools, entry) => {
+      const size = entry.size;
       tools.shrine(0, 1.5 - size, 90);
       tools.hay(-0.72 * size, 0.36 * size, -20, false);
-      small(tools, value, [['crate', 4.6, 2.6, 0.9, -20]]);
+      small(tools, entry, [['crate', 4.6, 2.6, 0.9, -20]]);
     },
   },
   bridge: {
-    parts: value => ({
+    parts: entry => ({
       ground: 'meadow',
       edge: 'cobble',
       wall: 1.7,
-      grounds: [{ is: 'slab', x: [-value.long / 2 - 0.5, value.long / 2 + 0.5] }],
+      grounds: [{ is: 'slab', x: [-entry.long / 2 - 0.5, entry.long / 2 + 0.5] }],
       sound: {
         loops: {
           stream: {
@@ -104,20 +104,20 @@ const AREAS = {
         },
       },
     }),
-    dress: (tools, value) => {
+    dress: (tools, entry) => {
       for (const side of [-1, 1]) {
         const piece = tools.thing(0, side * 3.42, 0, -tools.ground(0, side * 3.42) + tools.frame.up(-2.8));
         piece('cylinder', [0, 0, 0], [0, 0, 90], [4.6, 4.6, 0.12], 'dark', { sides: 14, ...TRIM });
         for (const x of [-1, 1]) {
-          const movedX = x * (value.long / 2 - 0.1);
+          const movedX = x * (entry.long / 2 - 0.1);
           tools.lamp(movedX, side * 3.5, tools.frame.up(0.95));
         }
       }
-      if (value.props > 1) small(tools, value, [['crate', -value.long / 2 - 1.4, 2.6, 0.8]]);
+      if (entry.props > 1) small(tools, entry, [['crate', -entry.long / 2 - 1.4, 2.6, 0.8]]);
     },
   },
   camp: {
-    parts: ({ size: size }) => {
+    parts: ({ size }) => {
       const extra = size - 10;
       return {
         ground: 'meadow',
@@ -129,7 +129,7 @@ const AREAS = {
           [-5.4, -15 - extra, 90, 6.6, 5.6, null, 5.3, 3.4, 0],
           [3.2, -14.6 - extra, 90, 7, 5.6, null, 5.3, 3.8, 1],
           [9, 15 + extra, -90, 5.6, 5, null, 5.3, 3.4, 0],
-        ].map(height => [...height, EAVES[0]]),
+        ].map(point => [...point, EAVES[0]]),
         sound: {
           phrase: 'market',
           loops: { torches: { seconds: 20, loud: 0.3, at: [[0, 0, 1.5, 13]] } },
@@ -140,18 +140,18 @@ const AREAS = {
         },
       };
     },
-    dress: (tools, value) => {
-      const extra = value.size - 10;
+    dress: (tools, entry) => {
+      const extra = entry.size - 10;
       tools.gather(0, 0, 1.15);
       for (const [x, z, turn, size, material] of [
         [4.5, 5.7 + extra, -95, 1.8],
         [-4.4, 6.2 + extra, -60, 1.7, 'red'],
         [-3.4, -6.4 - extra, 80, 1.7],
-      ].slice(0, value.huts))
+      ].slice(0, entry.huts))
         tools.tent(x, z, turn, size, material);
-      tools.rack(-0.9 + (value.huts > 2 ? 3 : 0), -9.5 - extra, 90);
+      tools.rack(-0.9 + (entry.huts > 2 ? 3 : 0), -9.5 - extra, 90);
       tools.cart(5.6 + extra * 0.7, 2.6, -100, false);
-      small(tools, value, [
+      small(tools, entry, [
         ['crate', 4.6, -6.6 - extra, 0.9],
         ['crate', 5.6, -6.2 - extra, 0.7],
       ]);
@@ -176,8 +176,8 @@ const AREAS = {
         sound: { phrase: 'market', singles: [{ files: ['dove1', 'dove2'], every: [9, 22], loud: 0.28 }] },
       };
     },
-    dress: (tools, value) => {
-      const long = value.long,
+    dress: (tools, entry) => {
+      const long = entry.long,
         scale = long / 22,
         x = long - 5;
       tools.sign(2.2, -2.2, 0, 90, -80);
@@ -206,15 +206,15 @@ const AREAS = {
       } // the balcony over the street: a stone front with a banner
       tools.flag(...tools.beside(long + 7.4, -2, 0, -1, 0.7), 0, 4.8, undefined, false);
       tools.bench(long + 6.6, 3, 0);
-      if (value.props > 1) small(tools, value, [['crate', 3, -3, 0.8]]);
+      if (entry.props > 1) small(tools, entry, [['crate', 3, -3, 0.8]]);
     },
   },
   rampart: {
     parts: () => ({ ground: 'cobble', edge: 'town', wall: 2.8 }),
-    dress: (tools, value) => {
-      const scale = value.long - 22;
+    dress: (tools, entry) => {
+      const scale = entry.long - 22;
       tools.planks([0.3, 3.2], [2.9, 8.2], 8);
-      small(tools, value, [
+      small(tools, entry, [
         ['crate', 7.4, 10.9, 0.7],
         ['barrel', 14.6 + scale * 0.6, 12.2],
       ]);
@@ -239,9 +239,9 @@ const AREAS = {
   },
   green: {
     parts: () => ({ ground: 'meadow', edge: 'yard', wall: 2.9 }),
-    dress: (tools, value) => {
-      if (value.props > 1)
-        small(tools, value, [
+    dress: (tools, entry) => {
+      if (entry.props > 1)
+        small(tools, entry, [
           ['crate', 7, 5, 0.8],
           ['barrel', -2, 4.4],
         ]);
@@ -261,8 +261,8 @@ const AREAS = {
         ],
       },
     }),
-    dress: (tools, value) => {
-      const extra = value.long - 12;
+    dress: (tools, entry) => {
+      const extra = entry.long - 12;
       tools.stand(0, -14.6, 90, tools.frame.up(1.2));
       tools.tent(-2.5, 16.2, -90, 2.1);
       tools.tent(5, 16, -90, 2.3, 'red');
@@ -278,8 +278,8 @@ const AREAS = {
       tools.dummy(21.4 + extra, -5.6, 150);
       tools.dummy(-20 - extra, -6.6, 30);
       tools.rack(19.6 + extra, 6.6, -140);
-      if (value.props > 1)
-        small(tools, value, [
+      if (entry.props > 1)
+        small(tools, entry, [
           ['crate', -14 - extra, -9.6, 0.8],
           ['barrel', 14 + extra, -9.6],
         ]);
@@ -287,7 +287,7 @@ const AREAS = {
   },
   winding: {
     parts: () => ({ ground: 'cobble', edge: 'castle', wall: 3 }),
-    dress: (tools, value, areaParts) => {
+    dress: (tools, entry, areaParts) => {
       const wayLine = areaParts.ways[0].p,
         count = wayLine.length,
         way = i => (Math.atan2(wayLine[i + 1][1] - wayLine[i][1], wayLine[i + 1][0] - wayLine[i][0]) * 180) / Math.PI,
@@ -295,16 +295,16 @@ const AREAS = {
           wayLine[i][0] + (wayLine[i + 1][0] - wayLine[i][0]) * row,
           wayLine[i][1] + (wayLine[i + 1][1] - wayLine[i][1]) * row,
         ],
-        first = value.route === 'wall' ? 1 : 0;
-      tools.gate(...on(first, value.route === 'wall' ? 0.3 : 0.37), way(first), 3.1, 6, 3.2);
+        first = entry.route === 'wall' ? 1 : 0;
+      tools.gate(...on(first, entry.route === 'wall' ? 0.3 : 0.37), way(first), 3.1, 6, 3.2);
       for (const [i, share] of [[count - 2, 0.5]])
         tools.pair(...on(i, share), -Math.sin((way(i) * Math.PI) / 180), Math.cos((way(i) * Math.PI) / 180));
-      if (value.route === 'wall') tools.tower(13.6, 18.2, tools.frame.up(5.5), 2, 7.5, 4);
-      if (value.props > 1) small(tools, value, [['crate', ...tools.beside(...on(count - 3, 0.3), 0, 1, -0.9)]]);
+      if (entry.route === 'wall') tools.tower(13.6, 18.2, tools.frame.up(5.5), 2, 7.5, 4);
+      if (entry.props > 1) small(tools, entry, [['crate', ...tools.beside(...on(count - 3, 0.3), 0, 1, -0.9)]]);
     },
   },
   warcamp: {
-    parts: ({ size: size }) => ({
+    parts: ({ size }) => ({
       ground: 'cobble',
       edge: 'castle',
       wall: 3.1,
@@ -318,9 +318,9 @@ const AREAS = {
         ],
       },
     }),
-    dress: (tools, value) => {
-      const extra = value.size - 14,
-        two = value.platforms > 1;
+    dress: (tools, entry) => {
+      const extra = entry.size - 14,
+        two = entry.platforms > 1;
       tools.gather(0, 0, 1.5);
       tools.tent(-4.4, -9.2 - extra, 80, 1.8);
       tools.tent(-0.1, -11.8 - extra, 90, 1.9, 'red');
@@ -331,7 +331,7 @@ const AREAS = {
         tools.dummy(5, 10.4 + extra, -130);
         tools.dummy(7.4 + extra, 8.4, -140);
       }
-      small(tools, value, [
+      small(tools, entry, [
         ['crate', 8.6 + extra, 4.8, 1, 10],
         ['crate', 9.8 + extra, 4.2, 0.75],
         ['barrel', 8 + extra, 6.2],
@@ -341,8 +341,8 @@ const AREAS = {
       tools.tower(6.5 + extra * 0.5, 16.3 + extra, y, 2.3, 8.5, 4.6);
       tools.tower(-7.4, 15.6 + extra, y, 1.9, 7.5, 4);
       tools.tower(17.6 + extra, 6.4, y, 1.9, 8, 4.2);
-      tools.platform(9, -4, 90, { long: 4, wide: 4, up: value.up + 0.5, ramp: 5.5 });
-      if (two) tools.platform(3, 7.8, 0, { long: 4, wide: 4, up: value.up + 0.5, ramp: 5.5 });
+      tools.platform(9, -4, 90, { long: 4, wide: 4, up: entry.up + 0.5, ramp: 5.5 });
+      if (two) tools.platform(3, 7.8, 0, { long: 4, wide: 4, up: entry.up + 0.5, ramp: 5.5 });
     },
   },
   hideaway: {
@@ -360,7 +360,7 @@ const AREAS = {
         singles: [{ files: ['dove1', 'dove2'], every: [9, 22], loud: 0.28 }],
       },
     }),
-    dress: (tools, value) => {
+    dress: (tools, entry) => {
       tools.stone(-1.6, -2.5, 1.5, 0.7);
       {
         const piece = tools.thing(-1.6, -2.5);
@@ -373,21 +373,21 @@ const AREAS = {
         [-2.2, 1.7],
       ])
         tools.bed(x, z);
-      if (value.props > 1) small(tools, value, [['crate', 2, 2, 0.7]]);
+      if (entry.props > 1) small(tools, entry, [['crate', 2, 2, 0.7]]);
     },
   }, // flowers lead there
   stair: {
     parts: () => ({ ground: 'cobble', edge: 'parapet', wall: 0.8 }),
-    dress: (tools, value) => {
-      const long = value.long;
+    dress: (tools, entry) => {
+      const long = entry.long;
       tools.steps(1.2, long + 0.8, 7.8);
       for (const share of [0.1, 0.45, 0.8])
         for (const side of [-1, 1]) {
           const x = 1 + long * share,
-            piece = tools.thing(x, side * 4.5, 0, tools.frame.up(value.up * share) - tools.ground(x, side * 4.5));
+            piece = tools.thing(x, side * 4.5, 0, tools.frame.up(entry.up * share) - tools.ground(x, side * 4.5));
           piece('box', [0, 1.1, 0], [0, 0, 0], [1, 1, 3.6], 'stoneLight');
           piece('box', [0, 3, 0], [0, 0, 0], [1.25, 1.25, 0.25], 'stoneDark', TRIM);
-          tools.flag(x, side * 4.5, 180, 5.4, tools.frame.up(value.up * share + 3), false);
+          tools.flag(x, side * 4.5, 180, 5.4, tools.frame.up(entry.up * share + 3), false);
         }
     },
   },
@@ -406,11 +406,11 @@ const AREAS = {
         ],
       },
     }),
-    dress: (tools, value) => {
-      const extra = value.size - 14;
+    dress: (tools, entry) => {
+      const extra = entry.size - 14;
       tools.tent(-5, -10.4 - extra, 60, 1.9);
       tools.rack(6.4, -9.4 - extra, 130);
-      small(tools, value, [
+      small(tools, entry, [
         ['crate', -7.4, 8.8 + extra, 1, 15],
         ['crate', -7.8, 10 + extra, 0.8],
         ['barrel', 3.4, 11.2 + extra],

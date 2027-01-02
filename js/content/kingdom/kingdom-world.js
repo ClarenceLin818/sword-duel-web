@@ -20,7 +20,7 @@ const { ground } = LAND,
 // square: the layout of Kingsbell Square.
 export function buildKingdom(square, ramp) {
   const width = drawTown(KINGDOM_MAP, square, ramp),
-    { group: group, moving, toon } = width,
+    { group, moving, toon } = width,
     { add, thing, bell } = width.t,
     [endX, endZ] = LAND.BOSS.at;
   {
@@ -56,13 +56,13 @@ export function buildKingdom(square, ramp) {
     );
     return movedGroup;
   });
-  const grating = (x, z, width, height, yaw = 0) =>
+  const grating = (x, z, world, height, yaw = 0) =>
       moving([x, ground(x, z), z], () => {
         const tools = thing([0, 0, 0], yaw),
-          count = Math.round(width / 0.5);
+          count = Math.round(world / 0.5);
         for (let i = 0; i <= count; i++)
-          tools('box', [0, height / 2, -width / 2 + (i * width) / count], [0, 0, 0], [0.14, 0.14, height], 'iron');
-        for (const share of [0.15, 0.5, 0.88]) tools('box', [0, height * share, 0], [0, 0, 0], [0.2, width, 0.14], 'iron');
+          tools('box', [0, height / 2, -world / 2 + (i * world) / count], [0, 0, 0], [0.14, 0.14, height], 'iron');
+        for (const share of [0.15, 0.5, 0.88]) tools('box', [0, height * share, 0], [0, 0, 0], [0.2, world, 0.14], 'iron');
       }),
     mouth = grating(bridge.mouth + 0.2, bridge.z, 4.4, 3.4),
     wickets = [308.1, 333.9].map(x => {
@@ -193,12 +193,12 @@ export function buildKingdom(square, ramp) {
       chain.children.forEach(mesh => mesh.scale.set(Math.hypot(offX, offY), 1, 1));
     });
     const seconds = after ? after.doors : -1,
-      bearing = LAND.doorAt(seconds),
-      gap = door.half - door.long * Math.cos(bearing);
+      world = LAND.doorAt(seconds),
+      gap = door.half - door.long * Math.cos(world);
     leaves.forEach((leaf, i) => {
-      leaf.rotation.y = (i ? -1 : 1) * bearing;
+      leaf.rotation.y = (i ? -1 : 1) * world;
     });
-    glow.visible = bearing > 0.012 && seconds < 20;
+    glow.visible = world > 0.012 && seconds < 20;
     if (glow.visible) {
       const count = Math.min(gap, 2.6),
         y = 17.06,
@@ -228,7 +228,7 @@ export function buildKingdom(square, ramp) {
         );
     });
   };
-  return { group: group, frame, haze: width.haze, floor: width.floor };
+  return { group, frame, haze: width.haze, floor: width.floor };
 }
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come

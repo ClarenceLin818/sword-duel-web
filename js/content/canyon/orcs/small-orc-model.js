@@ -13,13 +13,12 @@ const HEAD = { size: [0.92, 0.9, 0.92], at: [0, 2, 126.5] },
 const smaller = (group, bone, { size: [width, depth, height], at: [x, ahead, z] }, cut) => {
   const own = CHOP.find(part => part.bone === bone && part.group === group),
     count = cut ? own.c.indexOf(cut) : own.c.length,
-    value = [];
+    list = [];
   for (let i = 0; i < count * 9; i += 3)
-    value.push(x - own.v[i] * 100 * width, -(ahead + own.v[i + 2] * 100 * depth), z + own.v[i + 1] * 100 * height);
+    list.push(x - own.v[i] * 100 * width, -(ahead + own.v[i + 2] * 100 * depth), z + own.v[i + 1] * 100 * height);
   // Left and right change places in the other game's axes, so every triangle is turned round.
   const offset = [];
-  for (let i = 0; i < value.length; i += 9)
-    offset.push(...value.slice(i, i + 3), ...value.slice(i + 6, i + 9), ...value.slice(i + 3, i + 6));
+  for (let i = 0; i < list.length; i += 9) offset.push(...list.slice(i, i + 3), ...list.slice(i + 6, i + 9), ...list.slice(i + 3, i + 6));
   return { bone: bone === 'chest' ? 'spine_03' : 'head', group, v: offset, c: own.c.slice(0, count) };
 };
 const face = () => [

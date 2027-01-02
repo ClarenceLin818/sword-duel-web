@@ -238,12 +238,12 @@ export function buildSamurai(ramp, arena) {
         const start = pts[i - 1],
           end = pts[i],
           fromSide = at(i - 1),
-          count = at(i),
+          point = at(i),
           quad = [
             [start[0] - fromSide[0], height, start[1] - fromSide[1]],
             [start[0] + fromSide[0], height, start[1] + fromSide[1]],
-            [end[0] + count[0], height, end[1] + count[1]],
-            [end[0] - count[0], height, end[1] - count[1]],
+            [end[0] + point[0], height, end[1] + point[1]],
+            [end[0] - point[0], height, end[1] - point[1]],
           ];
         place.push([quad[0], quad[1], quad[2], cos], [quad[0], quad[2], quad[3], cos]);
       }
@@ -294,15 +294,15 @@ export function buildSamurai(ramp, arena) {
       '#5F97A2',
     );
     nextGroup.add(flat(place, toon({ side: THREE.DoubleSide })));
-    const width = [];
+    const entry = [];
     for (const [x, z, start, end, height] of map.FIELDS) {
       const cornerAt = (i, row) => [x + i * start, height + 0.05, z + row * end];
-      width.push(
+      entry.push(
         [cornerAt(-1, -1), cornerAt(1, 1), cornerAt(1, -1), '#A9BDB0'],
         [cornerAt(-1, -1), cornerAt(-1, 1), cornerAt(1, 1), '#9FB5AB'],
       );
     }
-    nextGroup.add(flat(width, toon({ side: THREE.DoubleSide })));
+    nextGroup.add(flat(entry, toon({ side: THREE.DoubleSide })));
   }
 
   // ---------- pieces ----------
@@ -630,7 +630,7 @@ export function buildSamurai(ramp, arena) {
   }
 
   // ---------- the emblem of the Shogun: one drop of blood ----------
-  const drop = (share, [ahead, up, right], height, side = 1) => {
+  const drop = (list, [ahead, up, right], height, side = 1) => {
     const width = height / 3,
       folds = [];
     for (let i = 0; i <= 8; i++) {
@@ -644,8 +644,8 @@ export function buildSamurai(ramp, arena) {
         return [Math.cos(angle) * width, -height / 2 + width + Math.sin(angle) * width];
       }),
     ];
-    const count = share.at(side, 0, 0).map((value, i) => value - share.at(0, 0, 0)[i]);
-    shell([pts.map(([spotX, spotZ]) => share.at(ahead, up + spotZ, right + spotX))], 'blood', {
+    const count = list.at(side, 0, 0).map((value, i) => value - list.at(0, 0, 0)[i]);
+    shell([pts.map(([spotX, spotZ]) => list.at(ahead, up + spotZ, right + spotX))], 'blood', {
       normal: count,
       thin: true,
       castShadow: false,
@@ -1666,16 +1666,16 @@ export function buildSamurai(ramp, arena) {
     for (let index = 0; index < 1500; index++) {
       const x = randomIn(95, 143),
         z = randomIn(8, 31),
-        height = floorAt(x, z);
+        entry = floorAt(x, z);
       if (
-        height.d < 0.55 ||
+        entry.d < 0.55 ||
         map.edge(x, z) < 3.2 ||
         map.HOUSES.some(house => Math.abs(house[0] - x) < 5 && Math.abs(house[1] - z) < 4.6) ||
         (Math.abs(x - 103) < 0.7 && z < 16) ||
         solid.some(stone => Math.hypot(stone[0] - x, stone[1] - z) < (stone[3] == null ? stone[2] : 0) + 0.75)
       )
         continue;
-      if (index % 2 && height.d > 3.5) continue;
+      if (index % 2 && entry.d > 3.5) continue;
       bamboo(x, z, randomIn(0.9, 1.15));
     }
   }
@@ -2326,7 +2326,7 @@ export function buildSamurai(ramp, arena) {
     }
   }
 
-  const draw = list => pieces({ ...nextSky, materials: materials, pieces: list }, ramp);
+  const draw = list => pieces({ ...nextSky, materials, pieces: list }, ramp);
   nextGroup.add(...draw(points));
   {
     const keep = points,

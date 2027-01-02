@@ -324,8 +324,8 @@ for (const side of [-1, 1]) {
   );
 }
 {
-  const count = [-0.325, 0.13, 0.045, 0.035];
-  box(count[0], count[1], count[2], 0.018, count[3], 0.018, 'gold', 0.3);
+  const point = [-0.325, 0.13, 0.045, 0.035];
+  box(point[0], point[1], point[2], 0.018, point[3], 0.018, 'gold', 0.3);
 } // a ring in his left ear
 // a tall crest of chunky tufts from the forehead down to the neck
 for (let i = 0; i < 8; i++) {

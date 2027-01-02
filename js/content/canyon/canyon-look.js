@@ -26,12 +26,12 @@ export const LOOK = {
     roof: ['#6B4640', '#5B3B39'],
   },
   // Along a road: pairs of torches and pikes, as far along it as the map says.
-  road: (share, { p: path }, areaProps) => {
+  road: (entry, { p: path }, areaProps) => {
     const at = share => along(path, share);
-    for (const torch of areaProps.torches || []) share.pair(...at(torch));
+    for (const torch of areaProps.torches || []) entry.pair(...at(torch));
     for (const pike of areaProps.pikes || []) {
       const [x, z, offX, offZ] = at(pike);
-      for (const side of [-1, 1]) share.pike(...share.beside(x, z, offX * side, offZ * side, 0.6), -60 * side, 3.2, 0.8);
+      for (const side of [-1, 1]) entry.pike(...entry.beside(x, z, offX * side, offZ * side, 0.6), -60 * side, 3.2, 0.8);
     }
   },
   // Loose things on the walls and beside the ways.

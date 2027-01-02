@@ -391,7 +391,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
           radius = Math.sqrt(1 - y * y);
         return [radius * Math.cos(angle), y, radius * Math.sin(angle)];
       },
-      face = distance => distance[2] > 0.34 && distance[1] < 0.66;
+      face = point => point[2] > 0.34 && point[1] < 0.66;
     // a cloud of lumps, and all over it thin kinked wisps
     for (let i = 0; i < 30; i++) {
       const depth = ways(30, i),
@@ -469,7 +469,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
     );
     part('fore_' + side, 'young');
     {
-      const width = [
+      const list = [
         [-0.035, 0.054, 0.054, 0],
         [0.06, 0.062, 0.08, -0.02],
         [0.15, 0.062, 0.13, -0.065],
@@ -477,7 +477,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [0.245, 0.058, 0.18, -0.115],
       ];
       loft(
-        width.map(([y, x, depth, z]) => ring(x, depth, y, 0, z, 10, 0.5, 1)),
+        list.map(([y, x, depth, z]) => ring(x, depth, y, 0, z, 10, 0.5, 1)),
         (i, corner) => (i === 3 ? 'cream' : corner % 2 ? 'robe' : 'robe2'),
       );
       loft(
