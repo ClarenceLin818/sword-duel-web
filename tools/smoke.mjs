@@ -37,7 +37,9 @@ async function prepare() {
   // Opens every page of the menu that can be reached from these, as the buttons do, and comes back. Gives the names of those that break. paged: all that were opened.
   window.paged=new Set(); window.leafs=roots => { const broken=[], was=[ui.path,ui.open], seen=new Set(), visit=path => { const name=path.at(-1); if (seen.has(name)) return; seen.add(name); window.paged.add(name); let rows=[];
     try { ui.open=true; ui.path=path; ui.draw(0); rows=ui.pages[name]().rows; } catch (e) { broken.push(`page ${path.join(' > ')}: ${e.message}`); } for (const r of rows) if (r.go) visit([...path,r.go]); };
-    for (const r of roots) visit([r]); [ui.path,ui.open]=was; ui.draw(0); return broken; }; }
+    for (const r of roots) visit([r]);
+    for (const name in ui.pages) if (!seen.has(name)) try { ui.path=['main',name]; ui.draw(0); window.paged.add(name); } catch {} // not meant for now, perhaps: it only has to work at some time
+    [ui.path,ui.open]=was; ui.draw(0); return broken; }; }
 
 const nameOf=([kind,,id]) => [kind,id].filter(Boolean).join(' '), began=Date.now(); let ways=[], done=0;
 async function plays({ page, errors }, way) {
@@ -64,8 +66,10 @@ async function plays({ page, errors }, way) {
 const first=await opened(); if (first.errors.length) failed.push(`FAIL title: ${[...new Set(first.errors)].slice(0,6).join('\n     ')}`); else {
   const broken=await first.page.evaluate(() => window.leafs(['title'])); if (broken.length) failed.push(`FAIL title: ${broken.join('\n     ')}`);
   ways=(await first.page.evaluate(() => window.ways)).filter(w => !args.length||args.some(a => nameOf(w).includes(a))); const left=[...ways];
-  const works=async at => { while (left.length) { const way=left.shift(); if (await plays(at,way)) continue; await at.page.close(); at=await opened(); } };
-  await Promise.all(Array.from({ length:Math.min(4,os.availableParallelism(),ways.length) },async (_,i) => works(i?await opened():first))); }
+  const paged=new Set(), names=await first.page.evaluate(() => Object.keys(window.duel.ui.pages)), note=async at => { for (const n of await at.page.evaluate(() => [...window.paged]).catch(() => [])) paged.add(n); };
+  const works=async at => { while (left.length) { const way=left.shift(); const fine=await plays(at,way); await note(at); if (fine) continue; await at.page.close(); at=await opened(); } };
+  await Promise.all(Array.from({ length:Math.min(4,os.availableParallelism(),ways.length) },async (_,i) => works(i?await opened():first)));
+  const never=names.filter(n => !paged.has(n)); if (!args.length&&never.length) failed.push(`FAIL menu: these pages open nowhere: ${never.join(', ')}`); }
 await browser.close(); server.close();
 if (!done&&!failed.length) failed.push('FAIL nothing to play has such a name');
 for (const f of failed) console.log(f); console.log(`Browser: ${Math.max(0,done-failed.length)} of ${ways.length} ways to play work, ${Math.round((Date.now()-began)/1000)} s`); process.exit(failed.length?1:0);
