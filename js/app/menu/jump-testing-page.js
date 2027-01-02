@@ -1,0 +1,23 @@
+// The places for trying the jump, in God mode.
+import { SPOTS } from '../../definitions/jump-spots.js';
+import { LANDS } from '../../engines/boss-levels.js';
+
+export function jumpTestingPage({ game, act, ui, note, head }) {
+  return () => ({
+    h: 'Jump Testing',
+    sub: game.trial ? `Now at: ${SPOTS[game.trial.at].name}` : '',
+    big: 1,
+    rows: [
+      ...(game.trial
+        ? [act('Try it again', () => game.tryJump(game.trial.at)), act('End Jump Testing', () => game.endTrial('Back in your game.'))]
+        : []),
+      ...LANDS.flatMap(l => [
+        head(l.name),
+        ...SPOTS.map((s, n) => [s, n])
+          .filter(([s]) => s.land === l.id)
+          .map(([s, n]) => act(s.name, () => game.tryJump(n))),
+      ]),
+      ...(ui.dev === 'key' ? [note('While testing, T tries the same place again and N goes to the next one.')] : []),
+    ],
+  });
+}

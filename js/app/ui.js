@@ -1,73 +1,29 @@
 // The fight screen and the menu. Layout, wording and rules follow the game's menu design; the title and invite pages are new.
-import { ARMS, WEAPON_IDS, RULES, THROW, roundNumber } from '../rules/sim.js';
-import { ARENAS, WEAPONS, TOOLS } from '../definitions/catalog.js';
+import { ARMS, RULES, THROW, roundNumber } from '../rules/sim.js';
+import { WEAPONS, TOOLS } from '../definitions/catalog.js';
 import { has, count } from '../definitions/items.js';
 import { TOOL } from '../rules/player-tools.js';
-import { GIFT, nearGift } from '../engines/helping-hand.js';
+import { nearGift } from '../engines/helping-hand.js';
 import { BOSSES } from '../engines/bosses.js';
 import { gauge } from '../rules/effects.js';
-import { MOBS, mobCalled } from '../engines/mobs.js';
+import { mobCalled } from '../engines/mobs.js';
 import { LESSONS } from './tutorial.js';
-import { PRESETS } from '../rules/bot.js';
 import { ISLAND } from '../engines/level-rules.js';
-import { LANDS, landOf, tripOf } from '../engines/boss-levels.js'; import { RUN, PORTAL, geared } from '../rules/run.js';
+import { LANDS } from '../engines/boss-levels.js'; import { RUN, PORTAL } from '../rules/run.js';
 import { drawMap, drawMini } from '../drawing/level-map.js';
 import { SPOTS } from '../definitions/jump-spots.js';
-import { TABS, GOD, mapPage, levelPage, bagPage, soulsBar } from './level-menu.js';
+import { soulsBar } from './souls-bar.js';
 import { FACE, LOOKS } from '../drawing/view.js';
+import { MAPS, TUNE, offers, levelSettings, wname } from './settings.js';
+import { SIDES } from './menu/menu-parts.js';
+import { GUN_ICON, SPIN_ICON } from './menu/tool-icons.js';
+import { TABS, GOD, createMenuPages } from './menu/menu-pages.js';
 import { Inspector } from './inspect.js';
-import { drills, drill } from '../rules/drills.js';
-import { PAD, MOUSE, nice, DEFAULT_KEYS } from './input.js';
+import { PAD, MOUSE, nice } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
-export const MAPS=ARENAS.map(a => [a.name,a.picture,a.across]);
-const SIDES=['Red team','Teal team'];
-// What falling costs in a Run with friends, for the menus.
-const BACK=`Whoever falls can be brought back: throw your weapon at them where they lie, and they get up with ${ISLAND.revive.health*100}% of their health. On the first map they are also back at the start by themselves after a few seconds, on the later ones not before the next map. The Run is over when all of you are down at once.`;
-// The same with friends on a single map, and what one starts there with.
-const comeback=L => L===RUN?BACK:`Whoever falls can be brought back: throw your weapon at them where they lie, and they get up with ${ISLAND.revive.health*100}% of their health. ${L.tier===1?`They are also back ${L.at} by themselves after a few seconds. `:''}It is over when all of you are down at once.`;
-const kit=L => {
-  const p=geared(L.tier);
-  return [`${p.upDamage} in weapon damage`,`${p.upHealth} in health`,`${p.upPosture} in posture`,...(p.upSpeed?[`${p.upSpeed} in attack speed`]:[])].join(', ')+` and ${p.souls} Souls to spend`; };
 const LINES=Object.fromEntries(WEAPONS.map(w => [w.id,w.line]));
-export const wname=id => id[0].toUpperCase()+id.slice(1);
-const BEHAVE={ 'Stand still':['idle','Does nothing. Good for testing attacks and damage.'],
-  'Block only':['block','Always holds block. Good for testing posture breaks. Attacks that flash yellow or red still hit it.'],
-  'Parry only':['parry','Tries to parry every attack that can be parried, at the chance set below.'],
-  'Dodge only':['dodge','Tries to dodge every attack and does nothing else. Good for chasing a moving target.'],
-  'Attack only':['attack','Attacks and never defends. Good for practising your parry.'], 'Full duel':['full','Attacks, blocks, parries, dodges and dashes like a player.'] };
-const ATTACK={ Any:'any', 'One attack':1, 'Two attacks':2, 'Three attacks':3, 'Five attacks':5, 'Charged attack':'thrust' };
-// The shotgun beside your bars, as Sekiro shows its tools: what it is, the button, that it never runs out, and how long it still takes to be ready.
-const GUN_ICON='<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-32 32 32)"><path class="w" d="M1 34l13-7h9v11h-6L5 47z"/><path class="m" d="M19 23h14v14H19z"/><path class="s" d="M32 23h26v5.5H32z"/><path class="d" d="M32 29.5h26V35H32z"/><path class="w" d="M34 35h13v5H36z"/><path class="g" d="M56 21.5h5v15h-5z"/><path class="g" d="M23 37h7v2h-5v5h-2z"/></g></svg>';
-const SPIN_ICON='<svg viewBox="0 0 64 64" aria-hidden="true">'+[0,120,240].map(a => `<path class="m" transform="rotate(${a} 32 32)" d="M29 26C30 12 42 4 58 9 47 12 42 19 38 30z"/>`).join('')+'<circle class="g" cx="32" cy="32" r="6"/></svg>';
-const RARE=['Five attacks']; // choices only for an opponent who has them (adds in mobs.js)
-const offers=(mob, k, x) => !mob.lacks?.[k]?.includes(x)&&(!RARE.includes(x)||!!mob.adds?.[k]?.includes(x));
-const TUNE=['react','parry','blockc','pause','combo','thrust','dodge','dash'],
-  level=n => { const p=PRESETS[n.toLowerCase()]; return { react:p.reaction, parry:p.parry*100, blockc:p.block*100, pause:p.pause, combo:p.combo, thrust:p.thrust*100, dodge:p.dodge*100, dash:p.dash*100 }; };
 const touchy=() => matchMedia('(pointer:coarse)').matches;
-export const defaults=() => ({ name:'', map:0, wep:'quillblade', boss:BOSSES[0].name, god:'Off', rival:MOBS[0].name, botw:'Same as yours', beh:'Full duel', diff:'Normal',
-  atk:'Any', ...level('Normal'), hold:'Off', endless:'Off', master:80, fx:90, music:80, place:80, qual:matchMedia('(pointer:coarse)').matches?'Medium':'High', ret:'On',
-  lockUsed:'Off', aim:'Locked on', mouse:1.5, stick:1, invert:'Off', fell:{}, shake:100, flash:'Full', hud:100, ping:'On', pvp:'Free-for-all', inspect:'Off', keyset:4,
-  keys:structuredClone(DEFAULT_KEYS) });
-// Settings saved by an older version. New buttons get their usual key, or none if the player already uses that key for something else.
-export function restore(old) {
-  const S=defaults(); if (!old||typeof old!=='object') return S;
-  // Fights used to start with a free camera, and that was saved for everyone, so only a choice made since then counts.
-  for (const k in S) if (k!=='keys'&&k!=='keyset'&&(k!=='aim'||old.keyset>=4)&&typeof old[k]===typeof S[k]) S[k]=old[k];
-  if (S.botw!=='Same as yours'&&!WEAPON_IDS.includes(S.botw.toLowerCase())) S.botw='Same as yours'; // a weapon that has been taken out
-  if (!BOSSES.some(b => b.name===S.boss)) S.boss=BOSSES[0].name; S.rival=mobCalled(S.rival).name;
-  if (!('dodge' in old)&&PRESETS[S.diff.toLowerCase()]) Object.assign(S,level(S.diff));
-  const mine=old.keys&&typeof old.keys==='object'?{ ...old.keys }:{}; if (!(old.keyset>=2)) for (const k of ['Dash','Roll','Jump']) delete mine[k]; // their usual keys changed
-  if (old.keyset===2&&mine.Dash?.[0]==='Tab') mine.Dash=[Object.values(mine).some(x => x?.[0]==='V')?'':'V',mine.Dash[1]]; // dash was on Tab for a short while
-  const ok=k => Array.isArray(mine[k])&&mine[k].length===2&&mine[k].every(x => typeof x==='string')&&mine[k][1]!=='Left stick press';
-  for (const k in S.keys) if (ok(k)) S.keys[k]=[...mine[k]];
-  for (const k in S.keys) if (!ok(k)) S.keys[k]=S.keys[k].map((n,j) => k!=='Interact'&&Object.keys(mine).some(x => x!=='Interact'&&ok(x)&&mine[x][j]===n&&n!=='Left stick')?'':n); // the one for the chest may share its button, because it only counts there
-  return S;
-}
-export const botSettings=S => {
-  const p=PRESETS[S.diff.toLowerCase()]||PRESETS.normal;
-  return { ...p, mode:BEHAVE[S.beh][0], attackChoice:ATTACK[S.atk], hold:S.hold==='On', reaction:+S.react, parry:S.parry/100, block:S.blockc/100, pause:+S.pause, combo:+S.combo,
-    thrust:S.thrust/100, dodge:S.dodge/100, dash:S.dash/100 }; };
 
 export class UI {
   // G is the game: its state (mode, me, sim, net...) and the things the menu can ask it to do
@@ -77,249 +33,10 @@ export class UI {
     $('#foe').innerHTML='<b></b>'+bars; $('#boss').innerHTML=`<div class="life"><b></b><output></output>${bars}</div>`; $('#boss').append($('#boss .po'));
     for (const e of document.querySelectorAll('.pal')) e.insertAdjacentHTML('beforeend',bars);
     $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><span class="ven" hidden><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C13 7 17.5 11 17.5 15.5a7.5 7.5 0 0 1-15 0C2.500 11 7 7 10 1.500Z"/></svg><i><u></u></i><em>Poisoned</em></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" data-tool="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div><div class="gun spin" data-tool="spin" hidden>${SPIN_ICON}<u></u><b></b><kbd></kbd></div>`;
-    this.insp=new Inspector(this); this.pages=this.makePages(); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
+    this.insp=new Inspector(this); this.pages=createMenuPages(this); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
   }
   get S() { return this.G.S; }
   get over() { return this.G.mode!=='title'&&(this.G.left||this.G.sim.s.phase==='over')&&!this.G.passing; } // between two maps of a Run nothing is over
-  // ---------- pages ----------
-  makePages() {
-    const G=this.G, ui=this, S=() => G.S, go=(t,p,cur) => ({ t, go:p, cur }), act=(t,f,cur) => ({ t, act:f, cur }), pick=(t,k,o) => ({ t, k, o }),
-      slide=(t,k,a,b,st,f) => ({ t, k, a, b, st, f }), onoff=(t,k) => pick(t,k,['Off','On']), head=t => ({ head:t }), note=(t,warn) => ({ note:t, warn });
-    const pct=v => Math.round(v)+'%', back=() => ui.back(), ask=(h,sub,no,yes,f) => ({ h, sub, big:1, rows:[act(no,back),act(yes,f)] });
-    const inHand=() => G.mode==='title'?S().wep:G.sim.s.f[G.me].w,
-      weapon=() => go('Weapon','wpn',S().wep===inHand()?wname(S().wep):`${wname(S().wep)}, ${G.boss||G.island?'next':ui.when()}`),
-      map=() => go('Map','map',MAPS[G.mode==='title'?S().map:G.sim.s.map][0]);
-    const name={ t:'Your name', text:'name' }, list=a => a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]||'your friend',
-      foe=() => G.crew?list(G.mates.map(G.nameOf)):G.boss||G.brawl?list(G.others.map(G.nameOf)):G.foeName||'your friend',
-      Foe=() => { const t=foe(); return t[0].toUpperCase()+t.slice(1); };
-    // The boss being fought, and the choice of one for the next fight.
-    const he=() => BOSSES[G.who], next=() => BOSSES[G.chosen], which=() => pick('Boss','boss',BOSSES.map(b => b.name)), god=() => onoff('God mode','god');
-    // The one attack he repeats: of the boss being fought, or of the one chosen on the page for the next fight.
-    const whose=() => G.mode==='title'||ui.path.includes('boss')?next():he(), short=o => o?o.moves.length>1?`Combo of ${o.moves.length}`:o.name:'All attacks',
-      only=() => go('Boss’s attack','drill',short(drill(whose().kit,G.drills[whose().name])));
-    // The opponent in practice, and his rows of settings without those that mean nothing for him.
-    const who=() => pick('Opponent','rival',MOBS.map(m => m.name)), fits=rows => rows.filter(r => !G.rival.lacks?.rows?.includes(r.k)), can=(k,all) => all.filter(x => offers(G.rival,k,x));
-    // Who still has to agree to fight again.
-    const unsure=() => list((G.crew?G.mates:G.others).filter(i => !G.sim.s.again[G.playerOf(i)]).map(G.nameOf));
-    // The waiting room of a fight between friends. Everyone can change sides there, the host also the mode.
-    const teams=() => G.net?.me?G.rules==='team':S().pvp==='Teams', looks=() => { const n=[0,0], T=G.teams; return G.room.map((_,i) => teams()?[[0,4,5],[1,6,7]][T[i]][n[T[i]]++]:i); };
-    const brawlers=() => { const L=looks(), T=G.teams; return room().map((r,i) => ({ ...r, dot:LOOKS[L[i]].colour, has:(teams()?SIDES[T[i]]+', ':'')+r.has })); },
-      mine=() => G.teams[G.net?.me?G.seat:0]||0, swap=() => teams()&&G.room.length>1?[act('Change your team',() => G.swap(),SIDES[mine()])]:[];
-    const room=() => G.room.map((p,i) => ({ who:(p.name||(i?'Friend':'Host'))+(i===(G.net?.me?G.seat:0)?' (you)':''), has:wname(WEAPON_IDS[p.weapon]) })), late=() => G.net?.me===0&&G.net.waiting||[];
-    const over=() => {
-      const w=G.sim.s.wins, me=G.me;
-      if (G.island) {
-        const n=G.sim.s.falls+(G.sim.opts.run?G.sim.crew.filter(i => G.sim.s.f[i].state==='dead').length:0), left=G.sim.left, lost=!!G.sim.opts.run&&!!G.sim.s.last;
-        return { h:lost?G.run?'The Run is over':G.crew?'All of you fell':'You fell':G.run?'Run complete':this.ending(),
-          sub:lost&&!G.run?`${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}You start again ${G.land.at}, with ${G.land.tier>1?'the levels that this map begins with':'no Souls or levels'}.`:lost?`${G.crew?'All of you fell':'You fell'} ${G.run.at?`on map ${G.run.at+1} of ${RUN.tiers.length}, ${G.land.name}`:`on the first map, ${G.land.name}`}. ${left?`${left} of the ${G.land.others} enemies on the way ${left===1?'was':'were'} still standing. `:''}A new Run starts from the first map, without Souls or levels.`:`You made it through ${G.run?`${list(G.stops)}`:G.land.name} with ${wname(G.sim.s.f[me].w)}${G.mates.length?` and ${foe()}`:''}, ${n?`and ${G.crew?'you all ':''}fell ${n===1?'once':n===2?'twice':n+' times'}${G.crew?' between you':''} ${G.run?'on this last map':'on the way'}`:G.run?'and didn’t fall on this last map':'without falling once'}. ${left?`${left} of the ${G.land.others} others ${left===1?'is':'are'} still standing.`:`All ${G.land.others} enemies on the way are down.`}${G.sim.helped?' God mode was on.':''}`,
-          big:1, rows:G.mode==='net'?[...(late().length?[act(`${G.run?'Start a new Run':'Start again'} with ${list([...G.mates.map(G.nameOf),...late().map(n => n||'a friend')])}`,() => G.startParty())]:[]),
-            ...(!G.run?[act(G.again?`Waiting for ${unsure()}…`:`Play again from ${G.land.start}`,() => G.rematch())]:G.net?.me?[note(`${G.room[0]?.name||'The host'} can start a new Run.`)]:late().length?[]:[act('Start a new Run',() => G.startParty())]),
-            ...(G.hosting?[go('Waiting room, or another difficulty',G.trip.friends,`${G.room.length||1} of 4`)]:[]),weapon(),go('Settings','sound'),go(`Leave ${G.trip.place}`,'leave')]:[act(G.run?'Start a new Run':`Play again from ${G.land.start}`,() => G.run?G.startRun():G.rematch()),
-              ...(G.hosting&&G.hostKind===G.trip.id?[go('Waiting room',G.trip.friends,`${G.room.length||1} of 4`)]:[]),pick('Difficulty','diff',['Easy','Normal','Hard']),
-              ...(G.crew?[]:[god()]),weapon(),go('Settings','sound'),act(`Leave ${G.trip.place}`,() => G.leave())] }; }
-      if (G.boss) {
-        const won=w[0]>0, left=Math.ceil(G.sim.s.f[1].health/G.sim.s.f[1].most*100);
-        return { h:won?he().won:he().lost,
-          sub:(won?`You won with ${wname(G.sim.s.f[me].w)}${G.pair?` and ${foe()}`:''}.`:`${he().her?'She':'He'} had ${left}% of ${he().her?'her':'his'} health left.`)+(G.sim.helped?' God mode was on.':''),
-          big:1, rows:[...(G.mode==='net'&&late().length?[act(`Fight again with ${list([...G.pals.map(G.nameOf),...late().map(n => n||'a friend')])}`,() => G.startParty())]:[]),
-            act(G.again?`Waiting for ${unsure()}…`:`Fight ${he().her?'her':'him'} again`,() => G.rematch()),...(G.mode==='ai'&&!G.pair?[only(),god()]:[]),
-            ...(G.hosting&&G.hostBoss?[go(G.mode==='net'?'Waiting room, or another boss':'Waiting room','pair',`${G.room.length||1} of 4`)]:[]),
-            ...(G.mode==='ai'?[go('Choose another boss','boss')]:[]),weapon(),go('Inspect the fight','insp'),go('Settings','sound'),
-            G.mode==='net'?go('Leave the boss fight','leave'):act('Leave the boss fight',() => G.leave())] }; }
-      if (G.brawl) {
-        const s=G.sim, side=s.side(me), won=G.sim.s.last===side, alone=s.settled(), host=G.net?.me===0;
-        return { h:won?s.opts.team?'Your team wins':'You win':s.opts.team?`${SIDES[1-side]} wins`:`${G.nameOf(Math.max(0,G.sim.s.last))} wins`,
-          sub:`${ui.tally().map(([t,n]) => `${t} ${n}`).join(', ')}. First to three rounds.`, big:1,
-        rows:[...(alone?[note('Everyone on the other side has left.')]:[act(G.again?`Waiting for ${unsure()}…`:'Rematch',() => G.rematch())]),
-          ...(G.net?[go('Waiting room','pvp',host&&late().length?`${late().length} waiting`:'')]:[]),weapon(),...(host?[map()]:[]),go('Inspect the fight','insp'),go('Settings','sound'),
-          go('Leave the fight','leave')] }; }
-      return { h:w[me]>w[1-me]?'You win':'You lose', sub:`${w[me]} – ${w[1-me]}. Best of five against ${G.mode==='ai'?G.mob.the:foe()}.`, big:1,
-      rows:[act(G.again?`Waiting for ${foe()}…`:'Rematch',() => G.rematch()),...(G.mode==='ai'?[go('Choose another opponent','practice')]:[]),weapon(),
-        ...(G.mode==='net'&&G.me===1?[]:[map()]),go('Inspect the fight','insp'),go('Settings','sound'),G.mode==='ai'?act('Leave practice',() => G.leave()):go('Leave duel','leave')] }; };
-    const open=() => `Your invite to ${{ '':'a duel', boss:'the boss fight', pvp:'a fight with friends', ...Object.fromEntries([...LANDS,RUN].map(l => [l.id,l.name])) }[G.hostKind]} is still open. Cancel it to make a new one.`;
-    // The page that makes an invite, to a duel or to the boss fight.
-    const invite=boss => { const h=boss?'Fight with friends':'Duel a friend', other=G.hosting&&G.hostKind!==(boss?'boss':'');
-      return other?{ h, big:1, rows:[note(open()),act('Cancel the invite',() => G.cancel()),act('Back',back)] }
-        :G.hosting&&boss?{ h:'Waiting room', big:1,
-          rows:[...(G.link?[note(G.room.length>3?'All four of you are here.':'Send this link to up to three friends. Start when everyone is here.'),{ link:G.link },which(),
-            ...(G.room.length>1?[act('Start the fight',() => G.startParty())]:[]),act('Copy the link',() => ui.copy()),...room(),weapon(),
-            ...(G.mode==='title'?[act(`Fight ${next().her?'her':'him'} alone while you wait`,() => G.fightBoss())]:[])]:[note('Making your link…')]),
-            ...(G.mode==='net'?[]:[act(G.room.length>1?'Close the waiting room':'Cancel the invite',() => G.cancel())]),...(G.mode==='title'?[]:[act('Back',back)])] }
-        :G.hosting?{ h, big:1,
-          rows:[note(G.link?'Send your friend this link. The duel starts as soon as they join.':'Making your link…'),
-            ...(G.link?[{ link:G.link },act('Copy the link',() => ui.copy()),act('Practise while you wait',() => G.practice())]:[]),act('Cancel the invite',() => G.cancel())] }
-        :{ h, sub:boss?`Up to four of you against ${next().name}, each in your own browser.`:'You both play in your own browser.', big:1,
-          rows:[...(G.problem?[note(G.problem,1)]:[]),name,act('Make an invite link',() => G.host(boss?'boss':'')),...(boss?[which(),weapon()]:[]),
-            note('Your browsers connect directly, so '+(boss?'you and each friend can see each other’s internet address.':'each can see the other’s internet address.')+' Play with people you trust.')] }; };
-    // The two pages of a level: alone, and with friends.
-    const alone=L => (G.soon({ level:L.id }),{ h:L.name, sub:L.short, big:1,
-      rows:[note(L.about),act('Start '+L.at,() => G.explore(L)),...(G.mode==='title'?[go('Play with friends',L.friends)]:[]),pick('Difficulty','diff',['Easy','Normal','Hard']),
-        god(),note(`God mode: nothing hurts or stops you, a grab still holds you but does no damage, one hit beats anyone, and the spin attack is always ready. ${L.walks?`The ${L.ride} opens`:`You can climb into the ${L.ride}`} even while enemies are after you. The ground shows where each enemy sees you: yellow, or red once they are after you. Purple walls show where you can’t go any further, low orange ones where it’s too steep to walk straight up. The map shows them too. Respawn in the menu takes you back to the start and leaves everything you have as it is. Only when you play alone.`),
-        weapon(),note(L.foes+' They only come for you once they see you, up to 10 metres in front of them, and don’t tell each other. '+L.cover+', and you can sneak round behind them. You can lock on to those you see before they notice you. Run far enough and they give up.'),
-        note('Everyone you beat gives you Souls. Spend them on the Level tab of the menu, as often as you can pay for it: more health, more posture, a stronger or a faster weapon. Each level costs more than the one before. '+(L.tier?'':'You keep your Souls and your levels when you fall.')),
-        note('You carry three healing pots. '+(ui.dev==='touch'?'The Heal button':(S().keys.Heal[ui.dev==='pad'?1:0]||'The key you set for it'))+' drinks one, which gives back half your health unless something stops you first. If you fall, you start again '+L.at+(L.tier?', and everyone you beat is back.':' with three full pots, and whoever you beat stays beaten.')),
-        note(L.treasure),...(L.tier>1?[note(`${L.name} comes ${L.tier===2?'second':'third'} in a Run, and its enemies are made for somebody who has levelled up on the way there. Started from here you begin with the levels you’d most likely have by then: ${kit(L)}.`)]:[]),
-        act('Back',back)] });
-    // A Run (run.js): its own page, and the waiting room of the levels.
-    const heals=() => ui.dev==='touch'?'The Heal button':S().keys.Heal[ui.dev==='pad'?1:0]||'The key you set for it',
-      running=() => ({ h:'Start a Run', sub:'Three maps in a row, each harder than the last.', big:1,
-        rows:[note(`First ${RUN.stops.join(', then ')}. Beat ${RUN.boss} at the end to complete it.`),
-          act('Start the Run',() => G.startRun()),...(G.mode==='title'?[go('Play with friends',RUN.friends)]:[]),pick('Difficulty','diff',['Easy','Normal','Hard']),god(),weapon(),
-          note('Everything you earn goes along to the next map: your Souls, your levels, the spin attack and the fourth healing pot. If you already have what is in a chest, there are Souls in it instead. Only the shotgun stays behind.'),
-          note('From map to map the enemies have half as much health again and give half as many Souls again, and they hit a third harder. As many parries break them as before.'),
-          note(`${heals()} drinks a healing pot. Alone, the Run is over when you fall. With friends it goes on until all of you have fallen.`),note(BACK),act('Back',back)] });
-    const together=L => { const mine=G.hosting&&G.hostKind===L.id, hard=pick('Difficulty','diff',['Easy','Normal','Hard']), on=G.mode==='net'&&!ui.over;
-        if (G.hosting&&!mine) return { h:`${L.name} with friends`, big:1, rows:[note(open()),act('Cancel the invite',() => G.cancel()),act('Back',back)] };
-        if (!mine) return { h:`${L.name} with friends`, sub:'Up to four of you together, each in your own browser.', big:1,
-          rows:[...(G.problem?[note(G.problem,1)]:[]),name,act('Make an invite link',() => G.host(L.id)),hard,weapon(),
-            note(L.shared+' Each enemy goes for whoever he sees or whoever hits him. Everyone has their own three healing pots, '+L.loot+'.'),
-            note(`${L.tier!==0?comeback(L):`If you fall, you’re back ${L.at} after a few seconds while the others go on.`} You can’t hurt each other. Every enemy has more health and hits harder the more of you there are. ${L===RUN?'The boss':L.boss} waits until all of you have come across, unless somebody walks up to him.`),
-            note('Your browsers connect directly, so you and each friend can see each other’s internet address. Play with people you trust.')] };
-        return { h:'Waiting room', big:1,
-          rows:[...(G.link?[note(G.room.length>3?'All four of you are here.':'Send this link to up to three friends. Start when everyone is here.'),{ link:G.link },
-            ...(G.room.length>1?[act(on?L===RUN&&G.run?'Start this map again with everyone here':'Start again with everyone here':'Start '+L.at,() => G.startParty())]:[]),
-            act('Copy the link',() => ui.copy()),...room(),hard,weapon(),...(G.mode==='title'?[act('Play alone while you wait',() => L===RUN?G.startRun():G.explore(L))]:[])]:[note('Making your link…')]),
-            ...(G.mode==='net'?[]:[act(G.room.length>1?'Close the waiting room':'Cancel the invite',() => G.cancel())]),...(G.mode==='title'?[]:[act('Back',back)])] }; };
-    return {
-      title:() => ({ h:'Sword Duel', sub:'A test version. First to three rounds wins.', big:1,
-        rows:[act('Tutorial',() => G.tutorial()),go('Practice against the AI','practice'),go('Duel a friend','friend'),go('Free-for-all and teams','pvp'),
-          go('Fight the boss','boss'),go('Start a Run',RUN.page),...LANDS.map(l => go(l.name,l.page)),weapon(),map(),go('How to play','how'),go('Controls','keys'),go('Settings','sound'),
-          go('Inspect the fight','insp',S().inspect)] }),
-      taught:() => ({ h:'Tutorial finished', sub:'You know every move.', big:1,
-        rows:[note('In the levels, the menu has two more tabs. Level: spend the Souls you get for beating enemies, while nobody is after you. Inventory: what you carry.'),
-          go('Practice against the AI','practice'),act('Do the tutorial again',() => G.tutorial()),act('Back to the title',() => G.leave())] }),
-      practice:() => ({ h:'Practice against the AI', sub:'First to three rounds wins.', big:1,
-        rows:[who(),note(G.rival.who),act('Start the fight',() => G.practice()),...(G.rival.bot?[pick('Difficulty','diff',['Easy','Normal','Hard'])]:[]),weapon(),map(),
-          ...(G.rival.bot?[go('How the opponent fights','foe')]:[]),act('Back',back)] }),
-      boss:() => (G.soon({ boss:next().id }),{ h:'Fight the boss', sub:`${next().name}, ${next().who}.`, big:1,
-        rows:[which(),note(next().size),only(),god(),
-          note('God mode: nothing hurts or stops you, a grab still holds you but does no damage, and one hit beats the boss. A purple wall shows the edge of the arena. Only when you fight alone.'),
-          act('Start the fight',() => G.fightBoss()),...(G.mode==='title'?[go('Fight with friends','pair')]:[]),weapon(),...next().tips.map(x => note(x)),act('Back',back)] }),
-      drill:() => {
-        const b=whose(); if (!b.kit) return { h:'Boss’s attack', sub:b.name, big:1, rows:[note(G.soon({ boss:b.id })==='failed'?'His attacks didn’t load. Check your internet, go back and try again.':'Loading his attacks…')] };
-        const now=G.drills[b.name]||'', all=drills(b.kit),
-          take=o => act(o.name,() => {
-            G.drills[b.name]=o.id; G.apply(); back(); if (G.only===o.id&&o.id&&G.mode!=='title'&&!ui.over) ui.toast(G.repeats()); },o.id===now?'Chosen':o.hot?'Second phase':o.cold?'First phase':'');
-        return { h:'Boss’s attack', sub:b.name, big:1,
-          rows:[note('Pick one and it’s the only thing this boss does, over and over, until you pick another.'+(b.kit.spec.hot?' An attack of the second phase starts that phase at once.':'')+' Only when you fight alone.'),
-            take({ id:'', name:'All attacks' }),head('Single attacks'),...all.filter(o => o.moves.length<2).map(take),head('Combos'),...all.filter(o => o.moves.length>1).map(take)] }; },
-      // The same with up to three friends: making the invite, and the waiting room.
-      ...Object.fromEntries(LANDS.flatMap(l => [[l.page,() => alone(l)],[l.friends,() => together(l)]])), [RUN.page]:running, [RUN.friends]:() => together(RUN),
-      insp:() => ({ h:'Inspect the fight', rows:[onoff('Show how the fight works','inspect'),
-        note('Shows how far each attack reaches, when it can hit, block, parry or be dodged, and why a hit landed or missed. Online it also shows the delay.'),
-        ...(ui.dev==='touch'?[]:[note('In a fight, I shows or hides it. Against the AI, P pauses, the full stop key moves on one step and the comma key changes the speed.')]),
-        ...(G.canLog()?[act('Save the fight log',() => {
-          const n=G.saveLog();
-          ui.toast(n?`Saved ${n} to your downloads.`:'There’s nothing to save yet.'); }),note('A file with every button press and hit of this duel, to send to whoever is testing. It holds no names, invite links or internet addresses.')]:[note('Start a duel, then come back here to save its fight log.')]),act('Back',back)] }),
-      how:() => ({ h:'How to play', big:1,
-        rows:[note('Attack: tap up to three times in a row. Hold any of the three for a slower charged attack that hits much harder and can’t be blocked, only parried. It ends the combo.'),
-          note('Lock on to an enemy and you always face them. Only with bosses the camera does that by itself. Without the lock you look around freely: attacks and blocks go where you look, shown by the small ring.'),
-          note('Block: hold it to stop attacks, except those that flash yellow or red. Each one quickly fills your posture bar, the yellow one, and a full bar leaves you helpless for a moment.'),
-          note('Parry: press block just before the hit lands. It costs you nothing, throws the attacker back, fills their posture bar and leaves them open: attack at once and your first hit is sure to land. A weapon that flashes yellow is about to land a charged attack: it goes through a block, but you can parry it. One that flashes red is about to land an attack you can’t block or parry: dodge it or get away.'),
-          note('Critical strike: a full posture bar puts a fighter on one knee. Walk up and attack at once. It does the most damage of all, can’t miss, and nothing can hurt or stop you until it’s over.'),
-          note('Backstab: attack from close behind an enemy who isn’t dodging, and it becomes a critical strike too. It doesn’t work on bosses, except the Scoutmaster. A red circle on an enemy means that attack would be a critical strike right now.'),
-          note('Crouch, on Scout Island and in Orc Canyon: you’re slower, but your footsteps make no sound. Enemies hear any other step within '+ISLAND.ears.near+' metres, even behind them, and turn round a moment later. Attacking, blocking, dodging, jumping or sprinting makes you stand up.'),
-          note('Dead allies, on Scout Island and in Orc Canyon: an enemy who sees a dead ally shows a !, goes to look at the body and then searches the ground around it. An enemy who sees an ally chasing you watches him, walks after him once he is '+ISLAND.follow.from+' metres away, and attacks once he sees you himself. Whoever spots you is startled for a moment before he comes for you. Enemies only take up their fighting stance once they have noticed one of these.'),
-          note('Throw: hold block for a moment, then attack. '+(ui.dev==='touch'?'The Throw button does both. ':'')+'It can be blocked and parried. Walk or roll over your weapon to pick it up. Until then you can only punch, and you can’t block.'),
-          note('Attack during a sprint, dash, roll or jump for a different attack. The sprint attack reaches furthest, the dash attack is the quickest, and the jump attack hits hardest and goes on even if you’re hit. It can’t be blocked or parried.'),
-          note('Dash and roll: for a moment nothing can hit you. A roll is safe for longer, but leaves you open afterwards. Jump clears low swings and thrusts.'),
-          note('Sprint: tap a direction twice and hold it. You’re faster going forwards than backwards, and your posture doesn’t drain while you sprint.'),
-          note('Being hit fills your posture bar too, and blocking the same attack fills it twice as much. Posture only drains while you aren’t blocking.'),
-          note('Against several: a swing hits every enemy it touches until someone blocks or parries it. A guard only covers the half in front of you. '+(ui.dev==='touch'?'Swipe sideways':ui.dev==='pad'?'Flick the right stick':'Aim the mouse at another enemy, turn the wheel or press '+(S().keys.Switch[0]||'the key you set for it'))+' to lock on to '+(ui.dev==='touch'||ui.dev==='pad'?'another enemy.':'them.')),
-          act('Back',back)] }),
-      friend:() => invite(false), pair:() => invite(true),
-      // Making and running a fight for up to four. A guest sees the same waiting room after a fight.
-      pvp:() => {
-        const host=G.hosting&&G.hostKind==='pvp',
-          mode=[pick('Mode','pvp',['Free-for-all','Teams']),note(teams()?'Two teams. Nobody can hurt a team mate, and a round ends when one whole team is down. Two against two, or uneven if you like.':'Everyone for themselves. The last one standing wins the round.')];
-        if (G.hosting&&!host) return { h:'Free-for-all and teams', big:1, rows:[note(open()),act('Cancel the invite',() => G.cancel()),act('Back',back)] };
-        if (!host&&G.net) return { h:'Waiting room', sub:`${G.room[0]?.name||'The host'} can start a new fight from here.`, big:1, rows:[...brawlers(),...swap(),weapon(),act('Back',back)] };
-        if (!host) return { h:'Free-for-all and teams', sub:'Up to four players, each in their own browser. First to three rounds.', big:1,
-          rows:[...(G.problem?[note(G.problem,1)]:[]),name,...mode,act('Make an invite link',() => G.host('pvp')),weapon(),map(),
-            note('Your browsers connect directly, so you and each friend can see each other’s internet address. Play with people you trust.')] };
-        return { h:'Waiting room', big:1,
-          rows:[...(G.link?[note(G.room.length>3?'All four of you are here.':'Send this link to up to three friends. Start when everyone is here.'),{ link:G.link },
-            act('Copy the link',() => ui.copy()),
-            ...(G.room.length>1?[G.ready?act(G.mode==='net'&&!ui.over?'Start again with everyone here':'Start the fight',() => G.startParty()):note('Everyone is on the same team. Someone has to change.',1)]:[]),
-            ...brawlers(),...swap(),...mode,weapon(),map(),...(G.mode==='title'?[act('Practise while you wait',() => G.practice())]:[])]:[note('Making your link…')]),
-            act(G.room.length>1&&G.mode==='title'?'Close the waiting room':'Cancel the invite',() => G.cancel()),...(G.mode==='title'?[]:[act('Back',back)])].filter(r => r.t!=='Cancel the invite'||G.mode!=='net') }; },
-      // The king is dead, and one of the friends sits on his throne. Asked for with exactly these two answers and nothing else on the page.
-      vow:() => ({ h:'', big:1, rows:[act('TAKE THE CROWN',() => G.vow(1)),act('Bend the Knee',() => G.vow(2))] }),
-      room:() => tripOf(G.invited)?{ h:'Waiting room',
-        sub:G.busy?'They’re on their way already. The host can start again with you.':`${G.room[0]?.name||'The host'} starts the game when everyone is here.`, big:1,
-        rows:[note(`${G.invited===RUN.id?`You’ll go on a Run together: ${list(RUN.stops)}, one after the other.`:`You’ll cross ${landOf(G.invited).name} together, from ${landOf(G.invited).start} to ${landOf(G.invited).boss}.`} Difficulty: ${wname(G.hostLevel)}.`),
-          ...room(),weapon(),go('How to play','how'),go('Controls','keys'),act('Leave the waiting room',() => G.cancel())] }:G.invited==='pvp'?{ h:'Waiting room',
-            sub:G.busy?'A fight is on. You’re in the next one.':`${G.room[0]?.name||'The host'} starts the fight when everyone is here.`, big:1,
-            rows:[note(teams()?'Teams: a round ends when one whole team is down.':'Free-for-all: the last one standing wins the round.'),...brawlers(),...swap(),weapon(),
-              go('How to play','how'),go('Controls','keys'),act('Leave the waiting room',() => G.cancel())] }:({ h:'Waiting room',
-                sub:G.busy?'A fight is on. You’re in the next one.':`${G.room[0]?.name||'The host'} starts the fight when everyone is here.`, big:1,
-                rows:[...(G.invited==='boss'?[note(`You’ll fight ${BOSSES[G.hostWho].name}, ${BOSSES[G.hostWho].who}.`)]:[]),...room(),weapon(),go('How to play','how'),go('Controls','keys'),act('Leave the waiting room',() => G.cancel())] }),
-      join:() => G.joining?{ h:'Joining…', sub:'Connecting to your friend’s browser.', big:1, rows:[act('Cancel',() => G.cancel())] }
-        :{ h:G.problem?'Couldn’t join':'You’re invited',
-          sub:G.problem?'':tripOf(G.invited)?`A friend wants to ${G.invited===RUN.id?'go on a Run through three maps':`cross ${landOf(G.invited).name}`} with you, up to four of you together.`:G.invited?`A friend wants to fight ${G.invited==='boss'?'the boss with you':'you, up to four players at once'}.`:'A friend wants to duel you.',
-          big:1, rows:[...(G.problem?[note(G.problem,1)]:[]),name,act(G.problem?'Try again':G.invited?'Join the waiting room':'Join the duel',() => G.join()),go('How to play','how'),act('Not now',() => { G.problem=''; ui.root('title'); })] },
-      main:() => ui.over?(G.left&&G.brawl?{ h:'The match is over', sub:G.why, big:1, rows:[...(G.hosting?[go('Waiting room','pvp',`${G.room.length||1} of 4`)]:[]),go('Inspect the fight','insp'),act('Leave the fight',() => G.leave()),go('Settings','sound')] }:G.left?{ h:'Opponent left',
-        sub:`The duel is over. ${Foe()} has disconnected.`, big:1,
-        rows:[...(G.hosting?[note('Your invite link still works, so they can join again.')]:[]),go('Inspect the fight','insp'),act('Leave duel',() => G.leave()),go('Settings','sound')] }:over())
-        :G.tutor?{ h:'Paused', sub:G.tutor.lesson?`Lesson ${G.tutor.at+1}: ${G.tutor.lesson.title}`:'', big:1,
-          rows:[act('Resume',() => ui.close()),act('Skip this lesson',() => G.skip()),act('Start this lesson again',() => G.restart()),weapon(),go('How to play','how'),
-            go('Controls','keys'),go('Settings','sound'),act('Leave the tutorial',() => G.leave())] }
-        :G.island?{ h:G.mode==='net'?'Menu':'Paused', sub:G.run?`${G.land.name}, map ${G.run.at+1} of ${RUN.tiers.length} of your Run`:G.land.name, big:1,
-          rows:[act(G.mode==='net'?'Back to the game':'Resume',() => ui.close()),
-            ...(G.hosting&&G.hostKind===G.trip.id?[go('Waiting room',G.trip.friends,`${G.room.length||1} of 4`)]:[]),weapon(),
-            ...(G.trial?[act('End Jump Testing',() => G.endTrial('Back in your game.'))]:G.mode==='net'||G.crew?[]:[god()]),
-            ...(G.mode==='net'||G.trial?[]:[G.run?act(`Start a new Run${G.crew?' alone':''}`,() => G.startRun()):act(`Start again ${G.crew?'alone ':''}from ${G.land.start}`,() => G.restart(`Back ${G.land.at}.`))]),
-            go('How to play','how'),go('Controls','keys'),go('Settings','sound'),go('Inspect the fight','insp',S().inspect),
-            G.mode==='net'?go(`Leave ${G.trip.place}`,'leave'):act(`Leave ${G.trip.place}`,() => G.leave())] }
-        :{ h:G.mode==='ai'?'Paused':'Menu', big:1,
-          rows:[act(G.mode==='ai'?'Resume':G.boss||G.brawl?'Back to the fight':'Back to the duel',() => ui.close()),
-            ...(G.boss?[weapon(),...(G.mode==='ai'?[...(G.pair?[]:[only(),god()]),act('Restart the fight',() => G.restart('The fight starts again.')),...(G.hosting&&G.hostBoss?[go('Waiting room','pair',`${G.room.length||1} of 4`)]:[])]:[])]:G.mode==='ai'?[go('Opponent','foe'),weapon(),map(),act('Restart duel',() => G.restart('The duel starts again from round 1.'))]:[weapon(),map(),...(G.brawl&&G.net?.me===0?[go('Waiting room','pvp',`${G.room.length} of 4`)]:[])]),
-            go('How to play','how'),go('Controls','keys'),go('Settings','sound'),go('Inspect the fight','insp',S().inspect),
-            G.mode==='ai'?act(G.boss?'Leave the boss fight':'Leave practice',() => G.leave()):go(G.boss?'Leave the boss fight':G.brawl?'Leave the fight':'Leave duel','leave')] },
-      // The Gods' offer after five deaths to the same boss, asked for by Clarence with these words and these two answers. After No in a boss fight, where the menu is open anyway, the second page says what the big letters say in a level.
-      offer:() => ({ h:GIFT.asks, big:1, rows:[act('Yes',() => G.answer(true)),act('No',() => G.answer(false))] }),
-      gitgud:() => ({ h:GIFT.well.join(' '), big:1, rows:[act(G.again?`Waiting for ${unsure()}…`:'Fight him again',() => G.rematch()),act('Menu',() => ui.root('main'))] }),
-      // God mode's own menu, asked for by Clarence.
-      gods:() => ({ h:'God mode', sub:G.land.name, big:1,
-        rows:[act('Respawn',() => G.respawn()),note(`Puts you back ${G.land.at} with full health. Everyone you’ve beaten stays beaten.`),go('Jump Testing','jumps'),
-          note('Takes you to good places to try the jump. Your game waits and goes on where you left it.')] }),
-      jumps:() => ({ h:'Jump Testing', sub:G.trial?`Now at: ${SPOTS[G.trial.at].name}`:'', big:1,
-        rows:[...(G.trial?[act('Try it again',() => G.tryJump(G.trial.at)),act('End Jump Testing',() => G.endTrial('Back in your game.'))]:[]),
-          ...LANDS.flatMap(l => [head(l.name),...SPOTS.map((s,n) => [s,n]).filter(([s]) => s.land===l.id).map(([s,n]) => act(s.name,() => G.tryJump(n)))]),
-          ...(ui.dev==='key'?[note('While testing, T tries the same place again and N goes to the next one.')]:[])] }),
-      chart:() => mapPage(ui), level:() => levelPage(ui), bag:() => bagPage(ui,{ gun:GUN_ICON, spin:SPIN_ICON }),
-      wpn:() => ({ h:'Weapon', info:1, rows:WEAPON_IDS.map(k => ({ wpn:k, hand:k===inHand(), floor:!ui.over&&G.mode!=='title'&&!G.sim.s.f[G.me].armed, next:k===S().wep&&k!==inHand() })) }),
-      map:() => {
-        const guest=G.mode==='net'&&G.me>0;
-        return { h:'Map', rows:[...(guest?[note('The host picks the map.')]:[]),...MAPS.map((m,i) => ({ map:i, on:i===(G.mode==='title'?S().map:G.sim.s.map), no:guest }))] }; },
-      mapask:() => ask(`Change to ${MAPS[ui.want][0]}?`,G.mode==='net'?`The ${G.brawl?'match':'duel'} starts again from round 1, for ${G.brawl?'everyone':'both of you'}.`:'The duel starts again from round 1.','Stay','Change map',() => {
-        S().map=ui.want; G.save(); if (G.mode==='ai') G.restart(`Now on ${MAPS[ui.want][0]}.`); else ui.close(); }),
-      foe:() => ({ h:'Opponent', rows:G.rival.bot?fits([...(G.mode==='title'?[]:[who(),...(G.stale?[note('The duel starts again from round 1 when you carry on.')]:[])]),
-        pick('Behaviour','beh',can('beh',Object.keys(BEHAVE))),note(S().beh==='Full duel'&&G.rival.full||BEHAVE[S().beh][1]),pick('Difficulty','diff',['Easy','Normal','Hard']),
-        pick('Attack it uses','atk',can('atk',Object.keys(ATTACK))),pick('Its weapon','botw',['Same as yours',...WEAPON_IDS.map(wname)]),onoff('Stay in place','hold'),
-        onoff('Endless health for both','endless'),
-        head('Fine tuning'),slide('Reaction time','react',.1,.6,.01,v => (+v).toFixed(2)+' s'),slide('Parry chance','parry',0,100,5,pct),slide('Block chance if no parry','blockc',0,100,5,pct),slide('Dodge chance','dodge',0,100,5,pct),slide('Pause between attacks','pause',.3,4,.1,v => (+v).toFixed(1)+' s'),slide('Longest combo','combo',1,3,1,v => v),slide('Charged attack chance','thrust',0,100,5,pct),slide('Dash chance','dash',0,100,5,pct),
-        act('Reset opponent',() => {
-          const d=defaults();
-          for (const k of ['beh','diff','atk','botw','hold','endless',...TUNE]) S()[k]=d[k]; G.apply(); ui.draw(); ui.toast('Opponent is back to Full duel, Normal.'); })]):[who(),note(G.rival.who),...(G.stale?[note('The duel starts again from round 1 when you carry on.')]:[]),onoff('Endless health for both','endless')] }),
-      keys:() => ({ h:'Controls', rows:[note(ui.dev==='pad'?'Showing controller buttons. Select one to change it.':'Showing keyboard and mouse. Select one to change it.'),
-        ...(ui.dev==='pad'?[{ t:'Move', fix:'Left stick' }]:[]),
-        ...['Attack','Block','Throw','Dash','Roll','Jump','Crouch','Heal','Spin','Shotgun','Interact','Map','Lock',...(ui.dev==='pad'?[]:['Switch','Forward','Back','Left','Right'])].map(k => k==='Throw'?{ t:'Throw your weapon', fix:'Hold block, then attack' }:({ t:{ Attack:'Attack. Hold for a charged attack',
-          Block:'Block. Press just in time to parry', Crouch:'Crouch or stand up, in the levels', Heal:'Drink a healing pot, in the levels',
-          Spin:'Spin attack, once you learn it from a chest in a level', Shotgun:'Fire the shotgun, once you have one',
-          Interact:'Open a chest, pick up what’s in it or pull a lever, in the levels', Map:'Open or close the map, in the levels', Lock:'Lock on or off',
-          Switch:'Lock on to the next enemy' }[k]||k, key:k })),{ t:ui.dev==='pad'?'Sprint. Or flick the stick twice':'Sprint', fix:ui.dev==='pad'?'Left stick press':'Tap a direction twice, then hold' },{ t:'Open or close this menu', fix:ui.dev==='pad'?'Menu button':'Esc' },
-        ...(ui.dev==='pad'?[{ t:'Lock on to another enemy', fix:'Flick the right stick' }]:[]),note('With several enemies, '+(ui.dev==='pad'?'flick the right stick':'aim the mouse at another one to lock on to them. The mouse wheel does it too, or a sideways swipe on a touch screen.')+(ui.dev==='pad'?' to lock on to another one.':'')),note('A sprint ends when you let go, attack, block, dash or roll. On a touch screen, flick the stick twice and hold it to sprint.'),note('Dash and roll go the way you’re moving, or backwards if you’re standing still. Walk over a thrown weapon to pick it up. Without it you can only punch.'),...(ui.dev==='pad'?[]:[note('Spare keys: E dashes when there is nothing to open, Q rolls, J attacks, K blocks and the arrow keys move.'),note('On Windows, pressing Shift five times in a row can bring up Sticky Keys. Q avoids that. Alt is a poor choice for a move, because it can open the browser’s menu.')]),act('Reset controls',() => {
-          S().keys=defaults().keys; G.save(); ui.draw(); ui.toast('Controls are back to their defaults.'); })] }),
-      sound:() => ({ h:'Settings', rows:[slide('Everything','master',0,100,5,pct),slide('Weapons and hits','fx',0,100,5,pct),slide('Boss fight music','music',0,100,5,pct),
-        slide('Level sounds and music','place',0,100,5,pct),pick('Graphics quality','qual',['Low','Medium','High']),
-        ...(document.fullscreenEnabled?[act('Full screen',() => { document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(() => {}); },document.fullscreenElement?'On':'Off')]:[]),
-        slide('Camera shake','shake',0,100,10,pct),pick('Red flash when hit','flash',['Full','Soft']),slide('Health bar size','hud',80,130,10,pct),
-        pick('Camera against bosses','aim',['Locked on','Free camera']),slide('Mouse speed','mouse',.3,4,.1,v => (+v).toFixed(1)),
-        slide('Right stick speed','stick',.3,2,.1,v => (+v).toFixed(1)),onoff('Invert up and down','invert'),onoff('Show ping online','ping'),onoff('Show the reticle','ret')] }),
-      leave:() => G.island?ask(`Leave ${G.trip.place}?`,G.mates.length<2?`${Foe()} can go on without you.`:G.me?`${Foe()} go on without you.`:'You’re the host. If you leave, each of the others goes on alone.','Stay',`Leave ${G.trip.place}`,() => G.leave()):G.brawl?ask('Leave the fight?',ui.over?'The others can go on without you.':G.me?'The others play on without you.':'You’re the host. If you leave, the match is over for everyone.','Stay','Leave the fight',() => G.leave()):G.boss?ask('Leave the fight?',G.pals.length<2?G.sim.s.phase==='over'?`${Foe()} can fight on without you.`:`${Foe()} fights on alone if you leave now.`:G.me?`${Foe()} fight on without you.`:'You’re the host. If you leave, each of the others fights on alone.','Stay','Leave the fight',() => G.leave()):ask('Leave the duel?',`${Foe()} wins if you leave now.`,'Stay','Leave duel',() => G.leave()),
-    };
-  }
   when() {
     return this.G.sim.s.phase==='over'?'next duel':'round '+(this.G.sim.s.phase==='count'?roundNumber(this.G.sim.s)+1:this.G.sim.s.phase==='end'?roundNumber(this.G.sim.s)+(this.G.sim.s.winner>=0?1:0):roundNumber(this.G.sim.s)+1); }
   off(k) {
@@ -436,7 +153,7 @@ export class UI {
         this.toast('Your browser wouldn’t copy it. The link is selected, so copy it yourself.'); } }
   set(r,v) {
     const S=this.S; S[r.k]=v; if (TUNE.includes(r.k)) { S.diff='Custom'; const e=[...$('#list').children].find(x => x.r?.k==='diff'); if (e) e.querySelector('em').textContent='Custom'; }
-    if (r.k==='diff') Object.assign(S,level(v)); this.G.apply();
+    if (r.k==='diff') Object.assign(S,levelSettings(v)); this.G.apply();
     if (r.k==='rival') { const M=mobCalled(v); if (!offers(M,'beh',S.beh)) S.beh='Full duel'; if (!offers(M,'atk',S.atk)) S.atk='Any'; this.G.apply(); }
     if (r.k==='pvp'||r.k==='boss'||r.k==='rival') { this.G.changed(); this.draw(); } if (r.k==='hud') $('#ui').style.setProperty('--hud',v/100);
   }
