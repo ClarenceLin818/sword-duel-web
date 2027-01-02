@@ -168,13 +168,9 @@ export class CastleSim extends ROAD.Sim {
   bind(kit, field) {
     super.bind(kit, field);
     if (field !== HAG - 1) return;
-    const road = this,
-      own = Object.getPrototypeOf(kit);
+    const road = this;
     kit.most = player => road.most(player);
     kit.named = data => (kit.flung && data?.move === 'throw' ? { ...data, move: kit.flung } : data);
-    kit.doses = (player, much) => {
-      if (!road.god) own.doses.call(kit, player, much);
-    };
     kit.anyone = fnOf => road.crew.some(i => !road.rides(road.s.f[i]) && road.as(i, () => fnOf(road.p)));
   }
   // Whom the camera and the effects of a giant are about: the Shogun in his arena, otherwise the giant whom the player is up against.
