@@ -1,9 +1,9 @@
-// covers: js/grabs.js
+// covers: js/rules/grabs.js
 // The Hatamoto: a stronger Samurai with a charged sweep and a grab that throws the player over his shoulder.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, CHARGES, FLOORS } from '../js/sim.js';
-import { SCOUT } from '../js/scout.js'; import { SAMURAI } from '../js/samurai.js'; import { HATAMOTO, HatamotoSim, hatamotoBot } from '../js/hatamoto.js'; import { TOSS, tossed, thrownPose } from '../js/hatamoto-moves.js'; import { MOBS } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js'; import { samplePose, EXTRA, walkPose } from '../js/moves.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, CHARGES, FLOORS } from '../js/rules/sim.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js'; import { SAMURAI } from '../js/content/castle/samurai/samurai.js'; import { HATAMOTO, HatamotoSim, hatamotoBot } from '../js/content/castle/hatamoto/hatamoto.js'; import { TOSS, tossed, thrownPose } from '../js/content/castle/hatamoto/hatamoto-moves.js'; import { MOBS } from '../js/engines/mobs.js'; import { Bot, PRESETS } from '../js/rules/bot.js'; import { samplePose, EXTRA, walkPose } from '../js/definitions/moves.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons(); const M=ARMS.hatamoto.M;
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296, brain=(rnd, more) => new Bot(hatamotoBot({ ...PRESETS.normal, mode:'full', attackChoice:'any', hold:false, ...more }),rnd);
 const fight=(w=0, gap=1.4) => { const g=new HatamotoSim({ practice:true, mob:'hatamoto' }); g.begin([w,0],0); g.s.phase='fight'; g.s.now=5; const [a,b]=g.s.f; a.x=0; a.z=0; a.face=0; b.x=0; b.z=gap; b.face=Math.PI; g.events.length=0; return g; };
@@ -26,7 +26,7 @@ test('hatamoto: his clips are whole, the combo and the charges join up, and the 
   const joins=(a, t, b, n=0) => { const p=samplePose('hatamoto_'+a,t), q=samplePose('hatamoto_'+b,n); for (const c of ['g','d','c','p']) p[c].forEach((v,i) => assert.ok(Math.abs(v-q[c][i])<(c==='c'?1:.02),`${a} ${b} ${c}`)); }; joins('slash1',M.slash1.chain,'slash2'); joins('slash2',M.slash2.chain,'slash3'); for (const [a,b] of [['slash1','thrust'],['slash2','charge2'],['slash3','charge3']]) for (const t of [0,.05,.15]) joins(a,t,b,t); { const p=samplePose('hatamoto_grab',M.grab.hit), q=samplePose('hatamoto_hold',0); p.l.forEach((v,i) => assert.ok(Math.abs(v-q.l[i])<.03)); }
   const stand=walkPose(0,0,0,0); let was=null; for (let t=0;t<TOSS.slam;t+=1/60) { const q=thrownPose(stand,t,1), o={ ...tossed(t,1), q }; for (const v of Object.values(q).flat()) assert.ok(Number.isFinite(v)); if (was) { assert.ok(o.flip>=was.flip-.01&&o.flip-was.flip<18); assert.ok(Math.abs(o.lift-was.lift)<.16); assert.ok(o.along>=was.along-.01); } was=o; } assert.ok(was.lift<.15&&was.flip>250); });
 // No level has him yet, so Orc Canyon's Bullhorns are Hatamoto here.
-const { trail }=await import('../js/island.js'), { LAND, OBJECTS }=await import('../js/canyon-map.js'), { MOUNTED }=await import('../js/mounted.js');
+const { trail }=await import('../js/engines/island.js'), { LAND, OBJECTS }=await import('../js/content/canyon/canyon-map.js'), { MOUNTED }=await import('../js/content/kingdom/mounted/mounted.js');
 const PLACES=LAND.MOBS.map(m => ({ ...m, kind:'hatamoto' })), WHO=LAND.MOBS.flatMap((m,i) => m.kind==='bullhorn'?[i]:[]), LEVEL=trail({ land:{ ...LAND, MOBS:PLACES }, objects:OBJECTS, map:6, far:232, boss:{ ...MOUNTED, radius:.8 }, kinds:{ hatamoto:{ name:'Hatamoto', Sim:HatamotoSim, bot:hatamotoBot } } });
 const alone=(k, opts={}) => { const g=new LEVEL.Sim({ seed:4, ...opts }); g.begin([0]); for (const i of g.mobs) if (i!==k+1&&i!==g.mobs.length) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, x:-300, z:-300 }); return g; };
 const faces=(g, k, r=3) => { const m=g.s.f[k+1], p=g.p; while (r>1&&!g.path(m,m.x+Math.sin(m.face)*r,m.z+Math.cos(m.face)*r)) r-=.5; Object.assign(p,{ x:m.x+Math.sin(m.face)*r, z:m.z+Math.cos(m.face)*r }); p.lx=p.x; p.lz=p.z; g.wake(k); return [p,m]; };

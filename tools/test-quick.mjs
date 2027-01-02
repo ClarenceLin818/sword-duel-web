@@ -1,4 +1,4 @@
-// Which tests read a file: those that import it, and those that say so in a line of their own, for a file they reach through others: // covers: js/grabs.js js/*-moves.js
+// Which tests read a file: those that import it, and those that say so in a line of their own, for a file they reach through others: // covers: js/rules/grabs.js js/*-moves.js
 // Runs tests and prints only what failed, with one line of totals. The full run prints about 200 KB; this prints a few lines.
 //   node tools/test-quick.mjs                 the tests that read a file changed since the last commit (and files.test.mjs); slow tests of single maps only if their map has changed, see test/due.js
 //   node tools/test-quick.mjs sumo boss       test/sumo.test.mjs and test/boss.test.mjs

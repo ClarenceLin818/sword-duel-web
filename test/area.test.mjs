@@ -1,8 +1,8 @@
 // The system that puts maps together from areas (js/area*.js), on areas made only for this test (test/sample/areas.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js'; 
-import { needAll } from '../js/catalog.js'; await needAll();
-import { loadWeapons, pack, copyState } from '../js/sim.js'; import { ISLAND } from '../js/island.js'; import { ORC } from '../js/orc.js'; import { partAt } from '../js/level-sound.js'; import { trace } from '../tools/barriers.mjs';
-import { CANYON, RECIPE } from '../js/canyon-map.js'; import { mapOf, frameOf, made, KINDS } from '../js/area.js'; import { faults, kindFaults } from '../js/area-check.js'; import { levelOf } from '../js/area-level.js'; import { MAP, AGAIN, LOOK } from './sample/areas.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { loadWeapons, pack, copyState } from '../js/rules/sim.js'; import { ISLAND } from '../js/engines/island.js'; import { ORC } from '../js/content/canyon/big-chop/orc.js'; import { partAt } from '../js/sound/level-sound.js'; import { trace } from '../tools/barriers.mjs';
+import { CANYON, RECIPE } from '../js/content/canyon/canyon-map.js'; import { mapOf, frameOf, made, KINDS } from '../js/engines/areas/area.js'; import { faults, kindFaults } from '../js/engines/areas/area-check.js'; import { levelOf } from '../js/engines/areas/area-level.js'; import { MAP, AGAIN, LOOK } from './sample/areas.js';
 loadWeapons();
 const ONE=mapOf(MAP), TWO=mapOf(AGAIN), LEVEL=levelOf(ONE,{ arena:'orcpit', boss:ORC, tier:1 }), SECOND=levelOf(TWO,{ arena:'orcpit', boss:ORC, tier:1 });
 const game=(L=LEVEL, players=1) => { const g=new L.Sim({ seed:4, players }); g.begin(Array(players).fill(0)); return g; }, look=pack({ loose:true, yaw:0 }), USE=pack({ loose:true, map:ISLAND.box.button });

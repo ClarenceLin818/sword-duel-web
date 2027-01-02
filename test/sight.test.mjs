@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack } from '../js/sim.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-import { RAYS, RINGS, reach, side, along, watches } from '../js/sight.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack } from '../js/rules/sim.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
+import { RAYS, RINGS, reach, side, along, watches } from '../js/rules/sight.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const game=(Sim, god=true) => { const g=new Sim({ seed:4, god }); g.begin([0]); return g; }, still=pack({ loose:true });
 

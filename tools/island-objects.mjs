@@ -1,13 +1,13 @@
-// Writes js/island-objects.js: everything that stands on Scout Island and can hide the player from a mob, taken from what js/island-world.js draws.
+// Writes js/content/isle/island-objects.js: everything that stands on Scout Island and can hide the player from a mob, taken from what js/content/isle/island-world.js draws.
 // Run it again after changing what stands on the island: node tools/island-objects.mjs
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL, fileURLToPath } from 'node:url';
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'), FILE=path.join(ROOT,'js/island-objects.js');
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'), FILE=path.join(ROOT,'js/content/isle/island-objects.js');
 export async function objects() {
   // A copy of the code that stops as soon as every piece has its place, so that nothing has to be drawn.
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'island-')); fs.cpSync(path.join(ROOT,'js'),path.join(tmp,'js'),{ recursive:true }); fs.writeFileSync(path.join(tmp,'package.json'),'{"type":"module"}');
   const three=path.join(tmp,'node_modules/three'); fs.mkdirSync(three,{ recursive:true }); fs.copyFileSync(path.join(ROOT,'vendor/three.min.js'),path.join(three,'index.js')); fs.writeFileSync(path.join(three,'package.json'),'{"type":"module","main":"index.js"}');
   try {
-    const file=path.join(tmp,'js/island-world.js'), code=fs.readFileSync(file,'utf8'), here='  G.add(...pieces({ ...isle, materials:M, pieces:P }'; if (code.split(here).length!==2) throw Error('island-world.js has changed: '+here);
+    const file=path.join(tmp,'js/content/isle/island-world.js'), code=fs.readFileSync(file,'utf8'), here='  G.add(...pieces({ ...isle, materials:M, pieces:P }'; if (code.split(here).length!==2) throw Error('island-world.js has changed: '+here);
     fs.writeFileSync(file,code.replace(here,() => '  return P;\n'+here));
     const P=(await import(pathToFileURL(file).href)).buildIsland(JSON.parse(fs.readFileSync(path.join(ROOT,'data/emberisle.json'))));
     const r=(v,n=100) => Math.round(v*n)/n+0;

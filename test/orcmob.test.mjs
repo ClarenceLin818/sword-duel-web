@@ -1,9 +1,9 @@
 // The two orcs, the Knight and the Peasant: the Scout's health, posture and damage, three blows, each with a weapon of his own. All but the Peasant block and parry.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, thought, NEUTRAL } from '../js/sim.js';
-import { SCOUT, scoutBot } from '../js/scout.js'; import { KNIGHT } from '../js/knight.js'; import { PEASANT } from '../js/peasant.js'; import { mobOf } from '../js/mobs.js'; import { Bot, PRESETS } from '../js/bot.js';
-import { ORCS } from '../js/orcmob.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, thought, NEUTRAL } from '../js/rules/sim.js';
+import { SCOUT, scoutBot } from '../js/content/isle/scout/scout.js'; import { KNIGHT } from '../js/content/kingdom/knight/knight.js'; import { PEASANT } from '../js/content/castle/peasant/peasant.js'; import { mobOf } from '../js/engines/mobs.js'; import { Bot, PRESETS } from '../js/rules/bot.js';
+import { ORCS } from '../js/content/canyon/orcs/orcmob.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const THEY={ ...ORCS, knight:KNIGHT, peasant:PEASANT };
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;

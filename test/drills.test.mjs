@@ -1,12 +1,12 @@
-// The attack the player chooses for a boss to repeat (js/drills.js).
+// The attack the player chooses for a boss to repeat (js/rules/drills.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { loadWeapons, NEUTRAL } from '../js/sim.js';
-import { BOSSES } from '../js/bosses.js';
-import { drills, drill } from '../js/drills.js';
-import { Recorder, replay, write, read } from '../js/log.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, NEUTRAL } from '../js/rules/sim.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { drills, drill } from '../js/rules/drills.js';
+import { Recorder, replay, write, read } from '../js/online/log.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 
 const fight=(b, opts) => { const sim=new b.Sim({ seed:5, god:true, ...opts }); sim.begin([0,0],b.kit.spec.map); return sim; };

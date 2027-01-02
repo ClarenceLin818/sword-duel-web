@@ -1,5 +1,5 @@
 // Some kinds of areas and a small map made of them, only to test the area system (area.js). None of them is in the game, and none says what counts as an area on a real map: Clarence decides that.
-import { made } from '../../js/area.js'; import { orcs, PAINT } from '../../js/orc-props.js';
+import { made } from '../../js/engines/areas/area.js'; import { orcs, PAINT } from '../../js/content/canyon/orc-props.js';
 const ring=(n, r, from=0) => [...Array(n)].map((_,i) => { const a=(from+i*360/n)*Math.PI/180; return [Math.cos(a)*r,Math.sin(a)*r]; });
 made('t-start',{ name:'Start', build:() => ({ pads:[[0,0,8]], doors:{ on:{ at:[7,0], out:0 } }, start:[-2,0], npcs:[{ id:'guide', at:[0,5], face:[0,0] }], sound:{ phrase:'ford' }, dress:t => { t.ribs(4,0,0,3,5,6); t.bones(-4,4); } }) });
 made('t-camp',{ name:'Camp', may:{ size:{ least:7, most:11, base:9 }, crew:{ least:1, most:4, base:3 }, huts:{ least:0, most:3, base:2 } }, keeps:[['there is a fire in the middle',P => P.fires.length===1&&Math.hypot(...P.fires[0].at)<1],['somebody sits at it',(P,v) => P.spots.length===v.crew]],

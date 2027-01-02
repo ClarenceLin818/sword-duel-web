@@ -1,12 +1,12 @@
-import { fits } from '../js/items.js';
+import { fits } from '../js/definitions/items.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/sim.js';
-import { BOSS, erupted, seat } from '../js/boss.js';
-import { BOSSES } from '../js/bosses.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along, BODY, SCALE } from '../js/boss-moves.js';
-import { Session } from '../js/session.js';
-import { Recorder, logOnline, replay, write, read } from '../js/log.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, copyState, pack, NEUTRAL, ARMS, WEAPON_IDS, RULES, UNPARRYABLE, SPECIAL, warning } from '../js/rules/sim.js';
+import { BOSS, erupted, seat } from '../js/engines/boss.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, bossPose, bossBones, bossStretch, bossSticks, along, BODY, SCALE } from '../js/content/isle/big-toast/boss-moves.js';
+import { Session } from '../js/online/session.js';
+import { Recorder, logOnline, replay, write, read } from '../js/online/log.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const BossSim=BOSSES.find(b => b.kit.id==='toast').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons();
 const calm=(opts) => { const g=new BossSim({ seed:5, ...opts }); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); g.s.f[1].wait=1e9; g.events.length=0; return g; };

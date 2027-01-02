@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, ARMS, pack, thought, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
-import { camera } from './aim.js'; import { Tutorial, LESSONS } from '../js/tutorial.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, ITEM } from '../js/items.js';
+import { Sim, loadWeapons, ARMS, pack, thought, RULES, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
+import { camera } from './aim.js'; import { Tutorial, LESSONS } from '../js/app/tutorial.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, ITEM } from '../js/definitions/items.js';
 loadWeapons();
 const SECOND=60;
 // Starts the given lesson the way main.js does; step plays one tick and returns what the tutorial said.

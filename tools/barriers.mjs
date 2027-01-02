@@ -1,11 +1,11 @@
-// Finds every line on the way to a boss that stops the player though nothing stands there, and writes js/<level>-barriers.js, which God mode draws. Run it again after changing the land: node tools/barriers.mjs, or for some levels only: node tools/barriers.mjs kingdom
-// It walks over the whole level from where one begins, half a metre at a time, by the same rules as keep in js/island.js. Trees, rocks and huts are left out, because everyone sees those. So are ledges, because a player walks off them.
+// Finds every line on the way to a boss that stops the player though nothing stands there, and writes <level>-barriers.js, which God mode draws. Run it again after changing the land: node tools/barriers.mjs, or for some levels only: node tools/barriers.mjs kingdom
+// It walks over the whole level from where one begins, half a metre at a time, by the same rules as keep in js/engines/island.js. Trees, rocks and huts are left out, because everyone sees those. So are ledges, because a player walks off them.
 import fs from 'node:fs';
-import * as ISLE from '../js/island-map.js';
-import { CANYON as CANYON_MAP } from '../js/canyon-map.js';
-import { LAND as KINGDOM } from '../js/kingdom-map.js';
-import * as CASTLE from '../js/samurai-map.js';
-import { over, rimmed } from '../js/edges.js';
+import * as ISLE from '../js/content/isle/island-map.js';
+import { CANYON as CANYON_MAP } from '../js/content/canyon/canyon-map.js';
+import { LAND as KINGDOM } from '../js/content/kingdom/kingdom-map.js';
+import * as CASTLE from '../js/content/castle/samurai-map.js';
+import { over, rimmed } from '../js/rules/edges.js'; import { urlOf } from './scripts.mjs';
 const CANYON=CANYON_MAP.land, H=.5, LEAST=6, PIECE=1.5, NEAR=.07; // H: between two places, in metres. LEAST: smaller steep patches are left out, in places. PIECE: the longest straight piece, so that a line follows the ground. NEAR: how far a line may be from what was found
 const LANDS={ isle:{ land:ISLE, bars:ISLE.bars, ground:ISLE.ground, open:(x,z) => ISLE.open(x,z,true), from:ISLE.at(...ISLE.SPAWN.at), x:[-12,204], z:[-24,97] }, canyon:{ land:CANYON, bars:(x,z,y) => CANYON.bars(x,z,y,true), ground:CANYON.ground, open:(x,z) => CANYON.open(x,z,true,true), from:CANYON.at(...CANYON.SPAWN.at), x:[-8,228], z:[-52,40] },
   kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] },
@@ -40,6 +40,6 @@ export function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], 
 export const found=(...only) => Object.fromEntries(Object.entries(LANDS).filter(([id]) => !only.length||only.includes(id)).map(([id,L]) => [id,trace(L)]));
 if (import.meta.url===`file://${process.argv[1]}`) {
   const all=found(...process.argv.slice(2)), rows=l => `[\n${l.map(x => JSON.stringify(x)).join(',\n')}]`, FILES={ isle:'island', canyon:'canyon', kingdom:'kingdom', castle:'samurai' }; // the first word of each level's files
-  for (const [id,{ edge, hill }] of Object.entries(all)) { const file=new URL(`../js/${FILES[id]}-barriers.js`,import.meta.url), where=/stopped (?:in|on|along) (.*?) though/; const name=fs.existsSync(file)?where.exec(fs.readFileSync(file,'utf8'))?.[0]||`stopped in ${id} though`:`stopped in ${id} though`;
-    fs.writeFileSync(file,`// Where the player is ${name} nothing stands there. Made by tools/barriers.mjs from the land, so change it there.\n// Lines of points, x, y and z in metres one after another. edge: nobody gets past it. hill: too steep to walk up, only at a slant. Whoever walks down it slides.\nimport { LINES } from './registry.js';\nLINES.${id}={ edge:${rows(edge)},\nhill:${rows(hill)} };\n`); }
+  for (const [id,{ edge, hill }] of Object.entries(all)) { const file=urlOf(FILES[id]+'-barriers'), where=/stopped (?:in|on|along) (.*?) though/; const name=fs.existsSync(file)?where.exec(fs.readFileSync(file,'utf8'))?.[0]||`stopped in ${id} though`:`stopped in ${id} though`;
+    fs.writeFileSync(file,`// Where the player is ${name} nothing stands there. Made by tools/barriers.mjs from the land, so change it there.\n// Lines of points, x, y and z in metres one after another. edge: nobody gets past it. hill: too steep to walk up, only at a slant. Whoever walks down it slides.\nimport { LINES } from '../../definitions/registry.js';\nLINES.${id}={ edge:${rows(edge)},\nhill:${rows(hill)} };\n`); }
   for (const [id,l] of Object.entries(all)) console.log(id,Object.entries(l).map(([k,v]) => `${k}: ${v.length} lines, ${v.reduce((n,x) => n+x.length/3,0)} points`).join('; ')); }

@@ -1,14 +1,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/sim.js';
-import { mobOf } from '../js/mobs.js';
+import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/rules/sim.js';
+import { mobOf } from '../js/engines/mobs.js';
 
-import { SCOUT } from '../js/scout.js';
-import { HOW } from '../js/blocks.js';
-import { ArcherSim, ARCHER, YUMI, ARROWS, SHOTS } from '../js/archer.js';
-import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, SCALE, BODY, BOW, bossPose, bossBones, bossWalk, bossStretch, bent, arrowOf } from '../js/archer-moves.js';
-import { PARTS, PAINT } from '../js/archer-model.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js';
+import { HOW } from '../js/engines/blocks.js';
+import { ArcherSim, ARCHER, YUMI, ARROWS, SHOTS } from '../js/content/castle/archer/archer.js';
+import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, SCALE, BODY, BOW, bossPose, bossBones, bossWalk, bossStretch, bent, arrowOf } from '../js/content/castle/archer/archer-moves.js';
+import { PARTS, PAINT } from '../js/content/castle/archer/archer-model.js';
 
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new ArcherSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };

@@ -1,19 +1,19 @@
-// covers: js/grabs.js
+// covers: js/rules/grabs.js
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
-import { SumoSim, SUMO, FLOORED, charging } from '../js/sumo.js';
-import { SUMO_MOVES as M, SUMO_CLIPS, HOLD, SCALE, BODY, bossPose, bossBones, bossStretch, bossWalk, carried, squashed } from '../js/sumo-moves.js';
-import { PARTS, PAINT } from '../js/sumo-model.js';
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
+import { SumoSim, SUMO, FLOORED, charging } from '../js/content/castle/sumo/sumo.js';
+import { SUMO_MOVES as M, SUMO_CLIPS, HOLD, SCALE, BODY, bossPose, bossBones, bossStretch, bossWalk, carried, squashed } from '../js/content/castle/sumo/sumo-moves.js';
+import { PARTS, PAINT } from '../js/content/castle/sumo/sumo-model.js';
 
-import { trail } from '../js/island.js';
-import * as LAND from '../js/island-map.js';
-import { OBJECTS } from '../js/island-objects.js';
-import { BOSS, BossSim } from '../js/boss.js';
-import { ScoutSim, scoutBot } from '../js/scout.js';
-import { DepravedSim, depravedBot } from '../js/depraved.js';
-import { SergeantSim, sergeantBot } from '../js/sergeant.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { trail } from '../js/engines/island.js';
+import * as LAND from '../js/content/isle/island-map.js';
+import { OBJECTS } from '../js/content/isle/island-objects.js';
+import { BOSS, BossSim } from '../js/engines/boss.js';
+import { ScoutSim, scoutBot } from '../js/content/isle/scout/scout.js';
+import { DepravedSim, depravedBot } from '../js/content/isle/depraved/depraved.js';
+import { SergeantSim, sergeantBot } from '../js/content/isle/sergeant/sergeant.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const COMBO=['palm','palm2','palm3'];
 // He stands in the middle and looks at the player, d metres away.

@@ -1,14 +1,14 @@
-// covers: js/throne-fight.js
+// covers: js/content/kingdom/throne/throne-fight.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
-import { ARMS, loadWeapons, pack, copyState, soar } from '../js/sim.js';
-import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
-import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
-import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/throne.js';
-import { LAND, OBJECTS, KINGDOM_MAP, RECIPE } from '../js/kingdom-map.js'; import { mapOf } from '../js/area.js'; import { faults, kindFaults } from '../js/area-check.js';
+import { ARMS, loadWeapons, pack, copyState, soar } from '../js/rules/sim.js';
+import { ISLAND } from '../js/engines/island.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/net.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { ranked } from '../js/definitions/numbers.js';
+import { KingdomSim, KINGDOM, clear } from '../js/content/kingdom/kingdom.js';
+import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/content/kingdom/throne/throne.js';
+import { LAND, OBJECTS, KINGDOM_MAP, RECIPE } from '../js/content/kingdom/kingdom-map.js'; import { mapOf } from '../js/engines/areas/area.js'; import { faults, kindFaults } from '../js/engines/areas/area-check.js';
 const { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHESTS, LEVER2, SOLID, WAYS, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, at, open, ground, stand, wild, storey }=LAND, [CHEST,CHEST2,CHEST3]=CHESTS;
 import { seedFor } from './sample/chests.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count, gives } from '../js/items.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count, gives } from '../js/definitions/items.js';
 loadWeapons();
 const game=(opts={}) => { const g=new KingdomSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(opts.weapon||0)); return g; }, look=yaw => pack({ loose:true, yaw }), BRIGHT=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1), MASTER=MOBS.findIndex(m => m.kind==='grandwizard')+1, [CX,CZ]=CAVE.mid;
 const put=(g, x, z, i=0, up=0) => { Object.assign(g.s.f[i],{ x, z, lx:x, lz:z, sx:x, sz:z, vx:0, vz:0, up, su:up, out:false }); }, run=(g, ticks, press=() => look(0)) => { for (let i=0;i<ticks;i++) g.tick(g.seats.map((_,k) => press(i,k))); return g; };

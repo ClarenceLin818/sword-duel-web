@@ -1,9 +1,9 @@
 // A friend's browser checks every state that the host sends before it mends its own copy with it (the valid... functions in session.js). If one of them misses something the rules can do, it refuses the host in silence and the two fights drift apart. So whoever is in the catalog is played here, and the host's real states have to be accepted.
-// covers: js/throne-fight.js js/grabs.js js/blocks.js
+// covers: js/content/kingdom/throne/throne-fight.js js/rules/grabs.js js/engines/blocks.js
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, WEAPON_IDS } from '../js/sim.js'; import { Session } from '../js/session.js'; import { BOSSES } from '../js/bosses.js'; import { LANDS, landOf } from '../js/lands.js'; import { BrawlSim } from '../js/brawl.js';
-import { KINGDOM } from '../js/kingdom.js'; import { place } from '../js/throne.js'; import { drills } from '../js/drills.js'; import { gives } from '../js/items.js';
-import { needAll } from '../js/catalog.js'; await needAll(); loadWeapons();
+import { loadWeapons, pack, NEUTRAL, WEAPON_IDS } from '../js/rules/sim.js'; import { Session } from '../js/online/session.js'; import { BOSSES } from '../js/engines/bosses.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { BrawlSim } from '../js/rules/brawl.js';
+import { KINGDOM } from '../js/content/kingdom/kingdom.js'; import { place } from '../js/content/kingdom/throne/throne.js'; import { drills } from '../js/rules/drills.js'; import { gives } from '../js/definitions/items.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll(); loadWeapons();
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296;
 const hands=seed => { const r=seeded(seed); let n=0, now={}; return () => { if (n--<=0) { n=8+r()*26|0; const w=r(); now={ forward:r()<.75?1:-.5, side:r()<.3?1:0, attack:w<.4, block:w>=.4&&w<.55, roll:w>=.55&&w<.62, dash:w>=.62&&w<.67, jump:w>=.67&&w<.75, sprint:w>=.75&&w<.84, tool:w>=.84&&w<.92?1+(r()*2|0):0 }; } return now; }; };
 // A guest who is asked about each state, as it comes out of the network. What was refused is told with what the players were doing.

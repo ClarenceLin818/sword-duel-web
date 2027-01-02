@@ -1,8 +1,8 @@
 // The Scout Sergeant: twice the Scout's health and posture, five blows with two sticks, a block and a parry.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, thought, NEUTRAL, RULES } from '../js/sim.js';
-import { SCOUT } from '../js/scout.js'; import { SERGEANT, SergeantSim, sergeantBot } from '../js/sergeant.js'; import { Bot, PRESETS } from '../js/bot.js'; import { samplePose, EXTRA } from '../js/moves.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, thought, NEUTRAL, RULES } from '../js/rules/sim.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js'; import { SERGEANT, SergeantSim, sergeantBot } from '../js/content/isle/sergeant/sergeant.js'; import { Bot, PRESETS } from '../js/rules/bot.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/4294967296, BLOWS=['slash1','slash2','slash3','slash4','slash5'];
 const fight=(w=0, gap=1.4) => { const sim=new SergeantSim({ practice:true, mob:'sergeant' }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };

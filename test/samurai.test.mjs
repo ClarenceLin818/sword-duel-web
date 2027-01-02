@@ -1,8 +1,8 @@
 // The Samurai: a step above the Scout, three cuts, a block and a parry, and a sword that goes in and out of its scabbard.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons } from '../js/sim.js';
-import { SCOUT } from '../js/scout.js'; import { SAMURAI } from '../js/samurai.js'; import { guard, sheathed } from '../js/samurai-moves.js'; import { mobOf } from '../js/mobs.js'; import { MOVE_SETS } from '../js/moves.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons } from '../js/rules/sim.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js'; import { SAMURAI } from '../js/content/castle/samurai/samurai.js'; import { guard, sheathed } from '../js/content/castle/samurai/samurai-moves.js'; import { mobOf } from '../js/engines/mobs.js'; import { MOVE_SETS } from '../js/definitions/moves.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 
 test('he has more health, posture and damage than the Scout', () => { for (const k of ['health','posture']) assert.ok(SAMURAI[k]>SCOUT[k]); SAMURAI.damage.forEach((d,i) => assert.ok(d>SCOUT.damage[i])); });

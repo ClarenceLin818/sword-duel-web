@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, copyState, RULES } from '../js/sim.js';
-import { IslandSim, ISLAND, seat } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js';
-import { Session } from '../js/session.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, copyState, RULES } from '../js/rules/sim.js';
+import { IslandSim, ISLAND, seat } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js';
+import { Session } from '../js/online/session.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const N=ISLAND.alarm, idle=pack({ loose:true }), put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const run=(g, n, each=() => {}) => { for (let i=0;i<n;i++) { g.tick(g.seats.map(() => idle)); each(i); } return g; }, kill=(g, i) => { g.s.f[i].health=0; g.set(g.s.f[i],'dead'); };

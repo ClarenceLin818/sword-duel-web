@@ -1,12 +1,12 @@
-// covers: js/grabs.js
+// covers: js/rules/grabs.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
-import { SCOUT } from '../js/scout.js';
-import { ScoutmasterSim, LONGARMS } from '../js/scoutmaster.js';
-import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/scoutmaster-moves.js';
- import { BOSSES } from '../js/bosses.js'; import { drills } from '../js/drills.js'; import { NUMBERS } from '../js/numbers.js'; import { Session } from '../js/session.js'; import { IslandSim } from '../js/island.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js';
+import { ScoutmasterSim, LONGARMS } from '../js/content/isle/scoutmaster/scoutmaster.js';
+import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/content/isle/scoutmaster/scoutmaster-moves.js';
+ import { BOSSES } from '../js/engines/bosses.js'; import { drills } from '../js/rules/drills.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { Session } from '../js/online/session.js'; import { IslandSim } from '../js/engines/island.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const g=new ScoutmasterSim({ seed:5, ...opts }); g.begin([0,0],opts.map||0); while (g.s.phase==='count') g.tick(pack({ map:opts.map||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b.move)),NEUTRAL); return g; };
@@ -37,7 +37,7 @@ test('scoutmaster: he fights by himself with all his moves, on the map and in th
 test('scoutmaster: a practice fight with endless health goes on after the scream', () => { const g=run(face(1.8,{ endless:true }),'grab'); assert.equal(g.s.f[0].health,RULES.health); });
 
 test('the view keeps no value under the name of one of its methods', () => {
-  const code=fs.readFileSync(new URL('../js/view.js',import.meta.url),'utf8'), methods=[...code.matchAll(/^  (?:get )?(\w+)\([^\n]*\) \{/gm)].map(m => m[1]);
+  const code=fs.readFileSync(new URL('../js/drawing/view.js',import.meta.url),'utf8'), methods=[...code.matchAll(/^  (?:get )?(\w+)\([^\n]*\) \{/gm)].map(m => m[1]);
   assert.ok(methods.includes('grip')); assert.deepEqual(methods.filter(m => new RegExp(`this\\.${m}=(?!=)`).test(code)),[]); });
 
 // ---------- the mini-boss ----------

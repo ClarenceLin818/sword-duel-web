@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
-import { loadWeapons, pack, NEUTRAL, RULES, copyState } from '../js/sim.js';
-import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
-import { CanyonSim } from '../js/canyon.js'; import { singleOf } from '../js/lands.js'; import { aimLeap } from '../js/aim.js'; import { WAY } from '../js/area-level.js';
-import { LAND, CANYON } from '../js/canyon-map.js';
+import { loadWeapons, pack, NEUTRAL, RULES, copyState } from '../js/rules/sim.js';
+import { ISLAND } from '../js/engines/island.js'; import { Session } from '../js/online/session.js'; import { codeIn, kindOf, newCode } from '../js/online/net.js'; import { LANDS, landOf } from '../js/engines/lands.js'; import { ranked } from '../js/definitions/numbers.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { singleOf } from '../js/engines/lands.js'; import { aimLeap } from '../js/rules/aim.js'; import { WAY } from '../js/engines/areas/area-level.js';
+import { LAND, CANYON } from '../js/content/canyon/canyon-map.js';
 import { seedFor } from './sample/chests.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count } from '../js/items.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count } from '../js/definitions/items.js';
 loadWeapons();
 const { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHESTS:[CHEST,CHEST2,CHEST3], PORTAL, WAYS, FAR, at, open, ground }=LAND;
 const game=(opts={}) => { const g=new CanyonSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(0)); return g; }, look=yaw => pack({ loose:true, yaw }), CHOP=MOBS.length, all=MOBS.slice(1).map((_,k) => k+1);

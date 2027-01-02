@@ -1,9 +1,9 @@
 // The Depraved Scout: the Scout's health and posture, five blows he can't stop, a fall at the end, and neither block nor parry.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, ARMS, RULES } from '../js/sim.js';
-import { SCOUT } from '../js/scout.js'; import { DepravedSim, DEPRAVED, LAST } from '../js/depraved.js'; import { FALL } from '../js/depraved-moves.js';
-  import { MOVE_SETS } from '../js/moves.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, NEUTRAL, ARMS, RULES } from '../js/rules/sim.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js'; import { DepravedSim, DEPRAVED, LAST } from '../js/content/isle/depraved/depraved.js'; import { FALL } from '../js/content/isle/depraved/depraved-moves.js';
+  import { MOVE_SETS } from '../js/definitions/moves.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const fight=(w=0, gap=1.4) => { const sim=new DepravedSim({ practice:true, mob:'depraved' }); sim.begin([w,0],0); sim.s.phase='fight'; sim.s.now=5; const [a,b]=sim.s.f; a.x=-gap/2; b.x=gap/2; return sim; };
 const land=(sim, move, i=0) => { const f=sim.s.f[i]; f.state='attack'; f.move=move; f.landed=false; sim.s.freeze=0; return sim.resolve(i,move); };

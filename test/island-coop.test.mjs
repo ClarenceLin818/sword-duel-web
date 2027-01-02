@@ -1,14 +1,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, copyState, RULES } from '../js/sim.js';
-import { BOSS } from '../js/boss.js';
-import { IslandSim, ISLAND, seat, playerAt } from '../js/island.js';
-import { MOBS, CANNON, CHESTS, SHOT, SPAWN, at, open } from '../js/island-map.js';
-import { Session } from '../js/session.js';
-import { codeIn, kindOf, newCode } from '../js/net.js';
+import { loadWeapons, pack, copyState, RULES } from '../js/rules/sim.js';
+import { BOSS } from '../js/engines/boss.js';
+import { IslandSim, ISLAND, seat, playerAt } from '../js/engines/island.js';
+import { MOBS, CANNON, CHESTS, SHOT, SPAWN, at, open } from '../js/content/isle/island-map.js';
+import { Session } from '../js/online/session.js';
+import { codeIn, kindOf, newCode } from '../js/online/net.js';
 import { seedFor } from './sample/chests.js';
-import { TYPES } from '../js/numbers.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count, gives, ITEM } from '../js/items.js';
+import { TYPES } from '../js/definitions/numbers.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count, gives, ITEM } from '../js/definitions/items.js';
 loadWeapons();
 const TOAST=14, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=pack({ loose:true });
 const game=(players=2, opts={}) => { const g=new IslandSim({ seed:4, players, ...opts }); g.begin(Array(players).fill(0)); return g; }, us=g => g.seats.map(i => g.s.f[i]);
@@ -67,7 +67,7 @@ test('together: a state from the host that makes no sense is not taken over', ()
   const s=new Session(game(2,{ eye:15 }),1,2,idle,() => {},() => 0,2,1), g=game(2), send=change => { s.sync=null; const x=JSON.parse(JSON.stringify(g.s)); change(x); const d=JSON.stringify(x); s.parts=null; for (let i=0;i*9000<d.length;i++) s.receive({ t:'p', n:1, k:x.tick, i, of:Math.ceil(d.length/9000), d:d.slice(i*9000,(i+1)*9000) }); return !!s.sync; };
   assert.ok(send(() => {})); assert.ok(send(x => { Object.assign(x.f[15],{ state:'rise', fresh:true, top:true }); })); for (const bad of [x => { x.f[15].fresh=1; },x => { x.f.pop(); },x => { x.f[3].x=null; },x => { x.f[3].w='sticks'; },x => { x.f[3].hunts=7; },x => { x.f[3].state='grab'; },x => { x.f[15].mark=16; },x => { x.f[0].top=1; },x => { x.f[0].used=1; },x => { x.minds=null; },x => { x.f[14].move='nope'; },x => { delete x.f[13].leapAt; }]) assert.ok(!send(bad),String(bad)); });
 test('together: every chest in both levels has the whole item for each of four players, also for one who comes much later or fell', async () => {
-  const { CanyonSim, CANYON }=await import('../js/canyon.js'), { LAND:canyon }=await import('../js/canyon-map.js'), use=go(0,{ map:ISLAND.box.button });
+  const { CanyonSim, CANYON }=await import('../js/content/canyon/canyon.js'), { LAND:canyon }=await import('../js/content/canyon/canyon-map.js'), use=go(0,{ map:ISLAND.box.button });
   for (const [Kind,map,spot,k,got,...holds] of [[IslandSim,{ at },CHESTS[0],0,p => [has(p,'spin')],'spin'],[CanyonSim,canyon,canyon.CHESTS[0],0,p => [has(p,'morepots'),count(p,'pot')===ISLAND.pot.begins+1],'morepots','souls'],[CanyonSim,canyon,canyon.CHESTS[1],1,p => [!!(p.emptied&2),p.souls===TYPES.tank.souls[1]],'morepots','souls']]) {
     const g=new Kind({ seed:seedFor(...holds), players:4 }); g.begin([0,0,0,0]); for (const i of g.mobs.slice(0,-1)) beat(g,i); const [x,z]=map.at(...spot.at), [fx,fz]=map.at(...spot.face), d=Math.hypot(fx-x,fz-z), P=() => us(g), box=() => g.stock[k], press=n => run(g,60,i => P().map((_,j) => i<3&&j===n?use:idle)), away=P().map(p => [p.x,p.z]);
     const all=() => P().map(p => got(p).every(Boolean)), comes=n => P().forEach((p,j) => put(p,...(j===n?[x+(fx-x)/d*1.4,z+(fz-z)/d*1.4]:away[j])));

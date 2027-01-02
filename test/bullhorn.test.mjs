@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, WEAPON_IDS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
-import { SCOUT } from '../js/scout.js';
-import { BullhornSim, BULLHORN, LOG } from '../js/bullhorn.js';
-import { BULLHORN_MOVES as M, BULLHORN_CLIPS, SCALE, bossPose, bossStretch, bossSticks } from '../js/bullhorn-moves.js';
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, WEAPON_IDS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js';
+import { BullhornSim, BULLHORN, LOG } from '../js/content/canyon/bullhorn/bullhorn.js';
+import { BULLHORN_MOVES as M, BULLHORN_CLIPS, SCALE, bossPose, bossStretch, bossSticks } from '../js/content/canyon/bullhorn/bullhorn-moves.js';
 
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const COMBO=['reap','reap2','ram'];
 const face=(d, opts={}, weapon=0) => { const map=opts.map||0, g=new BullhornSim({ seed:5, ...opts }); g.begin([weapon,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; g.keys={ map, weapon }; return g; };

@@ -1,7 +1,7 @@
-// covers: js/wards.js
+// covers: js/rules/wards.js
 // Clarence's table of 30 Dec 2026, enemy by enemy: who may block or parry, whose attacks flash, and what nobody can interrupt. Somebody new has to be put into ROLES, or the first test fails.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, WEAPON_IDS } from '../js/sim.js'; import { NUMBERS, TYPES } from '../js/numbers.js'; import { MOBS } from '../js/mobs.js'; import { BOSSES } from '../js/bosses.js'; import { kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, WEAPON_IDS } from '../js/rules/sim.js'; import { NUMBERS, TYPES } from '../js/definitions/numbers.js'; import { MOBS } from '../js/engines/mobs.js'; import { BOSSES } from '../js/engines/bosses.js'; import { kitOf } from '../js/engines/boss.js'; import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const ALL=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))], idOf=m => m.kit?.spec&&Object.keys(NUMBERS).find(k => NUMBERS[k].blows&&m.kit.spec.name===m.name&&k===(({ paladin:'bright', orc:'chop' })[m.kit.id]||m.kit.id))||m.id;
 // role: [type in numbers.js, everybody of it]. does: 'both', 'block', 'parry' or 'none', for his first and his second phase.

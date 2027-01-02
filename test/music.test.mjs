@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { PIECES, scene, follower } from '../js/music.js';
-import { BOSSES } from '../js/bosses.js';
-import { NEUTRAL, loadWeapons } from '../js/sim.js';
-import { IslandSim } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { CastleSim } from '../js/castle.js'; import { MOBS } from '../js/samurai-map.js'; import { KingdomSim } from '../js/kingdom.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { PIECES, scene, follower } from '../js/sound/music.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { NEUTRAL, loadWeapons } from '../js/rules/sim.js';
+import { IslandSim } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { MOBS } from '../js/content/castle/samurai-map.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 
 const heard=() => { const log=[]; return { log, start(p,again) { log.push(`start ${p}${again?' again':''}`); }, rage(t) { if (log.at(-1)!=='rage') log.push('rage'); this.since??=t; }, end(won) { log.push(won?'won':'lost'); }, stop() { log.push('stop'); } }; };

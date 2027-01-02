@@ -1,13 +1,13 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, copyState, pack, NEUTRAL, UNPARRYABLE, SPECIAL, FLOORS, warning } from '../js/sim.js';
-import { seat, pace, erupted } from '../js/boss.js';
-import { BOSSES } from '../js/bosses.js';
-import { PALADIN, LIGHT, SPEARS, called, HAMMER } from '../js/paladin.js';
-import { PALADIN_MOVES as M, BLOWS, bossPose, bossBones, SCALE } from '../js/paladin-moves.js';
-import { Session } from '../js/session.js';
-import { Recorder, replay, write, read, describe } from '../js/log.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has } from '../js/items.js';
+import { loadWeapons, copyState, pack, NEUTRAL, UNPARRYABLE, SPECIAL, FLOORS, warning } from '../js/rules/sim.js';
+import { seat, pace, erupted } from '../js/engines/boss.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { PALADIN, LIGHT, SPEARS, called, HAMMER } from '../js/content/kingdom/brightmane/paladin.js';
+import { PALADIN_MOVES as M, BLOWS, bossPose, bossBones, SCALE } from '../js/content/kingdom/brightmane/paladin-moves.js';
+import { Session } from '../js/online/session.js';
+import { Recorder, replay, write, read, describe } from '../js/online/log.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has } from '../js/definitions/items.js';
 const PaladinSim=BOSSES.find(b => b.kit.id==='paladin').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons();
 const calm=(opts) => { const g=new PaladinSim({ seed:5, ...opts }), n=g.opts.players; g.begin([0,1,2,0].slice(0,n)); while (g.s.phase==='count') g.tick(Array(Math.max(2,n)).fill(NEUTRAL)); g.s.f[1].wait=1e9; g.events.length=0; return g; };

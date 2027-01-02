@@ -1,7 +1,0 @@
-// How Big Toast looks, for boss-view.js, which explains what is in a look. Fetched with the first fight that he is in, see catalog.js.
-import * as toast from './boss-moves.js';
-import { PARTS, PAINT, FURY } from './boss-model.js';
-import { appears } from './registry.js';
-
-appears('sticks',{ moves:toast, parts:PARTS, paint:PAINT, fury:FURY, between:'#F2A23A', trail:['#fff1d6','#ffb347'], eyes:.285, pupils:.275, mouth:.125,
-  hands:['r','l'], flows:true, chest:2.7 });

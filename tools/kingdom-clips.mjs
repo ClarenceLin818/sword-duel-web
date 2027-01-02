@@ -1,5 +1,5 @@
 // Which things in the kingdom level reach into a wall, a house, a tower or each other. node tools/kingdom-clips.mjs
-import { KINGDOM_MAP as MAP, LAND } from '../js/kingdom-map.js'; import { props } from '../js/area-props.js'; import { walls } from '../js/town-build.js';
+import { KINGDOM_MAP as MAP, LAND } from '../js/content/kingdom/kingdom-map.js'; import { props } from '../js/engines/areas/area-props.js'; import { walls } from '../js/content/kingdom/town-build.js';
 const t=props(LAND,1,...MAP.look.things), D=Math.PI/180; walls(t,LAND,true); const W={ pieces:[...MAP.pieces,...t.pieces] };
 // A piece as a turned box: the middle, three axes and half the size along each. Round pieces count with the box round them, a little smaller.
 const obb=p => { const { pitch:a, yaw:b, roll:c }=p.rotation, [sp,cp,sy,cy,sr,cr]=[Math.sin(a*D),Math.cos(a*D),Math.sin(b*D),Math.cos(b*D),Math.sin(c*D),Math.cos(c*D)], k=p.shape==='box'?1:.86; return { p, o:[p.location.x/100,p.location.y/100,p.location.z/100], u:[[cp*cy,cp*sy,sp],[sr*sp*cy-cr*sy,sr*sp*sy+cr*cy,-sr*cp],[-(cr*sp*cy+sr*sy),cy*sr-cr*sp*sy,cr*cp]], h:[p.size.x/200*k,p.size.y/200*k,p.size.z/200] }; };

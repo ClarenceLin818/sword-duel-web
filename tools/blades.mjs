@@ -1,24 +1,22 @@
-// Writes js/blades.js: where each weapon is while it can hit, from the poses the view draws. Run it again after changing an
-// attack in js/moves.js, a time in js/weapon-classes.js or a weapon in data/weapons.json: node tools/blades.mjs
+// Writes js/definitions/blades.js: where each weapon is while it can hit, from the poses the view draws. Run it again after changing an
+// attack in js/definitions/moves.js, a time in js/definitions/weapon-classes.js or a weapon in data/weapons.json: node tools/blades.mjs
 // For enemies with a weapon of a class also which jumps clear each of their blows.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import { forNode } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
-// js/pose.js names three.js the way browsers find it, so Node gets a copy with full paths
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replaceAll(/'\.\/([\w-]+\.js)'/g,(_,f) => `'${here('js/'+f)}'`));
-const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
+const { solve }=await import(forNode('pose')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/definitions/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/rules/sim.js'));
 loadWeapons(); const shapes=JSON.parse(read('data/weapons.json')).weapons;
 const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it
   const clip=EXTRA[m.clip], B=solve(q), [from,tip,out]=shapes[id].hit, p=(hand,x,y) => { const v=new Vector3(x,y,0).applyMatrix4(B[hand]); return [Math.round(v.x),Math.round(-v.y)]; };
   return (clip?.both?['w','w2']:clip?.left?['w2']:['w']).flatMap(h => [...p(h,0,8),...p(h,0,tip),...(out?[...p(h,out,from),...p(h,out,tip)]:[])]); }; // w2: the weapon in the left hand
-const { STICK }=await import(here('js/scout-model.js')), { SCOUT }=await import(here('js/scout.js')); shapes[SCOUT.arm]=STICK;
-const { SPLINTER }=await import(here('js/depraved-model.js')), { DEPRAVED }=await import(here('js/depraved.js')); shapes[DEPRAVED.arm]=SPLINTER;
-const { STICKS }=await import(here('js/sergeant-model.js')), { SERGEANT }=await import(here('js/sergeant.js')); shapes[SERGEANT.arm]=STICKS;
-const { WEAPONS:GEAR }=await import(here('js/orcmob-model.js')), { ORCS }=await import(here('js/orcmob.js')); Object.assign(shapes,GEAR);
-const { SWORD }=await import(here('js/knight-model.js')), { KNIGHT }=await import(here('js/knight.js')); shapes[KNIGHT.arm]=SWORD;
-const { SWORD:TACHI }=await import(here('js/hatamoto-model.js')), { HATAMOTO }=await import(here('js/hatamoto.js')); shapes[HATAMOTO.arm]=TACHI;
-const { KATANA }=await import(here('js/samurai-model.js')), { SAMURAI }=await import(here('js/samurai.js')); shapes[SAMURAI.arm]=KATANA;
-const { HOE }=await import(here('js/peasant-model.js')), { PEASANT }=await import(here('js/peasant.js')); shapes[PEASANT.arm]=HOE;
+const { STICK }=await import(here('js/content/isle/scout/scout-model.js')), { SCOUT }=await import(here('js/content/isle/scout/scout.js')); shapes[SCOUT.arm]=STICK;
+const { SPLINTER }=await import(here('js/content/isle/depraved/depraved-model.js')), { DEPRAVED }=await import(here('js/content/isle/depraved/depraved.js')); shapes[DEPRAVED.arm]=SPLINTER;
+const { STICKS }=await import(here('js/content/isle/sergeant/sergeant-model.js')), { SERGEANT }=await import(here('js/content/isle/sergeant/sergeant.js')); shapes[SERGEANT.arm]=STICKS;
+const { WEAPONS:GEAR }=await import(here('js/content/canyon/orcs/orcmob-model.js')), { ORCS }=await import(here('js/content/canyon/orcs/orcmob.js')); Object.assign(shapes,GEAR);
+const { SWORD }=await import(here('js/content/kingdom/knight/knight-model.js')), { KNIGHT }=await import(here('js/content/kingdom/knight/knight.js')); shapes[KNIGHT.arm]=SWORD;
+const { SWORD:TACHI }=await import(here('js/content/castle/hatamoto/hatamoto-model.js')), { HATAMOTO }=await import(here('js/content/castle/hatamoto/hatamoto.js')); shapes[HATAMOTO.arm]=TACHI;
+const { KATANA }=await import(here('js/content/castle/samurai/samurai-model.js')), { SAMURAI }=await import(here('js/content/castle/samurai/samurai.js')); shapes[SAMURAI.arm]=KATANA;
+const { HOE }=await import(here('js/content/castle/peasant/peasant-model.js')), { PEASANT }=await import(here('js/content/castle/peasant/peasant.js')); shapes[PEASANT.arm]=HOE;
 const table=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS),KNIGHT.arm,HATAMOTO.arm,SAMURAI.arm,PEASANT.arm].map(id => `${id}:{\n${(WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS,SPIN.move]:Object.keys(ARMS[id].M)).map(mv => { const m=ARMS[id].M[mv], rows=[]; for (let t=m.hit;t<=m.end+1e-6;t+=STEP) rows.push(row(id,m,t)); return `  ${mv}:${JSON.stringify(rows)}`; }).join(',\n')} }`);
 // Jump windows: seconds from the press to the hit, [latest, earliest], for which a raised body misses the weapon at every distance at which it would be hit on the ground. Worked out in centimetres, with the body as a capsule.
 const WIDE=32, TALL=192, feet=t => t<JUMP.leave||t>JUMP.land?0:100*Math.max(0,jumpArc(t-JUMP.leave).h);
@@ -33,7 +31,7 @@ const IDS=[...WEAPON_IDS,SCOUT.arm,DEPRAVED.arm,SERGEANT.arm,...Object.keys(ORCS
 const strikes=IDS.map(id => `${id}:${JSON.stringify(Object.fromEntries((WEAPON_IDS.includes(id)?[...ATTACKS,...CHARGES.slice(1),...SPECIALS.filter(k => k!=='jumpAttack')]:Object.keys(ARMS[id].M).filter(k => !['grab','hold'].includes(k))).map(mv => [mv,struck(id,ARMS[id].M[mv])])))}`);
 const LIKE=[SCOUT,DEPRAVED,SERGEANT,...Object.values(ORCS),KNIGHT,HATAMOTO,SAMURAI,PEASANT], clears=LIKE.filter(s => s.variant).map(s => `${s.arm}:${JSON.stringify(Object.fromEntries(s.damage.map((_,i) => 'slash'+(i+1)).map(mv => [mv,window(s.arm,ARMS[s.arm].M[mv])])))}`);
 if (process.argv.includes('--check')) { for (const s of LIKE) console.log(s.arm,JSON.stringify(s.clears),JSON.stringify(s.damage.map((_,i) => 'slash'+(i+1)).map(mv => window(s.arm,ARMS[s.arm].M[mv])))); process.exit(); }
-fs.writeFileSync(here('js/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
+fs.writeFileSync(here('js/definitions/blades.js'),`// Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge, and in a blow with both sticks along the left one.
 export const BLADES = {\n${table.join(',\n')} };\n// For enemies with a weapon of a class: when a jump clears each blow, in seconds from the press to the hit, [latest, earliest], or null where none does.\nexport const CLEARS = { ${clears.join(',\n  ')} };\n// For every blow: how far in front of whoever strikes the middle of the edge, point or blade is as it lands, in metres.\nexport const STRIKES = { ${strikes.join(',\n  ')} };\n`);

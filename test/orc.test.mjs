@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
-import { BOSSES } from '../js/bosses.js';
-import { ORC, AXE, THROWN, RAM } from '../js/orc.js';
-import { BOSS_MOVES as M, BOSS_CLIPS, BLOWS, HURL, bossPose, bossAxe, bossStretch, mixPose, bossWalk } from '../js/orc-moves.js';
-import { Session } from '../js/session.js';
-import { Recorder, replay, write, read } from '../js/log.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/rules/sim.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { ORC, AXE, THROWN, RAM } from '../js/content/canyon/big-chop/orc.js';
+import { BOSS_MOVES as M, BOSS_CLIPS, BLOWS, HURL, bossPose, bossAxe, bossStretch, mixPose, bossWalk } from '../js/content/canyon/big-chop/orc-moves.js';
+import { Session } from '../js/online/session.js';
+import { Recorder, replay, write, read } from '../js/online/log.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const OrcSim=BOSSES.find(b => b.kit.id==='orc').Sim; // as the game has him, with the shotgun for whoever is given it
 loadWeapons();
 const who='chop', first=k => M[k].hits[0].at;

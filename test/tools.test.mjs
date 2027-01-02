@@ -1,8 +1,8 @@
 // The players' tools (tools.js): every one of them keeps the common rules, whatever it does.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, ARMS } from '../js/sim.js'; import { TOOLS, needAll } from '../js/catalog.js'; import { TOOL, busy } from '../js/tools.js'; import { ITEM, gives, takes } from '../js/items.js';
+import { loadWeapons, pack, ARMS } from '../js/rules/sim.js'; import { TOOLS, needAll } from '../js/definitions/catalog.js'; import { TOOL, busy } from '../js/rules/tools.js'; import { ITEM, gives, takes } from '../js/definitions/items.js';
 loadWeapons(); await needAll();
-const { LANDS }=await import('../js/lands.js'), IDS=Object.keys(TOOL);
+const { LANDS }=await import('../js/engines/lands.js'), IDS=Object.keys(TOOL);
 const game=(opts={}) => { const g=new LANDS[0].Sim({ seed:1, ...opts }); g.begin([0]); for (const id of IDS) gives(g.p,id); return g; }, press=id => pack({ tool:ITEM[id].no }), run=(g, n, i=pack({})) => { for (let k=0;k<n;k++) g.tick([i]); return g; };
 const works=(g, id) => TOOL[id].kind==='arm'?g.p.trig>=0&&g.p.using===id:g.p.state==='attack'&&g.p.move===TOOL[id].move, waits=(g, id) => g.loads(g.p,id), clicks=g => g.events.filter(e => e.kind==='click').length;
 

@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning, gleam, lead, tempo } from '../js/sim.js';
-import { pace } from '../js/boss.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
-import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { LAND as ORCS } from '../js/canyon-map.js'; import { LAND as ROAD } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count } from '../js/items.js';
+import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning, gleam, lead, tempo } from '../js/rules/sim.js';
+import { pace } from '../js/engines/boss.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { ranked } from '../js/definitions/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/definitions/levels.js';
+import { MOBS, SPAWN, at } from '../js/content/isle/island-map.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { LAND as ORCS } from '../js/content/canyon/canyon-map.js'; import { LAND as ROAD } from '../js/content/kingdom/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/content/castle/samurai-map.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count } from '../js/definitions/items.js';
 const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,ORCS.MOBS],[KingdomSim,ROAD.MOBS],[CastleSim,CASTLE_MOBS]];
 loadWeapons();
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });

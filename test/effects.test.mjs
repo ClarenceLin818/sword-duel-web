@@ -1,8 +1,8 @@
 // Status effects (effects.js): every one of them works on every fighter, in a duel, a fight between several, against a boss and in a level.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { RULES, ARMS, loadWeapons, NEUTRAL, thought } from '../js/sim.js'; import { needAll } from '../js/catalog.js'; import { EFFECTS, healthy, dose, wears, gauge, heard, told, whole } from '../js/effects.js';
+import { RULES, ARMS, loadWeapons, NEUTRAL, thought } from '../js/rules/sim.js'; import { needAll } from '../js/definitions/catalog.js'; import { EFFECTS, healthy, dose, wears, gauge, heard, told, whole } from '../js/rules/effects.js';
 loadWeapons(); await needAll();
-const { MOBS }=await import('../js/mobs.js'), { BOSSES }=await import('../js/bosses.js'), { LANDS }=await import('../js/lands.js'), { BrawlSim }=await import('../js/brawl.js');
+const { MOBS }=await import('../js/engines/mobs.js'), { BOSSES }=await import('../js/engines/bosses.js'), { LANDS }=await import('../js/engines/lands.js'), { BrawlSim }=await import('../js/rules/brawl.js');
 const IDS=Object.keys(EFFECTS), run=(g, n, ticks) => { for (let i=0;i<ticks;i++) { if (g.s.f[1].wait!==undefined) g.s.f[1].wait=9; g.tick(n===1?NEUTRAL:Array(n).fill(NEUTRAL),NEUTRAL,g.s.f[1].giant||n>1?undefined:() => thought(NEUTRAL)); } };
 const begun=(g, n=1) => { g.begin(Array(Math.max(n,g.s.f.length>1&&n===1?2:n)).fill(0),0); g.s.phase='fight'; return g; }, count=(g, kind) => g.events.filter(e => e.kind===kind).length;
 // After two seconds and a bit they have lost two bites of it.

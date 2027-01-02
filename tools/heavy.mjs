@@ -2,8 +2,8 @@
 // Brought in from the check the orc and the paladin were built with; now for all. Reads the moves, changes nothing. tools/census.mjs holds the counts.
 //   node tools/heavy.mjs                everybody        node tools/heavy.mjs troll   only these        --json  as data
 // A value with ! misses its target.
-import { fileURLToPath } from 'node:url';
-import { needAll } from '../js/catalog.js'; import { loadWeapons } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js';
+import { fileURLToPath } from 'node:url'; import { urlOf } from './scripts.mjs';
+import { needAll } from '../js/definitions/catalog.js'; import { loadWeapons } from '../js/rules/sim.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js';
 await needAll(); loadWeapons();
 const DT=1/120, deg=180/Math.PI;
 // Who hits with his own hands or claws: no shaft to turn and no edge to roll.
@@ -22,7 +22,7 @@ const BONE={ r:['stick_r','sword_r','katana','sword','hammer','hand_r','fore_r']
 const targets=id => ({ head:id==='orc'?50:42, turn:15, ramp:.18, rampLight:.12, hold:.15, chest:320, spin:450, spinWhirl:660, slide:.15, roll:240, elbow:150, lead:.05, atShare:.7 });
 
 async function check(B, rows) {
-  const K=B.kit, id=K.id, M=await import(`../js/${id==='toast'?'boss':id}-moves.js`), T=targets(id), S=M.SCALE||1;
+  const K=B.kit, id=K.id, M=await import(urlOf(`${id==='toast'?'boss':id}-moves`)), T=targets(id), S=M.SCALE||1;
   for (const [move,m] of Object.entries(K.M)) { if (!m.hits?.length||!m.total) continue;
     const h=m.hits[0], last=m.hits.at(-1), n=Math.round(m.total/DT), F=[];
     const names=Object.keys(K.sticks(M.bossPose(m,0))).filter(k => k!=='hoof'), by=h.by==='both'?'r':names.includes(h.by)?h.by:names[0];

@@ -1,7 +1,7 @@
 // The AI against charged attacks, which flash yellow: a parry stops them and a block doesn't.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, ARMS, loadWeapons, WEAPON_IDS, CHARGES } from '../js/sim.js'; import { Bot, PRESETS } from '../js/bot.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { Sim, ARMS, loadWeapons, WEAPON_IDS, CHARGES } from '../js/rules/sim.js'; import { Bot, PRESETS } from '../js/rules/bot.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const chance=seed => () => (seed=(seed*16807)%2147483647)/2147483647, none={ attack:false, block:false, forward:0, side:0 };
 // Fighter 0 holds the attack button again and again from 2.5 m away. What happens to its charged attacks?

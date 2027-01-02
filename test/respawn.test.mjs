@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack } from '../js/sim.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { count } from '../js/items.js';
+import { loadWeapons, pack } from '../js/rules/sim.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { count } from '../js/definitions/items.js';
 loadWeapons();
 const recovers=.5; // posture goes down by less than this in one tick anyway
 const still=pack({ loose:true }), asks=pack({ loose:true, map:ISLAND.spawn.button }), KEEPS=['health','pots','souls','gun','spin','falls','upHealth','upDamage','most','force','w'];

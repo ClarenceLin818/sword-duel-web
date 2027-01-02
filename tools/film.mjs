@@ -2,12 +2,12 @@
 //   git worktree add ../before origin/main
 //   node tools/film.mjs /tmp/film --before ../before toast,smash,2.6 orcaxe,slash1,1.6 quillblade,dashAttack,2
 // --close: only him, near and from ahead, through the whole move, to judge how he holds his weapon: before and after beside each other in one clip.
-// --also neck.near=.5: with --close one more picture, of this copy with another number in js/handling.js, so that Clarence can choose between them.
+// --also neck.near=.5: with --close one more picture, of this copy with another number in js/definitions/handling.js, so that Clarence can choose between them.
 // --stills: no clips but four pictures of each attack with the same camera, before above after: as he stands, drawn back, at the hit and at the end of the blow. A tenth of the time, for looking while you draw.
 // An attack out of a dash or a roll is filmed with the dash or the roll before it, at real buttons, and every close clip runs on until he stands ready again.
 // An attack is who,move,distance[,hot]. who: a player's weapon, a mob or a boss, by its id. distance: in metres between the two. hot: 1 for a boss in the second phase. Without --before only the copy this tool is in is filmed.
 // Needs Playwright with Chromium and ffmpeg, as a cloud session has them; PLAYWRIGHT=<path> names another Playwright. Writes <out>/index.html with its clips beside it.
-import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { scriptsIn } from './scripts.mjs';
 
 const args=process.argv.slice(2), close=args.includes('--close')&&!!args.splice(args.indexOf('--close'),1), stills=args.includes('--stills')&&!!args.splice(args.indexOf('--stills'),1), a2=args.indexOf('--also'), also=a2<0?'':args.splice(a2,2)[1], at=args.indexOf('--before'), before=at<0?null:path.resolve(args.splice(at,2)[1]), [out,...wanted]=args, here=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 if (!out||!wanted.length) { console.log('usage: node tools/film.mjs <out folder> [--before <other copy>] who,move,distance[,hot] ...'); process.exit(1); }
@@ -17,7 +17,7 @@ const { chromium }=need(found);
 
 // The page that does the filming. It is built here and served from the copy that is filmed, so that both copies are filmed the same way.
 const PAGE=`<!doctype html><html data-version="1"><canvas id=c width=640 height=520></canvas><script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script><script type=module>
-import * as T from 'three'; import { View } from './js/view.js'; import * as S from './js/sim.js'; import { BOSSES } from './js/bosses.js'; import { MOBS } from './js/mobs.js'; import { needAll } from './js/catalog.js'; import * as H from './js/handling.js';
+import * as T from 'three'; import { View } from './js/drawing/view.js'; import * as S from './js/rules/sim.js'; import { BOSSES } from './js/engines/bosses.js'; import { MOBS } from './js/engines/mobs.js'; import { needAll } from './js/definitions/catalog.js'; import * as H from './js/definitions/handling.js';
 const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const fighters=await get('data/fighters.json'), weapons=await get('data/weapons.json'), faces=await new T.TextureLoader().loadAsync('img/faces.png');
 window.film=async (who, move, d, hot, close, label, also, stills) => { close||=stills;
   if (also) { const [,rule,key,n]=also.match(/^(\\w+)\\.(\\w+)=(.+)$/); H.HANDLING[rule][key]=+n; }
@@ -50,10 +50,10 @@ const TYPES={ '.js':'text/javascript', '.json':'application/json', '.png':'image
 const sides=[...(before?[['before',before]]:[]),['after',here],...(close&&also?[['also',here]]:[])], clips=wanted.map(r => { const [who,move,d,hot]=r.split(','); return { who, move, d:+d||2.5, hot:+hot||0, name:`${who}-${move}${hot==='1'?'-hot':''}` }; });
 const browser=await chromium.launch({ args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] }); let failed=0;
 try {
-  for (const [side,root] of sides) { fs.mkdirSync(path.join(out,side),{ recursive:true });
+  for (const [side,root] of sides) { const where=scriptsIn(root), pageOf=PAGE.replaceAll(/'\.\/js\/(?:[\w-]+\/)*([\w-]+)\.js'/g,(_, name) => `'./${where[name]}'`); fs.mkdirSync(path.join(out,side),{ recursive:true });
     for (const c of clips) { const page=await browser.newPage(), wrong=[]; page.on('pageerror',e => wrong.push(e.message)); page.setDefaultTimeout(+process.env.MOST||180000);
       try {
-        await page.route('**/*',q => { const u=decodeURIComponent(new URL(q.request().url()).pathname); if (u==='/') return q.fulfill({ contentType:'text/html', body:PAGE }); const f=path.join(root,u); return f.startsWith(root+path.sep)&&fs.existsSync(f)?q.fulfill({ contentType:TYPES[path.extname(f)]||'application/octet-stream', body:fs.readFileSync(f) }):q.fulfill({ status:404, body:'' }); });
+        await page.route('**/*',q => { const u=decodeURIComponent(new URL(q.request().url()).pathname); if (u==='/') return q.fulfill({ contentType:'text/html', body:pageOf }); const f=path.join(root,u); return f.startsWith(root+path.sep)&&fs.existsSync(f)?q.fulfill({ contentType:TYPES[path.extname(f)]||'application/octet-stream', body:fs.readFileSync(f) }):q.fulfill({ status:404, body:'' }); });
         await page.goto('http://film/'); await page.waitForFunction('window.ok'); const pics=await page.evaluate(a => film(...a),[c.who,c.move,c.d,c.hot,close,side==='also'?also:side,side==='also'?also:'',stills]); if (stills) { fs.writeFileSync(path.join(out,side,c.name+'.jpg'),Buffer.from(pics[0].split(',')[1],'base64')); console.log(side,c.name); await page.close(); continue; } if (close) pics.unshift(...pics.filter((_,i) => i%2===0)); // full speed first
         const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'film-')); pics.forEach((u,i) => fs.writeFileSync(path.join(tmp,`${String(i).padStart(4,'0')}.jpg`),Buffer.from(u.split(',')[1],'base64')));
         const file=path.join(out,side,c.name+'.mp4'), e=spawnSync('ffmpeg',['-y','-loglevel','error','-framerate','30','-i',path.join(tmp,'%04d.jpg'),'-c:v','libx264','-pix_fmt','yuv420p','-crf','25','-movflags','+faststart',file],{ encoding:'utf8' });

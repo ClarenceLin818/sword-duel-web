@@ -1,16 +1,16 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
+import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
 
-import { HOW } from '../js/blocks.js';
-import { WIZARD } from '../js/wizard.js';
-import { WIZARD_MOVES } from '../js/wizard-moves.js';
-import { GrandWizardSim, GRAND, GRANDSTAFF, vanished, streamAt } from '../js/grandwizard.js';
-import { GRAND_MOVES as M, GRAND_CLIPS, STREAM, BLINK, CAST, SCALE, ROBE, robe, bossPose, bossBones, bossStretch, bossSticks } from '../js/grandwizard-moves.js';
-import { PARTS, PAINT } from '../js/grandwizard-model.js';
-import { PARTS as PLAIN } from '../js/wizard-model.js';
+import { HOW } from '../js/engines/blocks.js';
+import { WIZARD } from '../js/content/kingdom/wizard/wizard.js';
+import { WIZARD_MOVES } from '../js/content/kingdom/wizard/wizard-moves.js';
+import { GrandWizardSim, GRAND, GRANDSTAFF, vanished, streamAt } from '../js/content/kingdom/grand-wizard/grandwizard.js';
+import { GRAND_MOVES as M, GRAND_CLIPS, STREAM, BLINK, CAST, SCALE, ROBE, robe, bossPose, bossBones, bossStretch, bossSticks } from '../js/content/kingdom/grand-wizard/grandwizard-moves.js';
+import { PARTS, PAINT } from '../js/content/kingdom/grand-wizard/grandwizard-model.js';
+import { PARTS as PLAIN } from '../js/content/kingdom/wizard/wizard-model.js';
 
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new GrandWizardSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=b.blinkAt=b.stormAt=b.streamAt=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<500&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };

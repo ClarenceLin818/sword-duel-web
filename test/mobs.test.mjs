@@ -2,12 +2,12 @@
 // What every mob of the practice menu has to do, whoever he is. No test names anybody, so a new one is checked as soon as his card is in the catalog and he has a line in SAID, and nothing of this is copied into a file of his own. What only he does stands in test/<id>.test.mjs.
 // The attacks themselves (flashes, blocks, grabs) are in types.test.mjs, who may block and parry in roles.test.mjs, the kits of the big ones in kits.test.mjs, and with which part of a weapon they hit in fair.test.mjs and weapon-classes.test.mjs.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, FLOORS, WEAPON_IDS, CHARGES } from '../js/sim.js'; import { NUMBERS } from '../js/numbers.js'; import { MOBS, mobOf } from '../js/mobs.js';
-import { Bot, PRESETS } from '../js/bot.js'; import { Recorder, replay, write, read } from '../js/log.js'; import { samplePose, EXTRA } from '../js/moves.js'; import { BOSSES } from '../js/bosses.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, FLOORS, WEAPON_IDS, CHARGES } from '../js/rules/sim.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { MOBS, mobOf } from '../js/engines/mobs.js';
+import { Bot, PRESETS } from '../js/rules/bot.js'; import { Recorder, replay, write, read } from '../js/online/log.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js'; import { BOSSES } from '../js/engines/bosses.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 
-// What Clarence chose for each, so that a change of js/numbers.js that reaches somebody by mistake is noticed. A balance change changes his line too.
+// What Clarence chose for each, so that a change of js/definitions/numbers.js that reaches somebody by mistake is noticed. A balance change changes his line too.
 // hits: basic hits of a player without upgrades that beat him in practice, with every weapon. parries: of his blows, until his posture breaks. blocked: blows he has to block until it breaks, for the Scout-like ones. guards: he can block and parry. sprints: he may run as fast as a player.
 // says: words his fight log needs besides his name. rare: moves of a big one that he needn't show in a minute against somebody who keeps moving; his own file has a test for them. 0 hits: every weapon takes its own numbers from him, as from a boss.
 const SAID={
@@ -41,7 +41,7 @@ const armOf=w => ARMS[fight(w).s.f[1].w], combo=w => NUMBERS[w.id].damage.map((_
 const parried=w => w.kit?Object.keys(w.kit.M).filter(k => { const m=armOf(w).M[k]; return !m.red&&['combo','heavy','stab','sweep','chop'].includes(m.kind); }):combo(w);
 const brain=(w, seed, set='normal') => new Bot(w.m.bot({ ...PRESETS[set], mode:'full', attackChoice:'any', hold:false }),seeded(seed));
 
-test('mobs: everybody in the practice menu has his line in SAID, is there once, and starts with the numbers of js/numbers.js', () => { assert.deepEqual(WHO.map(w => w.id).sort(),Object.keys(SAID).sort());
+test('mobs: everybody in the practice menu has his line in SAID, is there once, and starts with the numbers of js/definitions/numbers.js', () => { assert.deepEqual(WHO.map(w => w.id).sort(),Object.keys(SAID).sort());
   for (const k of ['id','name']) assert.equal(new Set(MOBS.map(m => m[k])).size,MOBS.length,k);
   each(WHO,w => { assert.equal(mobOf(w.id),w.m); assert.equal(w.m.bot===false,!!w.kit,`${w.id}: the big ones decide for themselves`); const g=fight(w), f=g.s.f[1], N=w.kit?w.kit.spec:NUMBERS[w.id]; assert.deepEqual([f.health,f.brim,f.posture],[N.health,N.posture,0],w.id); if (w.kit) assert.equal(f.most,N.health,w.id);
     g.s.f[1].health=1; g.s.f[1].posture=9; g.round([{ weapon:0 },{ weapon:0 }]); assert.deepEqual([g.s.f[1].health,g.s.f[1].posture,g.s.f[1].brim],[N.health,0,N.posture],`${w.id}: the next round`); if (!w.kit) assert.equal(g.s.f[1].mob,w.id); }); });

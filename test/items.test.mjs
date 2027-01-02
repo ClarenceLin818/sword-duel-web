@@ -1,7 +1,7 @@
-// The item class (js/items.js): one record per item, and the bag of a player.
+// The item class (js/definitions/items.js): one record per item, and the bag of a player.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons } from '../js/sim.js'; import { needAll } from '../js/catalog.js'; await needAll(); loadWeapons();
-import { ITEM, KIND, IDS, TOOLS, count, has, mostOf, full, gives, takes, filled, along, fits, tidyBag, slotted, sent, asked, of } from '../js/items.js'; import { TOOL } from '../js/tools.js'; import { DEFAULT_KEYS } from '../js/input.js';
+import { loadWeapons } from '../js/rules/sim.js'; import { needAll } from '../js/definitions/catalog.js'; await needAll(); loadWeapons();
+import { ITEM, KIND, IDS, TOOLS, count, has, mostOf, full, gives, takes, filled, along, fits, tidyBag, slotted, sent, asked, of } from '../js/definitions/items.js'; import { TOOL } from '../js/rules/tools.js'; import { DEFAULT_KEYS } from '../js/app/input.js';
 const lent=(id, item, fn) => { ITEM[id]=item; IDS.push(id); try { fn(); } finally { delete ITEM[id]; IDS.pop(); } };
 test('items: every record is whole: its kind, its key, its number and its words', () => { const nos={};
   for (const [id,I] of Object.entries(ITEM)) { const K=KIND[I.kind]; assert.ok(K&&I.name,id); assert.ok(['map','run','good'].includes(of(id,'lasts')),id); assert.ok(Number.isInteger(of(id,'most')),id); if (!I.no) continue;

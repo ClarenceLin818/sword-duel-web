@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, RULES, STEP } from '../js/sim.js';
-import { IslandSim, ISLAND, clear } from '../js/island.js';
-import { OBJECTS } from '../js/island-objects.js';
-import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/island-map.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { count } from '../js/items.js';
+import { loadWeapons, pack, RULES, STEP } from '../js/rules/sim.js';
+import { IslandSim, ISLAND, clear } from '../js/engines/island.js';
+import { OBJECTS } from '../js/content/isle/island-objects.js';
+import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/content/isle/island-map.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { count } from '../js/definitions/items.js';
 loadWeapons();
 import { due } from './due.js';
 const game=(opts={}) => { const g=new IslandSim({ seed:4, ...opts }); g.begin([0]); return g; }, look=yaw => pack({ loose:true, yaw });

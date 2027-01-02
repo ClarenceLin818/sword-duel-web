@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, pack, NEUTRAL, WEAPON_IDS, SIGHT, RULES } from '../js/sim.js';
-import { BrawlSim } from '../js/brawl.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { Sim, loadWeapons, pack, NEUTRAL, WEAPON_IDS, SIGHT, RULES } from '../js/rules/sim.js';
+import { BrawlSim } from '../js/rules/brawl.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), look=(yaw,o) => pack({ loose:1, yaw, ...o });
 const ready=(d, a, w='quillblade') => { const g=new Sim(); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [p,q]=g.s.f; p.w=w; p.x=p.z=0; q.x=Math.sin(a)*d; q.z=Math.cos(a)*d; return g; };
