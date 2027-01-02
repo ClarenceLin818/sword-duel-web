@@ -11,7 +11,7 @@ import { GIFT, died, nearGift } from '../engines/helping-hand.js';
 import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../engines/boss-levels.js';
 import { RUN, TELEPORT, handOver, runCard, drawn as drawMaps } from '../rules/run.js';
 import { ARENAS, poolOf } from '../definitions/catalog.js';
-import { ready, bring, ahead, Outdated } from './file-loader.js';
+import { ready, bring, ahead, Outdated } from '../drawing/file-loader.js';
 import { SPOTS, place } from '../definitions/jump-spots.js';
 import { Bot } from '../rules/bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';

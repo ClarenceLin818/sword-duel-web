@@ -1,53 +1,452 @@
-// The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like brightmane-model.js, in the colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
+// The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like brightmane-model.js, in the
+// colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
 import { build } from '../../../engines/large-body-kit.js';
-import { BODY as S } from './wizard-moves.js';
-export const PAINT={ skin:'#F2B98A', shade:'#D9966B', cheek:'#E58F6E', nose:'#E9A57A', white:'#FFFDF6', ink:'#2B2636', beard:'#EDEFF4', beard2:'#C7CDDA', robe:'#2F5FB8', robe2:'#264E9C', deep:'#1F3F86', deep2:'#1A3573', cream:'#EFE6CF', lining:'#16264F', gold:'#F2B632', gold2:'#B97A1C', leather:'#6B4530', leather2:'#4A2F22', page:'#F3E7C8', wood:'#7A5236', wood2:'#5C3C29', crystal:'#FF9A3D', crystal2:'#FF6A2B', crystal3:'#FFD25E' };
-export const FURY={};
+import { BODY } from './wizard-moves.js';
+export const PAINT = {
+  skin: '#F2B98A',
+  shade: '#D9966B',
+  cheek: '#E58F6E',
+  nose: '#E9A57A',
+  white: '#FFFDF6',
+  ink: '#2B2636',
+  beard: '#EDEFF4',
+  beard2: '#C7CDDA',
+  robe: '#2F5FB8',
+  robe2: '#264E9C',
+  deep: '#1F3F86',
+  deep2: '#1A3573',
+  cream: '#EFE6CF',
+  lining: '#16264F',
+  gold: '#F2B632',
+  gold2: '#B97A1C',
+  leather: '#6B4530',
+  leather2: '#4A2F22',
+  page: '#F3E7C8',
+  wood: '#7A5236',
+  wood2: '#5C3C29',
+  crystal: '#FF9A3D',
+  crystal2: '#FF6A2B',
+  crystal3: '#FFD25E',
+};
+export const FURY = {};
 
-export const PARTS=build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
-// ---------- body ----------
-part('pelvis'); blob([[.150,.130,.02],[.170,.142,.055],[.170,.142,.105],[.152,.132,.13]],'leather'); disc(0,.08,.138,.044,.044,.022,'gold',8); disc(0,.08,.158,.020,.020,.008,'gold2',6);
-box(-.170,-.035,.035,.030,.075,.062,'leather2',.2); box(-.184,-.035,.035,.024,.062,.050,'page',.1); box(-.206,-.035,.035,.010,.078,.064,'leather',.3); box(-.218,-.035,.035,.004,.020,.018,'gold',.2); tube([[-.160,.075,.035,.012],[-.180,.035,.035,.010]],'leather',5); // his book of spells
-for (const [x,l] of [[.040,.09],[-.026,.13]]) loft([[.10,.020],[.02,.022],[-l,.030],[-l-.03,.004]].map(([y,w]) => [[x-w,y,.150-y*.16],[x+w,y,.150-y*.16],[x+w,y,.162-y*.16],[x-w,y,.162-y*.16]]),(i) => i===2?'gold2':'gold'); // the ends of his sash
-part('chest'); blob([[.145,.125,-.02],[.158,.132,.06],[.185,.150,.19],[.180,.142,.28],[.110,.095,.35]],(i,k) => k%2?'deep':'deep2',0,12);
-box(0,.09,.140,.034,.090,.012,'cream',.2); for (const x of [-1,1]) box(x*.044,.09,.136,.010,.092,.012,'gold',.2);
-// a short cape over his shoulders with a gold hem, and the thick collar his hood grows out of
-loft([[.262,.205,.135],[.268,.212,.160],[.255,.198,.185],[.205,.165,.275],[.140,.125,.340],[.115,.110,.365]].map(([w,d,y]) => ring(w,d,y+(y<.2?0:0),0,-.004,14,.5,1)),(i,k) => i<2?'gold':k%2?'robe':'deep');
-blob([[.150,.140,.325],[.172,.160,.350],[.160,.150,.385],[.125,.120,.405]],'robe2',0,12);
-disc(0,.265,.186,.040,.040,.020,'gold',8); for (let i=0;i<7;i++) { const a=i/7*2*Math.PI+Math.PI/2; box(Math.cos(a)*.060,.265+Math.sin(a)*.060,.190,.010,.010,.008,'gold'); } disc(0,.265,.204,.020,.020,.006,'crystal3',6); // the kingdom's sun, as a clasp
-// ---------- head ----------
-part('head'); { const R=.172, n=8; loft(Array.from({ length:n+1 },(_,i) => { const a=(i/n-.5)*Math.PI*.985; return ring(R*Math.cos(a),R*Math.cos(a),.185+R*Math.sin(a),0,.012,16,.5,0); }),(i) => i>5?'shade':'skin'); }
-for (const k of [-1,1]) disc(k*.105,.150,.128,.028,.019,.024,'cheek',8);
-tube([[0,.205,.170,.014],[0,.172,.196,.024],[0,.150,.192,.018]],'nose',6);
-// a beard down to his chest, in locks, and the ends of his moustache
-loft([[-.215,.006,.010,.150],[-.150,.048,.030,.150],[-.060,.092,.048,.130],[.030,.118,.060,.110],[.078,.112,.055,.108]].map(([y,w,d,z]) => ring(w,d,y,0,z,10)),(i,k) => k%3?'beard':'beard2');
-for (const k of [-1,1]) { loft([[-.110,.005,.090],[-.050,.030,.090],[.050,.036,.062],[.150,.024,.040]].map(([y,r,z]) => ring(r,r,y,k*(.112+(y+.11)*.12),z,6)),'beard'); tube([[k*.012,.128,.186,.016],[k*.050,.118,.176,.018],[k*.092,.092,.150,.013],[k*.112,.062,.128,.004]],'beard2',5); }
-part('head','eyes'); for (const k of [-1,1]) disc(k*.060,.212,.146,.040,.048,.036,'white',12);
-part('head','pupils'); for (const k of [-1,1]) disc(k*.054,.208,.181,.019,.026,.007,'ink',8);
-part('head','brows'); for (const k of [-1,1]) loft([.150,.202].map(z => [[k*.012,.246,z],[k*.012,.272,z],[k*.112,.300,z-.028],[k*.116,.274,z-.028]]),'beard2');
-part('head','mouth'); disc(0,.088,.160,.030,.012,.022,'ink',8);
-part('head','grit'); disc(0,.088,.160,.036,.014,.022,'ink',8); box(0,.089,.183,.025,.006,.003,'white');
-// The hood: arches from front to back, open towards his face, dark inside, with a gold hem. It overhangs his brow.
-part('head'); { const N=14, C=.180, arch=([z,r,over,wide=2.42],thin=0) => Array.from({ length:N+1 },(_,i) => { const a=(i/N-.5)*2*wide, top=Math.max(0,Math.cos(a)); return [(r-thin)*Math.sin(a)*1.02,C+(r-thin)*Math.cos(a)*1.10+over*top*.4,z+over*top]; }), H=[[.116,.196,.060],[.092,.206,.058],[.040,.216,.040],[-.050,.216,.015],[-.130,.180,-.015],[-.195,.100,-.045],[-.225,.022,-.050]], out=H.map(h => arch(h)), inn=H.slice(0,5).map(h => arch(h,.020)), mid=[0,C,-.02], away=p => p.map((v,i) => v-mid[i]);
-  for (let j=1;j<H.length;j++) for (let i=0;i<N;i++) { const [a,b,c,d]=[out[j-1][i],out[j-1][i+1],out[j][i+1],out[j][i]], col=j===1?'gold':i%2?'robe':'robe2'; facing(a,b,c,away(b),col); facing(a,c,d,away(a),col); if (j<5) { const [e,f,g,h]=[inn[j-1][i],inn[j-1][i+1],inn[j][i+1],inn[j][i]], to=away(e).map(v => -v); facing(e,f,g,to,'lining'); facing(e,g,h,to,'lining'); } }
-  for (let i=0;i<N;i++) { const [a,b,c,d]=[out[0][i],out[0][i+1],inn[0][i+1],inn[0][i]]; facing(a,b,c,[0,0,1],'gold2'); facing(a,c,d,[0,0,1],'gold2'); } }
-// its tip hangs down his back and swings after his head
-part('crest'); loft([[.055,.110,.075,.005],[-.030,.088,.066,-.050],[-.130,.052,.044,-.085],[-.215,.026,.024,-.075],[-.255,.004,.004,-.060]].map(([y,w,d,z]) => ring(w,d,y,0,z,8)),(i,k) => i===3?'gold':k%2?'robe':'deep');
-// ---------- limbs ----------
-for (const [s,k] of [['r',1],['l',-1]]) {
-  part('arm_'+s); loft([[-.045,.060],[.010,.086],[.080,.084],[.200,.070],[S.upper+.030,.068]].map(([y,w]) => ring(w,w,y,0,0,8)),(i,q) => q%2?'robe':'robe2');
-  // a wide sleeve that opens towards his hand, dark inside
-  part('fore_'+s); loft([[-.035,.062],[.060,.080],[.150,.100],[.205,.116],[.228,.120],[.232,.108]].map(([y,w]) => ring(w*.92,w*1.12,y,0,-(w-.06)*.55,10,.5,1)),(i,q) => i===3||i===4?'gold':q%2?'robe':'robe2'); loft([[.225,.100],[.236,.096]].map(([y,w]) => ring(w*.92,w*1.12,y,0,-(w-.06)*.55,10,.5,1)),'lining'); loft([[.16,.034],[S.fore-.03,.031]].map(([y,w]) => ring(w,w,y,0,0,6)),'skin');
-  part('hand_'+s); box(0,.016,0,.034,.038,.040,'skin',.35); for (let i=0;i<4;i++) { const z=(i-1.5)*.021; tube([[-k*.020,.046,z,.012],[-k*.002,.060,z,.013],[k*.020,.050,z,.012],[k*.026,.028,z,.009]],'skin',5); } tube([[k*.020,.000,.022,.013],[k*.038,.018,.032,.013],[k*.028,.040,.036,.009]],'shade',5);
-  part('thigh_'+s); loft([[0,.070],[.20,.066],[S.thigh+.02,.050]].map(([y,w]) => ring(w,w,y,0,0,6)),'lining');
-  part('shin_'+s); loft([[-.02,.050],[.20,.052],[.23,.062],[S.shin,.050]].map(([y,w]) => ring(w,w,y,0,0,6)),(i) => i<1?'lining':'leather');
-  part('foot_'+s); loft([[-S.ankle,.052,.108,.040],[-.040,.054,.112,.040],[.000,.046,.075,.020],[.040,.046,.050,0]].map(([y,w,d,z]) => ring(w,d,y,0,z,8)),(i) => i?'leather':'leather2'); loft([[.125,.030,.022],[.175,.018,.030],[.195,.004,.062]].map(([z,w,y]) => [[-w,-S.ankle+y*.3,z],[-w,-S.ankle+y+.012,z],[w,-S.ankle+y+.012,z],[w,-S.ankle+y*.3,z]]),'leather'); }
-// ---------- his staff ----------
-// A crooked shaft with a gold foot. At its head two gold horns close round a crystal of fire: the kingdom's rising sun.
-part('staff','staff'); { const C=S.mallow;
-  tube([[.004,-S.butt+.05,0,.017],[-.008,-.45,.005,.018],[.007,-.15,-.004,.019],[-.004,.15,.004,.019],[.006,.42,-.003,.021],[0,C-.150,0,.024]],(i) => i%2?'wood':'wood2',6); tube([[.004,-S.butt,0,.014],[.004,-S.butt+.03,0,.024],[.004,-S.butt+.08,0,.021]],'gold',6); tube([[0,-.07,0,.024],[0,0,0,.026],[0,.07,0,.024]],'leather2',6); tube([[0,.255,0,.023],[0,.30,0,.025],[0,.345,0,.023]],'leather2',6);
-  tube([[0,C-.185,0,.027],[0,C-.160,0,.036],[0,C-.125,0,.034],[0,C-.105,0,.020]],'gold',8);
-  for (const k of [-1,1]) tube([[k*.012,C-.130,0,.020],[k*.070,C-.095,0,.021],[k*.108,C-.025,0,.019],[k*.104,C+.050,0,.015],[k*.066,C+.110,0,.010],[k*.030,C+.130,0,.003]],(i) => i%2?'gold':'gold2',6);
-  for (const k of [-1,1]) tube([[0,C-.120,k*.010,.014],[0,C-.075,k*.052,.012],[0,C-.030,k*.058,.003]],'gold2',5);
-  loft([[-.074,.004],[-.030,.044],[.024,.048],[.084,.004]].map(([y,r]) => ring(r,r,C+y,0,0,6,.5,0)),(i,k) => ['crystal2','crystal','crystal3'][(i+k)%3]); }
+export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
+  // ---------- body ----------
+  part('pelvis');
+  blob(
+    [
+      [0.15, 0.13, 0.02],
+      [0.17, 0.142, 0.055],
+      [0.17, 0.142, 0.105],
+      [0.152, 0.132, 0.13],
+    ],
+    'leather',
+  );
+  disc(0, 0.08, 0.138, 0.044, 0.044, 0.022, 'gold', 8);
+  disc(0, 0.08, 0.158, 0.02, 0.02, 0.008, 'gold2', 6);
+  box(-0.17, -0.035, 0.035, 0.03, 0.075, 0.062, 'leather2', 0.2);
+  box(-0.184, -0.035, 0.035, 0.024, 0.062, 0.05, 'page', 0.1);
+  box(-0.206, -0.035, 0.035, 0.01, 0.078, 0.064, 'leather', 0.3);
+  box(-0.218, -0.035, 0.035, 0.004, 0.02, 0.018, 'gold', 0.2);
+  tube(
+    [
+      [-0.16, 0.075, 0.035, 0.012],
+      [-0.18, 0.035, 0.035, 0.01],
+    ],
+    'leather',
+    5,
+  ); // his book of spells
+  for (const [x, length] of [
+    [0.04, 0.09],
+    [-0.026, 0.13],
+  ])
+    loft(
+      [
+        [0.1, 0.02],
+        [0.02, 0.022],
+        [-length, 0.03],
+        [-length - 0.03, 0.004],
+      ].map(([y, width]) => [
+        [x - width, y, 0.15 - y * 0.16],
+        [x + width, y, 0.15 - y * 0.16],
+        [x + width, y, 0.162 - y * 0.16],
+        [x - width, y, 0.162 - y * 0.16],
+      ]),
+      i => (i === 2 ? 'gold2' : 'gold'),
+    ); // the ends of his sash
+  part('chest');
+  blob(
+    [
+      [0.145, 0.125, -0.02],
+      [0.158, 0.132, 0.06],
+      [0.185, 0.15, 0.19],
+      [0.18, 0.142, 0.28],
+      [0.11, 0.095, 0.35],
+    ],
+    (i, corner) => (corner % 2 ? 'deep' : 'deep2'),
+    0,
+    12,
+  );
+  box(0, 0.09, 0.14, 0.034, 0.09, 0.012, 'cream', 0.2);
+  for (const x of [-1, 1]) box(x * 0.044, 0.09, 0.136, 0.01, 0.092, 0.012, 'gold', 0.2);
+  // a short cape over his shoulders with a gold hem, and the thick collar his hood grows out of
+  loft(
+    [
+      [0.262, 0.205, 0.135],
+      [0.268, 0.212, 0.16],
+      [0.255, 0.198, 0.185],
+      [0.205, 0.165, 0.275],
+      [0.14, 0.125, 0.34],
+      [0.115, 0.11, 0.365],
+    ].map(([width, depth, y]) => ring(width, depth, y + (y < 0.2 ? 0 : 0), 0, -0.004, 14, 0.5, 1)),
+    (i, corner) => (i < 2 ? 'gold' : corner % 2 ? 'robe' : 'deep'),
+  );
+  blob(
+    [
+      [0.15, 0.14, 0.325],
+      [0.172, 0.16, 0.35],
+      [0.16, 0.15, 0.385],
+      [0.125, 0.12, 0.405],
+    ],
+    'robe2',
+    0,
+    12,
+  );
+  disc(0, 0.265, 0.186, 0.04, 0.04, 0.02, 'gold', 8);
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * 2 * Math.PI + Math.PI / 2;
+    box(Math.cos(angle) * 0.06, 0.265 + Math.sin(angle) * 0.06, 0.19, 0.01, 0.01, 0.008, 'gold');
+  }
+  disc(0, 0.265, 0.204, 0.02, 0.02, 0.006, 'crystal3', 6); // the kingdom's sun, as a clasp
+  // ---------- head ----------
+  part('head');
+  {
+    const radius = 0.172,
+      count = 8;
+    loft(
+      Array.from({ length: count + 1 }, (unused, i) => {
+        const angle = (i / count - 0.5) * Math.PI * 0.985;
+        return ring(radius * Math.cos(angle), radius * Math.cos(angle), 0.185 + radius * Math.sin(angle), 0, 0.012, 16, 0.5, 0);
+      }),
+      i => (i > 5 ? 'shade' : 'skin'),
+    );
+  }
+  for (const side of [-1, 1]) disc(side * 0.105, 0.15, 0.128, 0.028, 0.019, 0.024, 'cheek', 8);
+  tube(
+    [
+      [0, 0.205, 0.17, 0.014],
+      [0, 0.172, 0.196, 0.024],
+      [0, 0.15, 0.192, 0.018],
+    ],
+    'nose',
+    6,
+  );
+  // a beard down to his chest, in locks, and the ends of his moustache
+  loft(
+    [
+      [-0.215, 0.006, 0.01, 0.15],
+      [-0.15, 0.048, 0.03, 0.15],
+      [-0.06, 0.092, 0.048, 0.13],
+      [0.03, 0.118, 0.06, 0.11],
+      [0.078, 0.112, 0.055, 0.108],
+    ].map(([y, width, depth, z]) => ring(width, depth, y, 0, z, 10)),
+    (i, corner) => (corner % 3 ? 'beard' : 'beard2'),
+  );
+  for (const side of [-1, 1]) {
+    loft(
+      [
+        [-0.11, 0.005, 0.09],
+        [-0.05, 0.03, 0.09],
+        [0.05, 0.036, 0.062],
+        [0.15, 0.024, 0.04],
+      ].map(([y, radius, z]) => ring(radius, radius, y, side * (0.112 + (y + 0.11) * 0.12), z, 6)),
+      'beard',
+    );
+    tube(
+      [
+        [side * 0.012, 0.128, 0.186, 0.016],
+        [side * 0.05, 0.118, 0.176, 0.018],
+        [side * 0.092, 0.092, 0.15, 0.013],
+        [side * 0.112, 0.062, 0.128, 0.004],
+      ],
+      'beard2',
+      5,
+    );
+  }
+  part('head', 'eyes');
+  for (const side of [-1, 1]) disc(side * 0.06, 0.212, 0.146, 0.04, 0.048, 0.036, 'white', 12);
+  part('head', 'pupils');
+  for (const side of [-1, 1]) disc(side * 0.054, 0.208, 0.181, 0.019, 0.026, 0.007, 'ink', 8);
+  part('head', 'brows');
+  for (const side of [-1, 1])
+    loft(
+      [0.15, 0.202].map(z => [
+        [side * 0.012, 0.246, z],
+        [side * 0.012, 0.272, z],
+        [side * 0.112, 0.3, z - 0.028],
+        [side * 0.116, 0.274, z - 0.028],
+      ]),
+      'beard2',
+    );
+  part('head', 'mouth');
+  disc(0, 0.088, 0.16, 0.03, 0.012, 0.022, 'ink', 8);
+  part('head', 'grit');
+  disc(0, 0.088, 0.16, 0.036, 0.014, 0.022, 'ink', 8);
+  box(0, 0.089, 0.183, 0.025, 0.006, 0.003, 'white');
+  // The hood: arches from front to back, open towards his face, dark inside, with a gold hem. It overhangs his brow.
+  part('head');
+  {
+    const sides = 14,
+      collar = 0.18,
+      arch = ([z, radius, over, wide = 2.42], thin = 0) =>
+        Array.from({ length: sides + 1 }, (unused, i) => {
+          const angle = (i / sides - 0.5) * 2 * wide,
+            top = Math.max(0, Math.cos(angle));
+          return [
+            (radius - thin) * Math.sin(angle) * 1.02,
+            collar + (radius - thin) * Math.cos(angle) * 1.1 + over * top * 0.4,
+            z + over * top,
+          ];
+        }),
+      hemRows = [
+        [0.116, 0.196, 0.06],
+        [0.092, 0.206, 0.058],
+        [0.04, 0.216, 0.04],
+        [-0.05, 0.216, 0.015],
+        [-0.13, 0.18, -0.015],
+        [-0.195, 0.1, -0.045],
+        [-0.225, 0.022, -0.05],
+      ],
+      out = hemRows.map(hemRow => arch(hemRow)),
+      inn = hemRows.slice(0, 5).map(hemRow => arch(hemRow, 0.02)),
+      mid = [0, collar, -0.02],
+      away = point => point.map((value, i) => value - mid[i]);
+    for (let row = 1; row < hemRows.length; row++)
+      for (let i = 0; i < sides; i++) {
+        const [offX, offY, offZ, fourth] = [out[row - 1][i], out[row - 1][i + 1], out[row][i + 1], out[row][i]],
+          col = row === 1 ? 'gold' : i % 2 ? 'robe' : 'robe2';
+        facing(offX, offY, offZ, away(offY), col);
+        facing(offX, offZ, fourth, away(offX), col);
+        if (row < 5) {
+          const [cornerA, cornerB, cornerC, cornerD] = [inn[row - 1][i], inn[row - 1][i + 1], inn[row][i + 1], inn[row][i]],
+            to = away(cornerA).map(value => -value);
+          facing(cornerA, cornerB, cornerC, to, 'lining');
+          facing(cornerA, cornerC, cornerD, to, 'lining');
+        }
+      }
+    for (let i = 0; i < sides; i++) {
+      const [offX, offY, offZ, fourth] = [out[0][i], out[0][i + 1], inn[0][i + 1], inn[0][i]];
+      facing(offX, offY, offZ, [0, 0, 1], 'gold2');
+      facing(offX, offZ, fourth, [0, 0, 1], 'gold2');
+    }
+  }
+  // its tip hangs down his back and swings after his head
+  part('crest');
+  loft(
+    [
+      [0.055, 0.11, 0.075, 0.005],
+      [-0.03, 0.088, 0.066, -0.05],
+      [-0.13, 0.052, 0.044, -0.085],
+      [-0.215, 0.026, 0.024, -0.075],
+      [-0.255, 0.004, 0.004, -0.06],
+    ].map(([y, width, depth, z]) => ring(width, depth, y, 0, z, 8)),
+    (i, corner) => (i === 3 ? 'gold' : corner % 2 ? 'robe' : 'deep'),
+  );
+  // ---------- limbs ----------
+  for (const [side, sign] of [
+    ['r', 1],
+    ['l', -1],
+  ]) {
+    part('arm_' + side);
+    loft(
+      [
+        [-0.045, 0.06],
+        [0.01, 0.086],
+        [0.08, 0.084],
+        [0.2, 0.07],
+        [BODY.upper + 0.03, 0.068],
+      ].map(([y, width]) => ring(width, width, y, 0, 0, 8)),
+      (i, corner) => (corner % 2 ? 'robe' : 'robe2'),
+    );
+    // a wide sleeve that opens towards his hand, dark inside
+    part('fore_' + side);
+    loft(
+      [
+        [-0.035, 0.062],
+        [0.06, 0.08],
+        [0.15, 0.1],
+        [0.205, 0.116],
+        [0.228, 0.12],
+        [0.232, 0.108],
+      ].map(([y, width]) => ring(width * 0.92, width * 1.12, y, 0, -(width - 0.06) * 0.55, 10, 0.5, 1)),
+      (i, corner) => (i === 3 || i === 4 ? 'gold' : corner % 2 ? 'robe' : 'robe2'),
+    );
+    loft(
+      [
+        [0.225, 0.1],
+        [0.236, 0.096],
+      ].map(([y, width]) => ring(width * 0.92, width * 1.12, y, 0, -(width - 0.06) * 0.55, 10, 0.5, 1)),
+      'lining',
+    );
+    loft(
+      [
+        [0.16, 0.034],
+        [BODY.fore - 0.03, 0.031],
+      ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
+      'skin',
+    );
+    part('hand_' + side);
+    box(0, 0.016, 0, 0.034, 0.038, 0.04, 'skin', 0.35);
+    for (let i = 0; i < 4; i++) {
+      const z = (i - 1.5) * 0.021;
+      tube(
+        [
+          [-sign * 0.02, 0.046, z, 0.012],
+          [-sign * 0.002, 0.06, z, 0.013],
+          [sign * 0.02, 0.05, z, 0.012],
+          [sign * 0.026, 0.028, z, 0.009],
+        ],
+        'skin',
+        5,
+      );
+    }
+    tube(
+      [
+        [sign * 0.02, 0.0, 0.022, 0.013],
+        [sign * 0.038, 0.018, 0.032, 0.013],
+        [sign * 0.028, 0.04, 0.036, 0.009],
+      ],
+      'shade',
+      5,
+    );
+    part('thigh_' + side);
+    loft(
+      [
+        [0, 0.07],
+        [0.2, 0.066],
+        [BODY.thigh + 0.02, 0.05],
+      ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
+      'lining',
+    );
+    part('shin_' + side);
+    loft(
+      [
+        [-0.02, 0.05],
+        [0.2, 0.052],
+        [0.23, 0.062],
+        [BODY.shin, 0.05],
+      ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
+      i => (i < 1 ? 'lining' : 'leather'),
+    );
+    part('foot_' + side);
+    loft(
+      [
+        [-BODY.ankle, 0.052, 0.108, 0.04],
+        [-0.04, 0.054, 0.112, 0.04],
+        [0.0, 0.046, 0.075, 0.02],
+        [0.04, 0.046, 0.05, 0],
+      ].map(([y, width, depth, z]) => ring(width, depth, y, 0, z, 8)),
+      i => (i ? 'leather' : 'leather2'),
+    );
+    loft(
+      [
+        [0.125, 0.03, 0.022],
+        [0.175, 0.018, 0.03],
+        [0.195, 0.004, 0.062],
+      ].map(([z, width, y]) => [
+        [-width, -BODY.ankle + y * 0.3, z],
+        [-width, -BODY.ankle + y + 0.012, z],
+        [width, -BODY.ankle + y + 0.012, z],
+        [width, -BODY.ankle + y * 0.3, z],
+      ]),
+      'leather',
+    );
+  }
+  // ---------- his staff ----------
+  // A crooked shaft with a gold foot. At its head two gold horns close round a crystal of fire: the kingdom's rising sun.
+  part('staff', 'staff');
+  {
+    const mallow = BODY.mallow;
+    tube(
+      [
+        [0.004, -BODY.butt + 0.05, 0, 0.017],
+        [-0.008, -0.45, 0.005, 0.018],
+        [0.007, -0.15, -0.004, 0.019],
+        [-0.004, 0.15, 0.004, 0.019],
+        [0.006, 0.42, -0.003, 0.021],
+        [0, mallow - 0.15, 0, 0.024],
+      ],
+      i => (i % 2 ? 'wood' : 'wood2'),
+      6,
+    );
+    tube(
+      [
+        [0.004, -BODY.butt, 0, 0.014],
+        [0.004, -BODY.butt + 0.03, 0, 0.024],
+        [0.004, -BODY.butt + 0.08, 0, 0.021],
+      ],
+      'gold',
+      6,
+    );
+    tube(
+      [
+        [0, -0.07, 0, 0.024],
+        [0, 0, 0, 0.026],
+        [0, 0.07, 0, 0.024],
+      ],
+      'leather2',
+      6,
+    );
+    tube(
+      [
+        [0, 0.255, 0, 0.023],
+        [0, 0.3, 0, 0.025],
+        [0, 0.345, 0, 0.023],
+      ],
+      'leather2',
+      6,
+    );
+    tube(
+      [
+        [0, mallow - 0.185, 0, 0.027],
+        [0, mallow - 0.16, 0, 0.036],
+        [0, mallow - 0.125, 0, 0.034],
+        [0, mallow - 0.105, 0, 0.02],
+      ],
+      'gold',
+      8,
+    );
+    for (const side of [-1, 1])
+      tube(
+        [
+          [side * 0.012, mallow - 0.13, 0, 0.02],
+          [side * 0.07, mallow - 0.095, 0, 0.021],
+          [side * 0.108, mallow - 0.025, 0, 0.019],
+          [side * 0.104, mallow + 0.05, 0, 0.015],
+          [side * 0.066, mallow + 0.11, 0, 0.01],
+          [side * 0.03, mallow + 0.13, 0, 0.003],
+        ],
+        i => (i % 2 ? 'gold' : 'gold2'),
+        6,
+      );
+    for (const side of [-1, 1])
+      tube(
+        [
+          [0, mallow - 0.12, side * 0.01, 0.014],
+          [0, mallow - 0.075, side * 0.052, 0.012],
+          [0, mallow - 0.03, side * 0.058, 0.003],
+        ],
+        'gold2',
+        5,
+      );
+    loft(
+      [
+        [-0.074, 0.004],
+        [-0.03, 0.044],
+        [0.024, 0.048],
+        [0.084, 0.004],
+      ].map(([y, radius]) => ring(radius, radius, mallow + y, 0, 0, 6, 0.5, 0)),
+      (i, corner) => ['crystal2', 'crystal', 'crystal3'][(i + corner) % 3],
+    );
+  }
 });

@@ -74,7 +74,7 @@ import { deathOf, strikeOn } from '../definitions/death-clips.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from '../definitions/registry.js';
 import { ARENAS } from '../definitions/catalog.js';
 import { WEAPON } from '../definitions/weapons.js';
-import { MODELS, modelsOf, ready, bring, drawn } from '../app/file-loader.js';
+import { MODELS, modelsOf, ready, bring, drawn } from './file-loader.js';
 // The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the
 // other in the second. gone, all: metres so far, and when he is there.
 const stepped = (pose, gone, all) => {

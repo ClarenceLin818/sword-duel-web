@@ -1,6 +1,6 @@
 // Moves the crowd in the vertex shader. Shared by the arena previews and made to be copied into the browser version as it is.
 // Everything is cosmetic: nothing here may be read by the fight.
-import { axes } from './arena-geometry.js';
+import { axes } from '../definitions/arena-geometry.js';
 
 // Three numbers per vertex: the bird's own phase 0..1 (plus 1 for those that duck out of the camera's way), how much a flap lifts this
 // point (0 body, 1 wing tip), height above the seat in m.

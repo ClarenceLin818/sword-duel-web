@@ -1,88 +1,888 @@
 // The Shogun's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like big-toast-model.js.
-import { BODY as S } from './shogun-moves.js';
-export const PAINT={ skin:'#D9A47C', white:'#FFFDF6', ink:'#1B1720', plate:'#262029', plate2:'#15121A', edge:'#3A3240', lace:'#A3161A', lace2:'#7C1015', mask:'#6E1219', mask2:'#4C0C12', hair:'#EFEAE0', gold:'#D9A93B', gold2:'#9A7222', coat:'#E6DCC6', coat2:'#CDBF9F', mark:'#A3161A', cloth:'#2B2731', cloth2:'#201C26', cord:'#A3161A', saya:'#1C1820', steel:'#E3E8EE', steel2:'#AEB7C2', hilt:'#201C24', wound:'#262029', wound2:'#E6DCC6', blood:'#C4121C', blood2:'#8E0A14', blood3:'#F0444A' };
+import { BODY } from './shogun-moves.js';
+export const PAINT = {
+  skin: '#D9A47C',
+  white: '#FFFDF6',
+  ink: '#1B1720',
+  plate: '#262029',
+  plate2: '#15121A',
+  edge: '#3A3240',
+  lace: '#A3161A',
+  lace2: '#7C1015',
+  mask: '#6E1219',
+  mask2: '#4C0C12',
+  hair: '#EFEAE0',
+  gold: '#D9A93B',
+  gold2: '#9A7222',
+  coat: '#E6DCC6',
+  coat2: '#CDBF9F',
+  mark: '#A3161A',
+  cloth: '#2B2731',
+  cloth2: '#201C26',
+  cord: '#A3161A',
+  saya: '#1C1820',
+  steel: '#E3E8EE',
+  steel2: '#AEB7C2',
+  hilt: '#201C24',
+  wound: '#262029',
+  wound2: '#E6DCC6',
+  blood: '#C4121C',
+  blood2: '#8E0A14',
+  blood3: '#F0444A',
+};
 // What changes on him once he has given his oath: his eyes burn, and the wound he gave himself bleeds through his armour.
-export const FURY={ white:'#FF3B30', ink:'#FFF1C2', wound:'#C4121C', wound2:'#C4121C', lace:'#C4161C', lace2:'#96121A', mask:'#8E121B' };
+export const FURY = {
+  white: '#FF3B30',
+  ink: '#FFF1C2',
+  wound: '#C4121C',
+  wound2: '#C4121C',
+  lace: '#C4161C',
+  lace2: '#96121A',
+  mask: '#8E121B',
+};
 
 // Turns every triangle of one convex piece outwards.
-const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
-  for (let i=from;i<p.c.length;i++) { const [a,b,c]=[0,3,6].map(j => p.v.slice(i*9+j,i*9+j+3)), u=b.map((v,j) => v-a[j]), w=c.map((v,j) => v-a[j]), o=(u[1]*w[2]-u[2]*w[1])*(a[0]-m[0])+(u[2]*w[0]-u[0]*w[2])*(a[1]-m[1])+(u[0]*w[1]-u[1]*w[0])*(a[2]-m[2]); if (o<0) p.v.splice(i*9+3,6,...c,...b); } };
-const T=[]; let P; // P: the part being built
-const part=(bone, group='body') => { P={ bone, group, v:[], c:[] }; T.push(P); };
-const tri=(a,b,c,col) => { P.v.push(...a,...b,...c); P.c.push(col); };
+const outward =
+  make =>
+  (...options) => {
+    const built = currentPart,
+      from = built.c.length;
+    make(...options);
+    const middle = [0, 0, 0],
+      corners = (built.c.length - from) * 3;
+    for (let i = from * 9; i < built.v.length; i++) middle[i % 3] += built.v[i] / corners;
+    for (let i = from; i < built.c.length; i++) {
+      const [first, second, third] = [0, 3, 6].map(axis => built.v.slice(i * 9 + axis, i * 9 + axis + 3)),
+        toSecond = second.map((value, axis) => value - first[axis]),
+        toThird = third.map((value, axis) => value - first[axis]),
+        outwards =
+          (toSecond[1] * toThird[2] - toSecond[2] * toThird[1]) * (first[0] - middle[0]) +
+          (toSecond[2] * toThird[0] - toSecond[0] * toThird[2]) * (first[1] - middle[1]) +
+          (toSecond[0] * toThird[1] - toSecond[1] * toThird[0]) * (first[2] - middle[2]);
+      if (outwards < 0) built.v.splice(i * 9 + 3, 6, ...third, ...second);
+    }
+  };
+const parts = [];
+let currentPart; // P: the part being built
+const part = (bone, group = 'body') => {
+  currentPart = { bone, group, v: [], c: [] };
+  parts.push(currentPart);
+};
+const tri = (first, second, third, col) => {
+  currentPart.v.push(...first, ...second, ...third);
+  currentPart.c.push(col);
+};
 // Rings of points from bottom to top, closed at both ends. Every ring has the same number of points, going round the same way.
-const loft=outward((rings, col, cap=[1,1]) => { const n=rings[0].length, mid=r => [0,1,2].map(j => r.reduce((a,p) => a+p[j],0)/n);
-  for (let i=1;i<rings.length;i++) for (let k=0;k<n;k++) { const a=rings[i-1][k], b=rings[i-1][(k+1)%n], c=rings[i][(k+1)%n], d=rings[i][k], q=typeof col==='function'?col(i-1,k):col; tri(a,b,c,q); tri(a,c,d,q); }
-  const lo=rings[0], hi=rings.at(-1), l=mid(lo), h=mid(hi), q0=typeof col==='function'?col(0,0):col, q1=typeof col==='function'?col(rings.length-2,0):col; for (let k=0;k<n;k++) { if (cap[0]) tri(l,lo[(k+1)%n],lo[k],q0); if (cap[1]) tri(h,hi[k],hi[(k+1)%n],q1); } });
-const ring=(w, d, y, x=0, z=0, n=8, turn=.5, round=1) => Array.from({ length:n },(_,k) => { const a=(k+turn)/n*2*Math.PI, c=Math.cos(a), s=Math.sin(a), f=round===1?1/Math.max(Math.abs(c),Math.abs(s))**.55:1; return [x+w*c*f,y,z+d*s*f]; });
+const loft = outward((rings, col, cap = [1, 1]) => {
+  const count = rings[0].length,
+    mid = points => [0, 1, 2].map(axis => points.reduce((sum, point) => sum + point[axis], 0) / count);
+  for (let i = 1; i < rings.length; i++)
+    for (let side = 0; side < count; side++) {
+      const lowerLeft = rings[i - 1][side],
+        lowerRight = rings[i - 1][(side + 1) % count],
+        upperRight = rings[i][(side + 1) % count],
+        upperLeft = rings[i][side],
+        sideColour = typeof col === 'function' ? col(i - 1, side) : col;
+      tri(lowerLeft, lowerRight, upperRight, sideColour);
+      tri(lowerLeft, upperRight, upperLeft, sideColour);
+    }
+  const lowest = rings[0],
+    highest = rings.at(-1),
+    lowMiddle = mid(lowest),
+    highMiddle = mid(highest),
+    lowColour = typeof col === 'function' ? col(0, 0) : col,
+    highColour = typeof col === 'function' ? col(rings.length - 2, 0) : col;
+  for (let side = 0; side < count; side++) {
+    if (cap[0]) tri(lowMiddle, lowest[(side + 1) % count], lowest[side], lowColour);
+    if (cap[1]) tri(highMiddle, highest[side], highest[(side + 1) % count], highColour);
+  }
+});
+const ring = (width, depth, y, x = 0, z = 0, count = 8, turn = 0.5, round = 1) =>
+  Array.from({ length: count }, (unused, index) => {
+    const angle = ((index + turn) / count) * 2 * Math.PI,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle),
+      swell = round === 1 ? 1 / Math.max(Math.abs(cos), Math.abs(sin)) ** 0.55 : 1;
+    return [x + width * cos * swell, y, z + depth * sin * swell];
+  });
 // A block with soft corners: rows of [half width, half depth, height, shift forwards].
-const blob=(rows, col, x=0, n=8) => loft(rows.map(([w,d,y,z=0]) => ring(w,d,y,x,z,n)),col);
-const box=(x,y,z,w,h,d,col,b=.25) => { const e=Math.min(w,h,d)*b; blobAt(x,y,z,[[w-e,d-e,-h],[w,d,-h+e],[w,d,h-e],[w-e,d-e,h]],col); };
-const blobAt=(x,y,z,rows,col) => loft(rows.map(([w,d,u]) => { const e=.35, p=[[w,d*e],[w*e*1.6,d],[-w*e*1.6,d],[-w,d*e],[-w,-d*e],[-w*e*1.6,-d],[w*e*1.6,-d],[w,-d*e]]; return p.map(([a,b]) => [x+a,y+u,z+b]); }),col);
-const disc=outward((x,y,z,w,h,d,col,n=10) => { const f=[], b=[]; for (let k=0;k<n;k++) { const a=k/n*2*Math.PI; f.push([x+w*Math.cos(a)*.86,y+h*Math.sin(a)*.86,z+d]); b.push([x+w*Math.cos(a),y+h*Math.sin(a),z]); } for (let k=0;k<n;k++) { const j=(k+1)%n; tri([x,y,z+d],f[j],f[k],col); tri(f[k],f[j],b[j],col); tri(f[k],b[j],b[k],col); } }); // a flat button facing forwards
-const cone=outward((x,y,z,r,h,col,n=5) => { for (let k=0;k<n;k++) { const p=i => [x+r*Math.cos(i/n*2*Math.PI),y,z+r*Math.sin(i/n*2*Math.PI)]; tri(p(k),[x,y+h,z],p(k+1),col); tri([x,y-r*.5,z],p(k),p(k+1),col); } });
+const blob = (rows, col, x = 0, count = 8) =>
+  loft(
+    rows.map(([width, depth, y, z = 0]) => ring(width, depth, y, x, z, count)),
+    col,
+  );
+const box = (x, y, z, width, height, depth, col, soft = 0.25) => {
+  const edge = Math.min(width, height, depth) * soft;
+  blobAt(
+    x,
+    y,
+    z,
+    [
+      [width - edge, depth - edge, -height],
+      [width, depth, -height + edge],
+      [width, depth, height - edge],
+      [width - edge, depth - edge, height],
+    ],
+    col,
+  );
+};
+const blobAt = (x, y, z, rows, col) =>
+  loft(
+    rows.map(([width, depth, up]) => {
+      const cut = 0.35,
+        corners = [
+          [width, depth * cut],
+          [width * cut * 1.6, depth],
+          [-width * cut * 1.6, depth],
+          [-width, depth * cut],
+          [-width, -depth * cut],
+          [-width * cut * 1.6, -depth],
+          [width * cut * 1.6, -depth],
+          [width, -depth * cut],
+        ];
+      return corners.map(([across, ahead]) => [x + across, y + up, z + ahead]);
+    }),
+    col,
+  );
+const disc = outward((x, y, z, width, height, depth, col, count = 10) => {
+  const front = [],
+    back = [];
+  for (let index = 0; index < count; index++) {
+    const angle = (index / count) * 2 * Math.PI;
+    front.push([x + width * Math.cos(angle) * 0.86, y + height * Math.sin(angle) * 0.86, z + depth]);
+    back.push([x + width * Math.cos(angle), y + height * Math.sin(angle), z]);
+  }
+  for (let index = 0; index < count; index++) {
+    const next = (index + 1) % count;
+    tri([x, y, z + depth], front[next], front[index], col);
+    tri(front[index], front[next], back[next], col);
+    tri(front[index], back[next], back[index], col);
+  }
+}); // a flat button facing forwards
+const cone = outward((x, y, z, radius, height, col, count = 5) => {
+  for (let index = 0; index < count; index++) {
+    const footAt = i => [x + radius * Math.cos((i / count) * 2 * Math.PI), y, z + radius * Math.sin((i / count) * 2 * Math.PI)];
+    tri(footAt(index), [x, y + height, z], footAt(index + 1), col);
+    tri([x, y - radius * 0.5, z], footAt(index), footAt(index + 1), col);
+  }
+});
 
 // A flat shape with an edge: its outline as [x, y] and from where to where it is deep.
-const plate=(pts, z0, z1, col) => loft([z0,z1].map(z => pts.map(([x,y]) => [x,y,z])),col);
+const plate = (pts, fromZ, toZ, col) =>
+  loft(
+    [fromZ, toZ].map(z => pts.map(([x, y]) => [x, y, z])),
+    col,
+  );
 // The sign of his house, a drop of blood, one and a half times as high as it is wide. y: the middle of its round part.
-const drop=(x, y, r, z0, z1, col='mark') => plate([[0,2*r],...Array.from({ length:9 },(_,i) => { const a=(30-i*30)*Math.PI/180; return [r*Math.cos(a),r*Math.sin(a)]; })].map(([a,b]) => [x+a,y+b]),z0,z1,col);
+const drop = (x, y, radius, fromZ, toZ, col = 'mark') =>
+  plate(
+    [
+      [0, 2 * radius],
+      ...Array.from({ length: 9 }, (unused, i) => {
+        const angle = ((30 - i * 30) * Math.PI) / 180;
+        return [radius * Math.cos(angle), radius * Math.sin(angle)];
+      }),
+    ].map(([across, back]) => [x + across, y + back]),
+    fromZ,
+    toZ,
+    col,
+  );
 // Rows of lacquered plates laced together: each a little wider than the one above it, and hanging over it.
-const rows=(n, top, h, w, d, grow, x=0, z=0, sides=8) => { for (let i=0;i<n;i++) { const y=top-i*h, a=w+grow*i, b=d+grow*i; blob([[a*.985,b*.985,y-h*1.04,z],[a,b,y-h*.80,z],[a*.97,b*.97,y,z]],i%2?'plate2':'plate',x,sides); blob([[a+.004,b+.004,y-h*.70,z],[a+.002,b+.002,y-h*.46,z]],'lace',x,sides); } };
+const rows = (count, top, height, width, depth, grow, x = 0, z = 0, sides = 8) => {
+  for (let i = 0; i < count; i++) {
+    const y = top - i * height,
+      across = width + grow * i,
+      back = depth + grow * i;
+    blob(
+      [
+        [across * 0.985, back * 0.985, y - height * 1.04, z],
+        [across, back, y - height * 0.8, z],
+        [across * 0.97, back * 0.97, y, z],
+      ],
+      i % 2 ? 'plate2' : 'plate',
+      x,
+      sides,
+    );
+    blob(
+      [
+        [across + 0.004, back + 0.004, y - height * 0.7, z],
+        [across + 0.002, back + 0.002, y - height * 0.46, z],
+      ],
+      'lace',
+      x,
+      sides,
+    );
+  }
+};
 
 // The same for a shape that bends: one piece after the other, because outward only knows convex ones.
-const bent=(R, col) => { for (let i=1;i<R.length;i++) loft([R[i-1],R[i]],typeof col==='function'?(_,k) => col(i-1,k):col,[+(i===1),+(i===R.length-1)]); };
+const bent = (rings, col) => {
+  for (let i = 1; i < rings.length; i++)
+    loft([rings[i - 1], rings[i]], typeof col === 'function' ? (unused, index) => col(i - 1, index) : col, [
+      +(i === 1),
+      +(i === rings.length - 1),
+    ]);
+};
 
 // ---------- body ----------
-part('pelvis'); blob([[.17,.14,-.10],[.215,.17,-.04],[.215,.17,.06],[.20,.16,.12]],'cloth'); blob([[.225,.18,.045],[.235,.19,.06],[.235,.19,.105],[.225,.18,.12]],'coat2'); box(.03,.08,.19,.05,.035,.03,'coat'); for (const k of [-1,1]) loft([[-.20,.030],[-.02,.026],[.07,.022]].map(([y,w]) => ring(w,.012,y,.03+k*.028,.205-y*.05,4)),'coat');
+part('pelvis');
+blob(
+  [
+    [0.17, 0.14, -0.1],
+    [0.215, 0.17, -0.04],
+    [0.215, 0.17, 0.06],
+    [0.2, 0.16, 0.12],
+  ],
+  'cloth',
+);
+blob(
+  [
+    [0.225, 0.18, 0.045],
+    [0.235, 0.19, 0.06],
+    [0.235, 0.19, 0.105],
+    [0.225, 0.18, 0.12],
+  ],
+  'coat2',
+);
+box(0.03, 0.08, 0.19, 0.05, 0.035, 0.03, 'coat');
+for (const side of [-1, 1])
+  loft(
+    [
+      [-0.2, 0.03],
+      [-0.02, 0.026],
+      [0.07, 0.022],
+    ].map(([y, width]) => ring(width, 0.012, y, 0.03 + side * 0.028, 0.205 - y * 0.05, 4)),
+    'coat',
+  );
 // the skirt of plates, in five pieces, so that his legs have room
-for (const [x,z,w,d,yaw] of [[0,.19,.095,.030,0],[.17,.10,.09,.030,1.05],[-.17,.10,.09,.030,-1.05],[.15,-.13,.095,.030,2.3],[-.15,-.13,.095,.030,-2.3]]) { const c=Math.cos(yaw), s=Math.sin(yaw); for (let i=0;i<3;i++) for (const [y0,y1,o,col] of [[-.075,.004,0,i%2?'plate2':'plate'],[-.052,-.028,.005,'lace']]) { const Y=.03-i*.075, out=i*.022; loft([y0,y1].map((y,n) => { const q=out+(n?0:.010)+o, W=w+i*.010+o; return [[W,d],[W*.5,d*1.25],[-W*.5,d*1.25],[-W,d],[-W,-d*.3],[W,-d*.3]].map(([a,b]) => [x+a*c+(b*.8+q)*s,Y+y,z+(b*.8+q)*c-a*s]); }),col); } }
-part('chest'); blob([[.205,.165,-.05],[.245,.20,.04],[.285,.235,.20],[.275,.225,.32],[.18,.15,.41]],(i) => i===0?'plate2':'plate'); for (const [y,w,d] of [[.045,.252,.206],[.125,.272,.224],[.205,.290,.239]]) blob([[w,d,y-.012],[w+.004,d+.004,y],[w,d,y+.022]],'lace');
-plate([[-.10,-.005],[-.03,-.03],[.05,-.02],[.09,.03],[.06,.09],[.00,.115],[-.07,.08]].map(([x,y]) => [x-.05,y+.05]),.170,.236,'wound'); // where the sword goes in later: nothing to be seen until then
-plate([[-.075,.255],[.075,.255],[.085,.335],[-.085,.335]],.16,.248,'gold2'); drop(0,.277,.022,.24,.256);
-blob([[.16,.15,.36],[.19,.17,.40],[.15,.14,.46],[.11,.11,.49]],'lace2'); // a scarf round his neck
+for (const [x, z, width, depth, yaw] of [
+  [0, 0.19, 0.095, 0.03, 0],
+  [0.17, 0.1, 0.09, 0.03, 1.05],
+  [-0.17, 0.1, 0.09, 0.03, -1.05],
+  [0.15, -0.13, 0.095, 0.03, 2.3],
+  [-0.15, -0.13, 0.095, 0.03, -2.3],
+]) {
+  const cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  for (let i = 0; i < 3; i++)
+    for (const [low, high, offset, col] of [
+      [-0.075, 0.004, 0, i % 2 ? 'plate2' : 'plate'],
+      [-0.052, -0.028, 0.005, 'lace'],
+    ]) {
+      const middleY = 0.03 - i * 0.075,
+        out = i * 0.022;
+      loft(
+        [low, high].map((y, index) => {
+          const turn = out + (index ? 0 : 0.01) + offset,
+            wide = width + i * 0.01 + offset;
+          return [
+            [wide, depth],
+            [wide * 0.5, depth * 1.25],
+            [-wide * 0.5, depth * 1.25],
+            [-wide, depth],
+            [-wide, -depth * 0.3],
+            [wide, -depth * 0.3],
+          ].map(([across, back]) => [
+            x + across * cos + (back * 0.8 + turn) * sin,
+            middleY + y,
+            z + (back * 0.8 + turn) * cos - across * sin,
+          ]);
+        }),
+        col,
+      );
+    }
+}
+part('chest');
+blob(
+  [
+    [0.205, 0.165, -0.05],
+    [0.245, 0.2, 0.04],
+    [0.285, 0.235, 0.2],
+    [0.275, 0.225, 0.32],
+    [0.18, 0.15, 0.41],
+  ],
+  i => (i === 0 ? 'plate2' : 'plate'),
+);
+for (const [y, width, depth] of [
+  [0.045, 0.252, 0.206],
+  [0.125, 0.272, 0.224],
+  [0.205, 0.29, 0.239],
+])
+  blob(
+    [
+      [width, depth, y - 0.012],
+      [width + 0.004, depth + 0.004, y],
+      [width, depth, y + 0.022],
+    ],
+    'lace',
+  );
+plate(
+  [
+    [-0.1, -0.005],
+    [-0.03, -0.03],
+    [0.05, -0.02],
+    [0.09, 0.03],
+    [0.06, 0.09],
+    [0.0, 0.115],
+    [-0.07, 0.08],
+  ].map(([x, y]) => [x - 0.05, y + 0.05]),
+  0.17,
+  0.236,
+  'wound',
+); // where the sword goes in later: nothing to be seen until then
+plate(
+  [
+    [-0.075, 0.255],
+    [0.075, 0.255],
+    [0.085, 0.335],
+    [-0.085, 0.335],
+  ],
+  0.16,
+  0.248,
+  'gold2',
+);
+drop(0, 0.277, 0.022, 0.24, 0.256);
+blob(
+  [
+    [0.16, 0.15, 0.36],
+    [0.19, 0.17, 0.4],
+    [0.15, 0.14, 0.46],
+    [0.11, 0.11, 0.49],
+  ],
+  'lace2',
+); // a scarf round his neck
 // the coat: two fronts and stiff shoulders over the armour
-for (const k of [-1,1]) { bent([[-.09,.235,.105,.190],[.05,.275,.110,.215],[.20,.310,.115,.245],[.33,.300,.095,.225],[.42,.235,.100,.10]].map(([y,o,i,z]) => [[k*o,y,z*.55],[k*(o-.02),y,z],[k*i,y,z+.022],[k*i,y,z-.02],[k*(o-.05),y,z-.05]]),'coat'); bent([[-.09,.105,.212],[.05,.110,.237],[.20,.115,.267],[.33,.095,.247],[.42,.100,.122]].map(([y,i,z]) => [[k*(i+.022),y,z+.004],[k*(i+.022),y,z+.012],[k*(i-.012),y,z+.012],[k*(i-.012),y,z+.004]]),'lace');
-  bent([[.30,.225],[.37,.245],[.44,.20],[.465,.14]].map(([y,d],i) => [[k*.13,y,d*.8],[k*(.33-i*.02),y+.01,d*.55],[k*(.355-i*.03),y+.01,0],[k*(.33-i*.02),y+.01,-d*.55],[k*.13,y,-d*.9]]),'coat'); }
+for (const side of [-1, 1]) {
+  bent(
+    [
+      [-0.09, 0.235, 0.105, 0.19],
+      [0.05, 0.275, 0.11, 0.215],
+      [0.2, 0.31, 0.115, 0.245],
+      [0.33, 0.3, 0.095, 0.225],
+      [0.42, 0.235, 0.1, 0.1],
+    ].map(([y, offset, i, z]) => [
+      [side * offset, y, z * 0.55],
+      [side * (offset - 0.02), y, z],
+      [side * i, y, z + 0.022],
+      [side * i, y, z - 0.02],
+      [side * (offset - 0.05), y, z - 0.05],
+    ]),
+    'coat',
+  );
+  bent(
+    [
+      [-0.09, 0.105, 0.212],
+      [0.05, 0.11, 0.237],
+      [0.2, 0.115, 0.267],
+      [0.33, 0.095, 0.247],
+      [0.42, 0.1, 0.122],
+    ].map(([y, i, z]) => [
+      [side * (i + 0.022), y, z + 0.004],
+      [side * (i + 0.022), y, z + 0.012],
+      [side * (i - 0.012), y, z + 0.012],
+      [side * (i - 0.012), y, z + 0.004],
+    ]),
+    'lace',
+  );
+  bent(
+    [
+      [0.3, 0.225],
+      [0.37, 0.245],
+      [0.44, 0.2],
+      [0.465, 0.14],
+    ].map(([y, depth], i) => [
+      [side * 0.13, y, depth * 0.8],
+      [side * (0.33 - i * 0.02), y + 0.01, depth * 0.55],
+      [side * (0.355 - i * 0.03), y + 0.01, 0],
+      [side * (0.33 - i * 0.02), y + 0.01, -depth * 0.55],
+      [side * 0.13, y, -depth * 0.9],
+    ]),
+    'coat',
+  );
+}
 // its back and its tails, on a bone of their own, with the sign of his house
-part('coat'); { const R=[[-.74,.31,-.20],[-.70,.31,-.19],[-.42,.285,-.125],[-.12,.265,-.055],[.18,.285,-.06],[.36,.24,-.01]]; for (const k of [-1,1]) bent(R.map(([y,w,z]) => { const slit=y<-.1?.012:0; return [[k*w,y,z+.075],[k*w*.55,y,z-.015],[k*slit,y,z-.03],[k*slit,y,z+.005],[k*w*.55,y,z+.02],[k*w,y,z+.10]]; }),(i,j) => i===0?'lace':'coat'); }
-drop(0,.045,.085,-.105,-.055);
+part('coat');
+{
+  const rings = [
+    [-0.74, 0.31, -0.2],
+    [-0.7, 0.31, -0.19],
+    [-0.42, 0.285, -0.125],
+    [-0.12, 0.265, -0.055],
+    [0.18, 0.285, -0.06],
+    [0.36, 0.24, -0.01],
+  ];
+  for (const side of [-1, 1])
+    bent(
+      rings.map(([y, width, z]) => {
+        const slit = y < -0.1 ? 0.012 : 0;
+        return [
+          [side * width, y, z + 0.075],
+          [side * width * 0.55, y, z - 0.015],
+          [side * slit, y, z - 0.03],
+          [side * slit, y, z + 0.005],
+          [side * width * 0.55, y, z + 0.02],
+          [side * width, y, z + 0.1],
+        ];
+      }),
+      (i, corner) => (i === 0 ? 'lace' : 'coat'),
+    );
+}
+drop(0, 0.045, 0.085, -0.105, -0.055);
 
-for (const [s,k] of [['r',1],['l',-1]]) { part('sode_'+s); // the big square shoulder plates
-  for (let i=0;i<4;i++) { const y=.075-i*.075, o=k*(.030+i*.006); for (const [y0,y1,w,t,col] of [[-.078,.004,.125,.022,i%2?'plate2':'plate'],[-.054,-.028,.129,.027,'lace']]) loft([y0,y1].map(q => [[o+k*t,y+q,w*.55],[o+k*t*.4,y+q,w],[o-k*.012,y+q,w],[o-k*.012,y+q,-w],[o+k*t*.4,y+q,-w],[o+k*t,y+q,-w*.55]]),col); }
-  loft([[.07,.128],[.105,.118]].map(([y,w]) => [[k*.055,y,w*.55],[k*.04,y,w],[k*.012,y,w],[k*.012,y,-w],[k*.04,y,-w],[k*.055,y,-w*.55]]),'gold'); }
+for (const [side, sign] of [
+  ['r', 1],
+  ['l', -1],
+]) {
+  part('sode_' + side); // the big square shoulder plates
+  for (let i = 0; i < 4; i++) {
+    const y = 0.075 - i * 0.075,
+      offset = sign * (0.03 + i * 0.006);
+    for (const [low, high, width, share, col] of [
+      [-0.078, 0.004, 0.125, 0.022, i % 2 ? 'plate2' : 'plate'],
+      [-0.054, -0.028, 0.129, 0.027, 'lace'],
+    ])
+      loft(
+        [low, high].map(turn => [
+          [offset + sign * share, y + turn, width * 0.55],
+          [offset + sign * share * 0.4, y + turn, width],
+          [offset - sign * 0.012, y + turn, width],
+          [offset - sign * 0.012, y + turn, -width],
+          [offset + sign * share * 0.4, y + turn, -width],
+          [offset + sign * share, y + turn, -width * 0.55],
+        ]),
+        col,
+      );
+  }
+  loft(
+    [
+      [0.07, 0.128],
+      [0.105, 0.118],
+    ].map(([y, width]) => [
+      [sign * 0.055, y, width * 0.55],
+      [sign * 0.04, y, width],
+      [sign * 0.012, y, width],
+      [sign * 0.012, y, -width],
+      [sign * 0.04, y, -width],
+      [sign * 0.055, y, -width * 0.55],
+    ]),
+    'gold',
+  );
+}
 // ---------- head ----------
-part('head'); { const R=.205, n=7; loft(Array.from({ length:n+1 },(_,i) => { const a=(i/n-.5)*Math.PI*.985; return ring(R*Math.cos(a),R*Math.cos(a),.20+R*Math.sin(a),0,0,14,.5,0); }),'skin'); }
+part('head');
+{
+  const radius = 0.205,
+    count = 7;
+  loft(
+    Array.from({ length: count + 1 }, (unused, i) => {
+      const angle = (i / count - 0.5) * Math.PI * 0.985;
+      return ring(radius * Math.cos(angle), radius * Math.cos(angle), 0.2 + radius * Math.sin(angle), 0, 0, 14, 0.5, 0);
+    }),
+    'skin',
+  );
+}
 // the mask over nose, cheeks and chin, with a white moustache and beard
-loft([[.075,.10,-.005,.075],[.135,.115,.030,.085],[.165,.115,.080,.085],[.172,.105,.122,.085],[.165,.095,.142,.085]].map(([w,d,y,z]) => [[w,y,z-.06],[w*.92,y,z+d*.55],[w*.45,y,z+d*1.08],[-w*.45,y,z+d*1.08],[-w*.92,y,z+d*.55],[-w,y,z-.06]]),(i) => i===0?'mask2':'mask');
-loft([[.034,.118,.028],[.028,.150,.020],[.014,.180,.004]].map(([w,y,d]) => [[w,y,.185],[w*.5,y,.200+d],[-w*.5,y,.200+d],[-w,y,.185]]),'mask2'); // its nose
-for (const k of [-1,1]) { loft([[.010,.105,.215,.014],[.075,.098,.208,.020],[.135,.062,.170,.014],[.165,.010,.140,.005]].map(([x,y,z,r]) => Array.from({ length:5 },(_,i) => [k*x,y+r*Math.cos(i*1.2566),z+r*Math.sin(i*1.2566)])),'hair'); }
-loft([[.006,-.155,.150],[.030,-.10,.165],[.045,-.03,.165],[.040,.012,.160]].map(([r,y,z]) => ring(r,r*.7,y,0,z,6)),'hair');
+loft(
+  [
+    [0.075, 0.1, -0.005, 0.075],
+    [0.135, 0.115, 0.03, 0.085],
+    [0.165, 0.115, 0.08, 0.085],
+    [0.172, 0.105, 0.122, 0.085],
+    [0.165, 0.095, 0.142, 0.085],
+  ].map(([width, depth, y, z]) => [
+    [width, y, z - 0.06],
+    [width * 0.92, y, z + depth * 0.55],
+    [width * 0.45, y, z + depth * 1.08],
+    [-width * 0.45, y, z + depth * 1.08],
+    [-width * 0.92, y, z + depth * 0.55],
+    [-width, y, z - 0.06],
+  ]),
+  i => (i === 0 ? 'mask2' : 'mask'),
+);
+loft(
+  [
+    [0.034, 0.118, 0.028],
+    [0.028, 0.15, 0.02],
+    [0.014, 0.18, 0.004],
+  ].map(([width, y, depth]) => [
+    [width, y, 0.185],
+    [width * 0.5, y, 0.2 + depth],
+    [-width * 0.5, y, 0.2 + depth],
+    [-width, y, 0.185],
+  ]),
+  'mask2',
+); // its nose
+for (const side of [-1, 1]) {
+  loft(
+    [
+      [0.01, 0.105, 0.215, 0.014],
+      [0.075, 0.098, 0.208, 0.02],
+      [0.135, 0.062, 0.17, 0.014],
+      [0.165, 0.01, 0.14, 0.005],
+    ].map(([x, y, z, radius]) =>
+      Array.from({ length: 5 }, (unused, i) => [side * x, y + radius * Math.cos(i * 1.2566), z + radius * Math.sin(i * 1.2566)]),
+    ),
+    'hair',
+  );
+}
+loft(
+  [
+    [0.006, -0.155, 0.15],
+    [0.03, -0.1, 0.165],
+    [0.045, -0.03, 0.165],
+    [0.04, 0.012, 0.16],
+  ].map(([radius, y, z]) => ring(radius, radius * 0.7, y, 0, z, 6)),
+  'hair',
+);
 // the helmet: a ribbed bowl, a brim, a neck guard of four rows with its ends turned out, a golden crescent and the drop
-loft([[.226,.250],[.232,.285],[.215,.345],[.165,.400],[.085,.432],[.030,.440]].map(([r,y]) => ring(r,r*1.04,y,0,-.008,12,.5,0)),(i,k) => i===0?'gold2':k%2?'plate':'edge'); blob([[.030,.030,.432,-.008],[.040,.040,.446,-.008],[.022,.022,.462,-.008]],'gold',0,6);
-loft([[.262,.105],[.246,.122]].map(([y,d],n) => [[.205,y-n*0+.012,.115],[.150,y,.185+d*.45],[.055,y-.004,.215+d*.6],[-.055,y-.004,.215+d*.6],[-.150,y,.185+d*.45],[-.205,y+.012,.115]].map(([a,b,c]) => [a,b+(n?.030:0),c-(n?.045:0)])),'plate2');
-for (let i=0;i<4;i++) { const y=.262-i*.052, r=.232+i*.030, arc=(R,Y,col0) => { const N=9, a=[]; for (let j=0;j<=N;j++) { const t=(38+j*284/N)*Math.PI/180; a.push([R*Math.sin(t),Y,R*Math.cos(t)-.01]); } return a; }; const band=(r0,y0,r1,y1,th,col) => { const A=arc(r0,y0), B=arc(r1,y1), C=arc(r1-th,y1), D=arc(r0-th,y0); for (let j=0;j<A.length-1;j++) loft([[A[j],A[j+1],D[j+1],D[j]],[B[j],B[j+1],C[j+1],C[j]]],col); }; band(r+.034,y-.056,r,y,.016,i%2?'plate2':'plate'); band(r+.030,y-.040,r+.019,y-.022,.018,'lace'); }
-for (const k of [-1,1]) loft([[.150,.196],[.268,.190]].map(([y,x]) => [[k*x,y,.130],[k*(x+.085),y+.015,.160],[k*(x+.080),y+.015,.135],[k*x,y,.105]]),(i,j) => 'lace');
-{ const N=10, out=[], inn=[]; for (let i=0;i<=N;i++) { const t=(-128+i*256/N)*Math.PI/180; out.push([.200*Math.sin(t),.485-.150*Math.cos(t)]); const u=t*.96; inn.push([.172*Math.sin(u),.512-.122*Math.cos(u)]); } for (let i=0;i<N;i++) plate([out[i],out[i+1],inn[i+1],inn[i]],.222,.246,i%2?'gold':'gold'); drop(0,.358,.030,.240,.262); }
-part('head','eyes'); for (const k of [-1,1]) disc(k*.074,.200,.155,.054,.034,.056,'white',10);
-part('head','pupils'); for (const k of [-1,1]) disc(k*.064,.200,.209,.019,.025,.008,'ink',8);
-part('head','brows'); for (const k of [-1,1]) loft([.185,.226].map(z => [[k*.010,.208,z],[k*.010,.236,z],[k*.140,.272,z],[k*.140,.236,z]]),'hair');
-part('head','mouth'); disc(0,.060,.190,.052,.018,.026,'ink',8);
-part('head','grit'); disc(0,.060,.190,.060,.022,.026,'ink',8); box(0,.061,.219,.044,.011,.004,'white');
+loft(
+  [
+    [0.226, 0.25],
+    [0.232, 0.285],
+    [0.215, 0.345],
+    [0.165, 0.4],
+    [0.085, 0.432],
+    [0.03, 0.44],
+  ].map(([radius, y]) => ring(radius, radius * 1.04, y, 0, -0.008, 12, 0.5, 0)),
+  (i, corner) => (i === 0 ? 'gold2' : corner % 2 ? 'plate' : 'edge'),
+);
+blob(
+  [
+    [0.03, 0.03, 0.432, -0.008],
+    [0.04, 0.04, 0.446, -0.008],
+    [0.022, 0.022, 0.462, -0.008],
+  ],
+  'gold',
+  0,
+  6,
+);
+loft(
+  [
+    [0.262, 0.105],
+    [0.246, 0.122],
+  ].map(([y, depth], index) =>
+    [
+      [0.205, y - index * 0 + 0.012, 0.115],
+      [0.15, y, 0.185 + depth * 0.45],
+      [0.055, y - 0.004, 0.215 + depth * 0.6],
+      [-0.055, y - 0.004, 0.215 + depth * 0.6],
+      [-0.15, y, 0.185 + depth * 0.45],
+      [-0.205, y + 0.012, 0.115],
+    ].map(([offX, offY, offZ]) => [offX, offY + (index ? 0.03 : 0), offZ - (index ? 0.045 : 0)]),
+  ),
+  'plate2',
+);
+for (let i = 0; i < 4; i++) {
+  const y = 0.262 - i * 0.052,
+    radius = 0.232 + i * 0.03,
+    arc = (rings, middleY, col0) => {
+      const sides = 9,
+        across = [];
+      for (let row = 0; row <= sides; row++) {
+        const share = ((38 + (row * 284) / sides) * Math.PI) / 180;
+        across.push([rings * Math.sin(share), middleY, rings * Math.cos(share) - 0.01]);
+      }
+      return across;
+    };
+  const band = (innerRadius, low, outerRadius, high, thickness, col) => {
+    const cornerA = arc(innerRadius, low),
+      cornerB = arc(outerRadius, high),
+      cornerC = arc(outerRadius - thickness, high),
+      cornerD = arc(innerRadius - thickness, low);
+    for (let row = 0; row < cornerA.length - 1; row++)
+      loft(
+        [
+          [cornerA[row], cornerA[row + 1], cornerD[row + 1], cornerD[row]],
+          [cornerB[row], cornerB[row + 1], cornerC[row + 1], cornerC[row]],
+        ],
+        col,
+      );
+  };
+  band(radius + 0.034, y - 0.056, radius, y, 0.016, i % 2 ? 'plate2' : 'plate');
+  band(radius + 0.03, y - 0.04, radius + 0.019, y - 0.022, 0.018, 'lace');
+}
+for (const side of [-1, 1])
+  loft(
+    [
+      [0.15, 0.196],
+      [0.268, 0.19],
+    ].map(([y, x]) => [
+      [side * x, y, 0.13],
+      [side * (x + 0.085), y + 0.015, 0.16],
+      [side * (x + 0.08), y + 0.015, 0.135],
+      [side * x, y, 0.105],
+    ]),
+    (i, corner) => 'lace',
+  );
+{
+  const sides = 10,
+    out = [],
+    inn = [];
+  for (let i = 0; i <= sides; i++) {
+    const share = ((-128 + (i * 256) / sides) * Math.PI) / 180;
+    out.push([0.2 * Math.sin(share), 0.485 - 0.15 * Math.cos(share)]);
+    const up = share * 0.96;
+    inn.push([0.172 * Math.sin(up), 0.512 - 0.122 * Math.cos(up)]);
+  }
+  for (let i = 0; i < sides; i++) plate([out[i], out[i + 1], inn[i + 1], inn[i]], 0.222, 0.246, i % 2 ? 'gold' : 'gold');
+  drop(0, 0.358, 0.03, 0.24, 0.262);
+}
+part('head', 'eyes');
+for (const side of [-1, 1]) disc(side * 0.074, 0.2, 0.155, 0.054, 0.034, 0.056, 'white', 10);
+part('head', 'pupils');
+for (const side of [-1, 1]) disc(side * 0.064, 0.2, 0.209, 0.019, 0.025, 0.008, 'ink', 8);
+part('head', 'brows');
+for (const side of [-1, 1])
+  loft(
+    [0.185, 0.226].map(z => [
+      [side * 0.01, 0.208, z],
+      [side * 0.01, 0.236, z],
+      [side * 0.14, 0.272, z],
+      [side * 0.14, 0.236, z],
+    ]),
+    'hair',
+  );
+part('head', 'mouth');
+disc(0, 0.06, 0.19, 0.052, 0.018, 0.026, 'ink', 8);
+part('head', 'grit');
+disc(0, 0.06, 0.19, 0.06, 0.022, 0.026, 'ink', 8);
+box(0, 0.061, 0.219, 0.044, 0.011, 0.004, 'white');
 // ---------- limbs ----------
-for (const [s,k] of [['r',1],['l',-1]]) {
-  part('arm_'+s); blob([[.075,.08,-.05],[.095,.10,0],[.092,.095,.16],[.080,.082,S.upper+.02]],'cloth'); blob([[.099,.104,.13],[.101,.106,.15],[.094,.098,.17]],'lace2');
-  part('fore_'+s,'gloves'); blob([[.080,.080,-.03],[.088,.088,.03],[.074,.074,.20],[.062,.062,.28]],'plate'); for (const y of [.05,.13]) blob([[.090-y*.05,.090-y*.05,y-.012],[.093-y*.05,.093-y*.05,y],[.089-y*.05,.089-y*.05,y+.014]],'lace'); box(0,.18,.068,.030,.070,.014,'gold2',.3);
-  part('stick_'+s,'gloves'); box(0,0,0,.060,.056,.062,'plate2',.4); for (let i=0;i<3;i++) box(0,-.032+i*.032,.058,.040,.014,.016,'edge',.3);
+for (const [side, sign] of [
+  ['r', 1],
+  ['l', -1],
+]) {
+  part('arm_' + side);
+  blob(
+    [
+      [0.075, 0.08, -0.05],
+      [0.095, 0.1, 0],
+      [0.092, 0.095, 0.16],
+      [0.08, 0.082, BODY.upper + 0.02],
+    ],
+    'cloth',
+  );
+  blob(
+    [
+      [0.099, 0.104, 0.13],
+      [0.101, 0.106, 0.15],
+      [0.094, 0.098, 0.17],
+    ],
+    'lace2',
+  );
+  part('fore_' + side, 'gloves');
+  blob(
+    [
+      [0.08, 0.08, -0.03],
+      [0.088, 0.088, 0.03],
+      [0.074, 0.074, 0.2],
+      [0.062, 0.062, 0.28],
+    ],
+    'plate',
+  );
+  for (const y of [0.05, 0.13])
+    blob(
+      [
+        [0.09 - y * 0.05, 0.09 - y * 0.05, y - 0.012],
+        [0.093 - y * 0.05, 0.093 - y * 0.05, y],
+        [0.089 - y * 0.05, 0.089 - y * 0.05, y + 0.014],
+      ],
+      'lace',
+    );
+  box(0, 0.18, 0.068, 0.03, 0.07, 0.014, 'gold2', 0.3);
+  part('stick_' + side, 'gloves');
+  box(0, 0, 0, 0.06, 0.056, 0.062, 'plate2', 0.4);
+  for (let i = 0; i < 3; i++) box(0, -0.032 + i * 0.032, 0.058, 0.04, 0.014, 0.016, 'edge', 0.3);
   // wide trousers down to the greaves
-  part('thigh_'+s); blob([[.105,.115,-.05],[.135,.145,.06],[.150,.158,.20],[.135,.140,S.thigh+.03]],(i,j) => j%2?'cloth':'cloth2');
-  part('shin_'+s); blob([[.135,.140,-.06],[.125,.130,.02],[.085,.088,.07]],(i,j) => j%2?'cloth':'cloth2'); blob([[.082,.088,.04],[.086,.094,.10],[.068,.072,S.shin]],'plate'); for (const x of [-.034,0,.034]) box(x,.13,.082,.012,.080,.012,'edge',.2); blob([[.087,.094,.072],[.091,.098,.084],[.087,.094,.098]],'lace');
-  part('foot_'+s); box(0,-.043,.035,.078,.016,.155,'coat2',.2); blobAt(0,-.005,.035,[[.066,.135,-.028],[.072,.142,-.008],[.060,.120,.030],[.048,.060,.058]],'plate2'); box(0,.012,.10,.074,.012,.016,'cord',.3);
+  part('thigh_' + side);
+  blob(
+    [
+      [0.105, 0.115, -0.05],
+      [0.135, 0.145, 0.06],
+      [0.15, 0.158, 0.2],
+      [0.135, 0.14, BODY.thigh + 0.03],
+    ],
+    (i, corner) => (corner % 2 ? 'cloth' : 'cloth2'),
+  );
+  part('shin_' + side);
+  blob(
+    [
+      [0.135, 0.14, -0.06],
+      [0.125, 0.13, 0.02],
+      [0.085, 0.088, 0.07],
+    ],
+    (i, corner) => (corner % 2 ? 'cloth' : 'cloth2'),
+  );
+  blob(
+    [
+      [0.082, 0.088, 0.04],
+      [0.086, 0.094, 0.1],
+      [0.068, 0.072, BODY.shin],
+    ],
+    'plate',
+  );
+  for (const x of [-0.034, 0, 0.034]) box(x, 0.13, 0.082, 0.012, 0.08, 0.012, 'edge', 0.2);
+  blob(
+    [
+      [0.087, 0.094, 0.072],
+      [0.091, 0.098, 0.084],
+      [0.087, 0.094, 0.098],
+    ],
+    'lace',
+  );
+  part('foot_' + side);
+  box(0, -0.043, 0.035, 0.078, 0.016, 0.155, 'coat2', 0.2);
+  blobAt(
+    0,
+    -0.005,
+    0.035,
+    [
+      [0.066, 0.135, -0.028],
+      [0.072, 0.142, -0.008],
+      [0.06, 0.12, 0.03],
+      [0.048, 0.06, 0.058],
+    ],
+    'plate2',
+  );
+  box(0, 0.012, 0.1, 0.074, 0.012, 0.016, 'cord', 0.3);
 }
 // ---------- the swords, each a bone of its own: y along the blade from the fist, z its edge ----------
 // A blade that curves back from its edge. a, b: from where to where; n pieces.
-const blade=(a, b, wide, thick, curve, tip, cols) => { const N=10, at=u => { const y=a+(b-a)*u, w=wide*(1-.22*u), z=curve*(4*u*(1-u))-curve*.4, end=u>1-tip?(u-1+tip)/tip:0; return { y, w:w*(1-end*.98), z:z-end*w*.50+(end*w*.0), t:thick*(1-.3*u)*(1-end*.9) }; }; const rings=[]; for (let i=0;i<=N+2;i++) { const u=i<N-1?i/(N-1)*(1-tip):1-tip+tip*(i-N+1)/3, q=at(Math.min(1,u)); rings.push([[0,q.y,q.z+q.w*.5],[-q.t,q.y,q.z+q.w*.05],[-q.t*.7,q.y,q.z-q.w*.5],[q.t*.7,q.y,q.z-q.w*.5],[q.t,q.y,q.z+q.w*.05]]); } loft(rings,(i,k) => k===0||k===4?cols[0]:cols[1]); };
-part('katana','spear'); blade(.075,S.stick,.066,.011,-.035,.10,['steel','steel2']);
-part('katana'); blob([[.020,.027,-.235],[.022,.030,-.215],[.021,.028,-.06],[.021,.029,.060]],(i,k) => k%2?'hilt':'lace2',0,8); blob([[.024,.032,-.250],[.026,.034,-.235],[.023,.030,-.215]],'gold',0,8); blob([[.050,.055,.060],[.058,.064,.066],[.050,.055,.074]],'gold',0,8); blob([[.017,.036,.072],[.014,.034,.100]],'gold2',0,6);
-part('scabbard'); blob([[.020,.034,-.90,-.010],[.024,.040,-.88,-.008],[.026,.042,-.45,.012],[.027,.044,-.02,0],[.030,.047,0,0]].map(([w,d,y,z]) => [w,d,y,z]),'saya',0,8); blob([[.028,.045,-.915,-.010],[.029,.046,-.86,-.006],[.027,.043,-.82,-.004]],'gold2',0,8); for (const y of [-.14,-.20]) blob([[.031,.049,y-.012],[.036,.054,y],[.031,.049,y+.012]],'cord',0,8); loft([[-.30,.040,-.055],[-.20,.050,-.045],[-.14,.040,-.035]].map(([y,x,z]) => ring(.013,.013,y,-x,z,5)),'cord');
-part('wakizashi','staff'); blade(.055,S.short,.074,.017,-.022,.16,['blood3','blood']); blob([[.018,.024,-.14],[.030,.038,-.10],[.024,.030,-.04],[.032,.040,.055]],(i,k) => (i+k)%3?'blood':'blood2',0,7); blob([[.040,.046,.045],[.060,.068,.060],[.034,.040,.082]],'blood2',0,7); for (const [x,y,z,r] of [[.02,.20,-.045,.016],[-.015,.33,-.040,.013],[.0,.11,.050,.015]]) cone(x,y,z,r,.05,'blood',4);
-export const PARTS=T;
+const blade = (across, back, wide, thick, curve, tip, cols) => {
+  const sides = 10,
+    at = up => {
+      const y = across + (back - across) * up,
+        width = wide * (1 - 0.22 * up),
+        z = curve * (4 * up * (1 - up)) - curve * 0.4,
+        end = up > 1 - tip ? (up - 1 + tip) / tip : 0;
+      return { y, w: width * (1 - end * 0.98), z: z - end * width * 0.5 + end * width * 0.0, t: thick * (1 - 0.3 * up) * (1 - end * 0.9) };
+    };
+  const rings = [];
+  for (let i = 0; i <= sides + 2; i++) {
+    const up = i < sides - 1 ? (i / (sides - 1)) * (1 - tip) : 1 - tip + (tip * (i - sides + 1)) / 3,
+      turn = at(Math.min(1, up));
+    rings.push([
+      [0, turn.y, turn.z + turn.w * 0.5],
+      [-turn.t, turn.y, turn.z + turn.w * 0.05],
+      [-turn.t * 0.7, turn.y, turn.z - turn.w * 0.5],
+      [turn.t * 0.7, turn.y, turn.z - turn.w * 0.5],
+      [turn.t, turn.y, turn.z + turn.w * 0.05],
+    ]);
+  }
+  loft(rings, (i, corner) => (corner === 0 || corner === 4 ? cols[0] : cols[1]));
+};
+part('katana', 'spear');
+blade(0.075, BODY.stick, 0.066, 0.011, -0.035, 0.1, ['steel', 'steel2']);
+part('katana');
+blob(
+  [
+    [0.02, 0.027, -0.235],
+    [0.022, 0.03, -0.215],
+    [0.021, 0.028, -0.06],
+    [0.021, 0.029, 0.06],
+  ],
+  (i, corner) => (corner % 2 ? 'hilt' : 'lace2'),
+  0,
+  8,
+);
+blob(
+  [
+    [0.024, 0.032, -0.25],
+    [0.026, 0.034, -0.235],
+    [0.023, 0.03, -0.215],
+  ],
+  'gold',
+  0,
+  8,
+);
+blob(
+  [
+    [0.05, 0.055, 0.06],
+    [0.058, 0.064, 0.066],
+    [0.05, 0.055, 0.074],
+  ],
+  'gold',
+  0,
+  8,
+);
+blob(
+  [
+    [0.017, 0.036, 0.072],
+    [0.014, 0.034, 0.1],
+  ],
+  'gold2',
+  0,
+  6,
+);
+part('scabbard');
+blob(
+  [
+    [0.02, 0.034, -0.9, -0.01],
+    [0.024, 0.04, -0.88, -0.008],
+    [0.026, 0.042, -0.45, 0.012],
+    [0.027, 0.044, -0.02, 0],
+    [0.03, 0.047, 0, 0],
+  ].map(([width, depth, y, z]) => [width, depth, y, z]),
+  'saya',
+  0,
+  8,
+);
+blob(
+  [
+    [0.028, 0.045, -0.915, -0.01],
+    [0.029, 0.046, -0.86, -0.006],
+    [0.027, 0.043, -0.82, -0.004],
+  ],
+  'gold2',
+  0,
+  8,
+);
+for (const y of [-0.14, -0.2])
+  blob(
+    [
+      [0.031, 0.049, y - 0.012],
+      [0.036, 0.054, y],
+      [0.031, 0.049, y + 0.012],
+    ],
+    'cord',
+    0,
+    8,
+  );
+loft(
+  [
+    [-0.3, 0.04, -0.055],
+    [-0.2, 0.05, -0.045],
+    [-0.14, 0.04, -0.035],
+  ].map(([y, x, z]) => ring(0.013, 0.013, y, -x, z, 5)),
+  'cord',
+);
+part('wakizashi', 'staff');
+blade(0.055, BODY.short, 0.074, 0.017, -0.022, 0.16, ['blood3', 'blood']);
+blob(
+  [
+    [0.018, 0.024, -0.14],
+    [0.03, 0.038, -0.1],
+    [0.024, 0.03, -0.04],
+    [0.032, 0.04, 0.055],
+  ],
+  (i, corner) => ((i + corner) % 3 ? 'blood' : 'blood2'),
+  0,
+  7,
+);
+blob(
+  [
+    [0.04, 0.046, 0.045],
+    [0.06, 0.068, 0.06],
+    [0.034, 0.04, 0.082],
+  ],
+  'blood2',
+  0,
+  7,
+);
+for (const [x, y, z, radius] of [
+  [0.02, 0.2, -0.045, 0.016],
+  [-0.015, 0.33, -0.04, 0.013],
+  [0.0, 0.11, 0.05, 0.015],
+])
+  cone(x, y, z, radius, 0.05, 'blood', 4);
+export const PARTS = parts;

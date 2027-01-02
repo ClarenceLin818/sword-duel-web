@@ -1,5 +1,7 @@
-// The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his stance put in.
-// Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are none here.
+// The Scout's clips with his stick: three swings, a block with the stick held across, parries, and the fighters' own reactions with his
+// stance put in.
+// Same format, bones and tools as the fighters' weapons in moves.js; the clips get stick_ in front. He has no other attacks, so there are
+// none here.
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { CLASSES } from '../../../definitions/weapon-classes.js';
@@ -7,44 +9,143 @@ import { at } from '../../../engines/small-enemies/key-poses.js';
 import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // Ready like a batter: the stick up beside the right shoulder. The block holds it across the body with the hands far apart.
-const guard=CLASSES.stick.rest.guard;
-const hold=CLASSES.stick.rest.block;
-const ready=(t, root) => at(guard,t,root), held=(t, root) => at(hold,t,root);
+const guard = CLASSES.stick.rest.guard;
+const hold = CLASSES.stick.rest.block;
+const ready = (time, root) => at(guard, time, root),
+  held = (time, root) => at(hold, time, root);
 
-const attacks=wield('stick','stick',NUMBERS.scout,{ guard });
-addMomentum('sword',attacks,{ curve, prepare });
+const attacks = wield('stick', 'stick', NUMBERS.scout, { guard });
+addMomentum('sword', attacks, { curve, prepare });
 
-const clips={
-  block:{ name:'Block, raise', total:.08, keys:[ ready(0,0), held(.08,0) ] },
-  lower:{ name:'Block, lower', total:.15, keys:[ held(0,0), ready(.15,0) ] },
-  jolt:{ name:'Block, take a hit', total:.30, keys:[ held(0,0),
-    { t:.03, root:-.05, p:[0,-.15,-.09], c:[-6,-8,0], g:[.18,1.24,.31], d:[.76,.64,.06], e:[-.1,-.1,1], hs:.42 },
-    { t:.13, root:-.14, p:[0,-.17,-.07], c:[-3,-7,0], g:[.18,1.22,.34], d:[.75,.65,.10] }, held(.30,-.15) ] },
-  joltH:{ name:'Block, take a jump attack', total:.30, keys:[
-    { ...held(0,-.04), p:[0,-.24,-.10], c:[8,-6,0], g:[.18,1.20,.34], fr:[.14,0,.20], fl:[-.16,0,-.24] },
-    { t:.10, root:-.12, p:[0,-.31,-.08], c:[14,-6,0], g:[.18,1.10,.36], fr:[.14,0,.14], fl:[-.16,.02,-.34] },
-    { t:.18, root:-.15, p:[0,-.27,-.07], c:[10,-6,0], g:[.18,1.14,.37], fr:[.13,0,.07], fl:[-.15,0,-.35] }, held(.30,-.15) ] },
+const clips = {
+  block: { name: 'Block, raise', total: 0.08, keys: [ready(0, 0), held(0.08, 0)] },
+  lower: { name: 'Block, lower', total: 0.15, keys: [held(0, 0), ready(0.15, 0)] },
+  jolt: {
+    name: 'Block, take a hit',
+    total: 0.3,
+    keys: [
+      held(0, 0),
+      {
+        t: 0.03,
+        root: -0.05,
+        p: [0, -0.15, -0.09],
+        c: [-6, -8, 0],
+        g: [0.18, 1.24, 0.31],
+        d: [0.76, 0.64, 0.06],
+        e: [-0.1, -0.1, 1],
+        hs: 0.42,
+      },
+      { t: 0.13, root: -0.14, p: [0, -0.17, -0.07], c: [-3, -7, 0], g: [0.18, 1.22, 0.34], d: [0.75, 0.65, 0.1] },
+      held(0.3, -0.15),
+    ],
+  },
+  joltH: {
+    name: 'Block, take a jump attack',
+    total: 0.3,
+    keys: [
+      { ...held(0, -0.04), p: [0, -0.24, -0.1], c: [8, -6, 0], g: [0.18, 1.2, 0.34], fr: [0.14, 0, 0.2], fl: [-0.16, 0, -0.24] },
+      { t: 0.1, root: -0.12, p: [0, -0.31, -0.08], c: [14, -6, 0], g: [0.18, 1.1, 0.36], fr: [0.14, 0, 0.14], fl: [-0.16, 0.02, -0.34] },
+      { t: 0.18, root: -0.15, p: [0, -0.27, -0.07], c: [10, -6, 0], g: [0.18, 1.14, 0.37], fr: [0.13, 0, 0.07], fl: [-0.15, 0, -0.35] },
+      held(0.3, -0.15),
+    ],
+  },
   // The stick is snapped to one side with both hands, like a door.
-  parryL:{ name:'Parry to the left', total:.34, act:.06, keys:[
-    { ...held(0,0), p:[0,-.12,.02], c:[6,8,0], g:[.08,1.30,.44], d:[.34,.90,.28], e:[-.8,-.1,.5] },
-    { ...held(.06,0), p:[0,-.12,.02], c:[6,12,0], g:[.07,1.30,.46], d:[.30,.91,.28], e:[-.8,-.1,.5] },
-    { t:.12, root:.06, p:[-.02,-.15,.05], c:[8,38,-3], g:[-.12,1.30,.48], d:[-.34,.90,.28], e:[-.9,-.3,.2], fr:[.13,0,.30] },
-    { t:.20, root:.07, p:[-.02,-.15,.05], c:[8,41,-3], g:[-.14,1.29,.47], d:[-.40,.88,.26], e:[-.9,-.3,.2], fr:[.13,0,.30] }, held(.34,.05) ] },
-  parryR:{ name:'Parry to the right', total:.34, act:.06, keys:[
-    { ...held(0,0), p:[0,-.12,.02], c:[6,-6,0], g:[.22,1.24,.44], d:[.62,.74,.26], e:[.8,-.5,.3] },
-    { ...held(.06,0), p:[0,-.12,.02], c:[6,-10,0], g:[.24,1.24,.45], d:[.64,.72,.26], e:[.8,-.5,.3] },
-    { t:.12, root:.06, p:[.02,-.15,.05], c:[8,-32,3], g:[.36,1.22,.36], d:[.88,.40,.24], e:[.4,-.8,0], fr:[.13,0,.30] },
-    { t:.20, root:.07, p:[.02,-.15,.05], c:[8,-35,3], g:[.37,1.21,.34], d:[.90,.36,.20], e:[.4,-.8,0], fr:[.13,0,.30] }, held(.34,.05) ] } };
+  parryL: {
+    name: 'Parry to the left',
+    total: 0.34,
+    act: 0.06,
+    keys: [
+      { ...held(0, 0), p: [0, -0.12, 0.02], c: [6, 8, 0], g: [0.08, 1.3, 0.44], d: [0.34, 0.9, 0.28], e: [-0.8, -0.1, 0.5] },
+      { ...held(0.06, 0), p: [0, -0.12, 0.02], c: [6, 12, 0], g: [0.07, 1.3, 0.46], d: [0.3, 0.91, 0.28], e: [-0.8, -0.1, 0.5] },
+      {
+        t: 0.12,
+        root: 0.06,
+        p: [-0.02, -0.15, 0.05],
+        c: [8, 38, -3],
+        g: [-0.12, 1.3, 0.48],
+        d: [-0.34, 0.9, 0.28],
+        e: [-0.9, -0.3, 0.2],
+        fr: [0.13, 0, 0.3],
+      },
+      {
+        t: 0.2,
+        root: 0.07,
+        p: [-0.02, -0.15, 0.05],
+        c: [8, 41, -3],
+        g: [-0.14, 1.29, 0.47],
+        d: [-0.4, 0.88, 0.26],
+        e: [-0.9, -0.3, 0.2],
+        fr: [0.13, 0, 0.3],
+      },
+      held(0.34, 0.05),
+    ],
+  },
+  parryR: {
+    name: 'Parry to the right',
+    total: 0.34,
+    act: 0.06,
+    keys: [
+      { ...held(0, 0), p: [0, -0.12, 0.02], c: [6, -6, 0], g: [0.22, 1.24, 0.44], d: [0.62, 0.74, 0.26], e: [0.8, -0.5, 0.3] },
+      { ...held(0.06, 0), p: [0, -0.12, 0.02], c: [6, -10, 0], g: [0.24, 1.24, 0.45], d: [0.64, 0.72, 0.26], e: [0.8, -0.5, 0.3] },
+      {
+        t: 0.12,
+        root: 0.06,
+        p: [0.02, -0.15, 0.05],
+        c: [8, -32, 3],
+        g: [0.36, 1.22, 0.36],
+        d: [0.88, 0.4, 0.24],
+        e: [0.4, -0.8, 0],
+        fr: [0.13, 0, 0.3],
+      },
+      {
+        t: 0.2,
+        root: 0.07,
+        p: [0.02, -0.15, 0.05],
+        c: [8, -35, 3],
+        g: [0.37, 1.21, 0.34],
+        d: [0.9, 0.36, 0.2],
+        e: [0.4, -0.8, 0],
+        fr: [0.13, 0, 0.3],
+      },
+      held(0.34, 0.05),
+    ],
+  },
+};
 
 // The rest are the fighters' own clips with his stance in place of theirs, and a few keys changed.
-const patch={
-  stagger:{ .38:{ g:[.46,.95,.34], d:[.40,-.62,.67] }, .48:{ g:[.31,.86,.42], d:[.10,-.92,.36] }, .76:{ g:[.31,.87,.42], d:[.10,-.92,.36] }, 1.06:{ g:[.31,.86,.42], d:[.10,-.92,.36] }, 1.28:{ g:[.26,.96,.38], d:[.30,.30,.90] } }, // he leans on the stick
-  victory:{ .30:{ g:[.32,.98,.24], d:[.14,.86,-.48], e:[0,.5,.86] }, .46:{ g:[.33,1.00,.20], d:[.12,.72,-.68], e:[0,.68,.73] }, .64:{ g:[.32,1.00,.14], d:[.18,.66,-.73], e:[0,.73,.68] }, .90:{ g:[.32,1.00,.14], d:[.18,.64,-.75], e:[0,.75,.66] } } }; // on his shoulder
-enlist('stick',{ ...clips, ...attacks },{ guard, hold, patch });
+const patch = {
+  stagger: {
+    0.38: { g: [0.46, 0.95, 0.34], d: [0.4, -0.62, 0.67] },
+    0.48: { g: [0.31, 0.86, 0.42], d: [0.1, -0.92, 0.36] },
+    0.76: { g: [0.31, 0.87, 0.42], d: [0.1, -0.92, 0.36] },
+    1.06: { g: [0.31, 0.86, 0.42], d: [0.1, -0.92, 0.36] },
+    1.28: { g: [0.26, 0.96, 0.38], d: [0.3, 0.3, 0.9] },
+  }, // he leans on the stick
+  victory: {
+    0.3: { g: [0.32, 0.98, 0.24], d: [0.14, 0.86, -0.48], e: [0, 0.5, 0.86] },
+    0.46: { g: [0.33, 1.0, 0.2], d: [0.12, 0.72, -0.68], e: [0, 0.68, 0.73] },
+    0.64: { g: [0.32, 1.0, 0.14], d: [0.18, 0.66, -0.73], e: [0, 0.73, 0.68] },
+    0.9: { g: [0.32, 1.0, 0.14], d: [0.18, 0.64, -0.75], e: [0, 0.75, 0.66] },
+  },
+}; // on his shoulder
+enlist('stick', { ...clips, ...attacks }, { guard, hold, patch });
 
 // Between fights he marches with the stick on his shoulder. relax goes from 0 (guard) to 1, as for the other weapons.
-const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), carry={ d:[.16,.60,-.78], e:[0,.79,.61] };
-const walk=(phase, vr, vf, relax=1) => { const q=walkPose(phase,vr,vf,relax), s=Math.cos(2*Math.PI*(phase-.05))*Math.max(-1,Math.min(1,vf/1.1));
-  q.p[1]+=(guard.p[1]-G.p[1])*(1-relax); q.c=q.c.map((v,i) => v+(guard.c[i]-G.c[i])*(1-relax)); q.g=mix(guard.g,[.31,1.00+.012*s,.17],relax); q.d=mix(guard.d,carry.d,relax); q.e=mix(guard.e,carry.e,relax); q.hs=guard.hs; return q; };
-const run=(phase, vr, vf) => { const q=runPose(phase,vr,vf); return Object.assign(q,{ g:[.31,.98,.22], d:[.18,.70,-.69], e:[0,.70,.71], hs:guard.hs }); };
-MOVE_SETS.stick={ name:'Stick', fits:['stick'], guard, hold, attacks, walkPose:walk, runPose:run, sprintPose:run };
+const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share),
+  carry = { d: [0.16, 0.6, -0.78], e: [0, 0.79, 0.61] };
+const walk = (phase, speedRight, speedAhead, relax = 1) => {
+  const pose = walkPose(phase, speedRight, speedAhead, relax),
+    swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1));
+  pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
+  pose.c = pose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+  pose.g = mix(guard.g, [0.31, 1.0 + 0.012 * swing, 0.17], relax);
+  pose.d = mix(guard.d, carry.d, relax);
+  pose.e = mix(guard.e, carry.e, relax);
+  pose.hs = guard.hs;
+  return pose;
+};
+const run = (phase, speedRight, speedAhead) => {
+  const pose = runPose(phase, speedRight, speedAhead);
+  return Object.assign(pose, { g: [0.31, 0.98, 0.22], d: [0.18, 0.7, -0.69], e: [0, 0.7, 0.71], hs: guard.hs });
+};
+MOVE_SETS.stick = { name: 'Stick', fits: ['stick'], guard, hold, attacks, walkPose: walk, runPose: run, sprintPose: run };

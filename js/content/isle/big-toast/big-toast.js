@@ -1,5 +1,7 @@
-// Big Toast, the boss of Ember Isle and of Scout Island: a giant scout with a marshmallow on a stick in each hand. Asked for by Clarence: double the player's posture, and nearly four times his health.
-// He is the plainest of all bosses: everything he does is in his moves (big-toast-moves.js), his kit below and the rules of every boss (boss.js).
+// Big Toast, the boss of Ember Isle and of Scout Island: a giant scout with a marshmallow on a stick in each hand. Asked for by Clarence:
+// double the player's posture, and nearly four times his health.
+// He is the plainest of all bosses: everything he does is in his moves (big-toast-moves.js), his kit below and the rules of every boss
+// (boss.js).
 import { arenaNo } from '../../../definitions/catalog.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { joins, lord } from '../../../definitions/registry.js';

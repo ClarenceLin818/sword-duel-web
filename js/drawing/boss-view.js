@@ -4,7 +4,7 @@ import { tinted, tints } from './effects-view.js';
 import { RED, YELLOW, warner, tones, painted, around, Gleam } from './flash-view.js';
 import * as THREE from 'three';
 import { Shock } from './shockwave.js';
-import { KITS, kitOf, pace, flares } from '../engines/boss.js';
+import { KITS } from '../definitions/registry.js'; import { kitOf, pace, flares } from '../engines/boss.js';
 import { warning, gleam, yellows, typeOf, ARMS } from '../rules/sim.js';
 import { HAUL } from '../definitions/moves.js';
 import { GIANTS } from '../definitions/registry.js';
