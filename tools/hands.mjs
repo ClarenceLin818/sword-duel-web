@@ -7,7 +7,7 @@
 // wrist: the smallest angle between forearm and weapon (180 = in line, 90 = square, under 60 = folded back). free: a hand that is on no weapon; only neck and elbow of hands on a weapon count.
 import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { forNode, filesOf, urlOf } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url);
-const { solve, J }=await import(forNode('pose','\nexport { J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
+const { solve, J }=await import(forNode('pose','\nexport { JOINTS as J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
 const { BODY_SMALL, bodyOf }=await import(here('js/definitions/handling.js')), { needAll }=await import(here('js/definitions/catalog.js')); S.loadWeapons(); await needAll(); const { ARMS, WEAPON_IDS }=S;
 const { MOBS }=await import(here('js/engines/mobs.js')), { BOSSES }=await import(here('js/engines/bosses.js'));
 const add=(a,b,k=1) => a.map((v,i) => v+b[i]*k), sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.hypot(...a), unit=a => { const l=len(a)||1; return a.map(v => v/l); };
