@@ -26,6 +26,7 @@ import { RED, YELLOW, warner, tones, painted, solid, Gleam } from './flash-view.
 import { deathOf, strikeOn } from '../definitions/death-clips.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from '../definitions/registry.js';
 import { ARENAS } from '../definitions/catalog.js';
+import { WEAPON } from '../definitions/weapons.js';
 import { MODELS, modelsOf, ready, bring, drawn } from '../app/file-loader.js';
 // The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the other in the second. gone, all: metres so far, and when he is there.
 const stepped=(q, gone, all) => { const u=clamp(gone/all,0,1), foot=(at, k) => { const e=ease(clamp(u*2-k,0,1)), on=e>0&&e<1; return [at[0],at[1]+(on?Math.min(.10,Math.abs(all)*.35)*Math.sin(e*Math.PI):0),at[2]+all*e-gone]; }; return { ...q, fr:foot(q.fr,all<0?1:0), fl:foot(q.fl,all<0?0:1) }; };
@@ -52,8 +53,8 @@ const floored=u => u<.45?.02+u/.45*1.08:1.10+(u-.45)/.55*2.5;
 // The numbers of a hold that says so in the kit (holds in boss.js), such as a place of its own for the camera.
 const gripOf=g => g?.giant&&g.state==='attack'?kitOf(g).holds?.[g.move]:undefined;
 export class View {
-  constructor(canvas, data, faces) {
-    this.data=data={ ...data, weapons:{ ...data.weapons, weapons:{ ...data.weapons.weapons } } };
+  constructor(canvas, figures, faces) {
+    this.take(figures);
     this.map=''; this.shakeSize=1; this.flashSize=1; this.shake=0; this.sparks=[]; this.time=0; this.snap=true; this.mood=new Mood();
     this.calm=matchMedia('(prefers-reduced-motion: reduce)');
     const R=this.R=new T.WebGLRenderer({ canvas, antialias:true, stencil:true, powerPreference:'high-performance' }); R.shadowMap.enabled=true; R.shadowMap.type=T.BasicShadowMap;
@@ -65,6 +66,14 @@ export class View {
     this.effects(); this.quality('High');
   }
   // ---------- set up ----------
+  // figures: what figure-files.js has loaded. weapons: each weapon's shape by its id, with the line it strikes along.
+  // Those of the enemies join them in stranger().
+  take({ skeleton, body, models, palette }) {
+    this.bones = skeleton.bones;
+    this.body = body;
+    this.palette = palette;
+    this.weapons = Object.fromEntries(WEAPON_IDS.map(id => [id, { ...models.weapons[id], hit:WEAPON[id].hitLine }]));
+  }
   // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that can't be blocked or parried.
   // red.tone: a uniform with the colour in place of red, for a weapon that can flash yellow too.
   // shine: the same for a golden glow, under the red. red.ill: the same for the colour of a status effect, such as poison (effects-view.js).
@@ -87,25 +96,25 @@ export class View {
   // The figure for one look. Each is made once and worn by one fighter at a time. n: how many others wear the same one.
   wear(look, n=0) { return this.worn[look+'/'+n]??=this.fighter(LOOKS[look]); }
   fighter({ team, coat, body }) { if (body) return this.stranger(team,body);
-    const { fighters:D, weapons:W }=this.data, hit={ value:0, ill:tinted() }, warn=warner(), tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
+    const W=this.palette, parts={ ...this.body.shared, ...this.body.teams[team] }, hit={ value:0, ill:tinted() }, warn=warner(), tex=this.faces.clone(), colours={ ...W.shared, ...W.team[team], ...coat },
       pal=W.swatches.map(s => new T.Color('#'+colours[s]));
     const paint=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), face=this.toon({ map:tex },hit);
     const root=new T.Group(), up=new T.Group(); up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
-    const bones={}; D.bones.forEach((b,i) => { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); const f=D.fighters[team][i]; if (!f) return;
-      const body=[], cols=[], skin=[]; f.c.forEach((c,j) => { const v=f.v.slice(j*9,j*9+9); if (c<0) skin.push(...v); else { body.push(...v); cols.push(pal[c]); } });
-      if (body.length) g.add(this.mesh(body,cols,null,paint)); if (skin.length) g.add(this.mesh(skin,null,f.uv,face)); });
+    const bones={}; this.bones.forEach(b => { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); const f=parts[b]; if (!f) return;
+      const flesh=[], cols=[], skin=[]; f.c.forEach((c,j) => { const v=f.v.slice(j*9,j*9+9); if (c<0) skin.push(...v); else { flesh.push(...v); cols.push(pal[c]); } });
+      if (flesh.length) g.add(this.mesh(flesh,cols,null,paint)); if (skin.length) g.add(this.mesh(skin,null,f.uv,face)); });
     const finger=new T.Mesh(new T.BoxGeometry(...FINGER.size),this.toon({ color:'#'+colours.light },hit)); finger.matrixAutoUpdate=false; finger.matrix.copy(FINGER.m); bones.hand_l.add(finger);
     const hand=new T.Group(), loose=new T.Group(), out={}; loose.visible=false; this.S.add(loose); hand.matrixAutoUpdate=false; up.add(hand); const held={};
-    for (const id of WEAPON_IDS) { const w=W.weapons[id]; held[id]=this.mesh(w.f.flatMap(i => [w.v[i*3],w.v[i*3+1],w.v[i*3+2]]),w.c.map(c => pal[c]),null,steel,1); hand.add(held[id]);
+    for (const id of WEAPON_IDS) { const w=this.weapons[id]; held[id]=this.mesh(w.f.flatMap(i => [w.v[i*3],w.v[i*3+1],w.v[i*3+2]]),w.c.map(c => pal[c]),null,steel,1); hand.add(held[id]);
       const o=out[id]=held[id].clone(); o.scale.setScalar(.01); o.position.y=-PIVOT[ARMS[id].type]; loose.add(o); }
     return { team, root, up, bones, hand, held, loose, out, kit:'', fade:.07, finger, hit, warn, struck:false, tex, phase:0, relax:1, vr:0, vf:0, id:'', blend:1, now:null, from:null, err:new T.Vector3(), head:new T.Vector3() };
   }
   // A figure that isn't made of the fighters' data: flat triangles by bone. Its face is made of groups that are closed, squashed and swapped.
-  stranger(team, { parts, paint, held:things, wood, moods, pair, top, reds, draws, flag }) { Object.assign(this.data.weapons.weapons,things);
+  stranger(team, { parts, paint, held:things, wood, moods, pair, top, reds, draws, flag }) { Object.assign(this.weapons,things);
     const hit={ value:0, ill:tinted() }, warn=warner(), skin=this.toon({ vertexColors:true },hit), steel=this.toon({ vertexColors:true },warn), root=new T.Group(), up=new T.Group();
     up.rotation.x=-Math.PI/2; up.scale.setScalar(.01); root.add(up); this.S.add(root);
     const make=(P, colours, mat, fat) => { const pal={}; return this.mesh(P.v,P.c.map(c => pal[c]??=new T.Color(colours[c])),null,mat,fat); }, bones={}, face={};
-    for (const b of this.data.fighters.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
+    for (const b of this.bones) { const g=bones[b]=new T.Group(); g.matrixAutoUpdate=false; up.add(g); }
     for (const P of parts) {
       const m=make(P,paint,P.bone===reds?steel:skin,P.group==='body'?1.3:.6); if (P.group==='body') { bones[P.bone].add(m); continue; }
       P.mid??=[0,1,2].map(j => { let a=1e9, b=-1e9; for (let i=j;i<P.v.length;i+=3) { a=Math.min(a,P.v[i]); b=Math.max(b,P.v[i]); } return (a+b)/2; });
@@ -223,7 +232,7 @@ export class View {
       const flat=new T.BufferGeometry(); flat.setAttribute('position',new T.Float32BufferAttribute(P,3));
         const ring=new T.Mesh(flat,new T.MeshBasicMaterial({ color:'#fff', transparent:true, side:T.DoubleSide, depthWrite:false })); ring.position.y=.02; g.visible=false;
         this.S.add(g); return { g, rock, ring:(g.add(ring),ring), t:9 }; });
-    const d=this.dust[i], tip=new T.Vector3(0,this.data.weapons.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld);
+    const d=this.dust[i], tip=new T.Vector3(0,this.weapons[w].hit[1],0).applyMatrix4(this.F[i].hand.matrixWorld);
     d.g.position.set(tip.x,this.floor(tip.x,tip.z),tip.z); d.g.scale.setScalar(D.scale[w]); d.rock.color.copy(floor);
     d.ring.material.color.copy(floor).lerp(new T.Color('#fff'),.3); d.t=0;
   }
@@ -505,14 +514,14 @@ export class View {
     F.u.map.value=F.sum.texture; F.u.k.value=1; R.render(F.S,this.cam); R.shadowMap.autoUpdate=true; this.F.forEach((v,j) => { if (moved[j]) this.recall(v,0); });
   }
   edge(id, q, hand='w') {
-    const [y0,y1,x]=this.data.weapons.weapons[id].hit, B=solve(q)[hand];
+    const [y0,y1,x]=this.weapons[id].hit, B=solve(q)[hand];
     return [[x,y0],[x,y1]].map(([a,b]) => new T.Vector3(a,b,0).applyMatrix4(B).multiplyScalar(.01)).map(p => new T.Vector3(p.x,p.z,-p.y)); }
   trail(sim, i, extra, dt=0) {
     const f=sim.s.f[i], v=this.F[i], tr=this.trails[i], gl=this.glint[i], a=ARMS[f.w], m=f.state==='attack'&&a.M[f.move], t=f.t+extra*tempo(f);
     // the star at the tip, once for red, with each flash for yellow
     const k=!m||v.struck?0:m.yellow?warning(f,t):m.glint&&t>m.glint&&t<m.glint+WARN.glint.time?Math.sin((t-m.glint)/WARN.glint.time*Math.PI):0; gl.visible=k>.01; if (gl.visible) gl.material.color.copy(m.yellow?YELLOW:RED);
-    { const shine=v.struck?0:gleam(f,t), W=this.data.weapons.weapons[f.w]; if (shine>0) this.gleams[i].show(shine,k,this.lit.set(0,W.hit[0],0).applyMatrix4(v.hand.matrixWorld),this.lit2.set(0,W.tip,0).applyMatrix4(v.hand.matrixWorld)); else this.gleams[i].hide(); }
-    if (gl.visible) { gl.position.set(0,this.data.weapons.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
+    { const shine=v.struck?0:gleam(f,t), W=this.weapons[f.w]; if (shine>0) this.gleams[i].show(shine,k,this.lit.set(0,W.hit[0],0).applyMatrix4(v.hand.matrixWorld),this.lit2.set(0,W.tip,0).applyMatrix4(v.hand.matrixWorld)); else this.gleams[i].hide(); }
+    if (gl.visible) { gl.position.set(0,this.weapons[f.w].tip,0).applyMatrix4(v.hand.matrixWorld); gl.scale.set(k*.6,k*2.2,k*.6); }
     const deep=!!m&&f.move==='critical', lead=deep?CRITICAL.streak.from[f.w]:.06;
     tr.visible=!!m&&!PLAIN.includes(f.move)&&!f.stopped&&t>m.hit-lead&&t<m.end+.05; if (!tr.visible) { v.halt=-1; return; }
     const p=tr.geometry.attributes.position.array, N=8, t1=Math.min(t,m.end), from=Math.max(m.hit-lead,t1-(deep?.11:m.turns?.10:.075)); let t0=from, n=0, last=null;
@@ -558,7 +567,7 @@ export class View {
   wake(f, i, until, since=0) {
     const tr=this.trails[i], long=.15*(1+.5*f.flyK), t0=Math.max(.02,until-long+since), N=8;
     if (until-t0<.005) return; tr.visible=true;
-    const p=tr.geometry.attributes.position.array, sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), r=this.data.weapons.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type]; let n=0, last=null;
+    const p=tr.geometry.attributes.position.array, sn=Math.sin(f.flyA), cs=Math.cos(f.flyA), r=this.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type]; let n=0, last=null;
     const strip=q => { if (last) for (const k of [last[0],last[1],q[1],last[0],q[1],q[0]]) { p[n++]=k.x; p[n++]=k.y; p[n++]=k.z; } last=q; };
     for (let j=0;j<=N;j++) {
       const t=t0+(until-t0)*j/N, a=this.flies(f,t), b=this.flies(f,t+.01), c=new T.Vector3(a.x,a.y,a.z), w=new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z).cross(this.cam.position.clone().sub(c)).setLength((.03+.03*f.flyK)*j/N+.001);
@@ -614,7 +623,7 @@ export class View {
     if (!down) { o.position.set(at.x,at.y,at.z); this.wake(f,i,t); }
     else { // it bounces off what it hit and tumbles down, or comes straight out of its flight, and sticks in the floor. Its tip is where the owner has to go, its handle points back to where it came from
       const S=THROW.stick, since=now-f.restAt+THROW.fall, floor=this.floor(f.restX,f.restZ), struck=f.fallY+this.floor(f.flyX,f.flyZ)-this.floor(f.fallX,f.fallZ)>.2,
-        time=struck?THROW.fall:S.in, u=clamp(since/time,0,1), steep=S.tilt[type]*Math.PI/180, r=this.data.weapons.weapons[f.w].tip/100-PIVOT[type], back=r*Math.cos(steep),
+        time=struck?THROW.fall:S.in, u=clamp(since/time,0,1), steep=S.tilt[type]*Math.PI/180, r=this.weapons[f.w].tip/100-PIVOT[type], back=r*Math.cos(steep),
         full=2*Math.PI, k=(tilt-steep)/full, end=steep+full*(struck?Math.ceil(k+.3):Math.round(k));
       const y=floor+r*Math.sin(steep)-S.deep; o.position.set(lerp(at.x,f.restX-sn*back,u),lerp(at.y,y,struck?u*u:u)+(struck?.35*Math.sin(Math.PI*u)*(1-.4*u):0),lerp(at.z,f.restZ-cs*back,u)); tilt=lerp(tilt,end,u);
       if (u<1) this.wake(f,i,t,since); else tilt+=S.shakes*Math.exp(-7*(since-time))*Math.sin(42*(since-time));
@@ -625,7 +634,7 @@ export class View {
   // It is placed on the body as it stands upright, and the bone it is in carries it from there.
   lodged(s, f, o, extra) {
     const j=f.stuck-1, q=s.f[j], g=this.giantOf[j], v=this.F[j]; if (!q||q.state!=='dead'||q.gone||!(g?g.root.visible:v?.root.visible)) return false;
-    const S=THROW.stick, since=Math.max(0,s.now+extra-f.restAt), r=this.data.weapons.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type], way=f.flyA-q.face,
+    const S=THROW.stick, since=Math.max(0,s.now+extra-f.restAt), r=this.weapons[f.w].tip/100-PIVOT[ARMS[f.w].type], way=f.flyA-q.face,
       fall=clamp(spun(f.w,f.flyFor,f.flyP,f.flyK).fall,-30,40)*Math.PI/180, tilt=fall+S.shakes*Math.exp(-7*since)*Math.sin(42*since),
       long=[Math.sin(way)*Math.cos(tilt),-Math.sin(tilt),Math.cos(way)*Math.cos(tilt)];
     const M=new T.Matrix4(), size=new T.Vector3(), B=g?.is.moves.BODY, k=g?g.is.moves.SCALE:1, head=g?f.stuckY>=B.neck*k:f.stuckY>=THROW.headFrom*1.9,

@@ -20,7 +20,7 @@ test('maps: every name in the list is there once, and points to something that e
 test('maps: what the cards say is what the files bring', () => {
   for (const e of ENEMIES) assert.ok(CAST[e.id]?.Sim,e.id); for (const b of CHIEFS) { const c=CAST[b.id]; assert.equal(c.kit.spec.name,b.name); assert.equal(ARENAS[c.kit.spec.map].id,b.arena,b.id); assert.equal(!c.kit.spec.hot,!!b.calm,b.id); }
   for (const m of MOBS) if (m.kit) assert.equal(m.kit.spec.name,m.name,m.id); assert.equal(BOSSES.length,CHIEFS.length); assert.deepEqual(Object.keys(ROADS).sort(),LEVELS.map(l => l.id).sort());
-  for (const t of TOOLS.concat(ITEMS)) assert.ok(t.key in DEFAULT_KEYS,t.key); for (const w of WEAPONS) assert.ok(fs.readFileSync(file('data/weapons.json'),'utf8').includes(`"${w.id}"`),w.id); });
+  for (const t of TOOLS.concat(ITEMS)) assert.ok(t.key in DEFAULT_KEYS,t.key); for (const w of WEAPONS) assert.ok(w.id in JSON.parse(fs.readFileSync(file('data/weapons/models.json'),'utf8')).weapons,w.id); });
 
 for (const L of LANDS) {
   test(`maps, ${L.id}: whoever stands there is on its card, on open ground, with the boss at the end`, () => {
