@@ -1,5 +1,7 @@
-// The healing pots and the shotgun, as methods for every fight that has them: the levels (level-rules.js) and the boss fights (boss-gun.js).
-// Both are about one player: p, and i is what that player's buttons say. Their numbers are in items.js and player-tools.js, and the buttons and the arm of the shotgun in player-tools.js.
+// The healing pots and the shotgun, as methods for every fight that has them: the levels (level-rules.js) and the boss fights
+// (boss-gun.js).
+// Both are about one player, and input is what that player's buttons say. Their numbers are in items.js and player-tools.js, and the
+// buttons and the arm of the shotgun in player-tools.js.
 import { mark } from '../definitions/attack-types.js';
 import { ITEM, asked, has, takes } from '../definitions/items.js';
 import { TOOL } from '../rules/player-tools.js';
@@ -30,7 +32,8 @@ export const SHOTGUN = mark(
 );
 
 export const potsAndShotgun = {
-  // A healing pot: pressed for, drunk while walking slowly, and it works towards the end. Whatever stops the player before that leaves the pot full.
+  // A healing pot: pressed for, drunk while walking slowly, and it works towards the end. Whatever stops the player before that leaves the
+  // pot full.
   drink(input) {
     const now = this.s.now;
     const player = this.p;
@@ -85,7 +88,7 @@ export const potsAndShotgun = {
     this.say('blast', { hits: hit.length });
     this.blasting = true;
     try {
-      for (const k of hit) this.pellets(k);
+      for (const mobNo of hit) this.pellets(mobNo);
     } finally {
       this.blasting = false;
     }
