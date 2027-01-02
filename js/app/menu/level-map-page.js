@@ -7,7 +7,7 @@ export function levelMapPage(ui) {
   const game = ui.G;
   return {
     h: game.land.name,
-    sub: game.sim.freed ? game.land.after(game.sim.s) : game.sim.atTop ? `Beat ${game.land.boss}` : game.land.goal,
+    sub: game.sim.freed ? game.land.after(game.sim.state) : game.sim.atTop ? `Beat ${game.land.boss}` : game.land.goal,
     wide: 1,
     rows: [
       {

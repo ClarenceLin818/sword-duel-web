@@ -152,9 +152,9 @@ export const ENEMY_NUMBERS = {
       [0.45, 0.95],
     ],
     first: 0.5,
-    waits: { leapAt: 2.6, spinAt: 9 },
-    firsts: { spinAt: 5, leapAt: 1 },
-  }, // spinAt: the charged throw
+    waits: { nextLeapAt: 2.6, nextSpinAt: 9 },
+    firsts: { nextSpinAt: 5, nextLeapAt: 1 },
+  }, // nextSpinAt: the charged throw
   chieftain: {
     // a mini-boss: the Troll's blows, half as hard again, and what he alone has. In his frenzy his combo has five blows, the last three
     // reaper, gore2 and crash2, and he can throw three spears out of one leap (rain)
@@ -179,8 +179,8 @@ export const ENEMY_NUMBERS = {
       [0.35, 0.8],
     ],
     first: 0.6,
-    waits: { leapAt: 4.5, diveAt: 8, cryAt: 5, rainAt: 9 },
-    firsts: { spinAt: 0, leapAt: 1.5, diveAt: 4, cryAt: 0, rainAt: 0 },
+    waits: { nextLeapAt: 4.5, nextDiveAt: 8, nextCryAt: 5, nextRainAt: 9 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1.5, nextDiveAt: 4, nextCryAt: 0, nextRainAt: 0 },
   },
   bullhorn: {
     ...makeMob('tank', 1), // twice an orc's damage
@@ -190,8 +190,8 @@ export const ENEMY_NUMBERS = {
       [0.15, 0.5],
     ],
     first: 0.3,
-    waits: { leapAt: 5 },
-    firsts: { spinAt: 0, leapAt: 2 },
+    waits: { nextLeapAt: 5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 2 },
   },
   wizard: {
     ...makeMob('ranged', 1), // one and a half times the Knight's damage
@@ -201,8 +201,8 @@ export const ENEMY_NUMBERS = {
       [0.45, 1.0],
     ],
     first: 0.6,
-    waits: { leapAt: 2.3 },
-    firsts: { spinAt: 0, leapAt: 1 },
+    waits: { nextLeapAt: 2.3 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1 },
   },
   grandwizard: {
     ...makeMob('mini', 1), // one and a half times the Wizard's damage. stream: every time it hurts, and it does so ten times
@@ -212,8 +212,8 @@ export const ENEMY_NUMBERS = {
       [0.35, 0.8],
     ],
     first: 0.6,
-    waits: { leapAt: 2, stormAt: 9, streamAt: 11 },
-    firsts: { spinAt: 0, leapAt: 1, stormAt: 4, streamAt: 7 },
+    waits: { nextLeapAt: 2, nextStormAt: 9, nextStreamAt: 11 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1, nextStormAt: 4, nextStreamAt: 7 },
   },
   archer: {
     ...makeMob('ranged', 1),
@@ -223,8 +223,8 @@ export const ENEMY_NUMBERS = {
       [0.35, 0.95],
     ],
     first: 0.6,
-    waits: { leapAt: 2.2, spinAt: 8 },
-    firsts: { leapAt: 1, spinAt: 4 },
+    waits: { nextLeapAt: 2.2, nextSpinAt: 8 },
+    firsts: { nextLeapAt: 1, nextSpinAt: 4 },
   },
   mounted: {
     ...makeMob('tank', 1), // one and a half times the Knight's damage
@@ -234,8 +234,8 @@ export const ENEMY_NUMBERS = {
       [0.35, 0.85],
     ],
     first: 0.6,
-    waits: { leapAt: 5.5 },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextLeapAt: 5.5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   },
   sumo: {
     ...makeMob('tank', 1),
@@ -246,8 +246,8 @@ export const ENEMY_NUMBERS = {
       [0.2, 0.6],
     ],
     first: 0.5,
-    waits: { leapAt: 2.8, rushAt: 9 },
-    firsts: { spinAt: 0, leapAt: 1.2, rushAt: 3 },
+    waits: { nextLeapAt: 2.8, nextRushAt: 9 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1.2, nextRushAt: 3 },
   },
   scoutmaster: {
     ...makeBoss('mini', 0, { parries: 3, parried: PARRY }), // a mini-boss
@@ -257,8 +257,8 @@ export const ENEMY_NUMBERS = {
       [0.1, 0.45],
     ],
     first: 0.4,
-    waits: { leapAt: 5 },
-    firsts: { spinAt: 0, leapAt: 2 },
+    waits: { nextLeapAt: 5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 2 },
   },
 
   // ---------- bosses ----------
@@ -281,8 +281,8 @@ export const ENEMY_NUMBERS = {
       [0.45, 0.75],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [9, 9] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [9, 9] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   }, // longer since 31 Dec 2026: he steps back to hit with his marshmallows, and whoever has blocked needs the time to get to him
   bright: {
     ...makeBoss('boss', 1),
@@ -308,8 +308,8 @@ export const ENEMY_NUMBERS = {
       [0.15, 0.35],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [9, 9] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [9, 9] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   }, // shorter rests than Big Toast's, because his blows take longer
   chop: {
     ...makeBoss('boss', 1), // more health and shorter rests than Big Toast's, asked for by Clarence
@@ -334,8 +334,8 @@ export const ENEMY_NUMBERS = {
       [0.2, 0.45],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [7, 7] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [7, 7] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   },
   shogun: {
     ...makeBoss('boss', 1),
@@ -380,8 +380,8 @@ export const ENEMY_NUMBERS = {
       [0.35, 0.7],
     ],
     first: 0.9,
-    waits: { spinAt: [13, 13 * 0.7], leapAt: [8, 8], grabAt: [18, 14], lanceAt: [6, 6 * 0.8], tidesAt: [11, 11 * 0.8] },
-    firsts: { spinAt: 0, leapAt: 3, grabAt: 5, lanceAt: 0, tidesAt: 0 },
+    waits: { nextSpinAt: [13, 13 * 0.7], nextLeapAt: [8, 8], nextGrabAt: [18, 14], nextLanceAt: [6, 6 * 0.8], nextWavesAt: [11, 11 * 0.8] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3, nextGrabAt: 5, nextLanceAt: 0, nextWavesAt: 0 },
   },
   witch: {
     ...makeBoss('mini', 1),
@@ -410,8 +410,8 @@ export const ENEMY_NUMBERS = {
       [0.45, 0.9],
     ],
     first: 1.0,
-    waits: { leapAt: [6.5, 5.0], spinAt: [4.6, 3.6], flitAt: [4.5, 3.0] },
-    firsts: { leapAt: 5, spinAt: 1.5, flitAt: 1.5 },
+    waits: { nextLeapAt: [6.5, 5.0], nextSpinAt: [4.6, 3.6], nextFlitAt: [4.5, 3.0] },
+    firsts: { nextLeapAt: 5, nextSpinAt: 1.5, nextFlitAt: 1.5 },
   },
 };
 

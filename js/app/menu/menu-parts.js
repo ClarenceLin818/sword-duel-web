@@ -38,7 +38,7 @@ export function createMenuParts(ui) {
   const writePercent = value => Math.round(value) + '%';
   const back = () => ui.back();
   const ask = (heading, sub, noText, yesText, run) => ({ h: heading, sub, big: 1, rows: [act(noText, back), act(yesText, run)] });
-  const inHand = () => (game.mode === 'title' ? settings().wep : game.sim.s.f[game.me].w);
+  const inHand = () => (game.mode === 'title' ? settings().wep : game.sim.state.fighters[game.me].weapon);
   const weapon = () =>
     go(
       'Weapon',
@@ -47,7 +47,7 @@ export function createMenuParts(ui) {
         ? weaponLabel(settings().wep)
         : `${weaponLabel(settings().wep)}, ${game.fight.changesAtOnce ? 'next' : ui.when()}`,
     );
-  const map = () => go('Map', 'map', ARENA_CHOICES[game.mode === 'title' ? settings().map : game.sim.s.map][0]);
+  const map = () => go('Map', 'map', ARENA_CHOICES[game.mode === 'title' ? settings().map : game.sim.state.map][0]);
   const name = { t: 'Your name', text: 'name' };
   const list = items => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] || 'your friend');
   const foe = () => {
@@ -86,7 +86,8 @@ export function createMenuParts(ui) {
   const can = (key, all) => all.filter(x => offers(game.rival, key, x));
 
   // Who still has to agree to fight again.
-  const unsure = () => list((game.fight.company ?? game.others).filter(i => !game.sim.s.again[game.playerOf(i)]).map(game.nameOf));
+  const unsure = () =>
+    list((game.fight.company ?? game.others).filter(i => !game.sim.state.wantsRematch[game.playerOf(i)]).map(game.nameOf));
 
   // The waiting room of a fight between friends. Everyone can change sides there, the host also the mode.
   const teams = () => (game.net?.me ? game.rules === 'team' : settings().pvp === 'Teams');

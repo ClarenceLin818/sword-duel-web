@@ -25,8 +25,8 @@ const STRINGS = [
   { id: 'drum', moves: ['drum'], near: 0, far: 4.8, w: 2, hot: 3 },
   { id: 'clap', moves: ['clap'], near: 0, far: 4.8, w: 2.5, hot: 2 },
   { id: 'poke', moves: ['poke'], near: 3.2, far: 7.2, w: 4, hot: 3 },
-  { id: 'spin', moves: ['spin'], near: 0, far: 6, w: 2.5, hot: 4, wait: 'spinAt' },
-  { id: 'leap', moves: ['flop'], near: 0, far: 12, w: 1.5, hot: 2.5, wait: 'leapAt' },
+  { id: 'spin', moves: ['spin'], near: 0, far: 6, w: 2.5, hot: 4, wait: 'nextSpinAt' },
+  { id: 'leap', moves: ['flop'], near: 0, far: 12, w: 1.5, hot: 2.5, wait: 'nextLeapAt' },
 ];
 
 export const BIG_TOAST_KIT = registerKit({

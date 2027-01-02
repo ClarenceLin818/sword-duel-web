@@ -153,16 +153,16 @@ export function createBossMusic(ctx, out, folder) {
 // hot: he is in his second phase, since when in seconds (99: long ago). over: '', 'won' or 'lost'. waits: he hasn't started yet. count: the
 // countdown runs.
 export function musicSceneOf(sim, island) {
-  const state = sim.s;
+  const state = sim.state;
   // tune: a level with more than one boss says itself whose music it is
   const bossNumber = island ? (sim.tune ?? (sim.atTop ? sim.giant : 0)) : 1;
-  const boss = state.f[bossNumber];
-  const piece = bossNumber && boss?.giant && KITS_BY_WEAPON[boss.w].music;
+  const boss = state.fighters[bossNumber];
+  const piece = bossNumber && boss?.isBoss && KITS_BY_WEAPON[boss.weapon].music;
   if (!piece) return null;
   return {
     piece,
-    hot: !!boss.hot,
-    since: boss.state === 'ignite' ? boss.t : 99,
+    hot: !!boss.enraged,
+    since: boss.state === 'ignite' ? boss.stateTime : 99,
     over: island ? getLevelResult(sim, boss) : getFightResult(state),
     waits: !!island && !sim.after(bossNumber),
     count: state.phase === 'count',

@@ -7,7 +7,7 @@ const known=c => { try { git('merge-base','--is-ancestor',c,'HEAD'); return true
 const all=git('rev-list','--reverse','--first-parent',`${since}..HEAD`).split('\n').filter(Boolean), says=all.filter(c => /^Plays the same/im.test(git('log','-1','--format=%B',c)));
 console.log(`${says.length} of ${all.length} commits since ${since.slice(0,12)} say that they play the same.`);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'plays-')), made=[], tree=(c, name) => { const at=path.join(dir,name); git('worktree','add','--detach',at,c); made.push(at); return at; }; let bad=0;
-try { for (const [i,c] of says.entries()) { const now=tree(c,`now${i}`), was=tree(c+'^',`was${i}`); console.log(git('log','-1','--format=%h %s',c)); fs.copyFileSync(path.join(root,'tools/same.mjs'),path.join(now,'tools/same.mjs')); // always the newest comparison
+try { for (const [i,c] of says.entries()) { const now=tree(c,`now${i}`), was=tree(c+'^',`was${i}`); console.log(git('log','-1','--format=%h %s',c)); for (const f of ['same.mjs','old-field-names.mjs']) fs.copyFileSync(path.join(root,'tools',f),path.join(now,'tools',f)); // always the newest comparison
     if (spawnSync(process.execPath,[path.join(now,'tools/same.mjs'),was],{ stdio:'inherit' }).status) { bad++; console.log('FAIL: it does not play the same. Mend it, or take the line out of the message if the change is meant.'); } } }
 finally { for (const at of made) git('worktree','remove','--force',at); fs.rmSync(dir,{ recursive:true, force:true }); }
 process.exit(bad?1:0);

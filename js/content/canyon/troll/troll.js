@@ -65,14 +65,15 @@ export const SPEAR_FLIGHT = {
   over: 2.2,
 };
 export const CHARGED_SPEAR_FLIGHT = { ...SPEAR_FLIGHT, speed: 25, lead: 0.9, odds: 0.75, drop: 0.04, bend: 0.018 };
-export const spearFlightOf = fighter => (fighter.spBig ? CHARGED_SPEAR_FLIGHT : SPEAR_FLIGHT); // of the one in the air, or the last one
+// of the one in the air, or the last one
+export const spearFlightOf = fighter => (fighter.spearIsCharged ? CHARGED_SPEAR_FLIGHT : SPEAR_FLIGHT);
 const STRINGS = [
   { id: 'stab', moves: ['stab'], near: 0, far: 3.7, w: 1.5 },
   { id: 'stabs', moves: ['stab', 'sweep'], near: 0, far: 3.7, w: 2 },
   { id: 'combo', moves: ['stab', 'sweep', 'plunge'], near: 0, far: 3.7, w: 4.5 },
-  { id: 'throw', moves: ['javelin'], near: 3.3, far: 30, w: 6, wait: 'leapAt' },
-  { id: 'charged', moves: ['heave'], near: 4, far: 30, w: 5, wait: 'spinAt', holds: { leapAt: 2.6 - TROLL_MOVES.heave.total } },
-  { id: 'spring', moves: ['skip'], near: 0, far: 3.3, w: 1.6, wait: 'leapAt' },
+  { id: 'throw', moves: ['javelin'], near: 3.3, far: 30, w: 6, wait: 'nextLeapAt' },
+  { id: 'charged', moves: ['heave'], near: 4, far: 30, w: 5, wait: 'nextSpinAt', holds: { nextLeapAt: 2.6 - TROLL_MOVES.heave.total } },
+  { id: 'spring', moves: ['skip'], near: 0, far: 3.3, w: 1.6, wait: 'nextLeapAt' },
 ];
 // His two throws. from: where the spear's fist place is when he lets go of it, in real metres.
 const REACH = BODY_SIZES.tip * BODY_SCALE,
@@ -99,15 +100,15 @@ export const TROLL_KIT = registerKit({
   blows: HIT_PLACES,
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: 0.6, spinAt: 4 },
-  own: { ...THROW_FIELDS, spBig: 0 },
+  wakes: { nextLeapAt: 0.6, nextSpinAt: 4 },
+  own: { ...THROW_FIELDS, spearIsCharged: 0 },
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'stab sweep', jump: 'plunge', shot: 'javelin', charged: 'heave', step: 'skip' },
   lobs: ['charged', 'throw'],
   shots: [shot('javelin', THROW_TIMES.out, SPEAR_FLIGHT, 0), shot('heave', CHARGED_THROW_TIMES.out, CHARGED_SPEAR_FLIGHT, 0.14)],
 });
 // Does he hold a spear now?
-export const holdsSpear = (fighter, time = fighter.t) => {
+export const holdsSpear = (fighter, time = fighter.stateTime) => {
   const thrown = fighter.state === 'attack' && { javelin: THROW_TIMES, heave: CHARGED_THROW_TIMES }[fighter.move];
   return !thrown || time < thrown.out - 1e-6 || time >= thrown.next;
 };

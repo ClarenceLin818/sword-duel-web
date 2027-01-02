@@ -55,7 +55,7 @@ export class FightRecorder {
 export function logOnlineFight(session, start) {
   if (!session) return null;
   const known = session.known ?? session.theirs.length;
-  const tickCount = Math.min(known, session.inputs[session.me].length, session.sim.s.tick);
+  const tickCount = Math.min(known, session.inputs[session.me].length, session.sim.state.tick);
   const [first, second, ...more] = session.inputs.map(inputs => inputs.slice(0, tickCount)); // null where someone had left
   return {
     mode: 'online',
@@ -252,11 +252,11 @@ const SAMPLE_FIELDS = ['doing', 'for seconds', 'health', 'posture', 'x', 'z'];
 const TICKS_BETWEEN_SAMPLES = 6;
 
 function sampleFighter(sim, fighter) {
-  const isSprinting = fighter.sprint && fighter.state === 'free';
+  const isSprinting = fighter.sprinting && fighter.state === 'free';
   const doing = fighter.state === 'attack' ? fighter.move : sim.guarding(fighter) ? 'guard' : isSprinting ? 'sprint' : fighter.state;
   return [
     doing,
-    roundToHundredths(fighter.t),
+    roundToHundredths(fighter.stateTime),
     fighter.health,
     roundToHundredths(fighter.posture),
     roundToHundredths(fighter.x),
@@ -285,17 +285,17 @@ export function writeLog(log, version) {
     return playerCount > 2 ? crew[i && i - 1] : 'Friend';
   };
   const describeStart = fighters => {
-    if (sides) return `Fight. ${fighters.map((fighter, i) => `${nameOf(i)}: ${fighter.w}, side ${sides[i] + 1}`).join('; ')}.`;
+    if (sides) return `Fight. ${fighters.map((fighter, i) => `${nameOf(i)}: ${fighter.weapon}, side ${sides[i] + 1}`).join('; ')}.`;
     const others = isTeamAgainstBoss
       ? crew
           .slice(1)
-          .map((name, i) => `${name} the ${fighters[i + 2].w}`)
+          .map((name, i) => `${name} the ${fighters[i + 2].weapon}`)
           .join(', ')
-      : `${mob ? mob.name : 'Heron'} the ${fighters[1].w}`;
-    return `Fight. Rooster has the ${fighters[0].w}, ${others}.`;
+      : `${mob ? mob.name : 'Heron'} the ${fighters[1].weapon}`;
+    return `Fight. Rooster has the ${fighters[0].weapon}, ${others}.`;
   };
   const describeForFile = (event, state) => {
-    const text = event.kind === 'go' ? describeStart(state.f) : describeEvent(event, nameOf);
+    const text = event.kind === 'go' ? describeStart(state.fighters) : describeEvent(event, nameOf);
     if (text) return text;
     const doer = nameOf(event.by);
     if (event.kind === 'swing') return `${doer} ${conjugate(doer, 'start')} ${attackName(event.move)}.`;
@@ -305,11 +305,11 @@ export function writeLog(log, version) {
 
   let tickCount = 0;
   replayFight(log, (sim, events) => {
-    const state = sim.s;
+    const state = sim.state;
     const round = currentRound(state);
     for (const event of events) {
       const text = describeForFile(event, state);
-      if (text) fight.push(`Round ${round}, ${formatSeconds(state.now)}: ${text}`);
+      if (text) fight.push(`Round ${round}, ${formatSeconds(state.fightTime)}: ${text}`);
     }
     if (tickCount++ % TICKS_BETWEEN_SAMPLES === 0) {
       samples.push([
@@ -317,7 +317,7 @@ export function writeLog(log, version) {
         round,
         state.phase,
         roundToHundredths(sim.dist()),
-        ...state.f.flatMap(fighter => sampleFighter(sim, fighter)),
+        ...state.fighters.flatMap(fighter => sampleFighter(sim, fighter)),
       ]);
     }
   });

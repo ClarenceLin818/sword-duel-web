@@ -146,7 +146,7 @@ export class LevelMode extends FightMode {
   noteKiller() {
     const { game, sim, you } = this;
     if (you.state !== 'dead') return;
-    game.killer = sim.last(you.hitBy) && sim.stands(you.hitBy) ? this.land.boss : '';
+    game.killer = sim.last(you.lastHitBy) && sim.stands(you.lastHitBy) ? this.land.boss : '';
   }
 
   // ---------- what happened ----------
@@ -169,9 +169,9 @@ export class LevelMode extends FightMode {
     this.getUi().shout(GIFT_RULES.well.join('|'));
   }
   giantIn(event) {
-    const fighters = this.sim.s.f;
-    if (fighters[event.by]?.giant) return event.by;
-    return fighters[event.vs]?.giant ? event.vs : 0;
+    const fighters = this.sim.state.fighters;
+    if (fighters[event.by]?.isBoss) return event.by;
+    return fighters[event.vs]?.isBoss ? event.vs : 0;
   }
   rulesOf(giant) {
     return this.sim.judge(giant);
@@ -215,7 +215,7 @@ export class LevelMode extends FightMode {
   // ---------- the screen ----------
   // While somebody is put back where they jumped, or taken away by the portal.
   get isPale() {
-    return this.you.sunk >= 0 || (this.sim.beams >= TELEPORT_TIMES.pale && !this.getUi().over);
+    return this.you.sunkTime >= 0 || (this.sim.beams >= TELEPORT_TIMES.pale && !this.getUi().over);
   }
   get side() {
     return 0;
@@ -225,7 +225,7 @@ export class LevelMode extends FightMode {
   }
   // The boss whose bar is shown, or 0. In a Run it goes once the portal is open.
   get lord() {
-    return this.sim.s.portal >= PORTAL_RULES.opens ? 0 : this.sim.lord;
+    return this.sim.state.portalTime >= PORTAL_RULES.opens ? 0 : this.sim.lord;
   }
   // Always the boss himself: the one the player is up against is whoever is nearest, and once the boss is down that is
   // somebody on the way.
@@ -244,7 +244,7 @@ export class LevelMode extends FightMode {
   isBarShown(fighter, isLockedOn) {
     const { sim } = this;
     if (isLockedOn || sim.after(fighter)) return true;
-    if (this.allies.includes(fighter) && sim.s.f[fighter].shot < 0) return true;
+    if (this.allies.includes(fighter) && sim.state.fighters[fighter].cannonTime < 0) return true;
     return sim.stands(fighter) && this.distanceTo(fighter) < 12;
   }
   get offer() {
@@ -253,15 +253,15 @@ export class LevelMode extends FightMode {
   // The question of the Gods waits until the player stands where they begin again.
   get asksNow() {
     const { game, sim } = this;
-    return !game.tutor && !game.god && !sim.asked && sim.s.phase === 'fight' && this.you.state === 'free';
+    return !game.tutor && !game.god && !sim.asked && sim.state.phase === 'fight' && this.you.state === 'free';
   }
   showTools() {
     if (!this.game.tutor) this.getUi().levelScreen.trek(this.sim);
   }
   get listening() {
     const { sim } = this,
-      fighters = sim.s.f,
-      hasHeard = i => fighters[i].ear >= 0 || fighters[i].shock >= 0 || sim.alarmed(i),
+      fighters = sim.state.fighters,
+      hasHeard = i => fighters[i].heardTime >= 0 || fighters[i].startledTime >= 0 || sim.alarmed(i),
       distance = i => this.distanceTo(i);
     return sim.mobs
       .filter(i => hasHeard(i) && sim.stands(i) && !sim.after(i) && distance(i) < LEVEL_ENGINE_RULES.lock)
@@ -270,24 +270,26 @@ export class LevelMode extends FightMode {
 
   tag() {
     const { game, sim, land } = this,
-      { s: state } = sim,
+      { state: state } = sim,
       waiting = game.net?.me === 0 ? game.net.waiting?.length : 0,
-      goal = state.portal >= 0 ? 'Step through the Portal' : sim.atTop ? land.name : sim.freed ? land.after(state) : land.goal;
+      goal = state.portalTime >= 0 ? 'Step through the Portal' : sim.atTop ? land.name : sim.freed ? land.after(state) : land.goal;
     return `${goal}${waiting ? `. ${waiting} waiting for you` : ''}${game.god ? '. God mode' : ''}`;
   }
   announcement() {
     const { game, sim } = this,
-      { s: state } = sim;
-    const isLying = state.phase === 'fight' && this.you.state === 'dead' && this.you.t > 0.7;
-    if (this.isCrew && isLying && !(state.act > 2)) return this.fallenWords();
-    if (sim.fights && state.span < 4)
-      return `${state.span < 3 ? Math.ceil(3 - state.span) : 'Fight'}|The last one standing takes the crown`;
-    if (sim.asked === false && state.act === 1 && game.me !== state.reign) return 'The king is dead|Waiting for the others to choose';
-    if (state.act === 1 && game.me === state.reign) return 'You have the throne|The others choose: take the crown or bend the knee';
-    if (state.phase === 'end' && state.t > 0.7) return state.winner ? this.lostWords() : this.wonWords();
+      { state: state } = sim;
+    const isLying = state.phase === 'fight' && this.you.state === 'dead' && this.you.stateTime > 0.7;
+    if (this.isCrew && isLying && !(state.throneAct > 2)) return this.fallenWords();
+    if (sim.fights && state.throneActTime < 4)
+      return `${state.throneActTime < 3 ? Math.ceil(3 - state.throneActTime) : 'Fight'}|The last one standing takes the crown`;
+    if (sim.asked === false && state.throneAct === 1 && game.me !== state.rulerIndex)
+      return 'The king is dead|Waiting for the others to choose';
+    if (state.throneAct === 1 && game.me === state.rulerIndex)
+      return 'You have the throne|The others choose: take the crown or bend the knee';
+    if (state.phase === 'end' && state.phaseTime > 0.7) return state.winner ? this.lostWords() : this.wonWords();
     if (state.phase !== 'fight') return '';
     if (sim.found) return this.land.gets[sim.found](button => this.getUi().key(button), sim);
-    if (state.now >= 3.5 || sim.chased || game.tutor) return '';
+    if (state.fightTime >= 3.5 || sim.chased || game.tutor) return '';
     return `${this.land.name}|${game.run ? `Map ${game.run.at + 1} of ${RUN_RULES.tiers.length}. ` : ''}${this.land.goal}`;
   }
   // While the player lies there and friends are still on their feet.
@@ -314,10 +316,10 @@ export class LevelMode extends FightMode {
   }
   get endingWords() {
     const { land } = this,
-      king = this.sim.s.reign;
+      king = this.sim.state.rulerIndex;
     if (!land.ends) return `${land.boss} is down`;
     if (!(king >= 0) || king === this.game.me) return land.ends;
-    return this.sim.s.f[king].gone ? 'The throne is empty' : `${this.nameOf(king)} has the throne`;
+    return this.sim.state.fighters[king].hasLeft ? 'The throne is empty' : `${this.nameOf(king)} has the throne`;
   }
 
   createPages(parts) {

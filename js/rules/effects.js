@@ -19,10 +19,10 @@ export const EFFECTS = {
     renews: false, // whether more of it, while it lasts, makes it last longer. Without that it does nothing
     // Its place in a fighter's state: how full the bar is, seconds since the last dose, seconds of it left or 0, and how many times they
     // have had it.
-    bar: 'venom',
-    at: 'venomAt',
-    left: 'ill',
-    times: 'sick',
+    bar: 'poisonBar',
+    at: 'sinceDose',
+    left: 'poisonLeft',
+    times: 'timesPoisoned',
     tells: { on: 'poisoned', tick: 'ail' }, // its events: it begins, and it costs health
     sounds: { on: 'venomsting', tick: 'venomtick' },
     words: { on: 'poisoned', what: 'The poison' },

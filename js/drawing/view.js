@@ -135,7 +135,7 @@ const crouching = (pose, share) => {
 // there and get up, in much less time.
 const floored = share => (share < 0.45 ? 0.02 + (share / 0.45) * 1.08 : 1.1 + ((share - 0.45) / 0.55) * 2.5);
 // The numbers of a hold that says so in the kit (holds in boss.js), such as a place of its own for the camera.
-const gripOf = giant => (giant?.giant && giant.state === 'attack' ? kitOf(giant).holds?.[giant.move] : undefined);
+const gripOf = giant => (giant?.isBoss && giant.state === 'attack' ? kitOf(giant).holds?.[giant.move] : undefined);
 export class FightView {
   constructor(canvas, figures, faces) {
     this.take(figures);
@@ -616,29 +616,29 @@ export class FightView {
       return mesh;
     };
     this.rings ??= [...Array(MOST)].map(() => [ring(0.4, 0.56), ring(0.975, 1), ring(0.965, 1)]);
-    sim.s.f.forEach((fighter, i) => {
+    sim.state.fighters.forEach((fighter, i) => {
       const [body, reach, near] = this.rings[i],
         move =
-          !fighter.giant && fighter.state === 'attack' && fighter.move !== 'throw' && fighter.move !== 'critical'
-            ? WEAPON_STATS[fighter.w].M[fighter.move]
+          !fighter.isBoss && fighter.state === 'attack' && fighter.move !== 'throw' && fighter.move !== 'critical'
+            ? WEAPON_STATS[fighter.weapon].M[fighter.move]
             : null,
         safe = DODGE_MOVES[fighter.state]?.safe,
-        isHitting = move && fighter.t >= (move.ahead ?? move.hit) - 1e-6 && fighter.t <= move.end + 1e-6 && !fighter.landed;
+        isHitting = move && fighter.stateTime >= (move.ahead ?? move.hit) - 1e-6 && fighter.stateTime <= move.end + 1e-6 && !fighter.hasHit;
       for (const ring of [body, reach, near]) {
         ring.position.set(places[i].x, places[i].y + 0.03 + i * 0.004, places[i].z);
         ring.visible = false;
       }
-      if (fighter.gone) return;
+      if (fighter.hasLeft) return;
       body.visible = true;
       const arc = (ring, low, high) => {
-        ring.rotation.y = fighter.face + low;
+        ring.rotation.y = fighter.facing + low;
         ring.geometry.setDrawRange(0, Math.round(((high - low) * 32) / Math.PI) * 6);
       }; // only as wide as the attack or the guard is
       body.material.color.set(
-        safe && fighter.t >= safe[0] && fighter.t <= safe[1]
+        safe && fighter.stateTime >= safe[0] && fighter.stateTime <= safe[1]
           ? RANGE_COLORS.safe
           : sim.guarding(fighter)
-            ? sim.s.now - fighter.blockAt <= fighter.window
+            ? sim.state.fightTime - fighter.blockPressedAt <= fighter.parryWindow
               ? RANGE_COLORS.parry
               : RANGE_COLORS.guard
             : isHitting
@@ -647,7 +647,7 @@ export class FightView {
                 ? '#fff6e0'
                 : RANGE_COLORS.busy,
       );
-      if (move && fighter.t <= move.end) {
+      if (move && fighter.stateTime <= move.end) {
         reach.visible = true;
         arc(reach, ...move.arc);
         reach.scale.setScalar(move.reach);
@@ -770,7 +770,7 @@ export class FightView {
     return world;
   }
   blast(i, fighter, cone) {
-    this.F[i]?.gun?.fire(fighter.face, cone);
+    this.F[i]?.gun?.fire(fighter.facing, cone);
   }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, from, to, big = 0) {
@@ -911,32 +911,39 @@ export class FightView {
   // whose
   // weapon has just stopped flying. '' for a boss and a jump attack, which have reactions of their own.
   struckBy(sim, i) {
-    const state = sim.s,
-      fighter = state.f[i];
-    if (STRUCK_MOVES.includes(fighter.from)) {
-      const attacker = state.f.find(
+    const state = sim.state,
+      fighter = state.fighters[i];
+    if (STRUCK_MOVES.includes(fighter.hitClip)) {
+      const attacker = state.fighters.find(
         (other, k) =>
-          k !== i && !other.gone && sim.executes(other) && other.landed && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
+          k !== i && !other.hasLeft && sim.executes(other) && other.hasHit && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
       );
-      return attacker ? (fighter.backed ? 'back_' : 'struck_') + blowOf(attacker.w) : fighter.backed ? 'back_sword' : '';
+      return attacker
+        ? (fighter.struckFromBehind ? 'back_' : 'struck_') + blowOf(attacker.weapon)
+        : fighter.struckFromBehind
+          ? 'back_sword'
+          : '';
     }
-    if (!/^hit[LRH]$/.test(fighter.from)) return '';
+    if (!/^hit[LRH]$/.test(fighter.hitClip)) return '';
     let best = 9,
       id = '';
     const own = sim.opts.island ? sim.side(i) : -1;
-    state.f.forEach((other, k) => {
-      if (k === i || other.gone || other.giant || (own >= 0 && sim.side(k) === own)) return;
+    state.fighters.forEach((other, k) => {
+      if (k === i || other.hasLeft || other.isBoss || (own >= 0 && sim.side(k) === own)) return;
       const distance = Math.hypot(other.x - fighter.x, other.z - fighter.z),
-        type = blowOf(other.w);
-      if (other.state === 'attack' && other.landed && other.move !== 'throw') {
+        type = blowOf(other.weapon);
+      if (other.state === 'attack' && other.hasHit && other.move !== 'throw') {
         if (distance < best) {
           best = distance;
-          id = hurtClipFor(WEAPON_STATS[other.w].M[other.move].punch ? 'bare' : type, WEAPON_STATS[other.w].M[other.move].as || other.move);
+          id = hurtClipFor(
+            WEAPON_STATS[other.weapon].M[other.move].punch ? 'bare' : type,
+            WEAPON_STATS[other.weapon].M[other.move].as || other.move,
+          );
         }
-      } else if (!other.armed && other.restAt > state.now && best === 9) id = hurtClipFor(type, 'throw') || id;
+      } else if (!other.armed && other.restAt > state.fightTime && best === 9) id = hurtClipFor(type, 'throw') || id;
     });
-    if (!id && state.f.length === 2 && !state.f[1].giant) {
-      const other = state.f[1 - i],
+    if (!id && state.fighters.length === 2 && !state.fighters[1].isBoss) {
+      const other = state.fighters[1 - i],
         swing = this.F[1 - i].swing;
       id =
         swing &&
@@ -947,57 +954,61 @@ export class FightView {
   }
   // The clip for fighter i, who is dead, see death-clips.js. '' for the one everybody has.
   fatal(sim, i, pre) {
-    const state = sim.s,
-      fighter = state.f[i],
+    const state = sim.state,
+      fighter = state.fighters[i],
       figure = this.F[i];
-    if (figure.end && figure.end.since <= fighter.t + 0.02) {
-      figure.end.since = fighter.t;
+    if (figure.end && figure.end.since <= fighter.stateTime + 0.02) {
+      figure.end.since = fighter.stateTime;
       return figure.end.id;
     }
-    const attacker = state.f.find(
+    const attacker = state.fighters.find(
         (other, k) =>
-          k !== i && !other.gone && sim.executes(other) && other.landed && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
+          k !== i && !other.hasLeft && sim.executes(other) && other.hasHit && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
       ),
-      blowKind = blowOf(attacker ? attacker.w : 'quillblade'),
+      blowKind = blowOf(attacker ? attacker.weapon : 'quillblade'),
       id = deathClipFor(
-        { behind: fighter.backed, by: fighter.backed || attacker ? blowKind : '', cause: fighter.cause },
+        { behind: fighter.struckFromBehind, by: fighter.struckFromBehind || attacker ? blowKind : '', cause: fighter.hurtBy },
         id => !!EXTRA_CLIPS[pre + id],
       );
-    figure.end = { since: fighter.t, id: id === 'defeat' ? '' : id };
+    figure.end = { since: fighter.stateTime, id: id === 'defeat' ? '' : id };
     return figure.end.id;
   }
   // The clip of a critical strike on this one, see death-clips.js.
   strike(clip, foe) {
-    return criticalClipFor(clip, { giant: foe.giant, id: foe.giant ? kitOf(foe).id : '' }, id => !!EXTRA_CLIPS[id]);
+    return criticalClipFor(clip, { giant: foe.isBoss, id: foe.isBoss ? kitOf(foe).id : '' }, id => !!EXTRA_CLIPS[id]);
   }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, deltaSeconds, extra, real = deltaSeconds) {
-    const state = sim.s,
-      fighter = state.f[i],
+    const state = sim.state,
+      fighter = state.fighters[i],
       figure = this.F[i],
-      type = fighter.armed || fighter.state === 'pickup' ? WEAPON_STATS[fighter.w].type : 'bare',
+      type = fighter.armed || fighter.state === 'pickup' ? WEAPON_STATS[fighter.weapon].type : 'bare',
       prefix = type === 'sword' ? '' : type + '_',
       clip = (id, time) => samplePose(prefix + id, time),
       moveSet = type === 'sword' ? { walkPose, runPose, sprintPose } : MOVE_SETS[type];
     const mob = !!sim.opts.island && sim.playerAt(i) < 0,
-      bends = mob && fighter.mood === 'alert' && fighter.task === 3 && fighter.ear < 0;
+      bends = mob && fighter.mood === 'alert' && fighter.alertTask === 3 && fighter.heardTime < 0;
     // a mob bends down to a dead ally
-    figure.low = clamp((figure.low || 0) + (fighter.low ? deltaSeconds / 0.16 : bends ? deltaSeconds / 0.4 : -deltaSeconds / 0.16), 0, 1);
-    const sinFace = Math.sin(fighter.face),
-      cosFace = Math.cos(fighter.face),
+    figure.low = clamp(
+      (figure.low || 0) + (fighter.crouching ? deltaSeconds / 0.16 : bends ? deltaSeconds / 0.4 : -deltaSeconds / 0.16),
+      0,
+      1,
+    );
+    const sinFace = Math.sin(fighter.facing),
+      cosFace = Math.cos(fighter.facing),
       share = 1 - Math.exp(-deltaSeconds / 0.06);
-    figure.vf += (fighter.vx * sinFace + fighter.vz * cosFace - figure.vf) * share;
-    figure.vr += (-fighter.vx * cosFace + fighter.vz * sinFace - figure.vr) * share;
+    figure.vf += (fighter.velocityX * sinFace + fighter.velocityZ * cosFace - figure.vf) * share;
+    figure.vr += (-fighter.velocityX * cosFace + fighter.velocityZ * sinFace - figure.vr) * share;
     const speed = Math.hypot(figure.vr, figure.vf),
       run = moveSet.walks ? 0 : easeInOut(clamp((speed - 1.3) / 2.2, 0, 1)) * (1 - figure.low),
       dart = easeInOut(clamp((speed - RUN.speed) / (SPRINT.full - RUN.speed), 0, 1)),
       guard = sim.guarding(fighter),
-      team = state.f[1].giant ? 0 : sim.side(i),
+      team = state.fighters[1].isBoss ? 0 : sim.side(i),
       won =
         !(sim.beams >= 0) &&
-        ((state.phase === 'end' && state.winner === team) || (state.phase === 'over' && state.last === team)) &&
+        ((state.phase === 'end' && state.winner === team) || (state.phase === 'over' && state.lastWinner === team)) &&
         !(sim.opts.island && sim.playerAt(i) < 0),
-      prey = state.f[fighter.mark > 0 ? fighter.mark : 1] || state.f[1];
+      prey = state.fighters[fighter.sureTarget > 0 ? fighter.sureTarget : 1] || state.fighters[1];
     const foot = Math.floor(figure.phase * 2);
     figure.phase =
       (figure.phase +
@@ -1006,20 +1017,20 @@ export class FightView {
           lerp(1, Math.max(1, speed / 1.6), figure.low)) %
       1;
     figure.relax +=
-      ((((mob ? !sim.ready(i) : sim.dist(i) > 5) && fighter.state === 'free' && !fighter.block && state.phase !== 'count') ||
-      (figure.draws && state.phase === 'count' && state.t < FIGHT_RULES.count - figure.draws)
+      ((((mob ? !sim.ready(i) : sim.dist(i) > 5) && fighter.state === 'free' && !fighter.blockHeld && state.phase !== 'count') ||
+      (figure.draws && state.phase === 'count' && state.phaseTime < FIGHT_RULES.count - figure.draws)
         ? 1
         : 0) -
         figure.relax) *
       (1 - Math.exp(-deltaSeconds / 0.12));
-    if (Math.floor(figure.phase * 2) !== foot && speed > 0.6 && fighter.state === 'free' && fighter.air < 0) this.onStep?.(i);
+    if (Math.floor(figure.phase * 2) !== foot && speed > 0.6 && fighter.state === 'free' && fighter.airTime < 0) this.onStep?.(i);
     if (fighter.state !== 'dead') figure.end = null;
-    const time = clipStandsStill(fighter) ? fighter.t : fighter.t + extra * currentAttackSpeed(fighter);
+    const time = clipStandsStill(fighter) ? fighter.stateTime : fighter.stateTime + extra * currentAttackSpeed(fighter);
     let pose,
       id = fighter.state,
       turns = {};
     if (won && fighter.state === 'free') {
-      const since = state.phase === 'over' ? 9 : state.t + extra - 0.5;
+      const since = state.phase === 'over' ? 9 : state.phaseTime + extra - 0.5;
       if (since > 0) {
         pose = clip('victory', Math.min(0.9, since));
         id = 'victory';
@@ -1029,25 +1040,31 @@ export class FightView {
     if (!pose) {
       figure.point = false;
       if (fighter.state === 'attack') {
-        const move = WEAPON_STATS[fighter.w].M[fighter.move];
+        const move = WEAPON_STATS[fighter.weapon].M[fighter.move];
         pose = samplePose(fighter.move === 'critical' ? this.strike(move.clip, prey) : move.clip, time * move.speed);
         if (pose.go && !move.falls) pose.go = [0, 0, 0];
         id = fighter.move;
-        figure.swing = { clip: move.clip, at: time * move.speed, type: WEAPON_STATS[fighter.w].type, blow: blowOf(fighter.w), span: -1 };
+        figure.swing = {
+          clip: move.clip,
+          at: time * move.speed,
+          type: WEAPON_STATS[fighter.weapon].type,
+          blow: blowOf(fighter.weapon),
+          span: -1,
+        };
       } else if (fighter.state === 'pickup') pose = clip('pickup', time);
-      else if (fighter.state === 'hit' && fighter.from === 'floored') {
+      else if (fighter.state === 'hit' && fighter.hitClip === 'floored') {
         id = 'floored';
-        pose = clip('landing', floored(time / fighter.hitFor));
+        pose = clip('landing', floored(time / fighter.hitDuration));
       } // dropped, and getting up again
       else if (fighter.state === 'hit') {
         // a reaction that fits the weapon and the way it was travelling
-        if (figure.id !== figure.hurt?.id || time < figure.hurt.t - 0.05 || fighter.from !== figure.hurt.from)
-          figure.hurt = { id: this.struckBy(sim, i) || fighter.from, from: fighter.from };
+        if (figure.id !== figure.hurt?.id || time < figure.hurt.t - 0.05 || fighter.hitClip !== figure.hurt.from)
+          figure.hurt = { id: this.struckBy(sim, i) || fighter.hitClip, from: fighter.hitClip };
         figure.hurt.t = time;
         id = figure.hurt.id;
-        pose = clip(id, id === fighter.from ? time : (time * EXTRA_CLIPS[id].total) / fighter.hitFor);
+        pose = clip(id, id === fighter.hitClip ? time : (time * EXTRA_CLIPS[id].total) / fighter.hitDuration);
       } else if (fighter.state === 'recoil' && !guard) {
-        pose = clip(fighter.from === 'parryL' ? 'recoilR' : 'recoilL', (time * REACTION_CLIPS.recoilR.total) / fighter.lockFor);
+        pose = clip(fighter.hitClip === 'parryL' ? 'recoilR' : 'recoilL', (time * REACTION_CLIPS.recoilR.total) / fighter.lockDuration);
         const swing = figure.swing;
         if (swing && type === swing.type) {
           const swingPose = moment => samplePose(swing.clip, moment);
@@ -1065,13 +1082,19 @@ export class FightView {
           pose = bounceBack(swing.blow, swingPose, swing.at, swing.span, time, pose);
         }
       } // as long as the lock, which depends on the winner's weapon
-      else if (fighter.state === 'stagger' && fighter.backed) {
+      else if (fighter.state === 'stagger' && fighter.struckFromBehind) {
         pose = clip('seized', Math.min(0.85, time));
         id = 'seized';
       } else if (fighter.state === 'stagger') pose = clip('stagger', time);
       else if (fighter.state === 'held') {
         const holder = this.holder(state, fighter),
-          heldPose = GRAB_VIEWS[holder.w].pose({ clip, walk: moveSet.walkPose, g: holder, t: holder.t + extra, time: this.time });
+          heldPose = GRAB_VIEWS[holder.weapon].pose({
+            clip,
+            walk: moveSet.walkPose,
+            g: holder,
+            t: holder.stateTime + extra,
+            time: this.time,
+          });
         id = heldPose.id || 'held';
         pose = heldPose;
       } else if (fighter.state === 'rise') {
@@ -1082,7 +1105,7 @@ export class FightView {
       } // after the landing
       else if (fighter.state === 'push')
         // against the castle's doors
-        pose = pushPose(fighter.heave + extra, figure.phase, moveSet.walkPose(figure.phase, 0, Math.min(speed, 1.6), 1), this.land);
+        pose = pushPose(fighter.pushTime + extra, figure.phase, moveSet.walkPose(figure.phase, 0, Math.min(speed, 1.6), 1), this.land);
       else if (this.play && (pose = this.play.pose(sim, i, time, extra, moveSet.walkPose))); // what only this level has
       else if (fighter.state === 'shot') {
         pose = clip('jump', 0.3);
@@ -1095,15 +1118,15 @@ export class FightView {
         pose = clip(fighter.prone ? 'slump' : 'defeat', Math.min(1.1, time));
         const bones = ROUND_END_CLIPS.defeat.bones[figure.team.toLowerCase()];
         for (const boneName in bones) turns[boneName.slice(0, -3)] = linear(bones[boneName], time);
-      } else if (DODGE_MOVES[fighter.state] && !(guard && fighter.t >= DODGE_MOVES[fighter.state].block)) {
-        pose = clip(fighter.state === 'jump' ? 'jump' : fighter.state + WAYS[fighter.way], time);
+      } else if (DODGE_MOVES[fighter.state] && !(guard && fighter.stateTime >= DODGE_MOVES[fighter.state].block)) {
+        pose = clip(fighter.state === 'jump' ? 'jump' : fighter.state + WAYS[fighter.dodgeDirection], time);
         pose.go = [0, 0, 0];
       } // the fighter itself is moved by the rules, not the clip
-      else if (fighter.armed && fighter.clip.startsWith('parry') && fighter.clipT < FIGHT_RULES.parryMove) {
-        pose = clip(fighter.clip, fighter.clipT + extra);
+      else if (fighter.armed && fighter.clip.startsWith('parry') && fighter.clipTime < FIGHT_RULES.parryMove) {
+        pose = clip(fighter.clip, fighter.clipTime + extra);
         id = fighter.clip;
-      } else if (fighter.clip.startsWith('jolt') && fighter.clipT < FIGHT_RULES.jolt && guard) {
-        pose = clip(fighter.clip, fighter.clipT + extra);
+      } else if (fighter.clip.startsWith('jolt') && fighter.clipTime < FIGHT_RULES.jolt && guard) {
+        pose = clip(fighter.clip, fighter.clipTime + extra);
         id = fighter.clip;
       } else if (guard && speed < 0.05) {
         pose = clip('block', 0.08);
@@ -1133,8 +1156,8 @@ export class FightView {
       pose.bare = true;
     } // no rule about how a weapon is held for bare fists, which guard the chin
     if (figure.low > 0 && fighter.state === 'free') pose = crouching(pose, easeInOut(figure.low)); // so is this
-    if (fighter.sip >= 0) pose = drinkingPose(pose, fighter.sip + extra); // only on Scout Island
-    if (fighter.trig >= 0 && fighter.state === 'free') pose = shootingPose(pose, fighter.trig + extra);
+    if (fighter.drinkTime >= 0) pose = drinkingPose(pose, fighter.drinkTime + extra); // only on Scout Island
+    if (fighter.armTime >= 0 && fighter.state === 'free') pose = shootingPose(pose, fighter.armTime + extra);
     const rootShift = pose.root || 0;
     if (rootShift)
       pose = { ...pose, fr: [pose.fr[0], pose.fr[1], pose.fr[2] - rootShift], fl: [pose.fl[0], pose.fl[1], pose.fl[2] - rootShift] };
@@ -1142,7 +1165,7 @@ export class FightView {
     if (fighter.state === 'attack' && fighter.strays) pose = stepped(pose, fighter.stray, fighter.strays);
     figure.down = fighter.state === 'rise' ? clamp(-pose.p[1] / 0.5, 0, 1) : 0;
     if (id === 'rise' && figure.id === 'shot') figure.from = figure.now = null; // nobody stands up on the way from the flight to the floor
-    const kit = fighter.armed ? fighter.w : 'bare',
+    const kit = fighter.armed ? fighter.weapon : 'bare',
       swap = figure.kit !== kit && fighter.state !== 'attack' && fighter.state !== 'pickup';
     if (figure.id !== id || swap) {
       const was = figure.id;
@@ -1175,9 +1198,11 @@ export class FightView {
         flip: Math.round(figure.from.flip / 360) * 360,
       }; // get up out of a dash or roll
     // Held, the throw is drawn back further, and trembles once it is as far as it goes.
-    if (pose && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && fighter.draw > 0) {
-      const share = easeInOut(fighter.draw) * clamp((THROW_RULES.release - fighter.t) / (THROW_RULES.release - THROW_RULES.draw.at), 0, 1),
-        shake = fighter.draw >= 1 ? Math.sin(this.time * 46) * 0.006 : 0;
+    if (pose && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && fighter.drawPower > 0) {
+      const share =
+          easeInOut(fighter.drawPower) *
+          clamp((THROW_RULES.release - fighter.stateTime) / (THROW_RULES.release - THROW_RULES.draw.at), 0, 1),
+        shake = fighter.drawPower >= 1 ? Math.sin(this.time * 46) * 0.006 : 0;
       pose = {
         ...pose,
         g: [pose.g[0] + 0.04 * share + shake, pose.g[1] - 0.06 * share, pose.g[2] - 0.2 * share],
@@ -1232,23 +1257,23 @@ export class FightView {
         ? 'smirk'
         : {
             attack:
-              fighter.move === 'jumpAttack' && fighter.flash < 0.3
+              fighter.move === 'jumpAttack' && fighter.sinceHit < 0.3
                 ? 'ouch'
                 : CHARGES.includes(fighter.move) || fighter.move === 'throw'
                   ? 'grit'
                   : 'shout',
             hit: 'ouch',
             recoil: 'strain',
-            stagger: fighter.flash < 0.3 || fighter.backed ? 'ouch' : 'dizzy',
+            stagger: fighter.sinceHit < 0.3 || fighter.struckFromBehind ? 'ouch' : 'dizzy',
             held: fighter.state === 'held' ? this.suffers(fighter, this.holder(state, fighter)) : '',
             dead: 'out',
             dash: 'focus',
             roll: 'shout',
             jump: 'focus',
             shot: 'shout',
-            rise: fighter.t < 0.5 ? 'ouch' : fighter.t < 1.2 ? 'out' : fighter.t < 2.9 ? 'dizzy' : 'focus',
+            rise: fighter.stateTime < 0.5 ? 'ouch' : fighter.stateTime < 1.2 ? 'out' : fighter.stateTime < 2.9 ? 'dizzy' : 'focus',
           }[fighter.state] ||
-          (fighter.clip.startsWith('parry') && fighter.clipT < 0.5
+          (fighter.clip.startsWith('parry') && fighter.clipTime < 0.5
             ? 'smirk'
             : guard
               ? 'strain'
@@ -1278,21 +1303,21 @@ export class FightView {
     root.position.z -= 0.9 * Math.sin(tip) * Math.cos(angle);
   }
   holder(state, fighter) {
-    return state.f[this.land ? fighter.hitBy : this.gi];
+    return state.fighters[this.land ? fighter.lastHitBy : this.gi];
   } // whose hands the fighter is in
   // The face of somebody in the hands of the holder.
   suffers(fighter, holder) {
-    const grip = GRAB_VIEWS[holder?.w];
+    const grip = GRAB_VIEWS[holder?.weapon];
     return grip?.face
       ? grip.face(fighter, holder)
-      : holder?.t > (typeof grip?.hurts === 'function' ? grip.hurts(holder) : grip?.hurts)
+      : holder?.stateTime > (typeof grip?.hurts === 'function' ? grip.hurts(holder) : grip?.hurts)
         ? 'ouch'
         : 'strain';
   }
   // ---------- one frame ----------
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, deltaSeconds, frozen) {
-    const state = sim.s,
+    const state = sim.state,
       held = i => frozen || sim.still(i),
       late = i => (held(i) ? 0 : (alpha - 1) / 60);
     this.time += deltaSeconds;
@@ -1300,13 +1325,19 @@ export class FightView {
     this.setMap(state.map, isle && sim);
     if (!this.map) return;
     this.gi = isle ? sim.giant : 1;
-    this.storey = (isle && sim.p.up) || 0;
+    this.storey = (isle && sim.p.storey) || 0;
     const you = isle ? (sim.kinged >= 0 ? sim.kinged : sim.me) : 0,
       seen = isle
         ? i =>
             i === you ||
-            Math.hypot(state.f[i].x - state.f[you].x, state.f[i].z - state.f[you].z) <
-              (state.f[i].giant && state.f[i].most >= 300 ? 400 : state.f[i].shot >= 0 ? 160 : state.f[i].giant ? 100 : 75)
+            Math.hypot(state.fighters[i].x - state.fighters[you].x, state.fighters[i].z - state.fighters[you].z) <
+              (state.fighters[i].isBoss && state.fighters[i].maxHealth >= 300
+                ? 400
+                : state.fighters[i].cannonTime >= 0
+                  ? 160
+                  : state.fighters[i].isBoss
+                    ? 100
+                    : 75)
         : () => true;
     const cheer = this.mood.tick(deltaSeconds);
     if (!this.calm.matches) {
@@ -1315,7 +1346,7 @@ export class FightView {
     }
     const fit = 1 - Math.exp(-deltaSeconds / 0.08);
     const worn = {};
-    state.f.forEach((_, i) => {
+    state.fighters.forEach((_, i) => {
       const look = sim.look(i),
         copyNumber = (worn[look] = (worn[look] ?? -1) + 1),
         figure = this.wear(look, copyNumber);
@@ -1323,10 +1354,10 @@ export class FightView {
       this.F[i] = figure;
       this.glow[i].material.color.set(ENEMY_LOOKS[look].glow);
     });
-    this.F.length = state.f.length;
+    this.F.length = state.fighters.length;
     for (const figure of Object.values(this.worn)) if (!this.F.includes(figure)) figure.root.visible = figure.loose.visible = false;
-    const places = state.f.map((fighter, i) => {
-      const previous = prev?.f[i] || fighter,
+    const places = state.fighters.map((fighter, i) => {
+      const previous = prev?.fighters[i] || fighter,
         far = Math.hypot(previous.x - fighter.x, previous.z - fighter.z) > 1,
         figure = this.F[i];
       figure.err.multiplyScalar(1 - fit);
@@ -1348,13 +1379,14 @@ export class FightView {
       }
     }
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
-    const [isErupting, since] = eruptionAt(state.f[this.gi], late(this.gi)),
+    const [isErupting, since] = eruptionAt(state.fighters[this.gi], late(this.gi)),
       eruption = crowdUniforms.uErupt;
     if (isErupting) {
       eruption.value = 1;
       crowdUniforms.uSince.value = this.calm.matches ? 99 : since;
     } else {
-      eruption.value = state.phase === 'count' || !state.f[this.gi].giant || this.snap ? 0 : Math.max(0, eruption.value - deltaSeconds);
+      eruption.value =
+        state.phase === 'count' || !state.fighters[this.gi].isBoss || this.snap ? 0 : Math.max(0, eruption.value - deltaSeconds);
       crowdUniforms.uSince.value = 99;
     }
     // Every giant has a body of his own, by his weapon and how many with the same one come before him.
@@ -1362,16 +1394,16 @@ export class FightView {
     this.giantOf = [];
     const count = {},
       used = new Set();
-    state.f.forEach((fighter, i) => {
-      if (!fighter.giant) return;
-      const copyNumber = (count[fighter.w] = (count[fighter.w] ?? -1) + 1),
-        giantId = copyNumber ? fighter.w + copyNumber : fighter.w,
+    state.fighters.forEach((fighter, i) => {
+      if (!fighter.isBoss) return;
+      const copyNumber = (count[fighter.weapon] = (count[fighter.weapon] ?? -1) + 1),
+        giantId = copyNumber ? fighter.weapon + copyNumber : fighter.weapon,
         there = seen(i);
       if (!there && !this.giants[giantId]) return;
       const giant = (this.giants[giantId] ??= (giant => {
         this.S.add(giant.root);
         return giant;
-      })(new LargeEnemyView(this, fighter.w)));
+      })(new LargeEnemyView(this, fighter.weapon)));
       if (!there) return;
       used.add(giantId);
       giant.onStep = loud => this.onGiantStep?.(i, loud);
@@ -1381,36 +1413,40 @@ export class FightView {
     for (const giantId in this.giants) if (!used.has(giantId)) this.giants[giantId].hide();
     this.giant = this.giantOf[this.gi] || null;
     for (let i = 0; i < MOST; i++)
-      if (state.f[i]?.giant) this.F[i].root.visible = false;
-      else if (!(this.F[i] && (this.F[i].root.visible = !state.f[i].gone && seen(i)))) this.unseen(i);
-    if (this.rings) for (const ring of this.rings.slice(state.f.length).flat()) ring.visible = false;
-    state.f.forEach((fighter, i) => {
-      if (fighter.gone || !seen(i)) return;
+      if (state.fighters[i]?.isBoss) this.F[i].root.visible = false;
+      else if (!(this.F[i] && (this.F[i].root.visible = !state.fighters[i].hasLeft && seen(i)))) this.unseen(i);
+    if (this.rings) for (const ring of this.rings.slice(state.fighters.length).flat()) ring.visible = false;
+    state.fighters.forEach((fighter, i) => {
+      if (fighter.hasLeft || !seen(i)) return;
       const extra = late(i);
-      if (fighter.giant) return this.big(sim, fighter, i, places[i], held(i) ? 0 : deltaSeconds, extra);
+      if (fighter.isBoss) return this.big(sim, fighter, i, places[i], held(i) ? 0 : deltaSeconds, extra);
       const figure = this.F[i],
         { q: pose, turns } = this.pose(sim, i, held(i) ? 0 : deltaSeconds, extra, deltaSeconds),
         bones = solvePose(pose, turns);
-      const deep = fighter.state === 'hit' && STRUCK_MOVES.includes(fighter.from),
+      const deep = fighter.state === 'hit' && STRUCK_MOVES.includes(fighter.hitClip),
         jolt =
-          sim.still(i) && fighter.flash < (deep ? 0.25 : 0.12)
-            ? Math.sin(this.time * 190) * (deep ? 0.02 * (1 - fighter.flash / 0.25) : 0.014)
+          sim.still(i) && fighter.sinceHit < (deep ? 0.25 : 0.12)
+            ? Math.sin(this.time * 190) * (deep ? 0.02 * (1 - fighter.sinceHit / 0.25) : 0.014)
             : 0;
       const holder = fighter.state === 'held' ? this.holder(state, fighter) : null,
-        grip = holder && GRAB_VIEWS[holder.w],
-        flung = grip?.whole?.(holder, holder.t + extra);
+        grip = holder && GRAB_VIEWS[holder.weapon],
+        flung = grip?.whole?.(holder, holder.stateTime + extra);
       if (flung) figure.lift = 0;
-      else if (holder) figure.lift = grip.lift(holder, holder.t + extra);
+      else if (holder) figure.lift = grip.lift(holder, holder.stateTime + extra);
       else figure.lift = Math.max(0, (figure.lift || 0) - (this.snap ? 9 : 3.2 * deltaSeconds));
       const heightAbove =
         figure.lift +
-        (isle && figure.floats != null ? figure.floats : fighter.air >= 0 ? heightOf(fighter, Math.max(0, fighter.air + extra)) : 0);
+        (isle && figure.floats != null
+          ? figure.floats
+          : fighter.airTime >= 0
+            ? heightOf(fighter, Math.max(0, fighter.airTime + extra))
+            : 0);
       figure.root.position.set(places[i].x + jolt, heightAbove + places[i].y, places[i].z);
       figure.yaw =
         this.snap || figure.yaw == null
-          ? fighter.face
+          ? fighter.facing
           : figure.yaw +
-            Math.atan2(Math.sin(fighter.face - figure.yaw), Math.cos(fighter.face - figure.yaw)) * (1 - Math.exp(-deltaSeconds * 32));
+            Math.atan2(Math.sin(fighter.facing - figure.yaw), Math.cos(fighter.facing - figure.yaw)) * (1 - Math.exp(-deltaSeconds * 32));
       figure.root.rotation.y = figure.yaw;
       if (flung || figure.flung) this.tips(figure, flung, places[i].y);
       if (isle && !flung && sim.playerAt(i) >= 0) {
@@ -1421,37 +1457,38 @@ export class FightView {
         if (tilt?.[2]) figure.root.visible = false;
       }
       for (const boneName in figure.bones) figure.bones[boneName].matrix.copy(bones[boneName]);
-      figure.hand.matrix.copy(fighter.state === 'haul' && sim.felled.length > 1 ? stowedWeapon(bones, fighter.w) : bones.w);
+      figure.hand.matrix.copy(fighter.state === 'haul' && sim.felled.length > 1 ? stowedWeapon(bones, fighter.weapon) : bones.w);
       if (figure.left && bones.w2) figure.left.matrix.copy(bones.w2);
-      for (const id in figure.held) figure.held[id].visible = fighter.armed && id === fighter.w && fighter.state !== 'push';
+      for (const id in figure.held) figure.held[id].visible = fighter.armed && id === fighter.weapon && fighter.state !== 'push';
       figure.finger.visible = figure.point;
-      if (fighter.sip !== undefined && !fighter.giant && (!isle || sim.playerAt(i) >= 0)) this.pot(figure, bones, fighter.sip + extra);
+      if (fighter.drinkTime !== undefined && !fighter.isBoss && (!isle || sim.playerAt(i) >= 0))
+        this.pot(figure, bones, fighter.drinkTime + extra);
       else if (figure.flask) figure.flask.visible = false;
       if (hasItem(fighter, 'gun') || figure.gun)
         (figure.gun ??= new ShotgunView(this)).hold(
           figure,
           bones,
-          fighter.trig >= 0 && fighter.state === 'free' ? fighter.trig + extra : -1,
+          fighter.armTime >= 0 && fighter.state === 'free' ? fighter.armTime + extra : -1,
           hasItem(fighter, 'gun'),
         );
       figure.root.updateMatrixWorld(true);
       figure.head.set(0, 0, 131.4).applyMatrix4(figure.bones.head.matrixWorld);
-      figure.hit.value = fighter.flash < 0.35 ? this.flashSize * clamp(1 - (fighter.flash - 0.1) / 0.25, 0, 1) : 0;
+      figure.hit.value = fighter.sinceHit < 0.35 ? this.flashSize * clamp(1 - (fighter.sinceHit - 0.1) / 0.25, 0, 1) : 0;
       if (fighter.state === 'held' && gripOf(this.holder(state, fighter))?.eye)
         figure.hit.value = clamp(
-          1 - (fighter.flash - 0.04) / 0.09,
+          1 - (fighter.sinceHit - 0.04) / 0.09,
           0,
           1,
         ); /* blow upon blow: red only for a blink, so that the one below stays visible */
       if (figure.hit.ill) updateTint(figure.hit.ill, fighter, this.time, deltaSeconds);
-      figure.struck = flashesWarning(fighter) && (figure.struck || fighter.flash < 0.35);
+      figure.struck = flashesWarning(fighter) && (figure.struck || fighter.sinceHit < 0.35);
       chooseWarningTone(figure.warn, fighter);
       figure.warn.value = figure.struck
         ? 0
         : // a hit ends the warning for the rest of the attack
           flashPaint(
-            warningStrength(fighter, fighter.t + extra * currentAttackSpeed(fighter)),
-            flashStrength(fighter, fighter.t + extra * currentAttackSpeed(fighter)),
+            warningStrength(fighter, fighter.stateTime + extra * currentAttackSpeed(fighter)),
+            flashStrength(fighter, fighter.stateTime + extra * currentAttackSpeed(fighter)),
           );
       const faceIndex = FACE[figure.face];
       if (figure.parts) {
@@ -1461,13 +1498,13 @@ export class FightView {
       this.trail(sim, i, extra, deltaSeconds);
       this.toss(state, i, extra);
     });
-    const gift = state.f[isle ? you : Math.max(0, me)];
-    if (gift.boon || this.boon)
+    const gift = state.fighters[isle ? you : Math.max(0, me)];
+    if (gift.giftWaiting || this.boon)
       (this.boon ??= new GiftView(this)).frame(
-        gift.boon && !hasItem(gift, 'gun'),
-        gift.boonX,
-        isle ? (this.land.stand ? this.land.stand({ up: 0 }, gift.boonX, gift.boonZ) : this.land.ground(gift.boonX, gift.boonZ)) : 0,
-        gift.boonZ,
+        gift.giftWaiting && !hasItem(gift, 'gun'),
+        gift.giftX,
+        isle ? (this.land.stand ? this.land.stand({ storey: 0 }, gift.giftX, gift.giftZ) : this.land.ground(gift.giftX, gift.giftZ)) : 0,
+        gift.giftZ,
         deltaSeconds,
       );
     for (const figure of Object.values(this.worn))
@@ -1476,9 +1513,9 @@ export class FightView {
       sim.stock.forEach((chest, k) => {
         const chestView = this.world.chests[k],
           chestPlace = chestView.root.position,
-          takingTime = i => (chest.owns(state.f[i]) ? -1 : chest.taking(state.f[i])),
+          takingTime = i => (chest.owns(state.fighters[i]) ? -1 : chest.taking(state.fighters[i])),
           open = chest.open(state),
-          mine = !chest.owns(state.f[you]),
+          mine = !chest.owns(state.fighters[you]),
           taker = mine ? you : sim.crew.find(i => takingTime(i) >= 0),
           take = taker === undefined ? -1 : takingTime(taker);
         chestView.frame(
@@ -1488,7 +1525,7 @@ export class FightView {
           take <= 0 ? take : take + late(taker),
           places[taker],
           deltaSeconds,
-          chest.gift(state.f[you]),
+          chest.gift(state.fighters[you]),
         );
       });
       this.scene(sim, places[you], deltaSeconds, late(you));
@@ -1499,7 +1536,7 @@ export class FightView {
       this.beams?.frame(-1);
     }
     (this.bubbles ??= new PoisonBubbles(this.S)).frame(
-      state.f,
+      state.fighters,
       i => this.F[i] && { root: this.F[i].root, giant: this.giantOf[i] },
       this.time,
     );
@@ -1525,7 +1562,7 @@ export class FightView {
     this.star_(deltaSeconds);
     this.camera(sim, places, me, deltaSeconds);
     (this.bonked || []).forEach((bonk, i) => {
-      if (!this.F[i] || state.f[i]?.state === 'dead') bonk.t = BONK_TIMES.circles;
+      if (!this.F[i] || state.fighters[i]?.state === 'dead') bonk.t = BONK_TIMES.circles;
       bonk.frame(this.F[i]?.head || this.cam.position, this.cam, deltaSeconds);
     });
     const canvas = this.R.domElement,
@@ -1538,7 +1575,7 @@ export class FightView {
       this.R.setSize(canvasWidth, canvasHeight, false);
     }
     this.time2 = (this.time2 || 0) + deltaSeconds;
-    const moved = state.f.map((fighter, i) => !fighter.giant && this.remember(this.F[i], fighter.state === 'dash'));
+    const moved = state.fighters.map((fighter, i) => !fighter.isBoss && this.remember(this.F[i], fighter.state === 'dash'));
     {
       const big = Object.values(this.giants),
         lit = this.gleams.some(gleam => gleam.mesh.visible) || big.some(giant => giant.gleams.some(gleam => gleam.mesh.visible));
@@ -1579,12 +1616,12 @@ export class FightView {
   // How high everyone stands, and the players' flight out of the cannon or off the catapult, which can be seen throwing them. A step up or
   // down is taken smoothly.
   rise(sim, prev, alpha, places, deltaSeconds) {
-    const state = sim.s,
+    const state = sim.state,
       { ground, stand, flight, ride, SHOT } = this.land;
     this.soar = {};
     places.forEach((place, i) => {
       const figure = this.F[i],
-        height = stand ? stand(state.f[i], place.x, place.z) : ground(place.x, place.z);
+        height = stand ? stand(state.fighters[i], place.x, place.z) : ground(place.x, place.z);
       figure.stand =
         this.snap || figure.stand == null || Math.abs(figure.stand - height) > 2
           ? height
@@ -1592,30 +1629,34 @@ export class FightView {
       place.y = figure.stand;
       // In a jump the feet follow the rules exactly, and the camera only goes along where they fall below the ground they left. floats: how
       // far the feet are over a.y.
-      const fighter = state.f[i];
+      const fighter = state.fighters[i];
       figure.floats = null;
-      if (fighter.aloft && fighter.air >= 0) {
-        const jumpHeight = heightAfterJump(fighter, Math.max(0, fighter.air + (sim.still(i) ? 0 : (alpha - 1) / 60))),
-          footHeight = fighter.base + jumpHeight;
-        place.y = fighter.hop >= 0 ? footHeight : Math.max(this.land.DEEP, Math.min(fighter.base, footHeight));
+      if (fighter.overLedges && fighter.airTime >= 0) {
+        const jumpHeight = heightAfterJump(fighter, Math.max(0, fighter.airTime + (sim.still(i) ? 0 : (alpha - 1) / 60))),
+          footHeight = fighter.jumpedFromHeight + jumpHeight;
+        place.y = fighter.climbTime >= 0 ? footHeight : Math.max(this.land.DEEP, Math.min(fighter.jumpedFromHeight, footHeight));
         figure.floats = footHeight - place.y;
         figure.stand = footHeight;
       }
     });
-    if (this.play && state.crown >= 0) for (const i of sim.crew) places[i].y += this.play.up(sim, state.f[i]);
+    if (this.play && state.crowningTime >= 0) for (const i of sim.crew) places[i].y += this.play.up(sim, state.fighters[i]);
     for (const i of sim.crew) {
-      const fighter = state.f[i],
-        shotBefore = prev?.f[i]?.shot;
-      if (fighter.shot < 0) continue;
-      const time = lerp(shotBefore >= 0 ? shotBefore : fighter.shot, fighter.shot, alpha),
+      const fighter = state.fighters[i],
+        shotBefore = prev?.fighters[i]?.cannonTime;
+      if (fighter.cannonTime < 0) continue;
+      const time = lerp(shotBefore >= 0 ? shotBefore : fighter.cannonTime, fighter.cannonTime, alpha),
         flightTime = time - SHOT.load,
         place = places[i];
       if (flightTime < 0 && ride) {
-        [place.x, place.y, place.z] = ride(time, [fighter.bx, ground(fighter.bx, fighter.bz), fighter.bz]);
+        [place.x, place.y, place.z] = ride(time, [
+          fighter.cannonFromX,
+          ground(fighter.cannonFromX, fighter.cannonFromZ),
+          fighter.cannonFromZ,
+        ]);
         this.soar[i] = [0, 0, false];
       } else if (flightTime < 0) {
         const share = easeInOut(clamp(time / 0.55, 0, 1));
-        place.y = lerp(ground(fighter.bx, fighter.bz), SHOT.mouth[1] - 0.6, share) + Math.sin(share * Math.PI) * 2.2;
+        place.y = lerp(ground(fighter.cannonFromX, fighter.cannonFromZ), SHOT.mouth[1] - 0.6, share) + Math.sin(share * Math.PI) * 2.2;
         this.soar[i] = [0, 0, time > 0.6];
       } else {
         const [x, y, z, speedX, speedY] = flight(flightTime);
@@ -1651,15 +1692,15 @@ export class FightView {
     );
     sun.position.copy(sun.target.position).addScaledVector(way, 75);
     sun.target.updateMatrixWorld();
-    const state = sim.s,
-      shot = Math.max(-1, ...sim.crew.map(i => state.f[i].shot));
+    const state = sim.state,
+      shot = Math.max(-1, ...sim.crew.map(i => state.fighters[i].cannonTime));
     if (this.land.swing) this.sprung = shot >= 0 ? shot + late : this.sprung >= 0 && this.sprung < 4 ? this.sprung + deltaSeconds : -1;
     this.world.frame(this.calm.matches ? 0 : deltaSeconds, this.cam.position, this.calm.matches ? -1 : this.fired, {
       x: place.x,
       y: place.y,
       z: place.z,
-      top: sim.p.top,
-      lever: state.lever,
+      top: sim.p.onBossIsland,
+      lever: state.leverTime,
       ride: this.sprung,
       after: sim.freed,
       now: sim.shows,
@@ -1669,7 +1710,7 @@ export class FightView {
   leaves(sim, places, you) {
     const portalSpot = this.land.PORTAL,
       time = sim.beams,
-      open = sim.s.portal;
+      open = sim.state.portalTime;
     if (portalSpot && (open >= 0 || this.portal)) {
       const [x, z] = this.land.at(...portalSpot.at);
       (this.portal ??= new PortalView(this)).frame(
@@ -1683,7 +1724,7 @@ export class FightView {
       );
     } else if (this.portal) this.portal.root.visible = false;
     if (!(time >= 0) && !this.beams) return;
-    const who = time >= 0 ? sim.crew.filter(i => this.F[i] && !sim.s.f[i].gone) : [];
+    const who = time >= 0 ? sim.crew.filter(i => this.F[i] && !sim.state.fighters[i].hasLeft) : [];
     (this.beams ??= new TeleportBeams(this)).frame(
       time,
       who.map(i => this.F[i]),
@@ -1828,13 +1869,13 @@ export class FightView {
       .map(point => new THREE.Vector3(point.x, point.z, -point.y));
   }
   trail(sim, i, extra, deltaSeconds = 0) {
-    const fighter = sim.s.f[i],
+    const fighter = sim.state.fighters[i],
       figure = this.F[i],
       streak = this.trails[i],
       star = this.glint[i],
-      arm = WEAPON_STATS[fighter.w],
+      arm = WEAPON_STATS[fighter.weapon],
       move = fighter.state === 'attack' && arm.M[fighter.move],
-      time = fighter.t + extra * currentAttackSpeed(fighter);
+      time = fighter.stateTime + extra * currentAttackSpeed(fighter);
     // the star at the tip, once for red, with each flash for yellow
     const starSize =
       !move || figure.struck
@@ -1848,7 +1889,7 @@ export class FightView {
     if (star.visible) star.material.color.copy(move.yellow ? YELLOW_FLASH_COLOR : RED_FLASH);
     {
       const shine = figure.struck ? 0 : flashStrength(fighter, time),
-        model = this.weapons[fighter.w];
+        model = this.weapons[fighter.weapon];
       if (shine > 0)
         this.gleams[i].show(
           shine,
@@ -1859,13 +1900,13 @@ export class FightView {
       else this.gleams[i].hide();
     }
     if (star.visible) {
-      star.position.set(0, this.weapons[fighter.w].tip, 0).applyMatrix4(figure.hand.matrixWorld);
+      star.position.set(0, this.weapons[fighter.weapon].tip, 0).applyMatrix4(figure.hand.matrixWorld);
       star.scale.set(starSize * 0.6, starSize * 2.2, starSize * 0.6);
     }
     const deep = !!move && fighter.move === 'critical',
-      lead = deep ? CRITICAL.streak.from[fighter.w] : 0.06;
+      lead = deep ? CRITICAL.streak.from[fighter.weapon] : 0.06;
     streak.visible =
-      !!move && !OTHER_ATTACKS.includes(fighter.move) && !fighter.stopped && time > move.hit - lead && time < move.end + 0.05;
+      !!move && !OTHER_ATTACKS.includes(fighter.move) && !fighter.attackStopped && time > move.hit - lead && time < move.end + 0.05;
     if (!streak.visible) {
       figure.halt = -1;
       return;
@@ -1896,7 +1937,9 @@ export class FightView {
     streak.geometry.setDrawRange(0, hands.length * steps * 6); // the hands whose weapons strike
     const root = moment =>
         samplePose(
-          deep ? this.strike(move.clip, sim.s.f[fighter.mark > 0 ? fighter.mark : 1] || sim.s.f[1]) : move.clip,
+          deep
+            ? this.strike(move.clip, sim.state.fighters[fighter.sureTarget > 0 ? fighter.sureTarget : 1] || sim.state.fighters[1])
+            : move.clip,
           moment * move.speed,
         ),
       now = root(time),
@@ -1909,7 +1952,7 @@ export class FightView {
         pose.fr[2] -= pose.root || 0;
         pose.fl[2] -= pose.root || 0;
         if (pose.go) pose.go = [0, pose.go[1] - now.go[1], 0];
-        const edgePoints = this.edge(fighter.w, pose, hand).map(point => {
+        const edgePoints = this.edge(fighter.weapon, pose, hand).map(point => {
           point.z += shift;
           return point.applyMatrix4(figure.root.matrixWorld);
         });
@@ -1981,11 +2024,11 @@ export class FightView {
   }
   // Where a weapon is, this many seconds after it left the hand of the fighter, and how it is tilted.
   flies(fighter, time) {
-    const grip = this.grip(fighter.w),
-      flight = spun(fighter.w, time, fighter.flyP, fighter.flyK),
+    const grip = this.grip(fighter.weapon),
+      flight = spun(fighter.weapon, time, fighter.flyLift, fighter.flyPower),
       share = easeInOut(Math.min(1, time / THROW_RULES.join)),
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
       far = lerp(grip.p.z, flight.along, share),
       side = grip.p.x * (1 - share),
       x = fighter.flyX + sinAim * far + cosAim * side,
@@ -2001,15 +2044,15 @@ export class FightView {
   // of its blade. until: how long after the release it ends, since: how long ago that was.
   wake(fighter, i, until, since = 0) {
     const streak = this.trails[i],
-      long = 0.15 * (1 + 0.5 * fighter.flyK),
+      long = 0.15 * (1 + 0.5 * fighter.flyPower),
       startTime = Math.max(0.02, until - long + since),
       steps = 8;
     if (until - startTime < 0.005) return;
     streak.visible = true;
     const positions = streak.geometry.attributes.position.array,
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
-      radius = this.weapons[fighter.w].tip / 100 - PIVOT[WEAPON_STATS[fighter.w].type];
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
+      radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[WEAPON_STATS[fighter.weapon].type];
     let next = 0,
       last = null;
     const strip = edgePoints => {
@@ -2028,11 +2071,11 @@ export class FightView {
         centre = new THREE.Vector3(place.x, place.y, place.z),
         across = new THREE.Vector3(placeAfter.x - place.x, placeAfter.y - place.y, placeAfter.z - place.z)
           .cross(this.cam.position.clone().sub(centre))
-          .setLength(((0.03 + 0.03 * fighter.flyK) * j) / steps + 0.001);
+          .setLength(((0.03 + 0.03 * fighter.flyPower) * j) / steps + 0.001);
       strip([centre.clone().add(across), centre.sub(across)]);
     }
     last = null;
-    if (THROW_RULES[fighter.w].spin)
+    if (THROW_RULES[fighter.weapon].spin)
       for (let j = 0; j <= steps; j++) {
         const time = Math.max(startTime, until - 0.06) + ((until - Math.max(startTime, until - 0.06)) * j) / steps,
           place = this.flies(fighter, time),
@@ -2079,8 +2122,8 @@ export class FightView {
         this.S.add(group);
         return group;
       })());
-    const state = sim.s,
-      fighter = state.f[me],
+    const state = sim.state,
+      fighter = state.fighters[me],
       isAiming = !!fighter && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && state.phase === 'fight',
       ring = (this.ring ??= this.hoop());
     dots.visible = ring.visible = isAiming;
@@ -2089,20 +2132,20 @@ export class FightView {
       this.drop(sim, me, ring);
       return;
     }
-    const foe = state.f[sim.facing(me)],
-      lift = fighter.loose || !foe ? fighter.lift : sim.chest({ ...fighter, flyX: fighter.x, flyZ: fighter.z }, foe),
-      sinFace = Math.sin(fighter.face),
-      cosFace = Math.cos(fighter.face),
+    const foe = state.fighters[sim.facing(me)],
+      lift = fighter.freeCamera || !foe ? fighter.throwLift : sim.chest({ ...fighter, flyX: fighter.x, flyZ: fighter.z }, foe),
+      sinFace = Math.sin(fighter.facing),
+      cosFace = Math.cos(fighter.facing),
       gap = 0.5,
       end = (this.end = landingPlace(sim, me, lift));
     let next = 0,
       time = 0;
-    dots.children[0].material.opacity = ring.material.opacity = fighter.loose && this.short ? 0.4 : 0.9;
+    dots.children[0].material.opacity = ring.material.opacity = fighter.freeCamera && this.short ? 0.4 : 0.9;
     for (let distance = THROW_RULES.ahead + 0.4 + ((this.time * 1.6) % 1) * gap; next < dotCount && distance < end.along;) {
-      let flight = spun(fighter.w, time, lift, fighter.draw);
+      let flight = spun(fighter.weapon, time, lift, fighter.drawPower);
       while (flight.along < distance && time < 8) {
         time += 0.004;
-        flight = spun(fighter.w, time, lift, fighter.draw);
+        flight = spun(fighter.weapon, time, lift, fighter.drawPower);
       }
       const dot = dots.children[next++];
       dot.visible = true;
@@ -2116,7 +2159,7 @@ export class FightView {
     const flat = end.on === 'ground';
     ring.visible = end.on !== 'air';
     ring.position.set(end.x, end.y + (flat ? 0.05 : 0), end.z);
-    ring.rotation.set(flat ? -Math.PI / 2 : 0, flat ? 0 : fighter.face, 0, 'YXZ');
+    ring.rotation.set(flat ? -Math.PI / 2 : 0, flat ? 0 : fighter.facing, 0, 'YXZ');
     ring.scale.setScalar(Math.max(1, ring.position.distanceTo(this.cam.position) / 9));
   }
   // A flat ring, a quarter of a metre in radius. three.min.js here has no ready-made one. It is drawn over everything, or it would be
@@ -2157,22 +2200,22 @@ export class FightView {
   // In a jump the same ring shows where the weapon would come down if the player pressed attack now, limits and all. Without it nobody
   // could see how far a dive goes.
   drop(sim, me, ring) {
-    const state = sim.s,
-      fighter = state.f[me],
+    const state = sim.state,
+      fighter = state.fighters[me],
       press = SPECIAL.press;
     if (
       !fighter ||
       fighter.state !== 'jump' ||
-      fighter.air < 0 ||
-      !fighter.loose ||
+      fighter.airTime < 0 ||
+      !fighter.freeCamera ||
       !fighter.armed ||
-      fighter.t > press[1] ||
+      fighter.stateTime > press[1] ||
       state.phase !== 'fight'
     )
       return;
     const aim = this.diving(sim, me);
     if (!aim) return;
-    const distance = Math.min(aim.far, diveDistanceLeft(fighter, Math.max(fighter.t, press[0]))) + aim.tip,
+    const distance = Math.min(aim.far, diveDistanceLeft(fighter, Math.max(fighter.stateTime, press[0]))) + aim.tip,
       x = fighter.x + Math.sin(aim.yaw) * distance,
       z = fighter.z + Math.cos(aim.yaw) * distance;
     ring.visible = true;
@@ -2194,27 +2237,27 @@ export class FightView {
     return aim;
   }
   toss(state, i, extra) {
-    const fighter = state.f[i],
+    const fighter = state.fighters[i],
       figure = this.F[i],
       weapon = figure.loose,
       glow = this.glow[i],
-      out = !fighter.armed && fighter.flyFor >= 0;
+      out = !fighter.armed && fighter.flyTime >= 0;
     weapon.visible = out;
     glow.visible = false;
     if (!out) return;
-    for (const id in figure.out) figure.out[id].visible = id === fighter.w;
-    if (fighter.stuck && this.lodged(state, fighter, weapon, extra)) {
+    for (const id in figure.out) figure.out[id].visible = id === fighter.weapon;
+    if (fighter.stuckIn && this.lodged(state, fighter, weapon, extra)) {
       glow.visible = true;
       glow.position.set(fighter.restX, 0.025 + i * 0.004 + this.floor(fighter.restX, fighter.restZ), fighter.restZ);
       glow.material.opacity = 0.6 + 0.2 * Math.sin(this.time * 4);
       return;
     }
     const down = fighter.restAt >= 0,
-      now = state.now + extra,
-      flownTime = Math.max(0, fighter.flyFor + (down ? 0 : extra)),
-      type = WEAPON_STATS[fighter.w].type,
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
+      now = state.fightTime + extra,
+      flownTime = Math.max(0, fighter.flyTime + (down ? 0 : extra)),
+      type = WEAPON_STATS[fighter.weapon].type,
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
       place = this.flies(fighter, flownTime);
     let { tilt } = place;
     if (!down) {
@@ -2226,11 +2269,11 @@ export class FightView {
       const stick = THROW_RULES.stick,
         since = now - fighter.restAt + THROW_RULES.fall,
         floor = this.floor(fighter.restX, fighter.restZ),
-        struck = fighter.fallY + this.floor(fighter.flyX, fighter.flyZ) - this.floor(fighter.fallX, fighter.fallZ) > 0.2,
+        struck = fighter.landingY + this.floor(fighter.flyX, fighter.flyZ) - this.floor(fighter.landingX, fighter.landingZ) > 0.2,
         time = struck ? THROW_RULES.fall : stick.in,
         share = clamp(since / time, 0, 1),
         steep = (stick.tilt[type] * Math.PI) / 180,
-        radius = this.weapons[fighter.w].tip / 100 - PIVOT[type],
+        radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[type],
         back = radius * Math.cos(steep),
         full = 2 * Math.PI,
         turnsLeft = (tilt - steep) / full,
@@ -2250,38 +2293,38 @@ export class FightView {
         glow.material.opacity = 0.6 + 0.2 * Math.sin(this.time * 4);
       }
     }
-    weapon.rotation.set(Math.PI / 2 + tilt, fighter.flyA, 0, 'YXZ');
-    figure.out[fighter.w].rotation.y = -Math.PI / 2; // the edge leads while it spins
+    weapon.rotation.set(Math.PI / 2 + tilt, fighter.flyAngle, 0, 'YXZ');
+    figure.out[fighter.weapon].rotation.y = -Math.PI / 2; // the edge leads while it spins
   }
   // The weapon that killed somebody stays in their chest or head and goes wherever the falling body goes. False if that body
   // isn't drawn, and then it lies on the floor like any other.
   // It is placed on the body as it stands upright, and the bone it is in carries it from there.
   lodged(state, fighter, weapon, extra) {
-    const j = fighter.stuck - 1,
-      victim = state.f[j],
+    const j = fighter.stuckIn - 1,
+      victim = state.fighters[j],
       giant = this.giantOf[j],
       figure = this.F[j];
-    if (!victim || victim.state !== 'dead' || victim.gone || !(giant ? giant.root.visible : figure?.root.visible)) return false;
+    if (!victim || victim.state !== 'dead' || victim.hasLeft || !(giant ? giant.root.visible : figure?.root.visible)) return false;
     const stick = THROW_RULES.stick,
-      since = Math.max(0, state.now + extra - fighter.restAt),
-      radius = this.weapons[fighter.w].tip / 100 - PIVOT[WEAPON_STATS[fighter.w].type],
-      way = fighter.flyA - victim.face,
-      fall = (clamp(spun(fighter.w, fighter.flyFor, fighter.flyP, fighter.flyK).fall, -30, 40) * Math.PI) / 180,
+      since = Math.max(0, state.fightTime + extra - fighter.restAt),
+      radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[WEAPON_STATS[fighter.weapon].type],
+      way = fighter.flyAngle - victim.facing,
+      fall = (clamp(spun(fighter.weapon, fighter.flyTime, fighter.flyLift, fighter.flyPower).fall, -30, 40) * Math.PI) / 180,
       tilt = fall + stick.shakes * Math.exp(-7 * since) * Math.sin(42 * since),
       long = [Math.sin(way) * Math.cos(tilt), -Math.sin(tilt), Math.cos(way) * Math.cos(tilt)];
     const matrix = new THREE.Matrix4(),
       size = new THREE.Vector3(),
       body = giant?.is.moves.BODY_SIZES,
       scale = giant ? giant.is.moves.BODY_SCALE : 1,
-      head = giant ? fighter.stuckY >= body.neck * scale : fighter.stuckY >= THROW_RULES.headFrom * 1.9,
+      head = giant ? fighter.stuckHeight >= body.neck * scale : fighter.stuckHeight >= THROW_RULES.headFrom * 1.9,
       thick = giant ? (head ? 0.16 : 0.2) * scale : head ? 0.13 : 0.15,
       heightOnBody = giant
         ? head
-          ? clamp(fighter.stuckY - body.neck * scale, 0.1 * scale, 0.32 * scale)
-          : clamp(fighter.stuckY - body.spine * scale, 0.05 * scale, 0.4 * scale)
+          ? clamp(fighter.stuckHeight - body.neck * scale, 0.1 * scale, 0.32 * scale)
+          : clamp(fighter.stuckHeight - body.spine * scale, 0.05 * scale, 0.4 * scale)
         : head
-          ? clamp(fighter.stuckY, 1.4, 1.62)
-          : clamp(fighter.stuckY, 0.95, 1.28);
+          ? clamp(fighter.stuckHeight, 1.4, 1.62)
+          : clamp(fighter.stuckHeight, 0.95, 1.28);
     if (giant) matrix.copy(giant.bones[head ? 'head' : 'chest'].matrixWorld).scale(size.setScalar(1 / scale));
     // a big one's parts are drawn round their own joints, a fighter's where they are when he stands
     else matrix.copy(figure.bones[head ? 'head' : 'spine_03'].matrixWorld).multiply(figure.up.matrix.clone().invert());
@@ -2290,7 +2333,7 @@ export class FightView {
     weapon.position.set(long[0] * far, heightOnBody + long[1] * far, long[2] * far);
     weapon.updateMatrix();
     matrix.multiply(weapon.matrix).decompose(weapon.position, weapon.quaternion, size);
-    this.F[state.f.indexOf(fighter)].out[fighter.w].rotation.y = -Math.PI / 2;
+    this.F[state.fighters.indexOf(fighter)].out[fighter.weapon].rotation.y = -Math.PI / 2;
     return true;
   }
   // How far the free camera stands to the right of the fighter.
@@ -2314,7 +2357,7 @@ export class FightView {
     this.aim.yaw += this.slew;
   }
   camera(sim, places, me, deltaSeconds) {
-    const state = sim.s,
+    const state = sim.state,
       cam = this.cam,
       canvas = this.R.domElement,
       aspect = canvas.clientWidth / (canvas.clientHeight || 1);
@@ -2336,7 +2379,7 @@ export class FightView {
     const aim = this.aim,
       place = places[me],
       isle = !!sim.opts.island,
-      enemyPlace = places[!isle && state.f[1].giant ? 1 : sim.facing(me)],
+      enemyPlace = places[!isle && state.fighters[1].isBoss ? 1 : sim.facing(me)],
       want = aim.locked
         ? Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z)
         : aim.yaw - (this.slew || 0) * (this.snap ? 0 : (this.hold ?? 0)),
@@ -2347,14 +2390,14 @@ export class FightView {
     if (aim.locked) aim.yaw = this.dir;
     this.hold = this.snap ? +aim.locked : (this.hold ?? 1) + ((aim.locked ? 1 : 0) - (this.hold ?? 1)) * (1 - Math.exp(-deltaSeconds * 9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big = isle ? state.f[sim.facing(me)].giant && aim.locked : state.f[1].giant,
+    const big = isle ? state.fighters[sim.facing(me)].isBoss && aim.locked : state.fighters[1].isBoss,
       frame = big && (this.giantOf[isle ? sim.facing(me) : 1]?.is.frame || { long: 2.1, from: 1, near: 0.4, tilt: -2 }),
       near = (1 - clamp((distance - (big ? frame.from : 1.8)) / 3, 0, 1)) * this.hold * (big ? frame.near : 1),
       set =
         ((big ? frame.tilt : -14 - 3 * near) * Math.PI) / 180 +
         (isle ? 0.7 * Math.atan2(enemyPlace.y - place.y, Math.max(2, distance)) : 0);
     if (aim.locked) aim.pitch += (set - aim.pitch) * (this.snap ? 1 : 1 - Math.exp(-deltaSeconds * 10));
-    const drop = isle && state.f[me].aloft ? clamp((state.f[me].base - place.y - 1) / 3, 0, 1) : 0,
+    const drop = isle && state.fighters[me].overLedges ? clamp((state.fighters[me].jumpedFromHeight - place.y - 1) / 3, 0, 1) : 0,
       plunge = (this.plunge = this.snap
         ? 0
         : (this.plunge || 0) + (drop - (this.plunge || 0)) * (1 - Math.exp(-deltaSeconds * (drop ? 9 : 5)))),
@@ -2368,7 +2411,7 @@ export class FightView {
       aheadZ = Math.cos(this.dir),
       cosPitch = Math.cos(pitch);
     // plunge: in a fall the camera keeps up and looks down at where the player will land.
-    const share = this.snap ? 1 : 1 - Math.exp(-deltaSeconds * (state.f[me].shot >= 0 ? 40 : 14));
+    const share = this.snap ? 1 : 1 - Math.exp(-deltaSeconds * (state.fighters[me].cannonTime >= 0 ? 40 : 14));
     {
       const x = place.x - this.look.x,
         z = place.z - this.look.z,
@@ -2381,7 +2424,7 @@ export class FightView {
     }
     const fresh = this.snap;
     this.snap = false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
-    const flies = state.f[me].shot >= 0,
+    const flies = state.fighters[me].cannonTime >= 0,
       who = this.bodies(state, places, me),
       eye = this.lens.place({
         chest: [place.x, place.y + 1.05, place.z],
@@ -2407,21 +2450,21 @@ export class FightView {
       tip = pitch;
     } // out of the cannon or off the catapult, which the player is still inside of
     // While he holds you, the camera comes round to the side, so that both faces are seen.
-    const caught = state.f[me].state === 'held',
+    const caught = state.fighters[me].state === 'held',
       clasp = (this.clasp = caught
         ? Math.min(1, (this.clasp || 0) + deltaSeconds / 0.45)
         : Math.max(0, (this.clasp || 0) - deltaSeconds / 0.55));
     if (caught) {
-      const holder = this.holder(state, state.f[me]),
-        over = GRAB_VIEWS[holder.w]?.over,
+      const holder = this.holder(state, state.fighters[me]),
+        over = GRAB_VIEWS[holder.weapon]?.over,
         eye = gripOf(holder)?.eye,
-        holderPlace = eye && places[state.f.indexOf(holder)],
+        holderPlace = eye && places[state.fighters.indexOf(holder)],
         from = this.claspedAt;
       // eye: a hold with a place of its own for the camera, in front of the one who holds and to one side: the side where the camera
       // already is.
       if (eye) {
-        const aheadX = Math.sin(holder.face),
-          aheadZ = Math.cos(holder.face),
+        const aheadX = Math.sin(holder.facing),
+          aheadZ = Math.cos(holder.facing),
           left =
             clasp > deltaSeconds / 0.45 + 1e-6 && from?.eye === eye
               ? from.left
@@ -2432,25 +2475,25 @@ export class FightView {
           start: from?.eye === eye && clasp > deltaSeconds / 0.45 + 1e-6 ? from.start : this.seenFrom,
           x: holderPlace.x + aheadX * eye.mid,
           z: holderPlace.z + aheadZ * eye.mid,
-          dir: holder.face + (left * eye.turn * Math.PI) / 180 + Math.PI,
+          dir: holder.facing + (left * eye.turn * Math.PI) / 180 + Math.PI,
         };
         const then = eye.then;
         if (then) {
-          const share = easeInOut(clamp((holder.t - then.from) / then.over, 0, 1)),
+          const share = easeInOut(clamp((holder.stateTime - then.from) / then.over, 0, 1)),
             numbers = {};
           for (const name of ['turn', 'away', 'up', 'look', 'mid']) numbers[name] = lerp(eye[name], then[name], share);
           Object.assign(this.claspedAt, {
             now: numbers,
             x: holderPlace.x + aheadX * numbers.mid,
             z: holderPlace.z + aheadZ * numbers.mid,
-            dir: holder.face + (left * numbers.turn * Math.PI) / 180 + Math.PI,
+            dir: holder.facing + (left * numbers.turn * Math.PI) / 180 + Math.PI,
           });
         }
       } else
         this.claspedAt = {
           x: (place.x + enemyPlace.x) / 2,
           z: (place.z + enemyPlace.z) / 2,
-          dir: over ? holder.way + over(holder.t) : Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z),
+          dir: over ? holder.throwAngle + over(holder.stateTime) : Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z),
           far: over ? 1 : 0,
         };
     } // over his shoulder: the camera keeps its side, and comes round behind the player as they get up
@@ -2496,8 +2539,8 @@ export class FightView {
       dip += nod.by * (nod.t / 0.05) * Math.exp(1 - nod.t / 0.05);
     }
     {
-      const fighter = state.f[me],
-        pull = fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed ? fighter.draw : 0;
+      const fighter = state.fighters[me],
+        pull = fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed ? fighter.drawPower : 0;
       this.zoom = fresh ? 0 : (this.zoom || 0) + (pull - (this.zoom || 0)) * (1 - Math.exp(-deltaSeconds * (pull ? 7 : 10)));
     } // drawing a throw back brings the camera in a little
     cam.fov = (tall ? 62 : (2 * Math.atan((Math.tan((40 * Math.PI) / 180) * 9) / 16) * 180) / Math.PI) * (1 - 0.14 * easeInOut(this.zoom));
@@ -2513,8 +2556,8 @@ export class FightView {
   // player.
   bodies(state, places, me) {
     const out = [];
-    state.f.forEach((fighter, i) => {
-      if (i === me || fighter.gone || fighter.state === 'dead' || fighter.state === 'held') return;
+    state.fighters.forEach((fighter, i) => {
+      if (i === me || fighter.hasLeft || fighter.state === 'dead' || fighter.state === 'held') return;
       const giant = this.giantOf[i];
       if (giant ? giant.root.visible : this.F[i]?.root.visible) {
         const tall = giant ? Math.max(1.9, (giant.head.y - places[i].y) * 1.15) : 1.9;
@@ -2532,8 +2575,8 @@ export class FightView {
   }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(state, i) {
-    const fighter = state.f[i];
-    if (fighter.armed || fighter.restAt < 0 || state.now < fighter.restAt) return null;
+    const fighter = state.fighters[i];
+    if (fighter.armed || fighter.restAt < 0 || state.fightTime < fighter.restAt) return null;
     const point = new THREE.Vector3(fighter.restX, this.floor(fighter.restX, fighter.restZ), fighter.restZ),
       spot = this.onScreen(point.clone(), 0.5);
     spot.side = point.applyMatrix4(this.cam.matrixWorldInverse).x < 0 ? -1 : 1;

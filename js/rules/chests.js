@@ -105,8 +105,10 @@ export function chestLookOf(spot, road = '') {
 }
 
 // ---------- the chest itself ----------
-// What the state holds: s.lids: for each chest the seconds since it was opened, or -1. On a player: takes: for each chest the seconds since
-// they picked up what is in it, or -1. emptied: a bit for each chest whose treasure is theirs. had: a bit for each one that holds what they
+// What the state holds: state.chestTimes: for each chest the seconds since it was opened, or -1. On a player: chestTakeTimes: for each
+// chest the seconds since
+// they picked up what is in it, or -1. chestsEmptied: a bit for each chest whose treasure is theirs. chestItemsOwned: a bit for each one
+// that holds what they
 // had already when they came to this map.
 // The lists are always new ones when something changes, because earlier copies of the state still hold the last ones.
 const set = (list, index, value) => list.map((x, position) => (position === index ? value : x));
@@ -116,16 +118,16 @@ export class Chest {
     Object.assign(this, { spot, n: number, id: `chest ${number + 1}`, bit: 1 << number, instead: soulsInChest(tier), ...drawn });
   }
   open(state) {
-    return state.lids[this.n];
+    return state.chestTimes[this.n];
   }
   owns(player) {
-    return !!(player.emptied & this.bit);
+    return !!(player.chestsEmptied & this.bit);
   }
   twice(player) {
-    return !!(player.had & this.bit);
+    return !!(player.chestItemsOwned & this.bit);
   }
   taking(player) {
-    return player.takes[this.n];
+    return player.chestTakeTimes[this.n];
   }
   // What it is for this player, and how many Souls.
   gift(player) {
@@ -143,23 +145,24 @@ export class Chest {
   // The button: the first press opens it, the next one picks up what is in it, both asked for by Clarence. True if it has just been opened.
   press(state, player) {
     if (this.open(state) < 0) {
-      state.lids = set(state.lids, this.n, 0);
+      state.chestTimes = set(state.chestTimes, this.n, 0);
       return true;
     }
-    player.takes = set(player.takes, this.n, 0);
+    player.chestTakeTimes = set(player.chestTakeTimes, this.n, 0);
     return false;
   }
   // One step for one player. True when it has just reached them. A press while it is still coming up counts once it has.
   comes(state, player) {
     const time = this.taking(player);
-    if (time >= 0 && time < 9 && this.open(state) >= CHEST_RULES.shows) player.takes = set(player.takes, this.n, time + STEP_SECONDS);
+    if (time >= 0 && time < 9 && this.open(state) >= CHEST_RULES.shows)
+      player.chestTakeTimes = set(player.chestTakeTimes, this.n, time + STEP_SECONDS);
     return !this.owns(player) && this.taking(player) >= CHEST_RULES.gives;
   }
   // Then it is theirs for good. There is one in it for everybody. now: the fight's clock.
   empties(player, now) {
     const id = this.gift(player),
       amount = this.worth(player);
-    player.emptied |= this.bit;
+    player.chestsEmptied |= this.bit;
     if (id === 'souls') player.souls += amount;
     else if (TOOL_RULES[id]) giveTool(player, id, now);
     else giveItem(player, id);
@@ -168,11 +171,11 @@ export class Chest {
 }
 
 // What a player has of so many chests before they touch any, and how the chests stand then. One step of their lids.
-export const untouchedChests = count => ({ takes: Array(count).fill(-1), emptied: 0, had: 0 }),
+export const untouchedChests = count => ({ chestTakeTimes: Array(count).fill(-1), chestsEmptied: 0, chestItemsOwned: 0 }),
   shut = count => Array(count).fill(-1);
 export const openLids = state => {
-  if (state.lids.some(time => time >= 0 && time < 9))
-    state.lids = state.lids.map(time => (time >= 0 && time < 9 ? time + STEP_SECONDS : time));
+  if (state.chestTimes.some(time => time >= 0 && time < 9))
+    state.chestTimes = state.chestTimes.map(time => (time >= 0 && time < 9 ? time + STEP_SECONDS : time));
 };
 
 // Which chests hold what somebody has already who comes with this bag.
@@ -182,4 +185,5 @@ export const chestsAlreadyKnown = (chests, bag) =>
 const seconds = (list, count) => Array.isArray(list) && list.length === count && list.every(Number.isFinite),
   bits = (x, count) => Number.isInteger(x) && x >= 0 && x < 2 ** count;
 export const isValidChestState = (state, us, count) =>
-  seconds(state.lids, count) && us.every(player => seconds(player.takes, count) && bits(player.emptied, count) && bits(player.had, count));
+  seconds(state.chestTimes, count) &&
+  us.every(player => seconds(player.chestTakeTimes, count) && bits(player.chestsEmptied, count) && bits(player.chestItemsOwned, count));

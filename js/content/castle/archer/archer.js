@@ -42,9 +42,9 @@ export const ARCHER = {
   quiet: true,
   flinch: 0.4,
   front: 0.42,
-  waits: { leapAt: 2.2, spinAt: 8 },
-  firsts: { leapAt: 1, spinAt: 4 },
-}; // leapAt: seconds between two shots at least, and before the first one in a round. spinAt: the same for the charged arrow
+  waits: { nextLeapAt: 2.2, nextSpinAt: 8 },
+  firsts: { nextLeapAt: 1, nextSpinAt: 4 },
+}; // nextLeapAt: seconds between two shots at least, and before the first one in a round. nextSpinAt: the same for the charged arrow
 
 // The flight of his two arrows, see withThrows in mob-abilities.js. stays: seconds until the next step of the rules forgets it. still: this
 // long before it leaves he no longer turns, so that a late dodge gets out of the way.
@@ -56,10 +56,18 @@ export const ARROW_FLIGHTS = [
 const STRINGS = [
   { id: 'swing', moves: ['bowswipe'], near: 0, far: 2.6, w: 2.5 },
   { id: 'swings', moves: ['bowswipe', 'bowreturn'], near: 0, far: 2.6, w: 3.5 },
-  { id: 'spring', moves: ['hopback'], near: 0, far: 3.6, w: 2.5, wait: 'leapAt' },
-  { id: 'throw', moves: ['arrow'], near: 2.8, far: 30, w: 5, wait: 'leapAt' },
-  { id: 'twice', moves: ['arrow', 'arrow'], near: 4, far: 14, w: 2.5, wait: 'leapAt' },
-  { id: 'charged', moves: ['longdraw'], near: 4, far: 30, w: 4, wait: 'spinAt', holds: { leapAt: 2.2 - ARCHER_MOVES.longdraw.total } },
+  { id: 'spring', moves: ['hopback'], near: 0, far: 3.6, w: 2.5, wait: 'nextLeapAt' },
+  { id: 'throw', moves: ['arrow'], near: 2.8, far: 30, w: 5, wait: 'nextLeapAt' },
+  { id: 'twice', moves: ['arrow', 'arrow'], near: 4, far: 14, w: 2.5, wait: 'nextLeapAt' },
+  {
+    id: 'charged',
+    moves: ['longdraw'],
+    near: 4,
+    far: 30,
+    w: 4,
+    wait: 'nextSpinAt',
+    holds: { nextLeapAt: 2.2 - ARCHER_MOVES.longdraw.total },
+  },
 ];
 // An arrow starts at his left fist, just before the point.
 const shot = (move, out, flight, still) => {
@@ -78,8 +86,8 @@ export const ARCHER_KIT = registerKit({
   arms: 'yumi',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: 0.6, spinAt: 4 },
-  own: { ...THROW_FIELDS, spBig: 0 },
+  wakes: { nextLeapAt: 0.6, nextSpinAt: 4 },
+  own: { ...THROW_FIELDS, spearIsCharged: 0 },
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'bowswipe bowreturn', shot: 'arrow', charged: 'longdraw', step: 'hopback' },
   lobs: ['charged', 'throw'],

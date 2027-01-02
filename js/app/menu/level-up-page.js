@@ -79,13 +79,13 @@ export function levelUpPage(ui) {
 }
 // What the weapon in hand does with these levels. The mark on a bar is the weapon without them.
 function weaponInfo(player) {
-  const attack = WEAPON_STATS[player.w].M.slash1,
+  const attack = WEAPON_STATS[player.weapon].M.slash1,
     grown = damageWithLevels(player, attack, 'slash1'),
     lines = [
       ['Damage of a hit', grown.damage, attack.damage, value => value / 20, value => +value.toFixed(1)],
-      ['Time to first hit', attack.hit / player.fast, attack.hit, value => 0.25 / value, value => value.toFixed(2) + ' s'],
+      ['Time to first hit', attack.hit / player.attackSpeedFactor, attack.hit, value => 0.25 / value, value => value.toFixed(2) + ' s'],
     ],
-    name = player.w[0].toUpperCase() + player.w.slice(1);
+    name = player.weapon[0].toUpperCase() + player.weapon.slice(1);
   document.querySelector('#info').innerHTML =
     `<p>${name} at your level</p>` +
     lines

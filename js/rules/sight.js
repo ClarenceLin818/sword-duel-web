@@ -12,13 +12,15 @@ export const SIGHT_RAYS = 23,
 export const ringDistance = ring => (SENSES.sees * (ring + 1)) / SIGHT_RINGS - (ring === SIGHT_RINGS - 1 ? 0.001 : 0),
   rayAngle = i => SENSES.cone * ((2 * i) / (SIGHT_RAYS - 1) - 1) * 0.9999;
 // A mob whose eyes count at all: not a dead one, and not the boss at the end, who waits for whoever comes to him.
-export const isWatching = (sim, i) => i > 0 && i < sim.land.MOBS.length && sim.s.f[i].state !== 'dead';
+export const isWatching = (sim, i) => i > 0 && i < sim.land.MOBS.length && sim.state.fighters[i].state !== 'dead';
 // Which places along ray i this mob would see the player at, from the nearest to the furthest, as 0 or 1.
 export const visibleAlongRay = (sim, mob, i, low) => {
-  const angle = mob.face + rayAngle(i),
+  const angle = mob.facing + rayAngle(i),
     sin = Math.sin(angle),
     cos = Math.cos(angle);
   return Array.from({ length: SIGHT_RINGS }, (_, ring) =>
-    sim.spots(mob, { x: mob.x + sin * ringDistance(ring), z: mob.z + cos * ringDistance(ring), low, up: mob.up || 0 }) ? 1 : 0,
+    sim.spots(mob, { x: mob.x + sin * ringDistance(ring), z: mob.z + cos * ringDistance(ring), crouching: low, storey: mob.storey || 0 })
+      ? 1
+      : 0,
   );
 };

@@ -40,7 +40,7 @@ export class PoisonBubbles {
   frame(fighters, body, now) {
     let setNumber = 0;
     fighters.forEach((fighter, i) => {
-      const effect = !fighter.gone && fighter.state !== 'dead' && currentEffect(fighter),
+      const effect = !fighter.hasLeft && fighter.state !== 'dead' && currentEffect(fighter),
         figure = effect && body(i);
       if (!figure) return;
       const set = this.sets[setNumber++] || this.more(),

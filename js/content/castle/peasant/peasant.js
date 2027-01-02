@@ -24,7 +24,7 @@ export class PeasantSim extends SmallEnemySim {
     return PEASANT;
   }
   buttons(fighter, i, idle) {
-    super.buttons(fighter, fighter.mob ? { ...i, block: false } : i, idle);
+    super.buttons(fighter, fighter.enemyKind ? { ...i, block: false } : i, idle);
   }
 } // his block button is dead
 registerEnemy('peasant', { name: 'Peasant', Sim: PeasantSim, bot: set => ({ ...smallEnemyBot(set), parry: 0, block: 0 }) });

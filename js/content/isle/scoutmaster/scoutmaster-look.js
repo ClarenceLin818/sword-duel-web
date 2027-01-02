@@ -27,10 +27,10 @@ const lerp = (from, to, share) => from + (to - from) * share,
 // In his hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream. What is in a hold: GRAB_VIEWS in
 // registry.js.
 GRAB_VIEWS.longarms = {
-  lift: (grab, time) => lanky.carriedAt(time, grab.caught)[1],
+  lift: (grab, time) => lanky.carriedAt(time, grab.caughtDistance)[1],
   hurts: lanky.SCREAM_GRAB_TIMES.scream[0],
   pose({ clip, g: gap, time }) {
-    const share = gap.t,
+    const share = gap.stateTime,
       pose = clip('stagger', 0.48);
     const soft = x => ease(clamp(x, 0, 1)),
       lerp3 = (from, to, share) => from.map((x, index) => lerp(x, to[index], share)),

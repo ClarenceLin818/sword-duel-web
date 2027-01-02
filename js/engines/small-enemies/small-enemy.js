@@ -169,18 +169,18 @@ export class SmallEnemySim extends Sim {
   }
   begin(weapons, map) {
     super.begin([weapons[0], 0], map);
-    this.s.f = this.lineup([weapons[0], 0]);
+    this.state.fighters = this.lineup([weapons[0], 0]);
   }
   lineup(weapons) {
     const [player] = super.lineup(weapons);
     const { id, arm, health, posture } = this.spec;
-    return [player, { ...newFighter(1, arm, this.s.map), mob: id, health, most: health, brim: posture }];
+    return [player, { ...newFighter(1, arm, this.state.map), enemyKind: id, health, maxHealth: health, maxPosture: posture }];
   }
   full(fighter) {
-    return fighter.mob ? fighter.brim : super.full(fighter);
+    return fighter.enemyKind ? fighter.maxPosture : super.full(fighter);
   }
   weak(fighter) {
-    return fighter.mob ? fighter.health < (fighter.most * FIGHT_RULES.hurtBelow) / FIGHT_RULES.health : super.weak(fighter);
+    return fighter.enemyKind ? fighter.health < (fighter.maxHealth * FIGHT_RULES.hurtBelow) / FIGHT_RULES.health : super.weak(fighter);
   }
   look(index) {
     return index ? this.spec.look : 0;
@@ -191,7 +191,7 @@ export class SmallEnemySim extends Sim {
   }
   blow(fighter, name) {
     const move = super.blow(fighter, name);
-    if (fighter.mob) return move;
+    if (fighter.enemyKind) return move;
     if (name === 'jumpAttack') return leapt(move, this.spec.basic);
     if (!BASIC.includes(name)) return move;
     return { ...move, damage: this.spec.basic, posture: Math.min(move.posture, this.spec.dent), near: 0 };
@@ -200,35 +200,36 @@ export class SmallEnemySim extends Sim {
   // when the blow lands. The view needs both for his feet.
   start(fighter, name) {
     super.start(fighter, name);
-    if (fighter.mob) fighter.stray = fighter.strays = 0;
+    if (fighter.enemyKind) fighter.stray = fighter.strays = 0;
   }
   spaced(fighter, foe, step) {
     const move = this.move(fighter);
-    const meets = fighter.mob && move.meets;
+    const meets = fighter.enemyKind && move.meets;
     if (!meets) return super.spaced(fighter, foe, step);
-    const left = move.hit - SPACING_RULES.set - fighter.t;
-    const way = curveAt(move.root, move.hit) - curveAt(move.root, fighter.t) + step;
-    const judges = fighter.t <= move.hit * SPACING_RULES.judges && foe.state !== 'dead';
-    if (judges && Math.cos(this.toward(fighter, foe) - fighter.face) > Math.SQRT1_2) {
+    const left = move.hit - SPACING_RULES.set - fighter.stateTime;
+    const way = curveAt(move.root, move.hit) - curveAt(move.root, fighter.stateTime) + step;
+    const judges = fighter.stateTime <= move.hit * SPACING_RULES.judges && foe.state !== 'dead';
+    if (judges && Math.cos(this.toward(fighter, foe) - fighter.facing) > Math.SQRT1_2) {
       fighter.strays = Math.min(0, Math.max(-SPACING_RULES.back - way, this.dist() - meets - way) + fighter.stray);
     }
     const missing = fighter.strays - fighter.stray;
-    const more = left > STEP_SECONDS ? (missing * Math.min(1, fighter.t / 0.08) * STEP_SECONDS) / left : fighter.landed ? 0 : missing;
+    const more =
+      left > STEP_SECONDS ? (missing * Math.min(1, fighter.stateTime / 0.08) * STEP_SECONDS) / left : fighter.hasHit ? 0 : missing;
     fighter.stray += more;
     return step + more;
   }
   // While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where it needs them, with the steps he
   // still has to take. A dash, a roll or a jump still gets past.
   separate() {
-    const [player, enemy] = this.s.f;
-    const meets = enemy.mob && enemy.state === 'attack' && !enemy.landed && this.move(enemy).meets;
-    if (meets && enemy.t <= this.move(enemy).hit + STEP_SECONDS && !DODGE_MOVES[player.state] && player.state !== 'dead') {
+    const [player, enemy] = this.state.fighters;
+    const meets = enemy.enemyKind && enemy.state === 'attack' && !enemy.hasHit && this.move(enemy).meets;
+    if (meets && enemy.stateTime <= this.move(enemy).hit + STEP_SECONDS && !DODGE_MOVES[player.state] && player.state !== 'dead') {
       const distance = this.dist() || 0.001;
       const x = (player.x - enemy.x) / distance;
       const z = (player.z - enemy.z) / distance;
-      const way = curveAt(this.move(enemy).root, this.move(enemy).hit) - enemy.rootWas;
+      const way = curveAt(this.move(enemy).root, this.move(enemy).hit) - enemy.rootMoved;
       const tooNear = meets + Math.max(0, way + enemy.strays - enemy.stray) - distance;
-      const back = Math.min(tooNear, -(player.vx * x + player.vz * z) * STEP_SECONDS);
+      const back = Math.min(tooNear, -(player.velocityX * x + player.velocityZ * z) * STEP_SECONDS);
       if (back > 0) {
         player.x += x * back;
         player.z += z * back;
@@ -237,48 +238,48 @@ export class SmallEnemySim extends Sim {
     super.separate();
   }
   riposte(fighter, foe) {
-    if (!fighter.mob) return super.riposte(fighter, foe);
-    const missing = this.dist() + foe.slide - RIPOSTE.reach[fighter.w] + RIPOSTE.spare;
+    if (!fighter.enemyKind) return super.riposte(fighter, foe);
+    const missing = this.dist() + foe.slideLeft - RIPOSTE.reach[fighter.weapon] + RIPOSTE.spare;
     return Math.min(this.spec.lunge ?? RIPOSTE.step, Math.max(0, missing));
   }
   // The buttons for everything he can't do are dead, and holding attack only charges it for somebody with a charge in his numbers.
   buttons(fighter, input, idle) {
-    const opening = fighter.opening;
-    if (!fighter.mob) return super.buttons(fighter, input, idle);
+    const opening = fighter.mayCharge;
+    if (!fighter.enemyKind) return super.buttons(fighter, input, idle);
     super.buttons(fighter, { ...input, dash: input.dash && this.sidesteps(fighter), roll: false, jump: false, sprint: false }, idle);
-    fighter.opening = !!this.spec.charge && !idle && opening && fighter.held;
+    fighter.mayCharge = !!this.spec.charge && !idle && opening && fighter.attackHeld;
   }
   // The only dash a mob has: a short step aside, and only while somebody comes down on him with a jump attack. Nothing but the distance
   // saves him, he can be hit all the way.
   sidesteps(fighter) {
-    const foe = this.s.f[0];
-    return !!fighter.mob && this.spec.aside !== false && foe.state === 'attack' && foe.move === 'jumpAttack' && !foe.landed;
+    const foe = this.state.fighters[0];
+    return !!fighter.enemyKind && this.spec.aside !== false && foe.state === 'attack' && foe.move === 'jumpAttack' && !foe.hasHit;
   }
   spans(fighter) {
-    return fighter.mob ? SIDESTEP_DISTANCE / DASH.distance : super.spans(fighter);
+    return fighter.enemyKind ? SIDESTEP_DISTANCE / DASH.distance : super.spans(fighter);
   }
   // He has no attack of its own out of a dash.
   strike(fighter, aim, angle) {
     const name = super.strike(fighter, aim, angle);
-    if (!fighter.mob || name !== 'dashAttack') return name;
-    return fighter.t >= DASH.act - 1e-6 ? 'slash1' : '';
+    if (!fighter.enemyKind || name !== 'dashAttack') return name;
+    return fighter.stateTime >= DASH.act - 1e-6 ? 'slash1' : '';
   }
   dodged(fighter, move) {
-    const other = this.s.f[1 - this.s.f.indexOf(fighter)];
-    return other.state === 'dash' && !fighter.mob ? false : super.dodged(fighter, move);
+    const other = this.state.fighters[1 - this.state.fighters.indexOf(fighter)];
+    return other.state === 'dash' && !fighter.enemyKind ? false : super.dodged(fighter, move);
   }
   // stride: for a mob who never runs.
   strides(fighter) {
-    return (fighter.mob && this.spec.stride) || super.strides(fighter);
+    return (fighter.enemyKind && this.spec.stride) || super.strides(fighter);
   }
   throws(fighter) {
-    return !fighter.mob && super.throws(fighter);
+    return !fighter.enemyKind && super.throws(fighter);
   }
   kneels(fighter, foe, angle) {
-    return !fighter.mob && super.kneels(fighter, foe, angle);
+    return !fighter.enemyKind && super.kneels(fighter, foe, angle);
   }
   rushing(fighter, angle) {
-    return !fighter.mob && super.rushing(fighter, angle);
+    return !fighter.enemyKind && super.rushing(fighter, angle);
   }
 }
 

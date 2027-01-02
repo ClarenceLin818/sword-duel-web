@@ -33,11 +33,11 @@ const holds = gap => (gap.state === 'attack' ? kitOf(gap).holds[gap.move] : unde
 GRAB_VIEWS.witchnails = {
   lift(grab, time) {
     const height = holds(grab);
-    return height ? hag.carriedAt(time, grab.caught, height)[1] : 0;
+    return height ? hag.carriedAt(time, grab.caughtDistance, height)[1] : 0;
   },
   hurts: gap => holds(gap)?.at[0] ?? Infinity,
   pose({ clip, g: gap, time }) {
-    const share = gap.t,
+    const share = gap.stateTime,
       list = holds(gap),
       pose = clip('stagger', 0.48);
     if (!list) return pose;

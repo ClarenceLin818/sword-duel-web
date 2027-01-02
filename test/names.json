@@ -3,7 +3,7 @@
   "content": { "oneLetter": 28, "longLines": 50 },
   "definitions": { "oneLetter": 7, "longLines": 3 },
   "drawing": { "oneLetter": 417, "longLines": 0 },
-  "engines": { "oneLetter": 10, "longLines": 0 },
+  "engines": { "oneLetter": 8, "longLines": 0 },
   "online": { "oneLetter": 3, "longLines": 0 },
   "rules": { "oneLetter": 3, "longLines": 0 },
   "sound": { "oneLetter": 0, "longLines": 0 }

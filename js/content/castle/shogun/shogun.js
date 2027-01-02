@@ -46,7 +46,8 @@ export const SHOGUN = {
   step: 2.6,
   front: 0.7,
   nag: 0.04,
-  // What waits on what: spinAt, leapAt, grabAt, lanceAt, tidesAt: the gale, the charged draw, the grab and the two attacks with blood
+  // What waits on what: nextSpinAt, nextLeapAt, nextGrabAt, nextLanceAt, nextWavesAt: the gale, the charged draw, the grab and the two
+  // attacks with blood
   shock: { ...BIG_TOAST.shock, color: '#c4161c' },
   reach: [1.75, 0.62],
 }; // the grab: how far in front of him it catches someone, between the two middles, and how far to either side
@@ -67,11 +68,11 @@ const STRINGS = [
   { id: 'flow', moves: ['flow', 'scissor'], near: 0, far: 4.8, w: 0, hot: 4 },
   { id: 'pins', moves: ['press', 'sidecut', 'flow', 'scissor'], near: 0, far: 4.2, w: 0, hot: 2 },
   { id: 'wings', moves: ['twinrush', 'sidecut'], near: 4.2, far: 11, w: 0, hot: 4 },
-  { id: 'lance', moves: ['lance'], near: 0, far: 14, w: 0, hot: 3, wait: 'lanceAt' },
-  { id: 'tides', moves: ['tides'], near: 0, far: 13, w: 0, hot: 3, wait: 'tidesAt' },
-  { id: 'gale', moves: ['gale'], near: 1.5, far: 9.5, w: 3, hot: 3, wait: 'spinAt' },
-  { id: 'iai', moves: ['iai1'], near: 0, far: 6.2, w: 3.5, hot: 2.5, wait: 'leapAt' },
-  { id: 'seize', moves: ['seize'], near: 0, far: 9.5, w: 6, hot: 10, wait: 'grabAt' },
+  { id: 'lance', moves: ['lance'], near: 0, far: 14, w: 0, hot: 3, wait: 'nextLanceAt' },
+  { id: 'tides', moves: ['tides'], near: 0, far: 13, w: 0, hot: 3, wait: 'nextWavesAt' },
+  { id: 'gale', moves: ['gale'], near: 1.5, far: 9.5, w: 3, hot: 3, wait: 'nextSpinAt' },
+  { id: 'iai', moves: ['iai1'], near: 0, far: 6.2, w: 3.5, hot: 2.5, wait: 'nextLeapAt' },
+  { id: 'seize', moves: ['seize'], near: 0, far: 9.5, w: 6, hot: 10, wait: 'nextGrabAt' },
 ];
 const STORM = ['gale', 'twingale'],
   FIRM = ['cast', ...STORM]; // nothing staggers him during these
@@ -125,7 +126,7 @@ export const SHOGUN_KIT = registerKit({
   steady: ['cast', 'lance', 'tides', 'seize', 'iai1', ...STORM],
   streaks: ['iai1', ...STORM],
   own: { waves: [] },
-  wakes: { grabAt: SHOGUN.firsts.grabAt, lanceAt: SHOGUN.firsts.lanceAt, tidesAt: SHOGUN.firsts.tidesAt },
+  wakes: { nextGrabAt: SHOGUN.firsts.nextGrabAt, nextLanceAt: SHOGUN.firsts.nextLanceAt, nextWavesAt: SHOGUN.firsts.nextWavesAt },
   check: boss => Array.isArray(boss.waves) && boss.waves.length <= 16 && boss.waves.length % 4 === 0 && boss.waves.every(Number.isFinite),
   mute: ['iai1'],
   solo: { cast: [GRAB_THROW_TIMES.stomp - 0.15, GRAB_THROW_TIMES.stomp + 0.1] },
@@ -143,12 +144,12 @@ export const SHOGUN_KIT = registerKit({
 });
 
 // How red the sky is, from 0 to 1: from the moment the sword goes in until he is beaten.
-export const skyRedness = (fighter, time = fighter.t) => {
+export const skyRedness = (fighter, time = fighter.stateTime) => {
   const up = x => {
     x = Math.max(0, Math.min(1, x));
     return x * x * (3 - 2 * x);
   };
-  return !fighter.hot
+  return !fighter.enraged
     ? 0
     : fighter.state === 'ignite'
       ? up((time - OATH_TIMES.stab) / 1.4)
@@ -157,12 +158,12 @@ export const skyRedness = (fighter, time = fighter.t) => {
         : 1;
 };
 // Where wave k of f.waves is t seconds into the attack: how far it has come, or -1 when it isn't there.
-export const waveAt = (fighter, move, time = fighter.t) => {
+export const waveAt = (fighter, move, time = fighter.stateTime) => {
   const way = WAVE_TIMES.from + (time - fighter.waves[move]) * WAVE_TIMES.speed;
   return time >= fighter.waves[move] && way <= WAVE_TIMES.far ? way : -1;
 };
 
-// f.grabAt, f.lanceAt, f.tidesAt: none sooner than this. f.caught: see grabs.js.
+// f.nextGrabAt, f.nextLanceAt, f.nextWavesAt: none sooner than this. f.caughtDistance: see grabs.js.
 // f.waves: the waves of blood on their way, as [when it left his blade, x, z, which way] one after the other. A new list each time, because
 // copies of the state share it.
 export class ShogunSim extends withBlocking(BossSim) {
@@ -173,75 +174,75 @@ export class ShogunSim extends withBlocking(BossSim) {
     return fighter.state === 'ignite' || (fighter.state === 'attack' && FIRM.includes(fighter.move));
   }
   paces(fighter, distance) {
-    return fighter.wait < 0.45 && distance > this.spec.far ? this.spec.run : super.paces(fighter, distance);
+    return fighter.restLeft < 0.45 && distance > this.spec.far ? this.spec.run : super.paces(fighter, distance);
   }
   // He turns so fast that nobody is behind him for long, so he has no answer to that but turning.
   decide(fighter, foe) {
-    const angle = this.toward(fighter, foe) - fighter.face;
+    const angle = this.toward(fighter, foe) - fighter.facing;
     if (Math.cos(angle) > 0.75) super.decide(fighter, foe);
   }
   begins(fighter, foe, index) {
-    if (index === 'gale' && fighter.hot) index = 'twingale';
+    if (index === 'gale' && fighter.enraged) index = 'twingale';
     if (fighter.waves.length) fighter.waves = [];
     super.begins(fighter, foe, index);
     this.judges(fighter, SHOGUN_MOVES[fighter.move]);
   }
   // How far he goes with this move, so that he ends up at arm's length: judged anew until his aim is fixed.
   judges(fighter, move) {
-    if (move.leap) fighter.far = Math.max(move.leap[0], Math.min(move.leap[1], fighter.goWas + this.span() - move.reach));
+    if (move.leap) fighter.stepScale = Math.max(move.leap[0], Math.min(move.leap[1], fighter.stepMoved + this.span() - move.reach));
   }
   during(fighter, move, quick) {
     if (this.holding(fighter)) return super.during(fighter, move, quick);
     const now = time => this.passes(fighter, time, quick),
-      foe = this.s.f[0];
-    if (fighter.t < Math.min(move.aim, move.hits[0].at)) this.judges(fighter, move);
-    if (move.chases && fighter.t >= move.chases[0] && fighter.t < move.chases[1])
+      foe = this.state.fighters[0];
+    if (fighter.stateTime < Math.min(move.aim, move.hits[0].at)) this.judges(fighter, move);
+    if (move.chases && fighter.stateTime >= move.chases[0] && fighter.stateTime < move.chases[1])
       this.turn(fighter, this.toward(fighter, foe), move.chases[2] * STEP_SECONDS);
     if (fighter.move === 'lance' && now(LANCE_TIMES.out)) this.emit('lance', 1);
     if (fighter.move === 'tides')
       WAVE_TIMES.calls.forEach((call, i) => {
         if (now(call)) {
-          fighter.waves = [...fighter.waves, call, fighter.x, fighter.z, fighter.face];
+          fighter.waves = [...fighter.waves, call, fighter.x, fighter.z, fighter.facing];
           this.emit('wave', 1, { wave: i });
         }
       });
   }
   giant(fighter, foe, idle) {
-    const was = fighter.t,
+    const was = fighter.stateTime,
       rage = fighter.state === 'ignite';
     super.giant(fighter, foe, idle);
     if (rage)
       for (const time of [OATH_TIMES.stab, OATH_TIMES.burst])
-        if (was < time && fighter.t >= time) this.emit('tremor', 1, { burst: time === OATH_TIMES.burst });
+        if (was < time && fighter.stateTime >= time) this.emit('tremor', 1, { burst: time === OATH_TIMES.burst });
     if (fighter.waves.length && !(fighter.state === 'attack' && fighter.move === 'tides')) fighter.waves = [];
   }
   // Parrying a cut of the gale doesn't end it, and until the last one his posture can't break.
   blow(fighter, move) {
     const nextMove = super.blow(fighter, move);
-    return fighter.giant && STORM.includes(move) && fighter.hitN < SHOGUN_MOVES[move].hits.length - 1
+    return fighter.isBoss && STORM.includes(move) && fighter.lastHitIndex < SHOGUN_MOVES[move].hits.length - 1
       ? { ...nextMove, ranged: true, parried: Math.max(0, Math.min(FLURRY_RULES.toll, this.full(fighter) - 1 - fighter.posture)) }
       : nextMove;
   }
   lands(fighter) {
-    if (!fighter.giant || fighter.state !== 'attack' || fighter.move !== 'tides') return super.lands(fighter);
-    const foe = this.s.f[0];
+    if (!fighter.isBoss || fighter.state !== 'attack' || fighter.move !== 'tides') return super.lands(fighter);
+    const foe = this.state.fighters[0];
     if (foe.state === 'dead' || this.immune(foe) || this.slips(foe)) return false;
     for (let index = 0; index < fighter.waves.length; index += 4) {
-      if (index / 4 <= fighter.hitN) continue;
+      if (index / 4 <= fighter.lastHitIndex) continue;
       const way = waveAt(fighter, index);
       if (way < 0) continue;
       const [ahead, side] = this.aside(foe, fighter.waves[index + 1], fighter.waves[index + 2], fighter.waves[index + 3]);
       if (Math.abs(ahead - way) <= WAVE_TIMES.deep + this.spec.body[2] && Math.abs(side) <= WAVE_TIMES.wide + this.spec.body[2]) {
-        fighter.hitN = index / 4;
+        fighter.lastHitIndex = index / 4;
         return true;
       }
     }
     return false;
   }
   strikes(fighter, foe, move, hitNo) {
-    const [ahead, side] = this.aside(foe, fighter.x, fighter.z, fighter.face);
+    const [ahead, side] = this.aside(foe, fighter.x, fighter.z, fighter.facing);
     if (fighter.move === 'lance') {
-      const [point] = weaponLines(bossPose(move, fighter.t)).l,
+      const [point] = weaponLines(bossPose(move, fighter.stateTime)).l,
         up = heightOf(foe),
         [low, high, radius] = this.spec.body,
         player = [point[0], point[1], Math.max(point[2], Math.min(point[2] + LANCE_TIMES.long, ahead))];

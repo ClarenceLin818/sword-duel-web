@@ -35,39 +35,39 @@ export const potsAndShotgun = {
   // A healing pot: pressed for, drunk while walking slowly, and it works towards the end. Whatever stops the player before that leaves the
   // pot full.
   drink(input) {
-    const now = this.s.now;
+    const now = this.state.fightTime;
     const player = this.p;
     const pot = ITEMS_BY_ID.pot;
     const isPressed = inputAsksFor(input, 'pot');
-    if (isPressed && !player.asks) player.thirst = now;
-    player.asks = isPressed;
-    if (player.sip < 0) {
-      if (player.trig >= 0) return input;
-      if (now - player.thirst > pot.wait || player.state !== 'free' || player.air >= 0 || now < player.lockUntil) return input;
-      player.thirst = -9;
+    if (isPressed && !player.potHeld) player.potPressedAt = now;
+    player.potHeld = isPressed;
+    if (player.drinkTime < 0) {
+      if (player.armTime >= 0) return input;
+      if (now - player.potPressedAt > pot.wait || player.state !== 'free' || player.airTime >= 0 || now < player.lockedUntil) return input;
+      player.potPressedAt = -9;
       if (!hasItem(player, 'pot') || player.health >= this.most(player)) {
         this.say('dry', { full: hasItem(player, 'pot') });
         return input;
       }
-      player.sip = 0;
-      player.healed = false;
+      player.drinkTime = 0;
+      player.hasHealed = false;
       this.say('sip');
     }
-    if (player.state !== 'free' || ((input.dash || input.roll || input.jump) && player.sip > 0)) {
-      if (!player.healed) this.say('spare');
-      player.sip = -1;
+    if (player.state !== 'free' || ((input.dash || input.roll || input.jump) && player.drinkTime > 0)) {
+      if (!player.hasHealed) this.say('spare');
+      player.drinkTime = -1;
       return input;
     }
-    if (!player.held_) player.sip += STEP_SECONDS;
-    if (!player.healed && player.sip >= pot.at - 1e-6) {
-      player.healed = true;
+    if (!player.isPaused) player.drinkTime += STEP_SECONDS;
+    if (!player.hasHealed && player.drinkTime >= pot.at - 1e-6) {
+      player.hasHealed = true;
       takeItem(player, 'pot');
       const before = player.health;
       player.health = Math.min(this.most(player), player.health + this.most(player) * pot.heals);
       this.say('healed', { amount: player.health - before });
     }
-    if (player.sip >= pot.total) {
-      player.sip = -1;
+    if (player.drinkTime >= pot.total) {
+      player.drinkTime = -1;
       return input;
     }
     return { ...input, attack: false, block: false, sprint: false, forward: input.forward * pot.pace, side: input.side * pot.pace };
@@ -75,12 +75,12 @@ export const potsAndShotgun = {
   // Can a tool be used now? Like one in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
   handy() {
     const player = this.p;
-    const judge = this.judge(player.mark);
+    const judge = this.judge(player.sureTarget);
     const move = player.state === 'attack' && judge.move(player);
-    if (player.air >= 0 || judge.locked(player) || player.state === 'pickup' || judge.executes(player)) return false;
-    if (move && move.next && player.t >= move.chain) return true;
+    if (player.airTime >= 0 || judge.locked(player) || player.state === 'pickup' || judge.executes(player)) return false;
+    if (move && move.next && player.stateTime >= move.chain) return true;
     const dodge = DODGE_MOVES[player.state];
-    return judge.free(player) && !(dodge && player.t < dodge.act);
+    return judge.free(player) && !(dodge && player.stateTime < dodge.act);
   },
   // What the shotgun does to everybody in front of it.
   blast() {

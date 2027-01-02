@@ -7,16 +7,24 @@ export const JUMP_SPOTS = LEVELS.flatMap(level => (level.jumps || []).map(jump =
 // Puts the player there in a level that has just begun. Everyone else on the way is gone, except the boss, who is the last one, and whoever
 // belongs to the place.
 export function placeAtSpot(sim, { from: [x, z, face], up = 0, mob }) {
-  const fighters = sim.s.f;
+  const fighters = sim.state.fighters;
   fighters.forEach((other, index) => {
     if (index === sim.me || index === fighters.length - 1 || index === mob?.who) return;
     const farAway = -70 - 3 * index;
-    Object.assign(other, { state: 'dead', health: 0, t: 9, x: farAway, z: -70, lx: farAway, lz: -70 });
+    Object.assign(other, { state: 'dead', health: 0, stateTime: 9, x: farAway, z: -70, lastX: farAway, lastZ: -70 });
   });
-  Object.assign(sim.p, { x, z, lx: x, lz: z, sx: x, sz: z, face, ...(up && { up, su: up }) });
+  Object.assign(sim.p, { x, z, lastX: x, lastZ: z, safeX: x, safeZ: z, facing: face, ...(up && { storey: up, safeStorey: up }) });
   if (!mob) return;
   const enemy = fighters[mob.who],
     [enemyX, enemyZ] = mob.at;
-  Object.assign(enemy, { x: enemyX, z: enemyZ, lx: enemyX, lz: enemyZ, home: [enemyX, enemyZ], face: mob.face, eyes: mob.face });
+  Object.assign(enemy, {
+    x: enemyX,
+    z: enemyZ,
+    lastX: enemyX,
+    lastZ: enemyZ,
+    homePlace: [enemyX, enemyZ],
+    facing: mob.face,
+    lookAngle: mob.face,
+  });
   if (mob.chases) sim.wake(mob.who - 1);
 }

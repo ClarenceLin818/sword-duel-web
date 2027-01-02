@@ -16,34 +16,34 @@ const AWAY = -400,
   // where those go whom a lesson doesn't need; flat, open ground by the first campfire; the two Scouts who stand in as dummies, by their
   // fighter's number
   TWO = 6;
-const put = (fighter, x, z, face) => Object.assign(fighter, { x, z, lx: x, lz: z, face });
+const put = (fighter, x, z, face) => Object.assign(fighter, { x, z, lastX: x, lastZ: z, facing: face });
 // The player at x, z, and only the Scouts of the list still there, besides Big Toast on his own island far away, whose end would end the
 // game: [number, how far to the side, how far ahead, facing the player]. They see and hear as always, but never do anything.
 function stage(sim, scouts, [x, z] = SPOT, face = 0) {
   sim.mobs.forEach(i => {
-    const mob = sim.s.f[i];
+    const mob = sim.state.fighters[i];
     if (i !== sim.mobs.length && !scouts.some(scout => scout[0] === i))
-      put(Object.assign(mob, { state: 'dead', health: 0, t: 9 }), AWAY, AWAY, 0);
+      put(Object.assign(mob, { state: 'dead', health: 0, stateTime: 9 }), AWAY, AWAY, 0);
   });
   put(sim.p, x, z, face);
   for (const [i, side, ahead, facing] of scouts) {
-    const mob = sim.s.f[i],
+    const mob = sim.state.fighters[i],
       atX = x + side,
       atZ = z + ahead;
-    mob.eyes = facing ? Math.atan2(x - atX, z - atZ) : face;
-    put(mob, atX, atZ, mob.eyes);
-    mob.home = [atX, atZ];
+    mob.lookAngle = facing ? Math.atan2(x - atX, z - atZ) : face;
+    put(mob, atX, atZ, mob.lookAngle);
+    mob.homePlace = [atX, atZ];
     sim.B[i - 1].step = () => ({});
   }
 }
 const heal = sim => {
   for (const i of [ONE, TWO]) {
-    const mob = sim.s.f[i];
-    if (mob.state !== 'dead') mob.health = mob.most;
+    const mob = sim.state.fighters[i];
+    if (mob.state !== 'dead') mob.health = mob.maxHealth;
   }
 }; // so that a lesson can't run out of dummies
 const apart = sim => {
-  const scout = sim.s.f[ONE];
+  const scout = sim.state.fighters[ONE];
   return Math.hypot(scout.x - sim.p.x, scout.z - sim.p.z);
 };
 const noticed = sim => sim.after(ONE) && sim.p.move !== 'critical' && 'He noticed you. Try again.';
@@ -69,8 +69,8 @@ export const TUTORIAL_LESSONS = [
     key: ['Forward', 'Left', 'Back', 'Right'],
     text: keys => `Walk around with ${keys.join(', ')}.`,
     watch: (tutorial, sim) => {
-      const fighter = sim.s.f[0];
-      tutorial.far += Math.hypot(fighter.vx, fighter.vz) * TICK_SECONDS;
+      const fighter = sim.state.fighters[0];
+      tutorial.far += Math.hypot(fighter.velocityX, fighter.velocityZ) * TICK_SECONDS;
       return tutorial.far >= 4;
     },
   },
@@ -158,7 +158,7 @@ export const TUTORIAL_LESSONS = [
     key: ['Forward'],
     text: keys => `Tap ${keys[0]} twice quickly and keep it held.`,
     watch: (tutorial, sim) => {
-      tutorial.ran = sim.s.f[0].sprint ? tutorial.ran + TICK_SECONDS : 0;
+      tutorial.ran = sim.state.fighters[0].sprinting ? tutorial.ran + TICK_SECONDS : 0;
       return tutorial.ran >= 0.5;
     },
   },
@@ -195,10 +195,10 @@ export const TUTORIAL_LESSONS = [
       `The dummy’s posture is almost full. Hit it to drop it to one knee, then press ${keys[0]} up close ` +
       `while the red circle shows. Nothing can hurt you during it.`,
     begin: sim => {
-      sim.s.f[1].posture = FIGHT_RULES.posture - 1;
+      sim.state.fighters[1].posture = FIGHT_RULES.posture - 1;
     },
     keep: sim => {
-      const fighter = sim.s.f[1];
+      const fighter = sim.state.fighters[1];
       if (fighter.state === 'free') fighter.posture = Math.max(fighter.posture, FIGHT_RULES.posture - 1);
     },
     won: event => event.kind === 'hit' && onDummy(event) && event.move === 'critical',
@@ -225,8 +225,7 @@ export const TUTORIAL_LESSONS = [
     isle: true,
     key: ['Switch'],
     text: (keys, dev) =>
-      `You’re locked on to one of two Scouts. ` +
-      `${howToSwitch(keys, dev)} to lock on to ${dev === 'key' ? 'him' : 'the other one'}.`,
+      `You’re locked on to one of two Scouts. ` + `${howToSwitch(keys, dev)} to lock on to ${dev === 'key' ? 'him' : 'the other one'}.`,
     begin: sim =>
       stage(sim, [
         [ONE, 2.2, 5, true],
@@ -250,7 +249,7 @@ export const TUTORIAL_LESSONS = [
     begin: sim => stage(sim, [[ONE, 0, 5.5, false]]),
     keep: heal,
     watch: (tutorial, sim) => {
-      tutorial.near = sim.p.low && apart(sim) <= 1.7 && sim.s.f[ONE].ear < 0 ? tutorial.near + TICK_SECONDS : 0;
+      tutorial.near = sim.p.crouching && apart(sim) <= 1.7 && sim.state.fighters[ONE].heardTime < 0 ? tutorial.near + TICK_SECONDS : 0;
       return tutorial.near >= 0.3;
     },
     lost: noticed,
@@ -344,23 +343,23 @@ export class Tutorial {
   begin(sim, weapons, map) {
     sim.begin(weapons, map);
     sim.opts.endless = true;
-    sim.s.phase = 'fight';
+    sim.state.phase = 'fight';
     this.fresh();
     this.lesson?.begin?.(sim);
   }
   // The dummy's buttons, asked every half tick.
   think(sim) {
-    const [you, dummy] = sim.s.f,
+    const [you, dummy] = sim.state.fighters,
       does = this.lesson?.does,
       idle = {};
-    if (!does || this.passed >= 0 || sim.s.freeze > 0) return idle;
+    if (!does || this.passed >= 0 || sim.state.pauseLeft > 0) return idle;
     if (this.press > 0) {
       this.press -= STEP_SECONDS;
       return { attack: true };
     }
-    if (does === 'leap' && dummy.state === 'jump') return { forward: 1, attack: dummy.t > 0.2 };
+    if (does === 'leap' && dummy.state === 'jump') return { forward: 1, attack: dummy.stateTime > 0.2 };
     if (dummy.state !== 'free' || you.state === 'stagger') return idle;
-    const attack = WEAPON_STATS[dummy.w].M[does === 'charge' ? 'thrust' : 'slash1'],
+    const attack = WEAPON_STATS[dummy.weapon].M[does === 'charge' ? 'thrust' : 'slash1'],
       near = does === 'leap' ? LEAPS : Math.max(1.3, attack.travel - 0.35);
     if (sim.dist() > near) return { forward: 0.6 };
     this.wait -= STEP_SECONDS;

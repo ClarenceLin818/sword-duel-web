@@ -41,9 +41,9 @@ export const SUMO = {
   follow: 3.4,
   // the hug, see reach in grabs.js: how far in front of him it catches someone, between the two middles, and how far to either side
   hug: [1.95, 0.75],
-  waits: { leapAt: 2.8, rushAt: 9 },
-  // leapAt: seconds between two hugs, and none sooner than this in a round. rushAt: the same for a charge that doesn't follow a hug
-  firsts: { ...BIG_TOAST.firsts, leapAt: 1.2, rushAt: 3 },
+  waits: { nextLeapAt: 2.8, nextRushAt: 9 },
+  // nextLeapAt: seconds between two hugs, and none sooner than this in a round. nextRushAt: the same for a charge that doesn't follow a hug
+  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1.2, nextRushAt: 3 },
   front: 0.62,
 };
 
@@ -73,8 +73,8 @@ const STRINGS = [
   { id: 'palm', moves: ['palm'], near: 0, far: 2.6, w: 1 },
   { id: 'palms', moves: ['palm', 'palm2'], near: 0, far: 2.6, w: 1.5 },
   { id: 'combo', moves: ['palm', 'palm2', 'palm3'], near: 0, far: 2.6, w: 4 },
-  { id: 'hug', moves: ['grab'], near: 0, far: 3.0, w: 9, wait: 'leapAt', guarded: 2 },
-  { id: 'charge', moves: ['tackle'], near: CHARGE_RULES.near, far: CHARGE_RULES.far, w: 2.5, wait: 'rushAt' },
+  { id: 'hug', moves: ['grab'], near: 0, far: 3.0, w: 9, wait: 'nextLeapAt', guarded: 2 },
+  { id: 'charge', moves: ['tackle'], near: CHARGE_RULES.near, far: CHARGE_RULES.far, w: 2.5, wait: 'nextRushAt' },
 ];
 const OWN = { ...CHARGE_FIELDS },
   DROPPED = [LYING_TIME, LYING_TIME - 0.1, 'floored'];
@@ -89,7 +89,7 @@ export const SUMO_KIT = registerKit({
   arms: 'palms',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: SUMO.firsts.leapAt, rushAt: SUMO.firsts.rushAt * 0.5 },
+  wakes: { nextLeapAt: SUMO.firsts.nextLeapAt, nextRushAt: SUMO.firsts.nextRushAt * 0.5 },
   fresh: OWN,
   own: OWN,
   attacks: { combo: 'palm palm2', heavy: 'palm3', grab: 'grab', hold: 'hold', charge: 'tackle', skid: 'skid' },

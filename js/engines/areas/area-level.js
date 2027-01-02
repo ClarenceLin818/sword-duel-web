@@ -18,15 +18,17 @@ export function makeLevel(map, { arena, boss, tier = 0, add = Sim => Sim, keeps 
   class Sim extends ROAD.Sim {
     // Is the boss beaten and the way behind his ground open? From then on nothing holds the players in there any more.
     get past() {
-      return land.more && this.s.portal >= WAY_OPENS_AFTER;
+      return land.more && this.state.portalTime >= WAY_OPENS_AFTER;
     }
     get arena() {
       return !this.past;
     }
     get atTop() {
-      const state = this.s,
+      const state = this.state,
         player = this.p;
-      return player.top || (state.portal >= 0 && state.portal < WAY_OPENS_AFTER + 6 && player.x > FAR && player.shot < 0);
+      return (
+        player.onBossIsland || (state.portalTime >= 0 && state.portalTime < WAY_OPENS_AFTER + 6 && player.x > FAR && player.cannonTime < 0)
+      );
     } // the crowd is heard for a while longer
     open(x, z) {
       if (land.bridge && this.past && land.bridged(x, z)) return 1;
@@ -39,11 +41,11 @@ export function makeLevel(map, { arena, boss, tier = 0, add = Sim => Sim, keeps 
       return super.stage + 2 * this.past;
     }
     get shows() {
-      return { past: this.s.portal };
+      return { past: this.state.portalTime };
     }
     keep(thing, inside = 0) {
       // something that isn't a fighter, such as the corner that the way of an axe bends about, has to stay in the pit
-      if (thing.lx !== undefined) return super.keep(thing, inside);
+      if (thing.lastX !== undefined) return super.keep(thing, inside);
       const x = thing.x - BOSS.at[0],
         z = thing.z - BOSS.at[1],
         distance = Math.hypot(x, z),
@@ -55,13 +57,17 @@ export function makeLevel(map, { arena, boss, tier = 0, add = Sim => Sim, keeps 
     }
     clocks() {
       super.clocks();
-      if (land.bridge && this.past && this.s.portal - STEP_SECONDS < WAY_OPENS_AFTER)
-        this.events.push({ kind: 'thump', by: 0, vs: 0, tick: this.s.tick });
-      if (this.past) for (const i of this.crew) this.s.f[i].top = false;
+      if (land.bridge && this.past && this.state.portalTime - STEP_SECONDS < WAY_OPENS_AFTER)
+        this.events.push({ kind: 'thump', by: 0, vs: 0, tick: this.state.tick });
+      if (this.past) for (const i of this.crew) this.state.fighters[i].onBossIsland = false;
     }
     get giant() {
       const player = this.p;
-      return player.shot >= 0 || player.top ? MOBS.length : this.s.f[player.foe]?.giant ? player.foe : MOBS.length;
+      return player.cannonTime >= 0 || player.onBossIsland
+        ? MOBS.length
+        : this.state.fighters[player.lockedOnTo]?.isBoss
+          ? player.lockedOnTo
+          : MOBS.length;
     }
   } // whom the camera and the effects of a giant are about
   const level = { Sim: add(Sim), seat: ROAD.seat, playerAt: ROAD.playerAt, clear: ROAD.clear };

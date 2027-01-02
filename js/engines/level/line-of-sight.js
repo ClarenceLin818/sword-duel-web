@@ -98,8 +98,8 @@ export const lineOfSight = ({ land, objects, stand }) => {
   }
   // Is anything of b's body open to a, from this height over the ground?
   // how high somebody's feet are, also in a jump
-  const feet = fighter => (fighter.aloft ? fighter.base + heightAfterJump(fighter) : stand(fighter));
-  const reaches = (watcher, up, target, more, parts = target.low ? LEVEL_ENGINE_RULES.low.seen : LEVEL_ENGINE_RULES.seen) => {
+  const feet = fighter => (fighter.overLedges ? fighter.jumpedFromHeight + heightAfterJump(fighter) : stand(fighter));
+  const reaches = (watcher, up, target, more, parts = target.crouching ? LEVEL_ENGINE_RULES.low.seen : LEVEL_ENGINE_RULES.seen) => {
     const distance = far(watcher, target),
       y = feet(target),
       from = [watcher.x, stand(watcher) + up, watcher.z],

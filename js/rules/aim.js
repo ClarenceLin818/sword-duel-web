@@ -32,19 +32,19 @@ const {
 
 // How far the thrower still steps forward before the weapon leaves the hand.
 export const throwStepLeft = fighter =>
-  Math.max(0, curveAt(WEAPON_STATS[fighter.w].M.throw.root, THROW_RULES.release - STEP_SECONDS) - fighter.rootWas);
+  Math.max(0, curveAt(WEAPON_STATS[fighter.weapon].M.throw.root, THROW_RULES.release - STEP_SECONDS) - fighter.rootMoved);
 const foes = (sim, me) =>
   sim.quarry(me).map(index => {
-    const target = sim.s.f[index],
-      fighter = sim.s.f[me];
+    const target = sim.state.fighters[index],
+      fighter = sim.state.fighters[me];
     return { who: index, x: target.x, z: target.z, feet: sim.liesAt(fighter, target.x, target.z) + heightOf(target), ...sim.bulk(index) };
   });
 
 // Fallen friends whom a thrown weapon brings back, in a Run: low and wide, and only for a throw. See bonks in level-rules.js.
 const lying = (sim, me) =>
   (sim.downed?.(me) || []).map(index => {
-    const target = sim.s.f[index];
-    return { who: index, x: target.x, z: target.z, feet: sim.liesAt(sim.s.f[me], target.x, target.z), ...sim.lies };
+    const target = sim.state.fighters[index];
+    return { who: index, x: target.x, z: target.z, feet: sim.liesAt(sim.state.fighters[me], target.x, target.z), ...sim.lies };
   });
 
 // What the line through the middle of the screen meets first, not counting what is nearer to the camera than the thrower. eye: [x, y, z,
@@ -55,9 +55,9 @@ export function findAimPoint(
   me,
   eye,
   thrown,
-  reach = THROW_RULES[sim.s.f[me].w].range * (1 + THROW_RULES.draw.range * sim.s.f[me].draw),
+  reach = THROW_RULES[sim.state.fighters[me].weapon].range * (1 + THROW_RULES.draw.range * sim.state.fighters[me].drawPower),
 ) {
-  const fighter = sim.s.f[me],
+  const fighter = sim.state.fighters[me],
     [x0, y0, z0, yaw, tip] = eye,
     flat = Math.cos(tip),
     dx = Math.sin(yaw) * flat,
@@ -190,7 +190,7 @@ export function liftToReach(weapon, metres, up, power = 0) {
 
 // The whole of it: the direction and the lift to send for this camera.
 export function aimThrow(sim, me, eye) {
-  const fighter = sim.s.f[me],
+  const fighter = sim.state.fighters[me],
     to = findAimPoint(sim, me, eye, true),
     x = to.x - fighter.x,
     z = to.z - fighter.z,
@@ -199,7 +199,7 @@ export function aimThrow(sim, me, eye) {
     up = to.y - sim.liesAt(fighter, fighter.x, fighter.z) + (to.on === 'ground' ? lie : 0);
   return {
     yaw,
-    ...liftToReach(fighter.w, Math.max(AIM_RULES.near, far - throwStepLeft(fighter)), up, fighter.draw),
+    ...liftToReach(fighter.weapon, Math.max(AIM_RULES.near, far - throwStepLeft(fighter)), up, fighter.drawPower),
     ...(to.on === 'air' && { reaches: true }),
     to,
   };
@@ -208,9 +208,9 @@ export function aimThrow(sim, me, eye) {
 // Where a throw that leaves now, with this lift, ends: the same questions as fly and meets in sim.js. along: metres from where it leaves,
 // at x0, z0, over ground as high as y0.
 export function landingPlace(sim, me, lift) {
-  const fighter = sim.s.f[me],
-    sin = Math.sin(fighter.face),
-    cos = Math.cos(fighter.face),
+  const fighter = sim.state.fighters[me],
+    sin = Math.sin(fighter.facing),
+    cos = Math.cos(fighter.facing),
     go = throwStepLeft(fighter),
     x0 = fighter.x + sin * go,
     z0 = fighter.z + cos * go,
@@ -219,7 +219,7 @@ export function landingPlace(sim, me, lift) {
   let was = null;
   const out = (on, place) => ({ ...place, on, x0, y0, z0 });
   for (let time = 0; time <= 8; time += 2 * STEP_SECONDS) {
-    const flown = flight(fighter.w, time, lift, fighter.draw),
+    const flown = flight(fighter.weapon, time, lift, fighter.drawPower),
       place = { along: flown.along, x: x0 + sin * flown.along, z: z0 + cos * flown.along, y: y0 + flown.y },
       floor = sim.liesAt(fighter, place.x, place.z),
       over = place.y - floor - lie;
@@ -261,9 +261,9 @@ const stout = target => Math.max(0, target.wide - FIGHT_RULES.radius); // how mu
 // Whoever is aimed at is struck where they stand. Close to the reticle is enough, as for every attack, but only for somebody who is about
 // as far away as the place: the reticle on the ground in front of an enemy means the ground.
 export function aimLeap(sim, me, eye, later = 0) {
-  const fighter = sim.s.f[me],
-    startX = fighter.x + fighter.vx * later * TICK_SECONDS,
-    startZ = fighter.z + fighter.vz * later * TICK_SECONDS,
+  const fighter = sim.state.fighters[me],
+    startX = fighter.x + fighter.velocityX * later * TICK_SECONDS,
+    startZ = fighter.z + fighter.velocityZ * later * TICK_SECONDS,
     tip = diveTipDistance(fighter),
     all = foes(sim, me),
     to = findAimPoint(sim, me, eye, false, DIVE_RULES.far[1] + 3),

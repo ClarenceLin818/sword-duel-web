@@ -31,8 +31,8 @@ export function namedPlaces(level, land) {
 
 // Where someone is and which way he faces. In the air between the two islands that is not in his place in the rules.
 export function placeOfFighter(land, fighter) {
-  const time = fighter.shot >= 0 ? fighter.shot - land.SHOT.load : -1;
-  if (!(time > 0)) return { x: fighter.x, z: fighter.z, face: fighter.face };
+  const time = fighter.cannonTime >= 0 ? fighter.cannonTime - land.SHOT.load : -1;
+  if (!(time > 0)) return { x: fighter.x, z: fighter.z, face: fighter.facing };
   const [x, , z] = land.flight(time);
   return { x, z, face: Math.PI / 2 };
 }
@@ -329,7 +329,7 @@ export function drawLevelMap(canvas, game, colour, look) {
     land = sim.land,
     levelId = game.land.id,
     extent = MAP_PICTURES[levelId],
-    fighters = sim.s.f,
+    fighters = sim.state.fighters,
     me = placeOfFighter(land, fighters[game.me]),
     { k: scale, left, top } = mapLayout(extent, width, height, me, look),
     screenX = x => left + (x - extent.x) * scale,
@@ -380,7 +380,7 @@ export function drawMinimap(canvas, game, dir, colour, key = '') {
     sim = game.sim,
     land = sim.land,
     levelId = game.land.id,
-    fighters = sim.s.f,
+    fighters = sim.state.fighters,
     me = placeOfFighter(land, fighters[game.me]);
   context.save();
   context.beginPath();
@@ -408,7 +408,7 @@ export function drawMinimap(canvas, game, dir, colour, key = '') {
       return draw(middle + shown.right * scale, middle + shown.down * scale, shown.rim);
     },
     signSize = Math.max(7, width / 22),
-    top = fighters[game.me].top;
+    top = fighters[game.me].onBossIsland;
   for (const place of namedPlaces(game.land, land))
     if (place.kind !== 'boss')
       put(place, signSize, (x, y, rim) => {

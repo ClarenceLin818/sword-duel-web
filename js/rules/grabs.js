@@ -4,7 +4,8 @@
 // more than a regular blow.
 // The steps are always the same: he catches somebody ('grab'), does something to them with every blow of the hold ('hit'), they go where
 // his hands go, and he lets them go ('drop').
-// Meanwhile the player is in the state 'held', and f.caught says how far away they were when he caught them. How it looks: GRAB_VIEWS in
+// Meanwhile the player is in the state 'held', and f.caughtDistance says how far away they were when he caught them. How it looks:
+// GRAB_VIEWS in
 // registry.js, warningStrength in sim.js, clasp in view.js.
 //
 // What a kit brings (boss.js has these rules built in, so that is all it takes):
@@ -24,27 +25,27 @@ import { STEP_SECONDS, FIGHT_RULES } from './sim.js';
 
 // How a player is who has just been caught.
 export const HELD_STATE = {
-  block: false,
+  blockHeld: false,
   guardUntil: -9,
-  queued: -9,
-  want: '',
+  attackPressedAt: -9,
+  wantedDodge: '',
   clip: '',
-  sprint: false,
-  slide: 0,
-  air: -1,
-  dive: -1,
-  carry: 0,
-  riposteTill: -9,
-  lockUntil: -9,
-  guardLock: -9,
-  vx: 0,
-  vz: 0,
+  sprinting: false,
+  slideLeft: 0,
+  airTime: -1,
+  diveStart: -1,
+  brakeLeft: 0,
+  riposteUntil: -9,
+  lockedUntil: -9,
+  guardLockedUntil: -9,
+  velocityX: 0,
+  velocityZ: 0,
 };
 
 // ---------- the steps, for any kind of fight ----------
 // The fighter catches the player.
 export function catchPlayer(sim, player, fighter, move) {
-  fighter.caught = sim.span();
+  fighter.caughtDistance = sim.span();
   sim.set(player, 'held', HELD_STATE);
   sim.emit('grab', 0, { move });
   return 'grab';
@@ -53,12 +54,12 @@ export function catchPlayer(sim, player, fighter, move) {
 // One blow to somebody in his hands. In God mode it is seen and heard, and nothing else.
 export function squeezePlayer(sim, player, move, { damage, calm, pause = 0 }) {
   const { god } = sim,
-    state = sim.s;
+    state = sim.state;
   if (!sim.opts.endless) player.health = Math.max(0, player.health - damage);
   if (!god) {
-    player.flash = 0;
-    player.calmAt = state.now;
-    if (pause) state.freeze = Math.max(state.freeze, pause);
+    player.sinceHit = 0;
+    player.postureHitAt = state.fightTime;
+    if (pause) state.pauseLeft = Math.max(state.pauseLeft, pause);
   }
   sim.emit('hit', 0, {
     move,
@@ -76,13 +77,13 @@ export function squeezePlayer(sim, player, move, { damage, calm, pause = 0 }) {
 
 // He lets go of the player. Someone he has killed falls just the same.
 export function releasePlayer(sim, player, move, { lies, slides = 0 }) {
-  player.block = false;
+  player.blockHeld = false;
   if (player.health <= 0) sim.set(player, 'dead');
-  else if (!lies) sim.set(player, 'free', { queued: -9 });
+  else if (!lies) sim.set(player, 'free', { attackPressedAt: -9 });
   else {
     const [hitFor, hitGuard, from] = lies;
-    sim.set(player, 'hit', { hitFor, hitGuard, from, queued: -9 });
-    player.slide = slides;
+    sim.set(player, 'hit', { hitDuration: hitFor, hitGuardAfter: hitGuard, hitClip: from, attackPressedAt: -9 });
+    player.slideLeft = slides;
   }
   sim.emit('drop', 0, { move });
 }
@@ -95,7 +96,7 @@ export const withGrabs = Base =>
     }
     // What he does to somebody in his hands at the moment, or nothing.
     holding(fighter) {
-      return fighter.giant && fighter.state === 'attack' ? this.kit.holds?.[fighter.move] : undefined;
+      return fighter.isBoss && fighter.state === 'attack' ? this.kit.holds?.[fighter.move] : undefined;
     }
     covered(foe) {
       return !!this.holding(foe) || super.covered(foe);
@@ -111,33 +112,37 @@ export const withGrabs = Base =>
       const grab = i === 1 && this.grabs(move),
         hold = i === 1 && this.kit.holds?.[move];
       if (!grab && !hold) return super.resolve(i, move);
-      const [player, fighter] = this.s.f;
+      const [player, fighter] = this.state.fighters;
       if (fighter.move !== move) return ''; // he has just caught somebody else: he has only two hands
       if (hold)
         return this.infects(
           1,
           move,
-          squeezePlayer(this, player, move, { damage: this.blow(fighter, move).damage, calm: hold.calm, pause: hold.pause?.(fighter.t) }),
+          squeezePlayer(this, player, move, {
+            damage: this.blow(fighter, move).damage,
+            calm: hold.calm,
+            pause: hold.pause?.(fighter.stateTime),
+          }),
         );
       if (this.all) fighter.target = this.who;
-      fighter.moves = '';
+      fighter.nextMoves = '';
       catchPlayer(this, player, fighter, move);
       this.begins(fighter, player, grab.hold);
-      fighter.moves = this.kit.holds[grab.hold].then || '';
+      fighter.nextMoves = this.kit.holds[grab.hold].then || '';
       return 'grab';
     }
     // Whoever he holds goes where his hands go.
     during(fighter, moveData, quick) {
       const hold = this.holding(fighter),
-        player = this.s.f[0];
+        player = this.state.fighters[0];
       if (!hold) return super.during(fighter, moveData, quick);
       if (player.state !== 'held') return;
-      if (fighter.t >= hold.release - 1e-6 || (player.health <= 0 && fighter.t >= hold.lands - 1e-6))
+      if (fighter.stateTime >= hold.release - 1e-6 || (player.health <= 0 && fighter.stateTime >= hold.lands - 1e-6))
         return releasePlayer(this, player, fighter.move, hold);
-      this.brings(player, fighter, hold.ahead(fighter.t, fighter.caught));
-      player.slide = 0;
-      if (hold.stares) player.face = Math.atan2(-Math.sin(fighter.face), -Math.cos(fighter.face));
-      else if (!player.loose) player.face = this.toward(player, fighter);
+      this.brings(player, fighter, hold.ahead(fighter.stateTime, fighter.caughtDistance));
+      player.slideLeft = 0;
+      if (hold.stares) player.facing = Math.atan2(-Math.sin(fighter.facing), -Math.cos(fighter.facing));
+      else if (!player.freeCamera) player.facing = this.toward(player, fighter);
       this.keep(player, 0);
     }
     giant(fighter, foe, idle) {

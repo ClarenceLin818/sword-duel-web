@@ -29,10 +29,11 @@ export const GRAND_WIZARD = {
   radius: 0.44,
   struck: GRAND_CLIPS.struck.total,
   ignite: GRAND_CLIPS.ignite.total,
-  // leapAt: seconds between two spells at least, and before the first one in a round. stormAt, streamAt: the same for the storm and the
+  // nextLeapAt: seconds between two spells at least, and before the first one in a round. nextStormAt, streamAt: the same for the storm and
+  // the
   // stream.
-  waits: { leapAt: 2, stormAt: 9, streamAt: 11 },
-  firsts: { ...WIZARD.firsts, stormAt: 4, streamAt: 7 },
+  waits: { nextLeapAt: 2, nextStormAt: 9, nextStreamAt: 11 },
+  firsts: { ...WIZARD.firsts, nextStormAt: 4, nextStreamAt: 7 },
   // The stream of lightning. It follows the player, but never faster than turn (radians a second) nor, where they are, than speed (metres a
   // second; a player runs 5): whoever keeps running stays ahead of it.
   // size: how far beside its middle it still hurts, besides the player's own width. far: how long it is if nothing stops it. high: how high
@@ -45,10 +46,10 @@ export const GRAND_WIZARD = {
 export const LIGHTNING_FLIGHT = { ...BOLT_FLIGHT, speed: 28, size: 0.18, high: 1.1, stays: 0.55, drop: 0.02, bend: 0.01 };
 const STRINGS = [
   { id: 'scepter', moves: ['scepter'], near: 0, far: 2.7, w: 5 },
-  { id: 'throw', moves: ['zap'], near: 2.7, far: 30, w: 4, wait: 'leapAt' },
-  { id: 'twice', moves: ['zap', 'zap'], near: 5, far: 14, w: 3, wait: 'leapAt' },
-  { id: 'storm', moves: ['storm'], near: 3.2, far: 30, w: 7, wait: 'stormAt', holds: { leapAt: 0.5 } },
-  { id: 'stream', moves: ['stream'], near: 3.5, far: 18, w: 7, wait: 'streamAt', holds: { leapAt: 0.3, stormAt: 2 } },
+  { id: 'throw', moves: ['zap'], near: 2.7, far: 30, w: 4, wait: 'nextLeapAt' },
+  { id: 'twice', moves: ['zap', 'zap'], near: 5, far: 14, w: 3, wait: 'nextLeapAt' },
+  { id: 'storm', moves: ['storm'], near: 3.2, far: 30, w: 7, wait: 'nextStormAt', holds: { nextLeapAt: 0.5 } },
+  { id: 'stream', moves: ['stream'], near: 3.5, far: 18, w: 7, wait: 'nextStreamAt', holds: { nextLeapAt: 0.3, nextStormAt: 2 } },
 ];
 const FROM = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY_SIZES.mallow) * BODY_SCALE))(
   bossBones(bossPose(GRAND_MOVES.zap, BOLT_TIMES.out)).staff,
@@ -64,16 +65,16 @@ export const GRAND_WIZARD_KIT = registerKit({
   arms: 'grandstaff',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: 0.6, stormAt: 4, streamAt: 7, blinkAt: 1 },
+  wakes: { nextLeapAt: 0.6, nextStormAt: 4, nextStreamAt: 7, nextTeleportAt: 1 },
   bare: ['free', 'attack', 'recoil'],
   own: {
     ...THROW_FIELDS,
     ...TELEPORT_FIELDS,
-    beam: 0,
-    beamFall: 0,
-    marks: [],
-    every: STORM_TIMES.calls[1] - STORM_TIMES.calls[0],
-    spears: STORM_TIMES.calls.length,
+    beamLength: 0,
+    beamDrop: 0,
+    strikeSpots: [],
+    strikeInterval: STORM_TIMES.calls[1] - STORM_TIMES.calls[0],
+    strikeCount: STORM_TIMES.calls.length,
   },
   shot: { move: 'zap', back: 'blink', out: BOLT_TIMES.out, flight: LIGHTNING_FLIGHT, from: FROM, reach: 0, near: FROM[2], frail: true },
   blink: { by: 'blink', ...TELEPORT_MOVE_TIMES },
@@ -98,10 +99,10 @@ export const GRAND_WIZARD_KIT = registerKit({
     ],
   },
   check: boss =>
-    Array.isArray(boss.marks) &&
-    boss.marks.length <= STORM_TIMES.calls.length * 3 &&
-    boss.marks.length % 3 === 0 &&
-    boss.marks.every(Number.isFinite),
+    Array.isArray(boss.strikeSpots) &&
+    boss.strikeSpots.length <= STORM_TIMES.calls.length * 3 &&
+    boss.strikeSpots.length % 3 === 0 &&
+    boss.strikeSpots.every(Number.isFinite),
 });
 WEAPON_STATS.grandstaff.sounds = WOOD_SOUNDS; // wood
 const NOZZLE = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY_SIZES.mallow) * BODY_SCALE))(
@@ -110,22 +111,24 @@ const NOZZLE = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY_S
 export { hasVanished };
 
 // Does the stream flow?
-export const isStreamFlowing = (fighter, time = fighter.t) =>
+export const isStreamFlowing = (fighter, time = fighter.stateTime) =>
   fighter.state === 'attack' && fighter.move === 'stream' && time >= STREAM_TIMES.from - 1e-6 && time < STREAM_TIMES.to - 1e-6;
 // The point of the stream that is this far from the staff.
 export const streamAt = (fighter, far) => {
-  const sin = Math.sin(fighter.face),
-    cos = Math.cos(fighter.face);
+  const sin = Math.sin(fighter.facing),
+    cos = Math.cos(fighter.facing);
   return {
     x: fighter.x + NOZZLE[2] * sin - NOZZLE[0] * cos + sin * far,
     z: fighter.z + NOZZLE[2] * cos + NOZZLE[0] * sin + cos * far,
-    up: NOZZLE[1] - fighter.beamFall * far,
+    up: NOZZLE[1] - fighter.beamDrop * far,
   };
 };
 
-// f.streamAt: as below. f.beam: how long the stream is now. f.beamFall: how much it sinks for every metre.
-// f.blinkAt, f.stormAt: not sooner than this. f.toX, f.toZ: where his teleport takes him. f.marks: the spots of the storm, as [number, x,
-// z] one after the other, a new list each time, because copies of the state share it. f.every: seconds between two. f.spears: how many.
+// f.nextStreamAt: as below. f.beamLength: how long the stream is now. f.beamDrop: how much it sinks for every metre.
+// f.nextTeleportAt, f.nextStormAt: not sooner than this. f.teleportX, f.teleportZ: where his teleport takes him. f.strikeSpots: the spots
+// of the storm, as [number, x,
+// z] one after the other, a new list each time, because copies of the state share it. f.strikeInterval: seconds between two. f.strikeCount:
+// how many.
 export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
   get kit() {
     return GRAND_WIZARD_KIT;
@@ -133,8 +136,8 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
   shakes(fighter) {
     return (
       super.shakes(fighter) ||
-      (fighter.move === 'storm' && fighter.t < STORM_TIMES.calls.at(-1) + STORM_TIMES.falls) ||
-      (fighter.move === 'stream' && fighter.t < STREAM_TIMES.to)
+      (fighter.move === 'storm' && fighter.stateTime < STORM_TIMES.calls.at(-1) + STORM_TIMES.falls) ||
+      (fighter.move === 'stream' && fighter.stateTime < STREAM_TIMES.to)
     );
   }
   // The stream turns after the player and ends where something stands in its way.
@@ -142,18 +145,19 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
     const stream = GRAND_WIZARD.stream,
       distance = Math.max(1, this.span()),
       to = Math.atan2(foe.x - fighter.x, foe.z - fighter.z) + Math.asin(Math.min(0.5, NOZZLE[0] / distance));
-    if (fighter.t >= GRAND_MOVES.stream.aim) this.turn(fighter, to, Math.min(stream.turn, stream.speed / distance) * quick * STEP_SECONDS);
+    if (fighter.stateTime >= GRAND_MOVES.stream.aim)
+      this.turn(fighter, to, Math.min(stream.turn, stream.speed / distance) * quick * STEP_SECONDS);
     const y = this.floor(fighter.x, fighter.z);
-    fighter.beamFall = (NOZZLE[1] - stream.high - (this.floor(foe.x, foe.z) - y)) / Math.max(2.5, distance - NOZZLE[2]);
+    fighter.beamDrop = (NOZZLE[1] - stream.high - (this.floor(foe.x, foe.z) - y)) / Math.max(2.5, distance - NOZZLE[2]);
     // twenty times a second is enough for this
-    if (fighter.beam && Math.floor(fighter.t * 20) === Math.floor((fighter.t - STEP_SECONDS * quick) * 20)) return;
+    if (fighter.beamLength && Math.floor(fighter.stateTime * 20) === Math.floor((fighter.stateTime - STEP_SECONDS * quick) * 20)) return;
     let was = null;
-    fighter.beam = stream.far;
+    fighter.beamLength = stream.far;
     for (let far = 0; far <= stream.far; far += 0.5) {
       const stream = streamAt(fighter, far),
         now = { x: stream.x, y: y + stream.up, z: stream.z };
       if (far && (now.y <= this.floor(stream.x, stream.z) || this.stops(was, now))) {
-        fighter.beam = far;
+        fighter.beamLength = far;
         break;
       }
       was = now;
@@ -161,8 +165,8 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
   }
   scorched(fighter, foe) {
     const stream = streamAt(fighter, 0),
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       x = foe.x - stream.x,
       z = foe.z - stream.z,
       along = x * sin + z * cos,
@@ -170,7 +174,7 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
       y = this.floor(fighter.x, fighter.z) + streamAt(fighter, along).up;
     return (
       along > 0 &&
-      along <= fighter.beam + FIGHT_RULES.radius &&
+      along <= fighter.beamLength + FIGHT_RULES.radius &&
       Math.abs(x * cos - z * sin) <= GRAND_WIZARD.stream.size + FIGHT_RULES.radius &&
       y > feet - GRAND_WIZARD.stream.size &&
       y < feet + 1.9
@@ -179,9 +183,9 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
   // It hurts again and again but holds nobody fast: whoever is in it can still walk out.
   resolve(i, move) {
     if (i !== 1 || move !== 'stream') return super.resolve(i, move);
-    const [player, fighter] = this.s.f,
+    const [player, fighter] = this.state.fighters,
       damage = this.opts.endless ? 0 : this.blow(fighter, move).damage;
-    player.flash = 0;
+    player.sinceHit = 0;
     if (this.god || !damage) {
       this.emit('burn', 0, { move, damage: 0 });
       return 'burn';
@@ -189,55 +193,55 @@ export class GrandWizardSim extends withTeleport(withThrows(MobSim)) {
     player.health = Math.max(0, player.health - damage);
     this.emit('burn', 0, { move, damage });
     if (player.health <= 0) {
-      player.slide = 0;
-      player.vx = player.vz = 0;
-      this.set(player, 'dead', { block: false });
+      player.slideLeft = 0;
+      player.velocityX = player.velocityZ = 0;
+      this.set(player, 'dead', { blockHeld: false });
     }
     return this.infects(1, move, 'burn');
   }
   begins(fighter, foe, move) {
-    fighter.beam = 0;
-    if (fighter.marks.length) fighter.marks = [];
+    fighter.beamLength = 0;
+    if (fighter.strikeSpots.length) fighter.strikeSpots = [];
     super.begins(fighter, foe, move);
   }
   during(fighter, move, quick) {
-    const foe = this.s.f[0],
+    const foe = this.state.fighters[0],
       now = time => this.passes(fighter, time, quick);
     if (fighter.move === 'storm')
       STORM_TIMES.calls.forEach((call, i) => {
         if (now(call)) {
           let { x, z } = foe;
           const lead = i && this.random(fighter) < 0.6 ? STORM_TIMES.falls * 0.75 : 0,
-            aimX = x + foe.vx * lead,
-            aimZ = z + foe.vz * lead;
+            aimX = x + foe.velocityX * lead,
+            aimZ = z + foe.velocityZ * lead;
           if (lead && this.open(aimX, aimZ) > 0) {
             x = aimX;
             z = aimZ;
           }
-          fighter.marks = [...fighter.marks, i, x, z];
+          fighter.strikeSpots = [...fighter.strikeSpots, i, x, z];
           this.emit('mark', 1, { move: 'storm', spear: i });
         } // the later ones also fall where somebody running will be
         if (now(call + STORM_TIMES.falls)) this.emit('strike', 1, { move: 'storm', spear: i });
       });
-    if (fighter.move === 'stream' && fighter.t < STREAM_TIMES.to) this.pours(fighter, foe, quick);
-    if (fighter.move === 'blink' && fighter.t >= move.chain)
+    if (fighter.move === 'stream' && fighter.stateTime < STREAM_TIMES.to) this.pours(fighter, foe, quick);
+    if (fighter.move === 'blink' && fighter.stateTime >= move.chain)
       for (const [id, at] of [
-        ['stream', fighter.streamAt],
-        ['storm', fighter.stormAt],
+        ['stream', fighter.nextStreamAt],
+        ['storm', fighter.nextStormAt],
       ])
-        if (this.s.now >= at) return this.string(fighter, foe, id); // otherwise his bolt follows, see withThrows
+        if (this.state.fightTime >= at) return this.string(fighter, foe, id); // otherwise his bolt follows, see withThrows
     super.during(fighter, move, quick);
   }
   // Lightning strikes whoever stands on its spot. After one has struck, those already marked spare that player.
   lands(fighter) {
-    if (!fighter.giant || fighter.state !== 'attack' || !['storm', 'stream'].includes(fighter.move)) return super.lands(fighter);
-    const foe = this.s.f[0];
+    if (!fighter.isBoss || fighter.state !== 'attack' || !['storm', 'stream'].includes(fighter.move)) return super.lands(fighter);
+    const foe = this.state.fighters[0];
     if (foe.state === 'dead') return false;
     if (this.slips(foe) || this.immune(foe)) return false;
     if (fighter.move === 'stream') {
-      const height = Math.floor((fighter.t - STREAM_TIMES.from) / STREAM_TIMES.every + 1e-6);
-      if (!isStreamFlowing(fighter) || height <= fighter.hitN || !this.scorched(fighter, foe)) return false;
-      fighter.hitN = height;
+      const height = Math.floor((fighter.stateTime - STREAM_TIMES.from) / STREAM_TIMES.every + 1e-6);
+      if (!isStreamFlowing(fighter) || height <= fighter.lastHitIndex || !this.scorched(fighter, foe)) return false;
+      fighter.lastHitIndex = height;
       return true;
     }
     return this.spotted(fighter, foe, STORM_TIMES.ring, i => STORM_TIMES.calls[i] + STORM_TIMES.falls);

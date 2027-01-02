@@ -15,7 +15,7 @@ class Split extends GroundCracks {
   }
   draw(fighter, at, time, dt) {
     const ahead = bull.BULLHORN_MOVES.timber.hits[0].splash.ahead;
-    super.draw(fighter, { x: at.x + Math.sin(fighter.face) * ahead, z: at.z + Math.cos(fighter.face) * ahead }, time, dt);
+    super.draw(fighter, { x: at.x + Math.sin(fighter.facing) * ahead, z: at.z + Math.cos(fighter.facing) * ahead }, time, dt);
   }
 }
 

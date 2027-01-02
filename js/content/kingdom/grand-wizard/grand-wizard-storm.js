@@ -249,13 +249,13 @@ export class GrandStorm {
     if (storms) this.storm(fighter, time, head, beat);
     if (pours) this.stream(fighter, at, time, head, beat);
     if (on('blink')) this.door(fighter, at, time, beat);
-    if (fighter.spT < 0) return;
-    const fly = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
-      since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-      nextPoint = spearPointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, LIGHTNING_FLIGHT);
+    if (fighter.spearTime < 0) return;
+    const fly = fighter.spearTime + (fighter.spearEndTime < 0 ? Math.max(0, time - fighter.stateTime) * (fighter.state === 'attack') : 0),
+      since = fighter.spearEndTime < 0 ? -1 : fighter.spearTime - fighter.spearEndTime,
+      nextPoint = spearPointAt(fighter, fighter.spearEndTime >= 0 ? fighter.spearEndTime : fly, LIGHTNING_FLIGHT);
     turned.set(nextPoint.x, nextPoint.y, nextPoint.z);
     // The bolt hangs on to the staff while it is young, and drags a tail behind it later.
-    const tail = spearPointAt(fighter, Math.max(0, (fighter.spEnd >= 0 ? fighter.spEnd : fly) - 0.15), LIGHTNING_FLIGHT),
+    const tail = spearPointAt(fighter, Math.max(0, (fighter.spearEndTime >= 0 ? fighter.spearEndTime : fly) - 0.15), LIGHTNING_FLIGHT),
       fade = since < 0 ? 1 : 1 - since / 0.16;
     point.set(tail.x, tail.y, tail.z);
     if (fade > 0)
@@ -271,7 +271,7 @@ export class GrandStorm {
       return;
     }
     const share = since / LIGHTNING_FLIGHT.stays,
-      back = fighter.spHow === FLIGHT_ENDINGS.parried ? -1 : 0.3,
+      back = fighter.spearEnding === FLIGHT_ENDINGS.parried ? -1 : 0.3,
       y = floor(nextPoint.x, nextPoint.z);
     if (share >= 1) return;
     this.flash.visible = since < 0.08;
@@ -286,9 +286,9 @@ export class GrandStorm {
       const angle = i * 2.4 + noise(beat + i),
         radius = (0.35 + 0.75 * ease(since / 0.12)) * (1 + 0.3 * noise(beat * 3 + i));
       point.set(
-        turned.x + Math.sin(angle) * radius + Math.sin(fighter.spA) * radius * back,
+        turned.x + Math.sin(angle) * radius + Math.sin(fighter.spearAngle) * radius * back,
         Math.max(y + 0.03, turned.y + noise(i * 3 + beat) * radius * 0.8),
-        turned.z + Math.cos(angle) * radius + Math.cos(fighter.spA) * radius * back,
+        turned.z + Math.cos(angle) * radius + Math.cos(fighter.spearAngle) * radius * back,
       );
       arc.set(turned, point, { wild: 0.1, thick: 0.018, thin: 0.004, seed: beat + i * 7, fade: 1 - ease(share) });
     });
@@ -299,7 +299,7 @@ export class GrandStorm {
     const [point, turned] = this.v,
       y = this.view.floor(at.x, at.z),
       geometry = time < STREAM_TIMES.from ? 0 : clamp((time - STREAM_TIMES.from) / 0.12) * (1 - clamp((time - STREAM_TIMES.to) / 0.18)),
-      far = fighter.beam || 12,
+      far = fighter.beamLength || 12,
       put = (distance, entry) => {
         const stream = streamAt({ ...fighter, x: at.x, z: at.z }, distance);
         return entry.set(stream.x, y + stream.up, stream.z);
@@ -333,7 +333,7 @@ export class GrandStorm {
       );
     };
     this.splash.slice(0, 4).forEach((arc, index) => spray(turned, arc, index, 0.7));
-    const hurt = this.giant.sim.team.find(player => player.flash < 0.2 && player.state !== 'dead');
+    const hurt = this.giant.sim.team.find(player => player.sinceHit < 0.2 && player.state !== 'dead');
     if (hurt && time < STREAM_TIMES.to) {
       put(Math.max(0.3, Math.min(far, Math.hypot(hurt.x - at.x, hurt.z - at.z) - 1.2)), turned);
       this.splash.slice(4).forEach((arc, index) => spray(turned, arc, index + 5, 0.6));
@@ -342,11 +342,11 @@ export class GrandStorm {
   // Each spot is marked by a ring that closes in on its middle until the lightning is there.
   storm(fighter, time, head, beat) {
     const [point, turned] = this.v;
-    for (let share = 0; share < fighter.marks.length; share += 3) {
-      const i = fighter.marks[share],
+    for (let share = 0; share < fighter.strikeSpots.length; share += 3) {
+      const i = fighter.strikeSpots[share],
         parts = this.spots[i],
-        x = fighter.marks[share + 1],
-        z = fighter.marks[share + 2],
+        x = fighter.strikeSpots[share + 1],
+        z = fighter.strikeSpots[share + 2],
         y = this.view.floor(x, z),
         along = time - STORM_TIMES.calls[i],
         left = STORM_TIMES.falls - along,
@@ -413,7 +413,7 @@ export class GrandStorm {
     if (time < TELEPORT_MOVE_TIMES.moves - 0.02) this.from = [at.x, at.z];
     [
       [...this.from, TELEPORT_MOVE_TIMES.out, -0.1],
-      [fighter.toX, fighter.toZ, TELEPORT_MOVE_TIMES.back, -0.24],
+      [fighter.teleportX, fighter.teleportZ, TELEPORT_MOVE_TIMES.back, -0.24],
     ].forEach(([x, z, when, first], i) => {
       const parts = this.doors[i],
         share = time - when;

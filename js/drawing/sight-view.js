@@ -69,7 +69,7 @@ class Cone {
   // Looks along one ray that is out of date. False when there is none. whole: every ray has been looked along at least once; until then
   // nothing is drawn.
   look(sim, mob, low) {
-    const key = [mob.x.toFixed(2), mob.z.toFixed(2), mob.face.toFixed(2), low, !!sim.through].join();
+    const key = [mob.x.toFixed(2), mob.z.toFixed(2), mob.facing.toFixed(2), low, !!sim.through].join();
     for (let n = 0; n < SIGHT_RAYS; n++) {
       const ray = (this.next + n) % SIGHT_RAYS;
       if (this.keys[ray] === key) continue;
@@ -134,7 +134,7 @@ export class SightCones {
   // places: where everyone is drawn. me: whose screen this is.
   frame(sim, places, me, deltaSeconds) {
     const isOn = !!sim?.opts.island && !!sim.god,
-      fighters = sim?.s.f,
+      fighters = sim?.state.fighters,
       player = fighters?.[me],
       near = [];
     if (!isOn && !this.all.size) return;
@@ -146,7 +146,7 @@ export class SightCones {
         cone.whole = false;
       }
     }
-    if (isOn && player.shot < 0 && !player.top)
+    if (isOn && player.cannonTime < 0 && !player.onBossIsland)
       for (let i = 1; i < fighters.length; i++)
         if (isWatching(sim, i) && Math.hypot(places[i].x - places[me].x, places[i].z - places[me].z) < SHOWN) near.push(i);
     for (const [i, cone] of this.all)
@@ -163,8 +163,8 @@ export class SightCones {
         this.all.set(i, (cone = new Cone(this.scene)));
       } // one new one a frame
       const fighter = fighters[i],
-        turn = cone.face == null ? 0 : Math.atan2(Math.sin(fighter.face - cone.face), Math.cos(fighter.face - cone.face));
-      cone.face = cone.face == null ? fighter.face : cone.face + turn * (1 - Math.exp(-deltaSeconds * 32));
+        turn = cone.face == null ? 0 : Math.atan2(Math.sin(fighter.facing - cone.face), Math.cos(fighter.facing - cone.face));
+      cone.face = cone.face == null ? fighter.facing : cone.face + turn * (1 - Math.exp(-deltaSeconds * 32));
       const { mesh } = cone,
         { ink, full } = mesh.material.uniforms,
         place = [places[i].x, places[i].z, cone.face].map(value => value.toFixed(3)).join();
@@ -173,14 +173,14 @@ export class SightCones {
       full.value = Math.min(1, (SHOWN - Math.hypot(places[i].x - places[me].x, places[i].z - places[me].z)) / 6);
       if (cone.place !== place) {
         cone.place = place;
-        cone.lay(places[i].x, places[i].z, cone.face, (x, z) => this.floor(x, z, fighter.up || 0));
+        cone.lay(places[i].x, places[i].z, cone.face, (x, z) => this.floor(x, z, fighter.storey || 0));
       }
     }
     // First whoever isn't drawn yet, the nearest first, then a ray for each in turn, until the time is up.
     const start = performance.now(),
       much = i => Math.hypot(places[i].x - places[me].x, places[i].z - places[me].z),
       todo = near.filter(i => this.all.has(i)),
-      look = i => this.all.get(i).look(sim, fighters[i], !!player.low),
+      look = i => this.all.get(i).look(sim, fighters[i], !!player.crouching),
       late = todo.filter(i => !this.all.get(i).whole).sort((one, other) => much(one) - much(other)),
       over = () => performance.now() - start >= MOST;
     for (const i of late) while (!over() && !this.all.get(i).whole) look(i);

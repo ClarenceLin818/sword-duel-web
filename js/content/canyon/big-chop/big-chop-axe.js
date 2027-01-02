@@ -91,9 +91,9 @@ export class FlyingAxe {
   draw(fighter, at, time, dt) {
     const giant = this.giant,
       sim = giant.sim,
-      out = fighter.axeT >= 0;
+      out = fighter.axeTime >= 0;
     giant.bones.axe.visible = !out;
-    if (throwing(fighter) && fighter.hitN < 0 && time > AXE_THROW_TIMES.out - 0.36 && time < AXE_THROW_TIMES.out + 0.1)
+    if (throwing(fighter) && fighter.lastHitIndex < 0 && time > AXE_THROW_TIMES.out - 0.36 && time < AXE_THROW_TIMES.out + 0.1)
       giant.warn.value = Math.max(giant.warn.value, 0.75);
     this.axe.visible = out;
     this.since += dt;
@@ -104,7 +104,7 @@ export class FlyingAxe {
       return;
     }
     const course = sim.course(fighter),
-      now = Math.max(0, Math.min(course.total, fighter.axeT + (time - fighter.t) * thrownAxeSpeed(fighter))),
+      now = Math.max(0, Math.min(course.total, fighter.axeTime + (time - fighter.stateTime) * thrownAxeSpeed(fighter))),
       angle = sim.axeAt(fighter, now, course),
       live = throwing(fighter);
     if (live) giant.warn.value = 0.55 + 0.15 * Math.sin(now * 22);
@@ -113,11 +113,11 @@ export class FlyingAxe {
       this.since = 0;
       this.from = [course.x, course.z, Math.atan2(course.mx - course.x, course.mz - course.z)];
     }
-    this.wide = fighter.axeFlat ? THROWN_AXE.flat.wide : LANE;
-    if (fighter.axeFlat) this.disc(fighter, angle, now, course);
+    this.wide = fighter.axeFromSide ? THROWN_AXE.flat.wide : LANE;
+    if (fighter.axeFromSide) this.disc(fighter, angle, now, course);
     else {
       // It keeps spinning the same way when it bounces off, so on the way back it is seen from its other side.
-      const front = fighter.axeA,
+      const front = fighter.axeAngle,
         back = Math.atan2(-angle.dx, -angle.dz),
         scale = angle.leg ? clamp((now - course.out) / 0.18) : 0,
         turn = front + wrap(back - front) * scale,
@@ -165,18 +165,18 @@ export class FlyingAxe {
       ends = clamp(now / 0.2),
       near = clamp((course.total - now) / 0.32),
       count = Math.max(1, Math.round(course.total / THROWN_AXE.turn)),
-      turn = (count * 2 * Math.PI * now) / course.total + wrap(fighter.axeA - fighter.face) * (-now / course.total),
+      turn = (count * 2 * Math.PI * now) / course.total + wrap(fighter.axeAngle - fighter.facing) * (-now / course.total),
       tilt = SLOPE * Math.min(ends, near);
-    const axeUp = pointOf(-Math.sin(turn), 0, Math.cos(turn), fighter.axeA),
-      axeAhead = pointOf(-Math.cos(turn), 0, -Math.sin(turn), fighter.axeA),
-      lean = pointOf(0, 0, 1, fighter.axeA);
+    const axeUp = pointOf(-Math.sin(turn), 0, Math.cos(turn), fighter.axeAngle),
+      axeAhead = pointOf(-Math.cos(turn), 0, -Math.sin(turn), fighter.axeAngle),
+      lean = pointOf(0, 0, 1, fighter.axeAngle);
     for (const elements of [axeUp, axeAhead]) elements.applyAxisAngle(lean, tilt);
     const axeRight = axeUp.clone().cross(axeAhead),
       mesh = new THREE.Matrix4().makeBasis(axeRight, axeUp, axeAhead),
       turned = this.turned.quaternion.setFromRotationMatrix(mesh);
     if (near < 1) {
-      const y = pointOf(...CATCH.y, fighter.face),
-        z = pointOf(...CATCH.z, fighter.face);
+      const y = pointOf(...CATCH.y, fighter.facing),
+        z = pointOf(...CATCH.z, fighter.facing);
       turned.slerp(this.aim.quaternion.setFromRotationMatrix(mesh.makeBasis(y.clone().cross(z), y, z)), 1 - near * near * (3 - 2 * near));
     }
     const high = (LOW + (FLAT - LOW) * ends) * near + DOWN * (1 - near),
@@ -232,8 +232,8 @@ export class Trample extends FootDust {
     this.tint();
     this.time += dt;
     const giant = this.giant,
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       kick = (footId, count, value, size) => {
         const [x, z] = this.foot(at, fighter, footId);
         for (let i = 0; i < count; i++) this.puff(x, z, sin * value, cos * value, size);
@@ -253,7 +253,7 @@ export class Trample extends FootDust {
           this.view.bump?.(0.45);
         }
       }
-      if (fighter.move === 'halt' && fighter.gait > 1.5) for (const footId of ['r', 'l']) kick(footId, 1, 2.4, 2.4);
+      if (fighter.move === 'halt' && fighter.runSpeed > 1.5) for (const footId of ['r', 'l']) kick(footId, 1, 2.4, 2.4);
     }
     this.fly(dt);
   }

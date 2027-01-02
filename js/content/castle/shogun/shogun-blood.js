@@ -63,7 +63,7 @@ export class TrampledGrass extends GroundCracks {
     this.last = on ? time : 9;
     super.draw(
       fighter,
-      { x: at.x + Math.sin(fighter.face) * GRAB_THROW_TIMES.mid, z: at.z + Math.cos(fighter.face) * GRAB_THROW_TIMES.mid },
+      { x: at.x + Math.sin(fighter.facing) * GRAB_THROW_TIMES.mid, z: at.z + Math.cos(fighter.facing) * GRAB_THROW_TIMES.mid },
       time,
       dt,
     );
@@ -248,7 +248,7 @@ export class Blood {
       giant = this.giant,
       last = this.last ?? time,
       passed = x => this.id === fighter.state + fighter.move && last < x && time >= x;
-    this.sky.set(this.view.calm.matches && fighter.hot ? Math.min(1, skyRedness(fighter, time)) : skyRedness(fighter, time));
+    this.sky.set(this.view.calm.matches && fighter.enraged ? Math.min(1, skyRedness(fighter, time)) : skyRedness(fighter, time));
     this.oath(fighter, time, passed);
     this.thrust(fighter, at, time, dt, passed);
     WAVE_TIMES.calls.forEach((unused, i) => {
@@ -269,8 +269,8 @@ export class Blood {
     });
     if (mesh?.two && fighter.move === 'tides')
       for (const call of WAVE_TIMES.calls)
-        if (passed(call)) this.spurt(this.on('wakizashi', BODY_SIZES.short), 5, fighter.face, 1.6, 3, 0.045);
-    if (fighter.hot && fighter.state !== 'dead' && fighter.state !== 'ignite' && (this.trickle += dt) > 0.16) {
+        if (passed(call)) this.spurt(this.on('wakizashi', BODY_SIZES.short), 5, fighter.facing, 1.6, 3, 0.045);
+    if (fighter.enraged && fighter.state !== 'dead' && fighter.state !== 'ignite' && (this.trickle += dt) > 0.16) {
       this.trickle = 0;
       if (this.giant.shown?.d > 0.8)
         this.drip(this.on('wakizashi', BODY_SIZES.short * (0.5 + 0.5 * rnd(this.n))), this.q.set(0, 0, 0), 0.032);
@@ -295,10 +295,10 @@ export class Blood {
   // blade.
   oath(fighter, time, passed) {
     const on = fighter.state === 'ignite';
-    if (on && passed(OATH_TIMES.stab)) this.spurt(this.on('chest', 0.05), 22, fighter.face + Math.PI, 2.6, 2.6, 0.06);
-    if (on && passed(OATH_TIMES.out)) this.spurt(this.on('chest', 0.05), 16, fighter.face, 2.2, 2.2, 0.06);
+    if (on && passed(OATH_TIMES.stab)) this.spurt(this.on('chest', 0.05), 22, fighter.facing + Math.PI, 2.6, 2.6, 0.06);
+    if (on && passed(OATH_TIMES.out)) this.spurt(this.on('chest', 0.05), 16, fighter.facing, 2.2, 2.2, 0.06);
     if (on && passed(OATH_TIMES.burst)) {
-      this.spurt(this.on('wakizashi', BODY_SIZES.short * 0.6), 10, fighter.face - 1.2, 2.4, 4, 0.05);
+      this.spurt(this.on('wakizashi', BODY_SIZES.short * 0.6), 10, fighter.facing - 1.2, 2.4, 4, 0.05);
     }
     if (on && time > OATH_TIMES.stab && time < OATH_TIMES.out && rnd(this.n + time * 7) < 0.35)
       this.drip(this.on('chest', -0.02), this.q.set((rnd(this.n) - 0.5) * 0.6, 0.2, (rnd(this.n + 0.5) - 0.5) * 0.6), 0.045);
@@ -356,11 +356,11 @@ export class Blood {
     if (on && time >= LANCE_TIMES.out) {
       if (this.shot > 5) {
         this.shot = 0;
-        this.spurt(this.on('wakizashi', BODY_SIZES.short), 8, fighter.face, 0.8, 5, 0.05);
+        this.spurt(this.on('wakizashi', BODY_SIZES.short), 8, fighter.facing, 0.8, 5, 0.05);
         const place = this.on('wakizashi', BODY_SIZES.short * 0.8);
-        this.lance.position.set(at.x + Math.sin(fighter.face) * 0.6, place.y, at.z + Math.cos(fighter.face) * 0.6);
+        this.lance.position.set(at.x + Math.sin(fighter.facing) * 0.6, place.y, at.z + Math.cos(fighter.facing) * 0.6);
         this.lance.position.copy(place);
-        this.lance.rotation.y = fighter.face;
+        this.lance.rotation.y = fighter.facing;
       }
       this.shot = time - LANCE_TIMES.out;
     } else if (this.shot < 9) this.shot += dt;
@@ -383,9 +383,9 @@ export class Blood {
         const distance = ((i + rnd(i)) * LANCE_TIMES.long) / 16;
         this.drip(
           this.p.set(
-            this.lance.position.x + Math.sin(fighter.face) * distance,
+            this.lance.position.x + Math.sin(fighter.facing) * distance,
             this.lance.position.y,
-            this.lance.position.z + Math.cos(fighter.face) * distance,
+            this.lance.position.z + Math.cos(fighter.facing) * distance,
           ),
           this.q.set((rnd(i + 0.2) - 0.5) * 1.2, 0.4, (rnd(i + 0.6) - 0.5) * 1.2),
           0.055,

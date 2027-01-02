@@ -31,8 +31,8 @@ const { GRAB_THROW_TIMES } = lord;
 // Thrown by him: limp over his head, flat on the floor under his foot, tumbling after the kick, and down on their feet again. What is in a
 // hold: GRAB_VIEWS in registry.js.
 GRAB_VIEWS.daisho = {
-  whole: (gap, share) => lord.thrownPlayerAt(share, gap.caught),
-  face: (ahead, gap) => (ahead.flash < 0.5 ? 'ouch' : gap.t > GRAB_THROW_TIMES.slam ? 'dizzy' : 'strain'),
+  whole: (gap, share) => lord.thrownPlayerAt(share, gap.caughtDistance),
+  face: (ahead, gap) => (ahead.sinceHit < 0.5 ? 'ouch' : gap.stateTime > GRAB_THROW_TIMES.slam ? 'dizzy' : 'strain'),
   pose({ clip, g: gap, t: clock, time }) {
     const soft = (start, end) => ease(clamp((clock - start) / (end - start), 0, 1)),
       lerp3 = (start, end, index) => start.map((x, number) => lerp(x, end[number], index)),

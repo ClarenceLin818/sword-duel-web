@@ -13,7 +13,7 @@ export function createBrawlPages(parts, fight) {
       }),
     result: () => {
       const { sim } = game,
-        winner = sim.s.last,
+        winner = sim.state.lastWinner,
         isTeamFight = sim.opts.team,
         hasWon = winner === fight.side,
         isHost = game.net?.me === 0,
@@ -47,9 +47,7 @@ export function createBrawlPages(parts, fight) {
       ],
     }),
     leave: () => {
-      const whileOn = game.me
-        ? 'The others play on without you.'
-        : 'You’re the host. If you leave, the match is over for everyone.';
+      const whileOn = game.me ? 'The others play on without you.' : 'You’re the host. If you leave, the match is over for everyone.';
       const text = ui.over ? 'The others can go on without you.' : whileOn;
       return ask('Leave the fight?', text, 'Stay', 'Leave the fight', () => game.leave());
     },

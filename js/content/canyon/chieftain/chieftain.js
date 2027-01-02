@@ -28,7 +28,8 @@ import { STEP_SECONDS } from '../../../rules/sim.js';
 const DIVE = (([hilt, tip]) => tip[2] - ((tip[2] - hilt[2]) * BLADE_MIDDLE) / BODY_SIZES.tip)(
   weaponLines(bossPose(CHIEFTAIN_MOVES.skyfall, CHIEFTAIN_MOVES.skyfall.hits[0].at)).spear,
 );
-// leapAt: between two volleys. diveAt: between two leaps. cryAt: until he tries to roar again, once he is on his feet. rainAt: between two
+// nextLeapAt: between two volleys. nextDiveAt: between two leaps. nextCryAt: until he tries to roar again, once he is on his feet.
+// nextRainAt: between two
 // leaps with three spears
 export const CHIEFTAIN = {
   ...bossSpec('chieftain'),
@@ -45,7 +46,7 @@ export const CHIEFTAIN = {
   walk: STRIDE_LENGTH.speed,
   accel: 14,
   hot: 0,
-  haste: 1, // hot 0: no second phase like a boss's, and no shockwave. His frenzy is f.wild
+  haste: 1, // hot 0: no second phase like a boss's, and no shockwave. His frenzy is f.inFrenzy
   step: 2.6,
   nag: 0.08,
   keep: [3.3, 1.9],
@@ -54,8 +55,8 @@ export const CHIEFTAIN = {
   backs: 1.7,
   stretch: 0.4, // see TROLL
   frenzy: 0.5, // from this share of his health on he wants to roar
-  waits: { leapAt: 4.5, diveAt: 8, cryAt: 5, rainAt: 9 },
-  firsts: { ...BIG_TOAST.firsts, leapAt: 1.5, diveAt: 4, cryAt: 0, rainAt: 0 },
+  waits: { nextLeapAt: 4.5, nextDiveAt: 8, nextCryAt: 5, nextRainAt: 9 },
+  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1.5, nextDiveAt: 4, nextCryAt: 0, nextRainAt: 0 },
 };
 
 // The flight of a spear, see withThrows in mob-abilities.js. Only one flies at a time: the one before is down when the next leaves his
@@ -74,19 +75,19 @@ export const SPEAR_FLIGHT = {
 };
 // RAIN_SPEAR_FLIGHT: that of the three out of the leap. They have further to go and still have to be down before the next one leaves his
 // hand, so
-// they are faster. f.spBig: whether the one in the air, or the last one, is one of these.
+// they are faster. f.spearIsCharged: whether the one in the air, or the last one, is one of these.
 export const RAIN_SPEAR_FLIGHT = { ...SPEAR_FLIGHT, speed: 27 },
-  flightOf = fighter => (fighter.spBig ? RAIN_SPEAR_FLIGHT : SPEAR_FLIGHT);
+  flightOf = fighter => (fighter.spearIsCharged ? RAIN_SPEAR_FLIGHT : SPEAR_FLIGHT);
 // the first spear goes to where the player is, the second to where they are running, the third to either
 const LEADS = { fling1: 0, fling2: 0.9 };
 const STRINGS = [
   { id: 'stabs', moves: ['gore', 'scythe'], near: 0, far: 4.3, w: 2 },
   { id: 'combo', moves: ['gore', 'scythe', 'crash'], near: 0, far: 4.3, w: 4.5, calm: true },
   { id: 'reaped', moves: ['gore', 'scythe', 'reaper', 'gore2', 'crash2'], near: 0, far: 4.3, w: 6.5, wild: true },
-  { id: 'volley', moves: ['fling1', 'fling2', 'fling3'], near: 4.2, far: 30, w: 6, wait: 'leapAt' },
-  { id: 'spring', moves: ['leapback'], near: 0, far: 3.3, w: 1.4, wait: 'leapAt' },
-  { id: 'skyfall', moves: ['skyfall'], near: 3.6, far: 9, w: 5, wait: 'diveAt' },
-  { id: 'rain', moves: ['rain'], near: 0, far: 5, w: 6, wild: true, wait: 'rainAt' },
+  { id: 'volley', moves: ['fling1', 'fling2', 'fling3'], near: 4.2, far: 30, w: 6, wait: 'nextLeapAt' },
+  { id: 'spring', moves: ['leapback'], near: 0, far: 3.3, w: 1.4, wait: 'nextLeapAt' },
+  { id: 'skyfall', moves: ['skyfall'], near: 3.6, far: 9, w: 5, wait: 'nextDiveAt' },
+  { id: 'rain', moves: ['rain'], near: 0, far: 5, w: 6, wild: true, wait: 'nextRainAt' },
 ];
 const from = (moveId, time) => bossBones(bossPose(CHIEFTAIN_MOVES[moveId], time)).spear.at.map(value => value * BODY_SCALE),
   FROM = from('fling1', SPEAR_THROWS.fling1.out),
@@ -112,9 +113,9 @@ export const CHIEFTAIN_KIT = registerKit({
   blows: HIT_PLACES,
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: 0.6, diveAt: 3, rainAt: 0 },
-  own: { ...THROW_FIELDS, spBig: 0, wild: 0 },
-  check: fields => [0, 1].includes(fields.wild),
+  wakes: { nextLeapAt: 0.6, nextDiveAt: 3, nextRainAt: 0 },
+  own: { ...THROW_FIELDS, spearIsCharged: 0, inFrenzy: 0 },
+  check: fields => [0, 1].includes(fields.inFrenzy),
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'gore scythe reaper gore2', jump: 'crash crash2 skyfall', shot: 'fling1 fling2 fling3 rain', step: 'leapback warcry' },
   red: 'skyfall',
@@ -129,7 +130,7 @@ export const CHIEFTAIN_KIT = registerKit({
   lobs: ['volley'],
 });
 // Does he hold a spear now?
-export const holdsSpear = (fighter, time = fighter.t) => {
+export const holdsSpear = (fighter, time = fighter.stateTime) => {
   if (fighter.state === 'attack' && fighter.move === 'rain') {
     const last = SPEAR_RAIN.outs.findLast(out => time >= out - 1e-6);
     return last === undefined || time >= (last === SPEAR_RAIN.outs.at(-1) ? SPEAR_RAIN.again : last + SPEAR_RAIN.next);
@@ -138,67 +139,67 @@ export const holdsSpear = (fighter, time = fighter.t) => {
   return !fling || (time >= fling.from && time < fling.out - 1e-6) || time >= fling.next;
 };
 
-const crying = fighter => fighter.state === 'attack' && fighter.move === 'warcry' && !fighter.wild;
+const crying = fighter => fighter.state === 'attack' && fighter.move === 'warcry' && !fighter.inFrenzy;
 const Chief = Base =>
   class extends withThrows(Base) {
     get kit() {
       return CHIEFTAIN_KIT;
     }
     get shot() {
-      const fighter = this.s.f[1],
+      const fighter = this.state.fighters[1],
         shot =
           fighter.state === 'attack' && fighter.move === 'rain'
-            ? DROPS.find(drop => fighter.t <= drop.out + STEP_SECONDS + 1e-6) || DROPS.at(-1)
+            ? DROPS.find(drop => fighter.stateTime <= drop.out + STEP_SECONDS + 1e-6) || DROPS.at(-1)
             : (fighter.state === 'attack' && SHOTS[fighter.move]) || SHOTS.fling1;
       return this.draws ? shot : { ...shot, flight: flightOf(fighter) };
     } // draws: he is about to throw, so it is about the next spear and not about the one in the air
     aim(fighter, flight) {
       const lead = LEADS[fighter.move];
       if (lead === undefined) super.aim(fighter, flight);
-      else fighter.spLead = lead;
+      else fighter.spearAimAhead = lead;
     }
     // His leap comes down with the point on the player, not past them.
     begins(fighter, foe, moveId) {
       super.begins(fighter, foe, moveId);
       if (moveId === 'skyfall')
-        fighter.far = Math.max(CHIEFTAIN_MOVES[moveId].leap[0], Math.min(CHIEFTAIN_MOVES[moveId].leap[1], this.span() - DIVE));
+        fighter.stepScale = Math.max(CHIEFTAIN_MOVES[moveId].leap[0], Math.min(CHIEFTAIN_MOVES[moveId].leap[1], this.span() - DIVE));
     }
     may(option, fighter, foe, distance) {
-      return super.may(option, fighter, foe, distance) && (!option.wild || !!fighter.wild) && (!option.calm || !fighter.wild);
+      return super.may(option, fighter, foe, distance) && (!option.wild || !!fighter.inFrenzy) && (!option.calm || !fighter.inFrenzy);
     }
     special(fighter, foe) {
-      if (fighter.wild || fighter.health > fighter.most * this.spec.frenzy || this.s.now < fighter.cryAt)
+      if (fighter.inFrenzy || fighter.health > fighter.maxHealth * this.spec.frenzy || this.state.fightTime < fighter.nextCryAt)
         return super.special(fighter, foe);
-      fighter.moves = '';
-      fighter.last = 'warcry';
+      fighter.nextMoves = '';
+      fighter.lastString = 'warcry';
       this.begins(fighter, foe, 'warcry');
       return true;
     }
     during(fighter, move, quick) {
-      const was = fighter.spT;
+      const was = fighter.spearTime;
       this.draws = true;
       try {
         this.acts(fighter, move, quick);
       } finally {
         this.draws = false;
       }
-      if (fighter.spT === 0 && was !== 0) fighter.spBig = +(fighter.move === 'rain');
+      if (fighter.spearTime === 0 && was !== 0) fighter.spearIsCharged = +(fighter.move === 'rain');
     }
     acts(fighter, move, quick) {
-      const foe = this.s.f[0];
+      const foe = this.state.fighters[0];
       if (fighter.move === 'warcry') {
-        if (this.passes(fighter, WAR_CRY.out, quick)) fighter.wild = 1;
+        if (this.passes(fighter, WAR_CRY.out, quick)) fighter.inFrenzy = 1;
         return;
       }
       if (fighter.move === 'rain') {
         super.during(fighter, move, quick);
-        if (this.passes(fighter, SPEAR_RAIN.outs[0], quick)) fighter.spLead = SPEAR_FLIGHT.lead;
-        if (this.passes(fighter, SPEAR_RAIN.outs[1], quick)) fighter.spLead = 0;
+        if (this.passes(fighter, SPEAR_RAIN.outs[0], quick)) fighter.spearAimAhead = SPEAR_FLIGHT.lead;
+        if (this.passes(fighter, SPEAR_RAIN.outs[1], quick)) fighter.spearAimAhead = 0;
         return;
       } // the second goes to where the player is running
-      const next = fighter.moves.split(',')[0];
-      if (SPEAR_THROWS[fighter.move] && SPEAR_THROWS[next] && fighter.t >= move.chain) {
-        fighter.moves = fighter.moves.split(',').slice(1).join();
+      const next = fighter.nextMoves.split(',')[0];
+      if (SPEAR_THROWS[fighter.move] && SPEAR_THROWS[next] && fighter.stateTime >= move.chain) {
+        fighter.nextMoves = fighter.nextMoves.split(',').slice(1).join();
         this.begins(fighter, foe, next);
         return;
       } // however far away the player is
@@ -209,8 +210,8 @@ const Chief = Base =>
       return crying(foe) || super.covered(foe);
     }
     breaks(i) {
-      const boss = this.s.f[1];
-      if (i && crying(boss)) boss.cryAt = this.s.now + this.spec.kneel + this.spec.waits.cryAt;
+      const boss = this.state.fighters[1];
+      if (i && crying(boss)) boss.nextCryAt = this.state.fightTime + this.spec.kneel + this.spec.waits.nextCryAt;
       super.breaks(i);
     }
   };

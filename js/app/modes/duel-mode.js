@@ -58,12 +58,12 @@ export class DuelMode extends FightMode {
     const foe = packInput({ weapon: this.opponentWeapon }),
       said = [];
     sim.tick([own, foe], null, () => {
-      const input = packInput(bot.step(sim, sim.s.f[1]));
+      const input = packInput(bot.step(sim, sim.state.fighters[1]));
       said.push(input);
       return packBotInput(input);
     });
     this.game.log.tick(own, foe, said);
-    if (sim.s.phase === 'count' && sim.s.t < TICK_SECONDS) bot.reset();
+    if (sim.state.phase === 'count' && sim.state.phaseTime < TICK_SECONDS) bot.reset();
   }
   afterTicks() {
     if (this.bot) this.bot.logAt = 0;

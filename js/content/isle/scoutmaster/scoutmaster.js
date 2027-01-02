@@ -44,8 +44,8 @@ export const SCOUTMASTER = {
   follow: 3.6,
   // the hug, see reach in grabs.js: how far in front of him it catches someone, between the two middles, and how far to either side
   hug: [2.05, 0.8],
-  waits: { leapAt: 5 },
-  firsts: { ...BIG_TOAST.firsts, leapAt: 2 }, // seconds between two hugs, and none sooner than this in a round
+  waits: { nextLeapAt: 5 },
+  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 2 }, // seconds between two hugs, and none sooner than this in a round
   front: 0.6,
 };
 
@@ -53,7 +53,7 @@ const STRINGS = [
   { id: 'swipe', moves: ['swipe'], near: 0, far: 3.0, w: 1.5 },
   { id: 'swipes', moves: ['swipe', 'swipe2'], near: 0, far: 3.0, w: 2 },
   { id: 'combo', moves: ['swipe', 'swipe2', 'slam'], near: 0, far: 3.0, w: 4 },
-  { id: 'hug', moves: ['grab'], near: 0, far: 3.3, w: 6, wait: 'leapAt', guarded: 2.5 },
+  { id: 'hug', moves: ['grab'], near: 0, far: 3.3, w: 6, wait: 'nextLeapAt', guarded: 2.5 },
 ];
 const DROPPED = [FIGHT_RULES.heavy[0] + 0.25, FIGHT_RULES.heavy[1] + 0.2, 'hitH'];
 export const SCOUTMASTER_KIT = registerKit({
@@ -68,7 +68,7 @@ export const SCOUTMASTER_KIT = registerKit({
   arms: 'longarms',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: SCOUTMASTER.firsts.leapAt },
+  wakes: { nextLeapAt: SCOUTMASTER.firsts.nextLeapAt },
   grabs: { grab: { hold: 'hold', reach: SCOUTMASTER.hug } },
   holds: {
     hold: {

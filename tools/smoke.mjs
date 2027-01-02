@@ -33,7 +33,7 @@ async function prepare() {
   // Without a graphics card a picture takes up to a second, so only the first ones of a fight and then every tenth are drawn. The game and the fight screen go on in all of them.
   window.drawn=0; let k=0; const v=window.duel.view, draw=v.draw; v.draw=function(...a) { if (window.drawn>3&&++k%10) return; const was=state(), o=draw.apply(this,a); window.drawn++; if (was!==state()) window.wrote='the drawing'; return o; };
   // The screen only looks at a fight. If it changed anything there, two players online would no longer see the same one.
-  window.wrote=''; const state=() => JSON.stringify(window.duel.G.sim.s), ui=window.duel.ui, frame=ui.frame; ui.frame=function(...a) { const was=state(), o=frame.apply(this,a); if (was!==state()) window.wrote='the fight screen'; return o; };
+  window.wrote=''; const state=() => JSON.stringify(window.duel.G.sim.state), ui=window.duel.ui, frame=ui.frame; ui.frame=function(...a) { const was=state(), o=frame.apply(this,a); if (was!==state()) window.wrote='the fight screen'; return o; };
   // Opens every page of the menu that can be reached from these, as the buttons do, and comes back. Gives the names of those that break. paged: all that were opened.
   window.paged=new Set(); window.leafs=roots => { const broken=[], was=[ui.path,ui.open], seen=new Set(), visit=path => { const name=path.at(-1); if (seen.has(name)) return; seen.add(name); window.paged.add(name); let rows=[];
     try { ui.open=true; ui.path=path; ui.draw(0); rows=ui.pages[name]().rows; } catch (e) { broken.push(`page ${path.join(' > ')}: ${e.message}`); } for (const r of rows) if (r.go) visit([...path,r.go]); };
@@ -48,21 +48,21 @@ async function plays({ page, errors }, way) {
     // Exactly what the buttons of the menu do.
     await page.evaluate(([kind,i]) => { window.drawn=0; const { G }=window.duel, { MOBS, BOSSES, LANDS }=window.all; if (kind==='tutorial') G.tutorial(); else if (kind==='practice') { G.S.rival=MOBS[i].name; G.practice(); } else if (kind==='boss') { G.S.boss=BOSSES[i].name; G.fightBoss(); } else if (kind==='level') G.explore(LANDS[i]); else G.startRun(); },[kind,i]);
     if (kind==='practice'||kind==='boss') await see('no countdown',() => /^[123]/.test(document.querySelector('#say b')?.textContent||'')&&window.seen('#say b'));
-    await see('the fight does not begin',() => { const { G, ui }=window.duel; return !G.loading&&!ui.open&&G.mode==='ai'&&G.sim.s.phase==='fight'; });
+    await see('the fight does not begin',() => { const { G, ui }=window.duel; return !G.loading&&!ui.open&&G.mode==='ai'&&G.sim.state.phase==='fight'; });
     await see('no reticle',() => window.seen('#dot')); await see('no health bar of the player',() => window.seen('#you .hp'));
     if (kind==='practice') await see('no bars over the enemy',() => window.seen('#foe .hp')&&window.seen('#foe .po'));
     if (kind==='boss') await see('no health bar of the boss',() => window.seen('#boss .hp')&&document.querySelector('#boss b').textContent.length>2);
     if (kind==='level'||kind==='run') { await see('no map',() => window.seen('#mini')); // and the bars of the first enemy, once the player stands before him
-      await page.evaluate(() => { const { G }=window.duel, S=G.sim, m=S.s.f[1], p=S.p; for (let r=3;r>1;r-=.25) { const x=m.x+Math.sin(m.face)*r, z=m.z+Math.cos(m.face)*r; if (S.open(x,z)>0) { Object.assign(p,{ x, z, lx:x, lz:z, face:m.face+Math.PI }); break; } } G.front(); }); await see('no bars over an enemy',() => window.seen('#foe .hp')); }
+      await page.evaluate(() => { const { G }=window.duel, S=G.sim, m=S.state.fighters[1], p=S.p; for (let r=3;r>1;r-=.25) { const x=m.x+Math.sin(m.facing)*r, z=m.z+Math.cos(m.facing)*r; if (S.open(x,z)>0) { Object.assign(p,{ x, z, lastX:x, lastZ:z, facing:m.facing+Math.PI }); break; } } G.front(); }); await see('no bars over an enemy',() => window.seen('#foe .hp')); }
     // Names of other players stand in the big letters, so these have to take everything as text. A name that became HTML could run code in this browser, as up to version 131.
     if (kind==='boss') { await page.evaluate(() => window.duel.ui.shout('<i>A</i> against <u>B</u>|<s>C</s>',9)); await see('a name in the big letters is taken for HTML',() => document.querySelector('#say').textContent==='<i>A</i> against <u>B</u><s>C</s>'); await page.evaluate(() => { window.duel.ui.loud=null; }); }
     // With a controller: a button that is held counts once, and the boss's damage number still shows. Up to version 133 the two kept what they remember under one name.
-    if (kind==='boss') lacks.push(...await page.evaluate(() => { const { G, ui }=window.duel, pad=on => ({ buttons:Array.from({ length:17 },(_,i) => ({ pressed:i===on, value:i===on?1:0 })), axes:[0,0,0,0] }), b=G.sim.s.f[G.sim.s.f.length-1], name=document.querySelector('#boss b').textContent, no=[]; let n=0, open=ui.open;
+    if (kind==='boss') lacks.push(...await page.evaluate(() => { const { G, ui }=window.duel, pad=on => ({ buttons:Array.from({ length:17 },(_,i) => ({ pressed:i===on, value:i===on?1:0 })), axes:[0,0,0,0] }), b=G.sim.state.fighters[G.sim.state.fighters.length-1], name=document.querySelector('#boss b').textContent, no=[]; let n=0, open=ui.open;
       const hold=() => { for (let i=0;i<5;i++) { ui.poll(pad(9)); ui.boss(b,name); if (ui.open!==open) { n++; open=ui.open; } } ui.poll(pad(-1)); }; hold(); if (n!==1) no.push(`holding the Menu button switches the menu ${n} times`); if (ui.open) hold();
       ui.boss(b,name); ui.poll(pad(-1)); ui.boss({ ...b, health:b.health-30 },name); if (document.querySelector('#boss output').textContent!=='30') no.push('no damage number with a controller'); ui.boss(b,name); return no; }));
     // It goes on for two seconds of the game, with somebody walking and striking, and is drawn all the while.
-    const at=await page.evaluate(() => window.duel.G.sim.s.now);
-    await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.s.now>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');
+    const at=await page.evaluate(() => window.duel.G.sim.state.fightTime);
+    await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.state.fightTime>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');
     lacks.push(...await page.evaluate(() => window.leafs(['main',...(window.duel.G.fight.hasTabs?window.duel.ui.all.map(([p]) => p):[])])));
     const wrote=await page.evaluate(() => window.wrote); if (wrote) lacks.push(`${wrote} has changed the fight`);
     await page.evaluate(() => window.duel.G.leave()); await see('no way back to the menu',() => window.duel.G.mode==='title'&&!window.duel.G.loading&&window.duel.ui.open&&window.seen('#menu'));

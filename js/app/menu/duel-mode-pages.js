@@ -9,18 +9,13 @@ export function createDuelPages(parts) {
         back: 'Back to the duel',
         rows:
           game.mode === 'ai'
-            ? [
-                go('Opponent', 'foe'),
-                weapon(),
-                map(),
-                act('Restart duel', () => game.restart('The duel starts again from round 1.')),
-              ]
+            ? [go('Opponent', 'foe'), weapon(), map(), act('Restart duel', () => game.restart('The duel starts again from round 1.'))]
             : [weapon(), map()],
         leavePractice: 'Leave practice',
         leaveOnline: 'Leave duel',
       }),
     result: () => {
-      const { wins } = game.sim.s,
+      const { roundsWon: wins } = game.sim.state,
         mine = wins[game.me],
         theirs = wins[1 - game.me];
       return {

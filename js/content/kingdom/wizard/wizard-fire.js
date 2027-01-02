@@ -43,10 +43,10 @@ export class Robe {
   }
   hide() {}
   draw(fighter, at, time, dt) {
-    const sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+    const sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       size = 1 - Math.exp(-dt / 0.09),
-      to = [-0.03 * (fighter.vz * sin - fighter.vx * cos), -0.03 * (fighter.vx * sin + fighter.vz * cos)];
+      to = [-0.03 * (fighter.velocityZ * sin - fighter.velocityX * cos), -0.03 * (fighter.velocityX * sin + fighter.velocityZ * cos)];
     this.lag = this.lag.map((value, i) => value + (to[i] - value) * size);
     const scale = this.giant.is.moves.BODY_SCALE,
       rows = robePoints(bossBones(this.giant.shown), this.lag),
@@ -241,12 +241,12 @@ export class WizardFire {
         mesh.rotation.set(first, share * 9, 0);
       }
     }
-    if (fighter.spT < 0) return;
-    const fly = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
-      since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-      point = spearPointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, BOLT_FLIGHT),
+    if (fighter.spearTime < 0) return;
+    const fly = fighter.spearTime + (fighter.spearEndTime < 0 ? Math.max(0, time - fighter.stateTime) * (fighter.state === 'attack') : 0),
+      since = fighter.spearEndTime < 0 ? -1 : fighter.spearTime - fighter.spearEndTime,
+      point = spearPointAt(fighter, fighter.spearEndTime >= 0 ? fighter.spearEndTime : fly, BOLT_FLIGHT),
       low = Math.cos(point.fall),
-      dir = this.to.set(Math.sin(fighter.spA) * low, -Math.sin(point.fall), Math.cos(fighter.spA) * low).normalize();
+      dir = this.to.set(Math.sin(fighter.spearAngle) * low, -Math.sin(point.fall), Math.cos(fighter.spearAngle) * low).normalize();
     if (since < 0) {
       this.bolt.visible = true;
       this.bolt.position.set(point.x, point.y, point.z);
@@ -276,14 +276,14 @@ export class WizardFire {
       // it bursts. Off a parry the sparks fly up and back to where they came from
       const y = this.view.floor(point.x, point.z),
         away =
-          fighter.spHow === FLIGHT_ENDINGS.parried
+          fighter.spearEnding === FLIGHT_ENDINGS.parried
             ? -2.6
-            : fighter.spHow === FLIGHT_ENDINGS.ground || fighter.spHow === FLIGHT_ENDINGS.edge
+            : fighter.spearEnding === FLIGHT_ENDINGS.ground || fighter.spearEnding === FLIGHT_ENDINGS.edge
               ? -0.7
               : 0.6,
-        lift = fighter.spHow === FLIGHT_ENDINGS.parried ? 1.9 : 1,
+        lift = fighter.spearEnding === FLIGHT_ENDINGS.parried ? 1.9 : 1,
         share = since / BOLT_FLIGHT.stays,
-        big = fighter.spHow === FLIGHT_ENDINGS.parried ? 0.7 : 1;
+        big = fighter.spearEnding === FLIGHT_ENDINGS.parried ? 0.7 : 1;
       this.flash.visible = since < 0.09;
       this.flash.position.set(point.x, point.y, point.z);
       this.flash.scale.setScalar(0.2 + 0.22 * big * clamp(since / 0.05));
@@ -315,7 +315,7 @@ export class WizardFire {
         );
         puff.m.scale.setScalar((0.6 + 1.1 * share) * (1 - ease((share - 0.5) / 0.5)));
       }
-      this.mark.visible = fighter.spHow === FLIGHT_ENDINGS.ground;
+      this.mark.visible = fighter.spearEnding === FLIGHT_ENDINGS.ground;
       this.mark.position.set(point.x, y + 0.02, point.z);
       this.mark.material.opacity = 0.5 * (1 - ease((share - 0.5) / 0.5));
     }

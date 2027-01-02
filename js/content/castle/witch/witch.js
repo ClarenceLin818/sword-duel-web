@@ -58,7 +58,7 @@ export const WITCH = {
     { far: 4.2, near: 2.4, comes: 4.6, backs: 1.5, round: 3.4, turns: [0.35, 0.9] },
   ],
   shock: { ...BIG_TOAST.shock, color: '#9b5cf0' },
-  // What waits on what. leapAt: the bite, spinAt: a potion, or a run on all fours, flitAt: a dash
+  // What waits on what. nextLeapAt: the bite, nextSpinAt: a potion, or a run on all fours, nextFlitAt: a dash
   close: 2.8,
   slips: 0.35, // whoever comes this near makes her dash away this often
   reels: 0.45, // a hit slows her for this long, and she doesn't dash out of it
@@ -104,37 +104,37 @@ const DROPPED = [FIGHT_RULES.heavy[0] + 0.2, FIGHT_RULES.heavy[1] + 0.1, 'hitH']
 const STRINGS = [
   { id: 'knives', moves: ['knives'], near: 2.6, far: 16, w: 2, hot: 0 },
   { id: 'twice', moves: ['knives', 'knives2'], near: 2.6, far: 14, w: 4, hot: 0 },
-  { id: 'slip', moves: ['flit', 'knives'], near: 0, far: 10, w: 2.5, hot: 0, wait: 'flitAt' },
-  { id: 'potion', moves: ['potion'], near: 2.8, far: 12, w: 6.5, hot: 0, wait: 'spinAt' },
-  { id: 'bite', moves: ['bite'], near: 0, far: 6.2, w: 4, hot: 0, wait: 'leapAt' },
+  { id: 'slip', moves: ['flit', 'knives'], near: 0, far: 10, w: 2.5, hot: 0, wait: 'nextFlitAt' },
+  { id: 'potion', moves: ['potion'], near: 2.8, far: 12, w: 6.5, hot: 0, wait: 'nextSpinAt' },
+  { id: 'bite', moves: ['bite'], near: 0, far: 6.2, w: 4, hot: 0, wait: 'nextLeapAt' },
   { id: 'cut', moves: ['cut'], near: 0, far: 2.7, w: 4, hot: 0 },
   { id: 'parting', moves: ['cut', 'knives'], near: 0, far: 2.7, w: 3, hot: 0 },
   { id: 'rakes', moves: ['claw1', 'claw2'], near: 0, far: 4.0, w: 0, hot: 2.5 },
   { id: 'frenzy', moves: ['claw1', 'claw2', 'claw3'], near: 0, far: 4.0, w: 0, hot: 4 },
   { id: 'ribs', moves: ['claw3'], near: 0, far: 3.8, w: 0, hot: 1 },
-  { id: 'hunt', moves: ['sprint'], near: 3.6, far: 40, w: 0, hot: 9, wait: 'spinAt' },
-  { id: 'spider', moves: ['skitter', 'sprint'], near: 0, far: 7, w: 0, hot: 4.5, wait: 'spinAt' },
-  { id: 'dodge', moves: ['skitter', 'claw3'], near: 0, far: 4, w: 0, hot: 1.5, wait: 'flitAt' },
+  { id: 'hunt', moves: ['sprint'], near: 3.6, far: 40, w: 0, hot: 9, wait: 'nextSpinAt' },
+  { id: 'spider', moves: ['skitter', 'sprint'], near: 0, far: 7, w: 0, hot: 4.5, wait: 'nextSpinAt' },
+  { id: 'dodge', moves: ['skitter', 'claw3'], near: 0, far: 4, w: 0, hot: 1.5, wait: 'nextFlitAt' },
 ];
 const PART = { knife: 9, cloud: 4 },
   OWN = {
-    kn: 0,
+    knifeThrows: 0,
     knives: [],
     clouds: [],
-    way: 1,
-    wayAt: 0,
-    veer: 0,
-    lead: 0,
-    flT: -1,
-    flX: 0,
-    flY: 0,
-    flZ: 0,
-    flA: 0,
-    flV: 0,
-    flUp: 0,
-    flFor: 1,
-    flEnd: -1,
-    flHow: 0,
+    circleSide: 1,
+    circleUntil: 0,
+    dashAngle: 0,
+    throwAimAhead: 0,
+    flaskTime: -1,
+    flaskX: 0,
+    flaskY: 0,
+    flaskZ: 0,
+    flaskAngle: 0,
+    flaskSpeed: 0,
+    flaskRiseSpeed: 0,
+    flaskFlightTime: 1,
+    flaskEndTime: -1,
+    flaskEnding: 0,
   };
 export const KNIFE_ENDINGS = { flies: 0, ground: 1, struck: 2, parried: 3, edge: 4, blocked: 5 };
 export const WITCH_KIT = registerKit({
@@ -223,7 +223,7 @@ export const WITCH_KIT = registerKit({
       const flask = flaskAt(fighter);
       return [['glassburst', { loud: close(flask.x, flask.z) }]];
     }
-    if (event.kind === 'hit' && GRAB_TIMES[event.move] && !(event.move === 'maul' && fighter.t < MAUL_TIMES.at.at(-1) - 0.05))
+    if (event.kind === 'hit' && GRAB_TIMES[event.move] && !(event.move === 'maul' && fighter.stateTime < MAUL_TIMES.at.at(-1) - 0.05))
       return [['bite', { pitch: event.move === 'maul' ? 0.85 : 1, loud: near ? 1 : 0.5 }]];
     return null;
   },
@@ -261,17 +261,19 @@ export const knifeAt = (knives, i, time = knives[i + 7] >= 0 ? knives[i + 7] : k
     z: knives[i + 3] + Math.cos(knives[i + 4]) * far,
   };
 };
-// The flask t seconds after she let go of it. flX, flY, flZ: from where; flA, flV: which way and how fast; flUp: how fast upwards; flFor:
+// The flask t seconds after she let go of it. flaskX, flaskY, flaskZ: from where; flaskAngle, flaskSpeed: which way and how fast;
+// flaskRiseSpeed: how fast upwards; flaskFlightTime:
 // when it reaches the ground.
-export const flaskAt = (fighter, time = fighter.flEnd >= 0 ? fighter.flEnd : fighter.flT) => ({
-  x: fighter.flX + Math.sin(fighter.flA) * fighter.flV * time,
-  y: fighter.flY + fighter.flUp * time - (FLASK_FLIGHT.gravity * time * time) / 2,
-  z: fighter.flZ + Math.cos(fighter.flA) * fighter.flV * time,
+export const flaskAt = (fighter, time = fighter.flaskEndTime >= 0 ? fighter.flaskEndTime : fighter.flaskTime) => ({
+  x: fighter.flaskX + Math.sin(fighter.flaskAngle) * fighter.flaskSpeed * time,
+  y: fighter.flaskY + fighter.flaskRiseSpeed * time - (FLASK_FLIGHT.gravity * time * time) / 2,
+  z: fighter.flaskZ + Math.cos(fighter.flaskAngle) * fighter.flaskSpeed * time,
 });
 // How wide a cloud is, age seconds after the flask burst.
 export const cloudRadius = age => FLASK_FLIGHT.cloud.reach * Math.min(1, 0.45 + (0.55 * age) / FLASK_FLIGHT.cloud.soft);
 
-// f.way: which way round the player she drifts, 1 or -1, until wayAt. f.veer: where a dash takes her. f.kn: how many times she has thrown
+// f.circleSide: which way round the player she drifts, 1 or -1, until circleUntil. f.dashAngle: where a dash takes her. f.knifeThrows: how
+// many times she has thrown
 // knives. f.clouds: [x, z, height of the ground, age] one after the other.
 export class WitchSim extends withBlocking(BossSim) {
   get kit() {
@@ -287,11 +289,11 @@ export class WitchSim extends withBlocking(BossSim) {
     const distance = this.span();
     if (this.off(fighter, foe) > 0.7) return; // keeps turning
     const can = this.kit.strings.filter(
-        string => distance >= string.near && distance <= string.far && (!string.wait || this.s.now >= fighter[string.wait]),
+        string => distance >= string.near && distance <= string.far && (!string.wait || this.state.fightTime >= fighter[string.wait]),
       ),
       chanceOf = option =>
-        (fighter.hot ? option.hot : option.w) *
-        (option.id === fighter.last ? 0.45 : 1) *
+        (fighter.enraged ? option.hot : option.w) *
+        (option.id === fighter.lastString ? 0.45 : 1) *
         (option.id === 'bite' && this.guarding(foe) ? this.spec.guarded : 1),
       option = this.lot(fighter, can, chanceOf);
     if (option) this.string(fighter, foe, option.id);
@@ -299,11 +301,11 @@ export class WitchSim extends withBlocking(BossSim) {
   begins(fighter, foe, move) {
     super.begins(fighter, foe, move);
     if (move === 'flit' || move === 'skitter') {
-      fighter.veer = this.exit(fighter, foe, move === 'flit' ? FLIT_RULES.far : SCUTTLE_RULES.far);
-      fighter.flitAt = this.s.now + this.spec.waits.flitAt[+fighter.hot];
+      fighter.dashAngle = this.exit(fighter, foe, move === 'flit' ? FLIT_RULES.far : SCUTTLE_RULES.far);
+      fighter.nextFlitAt = this.state.fightTime + this.spec.waits.nextFlitAt[+fighter.enraged];
     }
     if (WITCH_THROWS[move])
-      fighter.lead =
+      fighter.throwAimAhead =
         move === 'potion' ? this.random(fighter) * FLASK_FLIGHT.lead : this.random(fighter) < KNIFE_FLIGHT.odds ? KNIFE_FLIGHT.lead : 0;
   }
   // Where to dash: to the side or away, wherever there is most room.
@@ -325,7 +327,7 @@ export class WitchSim extends withBlocking(BossSim) {
   }
   during(fighter, move, quick) {
     if (this.holding(fighter)) return super.during(fighter, move, quick);
-    const foe = this.s.f[0],
+    const foe = this.state.fighters[0],
       nextMove = fighter.move;
     if (WITCH_THROWS[nextMove] && this.passes(fighter, WITCH_THROWS[nextMove].out, quick))
       return nextMove === 'potion' ? this.lobs(fighter, foe) : this.flings(fighter, foe, nextMove);
@@ -340,60 +342,67 @@ export class WitchSim extends withBlocking(BossSim) {
             ],
             time,
           );
-      this.push(fighter, fighter.veer, go(fighter.t) - go(fighter.t - STEP_SECONDS * quick));
+      this.push(fighter, fighter.dashAngle, go(fighter.stateTime) - go(fighter.stateTime - STEP_SECONDS * quick));
       return;
     }
     if (nextMove === 'sprint') {
       const distance = this.span(),
-        speed = RUN_RULES_OF_WITCH.speed * Math.min(1, fighter.t / 0.3);
+        speed = RUN_RULES_OF_WITCH.speed * Math.min(1, fighter.stateTime / 0.3);
       this.turn(
         fighter,
         this.toward(fighter, foe),
         (distance > 6 ? RUN_RULES_OF_WITCH.turn * 1.6 : RUN_RULES_OF_WITCH.turn) * quick * STEP_SECONDS,
       );
-      this.push(fighter, fighter.face, Math.min(speed * STEP_SECONDS * quick, Math.max(0, distance - 1.2)));
+      this.push(fighter, fighter.facing, Math.min(speed * STEP_SECONDS * quick, Math.max(0, distance - 1.2)));
       if (
-        fighter.t >= RUN_RULES_OF_WITCH.least &&
-        ((distance < RUN_RULES_OF_WITCH.near && this.off(fighter, foe) < 0.6) || fighter.t >= RUN_RULES_OF_WITCH.most - 0.1)
+        fighter.stateTime >= RUN_RULES_OF_WITCH.least &&
+        ((distance < RUN_RULES_OF_WITCH.near && this.off(fighter, foe) < 0.6) || fighter.stateTime >= RUN_RULES_OF_WITCH.most - 0.1)
       ) {
-        fighter.moves = '';
+        fighter.nextMoves = '';
         this.begins(fighter, foe, 'pounce');
       }
     }
   }
   giant(fighter, foe, idle) {
-    const { x, z, vx: acrossX, vz: acrossZ, state } = fighter;
+    const { x, z, velocityX: acrossX, velocityZ: acrossZ, state } = fighter;
     super.giant(fighter, foe, idle);
-    if (fighter.state === 'ignite') fighter.spinAt = 0; // the first thing the old one does is run at somebody
+    if (fighter.state === 'ignite') fighter.nextSpinAt = 0; // the first thing the old one does is run at somebody
     if (idle || state !== 'free' || fighter.state !== 'free') return;
-    const nextState = this.s,
+    const nextState = this.state,
       only = this.only,
       dash = only
         ? {
-            ...this.spec.drift[+fighter.hot],
-            far: Math.min(this.spec.drift[+fighter.hot].far, only.far - 0.3),
-            near: Math.min(this.spec.drift[+fighter.hot].near, only.far - 1),
+            ...this.spec.drift[+fighter.enraged],
+            far: Math.min(this.spec.drift[+fighter.enraged].far, only.far - 0.3),
+            near: Math.min(this.spec.drift[+fighter.enraged].near, only.far - 1),
           }
-        : this.spec.drift[+fighter.hot],
+        : this.spec.drift[+fighter.enraged],
       distance = this.span(),
-      reels = fighter.flash < this.spec.reels ? 0.15 : 1;
-    if (foe.state !== 'dead' && !fighter.hot && !only && reels === 1 && distance < this.spec.close && nextState.now >= fighter.flitAt) {
-      fighter.flitAt = nextState.now + 0.5;
+      reels = fighter.sinceHit < this.spec.reels ? 0.15 : 1;
+    if (
+      foe.state !== 'dead' &&
+      !fighter.enraged &&
+      !only &&
+      reels === 1 &&
+      distance < this.spec.close &&
+      nextState.fightTime >= fighter.nextFlitAt
+    ) {
+      fighter.nextFlitAt = nextState.fightTime + 0.5;
       if (this.random(fighter) < this.spec.slips) {
-        fighter.last = 'slip';
-        fighter.moves = this.random(fighter) < 0.5 ? 'knives' : '';
+        fighter.lastString = 'slip';
+        fighter.nextMoves = this.random(fighter) < 0.5 ? 'knives' : '';
         return this.begins(fighter, foe, 'flit');
       }
     }
-    if (nextState.now >= fighter.wayAt) {
-      fighter.wayAt = nextState.now + dash.turns[0] + (dash.turns[1] - dash.turns[0]) * this.random(fighter);
-      fighter.way = this.random(fighter) < (fighter.hot ? 0.5 : 0.65) ? -fighter.way : fighter.way;
+    if (nextState.fightTime >= fighter.circleUntil) {
+      fighter.circleUntil = nextState.fightTime + dash.turns[0] + (dash.turns[1] - dash.turns[0]) * this.random(fighter);
+      fighter.circleSide = this.random(fighter) < (fighter.enraged ? 0.5 : 0.65) ? -fighter.circleSide : fighter.circleSide;
     }
     // she never stands still: towards the player, away or round them, always looking at them
     const to = this.toward(fighter, foe),
       out = this.open(fighter.x, fighter.z) - this.edge,
       on = distance > dash.far ? dash.comes : distance < dash.near && out > 1.2 ? -dash.backs : 0,
-      round = dash.round * fighter.way * (on > 0 ? 0.45 : on ? 0.6 : 1),
+      round = dash.round * fighter.circleSide * (on > 0 ? 0.45 : on ? 0.6 : 1),
       sin = Math.sin(to),
       cos = Math.cos(to),
       worldX = (sin * on + cos * round) * reels,
@@ -402,16 +411,16 @@ export class WitchSim extends withBlocking(BossSim) {
       offZ = worldZ - acrossZ,
       length = Math.hypot(offX, offZ),
       scale = length ? Math.min(1, (this.spec.accel * STEP_SECONDS) / length) : 0;
-    fighter.vx = acrossX + offX * scale;
-    fighter.vz = acrossZ + offZ * scale;
-    fighter.x = x + fighter.vx * STEP_SECONDS;
-    fighter.z = z + fighter.vz * STEP_SECONDS;
-    if (out < 0.3 && on <= 0) fighter.wayAt = Math.min(fighter.wayAt, nextState.now + 0.2);
+    fighter.velocityX = acrossX + offX * scale;
+    fighter.velocityZ = acrossZ + offZ * scale;
+    fighter.x = x + fighter.velocityX * STEP_SECONDS;
+    fighter.z = z + fighter.velocityZ * STEP_SECONDS;
+    if (out < 0.3 && on <= 0) fighter.circleUntil = Math.min(fighter.circleUntil, nextState.fightTime + 0.2);
   }
 
   // ---------- blows, and the poison in them ----------
   blow(fighter, move) {
-    return fighter.giant && move === 'throw' ? super.blow(fighter, this.flung) : super.blow(fighter, move);
+    return fighter.isBoss && move === 'throw' ? super.blow(fighter, this.flung) : super.blow(fighter, move);
   }
   // What she throws strikes by the rules for thrown weapons, but it is told as her own move.
   emit(kind, by, data) {
@@ -419,13 +428,13 @@ export class WitchSim extends withBlocking(BossSim) {
   }
   resolve(i, move) {
     if (i !== 1) return super.resolve(i, move);
-    const [player, fighter] = this.s.f;
+    const [player, fighter] = this.state.fighters;
     if (move !== 'throw' && fighter.move !== move && fighter.state !== 'ignite') return ''; // she has just caught somebody else
     return super.resolve(i, move);
   }
   gives(fighter, move) {
-    return fighter.giant
-      ? { poison: move === 'throw' ? POISON_DOSES[this.flung] : fighter.hot && POISON_DOSES.old[move] }
+    return fighter.isBoss
+      ? { poison: move === 'throw' ? POISON_DOSES[this.flung] : fighter.enraged && POISON_DOSES.old[move] }
       : super.gives(fighter, move);
   }
 
@@ -433,14 +442,15 @@ export class WitchSim extends withBlocking(BossSim) {
   // From where her hand is towards where the player is, or will be.
   leaves(fighter, foe, move, speed) {
     const [right, up, ahead] = FROM[move],
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       x = fighter.x + ahead * sin - right * cos,
       z = fighter.z + ahead * cos + right * sin,
       y = this.floor(fighter.x, fighter.z) + up,
       late =
-        fighter.lead * (typeof speed === 'number' ? Math.hypot(foe.x - x, foe.z - z) / speed : speed(Math.hypot(foe.x - x, foe.z - z))),
-      at = { x: foe.x + foe.vx * late, z: foe.z + foe.vz * late };
+        fighter.throwAimAhead *
+        (typeof speed === 'number' ? Math.hypot(foe.x - x, foe.z - z) / speed : speed(Math.hypot(foe.x - x, foe.z - z))),
+      at = { x: foe.x + foe.velocityX * late, z: foe.z + foe.velocityZ * late };
     this.keep(at, 0);
     return { x, y, z, at, d: Math.hypot(at.x - x, at.z - z), a: Math.atan2(at.x - x, at.z - z), ground: this.floor(at.x, at.z) };
   }
@@ -448,10 +458,10 @@ export class WitchSim extends withBlocking(BossSim) {
     const option = this.leaves(fighter, foe, move, KNIFE_FLIGHT.speed),
       fall = Math.max(KNIFE_FLIGHT.drop, (option.y - option.ground - KNIFE_FLIGHT.high) / Math.max(1.2, option.d)),
       all = [...fighter.knives];
-    fighter.kn++;
+    fighter.knifeThrows++;
     for (let i = 0; i < KNIFE_FLIGHT.fan; i++)
       all.push(
-        fighter.kn,
+        fighter.knifeThrows,
         option.x,
         option.y,
         option.z,
@@ -470,16 +480,16 @@ export class WitchSim extends withBlocking(BossSim) {
       option = this.leaves(fighter, foe, 'potion', time),
       timing = time(option.d);
     Object.assign(fighter, {
-      flT: 0,
-      flX: option.x,
-      flY: option.y,
-      flZ: option.z,
-      flA: option.a,
-      flV: Math.max(0.6, option.d) / timing,
-      flUp: (option.ground - option.y + (FLASK_FLIGHT.gravity * timing * timing) / 2) / timing,
-      flFor: timing,
-      flEnd: -1,
-      flHow: KNIFE_ENDINGS.flies,
+      flaskTime: 0,
+      flaskX: option.x,
+      flaskY: option.y,
+      flaskZ: option.z,
+      flaskAngle: option.a,
+      flaskSpeed: Math.max(0.6, option.d) / timing,
+      flaskRiseSpeed: (option.ground - option.y + (FLASK_FLIGHT.gravity * timing * timing) / 2) / timing,
+      flaskFlightTime: timing,
+      flaskEndTime: -1,
+      flaskEnding: KNIFE_ENDINGS.flies,
     });
     this.emit('spear', 1, { move: 'potion' });
   }
@@ -491,7 +501,7 @@ export class WitchSim extends withBlocking(BossSim) {
   }
   // Something of hers comes from (x, z) and touches player p: by the rules for thrown weapons.
   hurls(move, x, z) {
-    const boss = this.s.f[1],
+    const boss = this.state.fighters[1],
       arms = WEAPON_STATS[this.kit.arms],
       was = arms.parried;
     boss.flyX = x;
@@ -511,7 +521,7 @@ export class WitchSim extends withBlocking(BossSim) {
     return !(
       player.state === 'dead' ||
       player.state === 'held' ||
-      player.gone ||
+      player.hasLeft ||
       this.immune(player) ||
       feet + heightOf(player) >= y + size ||
       y > feet + KNIFE_FLIGHT.over ||
@@ -521,18 +531,18 @@ export class WitchSim extends withBlocking(BossSim) {
   // Runs fn as every player who is still in the fight, until it says true.
   anyone(action) {
     return this.seats.some(i => {
-      const player = this.s.f[i];
-      return !player.gone && this.as(i, () => action(player));
+      const player = this.state.fighters[i];
+      return !player.hasLeft && this.as(i, () => action(player));
     });
   }
   step(input) {
-    const still = !this.opts.pair && this.s.freeze > 0;
+    const still = !this.opts.pair && this.state.pauseLeft > 0;
     super.step(input);
     if (!still) this.brews();
   }
   brews() {
-    const state = this.s,
-      fighter = state.f[1],
+    const state = this.state,
+      fighter = state.fighters[1],
       fight = state.phase === 'fight';
     if (!fighter.knives) return;
     if (fighter.knives.length) {
@@ -588,17 +598,17 @@ export class WitchSim extends withBlocking(BossSim) {
           keep.push(...knives.slice(i, i + knife));
       fighter.knives = keep;
     }
-    if (fighter.flT >= 0) {
-      fighter.flT += STEP_SECONDS;
-      if (fighter.flEnd >= 0) {
-        if (fighter.flT - fighter.flEnd > FLASK_FLIGHT.stays) fighter.flT = -1;
+    if (fighter.flaskTime >= 0) {
+      fighter.flaskTime += STEP_SECONDS;
+      if (fighter.flaskEndTime >= 0) {
+        if (fighter.flaskTime - fighter.flaskEndTime > FLASK_FLIGHT.stays) fighter.flaskTime = -1;
       } else {
-        const flask = flaskAt(fighter, Math.max(0, fighter.flT - STEP_SECONDS)),
+        const flask = flaskAt(fighter, Math.max(0, fighter.flaskTime - STEP_SECONDS)),
           nextFlask = flaskAt(fighter),
           y = this.floor(nextFlask.x, nextFlask.z),
           bursts = (how, x = nextFlask.x, z = nextFlask.z) => {
-            fighter.flEnd = fighter.flT;
-            fighter.flHow = how;
+            fighter.flaskEndTime = fighter.flaskTime;
+            fighter.flaskEnding = how;
             this.emit('stuck', 1, { move: 'potion' });
             if (how !== KNIFE_ENDINGS.parried) this.fumes(fighter, x, z);
           };
@@ -610,7 +620,7 @@ export class WitchSim extends withBlocking(BossSim) {
               !this.touched(player, nextFlask.y, FLASK_FLIGHT.size)
             )
               return false;
-            const how = this.hurls('potion', fighter.flX, fighter.flZ);
+            const how = this.hurls('potion', fighter.flaskX, fighter.flaskZ);
             bursts(
               how === 'parry' ? KNIFE_ENDINGS.parried : how === 'block' ? KNIFE_ENDINGS.blocked : KNIFE_ENDINGS.struck,
               player.x,

@@ -75,7 +75,7 @@ export class OnlineSession {
     return Math.min(...this.others.map(player => this.getKnownTicks(player)));
   }
   get known() {
-    return Math.min(this.ready, this.inputs[this.me].length, this.sim.s.tick);
+    return Math.min(this.ready, this.inputs[this.me].length, this.sim.state.tick);
   }
   get waiting() {
     return Math.max(0, ...[...this.lines.values()].map(line => this.clock() - line.heardAt));
@@ -88,14 +88,15 @@ export class OnlineSession {
     const line = this.lines.get(player);
     return (
       !!line &&
-      this.clock() - line.heardAt > (!line.hasSpoken ? 25000 : this.count < 3 ? 9000 : this.sim.s.tick < 20 / TICK_SECONDS ? 15000 : 6000)
+      this.clock() - line.heardAt >
+        (!line.hasSpoken ? 25000 : this.count < 3 ? 9000 : this.sim.state.tick < 20 / TICK_SECONDS ? 15000 : 6000)
     );
   }
 
   // Whom the fight is waiting for, or -1: a line that has gone quiet, or the player whose buttons are furthest behind.
   get slow() {
     for (const [player, line] of this.lines) if (this.clock() - line.heardAt > 700) return player;
-    if (this.sim.s.tick - this.ready < this.maxLead) return -1;
+    if (this.sim.state.tick - this.ready < this.maxLead) return -1;
     return this.others.reduce((slowest, player) => (this.getKnownTicks(player) < this.getKnownTicks(slowest) ? player : slowest));
   }
 
@@ -138,7 +139,7 @@ export class OnlineSession {
           const tick = firstTick + i;
           if (tick !== inputs.length || !Number.isInteger(input) || (this.gone[player] != null && tick >= this.gone[player])) return;
           inputs.push(tidyInput(input));
-          if (tick < this.sim.s.tick && this.usedInputs[player][tick] !== inputs[tick]) {
+          if (tick < this.sim.state.tick && this.usedInputs[player][tick] !== inputs[tick]) {
             this.firstWrongTick = Math.min(this.firstWrongTick, tick);
           }
         });
@@ -166,7 +167,7 @@ export class OnlineSession {
         const roundTrip = now - message.e - message.h;
         if (roundTrip >= 0 && roundTrip < 5000) line.rtt = line.rtt ? line.rtt * 0.9 + roundTrip * 0.1 : roundTrip;
       }
-      line.lead = line.lead * 0.9 + (this.sim.s.tick - (message.k + line.rtt / 2 / 1000 / TICK_SECONDS)) * 0.1;
+      line.lead = line.lead * 0.9 + (this.sim.state.tick - (message.k + line.rtt / 2 / 1000 / TICK_SECONDS)) * 0.1;
     } else if (message.t === 's' && this.me && isValidState(message.s, this.sim)) this.sync = message.s;
     else if (message.t === 'p' && this.me) {
       const state = this.joinPieces(message);
@@ -205,11 +206,11 @@ export class OnlineSession {
   }
 
   sendState(state) {
-    if (!this.sim.opts.island) {
+    const text = JSON.stringify(state);
+    if (text.length <= PIECE_LENGTH) {
       for (const player of this.lines.keys()) this.send({ t: 's', n: this.id, s: state }, player);
       return;
     }
-    const text = JSON.stringify(state);
     const count = Math.ceil(text.length / PIECE_LENGTH);
     for (let i = 0; i < count; i++) {
       for (const player of this.lines.keys()) {
@@ -223,7 +224,7 @@ export class OnlineSession {
   leave(player, tick = this.inputs[player].length) {
     if (this.gone[player] != null) return;
     this.gone[player] = tick;
-    if (tick < this.sim.s.tick) this.firstWrongTick = Math.min(this.firstWrongTick, tick);
+    if (tick < this.sim.state.tick) this.firstWrongTick = Math.min(this.firstWrongTick, tick);
     if (!this.me) this.lines.delete(player);
   }
 
@@ -231,7 +232,7 @@ export class OnlineSession {
     // The host's copy is the referee. Browsers can round sums differently, so once a second the others check and
     // correct theirs.
     const hostState = this.sync;
-    if (hostState && this.ready >= hostState.tick && this.sim.s.tick > hostState.tick) {
+    if (hostState && this.ready >= hostState.tick && this.sim.state.tick > hostState.tick) {
       this.sync = null;
       const ownState = this.snaps.get(hostState.tick);
       if (ownState && this.firstWrongTick >= hostState.tick && JSON.stringify(ownState) !== JSON.stringify(hostState)) {
@@ -240,7 +241,7 @@ export class OnlineSession {
         this.stats.repairs++;
       }
     }
-    const endTick = this.sim.s.tick;
+    const endTick = this.sim.state.tick;
     if (this.firstWrongTick >= endTick) {
       this.firstWrongTick = Infinity;
       return;
@@ -249,12 +250,12 @@ export class OnlineSession {
     this.firstWrongTick = Infinity;
     if (!startState) return; // older than anything kept; the next check repairs it
     for (const event of this.shownEvents) if (event.tick > startState.tick) event.undone = true;
-    const oldPlaces = this.sim.s.f.map(fighter => [fighter.x, fighter.z]);
+    const oldPlaces = this.sim.state.fighters.map(fighter => [fighter.x, fighter.z]);
     this.stats.rollbacks++;
     this.stats.deepest = Math.max(this.stats.deepest, endTick - startState.tick);
-    this.sim.s = copyState(startState);
-    while (this.sim.s.tick < endTick) this.advance();
-    this.sim.s.f.forEach((fighter, i) => {
+    this.sim.state = copyState(startState);
+    while (this.sim.state.tick < endTick) this.advance();
+    this.sim.state.fighters.forEach((fighter, i) => {
       if (oldPlaces[i] && (oldPlaces[i][0] !== fighter.x || oldPlaces[i][1] !== fighter.z)) {
         this.onNudge(i, oldPlaces[i][0] - fighter.x, oldPlaces[i][1] - fighter.z);
       }
@@ -262,14 +263,14 @@ export class OnlineSession {
   }
 
   advance() {
-    const tick = this.sim.s.tick;
+    const tick = this.sim.state.tick;
     const inputsNow = this.inputs.map((inputs, player) => {
       const input = this.getInput(player, tick);
       this.usedInputs[player][tick] = input;
       if (input === null && inputs.length >= this.gone[player]) while (inputs.length <= tick) inputs.push(null);
       return input;
     });
-    this.snaps.set(tick, copyState(this.sim.s));
+    this.snaps.set(tick, copyState(this.sim.state));
     this.snaps.delete(tick - SNAPSHOTS_KEPT);
     this.prev = this.snaps.get(tick);
     this.sim.tick(inputsNow);
@@ -290,7 +291,7 @@ export class OnlineSession {
     this.acc = Math.min(this.acc + seconds * speed, 0.25);
     let hasAdvanced = false;
     while (this.acc >= TICK_SECONDS) {
-      if (this.sim.s.tick - this.ready >= this.maxLead) {
+      if (this.sim.state.tick - this.ready >= this.maxLead) {
         this.stats.stalls++;
         this.acc = 0;
         break;
@@ -308,7 +309,7 @@ export class OnlineSession {
     if (this.me === 0) {
       const tick = this.known;
       if (tick - this.lastCheckTick >= TICKS_BETWEEN_CHECKS) {
-        const state = tick === this.sim.s.tick ? this.sim.s : this.snaps.get(tick);
+        const state = tick === this.sim.state.tick ? this.sim.state : this.snaps.get(tick);
         if (state) {
           this.lastCheckTick = tick;
           this.sendState(state);
@@ -336,7 +337,7 @@ export class OnlineSession {
         {
           t: 'i',
           n: this.id,
-          k: this.sim.s.tick,
+          k: this.sim.state.tick,
           q: unconfirmed,
           a: knownCounts,
           ...(this.me || !departures.length ? {} : { x: departures }),
@@ -355,7 +356,7 @@ export class OnlineSession {
   // ticks apart.
   fresh() {
     const newEvents = [];
-    const now = this.sim.s.tick;
+    const now = this.sim.state.tick;
     this.shownEvents = this.shownEvents.filter(shown => now - shown.tick < 120);
     for (const event of this.sim.events) {
       let partner = null;
@@ -404,41 +405,41 @@ const isPlainObject = object => !!object && typeof object === 'object' && !Array
 const DUELLIST_NUMBERS = [
   'x',
   'z',
-  'face',
+  'facing',
   'health',
   'posture',
-  't',
-  'flash',
-  'begun',
-  'still',
-  'clipT',
-  'air',
-  'coolAt',
-  'lockUntil',
-  'guardLock',
-  'lockFor',
-  'riposteTill',
-  'extra',
-  'extraWas',
-  'heading',
-  'rootWas',
-  'dive',
-  'pull',
-  'seeks',
-  'span',
-  'spanV',
-  'carry',
-  'carryFor',
-  'carryV',
-  'carryA',
-  'quietAt',
-  'flyFor',
-  'flyA',
+  'stateTime',
+  'sinceHit',
+  'attackBegan',
+  'missTime',
+  'clipTime',
+  'airTime',
+  'dodgeReadyAt',
+  'lockedUntil',
+  'guardLockedUntil',
+  'lockDuration',
+  'riposteUntil',
+  'extraStep',
+  'extraStepMoved',
+  'dodgeHeading',
+  'rootMoved',
+  'diveStart',
+  'diveGravity',
+  'diveTargetUntil',
+  'diveStepsLeft',
+  'diveSpeed',
+  'brakeLeft',
+  'brakeDuration',
+  'brakeSpeed',
+  'brakeAngle',
+  'lastGuardAt',
+  'flyTime',
+  'flyAngle',
   'flyX',
   'flyZ',
-  'fallX',
-  'fallZ',
-  'fallY',
+  'landingX',
+  'landingZ',
+  'landingY',
   'restX',
   'restZ',
   'restAt',
@@ -452,17 +453,17 @@ function isValidDuel(state, playerCount = 2, sideCount = 2, moreStates = []) {
     hasOnlyFiniteNumbers(fighter) &&
     isValidEffectState(fighter) &&
     Number.isInteger(fighter.side) &&
-    typeof fighter.cause === 'string' &&
+    typeof fighter.hurtBy === 'string' &&
     DUELLIST_NUMBERS.every(field => typeof fighter[field] === 'number') &&
-    WEAPON_IDS.includes(fighter.w) &&
+    WEAPON_IDS.includes(fighter.weapon) &&
     [...DUELLIST_STATES, ...moreStates].includes(fighter.state) &&
     (fighter.state === 'attack'
       ? [...COMBO_ATTACKS, ...SPECIAL_ATTACKS, ...CHARGES, ...OTHER_ATTACKS, 'critical', SPIN_ATTACK.move].includes(fighter.move)
       : fighter.move === '') &&
-    hasBooleans(fighter, ['backed', 'aimed']) &&
-    ['', 'dash', 'roll', 'jump'].includes(fighter.want) &&
-    [0, 1, 2, 3, 4, 5, 6, 7].includes(fighter.way) &&
-    ['', 'parryL', 'parryR', 'hitL', 'hitR', 'hitH', 'hitS', 'floored', ...STRUCK_MOVES].includes(fighter.from) &&
+    hasBooleans(fighter, ['struckFromBehind', 'diveTargetSet']) &&
+    ['', 'dash', 'roll', 'jump'].includes(fighter.wantedDodge) &&
+    [0, 1, 2, 3, 4, 5, 6, 7].includes(fighter.dodgeDirection) &&
+    ['', 'parryL', 'parryR', 'hitL', 'hitR', 'hitH', 'hitS', 'floored', ...STRUCK_MOVES].includes(fighter.hitClip) &&
     ['', 'jolt', 'joltH', 'parryL', 'parryR'].includes(fighter.clip);
   try {
     return (
@@ -470,11 +471,11 @@ function isValidDuel(state, playerCount = 2, sideCount = 2, moreStates = []) {
       Number.isInteger(state.tick) &&
       ['count', 'fight', 'end', 'over'].includes(state.phase) &&
       !!ARENA_FLOORS[state.map] &&
-      state.wins.length === sideCount &&
-      state.wins.every(Number.isInteger) &&
-      state.again.length === playerCount &&
-      state.f.length === playerCount &&
-      state.f.every(isValidDuellist)
+      state.roundsWon.length === sideCount &&
+      state.roundsWon.every(Number.isInteger) &&
+      state.wantsRematch.length === playerCount &&
+      state.fighters.length === playerCount &&
+      state.fighters.every(isValidDuellist)
     );
   } catch {
     return false;
@@ -487,18 +488,18 @@ function isValidBrawl(state, sim) {
     const count = sim.sides.length;
     const isFighter = (number, least) => Number.isInteger(number) && number >= least && number < count;
     return (
-      isValidDuel(state, count, sim.s.wins.length) &&
-      state.f.every(
+      isValidDuel(state, count, sim.state.roundsWon.length) &&
+      state.fighters.every(
         (fighter, i) =>
-          Number.isFinite(fighter.pause) &&
-          Number.isInteger(fighter.struck) &&
-          typeof fighter.gone === 'boolean' &&
-          isFighter(fighter.foe, 0) &&
-          fighter.foe !== i &&
-          isFighter(fighter.mark, 0) &&
-          fighter.mark !== i &&
-          isFighter(fighter.prey, -1) &&
-          isFighter(fighter.hitBy, -1),
+          Number.isFinite(fighter.pauseLeft) &&
+          Number.isInteger(fighter.hitFighters) &&
+          typeof fighter.hasLeft === 'boolean' &&
+          isFighter(fighter.lockedOnTo, 0) &&
+          fighter.lockedOnTo !== i &&
+          isFighter(fighter.sureTarget, 0) &&
+          fighter.sureTarget !== i &&
+          isFighter(fighter.lastParried, -1) &&
+          isFighter(fighter.lastHitBy, -1),
       )
     );
   } catch {
@@ -509,69 +510,80 @@ function isValidBrawl(state, sim) {
 const BOSS_NUMBERS = [
   'x',
   'z',
-  'vx',
-  'vz',
-  'face',
+  'velocityX',
+  'velocityZ',
+  'facing',
   'health',
   'posture',
-  'most',
-  'brim',
-  't',
-  'clipT',
-  'flash',
-  'begun',
-  'slide',
-  'lockUntil',
-  'guardLock',
-  'lockFor',
-  'calmAt',
-  'run',
+  'maxHealth',
+  'maxPosture',
+  'stateTime',
+  'clipTime',
+  'sinceHit',
+  'attackBegan',
+  'slideLeft',
+  'lockedUntil',
+  'guardLockedUntil',
+  'lockDuration',
+  'postureHitAt',
+  'pickRepeats',
   'seed',
-  'hitN',
-  'wait',
-  'goWas',
-  'far',
-  'spinAt',
-  'leapAt',
+  'lastHitIndex',
+  'restLeft',
+  'stepMoved',
+  'stepScale',
+  'nextSpinAt',
+  'nextLeapAt',
 ];
 
-const BOSS_FIGHT_PLAYER_NUMBERS = ['pause', 'took', 'dealt', 'trig', 'itch', 'ready', 'turned', 'point', 'boonX', 'boonZ'];
+const BOSS_FIGHT_PLAYER_NUMBERS = [
+  'pauseLeft',
+  'hitIndexTaken',
+  'damageToBoss',
+  'armTime',
+  'gunPressedAt',
+  'gunReadyAt',
+  'turnedTo',
+  'toolAngle',
+  'giftX',
+  'giftZ',
+];
 
 // The same for the boss fight: the players, who are checked like duellists, and among them, as fighter 1, the boss with
 // his own states, moves and numbers.
 function isValidBossFight(state, sim) {
   try {
-    const boss = state.f[1];
+    const boss = state.fighters[1];
     const kit = sim.kit;
-    const team = state.f.filter((_, i) => i !== 1);
-    const count = sim.s.again.length;
+    const team = state.fighters.filter((_, i) => i !== 1);
+    const count = sim.state.wantsRematch.length;
     const moreStates = [...(kit.states || []), ...(kit.holds || kit.grabs ? ['held'] : [])];
     const isValidPlayer = player =>
-      !!TOOL_RULES[player.using] &&
+      !!TOOL_RULES[player.toolInHand] &&
       hasFinite(player, BOSS_FIGHT_PLAYER_NUMBERS) &&
-      hasBooleans(player, ['boon', 'used']) &&
+      hasBooleans(player, ['giftWaiting', 'interactHeld']) &&
       isValidBag(player.bag) &&
-      player.took < 32 &&
-      typeof player.gone === 'boolean';
+      player.hitIndexTaken < 32 &&
+      typeof player.hasLeft === 'boolean';
     return (
-      state.f.length === count + 1 &&
-      isValidDuel({ ...state, f: team }, count, 2, moreStates) &&
+      state.fighters.length === count + 1 &&
+      isValidDuel({ ...state, fighters: team }, count, 2, moreStates) &&
       team.every(isValidPlayer) &&
-      boss.giant === true &&
-      boss.w === kit.arms &&
+      boss.isBoss === true &&
+      boss.weapon === kit.arms &&
       isValidEffectState(boss) &&
       hasOnlyFiniteNumbers(boss) &&
       hasFinite(boss, [...BOSS_NUMBERS, ...(kit.numbers || [])]) &&
-      boss.most > 0 &&
-      boss.brim > 0 &&
+      boss.maxHealth > 0 &&
+      boss.maxPosture > 0 &&
       boss.target !== 1 &&
-      !!state.f[boss.target] &&
+      !!state.fighters[boss.target] &&
       ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'ignite'].includes(boss.state) &&
       (boss.state === 'attack' ? !!kit.M[boss.move] : boss.move === '') &&
-      typeof boss.hot === 'boolean' &&
-      typeof boss.last === 'string' &&
-      typeof boss.moves === 'string' &&
-      boss.moves.split(',').every(move => !move || !!kit.M[move]) &&
+      typeof boss.enraged === 'boolean' &&
+      typeof boss.lastString === 'string' &&
+      typeof boss.nextMoves === 'string' &&
+      boss.nextMoves.split(',').every(move => !move || !!kit.M[move]) &&
       (!kit.check || kit.check(boss))
     ); // check: whatever else a kit keeps in his state
   } catch {
@@ -580,44 +592,44 @@ function isValidBossFight(state, sim) {
 }
 
 const LEVEL_PLAYER_NUMBERS = [
-  'pause',
-  'struck',
-  'dealt',
-  'shot',
-  'bx',
-  'bz',
-  'sip',
-  'thirst',
+  'pauseLeft',
+  'hitFighters',
+  'damageToBoss',
+  'cannonTime',
+  'cannonFromX',
+  'cannonFromZ',
+  'drinkTime',
+  'potPressedAt',
   ...TOOL_NUMBER_FIELDS,
-  'falls',
-  'duck',
-  'leap',
-  'base',
-  'sink',
-  'due',
-  'skid',
-  'sunk',
-  'sx',
-  'sz',
-  'boonX',
-  'boonZ',
+  'fallCount',
+  'crouchPressLeft',
+  'jumpSpeed',
+  'jumpedFromHeight',
+  'groundBelow',
+  'diveLandsAt',
+  'skidTime',
+  'sunkTime',
+  'safeX',
+  'safeZ',
+  'giftX',
+  'giftZ',
   ...LEVEL_FIELDS,
 ];
 
 const LEVEL_PLAYER_FLAGS = [
-  'gone',
-  'top',
-  'fresh',
-  'aloft',
-  'off',
-  'onward',
-  'hard',
-  'boon',
+  'hasLeft',
+  'onBossIsland',
+  'justLanded',
+  'overLedges',
+  'walkedOff',
+  'holdsDirection',
+  'hardLanding',
+  'giftWaiting',
   ...TOOL_FLAG_FIELDS,
-  'low',
-  'stoops',
-  'darts',
-  'used',
+  'crouching',
+  'crouchHeld',
+  'sprintWasHeld',
+  'interactHeld',
 ];
 
 const MOB_STATES = ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'ignite', 'dash', 'roll', 'jump'];
@@ -627,27 +639,27 @@ const MOB_STATES = ['free', 'attack', 'hit', 'recoil', 'stagger', 'dead', 'ignit
 function isValidIsland(state, sim) {
   try {
     const count = sim.seats.length;
-    const players = sim.seats.map(seat => state.f[seat]);
-    const isFighter = number => Number.isInteger(number) && number >= -1 && number < state.f.length;
+    const players = sim.seats.map(seat => state.fighters[seat]);
+    const isFighter = number => Number.isInteger(number) && number >= -1 && number < state.fighters.length;
     const moreStates = ['held', 'shot', 'rise', 'push', 'cast', ...(sim.scenes || [])];
-    const isOpponent = number => isFighter(number) && (state.act === 2 ? number >= 0 : number > 0 && sim.playerAt(number) < 0);
+    const isOpponent = number => isFighter(number) && (state.throneAct === 2 ? number >= 0 : number > 0 && sim.playerAt(number) < 0);
     const isValidPlayer = player =>
-      !!TOOL_RULES[player.using] &&
+      !!TOOL_RULES[player.toolInHand] &&
       hasFinite(player, LEVEL_PLAYER_NUMBERS) &&
-      player.most > 0 &&
-      player.brim > 0 &&
+      player.maxHealth > 0 &&
+      player.maxPosture > 0 &&
       isValidBag(player.bag) &&
       hasBooleans(player, LEVEL_PLAYER_FLAGS) &&
-      [player.foe, player.mark].every(isOpponent) &&
-      isFighter(player.prey) &&
-      isFighter(player.hitBy);
+      [player.lockedOnTo, player.sureTarget].every(isOpponent) &&
+      isFighter(player.lastParried) &&
+      isFighter(player.lastHitBy);
     const isValidMob = number => {
-      const mob = state.f[number];
-      const ownCopy = sim.s.f[number];
+      const mob = state.fighters[number];
+      const ownCopy = sim.state.fighters[number];
       return (
-        mob.w === ownCopy.w &&
-        !!mob.giant === !!ownCopy.giant &&
-        mob.mob === ownCopy.mob &&
+        mob.weapon === ownCopy.weapon &&
+        !!mob.isBoss === !!ownCopy.isBoss &&
+        mob.enemyKind === ownCopy.enemyKind &&
         isValidEffectState(mob) &&
         hasOnlyFiniteNumbers(mob) &&
         hasFinite(
@@ -655,23 +667,23 @@ function isValidIsland(state, sim) {
           Object.keys(ownCopy).filter(field => typeof ownCopy[field] === 'number'),
         ) &&
         ['after', 'alert', 'back', 'home'].includes(mob.mood) &&
-        sim.seats.includes(mob.hunts) &&
+        sim.seats.includes(mob.huntedPlayer) &&
         MOB_STATES.includes(mob.state) &&
-        (mob.state === 'attack' ? !!WEAPON_STATS[mob.w].M[mob.move] : mob.move === '') &&
-        (mob.moves ?? '').split(',').every(move => !move || !!WEAPON_STATS[mob.w].M[move]) &&
-        Array.isArray(mob.home) &&
-        mob.home.length === 2 &&
-        mob.home.every(Number.isFinite)
+        (mob.state === 'attack' ? !!WEAPON_STATS[mob.weapon].M[mob.move] : mob.move === '') &&
+        (mob.nextMoves ?? '').split(',').every(move => !move || !!WEAPON_STATS[mob.weapon].M[move]) &&
+        Array.isArray(mob.homePlace) &&
+        mob.homePlace.length === 2 &&
+        mob.homePlace.every(Number.isFinite)
       );
     };
     return (
-      state.f.length === sim.s.f.length &&
-      Number.isInteger(state.falls) &&
+      state.fighters.length === sim.state.fighters.length &&
+      Number.isInteger(state.fallCount) &&
       sim.sound(state, players) &&
-      isPlainObject(state.minds) &&
-      isPlainObject(state.heard) &&
-      Object.values(state.heard).every(Array.isArray) &&
-      isValidDuel({ ...state, minds: 0, heard: 0, f: players }, count, 2, moreStates) &&
+      isPlainObject(state.enemyThoughts) &&
+      isPlainObject(state.unheardEvents) &&
+      Object.values(state.unheardEvents).every(Array.isArray) &&
+      isValidDuel({ ...state, enemyThoughts: 0, unheardEvents: 0, fighters: players }, count, 2, moreStates) &&
       players.every(isValidPlayer) &&
       sim.mobs.every(isValidMob)
     );

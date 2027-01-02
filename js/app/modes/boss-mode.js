@@ -144,7 +144,7 @@ export class SharedBossMode extends BossMode {
   }
   get others() {
     const { game } = this;
-    return game.names.map((name, player) => fighterIndexOf(player)).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
+    return game.names.map((name, player) => fighterIndexOf(player)).filter(i => i !== game.me && !this.sim.state.fighters[i]?.hasLeft);
   }
 
   needs(info) {

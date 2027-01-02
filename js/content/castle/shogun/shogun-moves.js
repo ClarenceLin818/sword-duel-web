@@ -1474,8 +1474,8 @@ const still_ = {},
           : GUARD,
     ));
 export function bossWalk(phase, ahead, aside, strength, calm, stoop, me) {
-  const hot = +!!me?.hot,
-    fast = me ? easeInOut((Math.hypot(me.vx, me.vz) - 3.9) / 1.6) : 0,
+  const hot = +!!me?.enraged,
+    fast = me ? easeInOut((Math.hypot(me.velocityX, me.velocityZ) - 3.9) / 1.6) : 0,
     fighters = hot ? FEET2 : FEET,
     right = stand(hot, 0);
   let pose =
