@@ -19,7 +19,7 @@ export function polys(piece) {
   // local convex polygons
   const [halfX, halfY, halfZ] = [piece.size.x / 2, piece.size.y / 2, piece.size.z / 2];
   if (piece.shape === 'box') {
-    const corner = (a, b, c) => [a * halfX, b * halfY, c * halfZ],
+    const corner = (sideX, sideY, sideZ) => [sideX * halfX, sideY * halfY, sideZ * halfZ],
       faces = [];
     for (const side of [-1, 1]) {
       faces.push(
@@ -32,26 +32,34 @@ export function polys(piece) {
   }
   const count = piece.sides,
     ringAt = height =>
-      Array.from({ length: count }, (_, k) => [
-        halfX * Math.cos((2 * Math.PI * k) / count),
-        halfY * Math.sin((2 * Math.PI * k) / count),
+      Array.from({ length: count }, (_, corner) => [
+        halfX * Math.cos((2 * Math.PI * corner) / count),
+        halfY * Math.sin((2 * Math.PI * corner) / count),
         height,
       ]);
   const base = ringAt(-halfZ),
     polygons = [base];
-  if (piece.shape === 'cone') for (let k = 0; k < count; k++) polygons.push([base[k], base[(k + 1) % count], [0, 0, halfZ]]);
-  else if (piece.shape === 'cylinder') {
+  const next = corner => (corner + 1) % count;
+  if (piece.shape === 'cone') {
+    for (let corner = 0; corner < count; corner++) polygons.push([base[corner], base[next(corner)], [0, 0, halfZ]]);
+  } else if (piece.shape === 'cylinder') {
     const top = piece.top ?? 1,
       topRing = ringAt(halfZ).map(([x, y, z]) => [x * top, y * top, z]);
     polygons.push(topRing);
-    for (let k = 0; k < count; k++) polygons.push([base[k], base[(k + 1) % count], topRing[(k + 1) % count], topRing[k]]);
+    for (let corner = 0; corner < count; corner++) {
+      polygons.push([base[corner], base[next(corner)], topRing[next(corner)], topRing[corner]]);
+    }
   } else throw Error('unknown shape ' + piece.shape);
   return polygons;
 }
 
-const sub = (a, b) => a.map((x, i) => x - b[i]),
-  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sub = (one, other) => one.map((x, i) => x - other[i]),
+  dot = (one, other) => one[0] * other[0] + one[1] * other[1] + one[2] * other[2],
+  cross = (one, other) => [
+    one[1] * other[2] - one[2] * other[1],
+    one[2] * other[0] - one[0] * other[2],
+    one[0] * other[1] - one[1] * other[0],
+  ];
 const normalized = vector => {
   const length = Math.hypot(...vector);
   return vector.map(x => x / length);

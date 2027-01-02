@@ -46,7 +46,8 @@ function looksOf(group) {
     material.onBeforeCompile(shader);
     const look = {
       shape:Object.entries(geometry.attributes).map(([name, { array }]) => [name, digest(array)]).sort(),
-      place:object.matrixWorld.elements, visible:object.visible, shadow:[object.castShadow, object.receiveShadow], order:object.renderOrder, data:object.userData,
+      place:object.matrixWorld.elements, visible:object.visible, shadow:[object.castShadow, object.receiveShadow], order:object.renderOrder, data:Object.entries(object.userData).map(([name, value]) => value === true ? [name, true] : value), // what a remembered number is called makes no difference
+     
       kind:material.type, colour:material.color, picture:material.map, side:material.side, clear:[material.transparent, material.opacity],
       own:material.uniforms, ownCode:[material.vertexShader, material.fragmentShader].map(unspaced), uniforms:shader.uniforms, code:[shader.vertexShader, shader.fragmentShader].map(unspaced),
     };
