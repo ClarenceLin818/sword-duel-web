@@ -6,14 +6,13 @@
 // Not measured: what is no blow with a weapon (grabs, throws, magic, shocks along the ground, and attacks with the whole body).
 // An axe or a hoe has to bite with the middle of its edge. BRUSH: as close as this beside the body still looks like a hit.
 // edge: it lands with the part that strikes (an axe's edge, a spear's point, the blade of a sword, the head of a club). shaft: another part of the weapon is on the body and that part is past it. air: nothing of it touches the body, by so many centimetres. close: his fist is inside the body.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import { forNode, urlOf } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'edge-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replaceAll(/'\.\/([\w-]+\.js)'/g,(_,f) => `'${here('js/'+f)}'`));
-const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), S=await import(here('js/sim.js')), { height, ARMS, WEAPON_IDS, NEUTRAL, pack, thought, loadWeapons }=S;
+const { solve }=await import(forNode('pose')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/moves.js')), S=await import(here('js/sim.js')), { height, ARMS, WEAPON_IDS, NEUTRAL, pack, thought, loadWeapons }=S;
 const { needAll }=await import(here('js/catalog.js')); loadWeapons(); await needAll();
 const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js')), { Bot, PRESETS }=await import(here('js/bot.js')), { kitOf }=await import(here('js/boss.js'));
 const shapes={ ...JSON.parse(read('data/weapons.json')).weapons };
-for (const [f,names] of [['scout',{ STICK:'scout' }],['depraved',{ SPLINTER:'depraved' }],['sergeant',{ STICKS:'sergeant' }],['knight',{ SWORD:'knight' }],['hatamoto',{ SWORD:'hatamoto' }],['samurai',{ KATANA:'samurai' }],['peasant',{ HOE:'peasant' }]]) { const M=await import(here(`js/${f}-model.js`)), R=(await import(here('js/mobs.js'))).MOBS.find(m => m.id===f); for (const k in names) { const arm=new R.Sim({ practice:true, mob:f }).spec.arm; shapes[arm]=M[k]; } }
+for (const [f,names] of [['scout',{ STICK:'scout' }],['depraved',{ SPLINTER:'depraved' }],['sergeant',{ STICKS:'sergeant' }],['knight',{ SWORD:'knight' }],['hatamoto',{ SWORD:'hatamoto' }],['samurai',{ KATANA:'samurai' }],['peasant',{ HOE:'peasant' }]]) { const M=await import(urlOf(f+'-model')), R=(await import(here('js/mobs.js'))).MOBS.find(m => m.id===f); for (const k in names) { const arm=new R.Sim({ practice:true, mob:f }).spec.arm; shapes[arm]=M[k]; } }
 Object.assign(shapes,(await import(here('js/orcmob-model.js'))).WEAPONS);
 const { bossAxe }=await import(here('js/orc-moves.js'));
 const { sorted }=await import(here('js/attack-types.js'));

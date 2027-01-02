@@ -1,6 +1,6 @@
 // Which system every script belongs to, and which systems it may use. test/boundaries.test.mjs holds the code to it. node tools/layers.mjs lists every import that goes the wrong way.
 // The names are the folders the scripts will move to; until then they all stand in js/. A name that ends in * means every script that begins with it. The first line that fits counts.
-import fs from 'node:fs';
+import { SCRIPTS, textOf, importsOf } from './scripts.mjs';
 const PLACES={
   definitions:'numbers weapons weapon-classes attack-types moves items levels registry catalog body pose blades jump-spots version ends handling',
   rules:'sim push backstab landing edges sight aim grabs wards effects tools bot brawl run chests drills',
@@ -22,12 +22,11 @@ export const MAY={ definitions:[], rules:['definitions'], engines:['definitions'
   content:['definitions','rules','engines','drawing','sound'], online:['definitions','rules','engines'], app:['definitions','rules','engines','content','drawing','sound','online'] };
 // The catalog has to know which maps there are, so it alone may import their cards.
 const fine=(from, to) => from==='catalog'&&to.endsWith('-card');
-const js=new URL('../js/',import.meta.url), fits=(name, list) => list.split(' ').some(p => p.endsWith('*')?name.startsWith(p.slice(0,-1)):p===name);
-export const SCRIPTS=fs.readdirSync(js).filter(f => f.endsWith('.js')).map(f => f.slice(0,-3)).sort();
+const fits=(name, list) => list.split(' ').some(p => p.endsWith('*')?name.startsWith(p.slice(0,-1)):p===name);
 export const placesOf=name => Object.keys(PLACES).filter(k => fits(name,PLACES[k])), placeOf=name => placesOf(name)[0];
 // wrong: imports of a system that the script's own may not use. across: from one map's things to another's. Only imports at the top count: what is fetched later goes through the cards.
 export function crossings() { const wrong=[], across=[];
-  for (const from of SCRIPTS) for (const to of new Set([...fs.readFileSync(new URL(from+'.js',js),'utf8').matchAll(/(?:from|import)\s*'\.\/([\w-]+)\.js'/g)].map(m => m[1]))) {
+  for (const from of SCRIPTS) for (const to of importsOf(textOf(from))) {
     const [a,mapA]=placeOf(from).split('/'), [b,mapB]=placeOf(to).split('/'), line=`${from} uses ${to} (${a} > ${b})`;
     if (a!==b) { if (!MAY[a].includes(b)&&!fine(from,to)) wrong.push(line); } else if (a==='content'&&mapA!==mapB) across.push(`${from} uses ${to} (${mapA} > ${mapB})`); }
   return { wrong, across }; }

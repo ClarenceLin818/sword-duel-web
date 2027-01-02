@@ -1,11 +1,9 @@
 // Writes js/blades.js: where each weapon is while it can hit, from the poses the view draws. Run it again after changing an
 // attack in js/moves.js, a time in js/weapon-classes.js or a weapon in data/weapons.json: node tools/blades.mjs
 // For enemies with a weapon of a class also which jumps clear each of their blows.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+import fs from 'node:fs'; import { forNode } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
-// js/pose.js names three.js the way browsers find it, so Node gets a copy with full paths
-const copy=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'blades-')),'pose.mjs'); fs.writeFileSync(copy,read('js/pose.js').replace("'three'",`'${here('vendor/three.min.js')}'`).replaceAll(/'\.\/([\w-]+\.js)'/g,(_,f) => `'${here('js/'+f)}'`));
-const { solve }=await import(pathToFileURL(copy)), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
+const { solve }=await import(forNode('pose')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/sim.js'));
 loadWeapons(); const shapes=JSON.parse(read('data/weapons.json')).weapons;
 const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it

@@ -3,9 +3,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadWeapons } from '../js/sim.js';
 import { IslandSim } from '../js/island.js';
 import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-import { LINES as BARRIERS } from '../js/registry.js'; for (const id of ['island','canyon','kingdom','samurai']) await import(`../js/${id}-barriers.js`);
+import { LINES as BARRIERS } from '../js/registry.js'; for (const id of ['island','canyon','kingdom','samurai']) await import(urlOf(id+'-barriers'));
 import { found } from '../tools/barriers.mjs';
-import { needAll, LEVELS } from '../js/catalog.js'; await needAll();
+import { urlOf } from '../tools/scripts.mjs'; import { needAll, LEVELS } from '../js/catalog.js'; await needAll();
 loadWeapons();
 const game=Sim => { const g=new Sim({ seed:4, god:true }); g.begin([0]); if (g.s.lever!==undefined) g.s.lever=9; return g; };
 const pieces=lines => lines.flatMap(l => { const all=[]; for (let i=3;i<l.length;i+=3) all.push([l[i-3],l[i-1],l[i],l[i+2]]); return all; });

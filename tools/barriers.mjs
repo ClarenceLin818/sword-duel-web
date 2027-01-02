@@ -5,7 +5,7 @@ import * as ISLE from '../js/island-map.js';
 import { CANYON as CANYON_MAP } from '../js/canyon-map.js';
 import { LAND as KINGDOM } from '../js/kingdom-map.js';
 import * as CASTLE from '../js/samurai-map.js';
-import { over, rimmed } from '../js/edges.js';
+import { over, rimmed } from '../js/edges.js'; import { urlOf } from './scripts.mjs';
 const CANYON=CANYON_MAP.land, H=.5, LEAST=6, PIECE=1.5, NEAR=.07; // H: between two places, in metres. LEAST: smaller steep patches are left out, in places. PIECE: the longest straight piece, so that a line follows the ground. NEAR: how far a line may be from what was found
 const LANDS={ isle:{ land:ISLE, bars:ISLE.bars, ground:ISLE.ground, open:(x,z) => ISLE.open(x,z,true), from:ISLE.at(...ISLE.SPAWN.at), x:[-12,204], z:[-24,97] }, canyon:{ land:CANYON, bars:(x,z,y) => CANYON.bars(x,z,y,true), ground:CANYON.ground, open:(x,z) => CANYON.open(x,z,true,true), from:CANYON.at(...CANYON.SPAWN.at), x:[-8,228], z:[-52,40] },
   kingdom:{ land:KINGDOM, walled:true, bars:(x,z,y) => KINGDOM.bars(x,z,y,true), ground:KINGDOM.ground, open:(x,z) => KINGDOM.open(x,z,true,true), from:KINGDOM.at(...KINGDOM.SPAWN.at), x:[-8,264], z:[-32,50] },
@@ -40,6 +40,6 @@ export function trace({ land, walled, bars, ground, open:bare, from, x:[X0,X1], 
 export const found=(...only) => Object.fromEntries(Object.entries(LANDS).filter(([id]) => !only.length||only.includes(id)).map(([id,L]) => [id,trace(L)]));
 if (import.meta.url===`file://${process.argv[1]}`) {
   const all=found(...process.argv.slice(2)), rows=l => `[\n${l.map(x => JSON.stringify(x)).join(',\n')}]`, FILES={ isle:'island', canyon:'canyon', kingdom:'kingdom', castle:'samurai' }; // the first word of each level's files
-  for (const [id,{ edge, hill }] of Object.entries(all)) { const file=new URL(`../js/${FILES[id]}-barriers.js`,import.meta.url), where=/stopped (?:in|on|along) (.*?) though/; const name=fs.existsSync(file)?where.exec(fs.readFileSync(file,'utf8'))?.[0]||`stopped in ${id} though`:`stopped in ${id} though`;
+  for (const [id,{ edge, hill }] of Object.entries(all)) { const file=urlOf(FILES[id]+'-barriers'), where=/stopped (?:in|on|along) (.*?) though/; const name=fs.existsSync(file)?where.exec(fs.readFileSync(file,'utf8'))?.[0]||`stopped in ${id} though`:`stopped in ${id} though`;
     fs.writeFileSync(file,`// Where the player is ${name} nothing stands there. Made by tools/barriers.mjs from the land, so change it there.\n// Lines of points, x, y and z in metres one after another. edge: nobody gets past it. hill: too steep to walk up, only at a slant. Whoever walks down it slides.\nimport { LINES } from './registry.js';\nLINES.${id}={ edge:${rows(edge)},\nhill:${rows(hill)} };\n`); }
   for (const [id,l] of Object.entries(all)) console.log(id,Object.entries(l).map(([k,v]) => `${k}: ${v.length} lines, ${v.reduce((n,x) => n+x.length/3,0)} points`).join('; ')); }

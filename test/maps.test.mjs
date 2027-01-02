@@ -1,5 +1,5 @@
 // What has to be true of every map, whichever it is: a new one is checked by this as soon as its card is in catalog.js. And of the list itself: names, numbers, files, and that each level works without the others.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { textOf, importsOf, fetchesOf } from '../tools/scripts.mjs';
 import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/catalog.js';
 import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS } from '../js/sim.js';
 import { CAST, ROADS } from '../js/registry.js'; import { RUN, drawn, runCard } from '../js/run.js'; import { stageOf, runOf } from '../js/lands.js'; import { DEFAULT_KEYS } from '../js/input.js';
@@ -32,7 +32,7 @@ for (const L of LANDS) {
     for (const f of l.FIRES) near(l.at(...f.at),3,f.name); for (const c of l.CHESTS) if (!c.up&&!c.after) near(l.at(...c.at),2,`chest with ${c.holds}`); g.s.f.forEach((f,i) => { if (f.mood&&i<l.MOBS.length-1&&!f.up&&!l.MOBS[i-1]?.up) near([f.x,f.z],1.5,`${f.w}, number ${i}`); }); const way=l.CANNON||l.DOOR; near(way.at?l.at(...way.at):[way.x,way.z||0],l.CANNON?6:3,'the way to the boss'); });
   test(`maps, ${L.id}: it can be finished, has its sound, barriers and picture, and everything stands on the picture`, async () => {
     const g=game(L.id), l=g.land, P=PICTURES[L.id]; assert.ok(l.PORTAL||g.vows||L.tier===0,'a portal, or an ending of its own'); assert.ok(fs.existsSync(file(`img/level-${L.id}.jpg`))); g.s.f.forEach(f => { if (f?.mood) assert.ok(f.x>P.x&&f.x<P.x+P.w&&f.z>P.z&&f.z<P.z+P.h,f.w); });
-    const src=String(L.world), world=/import\('(.*?)'\)/.exec(src)[1].slice(2), code=fs.readFileSync(file('js/'+world),'utf8'); assert.ok(code.includes(`WORLDS.${L.id}=`)&&code.includes(`FORGET.${L.id}=`)); const [,bars]=/'\.\/([\w-]+-barriers\.js)'/.exec(code), [,sound]=/'\.\/([\w-]+-sound\.js)'/.exec(code); assert.ok(fs.readFileSync(file('js/'+bars),'utf8').includes(`LINES.${L.id}=`)); assert.ok(fs.readFileSync(file('js/'+sound),'utf8').includes(`PLANS.${L.id}=`));
+    const code=textOf(fetchesOf(L.world)[0]), brings=importsOf(code), says=(end, what) => assert.ok(textOf(brings.find(f => f.endsWith(end))).includes(what),what); assert.ok(code.includes(`WORLDS.${L.id}=`)&&code.includes(`FORGET.${L.id}=`)); says('-barriers',`LINES.${L.id}=`); says('-sound',`PLANS.${L.id}=`);
     for (const s of SPOTS.filter(s => s.land===L.id)) assert.ok(g.open(s.from[0],s.from[1],g.p)>0,s.name); });
   test(`maps, ${L.id}: its land can be forgotten and comes back the same`, async () => { const l=game(L.id).land; l.ground(5,0); const V=JSON.stringify(l.V), n=l.TRI.length; assert.ok(n>1000); l.forget(); assert.equal(l.V.length,0); l.ground(5,0); assert.equal(l.TRI.length,n); assert.equal(JSON.stringify(l.V),V); }); }
 

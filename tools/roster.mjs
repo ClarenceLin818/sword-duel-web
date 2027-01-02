@@ -1,8 +1,8 @@
 // Prints every weapon, mob and boss with its health, posture and damage, side by side, read from the game's own code.
 // To look numbers up or compare them: node tools/roster.mjs
 // The numbers themselves live where the last column says.
-import fs from 'node:fs';
-const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
+import { SCRIPTS, pathOf, textOf } from './scripts.mjs';
+const here=f => new URL('../'+f,import.meta.url);
 const { loadWeapons, ARMS, RULES, WEAPON_IDS, ATTACKS }=await import(here('js/sim.js')); loadWeapons();
 await (await import(here('js/catalog.js'))).needAll();
 const { CLASSES, VARIANTS, TEMPO, beat, blowsWith, speedOf }=await import(here('js/weapon-classes.js')), { NUMBERS }=await import(here('js/numbers.js'));
@@ -11,7 +11,7 @@ const n=v => v==null?'':typeof v==='number'?String(Math.round(v*100)/100):String
 const moves=M => Object.entries(M).filter(([,m]) => (m.damage??0)>0||m.hits?.some(h => h.damage>0)).map(([k,m]) => `${k} ${n(m.damage||Math.max(...m.hits.map(h => h.damage||0)))}`).join(', ');
 const KEYS={ boss:'toast', paladin:'bright', orc:'chop' }, where=(id, m) => `${KEYS[id]||id} in js/numbers.js; rules in ${fileOf(m)||'js/boss.js'}`; // a boss's name in numbers.js, where it differs from his kit's
 const classOf=S => S.name==='Armed'?Object.getPrototypeOf(S).name:S.name; // a boss's class is wrapped by boss-gun.js
-const fileOf=m => { const hit=fs.readdirSync(here('js/')).find(f => read('js/'+f).includes(`export class ${classOf(m.Sim)} `)); return hit?'js/'+hit:''; };
+const fileOf=m => { const hit=SCRIPTS.find(f => textOf(f).includes(`export class ${classOf(m.Sim)} `)); return hit?pathOf(hit):''; };
 export function roster() {
   const out=['# Roster: every number that decides a fight','',
     'The numbers live where the last column says.','',
