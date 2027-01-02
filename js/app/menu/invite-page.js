@@ -3,10 +3,10 @@
 // The page that makes an invite, to a duel or to the boss fight.
 export function invitePage({ game, note, open, act, back, which, room, weapon, next, name, ui }) {
   return boss => {
-    const h = boss ? 'Fight with friends' : 'Duel a friend',
+    const heading = boss ? 'Fight with friends' : 'Duel a friend',
       other = game.hosting && game.hostKind !== (boss ? 'boss' : '');
     return other
-      ? { h, big: 1, rows: [note(open()), act('Cancel the invite', () => game.cancel()), act('Back', back)] }
+      ? { h: heading, big: 1, rows: [note(open()), act('Cancel the invite', () => game.cancel()), act('Back', back)] }
       : game.hosting && boss
         ? {
             h: 'Waiting room',
@@ -38,7 +38,7 @@ export function invitePage({ game, note, open, act, back, which, room, weapon, n
           }
         : game.hosting
           ? {
-              h,
+              h: heading,
               big: 1,
               rows: [
                 note(game.link ? 'Send your friend this link. The duel starts as soon as they join.' : 'Making your link…'),
@@ -49,7 +49,7 @@ export function invitePage({ game, note, open, act, back, which, room, weapon, n
               ],
             }
           : {
-              h,
+              h: heading,
               sub: boss ? `Up to four of you against ${next().name}, each in your own browser.` : 'You both play in your own browser.',
               big: 1,
               rows: [

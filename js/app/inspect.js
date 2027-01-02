@@ -3,45 +3,217 @@ import { ARMS, MOBILE, PICKUP, RULES, TICK } from '../rules/sim.js';
 import { kitOf } from '../engines/boss.js';
 import { INK } from '../drawing/view.js';
 import { describe, attackName } from '../online/fight-log.js';
-const sec=x => x.toFixed(2), SPEEDS=[1,.5,.25,.1];
+const sec = x => x.toFixed(2),
+  SPEEDS = [1, 0.5, 0.25, 0.1];
 
 // What a fighter is doing, as a bar: how long it lasts, where it is now, and the stretches that matter.
-export function doing(sim, f) {
-  const s=sim.s, held=s.now-f.blockAt;
-  if (f.state==='attack') { const m=ARMS[f.w].M[f.move], hit=m.ahead??m.hit, n=attackName(f.move).replace(/^(the|a) /,''), empty=f.move==='throw'||m.punch; return { name:n[0].toUpperCase()+n.slice(1), t:f.t, total:m.total, parts:[[0,hit,INK.wind],[hit,m.end,INK.hit],...(empty?[]:[[m.guard,m.total,INK.guard]])] }; } // nobody can block without a weapon
-  if (MOBILE[f.state]) { const m=MOBILE[f.state]; return { name:{ dash:'Dash', roll:'Roll', jump:'Jump' }[f.state], t:f.t, total:m.total, parts:[...(m.safe?[[...m.safe,INK.safe]]:[]),[m.block,m.total,INK.guard]] }; }
-  if (f.state==='pickup') return { name:'Picking up the weapon', t:f.t, total:PICKUP.total, parts:[[PICKUP.block,PICKUP.total,INK.guard]] };
-  if (f.state==='hit') return { name:'Hit', t:f.t, total:f.hitFor, parts:[[f.hitGuard,f.hitFor,INK.guard]] };
-  if (f.state==='recoil') return { name:'Thrown back by a parry', t:f.t, total:f.lockFor, parts:[] };
-  if (f.state==='stagger') return { name:'Staggered', t:f.t, total:f.giant?kitOf(f).spec.kneel:RULES.stagger, parts:[] };
-  if (f.state==='dead') return { name:'Down', t:0, total:1, parts:[] };
-  if (sim.guarding(f)) { const w=Math.max(0,f.window), total=.6; return { name:held<=w?'Block, can parry':'Block', t:Math.min(held,total), total, parts:[[0,w,INK.parry],[w,total,INK.guard]] }; }
-  return { name:f.sprint?'Sprint':f.armed?'Free':'Unarmed', t:0, total:1, parts:[] };
+export function doing(sim, fighter) {
+  const state = sim.s,
+    held = state.now - fighter.blockAt;
+  if (fighter.state === 'attack') {
+    const attack = ARMS[fighter.w].M[fighter.move],
+      hit = attack.ahead ?? attack.hit,
+      name = attackName(fighter.move).replace(/^(the|a) /, ''),
+      empty = fighter.move === 'throw' || attack.punch;
+    return {
+      name: name[0].toUpperCase() + name.slice(1),
+      t: fighter.t,
+      total: attack.total,
+      parts: [[0, hit, INK.wind], [hit, attack.end, INK.hit], ...(empty ? [] : [[attack.guard, attack.total, INK.guard]])],
+    };
+  } // nobody can block without a weapon
+  if (MOBILE[fighter.state]) {
+    const dash = MOBILE[fighter.state];
+    return {
+      name: { dash: 'Dash', roll: 'Roll', jump: 'Jump' }[fighter.state],
+      t: fighter.t,
+      total: dash.total,
+      parts: [...(dash.safe ? [[...dash.safe, INK.safe]] : []), [dash.block, dash.total, INK.guard]],
+    };
+  }
+  if (fighter.state === 'pickup')
+    return { name: 'Picking up the weapon', t: fighter.t, total: PICKUP.total, parts: [[PICKUP.block, PICKUP.total, INK.guard]] };
+  if (fighter.state === 'hit')
+    return { name: 'Hit', t: fighter.t, total: fighter.hitFor, parts: [[fighter.hitGuard, fighter.hitFor, INK.guard]] };
+  if (fighter.state === 'recoil') return { name: 'Thrown back by a parry', t: fighter.t, total: fighter.lockFor, parts: [] };
+  if (fighter.state === 'stagger')
+    return { name: 'Staggered', t: fighter.t, total: fighter.giant ? kitOf(fighter).spec.kneel : RULES.stagger, parts: [] };
+  if (fighter.state === 'dead') return { name: 'Down', t: 0, total: 1, parts: [] };
+  if (sim.guarding(fighter)) {
+    const window = Math.max(0, fighter.window),
+      total = 0.6;
+    return {
+      name: held <= window ? 'Block, can parry' : 'Block',
+      t: Math.min(held, total),
+      total,
+      parts: [
+        [0, window, INK.parry],
+        [window, total, INK.guard],
+      ],
+    };
+  }
+  return { name: fighter.sprint ? 'Sprint' : fighter.armed ? 'Free' : 'Unarmed', t: 0, total: 1, parts: [] };
 }
 export class Inspector {
   constructor(ui) {
-    this.ui=ui; this.lines=[]; const e=this.el=document.querySelector('#insp'), key=[['wind','Winding up'],['hit','Can hit'],['guard','Can block'],['parry','Can parry'],['safe','Can’t be hit']];
-    e.innerHTML='<div class="ctl"><button type="button"></button><button type="button">Step</button><button type="button"></button></div>'+'<div><div class="who2"><b></b><span></span></div><div class="line"><div></div><u></u></div><div class="nums"></div></div>'.repeat(2)
-      +`<div class="key">${key.map(([k,t]) => `<span><i style="background:${INK[k]}"></i>${t}</span>`).join('')}</div><div class="nums net"></div><ol></ol>`;
-    this.ctl=[...e.querySelectorAll('.ctl button')]; this.rows=[...e.children].slice(1,3); this.net=e.querySelector('.net'); this.list=e.querySelector('ol');
-    const acts=[() => this.pause(),() => this.step(),() => this.slower()]; this.ctl.forEach((b,i) => { b.onclick=() => { acts[i](); document.querySelector('#stage').focus({ preventScroll:true }); }; });
-    addEventListener('keydown',x => { const G=ui.G; if (ui.open||G.mode==='title'||x.ctrlKey||x.metaKey||x.altKey) return; const k=x.key.toLowerCase(), bound=Object.values(G.S.keys).some(([n]) => n.toLowerCase()===k); if (bound) return;
-      if (k==='i'&&!x.repeat) { G.S.inspect=G.S.inspect==='On'?'Off':'On'; G.apply(); } else if (this.on&&G.mode==='ai') { if (k==='p'&&!x.repeat) this.pause(); if (k==='.') this.step(); if (k===','&&!x.repeat) this.slower(); } });
+    this.ui = ui;
+    this.lines = [];
+    const box = (this.el = document.querySelector('#insp')),
+      key = [
+        ['wind', 'Winding up'],
+        ['hit', 'Can hit'],
+        ['guard', 'Can block'],
+        ['parry', 'Can parry'],
+        ['safe', 'Can’t be hit'],
+      ];
+    box.innerHTML =
+      '<div class="ctl"><button type="button"></button><button type="button">Step</button><button type="button"></button></div>' +
+      '<div><div class="who2"><b></b><span></span></div><div class="line"><div></div><u></u></div><div class="nums"></div></div>'.repeat(
+        2,
+      ) +
+      `<div class="key">${key.map(([kind, title]) => `<span><i style="background:${INK[kind]}"></i>${title}</span>`).join('')}</div>` +
+      `<div class="nums net"></div><ol></ol>`;
+    this.ctl = [...box.querySelectorAll('.ctl button')];
+    this.rows = [...box.children].slice(1, 3);
+    this.net = box.querySelector('.net');
+    this.list = box.querySelector('ol');
+    const acts = [() => this.pause(), () => this.step(), () => this.slower()];
+    this.ctl.forEach((button, i) => {
+      button.onclick = () => {
+        acts[i]();
+        document.querySelector('#stage').focus({ preventScroll: true });
+      };
+    });
+    addEventListener('keydown', event => {
+      const game = ui.G;
+      if (ui.open || game.mode === 'title' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const pressed = event.key.toLowerCase(),
+        bound = Object.values(game.S.keys).some(([name]) => name.toLowerCase() === pressed);
+      if (bound) return;
+      if (pressed === 'i' && !event.repeat) {
+        game.S.inspect = game.S.inspect === 'On' ? 'Off' : 'On';
+        game.apply();
+      } else if (this.on && game.mode === 'ai') {
+        if (pressed === 'p' && !event.repeat) this.pause();
+        if (pressed === '.') this.step();
+        if (pressed === ',' && !event.repeat) this.slower();
+      }
+    });
   }
-  get on() { return this.ui.S.inspect==='On'; }
-  pause() { this.ui.G.held=!this.ui.G.held; }
-  step() { const G=this.ui.G; G.held=true; G.steps=1; } // buttons pressed while paused count on this step
-  slower() { const G=this.ui.G; G.speed=SPEEDS[(SPEEDS.indexOf(G.speed)+1)%SPEEDS.length]; }
-  who(i) { return this.ui.G.fight.labelOf(i); }
-  add(e) { const s=this.ui.G.sim.s; if (e.kind==='round'||e.kind==='map') this.lines=[]; const text=describe(e,i => this.who(i)); if (!text) return; this.lines.unshift([sec(s.now),text]); this.lines.length=Math.min(this.lines.length,5); this.fresh=true; }
+  get on() {
+    return this.ui.S.inspect === 'On';
+  }
+  pause() {
+    this.ui.G.held = !this.ui.G.held;
+  }
+  step() {
+    const game = this.ui.G;
+    game.held = true;
+    game.steps = 1;
+  } // buttons pressed while paused count on this step
+  slower() {
+    const game = this.ui.G;
+    game.speed = SPEEDS[(SPEEDS.indexOf(game.speed) + 1) % SPEEDS.length];
+  }
+  who(i) {
+    return this.ui.G.fight.labelOf(i);
+  }
+  add(event) {
+    const state = this.ui.G.sim.s;
+    if (event.kind === 'round' || event.kind === 'map') this.lines = [];
+    const text = describe(event, i => this.who(i));
+    if (!text) return;
+    this.lines.unshift([sec(state.now), text]);
+    this.lines.length = Math.min(this.lines.length, 5);
+    this.fresh = true;
+  }
   frame() {
-    const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;
-    const sim=G.sim, s=sim.s, ai=G.mode==='ai', d=sim.dist(G.me); ui.put('ictl',ai+'/'+G.held+'/'+G.speed,() => { this.ctl[0].parentElement.hidden=!ai; this.ctl[0].textContent=G.held?'Resume':'Pause'; this.ctl[0].classList.toggle('on',G.held); this.ctl[2].textContent=`Speed ${G.speed*100}%`; });
-    [G.me,G.foe].forEach((i,k) => { const f=s.f[i], r=this.rows[k], x=doing(sim,f), pc=v => (100*v/x.total).toFixed(1)+'%', q=c => r.querySelector(c), m=f.state==='attack'&&ARMS[f.w].M[f.move];
-      ui.put('iw'+k,this.who(i),t => { q('b').textContent=t; }); ui.put('in'+k,x.name+(['Free','Unarmed','Sprint','Down'].includes(x.name)?'':` ${sec(x.t)} of ${sec(x.total)} s`),t => { q('span').textContent=t; });
-      ui.put('ib'+k,x.name+f.w+x.parts.map(p => p[1]).join(),() => { q('.line div').innerHTML=x.parts.map(([a,b,c]) => `<i style="left:${pc(a)};width:${pc(b-a)};background:${c}"></i>`).join(''); }); q('.line u').style.left=pc(Math.min(x.t,x.total));
-      const lock=Math.max(0,f.lockUntil-s.now), wait=Math.max(0,f.coolAt-s.now); ui.put('ix'+k,`Health ${f.health}, posture ${Math.round(f.posture)} of ${sim.full(f)}`+(m?f.move==='throw'?`, flies ${m.travel} m`:m.sure?', can’t miss':`, reach ${m.reach.toFixed(2)} m`:lock>0&&f.state!=='stagger'?`, can act in ${sec(lock)} s`:wait>0&&!MOBILE[f.state]?`, next dash in ${sec(wait)} s`:''),t => { q('.nums').textContent=t; }); });
-    const S=G.session, st=S?.stats; ui.put('inet',`${d.toFixed(2)} m apart`+(ai||!S?'':`. Ping ${Math.round(S.rtt)} ms, your buttons act after ${Math.round(S.delay*TICK*1000)} ms. Corrected for late buttons ${st.rollbacks} times, by up to ${Math.round(st.deepest*TICK*1000)} ms.`),t => { this.net.textContent=t; });
-    if (this.fresh) { this.fresh=false; this.list.replaceChildren(...this.lines.map(([t,x]) => { const li=document.createElement('li'), b=document.createElement('b'); b.textContent=t; li.append(b,x); return li; })); }
+    const ui = this.ui,
+      game = ui.G;
+    ui.put('insp', this.on, isOn => {
+      this.el.hidden = !isOn;
+      this.fresh = true;
+    });
+    if (!this.on || ui.open) return;
+    const sim = game.sim,
+      state = sim.s,
+      ai = game.mode === 'ai',
+      distance = sim.dist(game.me);
+    ui.put('ictl', ai + '/' + game.held + '/' + game.speed, () => {
+      this.ctl[0].parentElement.hidden = !ai;
+      this.ctl[0].textContent = game.held ? 'Resume' : 'Pause';
+      this.ctl[0].classList.toggle('on', game.held);
+      this.ctl[2].textContent = `Speed ${game.speed * 100}%`;
+    });
+    [game.me, game.foe].forEach((i, number) => {
+      const fighter = state.f[i],
+        row = this.rows[number],
+        now = doing(sim, fighter),
+        pc = value => ((100 * value) / now.total).toFixed(1) + '%',
+        part = selector => row.querySelector(selector),
+        attack = fighter.state === 'attack' && ARMS[fighter.w].M[fighter.move];
+      ui.put('iw' + number, this.who(i), text => {
+        part('b').textContent = text;
+      });
+      ui.put(
+        'in' + number,
+        now.name + (['Free', 'Unarmed', 'Sprint', 'Down'].includes(now.name) ? '' : ` ${sec(now.t)} of ${sec(now.total)} s`),
+        text => {
+          part('span').textContent = text;
+        },
+      );
+      ui.put('ib' + number, now.name + fighter.w + now.parts.map(part => part[1]).join(), () => {
+        part('.line div').innerHTML = now.parts
+          .map(([from, to, kind]) => `<i style="left:${pc(from)};width:${pc(to - from)};background:${kind}"></i>`)
+          .join('');
+      });
+      part('.line u').style.left = pc(Math.min(now.t, now.total));
+      const lock = Math.max(0, fighter.lockUntil - state.now),
+        wait = Math.max(0, fighter.coolAt - state.now);
+      ui.put(
+        'ix' + number,
+        `Health ${fighter.health}, posture ${Math.round(fighter.posture)} of ${sim.full(fighter)}` +
+          (attack
+            ? fighter.move === 'throw'
+              ? `, flies ${attack.travel} m`
+              : attack.sure
+                ? ', can’t miss'
+                : `, reach ${attack.reach.toFixed(2)} m`
+            : lock > 0 && fighter.state !== 'stagger'
+              ? `, can act in ${sec(lock)} s`
+              : wait > 0 && !MOBILE[fighter.state]
+                ? `, next dash in ${sec(wait)} s`
+                : ''),
+        text => {
+          part('.nums').textContent = text;
+        },
+      );
+    });
+    const session = game.session,
+      stats = session?.stats;
+    ui.put(
+      'inet',
+      `${distance.toFixed(2)} m apart` +
+        (ai || !session
+          ? ''
+          : `. Ping ${Math.round(session.rtt)} ms, ` +
+          `your buttons act after ${Math.round(session.delay * TICK * 1000)} ms. ` +
+          `Corrected for late buttons ${stats.rollbacks} times, by up to ${Math.round(stats.deepest * TICK * 1000)} ms.`),
+      text => {
+        this.net.textContent = text;
+      },
+    );
+    if (this.fresh) {
+      this.fresh = false;
+      this.list.replaceChildren(
+        ...this.lines.map(([time, now]) => {
+          const li = document.createElement('li'),
+            stamp = document.createElement('b');
+          stamp.textContent = time;
+          li.append(stamp, now);
+          return li;
+        }),
+      );
+    }
   }
 }

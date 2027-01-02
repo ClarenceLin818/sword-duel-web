@@ -12,195 +12,647 @@ import * as sound from '../sound/audio.js';
 import { PIECES } from '../sound/music.js';
 import { gained } from './souls-bar.js';
 
-export function createEventSounds({ G, view, input, getUi }) {
-  const solo=(kit, move, t) => { const w=kit?.solo?.[move]; return !!w&&t>w[0]&&t<w[1]; }; // see solo in boss.js
-  const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
+export function createEventSounds({ G: game, view, input, getUi }) {
+  const solo = (kit, move, time) => {
+    const span = kit?.solo?.[move];
+    return !!span && time > span[0] && time < span[1];
+  }; // see solo in boss.js
+  const jar = (what, suffered) => {
+    const who = suffered ? 1 : 0;
+    view.bump(IMPACT.shake[what][who], IMPACT.dip[what][who]);
+  };
   // What only happens on Scout Island and in Orc Canyon.
-  const onIsland=e => { const s=G.sim.s, f=s.f[e.by], own=e.by===G.me; // own: this player did it, and not a friend
-    if (e.kind==='sip') { const g=sound.play('drink',{ exact:true }); if (own) G.gulps=g; }
-    if (e.kind==='spare'&&own) { G.gulps?.gain.setTargetAtTime(0,G.gulps.context.currentTime,.03); G.gulps=null; }
-    if (e.kind==='healed') { sound.play('heal',{ exact:true }); view.spark('heal',f,f); }
-    if (e.kind==='portal') { for (const [t,name,pitch,loud] of OPENS) soon(t,name,{ pitch, loud }); view.rumble(.7,1.2); }
-    if (e.kind==='through') { input.locked=false; for (const [t,name,pitch,loud] of AWAY) for (let n=0;n<G.sim.crew.length;n++) sounded(t+n*TELEPORT.each,name,{ pitch:pitch*(1+.06*n), loud, exact:true }); }
-    if (e.kind==='bonk') {
-      sound.play('bonk',{ loud:1.25 }); soon(.35,'heal',{ pitch:1.25, loud:.8, exact:true }); view.bonk(e.vs); view.bump(e.vs===G.me?1.2:own?.7:.3);
-      if (e.vs===G.me) getUi().shout(`You’re back up|${G.nameOf(e.by)} brought you back`,2.2); }
-    if (e.kind==='open') sound.play(lookOf(G.sim.stock[e.chest].spot,G.sim.road).sound,{ exact:true });
-    if (e.kind==='found') {
-      view.spark('heal',f,f);
-      if (e.boon&&own) {
-        sound.play('swing',{ pitch:1.4, loud:.6 }); G.fight.tookGift();
-        getUi().shout(gotten(e.what,a => getUi().key(a),G.sim),G.fight.giftShout); } }
-    if (e.kind==='boon'&&own) sound.play('fall',{ pitch:1.5, loud:.6 });
-    if (e.kind==='lever') {
-      sound.play('woodblock',{ pitch:.6, loud:1.2 }); sound.play('crack',{ pitch:.7, loud:.8 }); view.bump(own?.8:0);
-      if (e.bridge) for (let i=1;i<9;i++) soon(i*.55,'crack',{ pitch:.5+.04*(i%3), loud:.35 }); }
+  const onIsland = event => {
+    const state = game.sim.s,
+      fighter = state.f[event.by],
+      own = event.by === game.me; // own: this player did it, and not a friend
+    if (event.kind === 'sip') {
+      const gulps = sound.play('drink', { exact: true });
+      if (own) game.gulps = gulps;
+    }
+    if (event.kind === 'spare' && own) {
+      game.gulps?.gain.setTargetAtTime(0, game.gulps.context.currentTime, 0.03);
+      game.gulps = null;
+    }
+    if (event.kind === 'healed') {
+      sound.play('heal', { exact: true });
+      view.spark('heal', fighter, fighter);
+    }
+    if (event.kind === 'portal') {
+      for (const [after, name, pitch, loud] of OPENS) soon(after, name, { pitch, loud });
+      view.rumble(0.7, 1.2);
+    }
+    if (event.kind === 'through') {
+      input.locked = false;
+      for (const [after, name, pitch, loud] of AWAY)
+        for (let number = 0; number < game.sim.crew.length; number++)
+          sounded(after + number * TELEPORT.each, name, { pitch: pitch * (1 + 0.06 * number), loud, exact: true });
+    }
+    if (event.kind === 'bonk') {
+      sound.play('bonk', { loud: 1.25 });
+      soon(0.35, 'heal', { pitch: 1.25, loud: 0.8, exact: true });
+      view.bonk(event.vs);
+      view.bump(event.vs === game.me ? 1.2 : own ? 0.7 : 0.3);
+      if (event.vs === game.me) getUi().shout(`You’re back up|${game.nameOf(event.by)} brought you back`, 2.2);
+    }
+    if (event.kind === 'open') sound.play(lookOf(game.sim.stock[event.chest].spot, game.sim.road).sound, { exact: true });
+    if (event.kind === 'found') {
+      view.spark('heal', fighter, fighter);
+      if (event.boon && own) {
+        sound.play('swing', { pitch: 1.4, loud: 0.6 });
+        game.fight.tookGift();
+        getUi().shout(
+          gotten(event.what, action => getUi().key(action), game.sim),
+          game.fight.giftShout,
+        );
+      }
+    }
+    if (event.kind === 'boon' && own) sound.play('fall', { pitch: 1.5, loud: 0.6 });
+    if (event.kind === 'lever') {
+      sound.play('woodblock', { pitch: 0.6, loud: 1.2 });
+      sound.play('crack', { pitch: 0.7, loud: 0.8 });
+      view.bump(own ? 0.8 : 0);
+      if (event.bridge) for (let i = 1; i < 9; i++) soon(i * 0.55, 'crack', { pitch: 0.5 + 0.04 * (i % 3), loud: 0.35 });
+    }
     // Kingsbell Road: the drawbridge comes down, the castle's doors groan and give way step by step, and Sir Brightmane is beaten.
-    if (e.kind==='thump') { sound.play('slam',{ pitch:.6, loud:1.2 }); sound.play('woodblock',{ pitch:.4 }); view.bump(1.2); }
-    if (e.kind==='shuts') { soon(.1,'crack',{ pitch:.45, loud:.7 }); soon(1.45,'slam',{ pitch:.5, loud:1.1 }); soon(1.5,'woodblock',{ pitch:.35, loud:1 }); }
-    if (e.kind==='doors') {
-      for (const [t,name,pitch,loud] of G.land.walks?GATE:DOORS) soon(t,name,{ pitch, loud }); view.rumble(.5,G.land.walks?6:9);
-      if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
-    if (e.kind==='crown') { input.locked=false; input.yaw=Math.PI/2; for (const [t,name,pitch,loud] of [CROWN,CROWN2,CROWN3][e.again||0]) soon(t,name,{ pitch, loud }); }
-    if (e.kind==='act') {
-      view.snap=true; input.clear(); if (e.act===1) { input.yaw=G.me===e.by?-Math.PI/2:Math.PI/2; input.pitch=-.1; }
-      if (e.act===2) { for (const t of [0,1,2]) soon(t,'count',{ exact:true, loud:1 }); soon(3,'go',{ exact:true, loud:1 }); } }
-    if (e.kind==='roar') { sound.play('roar',{ exact:true, pitch:[1.05,.9,1.18,.98][G.sim.playerAt?.(e.by)]||1 }); view.bump(1.3); }
-    if (['descend','loot','haul','drops'].includes(e.kind)) for (const [t,name,pitch,loud] of REAPS[e.kind]) soon(t,name,{ pitch, loud });
-    if (e.kind==='vow') sound.play(e.vow===1?'raise':'step',{ loud:.8 });
-    if (e.kind==='freed') { view.bump(1.2); setTimeout(() => { if (!sound.endingPlays()) sound.play('matchwon',{ exact:true }); },700); }
-    if (e.kind==='raise') sound.play('swing',{ pitch:1.5, loud:.4 });
-    if (e.kind==='blast') {
-      sound.play('shotgun'); sound.hush(); if (own&&!G.sim.god) cues.push({ at:s.now+.55, by:e.by, gun:true, name:'reload', o:{ exact:true, loud:.7 } });
-      view.blast(e.by,f,!!G.sim.god); view.bump(own?2.1:.7*sound.volume.near,own?1.6:0); }
-    if (e.kind==='souls'&&own) { gained(e.amount); sound.play('menuselect',{ pitch:1.35, exact:true }); }
-    if (e.kind==='level'&&own) { sound.play('heal',{ pitch:1.45, exact:true }); getUi().grew(e.stat); }
-    if (e.kind==='click'&&own) { sound.play('dry',{ exact:true }); getUi().empty(e.what); }
-    if (e.kind==='dry'&&own) getUi().toast(e.full?'You’re at full health.':'No healing pots left.');
-    if (e.kind==='hit'&&e.by&&s.f[e.by].state==='dead') sound.play('fall');
-    if (e.kind==='load') { sound.play('step',{ loud:1.6 }); if (own) { input.locked=false; input.yaw=Math.PI/2; input.pitch=.1; } }
-    if (e.kind==='fire') {
-      if (G.land.ride==='catapult') {
-        sound.play('swing',{ pitch:.45, loud:1.6 }); sound.play('woodblock',{ pitch:.45, loud:1.4 }); } else { sound.play('smash',{ pitch:.6, loud:1.3 }); sound.play('slam',{ pitch:.5, loud:1.3 }); }
-      view.fired=0; view.bump(own?2.4:sound.volume.near,+own); if (own) input.pitch=-.2; }
-    if (e.kind==='sink') { if (e.sea) { sound.play('splash'); view.splash(e.by,f.x,f.z); } }
-    if (e.kind==='back'&&own) { view.snap=true; }
-    if (e.kind==='land'&&e.hard) { sound.play('slam',{ pitch:1.2, loud:.7 }); view.puff(e.by,f.w); view.bump(own?.9:0,own?1.1:0); }
-    if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.thud(e.by,f.w); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
-  const happened=e => {
-    G.fight.countResult(e); if (!G.fight.hearsByDistance||e.by===G.me||e.vs===G.me) getUi().insp.add(e); const s=G.sim.s;
+    if (event.kind === 'thump') {
+      sound.play('slam', { pitch: 0.6, loud: 1.2 });
+      sound.play('woodblock', { pitch: 0.4 });
+      view.bump(1.2);
+    }
+    if (event.kind === 'shuts') {
+      soon(0.1, 'crack', { pitch: 0.45, loud: 0.7 });
+      soon(1.45, 'slam', { pitch: 0.5, loud: 1.1 });
+      soon(1.5, 'woodblock', { pitch: 0.35, loud: 1 });
+    }
+    if (event.kind === 'doors') {
+      for (const [after, name, pitch, loud] of game.land.walks ? GATE : DOORS) soon(after, name, { pitch, loud });
+      view.rumble(0.5, game.land.walks ? 6 : 9);
+      if (own) {
+        input.locked = false;
+        input.yaw = Math.PI / 2;
+        input.pitch = 0.1;
+      }
+    }
+    if (event.kind === 'crown') {
+      input.locked = false;
+      input.yaw = Math.PI / 2;
+      for (const [after, name, pitch, loud] of [CROWN, CROWN2, CROWN3][event.again || 0]) soon(after, name, { pitch, loud });
+    }
+    if (event.kind === 'act') {
+      view.snap = true;
+      input.clear();
+      if (event.act === 1) {
+        input.yaw = game.me === event.by ? -Math.PI / 2 : Math.PI / 2;
+        input.pitch = -0.1;
+      }
+      if (event.act === 2) {
+        for (const after of [0, 1, 2]) soon(after, 'count', { exact: true, loud: 1 });
+        soon(3, 'go', { exact: true, loud: 1 });
+      }
+    }
+    if (event.kind === 'roar') {
+      sound.play('roar', { exact: true, pitch: [1.05, 0.9, 1.18, 0.98][game.sim.playerAt?.(event.by)] || 1 });
+      view.bump(1.3);
+    }
+    if (['descend', 'loot', 'haul', 'drops'].includes(event.kind))
+      for (const [after, name, pitch, loud] of REAPS[event.kind]) soon(after, name, { pitch, loud });
+    if (event.kind === 'vow') sound.play(event.vow === 1 ? 'raise' : 'step', { loud: 0.8 });
+    if (event.kind === 'freed') {
+      view.bump(1.2);
+      setTimeout(() => {
+        if (!sound.endingPlays()) sound.play('matchwon', { exact: true });
+      }, 700);
+    }
+    if (event.kind === 'raise') sound.play('swing', { pitch: 1.5, loud: 0.4 });
+    if (event.kind === 'blast') {
+      sound.play('shotgun');
+      sound.hush();
+      if (own && !game.sim.god) cues.push({ at: state.now + 0.55, by: event.by, gun: true, name: 'reload', o: { exact: true, loud: 0.7 } });
+      view.blast(event.by, fighter, !!game.sim.god);
+      view.bump(own ? 2.1 : 0.7 * sound.volume.near, own ? 1.6 : 0);
+    }
+    if (event.kind === 'souls' && own) {
+      gained(event.amount);
+      sound.play('menuselect', { pitch: 1.35, exact: true });
+    }
+    if (event.kind === 'level' && own) {
+      sound.play('heal', { pitch: 1.45, exact: true });
+      getUi().grew(event.stat);
+    }
+    if (event.kind === 'click' && own) {
+      sound.play('dry', { exact: true });
+      getUi().empty(event.what);
+    }
+    if (event.kind === 'dry' && own) getUi().toast(event.full ? 'You’re at full health.' : 'No healing pots left.');
+    if (event.kind === 'hit' && event.by && state.f[event.by].state === 'dead') sound.play('fall');
+    if (event.kind === 'load') {
+      sound.play('step', { loud: 1.6 });
+      if (own) {
+        input.locked = false;
+        input.yaw = Math.PI / 2;
+        input.pitch = 0.1;
+      }
+    }
+    if (event.kind === 'fire') {
+      if (game.land.ride === 'catapult') {
+        sound.play('swing', { pitch: 0.45, loud: 1.6 });
+        sound.play('woodblock', { pitch: 0.45, loud: 1.4 });
+      } else {
+        sound.play('smash', { pitch: 0.6, loud: 1.3 });
+        sound.play('slam', { pitch: 0.5, loud: 1.3 });
+      }
+      view.fired = 0;
+      view.bump(own ? 2.4 : sound.volume.near, +own);
+      if (own) input.pitch = -0.2;
+    }
+    if (event.kind === 'sink') {
+      if (event.sea) {
+        sound.play('splash');
+        view.splash(event.by, fighter.x, fighter.z);
+      }
+    }
+    if (event.kind === 'back' && own) {
+      view.snap = true;
+    }
+    if (event.kind === 'land' && event.hard) {
+      sound.play('slam', { pitch: 1.2, loud: 0.7 });
+      view.puff(event.by, fighter.w);
+      view.bump(own ? 0.9 : 0, own ? 1.1 : 0);
+    }
+    if (event.kind === 'touchdown') {
+      sound.play('slam', { pitch: 0.8 });
+      view.thud(event.by, fighter.w);
+      view.bump(own ? 1.6 : 0.5 * sound.volume.near, +own);
+      if (own) game.front();
+    }
+  };
+  const happened = event => {
+    game.fight.countResult(event);
+    if (!game.fight.hearsByDistance || event.by === game.me || event.vs === game.me) getUi().insp.add(event);
+    const state = game.sim.s;
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
-    const gi=G.fight.giantIn(e), big=!!s.f[gi]?.giant, rules=big?G.fight.rulesOf(gi):G.sim, apart=big?Math.hypot(s.f[gi].x-s.f[G.me].x,s.f[gi].z-s.f[G.me].z):0;
-    if (big) view.giantOf[gi]?.happened(G.fight.asGiantSees(e,gi)); // What happens between a friend and somebody else is quieter the further away it is.
-    if (G.fight.hearsByDistance) {
-      const far=[e.by,e.vs].filter(i => s.f[i]).map(i => i===G.me?0:Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z)),
-        d=['ko','round','portal','through'].includes(e.kind)?0:Math.min(...far,99), reach=e.kind==='fire'?90:e.kind==='blast'?45:22;
-      if (d>=reach) return; sound.volume.near=Math.min(1,1.25*(1-d/reach)); }
-    try { if (G.fight.hasWorldSound(e.kind)) onIsland(e); sounds(e,s,gi,big,rules,apart); } finally { sound.volume.near=1; } };
-  const sounds=(e,s,gi,big,rules,apart) => {
-    const sides=G.fight.sidesOf(e,big), { other }=sides, a=s.f[sides.first], b=s.f[sides.second], mine=e.by===G.me, near=!G.fight.hasSeveral||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
-    const span=Math.hypot(a.x-b.x,a.z-b.z);
-    const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => s.f[by].giant?big&&rules.kit?.pitch||.62:Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
-    const own=(f,kind) => f.armed&&ARMS[f.w].sounds?.[kind], meets=(kind,by,on) => own(by,kind)||kind!=='hit'&&own(on,kind)||kind; // a wooden weapon sounds of wood, also against metal
-    // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged attack.
-    const later=(name,after,o) => { if (after!=null) cues.push({ at:s.now+after, by:e.by, move:e.move, name, o:{ ...o, loud:(o?.loud??1)*sound.volume.near } }); };
-    const at=s.f[e.by], thrown=e.move==='throw', punch=e.move?.startsWith('punch');
-    if (e.kind==='swing'&&!thrown&&!m(e.by,e.move)?.turns&&!(big&&e.by===gi&&(rules.kit.M[e.move]?.calls||rules.kit.mute?.includes(e.move)))) {
-      const w=m(e.by,e.move); later('swing',(w.ahead??w.hit)/pace(at)-.1-e.since,punch?{ pitch:1.35, loud:.5 }:{ pitch:pitch(e.by,e.move) }); }
+    const gi = game.fight.giantIn(event),
+      big = !!state.f[gi]?.giant,
+      rules = big ? game.fight.rulesOf(gi) : game.sim,
+      apart = big ? Math.hypot(state.f[gi].x - state.f[game.me].x, state.f[gi].z - state.f[game.me].z) : 0;
+    // What happens between a friend and somebody else is quieter the further away it is.
+    if (big) view.giantOf[gi]?.happened(game.fight.asGiantSees(event, gi));
+    if (game.fight.hearsByDistance) {
+      const far = [event.by, event.vs]
+          .filter(i => state.f[i])
+          .map(i => (i === game.me ? 0 : Math.hypot(state.f[i].x - state.f[game.me].x, state.f[i].z - state.f[game.me].z))),
+        distance = ['ko', 'round', 'portal', 'through'].includes(event.kind) ? 0 : Math.min(...far, 99),
+        reach = event.kind === 'fire' ? 90 : event.kind === 'blast' ? 45 : 22;
+      if (distance >= reach) return;
+      sound.volume.near = Math.min(1, 1.25 * (1 - distance / reach));
+    }
+    try {
+      if (game.fight.hasWorldSound(event.kind)) onIsland(event);
+      sounds(event, state, gi, big, rules, apart);
+    } finally {
+      sound.volume.near = 1;
+    }
+  };
+  const sounds = (event, state, gi, big, rules, apart) => {
+    const sides = game.fight.sidesOf(event, big),
+      { other } = sides,
+      firstFighter = state.f[sides.first],
+      secondFighter = state.f[sides.second],
+      mine = event.by === game.me,
+      // other: whoever this happened with. near: false when it is between two others
+      near = !game.fight.hasSeveral || mine || other === game.me;
+    const span = Math.hypot(firstFighter.x - secondFighter.x, firstFighter.z - secondFighter.z);
+    const moveOf = (by, move) => ARMS[state.f[by].w].M[move],
+      pitch = (by, move) =>
+        state.f[by].giant
+          ? (big && rules.kit?.pitch) || 0.62
+          : // slower weapons sound deeper
+            Math.min(1.15, Math.max(0.8, 0.4 / moveOf(by, 'slash1').hit)) * (moveOf(by, move)?.heavy ? 0.88 : 1);
+    const own = (holder, kind) => holder.armed && ARMS[holder.w].sounds?.[kind],
+      // a wooden weapon sounds of wood, also against metal
+      meets = (kind, by, on) => own(by, kind) || (kind !== 'hit' && own(on, kind)) || kind;
+    // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged
+    // attack.
+    const later = (name, after, how) => {
+      if (after != null)
+        cues.push({
+          at: state.now + after,
+          by: event.by,
+          move: event.move,
+          name,
+          o: { ...how, loud: (how?.loud ?? 1) * sound.volume.near },
+        });
+    };
+    const at = state.f[event.by],
+      thrown = event.move === 'throw',
+      punch = event.move?.startsWith('punch');
+    if (
+      event.kind === 'swing' &&
+      !thrown &&
+      !moveOf(event.by, event.move)?.turns &&
+      !(big && event.by === gi && (rules.kit.M[event.move]?.calls || rules.kit.mute?.includes(event.move)))
+    ) {
+      const attack = moveOf(event.by, event.move);
+      later(
+        'swing',
+        (attack.ahead ?? attack.hit) / pace(at) - 0.1 - event.since,
+        punch ? { pitch: 1.35, loud: 0.5 } : { pitch: pitch(event.by, event.move) },
+      );
+    }
     // Once for each time round, the last one the loudest.
-    if (e.kind==='whirl') { sound.play('swing',{ pitch:pitch(e.by,e.move)*(.92+.1*e.turn), loud:1.15+.15*e.turn }); if (mine) view.bump(.35); }
-    const kit=big&&rules.kit, his=kit&&e.by===gi&&kit.M[e.move];
-    if (e.kind==='swing'&&his) {
-      for (const h of his.calls?[]:his.hits.slice(1).filter(h => !solo(kit,e.move,h.at))) later('swing',h.at/pace(at)-.1,{ pitch:kit.pitch||.62 });
-      { const w=m(e.by,e.move); if (w?.red||w?.yellow) later('charged',(his.alarm??his.hits[0].at)/pace(at)-(w.yellow?lead(w,pace(at)).begins:.4),{ pitch:.8 }); }
-      for (const [name,when] of kit.sounds?.[e.move]||[]) later(name,when/pace(at),{ exact:true }); }
-    if (e.kind==='ignite') { sound.play('go',{ pitch:.6 }); view.bump(1.2); if (kit.sounds?.ignite) sound.play(kit.sounds.ignite,{ exact:true }); }
+    if (event.kind === 'whirl') {
+      sound.play('swing', { pitch: pitch(event.by, event.move) * (0.92 + 0.1 * event.turn), loud: 1.15 + 0.15 * event.turn });
+      if (mine) view.bump(0.35);
+    }
+    const kit = big && rules.kit,
+      his = kit && event.by === gi && kit.M[event.move];
+    if (event.kind === 'swing' && his) {
+      for (const hit of his.calls ? [] : his.hits.slice(1).filter(hit => !solo(kit, event.move, hit.at)))
+        later('swing', hit.at / pace(at) - 0.1, { pitch: kit.pitch || 0.62 });
+      {
+        const attack = moveOf(event.by, event.move);
+        if (attack?.red || attack?.yellow)
+          later('charged', (his.alarm ?? his.hits[0].at) / pace(at) - (attack.yellow ? lead(attack, pace(at)).begins : 0.4), {
+            pitch: 0.8,
+          });
+      }
+      for (const [name, when] of kit.sounds?.[event.move] || []) later(name, when / pace(at), { exact: true });
+    }
+    if (event.kind === 'ignite') {
+      sound.play('go', { pitch: 0.6 });
+      view.bump(1.2);
+      if (kit.sounds?.ignite) sound.play(kit.sounds.ignite, { exact: true });
+    }
     // The shockwave of his rage, louder and harder the nearer he is.
-    if (e.kind==='ignite') cues.push({ at:s.now+Math.max(0,kit.clips.ignite.burst-.4), by:e.by, move:'', name:'charged', o:{ pitch:.8, loud:sound.volume.near } });
-    if (e.kind==='shock') { const close=Math.max(.3,1-apart/16); sound.play('slam',{ pitch:.5, loud:1.4*close }); sound.play('smash',{ pitch:.55, loud:1.1*close }); view.rumble(2.6*close,1.6); }
-    if (e.kind==='tremor') { view.rumble(e.burst?2.6:3.2,1.4); }
-    if (e.kind==='lance') view.bump(.7); if (e.kind==='wave') view.bump(.25);
-    if (e.kind==='mark') {
-      const F=s.f[gi], loud=Math.min(1,Math.sqrt(F.every/.5)); sound.play(kit.cries?.mark||'skymark',{ exact:true, loud:.8*loud });
-      later(kit.cries?.falls||'skystrike',kit.M[e.move].falls-.20,{ pitch:.94+.03*(e.spear%3), loud }); }
-    if (e.kind==='strike') {
-      const F=s.f[gi], me=s.f[G.me]; let d=99; for (let k=0;k<F.marks.length;k+=3) if (F.marks[k]===e.spear) d=Math.min(d,Math.hypot(me.x-F.marks[k+1],me.z-F.marks[k+2]));
-      view.bump(1.3*Math.max(.15,1-d/8),.6); }
-    if (e.kind==='heal') view.bump(1.4*Math.max(.25,1-apart/14),1);
+    if (event.kind === 'ignite')
+      cues.push({
+        at: state.now + Math.max(0, kit.clips.ignite.burst - 0.4),
+        by: event.by,
+        move: '',
+        name: 'charged',
+        o: { pitch: 0.8, loud: sound.volume.near },
+      });
+    if (event.kind === 'shock') {
+      const close = Math.max(0.3, 1 - apart / 16);
+      sound.play('slam', { pitch: 0.5, loud: 1.4 * close });
+      sound.play('smash', { pitch: 0.55, loud: 1.1 * close });
+      view.rumble(2.6 * close, 1.6);
+    }
+    if (event.kind === 'tremor') {
+      view.rumble(event.burst ? 2.6 : 3.2, 1.4);
+    }
+    if (event.kind === 'lance') view.bump(0.7);
+    if (event.kind === 'wave') view.bump(0.25);
+    if (event.kind === 'mark') {
+      const giant = state.f[gi],
+        loud = Math.min(1, Math.sqrt(giant.every / 0.5));
+      sound.play(kit.cries?.mark || 'skymark', { exact: true, loud: 0.8 * loud });
+      later(kit.cries?.falls || 'skystrike', kit.M[event.move].falls - 0.2, { pitch: 0.94 + 0.03 * (event.spear % 3), loud });
+    }
+    if (event.kind === 'strike') {
+      const giant = state.f[gi],
+        me = state.f[game.me];
+      let nearest = 99;
+      for (let index = 0; index < giant.marks.length; index += 3)
+        if (giant.marks[index] === event.spear)
+          nearest = Math.min(nearest, Math.hypot(me.x - giant.marks[index + 1], me.z - giant.marks[index + 2]));
+      view.bump(1.3 * Math.max(0.15, 1 - nearest / 8), 0.6);
+    }
+    if (event.kind === 'heal') view.bump(1.4 * Math.max(0.25, 1 - apart / 14), 1);
     // The orc's thrown axe is louder the nearer it is.
-    if (['hurl','whirr','bounce','caught'].includes(e.kind)) {
-      const o=s.f[gi], q=o.axeT>=0?rules.axeAt(o,o.axeT):o, close=Math.max(.2,1-Math.hypot(q.x-s.f[G.me].x,q.z-s.f[G.me].z)/18);
-      if (e.kind==='hurl') sound.play('swing',{ pitch:.5, loud:1.4 }); else sound.play(e.kind,{ exact:e.kind!=='whirr', loud:e.kind==='whirr'?.9*close*close+.1:Math.max(.5,close) });
-      if (e.kind==='bounce') view.bump(1.3*close,.6); if (e.kind==='caught') view.bump(.4*close); }
+    if (['hurl', 'whirr', 'bounce', 'caught'].includes(event.kind)) {
+      const giant = state.f[gi],
+        axe = giant.axeT >= 0 ? rules.axeAt(giant, giant.axeT) : giant,
+        close = Math.max(0.2, 1 - Math.hypot(axe.x - state.f[game.me].x, axe.z - state.f[game.me].z) / 18);
+      if (event.kind === 'hurl') sound.play('swing', { pitch: 0.5, loud: 1.4 });
+      else
+        sound.play(event.kind, {
+          exact: event.kind !== 'whirr',
+          loud: event.kind === 'whirr' ? 0.9 * close * close + 0.1 : Math.max(0.5, close),
+        });
+      if (event.kind === 'bounce') view.bump(1.3 * close, 0.6);
+      if (event.kind === 'caught') view.bump(0.4 * close);
+    }
     // The Troll's spear: when it leaves his hand, and when it strikes the ground or the edge of the floor.
-    // The Archer's bow has sounds of its own. The Wizard's bolt of fire instead roars when it leaves the staff, and bursts wherever it ends.
+    // The Archer's bow has sounds of its own. The Wizard's bolt of fire instead roars when it leaves the staff, and bursts wherever it
+    // ends.
     // A kit can say itself how something of his sounds: a list of [name, how].
-    const tells=kit?.tells?.(e,at,s.f[G.me],other===G.me||mine)||heard(e,s.f[G.me],other===G.me||mine); for (const [name,o] of tells||[]) sound.play(name,o);
-    const fire=!!kit?.fire, cries={ out:'firebolt', ends:'fireburst', ...kit?.cries }, shoots=kit?.shoots, burns=fire&&e.move===kit.fire&&['hit','block','parry'].includes(e.kind);
-    if (e.kind==='spear'&&!tells) fire?sound.play(cries.out):shoots?sound.play(shoots[at.move],{ exact:true }):sound.play('swing',s.f[e.by]?.spBig?{ pitch:.66, loud:1.6 }:{ pitch:.85, loud:1.2 });
-    if (e.kind==='stuck'&&!tells) {
-      const o=rules.point, me=s.f[G.me], close=Math.max(.25,1-Math.hypot(o.x-me.x,o.z-me.z)/14);
-      fire?sound.play(cries.ends,{ loud:.8*close }):shoots?sound.play('arrowstick',{ loud:close }):sound.play('woodblock',{ pitch:.75, loud:.7*close }); }
+    const tells =
+      kit?.tells?.(event, at, state.f[game.me], other === game.me || mine) || heard(event, state.f[game.me], other === game.me || mine);
+    for (const [name, how] of tells || []) sound.play(name, how);
+    const fire = !!kit?.fire,
+      cries = { out: 'firebolt', ends: 'fireburst', ...kit?.cries },
+      shoots = kit?.shoots,
+      burns = fire && event.move === kit.fire && ['hit', 'block', 'parry'].includes(event.kind);
+    if (event.kind === 'spear' && !tells)
+      fire
+        ? sound.play(cries.out)
+        : shoots
+          ? sound.play(shoots[at.move], { exact: true })
+          : sound.play('swing', state.f[event.by]?.spBig ? { pitch: 0.66, loud: 1.6 } : { pitch: 0.85, loud: 1.2 });
+    if (event.kind === 'stuck' && !tells) {
+      const point = rules.point,
+        me = state.f[game.me],
+        close = Math.max(0.25, 1 - Math.hypot(point.x - me.x, point.z - me.z) / 14);
+      fire
+        ? sound.play(cries.ends, { loud: 0.8 * close })
+        : shoots
+          ? sound.play('arrowstick', { loud: close })
+          : sound.play('woodblock', { pitch: 0.75, loud: 0.7 * close });
+    }
     if (burns) sound.play(cries.ends);
-    if (e.kind==='burn'&&kit&&e.move!==kit.fire) { sound.play(cries.ends,{ pitch:1.35, loud:.35 }); if (other===G.me||mine) view.bump(.35); } // a stream that hurts again and again
-    if (e.kind==='grab') { sound.play('block',{ pitch:.55, loud:.9 }); view.bump(.7); } if (e.kind==='drop') sound.play('fall'); if (e.kind==='hit'&&e.move==='hold') view.rumble(kit?.hugs?.55:1.1);
-    if (e.kind==='swing'&&(e.move==='jumpAttack'||e.move==='spinAttack')) sound.play('charged'); if (e.kind==='swing'&&!big&&e.move==='grab') later('charged',m(e.by,'grab').glint/pace(at)-e.since);
-    if (e.kind==='charge') { const w=m(e.by,e.move); later('charged',w.hit/pace(at)-lead(w,pace(at)).begins-RULES.tapHold); later('swing',w.hit/pace(at)-.1-RULES.tapHold,{ pitch:pitch(e.by,e.move) }); }
-    // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no sound.
-    if (e.kind==='release') {
-      const spins=THROW[at.w]?.spin; sound.play('swing',{ pitch:pitch(e.by,'thrust')*.9, loud:1.2 }); sound.hush();
-      air[e.by]=sound.play(spins?'throwspin':'throwspear',{ pitch:(spins?spins/3.9:1)*(1+.2*at.flyK), loud:.8+.4*at.flyK }); }
-    if (e.kind==='bonk') { sound.fade(air[e.by]); air[e.by]=null; }
-    if (thrown&&['hit','block','parry','miss'].includes(e.kind)) { const k=e.kind==='miss'?e.by:other; sound.fade(air[k]); air[k]=null; } // the whoosh of its flight ends where the flight does
-    if (thrown&&['hit','block','parry','miss'].includes(e.kind)&&!(e.kind==='hit'&&s.f[other].stuck)) cues.push({ at:s.now+(e.kind==='miss'&&at.fallY<=.2?THROW.stick.in:THROW.fall), by:e.kind==='miss'?e.by:other, drop:true, name:'knifestick', o:{ pitch:.62, loud:.9*sound.volume.near } }); // it sticks in the floor, unless it stays in whom it killed
-    if (e.kind==='pickup') sound.play('swing',{ pitch:1.4, loud:.35 });
-    if (e.kind==='return') sound.play('swing',{ pitch:1.7, loud:.3 });
-    if (e.kind==='hit'&&e.head) { sound.play('critical',{ pitch:1.35, loud:.55 }); view.bump(.5); if (near) view.headshot(at.x,view.floor(at.x,at.z)+height(at)+.87*(at.giant?G.sim.tall(at):1.9),at.z); }
-    if (['dash','roll','jump'].includes(e.kind)) sound.play('swing',{ pitch:1.2, loud:.45 }); if (e.kind==='land') sound.play('step',{ loud:1.6 });
+    if (event.kind === 'burn' && kit && event.move !== kit.fire) {
+      sound.play(cries.ends, { pitch: 1.35, loud: 0.35 });
+      if (other === game.me || mine) view.bump(0.35);
+    } // a stream that hurts again and again
+    if (event.kind === 'grab') {
+      sound.play('block', { pitch: 0.55, loud: 0.9 });
+      view.bump(0.7);
+    }
+    if (event.kind === 'drop') sound.play('fall');
+    if (event.kind === 'hit' && event.move === 'hold') view.rumble(kit?.hugs ? 0.55 : 1.1);
+    if (event.kind === 'swing' && (event.move === 'jumpAttack' || event.move === 'spinAttack')) sound.play('charged');
+    if (event.kind === 'swing' && !big && event.move === 'grab') later('charged', moveOf(event.by, 'grab').glint / pace(at) - event.since);
+    if (event.kind === 'charge') {
+      const attack = moveOf(event.by, event.move);
+      later('charged', attack.hit / pace(at) - lead(attack, pace(at)).begins - RULES.tapHold);
+      later('swing', attack.hit / pace(at) - 0.1 - RULES.tapHold, { pitch: pitch(event.by, event.move) });
+    }
+    // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no
+    // sound.
+    if (event.kind === 'release') {
+      const spins = THROW[at.w]?.spin;
+      sound.play('swing', { pitch: pitch(event.by, 'thrust') * 0.9, loud: 1.2 });
+      sound.hush();
+      air[event.by] = sound.play(spins ? 'throwspin' : 'throwspear', {
+        pitch: (spins ? spins / 3.9 : 1) * (1 + 0.2 * at.flyK),
+        loud: 0.8 + 0.4 * at.flyK,
+      });
+    }
+    if (event.kind === 'bonk') {
+      sound.fade(air[event.by]);
+      air[event.by] = null;
+    }
+    if (thrown && ['hit', 'block', 'parry', 'miss'].includes(event.kind)) {
+      const thrower = event.kind === 'miss' ? event.by : other;
+      sound.fade(air[thrower]);
+      air[thrower] = null;
+    } // the whoosh of its flight ends where the flight does
+    if (thrown && ['hit', 'block', 'parry', 'miss'].includes(event.kind) && !(event.kind === 'hit' && state.f[other].stuck))
+      cues.push({
+        at: state.now + (event.kind === 'miss' && at.fallY <= 0.2 ? THROW.stick.in : THROW.fall),
+        by: event.kind === 'miss' ? event.by : other,
+        drop: true,
+        name: 'knifestick',
+        o: { pitch: 0.62, loud: 0.9 * sound.volume.near },
+      }); // it sticks in the floor, unless it stays in whom it killed
+    if (event.kind === 'pickup') sound.play('swing', { pitch: 1.4, loud: 0.35 });
+    if (event.kind === 'return') sound.play('swing', { pitch: 1.7, loud: 0.3 });
+    if (event.kind === 'hit' && event.head) {
+      sound.play('critical', { pitch: 1.35, loud: 0.55 });
+      view.bump(0.5);
+      if (near) view.headshot(at.x, view.floor(at.x, at.z) + height(at) + 0.87 * (at.giant ? game.sim.tall(at) : 1.9), at.z);
+    }
+    if (['dash', 'roll', 'jump'].includes(event.kind)) sound.play('swing', { pitch: 1.2, loud: 0.45 });
+    if (event.kind === 'land') sound.play('step', { loud: 1.6 });
     // A thrown weapon sparks where it struck, not halfway to the thrower.
-    if (['hit','block','parry','break'].includes(e.kind)) {
-      const leap=e.move==='jumpAttack', sure=e.move==='critical', floored=!big&&e.move==='hold'; if (floored) view.thud(e.by,'quillblade');
-      if (!(big&&other===gi&&solo(kit,e.move,s.f[gi].t))) sound.play(floored?'slam':e.kind==='hit'&&leap?'smash':e.kind==='hit'&&sure?'critical':burns?e.kind:meets(e.kind,s.f[other],at),!sure&&(e.kind==='hit'||e.kind==='block')?punch?{ pitch:1.25, loud:.6 }:{ pitch:pitch(other,e.move) }:{ exact:true });
+    if (['hit', 'block', 'parry', 'break'].includes(event.kind)) {
+      const leap = event.move === 'jumpAttack',
+        sure = event.move === 'critical',
+        floored = !big && event.move === 'hold';
+      if (floored) view.thud(event.by, 'quillblade');
+      if (!(big && other === gi && solo(kit, event.move, state.f[gi].t)))
+        sound.play(
+          floored
+            ? 'slam'
+            : event.kind === 'hit' && leap
+              ? 'smash'
+              : event.kind === 'hit' && sure
+                ? 'critical'
+                : burns
+                  ? event.kind
+                  : meets(event.kind, state.f[other], at),
+          !sure && (event.kind === 'hit' || event.kind === 'block')
+            ? punch
+              ? { pitch: 1.25, loud: 0.6 }
+              : { pitch: pitch(other, event.move) }
+            : { exact: true },
+        );
       if (big) {
-        const by=e.by===gi, w=Math.atan2(b.x-a.x,b.z-a.z), o=by?Math.max(.6,span-rules.spec.radius):.35, p={ x:a.x+Math.sin(w)*o, z:a.z+Math.cos(w)*o };
-        view.spark(e.kind,p,p,e.kind==='hit'&&(sure?2:leap||e.heavy?1:0)); } else if (thrown||span>3) {
-          const by=s.f[other], w=thrown?by.flyA:Math.atan2(at.x-by.x,at.z-by.z); view.spark(e.kind,at,{ x:at.x-Math.sin(w)*.7, z:at.z-Math.cos(w)*.7 }); } else view.spark(e.kind,a,b,e.kind==='hit'&&(sure?2:leap?1:0));
-      if (e.kind==='hit'&&(leap||sure)) near&&jar(sure?'critical':'jumpHit',mine); else view.bump({ hit:e.heavy?1.6:punch?.4:.9, block:.35, parry:.8, break:1.5 }[e.kind]*(mine&&e.kind!=='parry'?.6:1)*(near?1:.35)); }
+        const by = event.by === gi,
+          direction = Math.atan2(secondFighter.x - firstFighter.x, secondFighter.z - firstFighter.z),
+          reach = by ? Math.max(0.6, span - rules.spec.radius) : 0.35,
+          place = { x: firstFighter.x + Math.sin(direction) * reach, z: firstFighter.z + Math.cos(direction) * reach };
+        view.spark(event.kind, place, place, event.kind === 'hit' && (sure ? 2 : leap || event.heavy ? 1 : 0));
+      } else if (thrown || span > 3) {
+        const by = state.f[other],
+          direction = thrown ? by.flyA : Math.atan2(at.x - by.x, at.z - by.z);
+        view.spark(event.kind, at, { x: at.x - Math.sin(direction) * 0.7, z: at.z - Math.cos(direction) * 0.7 });
+      } else view.spark(event.kind, firstFighter, secondFighter, event.kind === 'hit' && (sure ? 2 : leap ? 1 : 0));
+      if (event.kind === 'hit' && (leap || sure)) near && jar(sure ? 'critical' : 'jumpHit', mine);
+      else
+        view.bump(
+          { hit: event.heavy ? 1.6 : punch ? 0.4 : 0.9, block: 0.35, parry: 0.8, break: 1.5 }[event.kind] *
+            (mine && event.kind !== 'parry' ? 0.6 : 1) *
+            (near ? 1 : 0.35),
+        );
+    }
     // The weapon on the floor after a jump attack, or after the axe's critical strike. The other player feels the first only from close by.
-    if (e.kind==='slam'&&his) { sound.play('slam',{ pitch:.7 }); const round=!!his.hits.at(-1).ring; view.quake(round,gi); view.bump((round?2.2:1.2)*Math.max(.25,1-apart/14),round?1.5:.7); }
-    else if (e.kind==='slam') {
-      const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w);
-      if (leap&&(mine||G.fight.distanceTo(e.by)<=IMPACT.slamRange)) jar('slam',!mine); }
-    if (e.kind==='pull'&&near) jar('pull',!mine);
-    if (e.kind==='ko') {
+    if (event.kind === 'slam' && his) {
+      sound.play('slam', { pitch: 0.7 });
+      const round = !!his.hits.at(-1).ring;
+      view.quake(round, gi);
+      view.bump((round ? 2.2 : 1.2) * Math.max(0.25, 1 - apart / 14), round ? 1.5 : 0.7);
+    } else if (event.kind === 'slam') {
+      const leap = event.move === 'jumpAttack';
+      sound.play('slam', { pitch: pitch(event.by, 'slash1') });
+      view.puff(event.by, state.f[event.by].w);
+      if (leap && (mine || game.fight.distanceTo(event.by) <= IMPACT.slamRange)) jar('slam', !mine);
+    }
+    if (event.kind === 'pull' && near) jar('pull', !mine);
+    if (event.kind === 'ko') {
       sound.play('fall');
-      if (e.by>=0) {
-        const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+(G.fight.isWonBy(e)?'won':'lost');
-        const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd);
-        setTimeout(() => { if (!sound.endingPlays()) sound.play(what,{ exact:true, loud:crowded?1.4:1 }); },crowded?1800:700); } }
-    if (e.kind==='go') sound.play('go',{ exact:true });
-    view.mood.cheer({ go:CHEER.start, hit:e.move==='critical'?CHEER.break:e.heavy?CHEER.heavy:CHEER.hit, parry:CHEER.parry, break:CHEER.break, ko:CHEER.win }[e.kind]||0);
-    const loudly={ go:[2,{ loud:.6, after:0 }], hit:e.move==='critical'?[3,{ loud:.8 }]:[e.heavy?2:1], parry:[2], break:[3,{ loud:.7 }], ko:[3,{ after:.15, rank:4 }] }[e.kind];
-    if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
-    if (e.kind==='map'&&G.mode==='net') { getUi().close(); getUi().toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
-    const first=s.wins.every(w => !w);
-    if (e.kind==='round'&&G.fight.isOwnRound(e)) { G.fight.startRound(first); G.front(); input.foe=G.gripped=-1; }
-    if (e.kind==='round'&&G.mode==='net'&&(G.again||G.fight.hasRounds&&getUi().path[0]==='main'&&first)) { G.again=false; if (getUi().open) getUi().close(); }
+      if (event.by >= 0) {
+        const what =
+          (state.phase === 'over' || state.wins[event.side ?? event.by] >= game.sim.goal ? 'match' : 'round') +
+          (game.fight.isWonBy(event) ? 'won' : 'lost');
+        const crowded = !!(FLOORS[state.map].walls || FLOORS[state.map].crowd);
+        setTimeout(
+          () => {
+            if (!sound.endingPlays()) sound.play(what, { exact: true, loud: crowded ? 1.4 : 1 });
+          },
+          crowded ? 1800 : 700,
+        );
+      }
+    }
+    if (event.kind === 'go') sound.play('go', { exact: true });
+    view.mood.cheer(
+      {
+        go: CHEER.start,
+        hit: event.move === 'critical' ? CHEER.break : event.heavy ? CHEER.heavy : CHEER.hit,
+        parry: CHEER.parry,
+        break: CHEER.break,
+        ko: CHEER.win,
+      }[event.kind] || 0,
+    );
+    const loudly = {
+      go: [2, { loud: 0.6, after: 0 }],
+      hit: event.move === 'critical' ? [3, { loud: 0.8 }] : [event.heavy ? 2 : 1],
+      parry: [2],
+      break: [3, { loud: 0.7 }],
+      ko: [3, { after: 0.15, rank: 4 }],
+    }[event.kind];
+    if (loudly) sound.cheer(...loudly);
+    if (event.kind === 'parry') sound.hush();
+    if (event.kind === 'map' && game.mode === 'net') {
+      getUi().close();
+      getUi().toast(game.me ? `The host changed the map to ${MAPS[state.map][0]}.` : `Now on ${MAPS[state.map][0]}.`);
+    }
+    const first = state.wins.every(wins => !wins);
+    if (event.kind === 'round' && game.fight.isOwnRound(event)) {
+      game.fight.startRound(first);
+      game.front();
+      input.foe = game.gripped = -1;
+    }
+    if (event.kind === 'round' && game.mode === 'net' && (game.again || (game.fight.hasRounds && getUi().path[0] === 'main' && first))) {
+      game.again = false;
+      if (getUi().open) getUi().close();
+    }
   };
   // What is heard while somebody pushes the castle's doors open: seconds after their hands are on them, the sound, how high and how loud.
-  const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]],
-    GATE=[[.1,'woodblock',.5,.9],[.6,'crack',.48,.7],[1.1,'crack',.52,.8],...[...Array(4)].flatMap((_,i) => [[1.6+i*1.1,'crack',.45+.03*(i%2),.8],[1.8+i*1.1,'slam',.48,.35]]),[6.1,'woodblock',.38,1.1],[8.9,'slam',.52,1]]; // the same for the great gate of the Shogun
+  const DOORS = [
+      [0.1, 'woodblock', 0.45, 0.9],
+      [0.8, 'crack', 0.45, 0.7],
+      [1.5, 'crack', 0.5, 0.8],
+      ...[...Array(5)].flatMap((unused, i) => [
+        [2.3 + i * 1.4, 'crack', 0.42 + 0.03 * (i % 2), 0.8],
+        [2.5 + i * 1.4, 'slam', 0.45, 0.35],
+      ]),
+      [9.4, 'woodblock', 0.35, 1.1],
+      [13.6, 'slam', 0.5, 1],
+    ],
+    GATE = [
+      [0.1, 'woodblock', 0.5, 0.9],
+      [0.6, 'crack', 0.48, 0.7],
+      [1.1, 'crack', 0.52, 0.8],
+      ...[...Array(4)].flatMap((unused, i) => [
+        [1.6 + i * 1.1, 'crack', 0.45 + 0.03 * (i % 2), 0.8],
+        [1.8 + i * 1.1, 'slam', 0.48, 0.35],
+      ]),
+      [6.1, 'woodblock', 0.38, 1.1],
+      [8.9, 'slam', 0.52, 1],
+    ]; // the same for the great gate of the Shogun
   // And while they take the throne, by throne.js: steps, the stab, the throw, the crown on the floor, and the seat.
-  const CROWN=[[.25,'step',1,1],[.65,'step',1,1],[1.05,'step',1,1],[1.88,'swing',.9,1.2],[2.05,'critical',1,1.1],[3.0,'swing',1.3,.6],[3.52,'woodblock',1.9,.6],
-    [3.8,'step',.8,1],[4.2,'swing',.6,1.4],[4.92,'smash',.8,1],[4.96,'fall',1,.9],[5.55,'woodblock',2.2,.5],[5.9,'step',1,1],[6.25,'step',1,1],[6.55,'step',1,1],
-    [7.55,'slam',.55,.8]],
-    // The winner walks up and takes the crown off the empty throne, or wears it already. The first player steps down, the winner takes the crown off the floor and drags somebody.
-    CROWN2=[...[.2,.55,.9,1.25,1.6,1.95,2.3,2.65,2.95].map(t => [t,'step',1,1]),[3.62,'woodblock',1.9,.6],...CROWN.filter(([t]) => t>5.1)],
-    CROWN3=[...[.2,.55,.9,1.25,1.6,1.95,2.3].map(t => [t,'step',1,1]),...CROWN.filter(([t]) => t>5.7).map(([t,...c]) => [t-3.1,...c])],
-    REAPS={ descend:[[.5,'woodblock',.7,.4],...[1.2,1.55,1.9,2.25,2.6,2.95,3.3,3.65,4].map(t => [t,'step',.95,1.1])],
-      loot:[...[.2,.5,.8,1.1].map(t => [t,'step',1,1]),[1.87,'woodblock',1.9,.6],[3.42,'woodblock',2.2,.5]],
-      haul:[...[.1,.55,1,1.45,1.9,2.35,2.8,3.25,3.7].flatMap((t,i) => [[t,'step',.85,1],[t+.05,'swing',.38+.03*(i%2),.5]])], drops:[[.12,'fall',.8,.7]] };
+  const CROWN = [
+      [0.25, 'step', 1, 1],
+      [0.65, 'step', 1, 1],
+      [1.05, 'step', 1, 1],
+      [1.88, 'swing', 0.9, 1.2],
+      [2.05, 'critical', 1, 1.1],
+      [3.0, 'swing', 1.3, 0.6],
+      [3.52, 'woodblock', 1.9, 0.6],
+      [3.8, 'step', 0.8, 1],
+      [4.2, 'swing', 0.6, 1.4],
+      [4.92, 'smash', 0.8, 1],
+      [4.96, 'fall', 1, 0.9],
+      [5.55, 'woodblock', 2.2, 0.5],
+      [5.9, 'step', 1, 1],
+      [6.25, 'step', 1, 1],
+      [6.55, 'step', 1, 1],
+      [7.55, 'slam', 0.55, 0.8],
+    ],
+    // The winner walks up and takes the crown off the empty throne, or wears it already. The first player steps down, the winner takes the
+    // crown off the floor and drags somebody.
+    CROWN2 = [
+      ...[0.2, 0.55, 0.9, 1.25, 1.6, 1.95, 2.3, 2.65, 2.95].map(time => [time, 'step', 1, 1]),
+      [3.62, 'woodblock', 1.9, 0.6],
+      ...CROWN.filter(([time]) => time > 5.1),
+    ],
+    CROWN3 = [
+      ...[0.2, 0.55, 0.9, 1.25, 1.6, 1.95, 2.3].map(time => [time, 'step', 1, 1]),
+      ...CROWN.filter(([time]) => time > 5.7).map(([time, ...rest]) => [time - 3.1, ...rest]),
+    ],
+    REAPS = {
+      descend: [[0.5, 'woodblock', 0.7, 0.4], ...[1.2, 1.55, 1.9, 2.25, 2.6, 2.95, 3.3, 3.65, 4].map(time => [time, 'step', 0.95, 1.1])],
+      loot: [...[0.2, 0.5, 0.8, 1.1].map(time => [time, 'step', 1, 1]), [1.87, 'woodblock', 1.9, 0.6], [3.42, 'woodblock', 2.2, 0.5]],
+      haul: [
+        ...[0.1, 0.55, 1, 1.45, 1.9, 2.35, 2.8, 3.25, 3.7].flatMap((time, i) => [
+          [time, 'step', 0.85, 1],
+          [time + 0.05, 'swing', 0.38 + 0.03 * (i % 2), 0.5],
+        ]),
+      ],
+      drops: [[0.12, 'fall', 0.8, 0.7]],
+    };
   // The portal: stones come out of the ground and into place, and then it lights up. AWAY: one player is taken away in the light.
-  const OPENS=[[.0,'crack',.45,.9],[.12,'slam',.45,.7],...[...Array(6)].map((_,i) => [.35+i*.13,'woodblock',.42+.05*i,.7]),[1.0,'swing',.45,1.3],[1.35,'heal',.6,1.2]],
-    AWAY=[[0,'heal',.75,.9],[.25,'swing',.55,.9],[.72,'swing',1.7,.9],[.9,'menuselect',1.9,.5]];
-  const sounded=(after, name, o) => { const loud=o.loud; setTimeout(() => sound.play(name,{ ...o, loud }),after*1000); }; // by the clock on the wall, because the fight's own stands still at the end of a map
-  const soon=(after, name, o) => cues.push({ at:G.sim.s.now+after, gun:true, name, o:{ ...o, loud:o.loud*sound.volume.near } });
-  const air={}; // the whoosh of each fighter's thrown weapon while it flies
-  let cues=[], beat=0, burning=false;
+  const OPENS = [
+      [0.0, 'crack', 0.45, 0.9],
+      [0.12, 'slam', 0.45, 0.7],
+      ...[...Array(6)].map((unused, i) => [0.35 + i * 0.13, 'woodblock', 0.42 + 0.05 * i, 0.7]),
+      [1.0, 'swing', 0.45, 1.3],
+      [1.35, 'heal', 0.6, 1.2],
+    ],
+    AWAY = [
+      [0, 'heal', 0.75, 0.9],
+      [0.25, 'swing', 0.55, 0.9],
+      [0.72, 'swing', 1.7, 0.9],
+      [0.9, 'menuselect', 1.9, 0.5],
+    ];
+  const sounded = (after, name, how) => {
+    const loud = how.loud;
+    setTimeout(() => sound.play(name, { ...how, loud }), after * 1000);
+  }; // by the clock on the wall, because the fight's own stands still at the end of a map
+  const soon = (after, name, how) =>
+    cues.push({ at: game.sim.s.now + after, gun: true, name, o: { ...how, loud: how.loud * sound.volume.near } });
+  const air = {}; // the whoosh of each fighter's thrown weapon while it flies
+  let cues = [],
+    beat = 0,
+    burning = false;
 
   // Once per picture or timer step: sounds that go on or are due now, and the music of the place.
-  const update=() => {
-    const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.fight.giant]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); }
-    burning=!!fire; sound.burning(burning&&s.phase==='fight',getUi().open);
-    const tune=G.mode==='title'?null:G.fight.tune; sound.music(G.left?null:tune,getUi().open);
-    sound.crowd(G.mode==='title'?'':G.fight.crowdPlace,view.mood.level,getUi().open,PIECES[tune?.piece]?.crowd);
-    const here=G.mode!=='title'&&!G.left&&s.f[G.me], place=here?G.fight.surroundings:null;
-    sound.place(place?.id??'',place?{ x:here.x, z:here.z, yaw:input.yaw }:null,{ noticed:!!place?.hasNoticed, boss:!!place&&(!!tune||place.isAtTop), quiet:getUi().open });
-    if (G.mode!=='title') {
-      const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n;
-      cues=cues.filter(c => {
-        if (c.at>s.now+15||s.phase!=='fight') return false; if (s.now<c.at) return true; const f=s.f[c.by];
-        if (c.gun) sound.play(c.name,c.o); else if (c.drop) { if (!f.armed) sound.play(c.name,c.o); } else if (f.move===c.move) { sound.play(c.name,c.o); sound.hush(); } return false; }); }
+  const update = () => {
+    const state = game.sim.s,
+      [fire, since] = game.mode === 'title' ? [0, 0] : erupted(state.f[game.fight.giant]);
+    if (fire && !burning && since < 0.5) {
+      sound.erupt();
+      view.rumble(2.8, 1.6);
+    }
+    burning = !!fire;
+    sound.burning(burning && state.phase === 'fight', getUi().open);
+    const tune = game.mode === 'title' ? null : game.fight.tune;
+    sound.music(game.left ? null : tune, getUi().open);
+    sound.crowd(game.mode === 'title' ? '' : game.fight.crowdPlace, view.mood.level, getUi().open, PIECES[tune?.piece]?.crowd);
+    const here = game.mode !== 'title' && !game.left && state.f[game.me],
+      place = here ? game.fight.surroundings : null;
+    sound.place(place?.id ?? '', place ? { x: here.x, z: here.z, yaw: input.yaw } : null, {
+      noticed: !!place?.hasNoticed,
+      boss: !!place && (!!tune || place.isAtTop),
+      quiet: getUi().open,
+    });
+    if (game.mode !== 'title') {
+      const count = state.phase === 'count' ? Math.ceil((RULES.count - state.t) / (RULES.count / 3)) : 0;
+      if (count && count !== beat) sound.play('count', { exact: true });
+      beat = count;
+      cues = cues.filter(cue => {
+        if (cue.at > state.now + 15 || state.phase !== 'fight') return false;
+        if (state.now < cue.at) return true;
+        const by = state.f[cue.by];
+        if (cue.gun) sound.play(cue.name, cue.o);
+        else if (cue.drop) {
+          if (!by.armed) sound.play(cue.name, cue.o);
+        } else if (by.move === cue.move) {
+          sound.play(cue.name, cue.o);
+          sound.hush();
+        }
+        return false;
+      });
+    }
   };
-  return { happened, update, forget() { cues=[]; } }; // forget: what was still to be heard, when a lesson begins anew
+  return {
+    happened,
+    update,
+    forget() {
+      cues = [];
+    },
+  }; // forget: what was still to be heard, when a lesson begins anew
 }

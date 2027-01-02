@@ -61,7 +61,7 @@ export class LevelMode extends FightMode {
     return sim
       .targets()
       .filter(i => i !== foe)
-      .sort((a, b) => sim.after(b) - sim.after(a) || distance(a) - distance(b))
+      .sort((one, other) => sim.after(other) - sim.after(one) || distance(one) - distance(other))
       .slice(0, 3);
   }
   playerOf(fighter) {
@@ -265,7 +265,7 @@ export class LevelMode extends FightMode {
       distance = i => this.distanceTo(i);
     return sim.mobs
       .filter(i => hasHeard(i) && sim.stands(i) && !sim.after(i) && distance(i) < ISLAND.lock)
-      .sort((a, b) => distance(a) - distance(b));
+      .sort((one, other) => distance(one) - distance(other));
   }
 
   tag() {

@@ -16,10 +16,12 @@ export function runStartPage({ note, act, game, go, pick, god, weapon, back, ui,
       god(),
       weapon(),
       note(
-        'Everything you earn goes along to the next map: your Souls, your levels, the spin attack and the fourth healing pot. If you already have what is in a chest, there are Souls in it instead. Only the shotgun stays behind.',
+        'Everything you earn goes along to the next map: your Souls, your levels, the spin attack and the fourth healing pot. If ' +
+          'you already have what is in a chest, there are Souls in it instead. Only the shotgun stays behind.',
       ),
       note(
-        'From map to map the enemies have half as much health again and give half as many Souls again, and they hit a third harder. As many parries break them as before.',
+        'From map to map the enemies have half as much health again and give half as many Souls again, and they hit a third harder. ' +
+          'As many parries break them as before.',
       ),
       note(`${heals()} drinks a healing pot. Alone, the Run is over when you fall. With friends it goes on until all of you have fallen.`),
       note(BACK),

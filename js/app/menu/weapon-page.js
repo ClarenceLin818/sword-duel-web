@@ -5,11 +5,11 @@ export function weaponPage({ inHand, ui, game, settings }) {
   return () => ({
     h: 'Weapon',
     info: 1,
-    rows: WEAPON_IDS.map(k => ({
-      wpn: k,
-      hand: k === inHand(),
+    rows: WEAPON_IDS.map(id => ({
+      wpn: id,
+      hand: id === inHand(),
       floor: !ui.over && game.mode !== 'title' && !game.sim.s.f[game.me].armed,
-      next: k === settings().wep && k !== inHand(),
+      next: id === settings().wep && id !== inHand(),
     })),
   });
 }

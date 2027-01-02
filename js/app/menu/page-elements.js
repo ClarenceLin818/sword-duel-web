@@ -1,12 +1,12 @@
 // Makes the elements that a page of the menu draws by itself: el with text, drawn with a picture.
-export const el = (tag, cls, txt) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (txt != null) e.textContent = txt;
-  return e;
+export const el = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text != null) element.textContent = text;
+  return element;
 };
-export const drawn = (cls, html) => {
-  const e = el('span', cls);
-  e.innerHTML = html;
-  return e;
+export const drawn = (className, html) => {
+  const element = el('span', className);
+  element.innerHTML = html;
+  return element;
 };

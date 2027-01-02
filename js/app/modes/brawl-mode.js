@@ -16,12 +16,12 @@ export class BrawlMode extends FightMode {
   }
   optionsFor(info) {
     const isTeamFight = info.mode === 'team';
-    return { sides: isTeamFight ? info.sides : info.weapons.map((_, i) => i), team: isTeamFight };
+    return { sides: isTeamFight ? info.sides : info.weapons.map((unused, i) => i), team: isTeamFight };
   }
 
   get others() {
     const { game } = this;
-    return game.names.map((_, player) => player).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
+    return game.names.map((unused, player) => player).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
   }
   get pals() {
     return this.others.filter(i => i !== this.foe);

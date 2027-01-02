@@ -144,7 +144,7 @@ export class SharedBossMode extends BossMode {
   }
   get others() {
     const { game } = this;
-    return game.names.map((_, player) => seat(player)).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
+    return game.names.map((name, player) => seat(player)).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
   }
 
   needs(info) {
@@ -182,7 +182,7 @@ export class SharedBossMode extends BossMode {
 
   inputs(own) {
     const { game } = this;
-    return game.names.map((_, player) => (seat(player) === game.me ? own : null));
+    return game.names.map((name, player) => (seat(player) === game.me ? own : null));
   }
   distanceTo(fighter) {
     return this.metresTo(fighter);

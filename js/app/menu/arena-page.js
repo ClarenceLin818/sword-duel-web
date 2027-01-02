@@ -8,7 +8,7 @@ export function arenaPage({ game, note, settings }) {
       h: 'Map',
       rows: [
         ...(guest ? [note('The host picks the map.')] : []),
-        ...MAPS.map((m, i) => ({ map: i, on: i === (game.mode === 'title' ? settings().map : game.sim.s.map), no: guest })),
+        ...MAPS.map((map, i) => ({ map: i, on: i === (game.mode === 'title' ? settings().map : game.sim.s.map), no: guest })),
       ],
     };
   };

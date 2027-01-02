@@ -7,7 +7,8 @@ export function tutorialDonePage({ note, go, act, game }) {
     big: 1,
     rows: [
       note(
-        'In the levels, the menu has two more tabs. Level: spend the Souls you get for beating enemies, while nobody is after you. Inventory: what you carry.',
+        'In the levels, the menu has two more tabs. Level: spend the Souls you get for beating enemies, while nobody is after you. ' +
+          'Inventory: what you carry.',
       ),
       go('Practice against the AI', 'practice'),
       act('Do the tutorial again', () => game.tutorial()),

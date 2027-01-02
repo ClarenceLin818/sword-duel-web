@@ -30,7 +30,10 @@ export function createLevelPages(parts, fight) {
       return `${standing()}You start again ${land.at}, with ${keeps}.`;
     }
     const where = run.at ? `on map ${run.at + 1} of ${RUN.tiers.length}, ${land.name}` : `on the first map, ${land.name}`;
-    return `${fight.isCrew ? 'All of you fell' : 'You fell'} ${where}. ${standing()}A new Run starts from the first map, without Souls or levels.`;
+    return (
+      `${fight.isCrew ? 'All of you fell' : 'You fell'} ${where}. ${standing()}A new Run starts from the first map, without ` +
+      `Souls or levels.`
+    );
   };
   const wonText = () => {
     const { sim, land, run } = game,
@@ -39,20 +42,24 @@ export function createLevelPages(parts, fight) {
       times = falls === 1 ? 'once' : falls === 2 ? 'twice' : `${falls} times`,
       place = run ? list(game.stops) : land.name,
       friends = fight.mates.length ? ` and ${foe()}` : '',
-      fell = `and ${fight.isCrew ? 'you all ' : ''}fell ${times}${fight.isCrew ? ' between you' : ''} ${run ? 'on this last map' : 'on the way'}`,
+      fell =
+        `and ${fight.isCrew ? 'you all ' : ''}fell ${times}${fight.isCrew ? ' between you' : ''} ` +
+        `${run ? 'on this last map' : 'on the way'}`,
       never = run ? 'and didn’t fall on this last map' : 'without falling once',
       rest = left
         ? `${left} of the ${land.others} others ${left === 1 ? 'is' : 'are'} still standing.`
         : `All ${land.others} enemies on the way are down.`,
       weaponName = wname(sim.s.f[game.me].w);
-    return `You made it through ${place} with ${weaponName}${friends}, ${falls ? fell : never}. ${rest}${sim.helped ? ' God mode was on.' : ''}`;
+    return (
+      `You made it through ${place} with ${weaponName}${friends}, ${falls ? fell : never}. ` +
+      `${rest}${sim.helped ? ' God mode was on.' : ''}`
+    );
   };
   const rowsOnline = () => {
     const isSomeoneNew = late().length > 0,
       everyone = () => list([...fight.mates.map(i => fight.nameOf(i)), ...late().map(name => name || 'a friend')]);
     const again = () => {
-      if (!game.run)
-        return [act(game.again ? `Waiting for ${unsure()}…` : `Play again from ${game.land.start}`, () => game.rematch())];
+      if (!game.run) return [act(game.again ? `Waiting for ${unsure()}…` : `Play again from ${game.land.start}`, () => game.rematch())];
       if (game.net?.me) return [note(`${game.room[0]?.name || 'The host'} can start a new Run.`)];
       return isSomeoneNew ? [] : [act('Start a new Run', () => game.startParty())];
     };

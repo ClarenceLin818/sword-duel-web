@@ -13,7 +13,8 @@ export function bossPage({ game, next, which, note, only, god, act, go, weapon, 
         only(),
         god(),
         note(
-          'God mode: nothing hurts or stops you, a grab still holds you but does no damage, and one hit beats the boss. A purple wall shows the edge of the arena. Only when you fight alone.',
+          'God mode: nothing hurts or stops you, a grab still holds you but does no damage, and one hit beats the boss. A purple ' +
+            'wall shows the edge of the arena. Only when you fight alone.',
         ),
         act('Start the fight', () => game.fightBoss()),
         ...(game.mode === 'title' ? [go('Fight with friends', 'pair')] : []),
