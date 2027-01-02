@@ -26,8 +26,10 @@ const ease = x => {
 };
 GRAB_VIEWS.hatamoto = {
   pose: ({ clip, walk, g: grab, t: time }) =>
-    time >= TOSS_TIMES.slam ? { ...clip('tossed', time - TOSS_TIMES.slam), id: 'tossed' } : thrownPose(walk(0, 0, 0, 0), time, grab.caught),
-  lift: (grab, time) => tossedPlayerAt(time, grab.caught).lift,
+    time >= TOSS_TIMES.slam
+      ? { ...clip('tossed', time - TOSS_TIMES.slam), id: 'tossed' }
+      : thrownPose(walk(0, 0, 0, 0), time, grab.caughtDistance),
+  lift: (grab, time) => tossedPlayerAt(time, grab.caughtDistance).lift,
   hurts: 1,
   over: share => (ease((share - TOSS_TIMES.lies + 0.1) / 0.85) * 124 * Math.PI) / 180,
 };

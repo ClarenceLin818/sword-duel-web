@@ -610,17 +610,18 @@ export function townLandFrom({
     }
     return null;
   }
-  // For the rules in level-rules.js: how high a fighter's ground is. f.up: the storey they are on. f.out: they are on the land beside the
+  // For the rules in level-rules.js: how high a fighter's ground is. f.storey: the storey they are on. f.outsideTower: they are on the land
+  // beside the
   // ways, or falling on to it. In the air it counts how high their feet are: over a roof or a wall they come down on it, against its side
   // they are stopped (99).
   function stand(fighter, x = fighter.x, z = fighter.z) {
     const fromTower = away(x, z),
-      up = fighter.up || 0,
+      up = fighter.storey || 0,
       off = up === LAST && fromTower >= ROOF_WALL.out;
     if (up && !off) return ground(x, z, up);
-    if ((!off && !fighter.out) || fromTower < TOWER_SIZES.r) return ground(x, z, 0);
+    if ((!off && !fighter.outsideTower) || fromTower < TOWER_SIZES.r) return ground(x, z, 0);
     if ((end && x > end.from && end.floor(x, z).d <= 0.4) || floorAt(x, z).d <= 0) return ground(x, z, 0);
-    return wild(x, z, fighter.aloft ? fighter.base + heightAfterJump(fighter) : -1e9).h;
+    return wild(x, z, fighter.overLedges ? fighter.jumpedFromHeight + heightAfterJump(fighter) : -1e9).h;
   }
 
   // ---------- the edges ----------

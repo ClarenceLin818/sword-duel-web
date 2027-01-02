@@ -59,7 +59,7 @@ async function giant(B, rows) {
     for (let t=0;t<=end+1e-6;t+=STEP) frames.push(frame(t,M.bossPose(m,t)));
     rows.push(row(K.id,mv,true,frames,m.hits[0].at,arm)); }
   if (K.clips?.guard) rows.push(row(K.id,'rest',true,[frame(0,M.bossPose(K.clips.guard,0))],null,arm));
-  if (M.bossWalk) rows.push(row(K.id,'walk',true,Array.from({ length:PHASES },(_,i) => frame(i,M.bossWalk(i/PHASES,1,0,1,0,0,{ hot:false, vx:0, vz:0 }))),null,arm));
+  if (M.bossWalk) rows.push(row(K.id,'walk',true,Array.from({ length:PHASES },(_,i) => frame(i,M.bossWalk(i/PHASES,1,0,1,0,0,{ enraged:false, velocityX:0, velocityZ:0 }))),null,arm));
 }
 
 // What nobody's own weapon may go through: see `body` in js/definitions/handling.js.

@@ -11,16 +11,16 @@ import { FINAL_FIGHT_RING, toWorld } from './throne.js';
 
 const [FAR] = toWorld(FINAL_FIGHT_RING.to),
   [NEAR] = toWorld(FINAL_FIGHT_RING.from),
-  WHO = ['foe', 'mark', 'prey', 'hitBy'];
+  WHO = ['lockedOnTo', 'sureTarget', 'lastParried', 'lastHitBy'];
 // Nobody gets out of the ring, and nothing stands in it. The weapons they throw stay in it too.
 const inside = {
   open: (x, z) => Math.min(x - FAR, NEAR - x, FINAL_FIGHT_RING.wide - Math.abs(z)),
   keep: (fighter, room = 0) => {
     fighter.x = Math.min(NEAR - room, Math.max(FAR + room, fighter.x));
     fighter.z = Math.min(FINAL_FIGHT_RING.wide - room, Math.max(-FINAL_FIGHT_RING.wide + room, fighter.z));
-    if (fighter.lx !== undefined) {
-      fighter.lx = fighter.x;
-      fighter.lz = fighter.z;
+    if (fighter.lastX !== undefined) {
+      fighter.lastX = fighter.x;
+      fighter.lastZ = fighter.z;
     }
   },
 };
@@ -44,7 +44,7 @@ export class ThroneFight extends BrawlSim {
     return this.on ?? [];
   } // the numbers of those who fight, also of those who have fallen
   number(foe) {
-    return this.road.s.f.indexOf(foe);
+    return this.road.state.fighters.indexOf(foe);
   }
   finish() {} // the level decides what happens then
   guarding(fighter) {
@@ -59,7 +59,7 @@ export class ThroneFight extends BrawlSim {
     const road = this.road,
       i = road.playerAt(attacker),
       player = road.playerAt(target),
-      quick = road.s.f[target];
+      quick = road.state.fighters[target];
     this.events = [];
     this.blasting = true;
     try {
@@ -67,39 +67,43 @@ export class ThroneFight extends BrawlSim {
     } finally {
       this.blasting = false;
     }
-    if (quick.state !== 'dead') quick.slide = LEVEL_ENGINE_RULES.gun.throws;
-    quick.hitBy = attacker;
+    if (quick.state !== 'dead') quick.slideLeft = LEVEL_ENGINE_RULES.gun.throws;
+    quick.lastHitBy = attacker;
     this.tells();
   }
   tells() {
     const road = this.road;
     for (const event of this.events)
-      road.events.push({ ...event, by: road.seat(event.by), vs: road.seat(event.vs ?? event.by), tick: road.s.tick });
+      road.events.push({ ...event, by: road.seat(event.by), vs: road.seat(event.vs ?? event.by), tick: road.state.tick });
   }
   // One step for these players. idle: they stand ready, and it hasn't begun.
   run(all, on, idle) {
     const input = [...all],
       road = this.road,
-      state = road.s,
-      fighters = road.seats.map(i => state.f[i]),
+      state = road.state,
+      fighters = road.seats.map(i => state.fighters[i]),
       other = seat => on.find(index => index !== seat && fighters[index].state !== 'dead') ?? on.find(index => index !== seat) ?? seat;
     this.on = on;
     if (!idle)
       for (const seat of on) {
         const fighter = fighters[seat];
-        fighter.held_ = fighter.pause > 0;
+        fighter.isPaused = fighter.pauseLeft > 0;
         if (fighter.state !== 'dead') input[seat] = road.as(road.seat(seat), () => road.wields(input[seat]));
       }
     for (const seat of on)
       for (const width of WHO) {
         const player = road.playerAt(fighters[seat][width]);
         fighters[seat][width] =
-          player >= 0 && on.includes(player) && player !== seat ? player : width === 'foe' || width === 'mark' ? other(seat) : -1;
+          player >= 0 && on.includes(player) && player !== seat
+            ? player
+            : width === 'lockedOnTo' || width === 'sureTarget'
+              ? other(seat)
+              : -1;
       }
-    this.s = { ...state, f: fighters, freeze: 0, phase: idle ? 'count' : 'fight' };
+    this.state = { ...state, fighters: fighters, pauseLeft: 0, phase: idle ? 'count' : 'fight' };
     this.events = [];
     this.step(input.map(i => (i.loose ? i : { ...i, foe: road.playerAt(i.foe) })));
-    state.now = this.s.now;
+    state.fightTime = this.state.fightTime;
     for (const seat of on)
       for (const width of WHO) if (fighters[seat][width] >= 0) fighters[seat][width] = road.seat(fighters[seat][width]);
     this.tells();
@@ -113,7 +117,13 @@ export class ThronePair extends Sim {
     Object.assign(this, inside, levelled(road));
   }
   of(state, firstNo, secondNo) {
-    Object.assign(this.s, { f: [firstNo, secondNo], now: state.now, tick: state.tick, phase: state.phase, freeze: 0 });
+    Object.assign(this.state, {
+      fighters: [firstNo, secondNo],
+      fightTime: state.fightTime,
+      tick: state.tick,
+      phase: state.phase,
+      pauseLeft: 0,
+    });
     return this;
   }
 }

@@ -44,8 +44,8 @@ export const WIZARD = {
   follow: 30,
   quiet: true,
   flinch: 0.4, // quiet: he walks like a fighter. flinch: a hit makes him give way this long
-  waits: { leapAt: 2.3 },
-  firsts: { ...BIG_TOAST.firsts, leapAt: 1 },
+  waits: { nextLeapAt: 2.3 },
+  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 1 },
   front: 0.42,
 }; // waits: seconds between two spells at least, firsts: none sooner than this in a round
 
@@ -66,9 +66,9 @@ export const BOLT_FLIGHT = {
 };
 const STRINGS = [
   { id: 'swing', moves: ['crook'], near: 0, far: 2.5, w: 5 },
-  { id: 'throw', moves: ['bolt'], near: 2.7, far: 30, w: 5, wait: 'leapAt' },
-  { id: 'twice', moves: ['bolt', 'bolt'], near: 5, far: 12, w: 2.5, wait: 'leapAt' },
-  { id: 'spring', moves: ['retreat'], near: 0, far: 3.4, w: 2.5, wait: 'leapAt' },
+  { id: 'throw', moves: ['bolt'], near: 2.7, far: 30, w: 5, wait: 'nextLeapAt' },
+  { id: 'twice', moves: ['bolt', 'bolt'], near: 5, far: 12, w: 2.5, wait: 'nextLeapAt' },
+  { id: 'spring', moves: ['retreat'], near: 0, far: 3.4, w: 2.5, wait: 'nextLeapAt' },
 ];
 // Where the crystal is when the fire leaves it: this far to his right, up and ahead.
 const FROM = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY_SIZES.mallow) * BODY_SCALE))(
@@ -85,7 +85,7 @@ export const WIZARD_KIT = registerKit({
   arms: 'wizardstaff',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: 0.6 },
+  wakes: { nextLeapAt: 0.6 },
   own: THROW_FIELDS,
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'crook', shot: 'bolt', step: 'retreat' },

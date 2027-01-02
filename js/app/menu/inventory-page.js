@@ -15,7 +15,7 @@ export function inventoryPage(ui, pics) {
   const game = ui.G,
     sim = game.sim,
     player = sim.p,
-    weaponId = player.w,
+    weaponId = player.weapon,
     say = text => {
       document.querySelector('#info').innerHTML = '';
       document.querySelector('#info').append(el('p', '', text));
@@ -44,7 +44,7 @@ export function inventoryPage(ui, pics) {
         key: keyOfItem(id, action => ui.key(action)),
         n: countOf(player, id),
         most: mostAllowed(player, id),
-        heals: Math.round(player.most * (entry.heals || 0)),
+        heals: Math.round(player.maxHealth * (entry.heals || 0)),
         at: game.land.at,
       };
     return { ...facts, sub: ITEMS_BY_ID[id].sub(facts), about: ITEMS_BY_ID[id].about(facts) };

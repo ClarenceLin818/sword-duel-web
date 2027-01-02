@@ -27,7 +27,7 @@ registerLargeLook('palms', {
 
 // In his arms. What is in a hold: GRAB_VIEWS in registry.js.
 GRAB_VIEWS.palms = {
-  lift: (grab, time) => rikishi.carriedAt(time, grab.caught)[1],
+  lift: (grab, time) => rikishi.carriedAt(time, grab.caughtDistance)[1],
   hurts: rikishi.SQUEEZE_TIMES.squeezes[0] - 0.1,
   pose: ({ clip, t: clock, time }) => rikishi.squeezedPose(clip('stagger', 0.48), clock, time),
 };

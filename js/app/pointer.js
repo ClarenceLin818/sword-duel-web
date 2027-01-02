@@ -106,7 +106,7 @@ export function createPointer({ G: game, input, stage, getUi }) {
       button.setPointerCapture(event.pointerId);
       button.classList.add('on');
       if (button.dataset.a !== 'Throw') return input.press(name);
-      if (game.sim.s.f[game.me].armed) input.throw(() => game.fight.as(() => game.sim.throws(game.fight.you)));
+      if (game.sim.state.fighters[game.me].armed) input.throw(() => game.fight.as(() => game.sim.throws(game.fight.you)));
       else getUi().pulse();
     };
     button.onpointerup = button.onpointercancel = () => {

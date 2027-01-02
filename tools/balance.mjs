@@ -13,13 +13,13 @@ const seeded=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0)>>>0)/429496729
 const json=process.argv.includes('--json'), args=process.argv.slice(2).filter(a => a!=='--json'), N=+args.find(a => /^\d+$/.test(a))||20, only=args.filter(a => !/^\d+$/.test(a)).map(a => a.toLowerCase()), LIMIT=120; // seconds a fight may take
 const PLAYERS={
   Masher:(sim, i) => ({ attack:i%12<4, forward:1 }),
-  Guard:(sim, i) => { const [me,foe]=sim.s.f, dx=foe.x-me.x, dz=foe.z-me.z, far=Math.hypot(dx,dz), swings=foe.state==='attack', m=swings&&WEAPON_STATS[foe.w].M[foe.move], red=m&&(m.red||m.yellow);
+  Guard:(sim, i) => { const [me,foe]=sim.state.fighters, dx=foe.x-me.x, dz=foe.z-me.z, far=Math.hypot(dx,dz), swings=foe.state==='attack', m=swings&&WEAPON_STATS[foe.weapon].M[foe.move], red=m&&(m.red||m.yellow);
     if (red&&far<5) return { roll:i%20===0, forward:-1 }; if (swings&&far<4) return { block:true }; return { attack:i%12<4, forward:far>1.6?1:0 }; } };
 function fight(make, play, weapon, seed) {
   const { sim, think }=make(seed); let i=0;
-  for (;i<LIMIT/TICK_SECONDS;i++) { const a=packInput({ weapon, ...play(sim,i) }); think?sim.tick(a,NO_INPUT,() => packBotInput(packInput(think.step(sim,sim.s.f[1])))):sim.tick(a,NO_INPUT);
-    const [me,foe]=sim.s.f; if (me.health<=0||foe.health<=0||sim.s.phase==='end'||sim.s.phase==='over') break; }
-  const [me,foe]=sim.s.f; return { won:foe.health<=0&&me.health>0, time:i*TICK_SECONDS, left:Math.max(0,me.health) };
+  for (;i<LIMIT/TICK_SECONDS;i++) { const a=packInput({ weapon, ...play(sim,i) }); think?sim.tick(a,NO_INPUT,() => packBotInput(packInput(think.step(sim,sim.state.fighters[1])))):sim.tick(a,NO_INPUT);
+    const [me,foe]=sim.state.fighters; if (me.health<=0||foe.health<=0||sim.state.phase==='end'||sim.state.phase==='over') break; }
+  const [me,foe]=sim.state.fighters; return { won:foe.health<=0&&me.health>0, time:i*TICK_SECONDS, left:Math.max(0,me.health) };
 }
 const enemies=[
   ...MOBS.slice(1).map(m => ({ id:m.id, name:m.name, make:seed => { const sim=new m.Sim({ practice:true, mob:m.id, seed }); sim.begin([0,0],0); return { sim, think:m.bot?new Bot(m.bot({ ...BOT_PRESETS.normal, mode:'full', attackChoice:'any', hold:false }),seeded(seed)):null }; } })),

@@ -23,8 +23,8 @@ export function createEventSounds({ G: game, view, input, getUi }) {
   };
   // What only happens on Scout Island and in Orc Canyon.
   const onIsland = event => {
-    const state = game.sim.s,
-      fighter = state.f[event.by],
+    const state = game.sim.state,
+      fighter = state.fighters[event.by],
       own = event.by === game.me; // own: this player did it, and not a friend
     if (event.kind === 'sip') {
       const gulps = sound.playSound('drink', { exact: true });
@@ -128,7 +128,8 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     if (event.kind === 'blast') {
       sound.playSound('shotgun');
       sound.hushCrowd();
-      if (own && !game.sim.god) cues.push({ at: state.now + 0.55, by: event.by, gun: true, name: 'reload', o: { exact: true, loud: 0.7 } });
+      if (own && !game.sim.god)
+        cues.push({ at: state.fightTime + 0.55, by: event.by, gun: true, name: 'reload', o: { exact: true, loud: 0.7 } });
       view.blast(event.by, fighter, !!game.sim.god);
       view.bump(own ? 2.1 : 0.7 * sound.volume.near, own ? 1.6 : 0);
     }
@@ -145,7 +146,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
       getUi().empty(event.what);
     }
     if (event.kind === 'dry' && own) getUi().toast(event.full ? 'You’re at full health.' : 'No healing pots left.');
-    if (event.kind === 'hit' && event.by && state.f[event.by].state === 'dead') sound.playSound('fall');
+    if (event.kind === 'hit' && event.by && state.fighters[event.by].state === 'dead') sound.playSound('fall');
     if (event.kind === 'load') {
       sound.playSound('step', { loud: 1.6 });
       if (own) {
@@ -177,12 +178,12 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     }
     if (event.kind === 'land' && event.hard) {
       sound.playSound('slam', { pitch: 1.2, loud: 0.7 });
-      view.puff(event.by, fighter.w);
+      view.puff(event.by, fighter.weapon);
       view.bump(own ? 0.9 : 0, own ? 1.1 : 0);
     }
     if (event.kind === 'touchdown') {
       sound.playSound('slam', { pitch: 0.8 });
-      view.thud(event.by, fighter.w);
+      view.thud(event.by, fighter.weapon);
       view.bump(own ? 1.6 : 0.5 * sound.volume.near, +own);
       if (own) game.front();
     }
@@ -190,18 +191,22 @@ export function createEventSounds({ G: game, view, input, getUi }) {
   const happened = event => {
     game.fight.countResult(event);
     if (!game.fight.hearsByDistance || event.by === game.me || event.vs === game.me) getUi().insp.add(event);
-    const state = game.sim.s;
+    const state = game.sim.state;
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
     const gi = game.fight.giantIn(event),
-      big = !!state.f[gi]?.giant,
+      big = !!state.fighters[gi]?.isBoss,
       rules = big ? game.fight.rulesOf(gi) : game.sim,
-      apart = big ? Math.hypot(state.f[gi].x - state.f[game.me].x, state.f[gi].z - state.f[game.me].z) : 0;
+      apart = big ? Math.hypot(state.fighters[gi].x - state.fighters[game.me].x, state.fighters[gi].z - state.fighters[game.me].z) : 0;
     // What happens between a friend and somebody else is quieter the further away it is.
     if (big) view.giantOf[gi]?.happened(game.fight.asGiantSees(event, gi));
     if (game.fight.hearsByDistance) {
       const far = [event.by, event.vs]
-          .filter(i => state.f[i])
-          .map(i => (i === game.me ? 0 : Math.hypot(state.f[i].x - state.f[game.me].x, state.f[i].z - state.f[game.me].z))),
+          .filter(i => state.fighters[i])
+          .map(i =>
+            i === game.me
+              ? 0
+              : Math.hypot(state.fighters[i].x - state.fighters[game.me].x, state.fighters[i].z - state.fighters[game.me].z),
+          ),
         distance = ['ko', 'round', 'portal', 'through'].includes(event.kind) ? 0 : Math.min(...far, 99),
         reach = event.kind === 'fire' ? 90 : event.kind === 'blast' ? 45 : 22;
       if (distance >= reach) return;
@@ -217,19 +222,19 @@ export function createEventSounds({ G: game, view, input, getUi }) {
   const sounds = (event, state, gi, big, rules, apart) => {
     const sides = game.fight.sidesOf(event, big),
       { other } = sides,
-      firstFighter = state.f[sides.first],
-      secondFighter = state.f[sides.second],
+      firstFighter = state.fighters[sides.first],
+      secondFighter = state.fighters[sides.second],
       mine = event.by === game.me,
       // other: whoever this happened with. near: false when it is between two others
       near = !game.fight.hasSeveral || mine || other === game.me;
     const span = Math.hypot(firstFighter.x - secondFighter.x, firstFighter.z - secondFighter.z);
-    const moveOf = (by, move) => WEAPON_STATS[state.f[by].w].M[move],
+    const moveOf = (by, move) => WEAPON_STATS[state.fighters[by].weapon].M[move],
       pitch = (by, move) =>
-        state.f[by].giant
+        state.fighters[by].isBoss
           ? (big && rules.kit?.pitch) || 0.62
           : // slower weapons sound deeper
             Math.min(1.15, Math.max(0.8, 0.4 / moveOf(by, 'slash1').hit)) * (moveOf(by, move)?.heavy ? 0.88 : 1);
-    const own = (holder, kind) => holder.armed && WEAPON_STATS[holder.w].sounds?.[kind],
+    const own = (holder, kind) => holder.armed && WEAPON_STATS[holder.weapon].sounds?.[kind],
       // a wooden weapon sounds of wood, also against metal
       meets = (kind, by, on) => own(by, kind) || (kind !== 'hit' && own(on, kind)) || kind;
     // A swing is heard just before it can hit, so its sound waits, and stays silent if the swing is stopped or turns into the charged
@@ -237,14 +242,14 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     const later = (name, after, how) => {
       if (after != null)
         cues.push({
-          at: state.now + after,
+          at: state.fightTime + after,
           by: event.by,
           move: event.move,
           name,
           o: { ...how, loud: (how?.loud ?? 1) * sound.volume.near },
         });
     };
-    const at = state.f[event.by],
+    const at = state.fighters[event.by],
       thrown = event.move === 'throw',
       punch = event.move?.startsWith('punch');
     if (
@@ -291,7 +296,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     // The shockwave of his rage, louder and harder the nearer he is.
     if (event.kind === 'ignite')
       cues.push({
-        at: state.now + Math.max(0, kit.clips.ignite.burst - 0.4),
+        at: state.fightTime + Math.max(0, kit.clips.ignite.burst - 0.4),
         by: event.by,
         move: '',
         name: 'charged',
@@ -309,26 +314,26 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     if (event.kind === 'lance') view.bump(0.7);
     if (event.kind === 'wave') view.bump(0.25);
     if (event.kind === 'mark') {
-      const giant = state.f[gi],
-        loud = Math.min(1, Math.sqrt(giant.every / 0.5));
+      const giant = state.fighters[gi],
+        loud = Math.min(1, Math.sqrt(giant.strikeInterval / 0.5));
       sound.playSound(kit.cries?.mark || 'skymark', { exact: true, loud: 0.8 * loud });
       later(kit.cries?.falls || 'skystrike', kit.M[event.move].falls - 0.2, { pitch: 0.94 + 0.03 * (event.spear % 3), loud });
     }
     if (event.kind === 'strike') {
-      const giant = state.f[gi],
-        me = state.f[game.me];
+      const giant = state.fighters[gi],
+        me = state.fighters[game.me];
       let nearest = 99;
-      for (let index = 0; index < giant.marks.length; index += 3)
-        if (giant.marks[index] === event.spear)
-          nearest = Math.min(nearest, Math.hypot(me.x - giant.marks[index + 1], me.z - giant.marks[index + 2]));
+      for (let index = 0; index < giant.strikeSpots.length; index += 3)
+        if (giant.strikeSpots[index] === event.spear)
+          nearest = Math.min(nearest, Math.hypot(me.x - giant.strikeSpots[index + 1], me.z - giant.strikeSpots[index + 2]));
       view.bump(1.3 * Math.max(0.15, 1 - nearest / 8), 0.6);
     }
     if (event.kind === 'heal') view.bump(1.4 * Math.max(0.25, 1 - apart / 14), 1);
     // The orc's thrown axe is louder the nearer it is.
     if (['hurl', 'whirr', 'bounce', 'caught'].includes(event.kind)) {
-      const giant = state.f[gi],
-        axe = giant.axeT >= 0 ? rules.axeAt(giant, giant.axeT) : giant,
-        close = Math.max(0.2, 1 - Math.hypot(axe.x - state.f[game.me].x, axe.z - state.f[game.me].z) / 18);
+      const giant = state.fighters[gi],
+        axe = giant.axeTime >= 0 ? rules.axeAt(giant, giant.axeTime) : giant,
+        close = Math.max(0.2, 1 - Math.hypot(axe.x - state.fighters[game.me].x, axe.z - state.fighters[game.me].z) / 18);
       if (event.kind === 'hurl') sound.playSound('swing', { pitch: 0.5, loud: 1.4 });
       else
         sound.playSound(event.kind, {
@@ -343,8 +348,8 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     // ends.
     // A kit can say itself how something of his sounds: a list of [name, how].
     const tells =
-      kit?.tells?.(event, at, state.f[game.me], other === game.me || mine) ||
-      effectSound(event, state.f[game.me], other === game.me || mine);
+      kit?.tells?.(event, at, state.fighters[game.me], other === game.me || mine) ||
+      effectSound(event, state.fighters[game.me], other === game.me || mine);
     for (const [name, how] of tells || []) sound.playSound(name, how);
     const fire = !!kit?.fire,
       cries = { out: 'firebolt', ends: 'fireburst', ...kit?.cries },
@@ -355,10 +360,10 @@ export function createEventSounds({ G: game, view, input, getUi }) {
         ? sound.playSound(cries.out)
         : shoots
           ? sound.playSound(shoots[at.move], { exact: true })
-          : sound.playSound('swing', state.f[event.by]?.spBig ? { pitch: 0.66, loud: 1.6 } : { pitch: 0.85, loud: 1.2 });
+          : sound.playSound('swing', state.fighters[event.by]?.spearIsCharged ? { pitch: 0.66, loud: 1.6 } : { pitch: 0.85, loud: 1.2 });
     if (event.kind === 'stuck' && !tells) {
       const point = rules.point,
-        me = state.f[game.me],
+        me = state.fighters[game.me],
         close = Math.max(0.25, 1 - Math.hypot(point.x - me.x, point.z - me.z) / 14);
       fire
         ? sound.playSound(cries.ends, { loud: 0.8 * close })
@@ -388,12 +393,12 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     // A throw is heard when the weapon leaves the hand, and again when it falls on the floor. If it is stopped before that, it makes no
     // sound.
     if (event.kind === 'release') {
-      const spins = THROW_RULES[at.w]?.spin;
+      const spins = THROW_RULES[at.weapon]?.spin;
       sound.playSound('swing', { pitch: pitch(event.by, 'thrust') * 0.9, loud: 1.2 });
       sound.hushCrowd();
       air[event.by] = sound.playSound(spins ? 'throwspin' : 'throwspear', {
-        pitch: (spins ? spins / 3.9 : 1) * (1 + 0.2 * at.flyK),
-        loud: 0.8 + 0.4 * at.flyK,
+        pitch: (spins ? spins / 3.9 : 1) * (1 + 0.2 * at.flyPower),
+        loud: 0.8 + 0.4 * at.flyPower,
       });
     }
     if (event.kind === 'bonk') {
@@ -405,9 +410,9 @@ export function createEventSounds({ G: game, view, input, getUi }) {
       sound.fadeOut(air[thrower]);
       air[thrower] = null;
     } // the whoosh of its flight ends where the flight does
-    if (thrown && ['hit', 'block', 'parry', 'miss'].includes(event.kind) && !(event.kind === 'hit' && state.f[other].stuck))
+    if (thrown && ['hit', 'block', 'parry', 'miss'].includes(event.kind) && !(event.kind === 'hit' && state.fighters[other].stuckIn))
       cues.push({
-        at: state.now + (event.kind === 'miss' && at.fallY <= 0.2 ? THROW_RULES.stick.in : THROW_RULES.fall),
+        at: state.fightTime + (event.kind === 'miss' && at.landingY <= 0.2 ? THROW_RULES.stick.in : THROW_RULES.fall),
         by: event.kind === 'miss' ? event.by : other,
         drop: true,
         name: 'knifestick',
@@ -418,7 +423,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     if (event.kind === 'hit' && event.head) {
       sound.playSound('critical', { pitch: 1.35, loud: 0.55 });
       view.bump(0.5);
-      if (near) view.headshot(at.x, view.floor(at.x, at.z) + heightOf(at) + 0.87 * (at.giant ? game.sim.tall(at) : 1.9), at.z);
+      if (near) view.headshot(at.x, view.floor(at.x, at.z) + heightOf(at) + 0.87 * (at.isBoss ? game.sim.tall(at) : 1.9), at.z);
     }
     if (['dash', 'roll', 'jump'].includes(event.kind)) sound.playSound('swing', { pitch: 1.2, loud: 0.45 });
     if (event.kind === 'land') sound.playSound('step', { loud: 1.6 });
@@ -428,7 +433,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
         sure = event.move === 'critical',
         floored = !big && event.move === 'hold';
       if (floored) view.thud(event.by, 'quillblade');
-      if (!(big && other === gi && solo(kit, event.move, state.f[gi].t)))
+      if (!(big && other === gi && solo(kit, event.move, state.fighters[gi].stateTime)))
         sound.playSound(
           floored
             ? 'slam'
@@ -438,7 +443,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
                 ? 'critical'
                 : burns
                   ? event.kind
-                  : meets(event.kind, state.f[other], at),
+                  : meets(event.kind, state.fighters[other], at),
           !sure && (event.kind === 'hit' || event.kind === 'block')
             ? punch
               ? { pitch: 1.25, loud: 0.6 }
@@ -452,8 +457,8 @@ export function createEventSounds({ G: game, view, input, getUi }) {
           place = { x: firstFighter.x + Math.sin(direction) * reach, z: firstFighter.z + Math.cos(direction) * reach };
         view.spark(event.kind, place, place, event.kind === 'hit' && (sure ? 2 : leap || event.heavy ? 1 : 0));
       } else if (thrown || span > 3) {
-        const by = state.f[other],
-          direction = thrown ? by.flyA : Math.atan2(at.x - by.x, at.z - by.z);
+        const by = state.fighters[other],
+          direction = thrown ? by.flyAngle : Math.atan2(at.x - by.x, at.z - by.z);
         view.spark(event.kind, at, { x: at.x - Math.sin(direction) * 0.7, z: at.z - Math.cos(direction) * 0.7 });
       } else view.spark(event.kind, firstFighter, secondFighter, event.kind === 'hit' && (sure ? 2 : leap ? 1 : 0));
       if (event.kind === 'hit' && (leap || sure)) near && jar(sure ? 'critical' : 'jumpHit', mine);
@@ -473,7 +478,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     } else if (event.kind === 'slam') {
       const leap = event.move === 'jumpAttack';
       sound.playSound('slam', { pitch: pitch(event.by, 'slash1') });
-      view.puff(event.by, state.f[event.by].w);
+      view.puff(event.by, state.fighters[event.by].weapon);
       if (leap && (mine || game.fight.distanceTo(event.by) <= IMPACT.slamRange)) jar('slam', !mine);
     }
     if (event.kind === 'pull' && near) jar('pull', !mine);
@@ -481,7 +486,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
       sound.playSound('fall');
       if (event.by >= 0) {
         const what =
-          (state.phase === 'over' || state.wins[event.side ?? event.by] >= game.sim.goal ? 'match' : 'round') +
+          (state.phase === 'over' || state.roundsWon[event.side ?? event.by] >= game.sim.goal ? 'match' : 'round') +
           (game.fight.isWonBy(event) ? 'won' : 'lost');
         const crowded = !!(ARENA_FLOORS[state.map].walls || ARENA_FLOORS[state.map].crowd);
         setTimeout(
@@ -515,7 +520,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
       getUi().close();
       getUi().toast(game.me ? `The host changed the map to ${ARENA_CHOICES[state.map][0]}.` : `Now on ${ARENA_CHOICES[state.map][0]}.`);
     }
-    const first = state.wins.every(wins => !wins);
+    const first = state.roundsWon.every(wins => !wins);
     if (event.kind === 'round' && game.fight.isOwnRound(event)) {
       game.fight.startRound(first);
       game.front();
@@ -609,7 +614,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     setTimeout(() => sound.playSound(name, { ...how, loud }), after * 1000);
   }; // by the clock on the wall, because the fight's own stands still at the end of a map
   const soon = (after, name, how) =>
-    cues.push({ at: game.sim.s.now + after, gun: true, name, o: { ...how, loud: how.loud * sound.volume.near } });
+    cues.push({ at: game.sim.state.fightTime + after, gun: true, name, o: { ...how, loud: how.loud * sound.volume.near } });
   const air = {}; // the whoosh of each fighter's thrown weapon while it flies
   let cues = [],
     beat = 0,
@@ -617,8 +622,8 @@ export function createEventSounds({ G: game, view, input, getUi }) {
 
   // Once per picture or timer step: sounds that go on or are due now, and the music of the place.
   const update = () => {
-    const state = game.sim.s,
-      [fire, since] = game.mode === 'title' ? [0, 0] : eruptionAt(state.f[game.fight.giant]);
+    const state = game.sim.state,
+      [fire, since] = game.mode === 'title' ? [0, 0] : eruptionAt(state.fighters[game.fight.giant]);
     if (fire && !burning && since < 0.5) {
       sound.playEruption();
       view.rumble(2.8, 1.6);
@@ -628,7 +633,7 @@ export function createEventSounds({ G: game, view, input, getUi }) {
     const tune = game.mode === 'title' ? null : game.fight.tune;
     sound.playMusic(game.left ? null : tune, getUi().open);
     sound.playCrowd(game.mode === 'title' ? '' : game.fight.crowdPlace, view.mood.level, getUi().open, MUSIC_PIECES[tune?.piece]?.crowd);
-    const here = game.mode !== 'title' && !game.left && state.f[game.me],
+    const here = game.mode !== 'title' && !game.left && state.fighters[game.me],
       place = here ? game.fight.surroundings : null;
     sound.place(place?.id ?? '', place ? { x: here.x, z: here.z, yaw: input.yaw } : null, {
       noticed: !!place?.hasNoticed,
@@ -636,13 +641,13 @@ export function createEventSounds({ G: game, view, input, getUi }) {
       quiet: getUi().open,
     });
     if (game.mode !== 'title') {
-      const count = state.phase === 'count' ? Math.ceil((FIGHT_RULES.count - state.t) / (FIGHT_RULES.count / 3)) : 0;
+      const count = state.phase === 'count' ? Math.ceil((FIGHT_RULES.count - state.phaseTime) / (FIGHT_RULES.count / 3)) : 0;
       if (count && count !== beat) sound.playSound('count', { exact: true });
       beat = count;
       cues = cues.filter(cue => {
-        if (cue.at > state.now + 15 || state.phase !== 'fight') return false;
-        if (state.now < cue.at) return true;
-        const by = state.f[cue.by];
+        if (cue.at > state.fightTime + 15 || state.phase !== 'fight') return false;
+        if (state.fightTime < cue.at) return true;
+        const by = state.fighters[cue.by];
         if (cue.gun) sound.playSound(cue.name, cue.o);
         else if (cue.drop) {
           if (!by.armed) sound.playSound(cue.name, cue.o);

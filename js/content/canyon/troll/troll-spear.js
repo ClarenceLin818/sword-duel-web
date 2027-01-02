@@ -47,23 +47,25 @@ export const makeSpears = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed
     }
     draw(fighter, at, time) {
       this.giant.bones.spear.visible = armed(fighter, time);
-      if (fighter.spT < 0) return this.hide();
-      const now = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
-        flown = fighter.spEnd >= 0 ? fighter.spEnd : now,
+      if (fighter.spearTime < 0) return this.hide();
+      const now = fighter.spearTime + (fighter.spearEndTime < 0 ? Math.max(0, time - fighter.stateTime) * (fighter.state === 'attack') : 0),
+        flown = fighter.spearEndTime >= 0 ? fighter.spearEndTime : now,
         point = spearPointAt(fighter, flown, flightOf(fighter)),
-        since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-        stuck = fighter.spHow === FLIGHT_ENDINGS.ground,
+        since = fighter.spearEndTime < 0 ? -1 : fighter.spearTime - fighter.spearEndTime,
+        stuck = fighter.spearEnding === FLIGHT_ENDINGS.ground,
         depth = stuck ? DEEP : 0,
         fall = point.fall;
-      const dir = this.to.set(Math.sin(fighter.spA) * Math.cos(fall), -Math.sin(fall), Math.cos(fighter.spA) * Math.cos(fall)).normalize(),
+      const dir = this.to
+          .set(Math.sin(fighter.spearAngle) * Math.cos(fall), -Math.sin(fall), Math.cos(fighter.spearAngle) * Math.cos(fall))
+          .normalize(),
         tip = new THREE.Vector3(point.x, point.y, point.z).addScaledVector(dir, depth),
         breaks = stuck ? FLIGHT.stays - 0.55 : 0,
         gone = since >= 0 ? since - breaks : -1;
       this.spear.visible = gone < 0;
       if (stuck && since < 0.4) {
         const shake = Math.exp(-since / 0.09) * Math.sin(since * 75) * 0.06;
-        dir.x += Math.cos(fighter.spA) * shake;
-        dir.z -= Math.sin(fighter.spA) * shake;
+        dir.x += Math.cos(fighter.spearAngle) * shake;
+        dir.z -= Math.sin(fighter.spearAngle) * shake;
         dir.y += shake * 0.5;
         dir.normalize();
       }
@@ -72,7 +74,7 @@ export const makeSpears = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed
         this.spear.matrix.compose(tip.clone().addScaledVector(dir, -REACH), this.q, new THREE.Vector3(SCALE, SCALE, SCALE));
         this.spear.matrixWorldNeedsUpdate = true;
         this.streak.visible = since < 0;
-        this.streak.material.opacity = (fighter.spBig ? 0.8 : 0.5) * clamp(now / 0.08);
+        this.streak.material.opacity = (fighter.spearIsCharged ? 0.8 : 0.5) * clamp(now / 0.08);
       }
       // the pieces it breaks into: they fall where it was, and a parried spear is struck up and away
       for (const chip of this.chips) {
@@ -81,16 +83,22 @@ export const makeSpears = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed
         if (!chip.m.visible) continue;
         const turned = tip.clone().addScaledVector(dir, -chip.along * REACH * 1.35),
           out = chip.v * (stuck ? 0.5 : 1),
-          lift = fighter.spHow === FLIGHT_ENDINGS.parried ? 2.2 : stuck ? 0.2 : 1;
+          lift = fighter.spearEnding === FLIGHT_ENDINGS.parried ? 2.2 : stuck ? 0.2 : 1;
         chip.m.position.set(
           turned.x + Math.sin(chip.a) * out * share,
           Math.max(this.view.floor(turned.x, turned.z) + 0.03, turned.y + chip.up * lift * share - 4.9 * share * share),
           turned.z + Math.cos(chip.a) * out * share,
         );
-        chip.m.rotation.set(chip.spin * share, fighter.spA + chip.a * share, chip.spin * share * 0.7);
+        chip.m.rotation.set(chip.spin * share, fighter.spearAngle + chip.a * share, chip.spin * share * 0.7);
         chip.m.scale.setScalar(1 - clamp((share - 0.3) / 0.25));
       }
     }
   };
 };
-export const TrollSpears = makeSpears({ SCALE:BODY_SCALE, BODY:BODY_SIZES, FLIGHT:SPEAR_FLIGHT, flightOf:spearFlightOf, armed:holdsSpear });
+export const TrollSpears = makeSpears({
+  SCALE: BODY_SCALE,
+  BODY: BODY_SIZES,
+  FLIGHT: SPEAR_FLIGHT,
+  flightOf: spearFlightOf,
+  armed: holdsSpear,
+});

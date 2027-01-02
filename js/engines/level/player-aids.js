@@ -17,43 +17,50 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
       const player = this.p,
         low = LEVEL_ENGINE_RULES.low,
         press = i.map === low.button,
-        fresh = press && !player.stoops,
-        sprints = !!i.sprint && !player.darts;
-      player.stoops = press;
-      player.darts = !!i.sprint;
-      if (player.low && (fresh || player.state !== 'free' || i.block || sprints || player.trig >= 0)) {
-        player.low = false;
-        player.duck = 0;
+        fresh = press && !player.crouchHeld,
+        sprints = !!i.sprint && !player.sprintWasHeld;
+      player.crouchHeld = press;
+      player.sprintWasHeld = !!i.sprint;
+      if (player.crouching && (fresh || player.state !== 'free' || i.block || sprints || player.armTime >= 0)) {
+        player.crouching = false;
+        player.crouchPressLeft = 0;
         return i;
       }
-      if (fresh) player.duck = low.wait;
-      else if (!player.held_) player.duck = Math.max(0, player.duck - STEP_SECONDS);
-      if (!player.low && player.duck > 0 && player.state === 'free' && player.air < 0 && player.trig < 0 && !i.block) {
-        player.low = true;
-        player.duck = 0;
+      if (fresh) player.crouchPressLeft = low.wait;
+      else if (!player.isPaused) player.crouchPressLeft = Math.max(0, player.crouchPressLeft - STEP_SECONDS);
+      if (
+        !player.crouching &&
+        player.crouchPressLeft > 0 &&
+        player.state === 'free' &&
+        player.airTime < 0 &&
+        player.armTime < 0 &&
+        !i.block
+      ) {
+        player.crouching = true;
+        player.crouchPressLeft = 0;
       }
-      if (!player.low) return i;
+      if (!player.crouching) return i;
       const length = Math.max(1, Math.hypot(i.forward, i.side));
       return { ...i, sprint: false, forward: (i.forward / length) * low.pace, side: (i.side / length) * low.pace };
     }
     // The Gods' offer, see helping-hand.js: the shotgun is laid in front of the player, or they pick it up. Never while the throne is being
     // decided, where the same number means something else.
     gift(i) {
-      const state = this.s,
+      const state = this.state,
         player = this.p;
-      if (i.map === GIFT_RULES.gives && !this.god && !state.act) {
-        const from = player.aloft ? [player.sx, player.sz] : [player.x, player.z];
-        if (layGift(player, (x, z) => this.path({ x: from[0], z: from[1], up: player.up }, x, z), ...from)) this.say('boon');
+      if (i.map === GIFT_RULES.gives && !this.god && !state.throneAct) {
+        const from = player.overLedges ? [player.safeX, player.safeZ] : [player.x, player.z];
+        if (layGift(player, (x, z) => this.path({ x: from[0], z: from[1], storey: player.storey }, x, z), ...from)) this.say('boon');
       }
-      if (i.map === CHEST_RULES.button && pickUpGift(player, true, state.now)) this.say('found', { what: 'gun', boon: true });
+      if (i.map === CHEST_RULES.button && pickUpGift(player, true, state.fightTime)) this.say('found', { what: 'gun', boon: true });
     }
     // Which way it points: at the enemy when locked on to him or looking nearly at him, otherwise to the reticle.
     points(i) {
       const player = this.p,
-        foe = this.s.f[player.foe],
-        can = this.stands(player.foe) && far(player, foe) < LEVEL_ENGINE_RULES.near;
-      if (!i.loose) return can ? this.toward(player, foe) : player.face;
-      const to = this.judge(player.foe).heads(player, foe, i);
+        foe = this.state.fighters[player.lockedOnTo],
+        can = this.stands(player.lockedOnTo) && far(player, foe) < LEVEL_ENGINE_RULES.near;
+      if (!i.loose) return can ? this.toward(player, foe) : player.facing;
+      const to = this.judge(player.lockedOnTo).heads(player, foe, i);
       return can && this.aims(player, foe, to) ? this.toward(player, foe) : to;
     }
     // Would it hit anyone now?
@@ -64,9 +71,11 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
         player.armed &&
         this.loads(player, 'spin') <= 1e-6 &&
         player.state !== 'dead' &&
-        player.shot < 0 &&
-        this.s.phase === 'fight' &&
-        this.targets().some(i => this.dist(i) <= WEAPON_STATS[player.w].M[SPIN_ATTACK.move].reach && this.level(player, this.s.f[i]))
+        player.cannonTime < 0 &&
+        this.state.phase === 'fight' &&
+        this.targets().some(
+          i => this.dist(i) <= WEAPON_STATS[player.weapon].M[SPIN_ATTACK.move].reach && this.level(player, this.state.fighters[i]),
+        )
       );
     }
     // Whom a shot in this direction hits, and what it does to them.
@@ -74,14 +83,14 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
       return MOBS.map((_, mobNo) => mobNo).filter(mobNo => this.hostile(this.me, mobNo + 1) && this.inCone(mobNo, face));
     }
     pellets(mobNo) {
-      const mob = this.s.f[mobNo + 1];
+      const mob = this.state.fighters[mobNo + 1];
       this.J[mobNo].resolve(0, 'shotgun');
-      if (!mob.giant) mob.slide = LEVEL_ENGINE_RULES.gun.throws;
+      if (!mob.isBoss) mob.slideLeft = LEVEL_ENGINE_RULES.gun.throws;
     }
     // Is this mob in front of the barrels, near enough, with nothing but air in between?
-    inCone(mobNo, face = this.p.face) {
+    inCone(mobNo, face = this.p.facing) {
       const player = this.p,
-        mob = this.s.f[mobNo + 1],
+        mob = this.state.fighters[mobNo + 1],
         gun = LEVEL_ENGINE_RULES.gun,
         distance = far(player, mob),
         width = kindOf(mobNo).wide || FIGHT_RULES.radius;
@@ -101,8 +110,8 @@ export const withAids = (Base, { MOBS, kindOf, stand, reaches }) =>
         !hasItem(player, 'gun') ||
         this.loads(player, 'gun') > 1e-6 ||
         player.state === 'dead' ||
-        player.shot >= 0 ||
-        this.s.phase !== 'fight'
+        player.cannonTime >= 0 ||
+        this.state.phase !== 'fight'
       )
         return false;
       const face = this.points({ loose: !locked, yaw });

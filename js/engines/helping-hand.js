@@ -20,23 +20,23 @@ export const GIFT_RULES = {
   holds: 0.6, // seconds before the question can be answered, because whoever has just died may still be pressing buttons
 };
 
-export const NO_GIFT = { boon: false, boonX: 0, boonZ: 0 }; // what a player has of it: does it lie there for them, and where
+export const NO_GIFT = { giftWaiting: false, giftX: 0, giftZ: 0 }; // what a player has of it: does it lie there for them, and where
 // Lays the shotgun in front of this player, as far as can(x, z) lets them walk there.
 export function layGift(player, can, x = player.x, z = player.z) {
-  if (hasItem(player, 'gun') || player.boon) return false;
-  player.boon = true;
-  player.boonX = x;
-  player.boonZ = z;
-  const sin = Math.sin(player.face),
-    cos = Math.cos(player.face);
+  if (hasItem(player, 'gun') || player.giftWaiting) return false;
+  player.giftWaiting = true;
+  player.giftX = x;
+  player.giftZ = z;
+  const sin = Math.sin(player.facing),
+    cos = Math.cos(player.facing);
   for (let share = 1; share > 0.2; share -= 0.1) {
     const ahead = GIFT_RULES.ahead * share,
       beside = GIFT_RULES.beside * share,
       giftX = x + sin * ahead - cos * beside,
       giftZ = z + cos * ahead + sin * beside;
     if (can(giftX, giftZ)) {
-      player.boonX = giftX;
-      player.boonZ = giftZ;
+      player.giftX = giftX;
+      player.giftZ = giftZ;
       break;
     }
   }
@@ -45,15 +45,15 @@ export function layGift(player, can, x = player.x, z = player.z) {
 
 // Can this player pick it up from where they stand?
 export const isNearGift = player =>
-  !!player?.boon &&
+  !!player?.giftWaiting &&
   !hasItem(player, 'gun') &&
   player.state !== 'dead' &&
-  !(player.air >= 0) &&
-  Math.hypot(player.x - player.boonX, player.z - player.boonZ) <= GIFT_RULES.near;
-// The button that opens chests picks it up, once for each press. True when it has just been picked up. used: as in level-rules.js.
+  !(player.airTime >= 0) &&
+  Math.hypot(player.x - player.giftX, player.z - player.giftZ) <= GIFT_RULES.near;
+// The button that opens chests picks it up, once for each press. True when it has just been picked up. interactHeld: as in level-rules.js.
 export function pickUpGift(player, press, now) {
-  if (!press || player.used || player.state !== 'free' || !isNearGift(player)) return false;
-  Object.assign(player, { used: true, boon: false, ready: now });
+  if (!press || player.interactHeld || player.state !== 'free' || !isNearGift(player)) return false;
+  Object.assign(player, { interactHeld: true, giftWaiting: false, gunReadyAt: now });
   giveItem(player, 'gun');
   return true;
 }

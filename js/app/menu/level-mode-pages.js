@@ -38,7 +38,7 @@ export function createLevelPages(parts, fight) {
   const wonText = () => {
     const { sim, land, run } = game,
       { left } = sim,
-      falls = sim.s.falls + (sim.opts.run ? sim.crew.filter(i => sim.s.f[i].state === 'dead').length : 0),
+      falls = sim.state.fallCount + (sim.opts.run ? sim.crew.filter(i => sim.state.fighters[i].state === 'dead').length : 0),
       times = falls === 1 ? 'once' : falls === 2 ? 'twice' : `${falls} times`,
       place = run ? list(game.stops) : land.name,
       friends = fight.mates.length ? ` and ${foe()}` : '',
@@ -49,7 +49,7 @@ export function createLevelPages(parts, fight) {
       rest = left
         ? `${left} of the ${land.others} others ${left === 1 ? 'is' : 'are'} still standing.`
         : `All ${land.others} enemies on the way are down.`,
-      weaponName = weaponLabel(sim.s.f[game.me].w);
+      weaponName = weaponLabel(sim.state.fighters[game.me].weapon);
     return (
       `You made it through ${place} with ${weaponName}${friends}, ${falls ? fell : never}. ` +
       `${rest}${sim.helped ? ' God mode was on.' : ''}`
@@ -113,7 +113,7 @@ export function createLevelPages(parts, fight) {
       ],
     }),
     result: () => {
-      const hasLost = !!game.sim.opts.run && !!game.sim.s.last;
+      const hasLost = !!game.sim.opts.run && !!game.sim.state.lastWinner;
       return {
         h: title(hasLost),
         sub: hasLost ? lostText() : wonText(),

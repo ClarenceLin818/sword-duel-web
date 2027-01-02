@@ -17,29 +17,29 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
     }
     // It has reached the player.
     gains(chest) {
-      const { what, amount } = chest.empties(this.p, this.s.now);
+      const { what, amount } = chest.empties(this.p, this.state.fightTime);
       this.say('found', { what });
       if (amount) this.say('souls', { amount });
     }
     // Can the player use anything at all now?
     get usable() {
       const player = this.p;
-      return player.state !== 'dead' && !this.rides(player) && this.s.phase === 'fight';
+      return player.state !== 'dead' && !this.rides(player) && this.state.phase === 'fight';
     }
     // What the button would do where the player stands: '' for nothing. A level with more to use adds other for where, prompts for what the
     // prompt says and uses for what happens.
     get spot() {
       if (!this.usable) return '';
       const player = this.p,
-        up = player.up || 0,
+        up = player.storey || 0,
         near = ({ at: place }, distance) => {
           const [x, z] = at(...place);
           return Math.hypot(player.x - x, player.z - z) <= distance;
         };
-      if (this.s.portal >= PORTAL_RULES.opens && near(land.PORTAL, PORTAL_RULES.near)) return 'portal';
+      if (this.state.portalTime >= PORTAL_RULES.opens && near(land.PORTAL, PORTAL_RULES.near)) return 'portal';
       for (const chest of this.stock)
         if (chest.waits(player, this.cleared) && up === (chest.spot.up || 0) && near(chest.spot, CHEST_RULES.near)) return chest.id;
-      return land.LEVER && !up && this.s.lever < 0 && near(land.LEVER, LEVEL_ENGINE_RULES.lever.near) ? 'lever' : this.other;
+      return land.LEVER && !up && this.state.leverTime < 0 && near(land.LEVER, LEVEL_ENGINE_RULES.lever.near) ? 'lever' : this.other;
     }
     get other() {
       return '';
@@ -55,7 +55,7 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
       const what = this.spot,
         chest = this.stock.find(chest => chest.id === what);
       return chest
-        ? chest.offer(this.s, this.p)
+        ? chest.offer(this.state, this.p)
         : what === 'portal'
           ? this.opts.run.next
             ? `Step through to ${this.opts.run.next}`
@@ -67,12 +67,12 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
     // What the player has just got, or what has just happened, for the big letters. news: more of that in a level.
     get found() {
       const player = this.p,
-        lever = this.s.lever,
+        lever = this.state.leverTime,
         chest = this.stock.find(chest => {
           const since = chest.taking(player) - CHEST_RULES.gives;
           return chest.owns(player) && since >= 0 && since < 3.2;
         }),
-        portal = this.s.portal;
+        portal = this.state.portalTime;
       return chest ? chest.gift(player) : portal >= 0.8 && portal < 3.8 ? 'portal' : lever >= 0 && lever < 3.2 ? 'gates' : this.news;
     }
     get worth() {
@@ -85,26 +85,26 @@ export const withFinds = (Base, { BOXES, tier, at, land }) =>
     // Does the button do something now? Once for each press, however long it is held.
     presses(i) {
       const player = this.p;
-      if (i.map !== CHEST_RULES.button) return (player.used = false);
-      return !player.used && this.offers && player.state === 'free' && (player.used = true);
+      if (i.map !== CHEST_RULES.button) return (player.interactHeld = false);
+      return !player.interactHeld && this.offers && player.state === 'free' && (player.interactHeld = true);
     }
     reach(i) {
-      const state = this.s,
+      const state = this.state,
         what = this.spot,
         chest = this.stock.find(chest => chest.id === what);
       if (!this.presses(i)) return;
       if (chest) {
         if (chest.press(state, this.p)) this.say('open', { chest: chest.n });
       } else if (what === 'lever') {
-        state.lever = 0;
+        state.leverTime = 0;
         this.say('lever');
-      } else if (what === 'portal') state.through = this.me + 1;
+      } else if (what === 'portal') state.enteredPortal = this.me + 1;
       else this.uses(what);
     }
     lid() {
-      for (const chest of this.stock) if (chest.comes(this.s, this.p)) this.gains(chest);
+      for (const chest of this.stock) if (chest.comes(this.state, this.p)) this.gains(chest);
     }
     say(kind, data) {
-      this.events.push({ kind, by: this.me, vs: this.me, ...data, tick: this.s.tick });
+      this.events.push({ kind, by: this.me, vs: this.me, ...data, tick: this.state.tick });
     }
   };

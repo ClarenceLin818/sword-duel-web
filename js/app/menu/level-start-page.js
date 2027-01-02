@@ -6,10 +6,10 @@ const kit = level => {
   const player = packForTier(level.tier);
   return (
     [
-      `${player.upDamage} in weapon damage`,
-      `${player.upHealth} in health`,
-      `${player.upPosture} in posture`,
-      ...(player.upSpeed ? [`${player.upSpeed} in attack speed`] : []),
+      `${player.damagePoints} in weapon damage`,
+      `${player.healthPoints} in health`,
+      `${player.posturePoints} in posture`,
+      ...(player.speedPoints ? [`${player.speedPoints} in attack speed`] : []),
     ].join(', ') + ` and ${player.souls} Souls to spend`
   );
 };

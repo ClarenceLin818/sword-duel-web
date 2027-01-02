@@ -37,6 +37,7 @@ export const CASTLE = {
   inside: BOSS.at[0] - 13.4, // whoever is past this x is in the arena
 };
 const OPEN = DOOR.strain + DOOR.push + DOOR.swing; // so many seconds after somebody laid hands on it the gate stands open
+// pushTime: seconds since they began to push the gate, or -1. actionFromX, actionFromZ, actionFromY: from where, and which way they looked
 const ROAD = makeTrailLevel({
   land: LAND,
   objects: OBJECTS,
@@ -44,8 +45,8 @@ const ROAD = makeTrailLevel({
   tier: 3,
   far: DOOR.x + 1,
   boss: SHOGUN,
-  keeps: { heave: -1, hx: 0, hy: 0, hz: 0 },
-}); // heave: seconds since they began to push the gate, or -1. hx, hz, hy: from where, and which way they looked
+  keeps: { pushTime: -1, actionFromX: 0, actionFromY: 0, actionFromZ: 0 },
+});
 // The gate behind the hut and the great one as something nobody can look through, while they are shut.
 let bars;
 const barred = () =>
@@ -84,18 +85,18 @@ export class CastleSim extends ROAD.Sim {
   // s.shuts: seconds since it began to fall shut, or -1. s.known: it has been open before.
   begin(weapons) {
     super.begin(weapons);
-    Object.assign(this.s, { hag: -1, doors: -1, shuts: -1, known: false });
+    Object.assign(this.state, { witchFallenTime: -1, gateOpeningTime: -1, gateClosingTime: -1, gateKnown: false });
   }
   arrive(i, row) {
     super.arrive(i, row);
-    Object.assign(this.s.f[i], noEffects(), { heave: -1 });
+    Object.assign(this.state.fighters[i], noEffects(), { pushTime: -1 });
   }
   get through() {
-    return this.s.hag >= CASTLE.gate.opens;
+    return this.state.witchFallenTime >= CASTLE.gate.opens;
   }
   get gate() {
-    const state = this.s;
-    return state.shuts >= 0 ? -1 : state.doors;
+    const state = this.state;
+    return state.gateClosingTime >= 0 ? -1 : state.gateOpeningTime;
   } // how far the great gate stands open, as land.open wants it. While it falls shut nobody gets through any more
   get shut() {
     const storey = +!this.through + 2 * !(this.gate > 2.5);
@@ -112,19 +113,19 @@ export class CastleSim extends ROAD.Sim {
 
   // ---------- the land ----------
   isLord(fighter) {
-    return fighter === this.s.f[TOP];
+    return fighter === this.state.fighters[TOP];
   }
   open(x, z, fighter) {
     if (fighter && this.isLord(fighter)) return within(x, z);
-    if (fighter?.home && x > DOOR.x - 1) return -1; // nobody else goes in to the Shogun
+    if (fighter?.homePlace && x > DOOR.x - 1) return -1; // nobody else goes in to the Shogun
     return LAND.open(x, z, this.through, false, this.gate) ? 1 : -1;
   }
   bars(x, z, y, fighter) {
-    return LAND.bars(x, z, y, this.through, this.gate) || (!!fighter?.top && x > CASTLE.inside && within(x, z) < -0.8);
+    return LAND.bars(x, z, y, this.through, this.gate) || (!!fighter?.onBossIsland && x > CASTLE.inside && within(x, z) < -0.8);
   } // nobody jumps out over the hedges
   keep(fighter, inside = 0) {
     const lord = this.isLord(fighter);
-    if (!lord && fighter.lx !== undefined) {
+    if (!lord && fighter.lastX !== undefined) {
       this.clears(fighter);
       return super.keep(fighter, inside);
     }
@@ -148,20 +149,20 @@ export class CastleSim extends ROAD.Sim {
       }
     }
     if (lord) {
-      fighter.lx = fighter.x;
-      fighter.lz = fighter.z;
+      fighter.lastX = fighter.x;
+      fighter.lastZ = fighter.z;
     }
   }
   // Whoever stands right behind the gate while it swings open is pushed back by it.
   clears(fighter) {
     const gate = this.gate;
-    if (!fighter.top || !(gate > 0 && gate < OPEN) || Math.abs(fighter.z) > DOOR.half + 1) return;
+    if (!fighter.onBossIsland || !(gate > 0 && gate < OPEN) || Math.abs(fighter.z) > DOOR.half + 1) return;
     const least = DOOR.x + Math.sin(LAND.doorAt(gate)) * DOOR.long + LAND.BODY + 0.25;
-    if (fighter.x < least) fighter.x = fighter.lx = least;
+    if (fighter.x < least) fighter.x = fighter.lastX = least;
   }
   // Nobody follows a player into the arena, and nobody out there sees who is in it.
   within(move, player) {
-    return !player.top && super.within(move, player);
+    return !player.onBossIsland && super.within(move, player);
   }
 
   // ---------- the enemies ----------
@@ -171,39 +172,39 @@ export class CastleSim extends ROAD.Sim {
     const road = this;
     kit.most = player => road.most(player);
     kit.named = data => (kit.flung && data?.move === 'throw' ? { ...data, move: kit.flung } : data);
-    kit.anyone = fnOf => road.crew.some(i => !road.rides(road.s.f[i]) && road.as(i, () => fnOf(road.p)));
+    kit.anyone = fnOf => road.crew.some(i => !road.rides(road.state.fighters[i]) && road.as(i, () => fnOf(road.p)));
   }
   // Whom the camera and the effects of a giant are about: the Shogun in his arena, otherwise the giant whom the player is up against.
   get giant() {
     const player = this.p;
-    return player.top ? TOP : this.s.f[player.foe]?.giant ? player.foe : TOP;
+    return player.onBossIsland ? TOP : this.state.fighters[player.lockedOnTo]?.isBoss ? player.lockedOnTo : TOP;
   }
   // Whose music plays: the Shogun's in his arena, the witch's while she is up against somebody near. Her last chord has time to ring out,
   // and so has the one for a player whom she beat.
   get tune() {
-    const state = this.s,
+    const state = this.state,
       player = this.p,
-      fighter = state.f[HAG];
-    if (player.top) return TOP;
-    if (fighter.state === 'dead') return state.hag < 8 ? HAG : 0;
-    return this.lord === HAG || (player.state === 'dead' && player.hitBy === HAG) ? HAG : 0;
+      fighter = state.fighters[HAG];
+    if (player.onBossIsland) return TOP;
+    if (fighter.state === 'dead') return state.witchFallenTime < 8 ? HAG : 0;
+    return this.lord === HAG || (player.state === 'dead' && player.lastHitBy === HAG) ? HAG : 0;
   }
 
   // ---------- two chests and the great gate ----------
   get usable() {
-    return super.usable && !this.p.aloft;
+    return super.usable && !this.p.overLedges;
   }
   // Besides the chests: the great gate.
   get other() {
-    const state = this.s,
+    const state = this.state,
       player = this.p,
       doors = CASTLE.doors;
     return this.gate < 0 &&
-      state.shuts < 0 &&
+      state.gateClosingTime < 0 &&
       player.x > doors.from &&
       player.x < DOOR.x &&
       Math.abs(player.z) < doors.wide &&
-      !this.crew.some(i => state.f[i].heave >= 0)
+      !this.crew.some(i => state.fighters[i].pushTime >= 0)
       ? this.chased && !this.god
         ? 'busy'
         : 'doors'
@@ -213,14 +214,22 @@ export class CastleSim extends ROAD.Sim {
     return { doors: 'Push the gate open', busy: 'The gate only opens once nobody is after you' };
   }
   get news() {
-    const hag = this.s.hag;
+    const hag = this.state.witchFallenTime;
     return hag >= 1.2 && hag < 4.4 ? 'witch' : '';
   }
   uses(what) {
     const player = this.p;
     if (what !== 'doors') return;
-    Object.assign(player, { heave: 0, hx: player.x, hz: player.z, hy: player.face, low: false, sip: -1, trig: -1 });
-    this.set(player, 'push', { block: false, sprint: false, queued: -9, want: '' });
+    Object.assign(player, {
+      pushTime: 0,
+      actionFromX: player.x,
+      actionFromZ: player.z,
+      actionFromY: player.facing,
+      crouching: false,
+      drinkTime: -1,
+      armTime: -1,
+    });
+    this.set(player, 'push', { blockHeld: false, sprinting: false, attackPressedAt: -9, wantedDodge: '' });
   }
   // Nothing takes a player to the Shogun but their own feet.
   get atCannon() {
@@ -228,52 +237,52 @@ export class CastleSim extends ROAD.Sim {
   }
   board() {}
   rides(player) {
-    return player.heave >= 0;
+    return player.pushTime >= 0;
   }
   // The player walks up, lays both hands on the leaves and strains, then walks them open step by step and gives them a last shove, as on
   // Kingsbell Road.
   carried() {
     const player = this.p,
-      state = this.s,
+      state = this.state,
       doors = CASTLE.doors,
-      turn = Math.atan2(Math.sin(Math.PI / 2 - player.hy), Math.cos(Math.PI / 2 - player.hy));
-    player.heave += STEP_SECONDS;
-    player.t += STEP_SECONDS;
-    const time = player.heave - doors.comes,
+      turn = Math.atan2(Math.sin(Math.PI / 2 - player.actionFromY), Math.cos(Math.PI / 2 - player.actionFromY));
+    player.pushTime += STEP_SECONDS;
+    player.stateTime += STEP_SECONDS;
+    const time = player.pushTime - doors.comes,
       over = time - DOOR.strain - DOOR.push,
       x = DOOR.x + LAND.handAt(Math.min(LAND.doorAt(Math.max(0, time)), DOOR.slip))[0] - doors.reach;
-    if (time > 0 && state.doors < 0) {
-      state.doors = 0;
-      state.known = true;
+    if (time > 0 && state.gateOpeningTime < 0) {
+      state.gateOpeningTime = 0;
+      state.gateKnown = true;
       this.say('doors');
     }
     if (time <= 0) {
-      const eased = ease(player.heave / doors.comes);
-      player.x = mix(player.hx, x, eased);
-      player.z = mix(player.hz, 0, eased);
+      const eased = ease(player.pushTime / doors.comes);
+      player.x = mix(player.actionFromX, x, eased);
+      player.z = mix(player.actionFromZ, 0, eased);
     } else if (over < 0) {
       player.x = x;
       player.z = 0;
     }
-    player.face = player.hy + turn * ease(player.heave / 0.6);
-    player.lx = player.x;
-    player.lz = player.z;
-    player.vx = player.vz = 0;
+    player.facing = player.actionFromY + turn * ease(player.pushTime / 0.6);
+    player.lastX = player.x;
+    player.lastZ = player.z;
+    player.velocityX = player.velocityZ = 0;
     if (over > doors.lets) {
-      player.heave = -1;
-      this.set(player, 'free', { queued: -9, want: '', clip: '' });
+      player.pushTime = -1;
+      this.set(player, 'free', { attackPressedAt: -9, wantedDodge: '', clip: '' });
     }
   }
 
   // ---------- what goes on besides the fighters ----------
   clocks() {
     super.clocks();
-    const state = this.s,
-      fighters = state.f,
+    const state = this.state,
+      fighters = state.fighters,
       up = this.crew.filter(i => fighters[i].state !== 'dead');
-    if (state.hag >= 0 && state.hag < 99) state.hag += STEP_SECONDS;
-    else if (state.hag < 0 && fighters[HAG].state === 'dead') {
-      state.hag = 0;
+    if (state.witchFallenTime >= 0 && state.witchFallenTime < 99) state.witchFallenTime += STEP_SECONDS;
+    else if (state.witchFallenTime < 0 && fighters[HAG].state === 'dead') {
+      state.witchFallenTime = 0;
       for (const i of this.crew) cureEffects(fighters[i]);
       this.events.push({ kind: 'lever', by: 0, vs: 0, tick: state.tick });
     }
@@ -283,59 +292,59 @@ export class CastleSim extends ROAD.Sim {
   // Who is in the arena, and the great gate: it falls shut once the fight has begun and nobody stands in it, and a friend who comes later
   // pushes it open again. When nobody is left inside it stands open for good.
   gates(up) {
-    const state = this.s,
-      fighters = state.f,
+    const state = this.state,
+      fighters = state.fighters,
       doors = CASTLE.doors;
     for (const i of up) {
       const player = fighters[i];
-      if (!player.top && player.x > CASTLE.inside && !this.rides(player)) {
-        player.top = true;
-        player.foe = TOP;
-      } else if (player.top && player.x < DOOR.x) player.top = false;
+      if (!player.onBossIsland && player.x > CASTLE.inside && !this.rides(player)) {
+        player.onBossIsland = true;
+        player.lockedOnTo = TOP;
+      } else if (player.onBossIsland && player.x < DOOR.x) player.onBossIsland = false;
     }
-    if (state.doors >= 0 && state.doors < 99) state.doors += STEP_SECONDS;
-    const inside = up.some(i => fighters[i].top);
-    if (state.shuts >= 0) {
-      state.shuts += STEP_SECONDS;
-      if (state.shuts >= doors.shuts) state.doors = state.shuts = -1;
+    if (state.gateOpeningTime >= 0 && state.gateOpeningTime < 99) state.gateOpeningTime += STEP_SECONDS;
+    const inside = up.some(i => fighters[i].onBossIsland);
+    if (state.gateClosingTime >= 0) {
+      state.gateClosingTime += STEP_SECONDS;
+      if (state.gateClosingTime >= doors.shuts) state.gateOpeningTime = state.gateClosingTime = -1;
     } else if (
       this.after(TOP) &&
       inside &&
-      state.doors >= OPEN &&
+      state.gateOpeningTime >= OPEN &&
       !up.some(i => Math.abs(fighters[i].x - DOOR.x) < doors.room && Math.abs(fighters[i].z) < DOOR.half + 1)
     ) {
-      state.shuts = 0;
+      state.gateClosingTime = 0;
       this.events.push({ kind: 'shuts', by: 0, vs: 0, tick: state.tick });
     }
-    if (state.known && !inside && state.doors < 0 && !up.some(i => this.rides(fighters[i]))) state.doors = OPEN;
+    if (state.gateKnown && !inside && state.gateOpeningTime < 0 && !up.some(i => this.rides(fighters[i]))) state.gateOpeningTime = OPEN;
   }
   revives(playerNo) {
     super.revives(playerNo);
-    cureEffects(this.s.f[playerNo]);
+    cureEffects(this.state.fighters[playerNo]);
   }
   round(i) {
     super.round(i);
-    const state = this.s;
-    if (state.known && state.phase === 'fight') {
-      state.doors = OPEN;
-      state.shuts = -1;
+    const state = this.state;
+    if (state.gateKnown && state.phase === 'fight') {
+      state.gateOpeningTime = OPEN;
+      state.gateClosingTime = -1;
     }
   }
   // What the view draws: the gates, see castle-world.js.
   get shows() {
-    const { hag, doors, shuts } = this.s;
+    const { witchFallenTime: hag, gateOpeningTime: doors, gateClosingTime: shuts } = this.state;
     return { witch: hag, doors, shuts: shuts < 0 ? 0 : shuts / CASTLE.doors.shuts };
   }
   // What a state that comes over the network has to hold besides Scout Island's.
   sound(state, us) {
     return (
       super.sound(state, us) &&
-      [state.hag, state.doors, state.shuts].every(Number.isFinite) &&
-      typeof state.known === 'boolean' &&
-      Array.isArray(state.f[HAG]?.knives) &&
-      Array.isArray(state.f[HAG].clouds) &&
-      Array.isArray(state.f[TOP]?.waves) &&
-      us.every(player => ['heave', 'hx', 'hy', 'hz'].every(field => Number.isFinite(player[field])))
+      [state.witchFallenTime, state.gateOpeningTime, state.gateClosingTime].every(Number.isFinite) &&
+      typeof state.gateKnown === 'boolean' &&
+      Array.isArray(state.fighters[HAG]?.knives) &&
+      Array.isArray(state.fighters[HAG].clouds) &&
+      Array.isArray(state.fighters[TOP]?.waves) &&
+      us.every(player => ['pushTime', 'actionFromX', 'actionFromY', 'actionFromZ'].every(field => Number.isFinite(player[field])))
     );
   }
 }

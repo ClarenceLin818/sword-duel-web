@@ -64,17 +64,17 @@ export class UserInterface {
     return this.G.S;
   }
   get over() {
-    return this.G.mode !== 'title' && (this.G.left || this.G.sim.s.phase === 'over') && !this.G.passing;
+    return this.G.mode !== 'title' && (this.G.left || this.G.sim.state.phase === 'over') && !this.G.passing;
   } // between two maps of a Run nothing is over
   when() {
-    return this.G.sim.s.phase === 'over'
+    return this.G.sim.state.phase === 'over'
       ? 'next duel'
       : 'round ' +
-          (this.G.sim.s.phase === 'count'
-            ? currentRound(this.G.sim.s) + 1
-            : this.G.sim.s.phase === 'end'
-              ? currentRound(this.G.sim.s) + (this.G.sim.s.winner >= 0 ? 1 : 0)
-              : currentRound(this.G.sim.s) + 1);
+          (this.G.sim.state.phase === 'count'
+            ? currentRound(this.G.sim.state) + 1
+            : this.G.sim.state.phase === 'end'
+              ? currentRound(this.G.sim.state) + (this.G.sim.state.winner >= 0 ? 1 : 0)
+              : currentRound(this.G.sim.state) + 1);
   }
   off(key) {
     const settings = this.S,
@@ -91,14 +91,14 @@ export class UserInterface {
     const game = this.G,
       settings = this.S,
       name = weaponLabel(id),
-      hand = game.mode === 'title' ? settings.wep : game.sim.s.f[game.me].w,
+      hand = game.mode === 'title' ? settings.wep : game.sim.state.fighters[game.me].weapon,
       had = settings.wep !== hand;
     settings.wep = id;
     game.save();
     game.changed();
     this.draw();
     if (game.mode === 'title') return this.toast(`You’ll hold ${name}.`);
-    if (id === hand && !this.over && !game.sim.s.f[game.me].armed) {
+    if (id === hand && !this.over && !game.sim.state.fighters[game.me].armed) {
       if (game.mode === 'ai') game.regain = true;
       return this.toast(game.mode === 'ai' ? `You have your ${name} back.` : `Your ${name} is on the floor. Walk over it to pick it up.`);
     }
@@ -135,7 +135,7 @@ export class UserInterface {
           ([title, shareOf, write], i) =>
             `<div><span>${title}</span>` +
             `<i><b style="width:${shareOf(chosen[i]) * 100}%"></b><u style="left:${shareOf(own[i]) * 100}%"></u></i>` +
-              `<output>${write(chosen[i])}</output></div>`,
+            `<output>${write(chosen[i])}</output></div>`,
         )
         .join('');
   }
@@ -260,9 +260,7 @@ export class UserInterface {
     if (row.key) {
       const bound = settings.keys[row.key][this.dev === 'pad' ? 1 : 0] || 'Not set',
         shown = this.capture === row.key ? 'Press a key…' : bound;
-      element.append(
-        makeElement('kbd', '', shown),
-      );
+      element.append(makeElement('kbd', '', shown));
       element.onclick = () => {
         this.capture = row.key;
         this.draw();
@@ -343,7 +341,7 @@ export class UserInterface {
   }
   live() {
     const game = this.G,
-      isOn = game.mode === 'net' && !this.over && game.sim.s.phase !== 'end' && this.path[0] !== 'vow',
+      isOn = game.mode === 'net' && !this.over && game.sim.state.phase !== 'end' && this.path[0] !== 'vow',
       box = find('#live');
     if (box.hidden === isOn) box.hidden = !isOn;
     if (isOn)
@@ -680,8 +678,8 @@ export class UserInterface {
   bars(id, fighter, name, wins, face) {
     const box = find(id),
       part = selector => box.querySelector(selector),
-      health = fighter.most ? (fighter.health / fighter.most) * 100 : fighter.health,
-      posture = Math.min(100, fighter.brim ? (fighter.posture / fighter.brim) * 100 : fighter.posture);
+      health = fighter.maxHealth ? (fighter.health / fighter.maxHealth) * 100 : fighter.health,
+      posture = Math.min(100, fighter.maxPosture ? (fighter.posture / fighter.maxPosture) * 100 : fighter.posture);
     this.put(id + 'hp', health, () => {
       part('.now').style.width = part('.late').style.width = `calc(${health}% - ${health / 10}px)`;
     });
@@ -704,7 +702,7 @@ export class UserInterface {
   }
   // Poison (effects.js): the bar beside your name fills with every dose. Once you are poisoned it shows how much longer that lasts.
   poison(you) {
-    const ill = you.ill > 0,
+    const ill = you.poisonLeft > 0,
       percent = Math.round(effectBar(you) * 200) / 2;
     this.put('ven', ill ? 2 : percent > 0 ? (percent >= 70 ? 1 : 0) : -1, value => {
       const box = find('#you .ven');
@@ -728,18 +726,20 @@ export class UserInterface {
     this.put('bare', !you.armed, value => {
       find('#you .bare').hidden = !value;
     });
-    const tries = you.block ? (you.held ? 2 : 1) : 0;
+    const tries = you.blockHeld ? (you.attackHeld ? 2 : 1) : 0;
     if (!you.armed && tries > (this.tries || 0)) this.pulse();
     this.tries = tries;
     const tag = find('#lost'),
-      now = this.G.sim.s.now,
+      now = this.G.sim.state.fightTime,
       place =
-        !you.armed && you.restAt >= 0 && now >= you.restAt && !this.G.left && !view.bonking() ? view.lost?.(this.G.sim.s, this.G.me) : null;
+        !you.armed && you.restAt >= 0 && now >= you.restAt && !this.G.left && !view.bonking()
+          ? view.lost?.(this.G.sim.state, this.G.me)
+          : null;
     this.put('lost', !!place, value => {
       tag.hidden = !value;
     });
     if (!place) return;
-    this.put('lostw', you.w, weapon => {
+    this.put('lostw', you.weapon, weapon => {
       tag.firstChild.src = `img/l-${weapon}.png`;
     });
     const camera = view.cam.position,
@@ -820,7 +820,7 @@ export class UserInterface {
     const game = this.G,
       tutor = !!game.tutor,
       hasTools = game.fight.hasTools,
-      what = !hasTools || game.left ? '' : isNearGift(you) && sim.s.phase === 'fight' ? 'Pick up the shotgun' : game.fight.offer;
+      what = !hasTools || game.left ? '' : isNearGift(you) && sim.state.phase === 'fight' ? 'Pick up the shotgun' : game.fight.offer;
     this.put('use', !this.open && what ? `${this.key('Interact')}|${what}` : '', text => {
       const box = find('#use'),
         [key, say] = text.split('|');
@@ -871,15 +871,15 @@ export class UserInterface {
   }
   frame(view) {
     const game = this.G,
-      state = game.sim.s,
+      state = game.sim.state,
       me = game.me,
       ui = find('#ui');
     if (game.mode === 'title') return;
     this.isLocked = view.aim.locked;
-    const you = state.f[me],
-      foe = state.f[game.foe],
+    const you = state.fighters[me],
+      foe = state.fighters[game.foe],
       pals = game.pals,
-      left = state.wins[game.fight.side],
+      left = state.roundsWon[game.fight.side],
       colour = i => ENEMY_LOOKS[game.sim.look(i)].colour;
     const foeColour = game.fight.foeColour(colour);
     this.put('col', [me, colour(me), foeColour].join(), () => {
@@ -894,7 +894,7 @@ export class UserInterface {
     this.poison(you);
     const bar = game.fight.bossBar;
     if (game.fight.canShowFoe) this.bars('#foe', foe);
-    this.boss(state.f[bar.fighter], bar.name);
+    this.boss(state.fighters[bar.fighter], bar.name);
     const tools = game.fight.hasTools;
     this.put('isle', game.fight.isWide, isIt => ui.classList.toggle('isle', isIt));
     this.put('potted', tools, isIt => {
@@ -905,7 +905,7 @@ export class UserInterface {
     this.gifts(game.sim, you);
     this.levelScreen.friends(colour);
     for (const [number, i] of pals.entries()) {
-      this.bars('#pal' + number, state.f[i]);
+      this.bars('#pal' + number, state.fighters[i]);
       this.put('pc' + number, colour(i), colourNow => {
         find('#pal' + number).style.setProperty('--c', colourNow);
       });
@@ -927,7 +927,7 @@ export class UserInterface {
       to = Math.atan2(foe.x - you.x, foe.z - you.z),
       yaw = lock ? to : game.yaw(),
       aim = lock ? to : game.sim.sight(you, foe, yaw),
-      prey = game.left || this.over ? -1 : game.sim.marked(me, lock && !game.fight.hasTargets ? you.face : aim),
+      prey = game.left || this.over ? -1 : game.sim.marked(me, lock && !game.fight.hasTargets ? you.facing : aim),
       distance = game.sim.dist(me),
       mark = lock ? view.spot(game.foe) : { x: 0.5, y: 0.5, front: true },
       on =
@@ -941,10 +941,10 @@ export class UserInterface {
     const asPlayer = ask => game.fight.as(ask); // the rules measure from the player in place 0
     const side = to - aim,
       toss = asPlayer(() => game.sim.throws(you)),
-      moves = WEAPON_STATS[you.w].M,
+      moves = WEAPON_STATS[you.weapon].M,
       sure = asPlayer(() => game.sim.kneels(you, foe, aim)),
       far = toss
-        ? THROW_RULES[you.w].range
+        ? THROW_RULES[you.weapon].range
         : (!you.armed ? moves.punch : asPlayer(() => game.sim.rushing(you, yaw)) ? moves.sprintAttack : moves.slash1).travel,
       near =
         sure ||
@@ -991,11 +991,11 @@ export class UserInterface {
         ? (one[1] == null) - (other[1] == null)
         : view.above(one[1]).d - view.above(other[1]).d,
     )) {
-      const fighter = state.f[i],
+      const fighter = state.fighters[i],
         above = fighter && view.above(i),
         show =
           !!above &&
-          !(fighter.giant && bar.isOn) &&
+          !(fighter.isBoss && bar.isOn) &&
           game.fight.isBarShown(i, id === '#foe' && lock) &&
           fighter.health > 0 &&
           !game.left &&
@@ -1032,10 +1032,14 @@ export class UserInterface {
         earMark.hidden = !isIt;
       });
       if (show) {
-        const fighter = state.f[i];
-        this.put('huhs' + number, fighter.ear < 0 && fighter.shock < 0 && (fighter.task < 4 || fighter.task === 7) ? '!' : '?', isIt => {
-          earMark.textContent = isIt;
-        });
+        const fighter = state.fighters[i];
+        this.put(
+          'huhs' + number,
+          fighter.heardTime < 0 && fighter.startledTime < 0 && (fighter.alertTask < 4 || fighter.alertTask === 7) ? '!' : '?',
+          isIt => {
+            earMark.textContent = isIt;
+          },
+        );
         earMark.style.left = above.x * this.w + 'px';
         earMark.style.top = Math.max(150, above.y * this.h) + 'px';
       }
@@ -1092,7 +1096,7 @@ export class UserInterface {
         '/' +
         game.again +
         '/' +
-        (this.over && game.fight.hasSeveral ? state.again.join() + game.others.length + game.mates.length : ''),
+        (this.over && game.fight.hasSeveral ? state.wantsRematch.join() + game.others.length + game.mates.length : ''),
       () => {
         if (this.over) {
           const asks = game.offer && game.fight.offersAfterFight && !game.left;
@@ -1115,8 +1119,8 @@ export class UserInterface {
   }
   // The countdown of a round, who fights whom, and how to lock on for whoever has never done it.
   countdown(who) {
-    const state = this.G.sim.s,
-      number = Math.min(3, Math.ceil((FIGHT_RULES.count - state.t) / (FIGHT_RULES.count / 3))),
+    const state = this.G.sim.state,
+      number = Math.min(3, Math.ceil((FIGHT_RULES.count - state.phaseTime) / (FIGHT_RULES.count / 3))),
       key = this.dev === 'touch' || isTouchScreen() ? 'The Lock on button' : this.S.keys.Lock[this.dev === 'pad' ? 1 : 0] || 'Lock on';
     return `${number}|${who}${this.S.lockUsed === 'On' || this.isLocked ? '' : `|${key} locks onto your opponent`}`;
   }
@@ -1158,20 +1162,14 @@ export class UserInterface {
       if (touch && lesson.touch) return lesson.touch;
       return lesson.text(names, touch ? 'touch' : this.dev === 'pad' ? 'pad' : 'key');
     };
-    this.put(
-      'lesson',
-      lesson
-        ? `${lesson.title}|${writeTask()}|${tutorial.passed >= 0}`
-        : '',
-      text => {
-        const box = find('#lesson'),
-          [title, task, ok] = text.split('|');
-        box.hidden = !text;
-        box.classList.toggle('ok', ok === 'true');
-        box.firstElementChild.textContent = title || '';
-        box.lastElementChild.textContent = task || '';
-      },
-    );
+    this.put('lesson', lesson ? `${lesson.title}|${writeTask()}|${tutorial.passed >= 0}` : '', text => {
+      const box = find('#lesson'),
+        [title, task, ok] = text.split('|');
+      box.hidden = !text;
+      box.classList.toggle('ok', ok === 'true');
+      box.firstElementChild.textContent = title || '';
+      box.lastElementChild.textContent = task || '';
+    });
   }
   fit() {
     const st = find('#stage'),

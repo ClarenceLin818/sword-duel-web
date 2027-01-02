@@ -27,12 +27,12 @@ export function createBossPages(parts, fight) {
       }),
     result: () => {
       const { sim } = game,
-        boss = sim.s.f[1],
+        boss = sim.state.fighters[1],
         isOnline = game.mode === 'net',
-        hasWon = sim.s.wins[0] > 0,
-        left = Math.ceil((boss.health / boss.most) * 100),
+        hasWon = sim.state.roundsWon[0] > 0,
+        left = Math.ceil((boss.health / boss.maxHealth) * 100),
         friends = fight.hasSeveral ? ` and ${foe()}` : '',
-        won = `You won with ${weaponLabel(sim.s.f[game.me].w)}${friends}.`,
+        won = `You won with ${weaponLabel(sim.state.fighters[game.me].weapon)}${friends}.`,
         lost = `${he().her ? 'She' : 'He'} had ${left}% of ${he().her ? 'her' : 'his'} health left.`;
       return {
         h: hasWon ? he().won : he().lost,
@@ -58,10 +58,8 @@ export function createBossPages(parts, fight) {
       };
     },
     leave: () => {
-      const one = game.sim.s.phase === 'over' ? `${Foe()} can fight on without you.` : `${Foe()} fights on alone if you leave now.`,
-        several = game.me
-          ? `${Foe()} fight on without you.`
-          : 'You’re the host. If you leave, each of the others fights on alone.',
+      const one = game.sim.state.phase === 'over' ? `${Foe()} can fight on without you.` : `${Foe()} fights on alone if you leave now.`,
+        several = game.me ? `${Foe()} fight on without you.` : 'You’re the host. If you leave, each of the others fights on alone.',
         text = fight.pals.length < 2 ? one : several;
       return ask('Leave the fight?', text, 'Stay', 'Leave the fight', () => game.leave());
     },

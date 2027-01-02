@@ -27,8 +27,8 @@ export const BULLHORN = {
   keep: [3.1, 1.5],
   // he walks up to within the first distance and steps back under the second; a string goes on while the player is within follow
   follow: 4.6,
-  waits: { leapAt: 5 },
-  firsts: { ...BIG_TOAST.firsts, leapAt: 2 }, // seconds between two slams, and none sooner than this in a round
+  waits: { nextLeapAt: 5 },
+  firsts: { ...BIG_TOAST.firsts, nextLeapAt: 2 }, // seconds between two slams, and none sooner than this in a round
   lies: 2.15,
   long: 4.2, // until when the log lies on the ground after the slam, and how far in front of him it ends
   front: 0.72,
@@ -38,7 +38,7 @@ const STRINGS = [
   { id: 'reap', moves: ['reap'], near: 0, far: 3.7, w: 1 },
   { id: 'reaps', moves: ['reap', 'reap2'], near: 0, far: 3.7, w: 2 },
   { id: 'combo', moves: ['reap', 'reap2', 'ram'], near: 0, far: 3.7, w: 4 },
-  { id: 'timber', moves: ['timber'], near: 0, far: 4.4, w: 4, wait: 'leapAt', guarded: 2.5 },
+  { id: 'timber', moves: ['timber'], near: 0, far: 4.4, w: 4, wait: 'nextLeapAt', guarded: 2.5 },
 ];
 export const BULLHORN_KIT = registerKit({
   id: 'bullhorn',
@@ -52,7 +52,7 @@ export const BULLHORN_KIT = registerKit({
   variant: 'treelog',
   strings: STRINGS,
   spin: '',
-  wakes: { leapAt: BULLHORN.firsts.leapAt },
+  wakes: { nextLeapAt: BULLHORN.firsts.nextLeapAt },
   attacks: { combo: 'reap reap2', heavy: 'ram', area: 'timber' },
   body: 'ram',
 });
@@ -67,19 +67,27 @@ export class BullhornSim extends MobSim {
     const splash = move.hits[hitNo].splash;
     if (!splash || heightOf(foe) >= 0.5) return false;
     return (
-      Math.hypot(foe.x - fighter.x - Math.sin(fighter.face) * splash.ahead, foe.z - fighter.z - Math.cos(fighter.face) * splash.ahead) <=
-      splash.r
+      Math.hypot(
+        foe.x - fighter.x - Math.sin(fighter.facing) * splash.ahead,
+        foe.z - fighter.z - Math.cos(fighter.facing) * splash.ahead,
+      ) <= splash.r
     );
   }
   // While the log lies on the ground, whoever is under it is pushed out to the side.
   during(fighter, move) {
-    const player = this.s.f[0];
-    if (!move.hits[0].splash || fighter.t < move.hits[0].end || fighter.t > BULLHORN.lies || player.state === 'dead' || this.immune(player))
+    const player = this.state.fighters[0];
+    if (
+      !move.hits[0].splash ||
+      fighter.stateTime < move.hits[0].end ||
+      fighter.stateTime > BULLHORN.lies ||
+      player.state === 'dead' ||
+      this.immune(player)
+    )
       return;
-    const [ahead, right] = this.aside(player, fighter.x, fighter.z, fighter.face),
+    const [ahead, right] = this.aside(player, fighter.x, fighter.z, fighter.facing),
       over = BULLHORN.front - Math.abs(right);
     if (ahead <= 0 || ahead > BULLHORN.long || over <= 0) return;
-    this.push(player, fighter.face + ((right < 0 ? 1 : -1) * Math.PI) / 2, Math.min(over, 4 * STEP_SECONDS));
+    this.push(player, fighter.facing + ((right < 0 ? 1 : -1) * Math.PI) / 2, Math.min(over, 4 * STEP_SECONDS));
   }
   // No guard holds against the slam.
   guarding(fighter) {

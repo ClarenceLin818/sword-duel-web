@@ -1,5 +1,6 @@
 // Films attacks from the side and as the player sees it, at full speed and then at half speed round the hit, and puts them on one page: before beside after. Every change that looks different goes to Clarence this way.
 //   git worktree add ../before origin/main
+//   (the other copy must be version 146 or newer: the fields of a fight had other names before)
 //   node tools/film.mjs /tmp/film --before ../before toast,smash,2.6 orcaxe,slash1,1.6 quillblade,dashAttack,2
 // --close: only him, near and from ahead, through the whole move, to judge how he holds his weapon: before and after beside each other in one clip.
 // --also neck.near=.5: with --close one more picture, of this copy with another number in js/definitions/handling.js, so that Clarence can choose between them.
@@ -17,29 +18,29 @@ const { chromium }=need(found);
 
 // The page that does the filming. It is built here and served from the copy that is filmed, so that both copies are filmed the same way.
 const PAGE=`<!doctype html><html data-version="1"><canvas id=c width=640 height=520></canvas><script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script><script type=module>
-import * as T from 'three'; import { View } from './js/drawing/view.js'; import * as S from './js/rules/sim.js'; import { BOSSES } from './js/engines/bosses.js'; import { MOBS } from './js/engines/mobs.js'; import { needAll } from './js/definitions/catalog.js'; import * as H from './js/definitions/handling.js';
-const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const figures=await import('./js/drawing/figure-files.js').then(F => F.loadFigures(get),async () => ({ fighters:await get('data/fighters.json'), weapons:await get('data/weapons.json') })), faces=await new T.TextureLoader().loadAsync('img/faces.png');
+import * as T from 'three'; import { FightView } from './js/drawing/view.js'; import * as S from './js/rules/sim.js'; import { BOSSES } from './js/engines/bosses.js'; import { MOBS } from './js/engines/mobs.js'; import { fetchAllScripts } from './js/definitions/catalog.js'; import * as H from './js/definitions/handling.js';
+const get=u => fetch(u).then(r => r.json()); await fetchAllScripts(true); S.loadWeapons(); const figures=await import('./js/drawing/figure-files.js').then(F => F.loadFigures(get),async () => ({ fighters:await get('data/fighters.json'), weapons:await get('data/weapons.json') })), faces=await new T.TextureLoader().loadAsync('img/faces.png');
 window.film=async (who, move, d, hot, close, label, also, stills) => { close||=stills;
-  if (also) { const [,rule,key,n]=also.match(/^(\\w+)\\.(\\w+)=(.+)$/); H.HANDLING[rule][key]=+n; }
+  if (also) { const [,rule,key,n]=also.match(/^(\\w+)\\.(\\w+)=(.+)$/); H.HANDLING_RULES[rule][key]=+n; }
   const big=[...BOSSES,...MOBS].find(b => b.kit?.sticks&&(b.kit.id===who||b.id===who)), mob=!big&&MOBS.slice(1).find(m => m.id===who), w=S.WEAPON_IDS.indexOf(who);
   if (!big&&!mob&&w<0) throw new Error('nobody is called '+who);
   let g, x, y; // x strikes, y stands
-  if (big) { g=new big.Sim({ seed:5, practice:true }); g.begin([0,0]); while (g.s.phase==='count') g.tick(S.NEUTRAL,S.NEUTRAL); [y,x]=g.s.f; }
-  else if (mob) { g=new mob.Sim({ practice:true, mob:who, seed:5 }); g.begin([0,0],0); [y,x]=g.s.f; }
-  else { g=new S.Sim(); g.begin([w,0],0); [x,y]=g.s.f; }
-  if (!big) { g.s.phase='fight'; g.s.now=5; }
-  const m=big?big.kit.M[move]:S.ARMS[x.w].M[move]; if (!m) throw new Error(who+' has no '+move);
-  const first=big?m.hits[0].at:m.hit, last=big?m.hits.at(-1).end:m.end, c=document.querySelector('#c'), v=new View(c,figures,faces); await v.prepare?.(); v.R.setPixelRatio(1); v.R.setSize(640,520,false); v.cam.aspect=640/520; v.cam.updateProjectionMatrix();
-  v.setMap(g.s.map,false); for (let i=0;i<400&&!v.map;i++) { await new Promise(r => setTimeout(r,50)); v.setMap(g.s.map,false); } if (!v.map) throw new Error('no map');
-  const two=document.createElement('canvas'); two.width=stills?1600:close?640:1280; if (stills) two.height=400; else two.height=520; const out=!big&&!mob&&/^(dash|roll)Attack$/.test(move)?move.slice(0,4):'', want=stills?[-1,first*.62,first,last]:[], paint=two.getContext('2d'), back=/^behind/.test(move), pics=[], you=g.s.f[0];
-  const stand=() => { x.x=x.z=0; x.face=0; x.state='free'; x.t=0; x.slide=0; y.x=0; y.z=back?-d:d+(out==='roll'?4.3:out?2.3:0); y.face=back?0:Math.PI; y.health=100; y.posture=0; y.state='free'; y.slide=0; if (big) { x.hot=!!hot; x.wait=1e9; } else x.wait=1e9; };
-  for (const slow of close?[true]:[false,true]) { stand(); v.snap=true; v.aim={ locked:true, yaw:you.face, pitch:0 }; let k=0, mid=null, after=0, begun=false;
+  if (big) { g=new big.Sim({ seed:5, practice:true }); g.begin([0,0]); while (g.state.phase==='count') g.tick(S.NO_INPUT,S.NO_INPUT); [y,x]=g.state.fighters; }
+  else if (mob) { g=new mob.Sim({ practice:true, mob:who, seed:5 }); g.begin([0,0],0); [y,x]=g.state.fighters; }
+  else { g=new S.Sim(); g.begin([w,0],0); [x,y]=g.state.fighters; }
+  if (!big) { g.state.phase='fight'; g.state.fightTime=5; }
+  const m=big?big.kit.M[move]:S.WEAPON_STATS[x.weapon].M[move]; if (!m) throw new Error(who+' has no '+move);
+  const first=big?m.hits[0].at:m.hit, last=big?m.hits.at(-1).end:m.end, c=document.querySelector('#c'), v=new FightView(c,figures,faces); await v.prepare?.(); v.R.setPixelRatio(1); v.R.setSize(640,520,false); v.cam.aspect=640/520; v.cam.updateProjectionMatrix();
+  v.setMap(g.state.map,false); for (let i=0;i<400&&!v.map;i++) { await new Promise(r => setTimeout(r,50)); v.setMap(g.state.map,false); } if (!v.map) throw new Error('no map');
+  const two=document.createElement('canvas'); two.width=stills?1600:close?640:1280; if (stills) two.height=400; else two.height=520; const out=!big&&!mob&&/^(dash|roll)Attack$/.test(move)?move.slice(0,4):'', want=stills?[-1,first*.62,first,last]:[], paint=two.getContext('2d'), back=/^behind/.test(move), pics=[], you=g.state.fighters[0];
+  const stand=() => { x.x=x.z=0; x.facing=0; x.state='free'; x.stateTime=0; x.slideLeft=0; y.x=0; y.z=back?-d:d+(out==='roll'?4.3:out?2.3:0); y.facing=back?0:Math.PI; y.health=100; y.posture=0; y.state='free'; y.slideLeft=0; if (big) { x.enraged=!!hot; x.restLeft=1e9; } else x.restLeft=1e9; };
+  for (const slow of close?[true]:[false,true]) { stand(); v.snap=true; v.aim={ locked:true, yaw:you.facing, pitch:0 }; let k=0, mid=null, after=0, begun=false;
     for (let i=-18;i<900;i++) {
       if (i===0&&!out) { if (big) g.begins(x,y,move); else g.start(x,move); }
-      const keys=out&&i>=0&&!begun?S.pack({ forward:i<4?1:0, [out]:i<3, attack:i>8&&i%6<3 }):S.NEUTRAL; g.tick(x===g.s.f[0]?keys:S.NEUTRAL,x===g.s.f[0]?S.NEUTRAL:keys); if (x.state==='attack') begun=true; for (const e of g.events) v.onEvent?.(e); g.events.length=0; y.health=100; y.posture=0; const other=you===y?x:y; v.aim.yaw=Math.atan2(other.x-you.x,other.z-you.z); v.draw(g,null,1,0,1/60,false);
-      const t=x.state==='attack'?x.t:-1; if (begun&&(x.state!=='attack'||x.move!==move)) after++; if (i>120&&out&&!begun) throw new Error('no '+move); if (begun&&(after>(close?24:0)||after&&x.state==='attack'||!close&&t>last+(slow?.35:.6))) break;
+      const keys=out&&i>=0&&!begun?S.packInput({ forward:i<4?1:0, [out]:i<3, attack:i>8&&i%6<3 }):S.NO_INPUT; g.tick(x===g.state.fighters[0]?keys:S.NO_INPUT,x===g.state.fighters[0]?S.NO_INPUT:keys); if (x.state==='attack') begun=true; for (const e of g.events) v.onEvent?.(e); g.events.length=0; y.health=100; y.posture=0; const other=you===y?x:y; v.aim.yaw=Math.atan2(other.x-you.x,other.z-you.z); v.draw(g,null,1,0,1/60,false);
+      const t=x.state==='attack'?x.stateTime:-1; if (begun&&(x.state!=='attack'||x.move!==move)) after++; if (i>120&&out&&!begun) throw new Error('no '+move); if (begun&&(after>(close?24:0)||after&&x.state==='attack'||!close&&t>last+(slow?.35:.6))) break;
       if (stills) { if (pics.length) break; if (!want.length) { pics.push(two.toDataURL('image/jpeg',.9)); break; } if (!(i===-1&&want.length===4||begun&&want.length<4&&t>=want[0]-.005)) continue; } if (slow&&!close&&t<first-.75) continue; if (++k%2&&!slow) continue;
-      if (close) { const p=v.F[g.s.f.indexOf(y)], h=!big?1:{ orc:3.3, paladin:3.1, toast:2.9, shogun:2.5, bullhorn:2.3, wizard:1.3, troll:1.5, chieftain:1.8 }[big.kit.id]||2.1, cam=new T.PerspectiveCamera(36,640/520,.1,900), tone=v.R.getRenderTarget(); if (p) p.root.visible=false; cam.position.set(x.x-1.5*h,1.7*h,x.z+3.1*h); cam.lookAt(x.x,1.15*h,x.z+.1);
+      if (close) { const p=v.F[g.state.fighters.indexOf(y)], h=!big?1:{ orc:3.3, paladin:3.1, toast:2.9, shogun:2.5, bullhorn:2.3, wizard:1.3, troll:1.5, chieftain:1.8 }[big.kit.id]||2.1, cam=new T.PerspectiveCamera(36,640/520,.1,900), tone=v.R.getRenderTarget(); if (p) p.root.visible=false; cam.position.set(x.x-1.5*h,1.7*h,x.z+3.1*h); cam.lookAt(x.x,1.15*h,x.z+.1);
         v.R.setRenderTarget(null); v.R.render(v.S,cam); if (stills) { paint.drawImage(c,60,0,520,520,(4-want.length)*400,0,400,400); v.R.setRenderTarget(tone); want.shift(); continue; } paint.drawImage(c,0,0); v.R.setRenderTarget(tone); paint.fillStyle='#fff'; paint.font='800 26px sans-serif'; paint.fillText(label,16,36); pics.push(two.toDataURL('image/jpeg',.86)); continue; }
       paint.drawImage(c,640,0); const cam=new T.PerspectiveCamera(36,640/520,.1,900), z=(x.z+y.z)/2; mid??=z; mid+=(z-mid)*.1; cam.position.set(x.x-(big?(d>5?15:11.5):6.5),big?2.6:1.6,mid); cam.lookAt(x.x,big?1.7:1,mid);
       const tone=v.R.getRenderTarget(); v.R.setRenderTarget(null); v.R.render(v.S,cam); paint.drawImage(c,0,0); paint.fillStyle='#fff'; paint.font='800 20px sans-serif'; paint.fillText(slow?'half speed':'full speed',14,30); v.R.setRenderTarget(tone); pics.push(two.toDataURL('image/jpeg',.86)); } }

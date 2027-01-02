@@ -13,7 +13,7 @@ const clamp = x => Math.max(0, Math.min(1, x)),
   GREEN = '#7ED348',
   BURST = WITCH_CLIPS.ignite.burst;
 // Is she the old one at this moment?
-export const isOldWitch = (fighter, time = fighter.t) => fighter.hot && (fighter.state !== 'ignite' || time > BURST);
+export const isOldWitch = (fighter, time = fighter.stateTime) => fighter.enraged && (fighter.state !== 'ignite' || time > BURST);
 const buffer = (count, colours) => {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -79,12 +79,12 @@ class Skirt {
   draw(fighter, dt, on) {
     for (const mesh of this.both) mesh.visible = on;
     if (!on) return;
-    const sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+    const sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       scale = 1 - Math.exp(-dt / 0.09),
       dash = fighter.state === 'attack' && fighter.move === 'flit' ? 5 : 0,
-      acrossX = fighter.vx + Math.sin(fighter.veer) * dash,
-      acrossZ = fighter.vz + Math.cos(fighter.veer) * dash,
+      acrossX = fighter.velocityX + Math.sin(fighter.dashAngle) * dash,
+      acrossZ = fighter.velocityZ + Math.cos(fighter.dashAngle) * dash,
       to = [-0.042 * (acrossZ * sin - acrossX * cos), -0.042 * (acrossX * sin + acrossZ * cos)];
     this.lag = this.lag.map((value, i) => value + (Math.max(-0.22, Math.min(0.22, to[i])) - value) * scale);
     const body = BODY_SCALE,
@@ -525,16 +525,16 @@ export class WitchThings {
       if (size < 0.02) continue;
       mesh.visible = true;
       mesh.position.set(
-        at.x + Math.sin(angle) * radius + Math.sin(fighter.face) * lean,
+        at.x + Math.sin(angle) * radius + Math.sin(fighter.facing) * lean,
         y + 0.2 + height * (2.1 * gather) + gone * (0.5 + 0.7 * height),
-        at.z + Math.cos(angle) * radius + Math.cos(fighter.face) * lean,
+        at.z + Math.cos(angle) * radius + Math.cos(fighter.facing) * lean,
       );
       mesh.scale.setScalar(size);
       mesh.rotation.set(angle, i, time * 2);
     }
   }
   flies(fighter, time, floor, cast) {
-    const more = fighter.state === 'attack' ? Math.max(0, Math.min(1 / 60, time - fighter.t)) : 0,
+    const more = fighter.state === 'attack' ? Math.max(0, Math.min(1 / 60, time - fighter.stateTime)) : 0,
       keys = fighter.knives || [];
     for (let i = 0; i * 9 < keys.length && i < this.knives.length; i++) {
       const axis = i * 9,
@@ -570,17 +570,21 @@ export class WitchThings {
       }
     } // knocked away by a guard
     this.inhand.visible = cast === 'potion' && time > 0.22 && time < WITCH_THROWS.potion.out;
-    if (!(fighter.flT >= 0)) return;
-    const since = fighter.flEnd >= 0 ? fighter.flT - fighter.flEnd : -1,
-      flask = flaskAt(fighter, fighter.flEnd >= 0 ? fighter.flEnd : fighter.flT + more);
+    if (!(fighter.flaskTime >= 0)) return;
+    const since = fighter.flaskEndTime >= 0 ? fighter.flaskTime - fighter.flaskEndTime : -1,
+      flask = flaskAt(fighter, fighter.flaskEndTime >= 0 ? fighter.flaskEndTime : fighter.flaskTime + more);
     if (since < 0) {
       this.flask.visible = true;
       this.flask.position.set(flask.x, flask.y, flask.z);
-      this.flask.rotation.set(Math.cos(fighter.flA) * fighter.flT * 9, 0, -Math.sin(fighter.flA) * fighter.flT * 9);
+      this.flask.rotation.set(
+        Math.cos(fighter.flaskAngle) * fighter.flaskTime * 9,
+        0,
+        -Math.sin(fighter.flaskAngle) * fighter.flaskTime * 9,
+      );
       this.flask.scale.setScalar(1.15);
       for (const { m: drop, i } of this.drops) {
-        const share = (fighter.flT * 3 + i / 10) % 1,
-          then = fighter.flT - share * 0.35;
+        const share = (fighter.flaskTime * 3 + i / 10) % 1,
+          then = fighter.flaskTime - share * 0.35;
         if (then < 0) continue;
         const flask = flaskAt(fighter, then);
         drop.visible = true;

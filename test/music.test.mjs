@@ -15,9 +15,9 @@ test('every piece has its files',() => { for (const p in MUSIC_PIECES) for (cons
 
 test('the music follows a whole fight against Big Toast',() => {
   const sim=new BOSSES[0].Sim({}), p=heard(), go=createMusicFollower(p), run=(n,x=NO_INPUT) => { for (let i=0;i<n;i++) { sim.tick(x,NO_INPUT); go(musicSceneOf(sim)); } };
-  sim.begin([0,0],4); run(10); assert.deepEqual(p.log,['start toast']); while (sim.s.phase!=='fight') run(1);
-  const f=sim.s.f[1]; sim.s.f[0].x=9; f.health=f.most*.49; run(200); assert.deepEqual(p.log,['start toast','rage']); assert.ok(p.since<.1,'the build-up starts with his rage');
-  sim.s.f[0].health=0; sim.s.f[0].state='dead'; sim.s.phase='end'; sim.s.t=0; sim.s.winner=1; run(5); assert.equal(p.log.at(-1),'lost'); });
+  sim.begin([0,0],4); run(10); assert.deepEqual(p.log,['start toast']); while (sim.state.phase!=='fight') run(1);
+  const f=sim.state.fighters[1]; sim.state.fighters[0].x=9; f.health=f.maxHealth*.49; run(200); assert.deepEqual(p.log,['start toast','rage']); assert.ok(p.since<.1,'the build-up starts with his rage');
+  sim.state.fighters[0].health=0; sim.state.fighters[0].state='dead'; sim.state.phase='end'; sim.state.phaseTime=0; sim.state.winner=1; run(5); assert.equal(p.log.at(-1),'lost'); });
 
 test('win, another try, a fight wound back online, and leaving',() => {
   const p=heard(), go=createMusicFollower(p), w=x => ({ piece:'toast', hot:false, since:99, over:'', waits:false, count:false, ...x });
@@ -31,14 +31,14 @@ test('every boss with music has a piece of his own, whose change takes as long a
 
 test('on Scout Island it plays once Big Toast has noticed someone on his island, and stops with him',() => {
   const g=new IslandSim({ seed:4 }), p=heard(), go=createMusicFollower(p); g.begin([0]); go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]);
-  g.p.top=true; const f=g.s.f[g.giant]; f.mood='home'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); f.mood='after'; go(musicSceneOf(g,true)); f.hot=true; go(musicSceneOf(g,true)); f.state='dead'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start toast','rage','won']); });
+  g.p.onBossIsland=true; const f=g.state.fighters[g.giant]; f.mood='home'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); f.mood='after'; go(musicSceneOf(g,true)); f.enraged=true; go(musicSceneOf(g,true)); f.state='dead'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start toast','rage','won']); });
 
 test('only Big Chop\'s music is louder and only his crowd quieter, in his boss fight and at the end of Orc Canyon',() => {
   for (const p in MUSIC_PIECES) { const { loud=1, crowd=1 }=MUSIC_PIECES[p]; if (p==='chop') assert.ok(loud>1&&crowd<1); else assert.deepEqual([loud,crowd],[1,1]); }
   const b=new (BOSSES.find(b => b.name==='Big Chop').Sim)({}); b.begin([0,0],4); assert.equal(musicSceneOf(b).piece,'chop');
-  const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(musicSceneOf(g,true),null); g.p.top=true; assert.equal(musicSceneOf(g,true).piece,'chop'); const k=new KingdomSim({ seed:4 }); k.begin([0]); k.p.top=true; assert.equal(musicSceneOf(k,true).piece,'brightmane'); });
+  const g=new CanyonSim({ seed:4 }); g.begin([0]); assert.equal(musicSceneOf(g,true),null); g.p.onBossIsland=true; assert.equal(musicSceneOf(g,true).piece,'chop'); const k=new KingdomSim({ seed:4 }); k.begin([0]); k.p.onBossIsland=true; assert.equal(musicSceneOf(k,true).piece,'brightmane'); });
 
 test('on the Road to the Shogun the witch has her music while she is after somebody, and the Shogun his own in his arena',() => {
-  const g=new CastleSim({ seed:4 }), p=heard(), go=createMusicFollower(p); g.begin([0]); go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); const hag=MOBS.findIndex(m => m.kind==='witch')+1, h=g.s.f[hag];
-  g.p.x=h.x+3; g.p.z=h.z; go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); h.mood='after'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start witch']); h.hot=true; go(musicSceneOf(g,true)); h.state='dead'; g.s.hag=1; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start witch','rage','won']);
-  g.s.hag=9; assert.equal(musicSceneOf(g,true),null); g.p.top=true; g.s.f[MOBS.length].mood='after'; const w=musicSceneOf(g,true); assert.equal(w.piece,'shogun'); assert.equal(w.waits,false); });
+  const g=new CastleSim({ seed:4 }), p=heard(), go=createMusicFollower(p); g.begin([0]); go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); const hag=MOBS.findIndex(m => m.kind==='witch')+1, h=g.state.fighters[hag];
+  g.p.x=h.x+3; g.p.z=h.z; go(musicSceneOf(g,true)); assert.deepEqual(p.log,[]); h.mood='after'; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start witch']); h.enraged=true; go(musicSceneOf(g,true)); h.state='dead'; g.state.witchFallenTime=1; go(musicSceneOf(g,true)); assert.deepEqual(p.log,['start witch','rage','won']);
+  g.state.witchFallenTime=9; assert.equal(musicSceneOf(g,true),null); g.p.onBossIsland=true; g.state.fighters[MOBS.length].mood='after'; const w=musicSceneOf(g,true); assert.equal(w.piece,'shogun'); assert.equal(w.waits,false); });

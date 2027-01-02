@@ -8,16 +8,16 @@ const sec = x => x.toFixed(2),
 
 // What a fighter is doing, as a bar: how long it lasts, where it is now, and the stretches that matter.
 export function currentAction(sim, fighter) {
-  const state = sim.s,
-    held = state.now - fighter.blockAt;
+  const state = sim.state,
+    held = state.fightTime - fighter.blockPressedAt;
   if (fighter.state === 'attack') {
-    const attack = WEAPON_STATS[fighter.w].M[fighter.move],
+    const attack = WEAPON_STATS[fighter.weapon].M[fighter.move],
       hit = attack.ahead ?? attack.hit,
       name = attackName(fighter.move).replace(/^(the|a) /, ''),
       empty = fighter.move === 'throw' || attack.punch;
     return {
       name: name[0].toUpperCase() + name.slice(1),
-      t: fighter.t,
+      t: fighter.stateTime,
       total: attack.total,
       parts: [
         [0, hit, RANGE_COLORS.wind],
@@ -30,7 +30,7 @@ export function currentAction(sim, fighter) {
     const dash = DODGE_MOVES[fighter.state];
     return {
       name: { dash: 'Dash', roll: 'Roll', jump: 'Jump' }[fighter.state],
-      t: fighter.t,
+      t: fighter.stateTime,
       total: dash.total,
       parts: [...(dash.safe ? [[...dash.safe, RANGE_COLORS.safe]] : []), [dash.block, dash.total, RANGE_COLORS.guard]],
     };
@@ -38,18 +38,23 @@ export function currentAction(sim, fighter) {
   if (fighter.state === 'pickup')
     return {
       name: 'Picking up the weapon',
-      t: fighter.t,
+      t: fighter.stateTime,
       total: PICKUP_TIMES.total,
       parts: [[PICKUP_TIMES.block, PICKUP_TIMES.total, RANGE_COLORS.guard]],
     };
   if (fighter.state === 'hit')
-    return { name: 'Hit', t: fighter.t, total: fighter.hitFor, parts: [[fighter.hitGuard, fighter.hitFor, RANGE_COLORS.guard]] };
-  if (fighter.state === 'recoil') return { name: 'Thrown back by a parry', t: fighter.t, total: fighter.lockFor, parts: [] };
+    return {
+      name: 'Hit',
+      t: fighter.stateTime,
+      total: fighter.hitDuration,
+      parts: [[fighter.hitGuardAfter, fighter.hitDuration, RANGE_COLORS.guard]],
+    };
+  if (fighter.state === 'recoil') return { name: 'Thrown back by a parry', t: fighter.stateTime, total: fighter.lockDuration, parts: [] };
   if (fighter.state === 'stagger')
-    return { name: 'Staggered', t: fighter.t, total: fighter.giant ? kitOf(fighter).spec.kneel : FIGHT_RULES.stagger, parts: [] };
+    return { name: 'Staggered', t: fighter.stateTime, total: fighter.isBoss ? kitOf(fighter).spec.kneel : FIGHT_RULES.stagger, parts: [] };
   if (fighter.state === 'dead') return { name: 'Down', t: 0, total: 1, parts: [] };
   if (sim.guarding(fighter)) {
-    const window = Math.max(0, fighter.window),
+    const window = Math.max(0, fighter.parryWindow),
       total = 0.6;
     return {
       name: held <= window ? 'Block, can parry' : 'Block',
@@ -61,7 +66,7 @@ export function currentAction(sim, fighter) {
       ],
     };
   }
-  return { name: fighter.sprint ? 'Sprint' : fighter.armed ? 'Free' : 'Unarmed', t: 0, total: 1, parts: [] };
+  return { name: fighter.sprinting ? 'Sprint' : fighter.armed ? 'Free' : 'Unarmed', t: 0, total: 1, parts: [] };
 }
 export class FightInspector {
   constructor(ui) {
@@ -129,11 +134,11 @@ export class FightInspector {
     return this.ui.G.fight.labelOf(i);
   }
   add(event) {
-    const state = this.ui.G.sim.s;
+    const state = this.ui.G.sim.state;
     if (event.kind === 'round' || event.kind === 'map') this.lines = [];
     const text = describeEvent(event, i => this.who(i));
     if (!text) return;
-    this.lines.unshift([sec(state.now), text]);
+    this.lines.unshift([sec(state.fightTime), text]);
     this.lines.length = Math.min(this.lines.length, 5);
     this.fresh = true;
   }
@@ -146,7 +151,7 @@ export class FightInspector {
     });
     if (!this.on || ui.open) return;
     const sim = game.sim,
-      state = sim.s,
+      state = sim.state,
       ai = game.mode === 'ai',
       distance = sim.dist(game.me);
     ui.put('ictl', ai + '/' + game.held + '/' + game.speed, () => {
@@ -156,12 +161,12 @@ export class FightInspector {
       this.ctl[2].textContent = `Speed ${game.speed * 100}%`;
     });
     [game.me, game.foe].forEach((i, number) => {
-      const fighter = state.f[i],
+      const fighter = state.fighters[i],
         row = this.rows[number],
         now = currentAction(sim, fighter),
         pc = value => ((100 * value) / now.total).toFixed(1) + '%',
         part = selector => row.querySelector(selector),
-        attack = fighter.state === 'attack' && WEAPON_STATS[fighter.w].M[fighter.move];
+        attack = fighter.state === 'attack' && WEAPON_STATS[fighter.weapon].M[fighter.move];
       ui.put('iw' + number, this.who(i), text => {
         part('b').textContent = text;
       });
@@ -172,14 +177,14 @@ export class FightInspector {
           part('span').textContent = text;
         },
       );
-      ui.put('ib' + number, now.name + fighter.w + now.parts.map(part => part[1]).join(), () => {
+      ui.put('ib' + number, now.name + fighter.weapon + now.parts.map(part => part[1]).join(), () => {
         part('.line div').innerHTML = now.parts
           .map(([from, to, kind]) => `<i style="left:${pc(from)};width:${pc(to - from)};background:${kind}"></i>`)
           .join('');
       });
       part('.line u').style.left = pc(Math.min(now.t, now.total));
-      const lock = Math.max(0, fighter.lockUntil - state.now),
-        wait = Math.max(0, fighter.coolAt - state.now);
+      const lock = Math.max(0, fighter.lockedUntil - state.fightTime),
+        wait = Math.max(0, fighter.dodgeReadyAt - state.fightTime);
       ui.put(
         'ix' + number,
         `Health ${fighter.health}, posture ${Math.round(fighter.posture)} of ${sim.full(fighter)}` +

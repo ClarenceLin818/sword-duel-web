@@ -13,7 +13,7 @@ const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 export const withShotgun = Base => {
   class Armed extends Base {
     get p() {
-      return this.s.f[0];
+      return this.state.fighters[0];
     }
     judge() {
       return this;
@@ -27,47 +27,47 @@ export const withShotgun = Base => {
     }
     place(weapons) {
       super.place(weapons);
-      for (const fighter of this.s.f)
-        if (!fighter.giant)
+      for (const fighter of this.state.fighters)
+        if (!fighter.isBoss)
           Object.assign(fighter, {
             bag: startingBag(),
-            sip: -1,
-            thirst: -9,
-            asks: false,
-            healed: false,
+            drinkTime: -1,
+            potPressedAt: -9,
+            potHeld: false,
+            hasHealed: false,
             ...freshToolState(0, ['gun']),
-            used: false,
-            held_: false,
+            interactHeld: false,
+            isPaused: false,
             ...NO_GIFT,
           });
     }
     // What the buttons mean for the gift, the pots and the shotgun, before the fight sees them.
     hands(i, idle) {
-      const state = this.s,
+      const state = this.state,
         player = this.p,
         map = i.map;
       if (map === GIFT_RULES.has && !hasItem(player, 'gun')) {
-        giveTool(player, 'gun', state.now);
-        player.boon = false;
+        giveTool(player, 'gun', state.fightTime);
+        player.giftWaiting = false;
       }
       if (map === GIFT_RULES.gives && player.state !== 'dead' && layGift(player, (x, z) => this.open(x, z) > FIGHT_RULES.radius))
         this.say('boon');
-      player.held_ = state.freeze > 0;
+      player.isPaused = state.pauseLeft > 0;
       if (idle || player.state === 'dead') {
-        player.trig = player.sip = -1;
+        player.armTime = player.drinkTime = -1;
         return i;
       }
-      if (map !== CHEST_RULES.button) player.used = false;
-      else if (pickUpGift(player, true, state.now)) this.say('found', { what: 'gun', boon: true });
+      if (map !== CHEST_RULES.button) player.interactHeld = false;
+      else if (pickUpGift(player, true, state.fightTime)) this.say('found', { what: 'gun', boon: true });
       return this.wields(this.drink(i));
     }
     step(input) {
-      const state = this.s,
-        fighters = state.f,
+      const state = this.state,
+        fighters = state.fighters,
         own = [...input],
         each = action =>
           this.seats.forEach((i, seat) => {
-            if (!fighters[i].gone) this.as(i, () => action(seat));
+            if (!fighters[i].hasLeft) this.as(i, () => action(seat));
           });
       each(seat => {
         own[seat] = this.hands(input[seat], state.phase !== 'fight');
@@ -75,21 +75,21 @@ export const withShotgun = Base => {
       super.step(own);
       if (state.phase === 'fight')
         each(seat => {
-          if (!this.p.held_) this.fires(own[seat]);
+          if (!this.p.isPaused) this.fires(own[seat]);
         });
     }
     poised(fighter) {
       return !isToolArmBusy(fighter) && super.poised(fighter);
     } // no attack comes out before the arm is free again
     points(i) {
-      const [player, foe] = this.s.f;
+      const [player, foe] = this.state.fighters;
       if (!i.loose) return this.toward(player, foe);
       const to = this.heads(player, foe, i);
       return this.aims(player, foe, to) ? this.toward(player, foe) : to;
     }
     // Whom a shot in this direction hits: him or nobody.
-    coned(face = this.p.face) {
-      const [player, boss] = this.s.f,
+    coned(face = this.p.facing) {
+      const [player, boss] = this.state.fighters,
         GUN = TOOL_RULES.gun,
         distance = this.span(),
         radius = this.spec.radius;
@@ -107,7 +107,7 @@ export const withShotgun = Base => {
         hasItem(player, 'gun') &&
         this.loads(player, 'gun') <= 1e-6 &&
         player.state !== 'dead' &&
-        this.s.phase === 'fight' &&
+        this.state.phase === 'fight' &&
         this.coned(this.points({ loose: !locked, yaw })).length > 0
       );
     }

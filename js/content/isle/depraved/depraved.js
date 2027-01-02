@@ -25,35 +25,35 @@ export class DepravedSim extends SmallEnemySim {
   }
   // The block button is dead, and every blow brings the next one. Unlike the Scout he may sprint, to get to you.
   buttons(fighter, i, idle) {
-    if (!fighter.mob) return super.buttons(fighter, i, idle);
+    if (!fighter.enemyKind) return super.buttons(fighter, i, idle);
     Sim.prototype.buttons.call(this, fighter, { ...i, block: false, dash: false, roll: false, jump: false }, idle);
-    fighter.opening = false;
-    if (!idle && fighter.state === 'attack' && this.move(fighter).next) fighter.queued = this.s.now;
+    fighter.mayCharge = false;
+    if (!idle && fighter.state === 'attack' && this.move(fighter).next) fighter.attackPressedAt = this.state.fightTime;
   }
   // From the end of his last blow until he is up on his feet again he can't do anything, and being hit neither stops the fall nor gets him
   // up sooner.
   falling(fighter) {
-    return !!fighter.mob && fighter.state === 'attack' && fighter.move === LAST_ATTACK && fighter.t >= LAST_FALL_TIMES.from;
+    return !!fighter.enemyKind && fighter.state === 'attack' && fighter.move === LAST_ATTACK && fighter.stateTime >= LAST_FALL_TIMES.from;
   }
   exposed(foe) {
     return !this.falling(foe) && super.exposed(foe);
   }
   resolve(i, move) {
-    const foe = this.s.f[1 - i];
+    const foe = this.state.fighters[1 - i];
     if (!this.falling(foe)) return super.resolve(i, move);
     foe.state = 'stagger';
     const how = super.resolve(i, move);
     if (foe.state === 'stagger') foe.state = 'attack';
-    else foe.prone = foe.fell;
+    else foe.prone = foe.lastHitFalls;
     return how;
   }
   advance(fighter, foe, i, idle) {
     super.advance(fighter, foe, i, idle);
-    if (!fighter.mob) return;
+    if (!fighter.enemyKind) return;
     const on = this.falling(fighter),
-      was = fighter.fell;
-    fighter.fell = on && fighter.t >= LAST_FALL_TIMES.slam && fighter.t < LAST_FALL_TIMES.up;
-    if (fighter.fell && !was) this.emit('slam', 1, { move: LAST_ATTACK });
+      was = fighter.lastHitFalls;
+    fighter.lastHitFalls = on && fighter.stateTime >= LAST_FALL_TIMES.slam && fighter.stateTime < LAST_FALL_TIMES.up;
+    if (fighter.lastHitFalls && !was) this.emit('slam', 1, { move: LAST_ATTACK });
   }
 }
 // What the player set for the AI, for someone who only attacks: the difficulty makes him wait longer or shorter between two rushes.

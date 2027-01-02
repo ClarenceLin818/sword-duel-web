@@ -21,7 +21,7 @@ export class FightMode {
     return this.game.S;
   }
   get you() {
-    return this.sim.s.f[this.game.me];
+    return this.sim.state.fighters[this.game.me];
   }
 
   // ---------- what this mode has ----------
@@ -202,7 +202,7 @@ export class FightMode {
   }
   metresTo(fighter) {
     const { you } = this,
-      from = this.sim.s.f[fighter];
+      from = this.sim.state.fighters[fighter];
     return Math.hypot(from.x - you.x, from.z - you.z);
   }
   isWonBy(event) {
@@ -223,7 +223,7 @@ export class FightMode {
     return null;
   }
   get crowdPlace() {
-    return MAP_IDS[this.sim.s.map];
+    return MAP_IDS[this.sim.state.map];
   }
   get surroundings() {
     return null;
@@ -279,23 +279,23 @@ export class FightMode {
   }
   // The big letters in the middle, 'what|and what about it'.
   announcement() {
-    const state = this.sim.s;
+    const state = this.sim.state;
     if (state.phase === 'count') return this.getUi().countdown(this.matchUp());
-    if (state.phase !== 'end' || state.t <= 0.7) return '';
+    if (state.phase !== 'end' || state.phaseTime <= 0.7) return '';
     if (state.winner < 0) return 'Both down|This round is played again';
     return this.roundResult(state.winner === this.side);
   }
   matchUp() {
     const { pals } = this,
-      fighters = this.sim.s.f,
-      friends = pals.length > 1 ? ` and ${pals.length} friends` : pals.length ? ` and ${weaponLabel(fighters[pals[0]].w)}` : '';
-    return `${weaponLabel(this.you.w)}${friends} against ${this.foeWords}`;
+      fighters = this.sim.state.fighters,
+      friends = pals.length > 1 ? ` and ${pals.length} friends` : pals.length ? ` and ${weaponLabel(fighters[pals[0]].weapon)}` : '';
+    return `${weaponLabel(this.you.weapon)}${friends} against ${this.foeWords}`;
   }
   get foeWords() {
-    return weaponLabel(this.sim.s.f[this.foe].w);
+    return weaponLabel(this.sim.state.fighters[this.foe].weapon);
   }
   roundResult(hasWon) {
-    const { wins } = this.sim.s;
+    const { roundsWon: wins } = this.sim.state;
     return `Round ${hasWon ? 'won' : 'lost'}|${wins[this.side]} – ${wins[1 - this.side]}`;
   }
 

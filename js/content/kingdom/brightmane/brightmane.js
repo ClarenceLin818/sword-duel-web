@@ -94,12 +94,12 @@ const STRINGS = [
   { id: 'buttup', moves: ['butt', 'uppercut'], near: 0, far: 4.2, w: 2, hot: 3 },
   { id: 'uppercut', moves: ['uppercut'], near: 0, far: 4.8, w: 2, hot: 2 },
   { id: 'charge', moves: ['charge'], near: 3.6, far: 9, w: 4, hot: 3 },
-  { id: 'whirl', moves: ['whirl'], near: 0, far: 6.0, w: 2.5, hot: 4, wait: 'spinAt' },
-  { id: 'quake', moves: ['quake'], near: 0, far: 7, w: 1.5, hot: 2.5, wait: 'leapAt' },
+  { id: 'whirl', moves: ['whirl'], near: 0, far: 6.0, w: 2.5, hot: 4, wait: 'nextSpinAt' },
+  { id: 'quake', moves: ['quake'], near: 0, far: 7, w: 1.5, hot: 2.5, wait: 'nextLeapAt' },
 ];
 
 // When he calls spear number i.
-export const strikeCalledAt = (fighter, i) => LIGHT_SPEARS.calls[0] + i * fighter.every;
+export const strikeCalledAt = (fighter, i) => LIGHT_SPEARS.calls[0] + i * fighter.strikeInterval;
 export const BRIGHTMANE_KIT = registerKit({
   id: 'paladin',
   spec: BRIGHTMANE,
@@ -128,14 +128,22 @@ export const BRIGHTMANE_KIT = registerKit({
   red: 'whirl',
   blows: HIT_PLACES,
   steady: ['light', 'spears'],
-  own: { lights: 0, lightAt: 0, dented: 0, spearsAt: LIGHT_SPEARS.first, spears: 0, every: 1, marks: [] },
-  wakes: { spearsAt: LIGHT_SPEARS.first },
+  own: {
+    lightsCalled: 0,
+    nextLightAt: 0,
+    hurtDuringLight: 0,
+    nextSpearsAt: LIGHT_SPEARS.first,
+    strikeCount: 0,
+    strikeInterval: 1,
+    strikeSpots: [],
+  },
+  wakes: { nextSpearsAt: LIGHT_SPEARS.first },
   check: boss =>
-    Array.isArray(boss.marks) &&
-    boss.marks.length <= 75 &&
-    boss.spears <= 25 &&
-    boss.marks.length % 3 === 0 &&
-    boss.marks.every(Number.isFinite),
+    Array.isArray(boss.strikeSpots) &&
+    boss.strikeSpots.length <= 75 &&
+    boss.strikeCount <= 25 &&
+    boss.strikeSpots.length % 3 === 0 &&
+    boss.strikeSpots.every(Number.isFinite),
   sounds: {
     light: [
       ['gather', 1.35],
@@ -146,45 +154,48 @@ export const BRIGHTMANE_KIT = registerKit({
 });
 
 const turnTo = (fighter, foe) => {
-  const angle = Math.atan2(foe.x - fighter.x, foe.z - fighter.z) - fighter.face;
+  const angle = Math.atan2(foe.x - fighter.x, foe.z - fighter.z) - fighter.facing;
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 };
-// f.spearsAt: no spears sooner than this. f.marks: the spots they are falling on, as [number of the spear, x, z] one after the other.
-// f.spears: how many come this time. f.every: seconds between two of them. A new list each time, because copies of the state share it.
-// f.lights: how many he has called. f.lightAt: no sooner than this. f.dented: how much he has been hurt during this one.
+// f.nextSpearsAt: no spears sooner than this. f.strikeSpots: the spots they are falling on, as [number of the spear, x, z] one after the
+// other.
+// f.strikeCount: how many come this time. f.strikeInterval: seconds between two of them. A new list each time, because copies of the state
+// share it.
+// f.lightsCalled: how many he has called. f.nextLightAt: no sooner than this. f.hurtDuringLight: how much he has been hurt during this one.
 export class PaladinSim extends withBlocking(BossSim) {
   get kit() {
     return BRIGHTMANE_KIT;
   }
   spoilt(fighter, was, damage, broke) {
-    if (was !== 'attack' || fighter.move !== 'light' || fighter.t < HEALING_LIGHT.raise || fighter.t >= HEALING_LIGHT.at) return false;
-    fighter.dented += damage;
-    return broke || fighter.dented >= HEALING_LIGHT.breaks[this.team.filter(player => !player.gone).length - 1];
+    if (was !== 'attack' || fighter.move !== 'light' || fighter.stateTime < HEALING_LIGHT.raise || fighter.stateTime >= HEALING_LIGHT.at)
+      return false;
+    fighter.hurtDuringLight += damage;
+    return broke || fighter.hurtDuringLight >= HEALING_LIGHT.breaks[this.team.filter(player => !player.hasLeft).length - 1];
   }
   standing() {
     return this.team.filter(target => target.state !== 'dead');
   }
   begins(fighter, foe, index) {
-    if (index === 'light') fighter.dented = 0;
-    if (fighter.marks.length) fighter.marks = [];
+    if (index === 'light') fighter.hurtDuringLight = 0;
+    if (fighter.strikeSpots.length) fighter.strikeSpots = [];
     if (index === 'spears') {
-      const [one, more] = LIGHT_SPEARS.count[+fighter.hot],
+      const [one, more] = LIGHT_SPEARS.count[+fighter.enraged],
         [firstCall, ...z] = LIGHT_SPEARS.calls;
-      fighter.spears = one + more * Math.max(0, this.standing().length - 1);
-      fighter.every = (z[+fighter.hot] - firstCall) / (fighter.spears - 1);
+      fighter.strikeCount = one + more * Math.max(0, this.standing().length - 1);
+      fighter.strikeInterval = (z[+fighter.enraged] - firstCall) / (fighter.strikeCount - 1);
     }
     super.begins(fighter, foe, index);
   }
   during(fighter, move, quick) {
     if (fighter.move === 'spears') {
       const now = time => this.passes(fighter, time, quick);
-      for (let i = 0; i < fighter.spears; i++) {
+      for (let i = 0; i < fighter.strikeCount; i++) {
         const time = strikeCalledAt(fighter, i);
         if (now(time)) {
           const up = this.standing(),
             target = up[up.length > 1 ? (this.random(fighter) * up.length) | 0 : 0];
           if (target) {
-            fighter.marks = [...fighter.marks, i, target.x, target.z];
+            fighter.strikeSpots = [...fighter.strikeSpots, i, target.x, target.z];
             this.emit('mark', 1, { move: 'spears', spear: i });
           }
         }
@@ -192,16 +203,20 @@ export class PaladinSim extends withBlocking(BossSim) {
       }
       return;
     }
-    if (fighter.move !== 'light' || fighter.t < HEALING_LIGHT.at - 1e-6 || fighter.t - STEP_SECONDS * quick >= HEALING_LIGHT.at - 1e-6)
+    if (
+      fighter.move !== 'light' ||
+      fighter.stateTime < HEALING_LIGHT.at - 1e-6 ||
+      fighter.stateTime - STEP_SECONDS * quick >= HEALING_LIGHT.at - 1e-6
+    )
       return;
     const was = fighter.health;
-    fighter.health = Math.min(fighter.most, fighter.health + fighter.most * HEALING_LIGHT.heal);
+    fighter.health = Math.min(fighter.maxHealth, fighter.health + fighter.maxHealth * HEALING_LIGHT.heal);
     this.emit('heal', 1, { amount: fighter.health - was });
   }
   // A spear hits whoever stands on its spot, whomever it was meant for.
   lands(fighter) {
-    if (!fighter.giant || fighter.state !== 'attack' || fighter.move !== 'spears') return super.lands(fighter);
-    const foe = this.s.f[0];
+    if (!fighter.isBoss || fighter.state !== 'attack' || fighter.move !== 'spears') return super.lands(fighter);
+    const foe = this.state.fighters[0];
     if (foe.state === 'dead') return false;
     return (
       !this.slips(foe) &&
@@ -213,31 +228,31 @@ export class PaladinSim extends withBlocking(BossSim) {
     return this.shines(fighter, foe) || this.rains(fighter, foe);
   }
   rains(fighter, foe) {
-    const state = this.s;
-    if (state.now < fighter.spearsAt || Math.abs(turnTo(fighter, foe)) > 1) return false;
+    const state = this.state;
+    if (state.fightTime < fighter.nextSpearsAt || Math.abs(turnTo(fighter, foe)) > 1) return false;
     if (this.random(fighter) >= LIGHT_SPEARS.often[this.span() > LIGHT_SPEARS.far ? 0 : 1]) {
-      fighter.spearsAt = state.now + LIGHT_SPEARS.again;
+      fighter.nextSpearsAt = state.fightTime + LIGHT_SPEARS.again;
       return false;
     }
-    fighter.spearsAt = state.now + LIGHT_SPEARS.apart[+fighter.hot];
-    fighter.lightAt = Math.max(fighter.lightAt, state.now + PALADIN_MOVES.spears.total + LIGHT_SPEARS.alone);
-    fighter.moves = '';
-    fighter.last = 'spears';
+    fighter.nextSpearsAt = state.fightTime + LIGHT_SPEARS.apart[+fighter.enraged];
+    fighter.nextLightAt = Math.max(fighter.nextLightAt, state.fightTime + PALADIN_MOVES.spears.total + LIGHT_SPEARS.alone);
+    fighter.nextMoves = '';
+    fighter.lastString = 'spears';
     this.begins(fighter, foe, 'spears');
     return true;
   }
   shines(fighter, foe) {
     if (
-      fighter.lights >= HEALING_LIGHT.below.length ||
-      fighter.health >= fighter.most * HEALING_LIGHT.below[fighter.lights] ||
-      this.s.now < fighter.lightAt
+      fighter.lightsCalled >= HEALING_LIGHT.below.length ||
+      fighter.health >= fighter.maxHealth * HEALING_LIGHT.below[fighter.lightsCalled] ||
+      this.state.fightTime < fighter.nextLightAt
     )
       return false;
-    fighter.lights++;
-    fighter.lightAt = this.s.now + HEALING_LIGHT.apart;
-    fighter.spearsAt = Math.max(fighter.spearsAt, this.s.now + PALADIN_MOVES.light.total + LIGHT_SPEARS.alone);
-    fighter.moves = '';
-    fighter.last = 'light';
+    fighter.lightsCalled++;
+    fighter.nextLightAt = this.state.fightTime + HEALING_LIGHT.apart;
+    fighter.nextSpearsAt = Math.max(fighter.nextSpearsAt, this.state.fightTime + PALADIN_MOVES.light.total + LIGHT_SPEARS.alone);
+    fighter.nextMoves = '';
+    fighter.lastString = 'light';
     this.begins(fighter, foe, 'light');
     return true;
   }

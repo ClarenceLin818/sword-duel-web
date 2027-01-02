@@ -27,7 +27,7 @@ export class LevelScreen {
     const { ui, game } = this;
     if (!game.fight.hasTabs) return;
     const player = game.sim.p,
-      { souls, most, brim, force, fast, armed } = player,
+      { souls, maxHealth: most, maxPosture: brim, damageFactor: force, attackSpeedFactor: fast, armed } = player,
       values = [souls, most, brim, force, fast, game.sim.calm, JSON.stringify(player.bag), armed];
     ui.put('grown', values.join(), () => {
       if (ui.open && ['level', 'bag'].includes(ui.path.at(-1))) ui.draw();
@@ -93,11 +93,11 @@ export class LevelScreen {
   }
   showFriend(fighter, i) {
     const { ui, game } = this,
-      friend = game.sim.s.f[fighter],
+      friend = game.sim.state.fighters[fighter],
       row = find('#crew').children[i],
       place = this.whereIs(friend);
     ui.bars(`#pal${FIRST_PAL + i}`, friend);
-    ui.put(`mate${i}`, Math.round((friend.health / (friend.most || FIGHT_RULES.health)) * 100), percent => {
+    ui.put(`mate${i}`, Math.round((friend.health / (friend.maxHealth || FIGHT_RULES.health)) * 100), percent => {
       row.children[1].firstChild.style.width = `${percent}%`;
     });
     ui.put(`where${i}`, place, text => {
@@ -107,12 +107,12 @@ export class LevelScreen {
   }
   whereIs(friend) {
     const { game } = this,
-      you = game.sim.s.f[game.me],
+      you = game.sim.state.fighters[game.me],
       distance = Math.hypot(friend.x - you.x, friend.z - you.z),
       metres = Math.round(distance / 5) * 5;
     if (friend.state === 'dead') return game.sim.returns ? 'fallen' : `down, ${metres} m away`;
-    if (friend.shot >= 0) return game.land.in;
-    if (friend.top !== you.top) return friend.top ? `with ${game.land.boss}` : game.land.on;
+    if (friend.cannonTime >= 0) return game.land.in;
+    if (friend.onBossIsland !== you.onBossIsland) return friend.onBossIsland ? `with ${game.land.boss}` : game.land.on;
     return distance < 4 ? 'beside you' : `${metres} m away`;
   }
 
@@ -121,11 +121,11 @@ export class LevelScreen {
     const { ui, game } = this,
       player = sim.p;
     ui.flasks(player, game.land.pots(player));
-    ui.put('crouch', player.low, isLow => {
+    ui.put('crouch', player.crouching, isLow => {
       find('#pads [data-a=Crouch]').textContent = isLow ? 'Stand' : 'Crouch';
     });
     this.askAtThrone(sim);
-    const isScene = !ui.open && sim.kinged >= 0 && (sim.s.phase === 'fight' || sim.beams >= 0);
+    const isScene = !ui.open && sim.kinged >= 0 && (sim.state.phase === 'fight' || sim.beams >= 0);
     ui.put('cine', isScene, value => find('#ui').classList.toggle('cine', value));
     // No healing in the fight for the throne.
     ui.put('potless', sim.fights === true, value => {
@@ -139,7 +139,7 @@ export class LevelScreen {
   askAtThrone(sim) {
     const { ui, game } = this,
       isAsked = sim.asked && performance.now() - (game.answered || -9e9) > 1500,
-      left = sim.s.act === 1 && sim.s.phase === 'fight' ? Math.ceil(sim.left_ - 1e-6) : 0;
+      left = sim.state.throneAct === 1 && sim.state.phase === 'fight' ? Math.ceil(sim.left_ - 1e-6) : 0;
     if (isAsked && !ui.open) ui.root('vow');
     else if (!isAsked && ui.open && ui.path[0] === 'vow') ui.close();
     // How long they still have, for everybody at the top in the middle, also for those who have chosen and for whoever sits there.
@@ -156,13 +156,13 @@ export class LevelScreen {
   hint(sim) {
     const { land, fight } = this.game,
       player = sim.p,
-      isFight = sim.s.phase === 'fight',
+      isFight = sim.state.phase === 'fight',
       isAlive = player.state !== 'dead',
       isBossWaiting = sim.stands(sim.giant) && !sim.after(sim.giant);
-    if (player.fresh && isBossWaiting && isFight) return player.state === 'rise' ? '' : `${land.boss} waits until you move.`;
+    if (player.justLanded && isBossWaiting && isFight) return player.state === 'rise' ? '' : `${land.boss} waits until you move.`;
     if (fight.isCrew && sim.atTop && isBossWaiting && isAlive)
       return `${land.boss} waits until all of you are ${land.walks ? 'inside' : 'here and up'}, or somebody walks up to him.`;
-    if (!isFight || !(player.shot < 0) || !isAlive || sim.atTop || !(sim.atCannon < RIDE_HINT)) return '';
+    if (!isFight || !(player.cannonTime < 0) || !isAlive || sim.atTop || !(sim.atCannon < RIDE_HINT)) return '';
     if (sim.barred) return `The ${land.ride} only works once nobody is after you.`;
     return `Walk up to the ${land.ride} to climb in.`;
   }

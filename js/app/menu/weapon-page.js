@@ -8,7 +8,7 @@ export function weaponPage({ inHand, ui, game, settings }) {
     rows: WEAPON_IDS.map(id => ({
       wpn: id,
       hand: id === inHand(),
-      floor: !ui.over && game.mode !== 'title' && !game.sim.s.f[game.me].armed,
+      floor: !ui.over && game.mode !== 'title' && !game.sim.state.fighters[game.me].armed,
       next: id === settings().wep && id !== inHand(),
     })),
   });

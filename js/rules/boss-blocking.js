@@ -25,22 +25,22 @@ export const withBlocking = Base =>
   class extends Base {
     get raises() {
       const wards = this.kit.wards,
-        fighter = this.s.f[1];
-      return wards ? wards.raise[+!!fighter.hot] : '';
+        fighter = this.state.fighters[1];
+      return wards ? wards.raise[+!!fighter.enraged] : '';
     }
     // The two moves in which he is on guard, and whether his weapon is in the way now.
     onGuard(fighter) {
       return (
         !!this.raises &&
         fighter.state === 'attack' &&
-        (fighter.move === this.raises || fighter.move === this.kit.wards.blocks?.[+!!fighter.hot])
+        (fighter.move === this.raises || fighter.move === this.kit.wards.blocks?.[+!!fighter.enraged])
       );
     }
     guarding(fighter) {
-      if (!fighter.giant) return super.guarding(fighter);
+      if (!fighter.isBoss) return super.guarding(fighter);
       if (!this.onGuard(fighter)) return false;
       const [from, to] = this.kit.M[fighter.move].wards;
-      return fighter.t >= from - 1e-6 && fighter.t <= to + 1e-6;
+      return fighter.stateTime >= from - 1e-6 && fighter.stateTime <= to + 1e-6;
     }
     // Is the player's next blow on its way, or can they still go on with their combo? For that long he keeps his weapon up. Once he has met
     // a blow that is one combo: the first blow of the next one finds him ready to go on.
@@ -48,9 +48,9 @@ export const withBlocking = Base =>
       const moveData = player.state === 'attack' && this.blow(player, player.move);
       return (
         !!moveData &&
-        (player.t < moveData.hit
+        (player.stateTime < moveData.hit
           ? !met || GOES_ON.includes(player.move)
-          : !!moveData.next && player.t < moveData.chain + FIGHT_RULES.buffer)
+          : !!moveData.next && player.stateTime < moveData.chain + FIGHT_RULES.buffer)
       );
     }
     // Would he answer this swing? One draw for each swing he sees coming.
@@ -60,10 +60,10 @@ export const withBlocking = Base =>
         !this.raises ||
         this.only ||
         this.god ||
-        fighter.wait <= 0 ||
-        this.s.now < fighter.guardAt ||
+        fighter.restLeft <= 0 ||
+        this.state.fightTime < fighter.nextGuardAt ||
         player.state !== 'attack' ||
-        player.t > SEES ||
+        player.stateTime > SEES ||
         player.move === 'throw' ||
         player.move === 'critical' ||
         player.move === 'slash3'
@@ -82,19 +82,19 @@ export const withBlocking = Base =>
       const was = fighter.state === 'attack' && fighter.move === this.raises,
         free = fighter.state === 'free';
       if (!idle && this.guarding(fighter) && this.pressing(foe, fighter.move !== this.raises))
-        fighter.t = Math.min(fighter.t, this.kit.M[fighter.move].wards[1] - 0.03);
+        fighter.stateTime = Math.min(fighter.stateTime, this.kit.M[fighter.move].wards[1] - 0.03);
       if (!idle && free && this.answers(fighter, foe)) {
-        fighter.guardAt = this.s.now + this.spec.wards.wait;
-        fighter.moves = '';
+        fighter.nextGuardAt = this.state.fightTime + this.spec.wards.wait;
+        fighter.nextMoves = '';
         this.begins(fighter, foe, this.raises);
       }
       super.giant(fighter, foe, idle);
-      if (was && fighter.state === 'free') fighter.wait = Math.min(fighter.wait, 0.1);
+      if (was && fighter.state === 'free') fighter.restLeft = Math.min(fighter.restLeft, 0.1);
     } // nobody struck it: he goes on attacking
     resolve(i, move) {
       if (i !== 0) return super.resolve(i, move);
-      const state = this.s,
-        [player, fighter] = state.f,
+      const state = this.state,
+        [player, fighter] = state.fighters,
         moveData = this.blow(player, move);
       if (
         move === 'throw' ||
@@ -106,36 +106,41 @@ export const withBlocking = Base =>
       )
         return super.resolve(i, move);
       const wards = this.kit.wards,
-        hot = +!!fighter.hot,
+        hot = +!!fighter.enraged,
         parry =
           fighter.move === wards.raise[hot] &&
           !!wards.parries?.[hot] &&
           (!wards.blocks?.[hot] || this.random(fighter) < this.spec.wards.parry);
       if (moveData.yellow && !parry) return super.resolve(i, move);
-      player.landed = player.stopped = true;
-      player.vx = player.vz = 0;
-      fighter.calmAt = state.now;
+      player.hasHit = player.attackStopped = true;
+      player.velocityX = player.velocityZ = 0;
+      fighter.postureHitAt = state.fightTime;
       const dist = this.dist(),
         say = (kind, broke, posture) => this.emit(kind, 1, { move, broke, dist, pressed: 0, window: 0, posture });
       if (parry) {
-        const toll = WEAPON_STATS[player.w].parried;
-        state.freeze = Math.max(state.freeze, FIGHT_RULES.parryPause);
-        player.calmAt = state.now;
+        const toll = WEAPON_STATS[player.weapon].parried;
+        state.pauseLeft = Math.max(state.pauseLeft, FIGHT_RULES.parryPause);
+        player.postureHitAt = state.fightTime;
         player.posture += toll;
-        player.slide = 0.25;
+        player.slideLeft = 0.25;
         const broke = player.posture >= this.full(player);
         say('parry', broke, toll);
         if (broke) this.breaks(0);
         else {
-          const till = state.now + this.spec.wards.lock;
-          this.set(player, 'recoil', { from: moveData.parry, lockFor: this.spec.wards.lock, lockUntil: till, guardLock: till });
+          const till = state.fightTime + this.spec.wards.lock;
+          this.set(player, 'recoil', {
+            hitClip: moveData.parry,
+            lockDuration: this.spec.wards.lock,
+            lockedUntil: till,
+            guardLockedUntil: till,
+          });
         }
       } else {
         const cost = moveData.posture * FIGHT_RULES.blockCost;
-        state.freeze = Math.max(state.freeze, this.weight(player, moveData, true));
+        state.pauseLeft = Math.max(state.pauseLeft, this.weight(player, moveData, true));
         fighter.posture += cost;
-        const broke = fighter.posture >= fighter.brim;
-        fighter.posture = Math.min(fighter.posture, fighter.brim);
+        const broke = fighter.posture >= fighter.maxPosture;
+        fighter.posture = Math.min(fighter.posture, fighter.maxPosture);
         say('block', broke, cost);
         if (broke) {
           this.breaks(1);
@@ -144,7 +149,7 @@ export const withBlocking = Base =>
       }
       this.begins(fighter, player, (parry ? wards.parries : wards.blocks)[hot]);
       const next = parry ? wards.then[hot] : [''];
-      fighter.moves = next[(this.random(fighter) * next.length) | 0];
+      fighter.nextMoves = next[(this.random(fighter) * next.length) | 0];
       return parry ? 'parry' : 'block';
     }
   };

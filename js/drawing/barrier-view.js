@@ -60,7 +60,7 @@ export class BarrierView {
   build(sim, land, levelId) {
     const group = new THREE.Group();
     if (!land) {
-      group.add(this.wall([circleLine(ARENA_FLOORS[sim.s.map].arena)], TALL, BARRIER_COLORS.edge));
+      group.add(this.wall([circleLine(ARENA_FLOORS[sim.state.map].arena)], TALL, BARRIER_COLORS.edge));
       return group;
     }
     const { edge, hill } = barrierLinesOf(levelId, land);
@@ -70,7 +70,7 @@ export class BarrierView {
   // place: where the player is drawn.
   // off: in Jump Testing they would only be in the way. level: the id of the level, if it is one.
   frame(sim, playerPlace, hidden, level) {
-    const shownId = hidden || !sim.god ? '' : (sim.opts.island ? 'way' : 'arena') + sim.s.map;
+    const shownId = hidden || !sim.god ? '' : (sim.opts.island ? 'way' : 'arena') + sim.state.map;
     if (shownId && !this.made[shownId]) this.scene.add((this.made[shownId] = this.build(sim, sim.opts.island ? sim.land : null, level)));
     for (const key in this.made) this.made[key].visible = key === shownId;
     this.me.set(playerPlace.x, playerPlace.y + 1, playerPlace.z);

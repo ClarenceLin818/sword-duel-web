@@ -266,8 +266,8 @@ async function start() {
     given: {},
     askedAt: 0,
     fell(name) {
-      const player = game.sim.s.f[game.me];
-      if (game.tutor || game.trial || hasItem(player, 'gun') || player.boon) return;
+      const player = game.sim.state.fighters[game.me];
+      if (game.tutor || game.trial || hasItem(player, 'gun') || player.giftWaiting) return;
       if (countDeath(settings.fell, name)) game.offer = name;
       game.save();
     },
@@ -309,7 +309,7 @@ async function start() {
       return game.mode === 'ai' && game.fight.usesRival && !game.tutor && game.mob !== game.rival;
     }, // stale: another opponent has been chosen since the fight began
     get giant() {
-      return !!game.sim?.s.f[1]?.giant;
+      return !!game.sim?.state.fighters[1]?.isBoss;
     }, // the opponent is a giant with a set of moves of his own: a boss, or a big one in practice
     get foe() {
       return game.fight.foe;
@@ -399,8 +399,8 @@ async function start() {
       game.fight = modes.duel();
       game.sim = new Sim();
       game.sim.begin([getWeapon(), 2], settings.map);
-      game.sim.s.f[0].x = -1.5;
-      game.sim.s.f[1].x = 1.5;
+      game.sim.state.fighters[0].x = -1.5;
+      game.sim.state.fighters[1].x = 1.5;
       prev = null;
     }, // two fighters behind the title
     fresh(opts, weapons, map) {
@@ -423,13 +423,13 @@ async function start() {
     }, // only bosses are locked on to from the start
     // The camera's direction as the rules need it, see trued.
     yaw() {
-      const fighters = game.sim.s.f;
+      const fighters = game.sim.state.fighters;
       return game.sim.trued(fighters[game.me], fighters[game.foe], input.yaw, view.side ?? view.shoulder);
     },
     front() {
-      const fighters = game.sim.s.f,
+      const fighters = game.sim.state.fighters,
         you = fighters[game.me];
-      input.yaw = input.locked || game.fight.isWide ? you.face : (view.facing(you, fighters[game.foe]) ?? you.face);
+      input.yaw = input.locked || game.fight.isWide ? you.facing : (view.facing(you, fighters[game.foe]) ?? you.facing);
       input.pitch = game.fight.pitch ?? USUAL_CAMERA_TILT;
     }, // looking straight at the other fighter's starting place
     tutorial() {
@@ -502,7 +502,12 @@ async function start() {
     }, // what the menus call where the player is
     get passing() {
       return (
-        !!game.run && game.mode !== 'title' && !game.left && game.sim.s.phase === 'over' && !game.sim.s.last && !!game.sim.opts.run?.next
+        !!game.run &&
+        game.mode !== 'title' &&
+        !game.left &&
+        game.sim.state.phase === 'over' &&
+        !game.sim.state.lastWinner &&
+        !!game.sim.opts.run?.next
       );
     }, // this map is done, and the next one is about to begin
     get stops() {
@@ -752,7 +757,7 @@ async function start() {
   // Run.
   const nextUp = olds => {
     const isOn = game.run && game.mode !== 'title',
-      done = isOn && game.sim.s.phase === 'over';
+      done = isOn && game.sim.state.phase === 'over';
     return !isOn || (done && !game.passing)
       ? { maps: drawMaps(Math.floor(Math.random() * 1e9)), at: 0, packs: [] }
       : done
@@ -775,9 +780,10 @@ async function start() {
     game.session = null;
     game.again = false;
     pending = 0;
-    prev = copyState(game.sim.s);
+    prev = copyState(game.sim.state);
     ui.toast(
-      `${names.length > 1 ? 'The host' : names[0] || 'Your friend'} has left.` + (game.sim.s.phase === 'over' ? '' : game.fight.aloneWords),
+      `${names.length > 1 ? 'The host' : names[0] || 'Your friend'} has left.` +
+        (game.sim.state.phase === 'over' ? '' : game.fight.aloneWords),
     );
     if (ui.open) ui.draw();
   };
@@ -803,13 +809,13 @@ async function start() {
   const eventSounds = createEventSounds({ G: game, view, input, getUi: () => ui });
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const withoutChestButton = buttons => {
-    game.grab = !!(!ui.open && buttons.interact && (game.grab || game.fight.isAtOffer || isNearGift(game.sim.s.f[game.me])));
+    game.grab = !!(!ui.open && buttons.interact && (game.grab || game.fight.isAtOffer || isNearGift(game.sim.state.fighters[game.me])));
     return game.grab ? { loose: buttons.loose, yaw: buttons.yaw, forward: buttons.forward, side: buttons.side, interact: true } : buttons;
   };
   // While a throw with the free camera is drawn back, the buttons carry the direction and the height that take the weapon to what is under
   // the reticle. See aim.js, and LIFT_RANGE in sim.js.
   const aloft = buttons => {
-    const me = game.sim.s.f[game.me];
+    const me = game.sim.state.fighters[game.me];
     if (!me || !game.sim.lofts(me, buttons)) return;
     const to = view.throwing(game.sim, game.me);
     if (to) {
@@ -819,7 +825,7 @@ async function start() {
   };
   // The same for a jump attack that has just begun: the place under the reticle, where its weapon comes down. See DIVE_RULES in sim.js.
   const plunge = buttons => {
-    const me = game.sim.s.f[game.me];
+    const me = game.sim.state.fighters[game.me];
     if (!me || !game.sim.plunges(me, buttons)) return;
     const to = view.diving(game.sim, game.me, game.session?.delay || 0);
     if (to) {
@@ -832,8 +838,8 @@ async function start() {
   const read = () => {
     const held = input.locked,
       buttons = withoutChestButton(ui.open ? input.still() : input.read());
-    if (held && !input.locked && game.sim.s.f[game.foe] && game.fight.hasTargets)
-      view.release(game.sim.s.f[game.me], game.sim.s.f[game.foe]);
+    if (held && !input.locked && game.sim.state.fighters[game.foe] && game.fight.hasTargets)
+      view.release(game.sim.state.fighters[game.me], game.sim.state.fighters[game.foe]);
     if (buttons.loose) buttons.yaw = game.yaw();
     aloft(buttons);
     plunge(buttons);
@@ -843,15 +849,15 @@ async function start() {
     }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills
     // the hand. It goes through the buttons, so the fight log still plays back exactly.
-    if (game.regain && game.sim.s.f[game.me].armed) game.regain = false;
+    if (game.regain && game.sim.state.fighters[game.me].armed) game.regain = false;
     targetLock.update();
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
-    if (game.fight.canCrouch && buttons.crouch && !game.crouches && game.sim.s.phase === 'fight')
+    if (game.fight.canCrouch && buttons.crouch && !game.crouches && game.sim.state.phase === 'fight')
       game.orders.push(LEVEL_ENGINE_RULES.low.button);
     game.crouches = !!buttons.crouch;
     const tools = game.fight.hasTools,
       order = (tools && !game.gap && game.orders.shift()) || 0,
-      use = tools && game.sim.s.phase === 'fight' ? itemUsedByInput(game.sim.s.f[game.me], buttons) : {};
+      use = tools && game.sim.state.phase === 'fight' ? itemUsedByInput(game.sim.state.fighters[game.me], buttons) : {};
     game.gap = order > 0;
     return packInput({
       ...buttons,
@@ -882,7 +888,7 @@ async function start() {
       pending = game.session.acc;
       for (const player of [...game.session.lines.keys()]) if (game.session?.lost(player)) game.net?.dropPlayer(player);
       if (!game.session) return;
-      if (game.again && game.sim.s.phase !== 'over' && game.sim.s.phase !== 'count') game.again = false;
+      if (game.again && game.sim.state.phase !== 'over' && game.sim.state.phase !== 'count') game.again = false;
     } else if (game.mode === 'ai' && !ui.open) {
       pending = Math.min(pending + seconds * game.rate(), 0.1);
       if (game.steps) {
@@ -892,7 +898,7 @@ async function start() {
       }
       while (pending >= TICK_SECONDS) {
         pending -= TICK_SECONDS;
-        prev = copyState(game.sim.s);
+        prev = copyState(game.sim.state);
         if (game.tutor) {
           if (lesson()) break;
           continue;
@@ -902,7 +908,7 @@ async function start() {
       for (const event of game.sim.events.splice(0)) eventSounds.happened(event);
       game.fight.afterTicks();
     } else if (game.mode === 'ai' && game.fight.buysInMenu) {
-      prev = copyState(game.sim.s);
+      prev = copyState(game.sim.state);
       game.fight.tick(read());
       for (const event of game.sim.events.splice(0)) eventSounds.happened(event);
     } // a level bought while the game is paused
@@ -943,7 +949,7 @@ async function start() {
     if (game.loading) return;
     const still = (ui.open && game.mode === 'ai') || game.left;
     spent = 0;
-    if (game.run && game.mode !== 'title' && (game.sim.atTop || game.sim.s.portal >= 0) && game.run.maps[game.run.at + 1])
+    if (game.run && game.mode !== 'title' && (game.sim.atTop || game.sim.state.portalTime >= 0) && game.run.maps[game.run.at + 1])
       game.soon({ level: game.run.maps[game.run.at + 1] }); // at the boss, the next map
     view.trial = !!game.trial;
     view.draw(
@@ -952,7 +958,7 @@ async function start() {
       game.mode === 'title' ? 1 : Math.min(1, pending / TICK_SECONDS),
       game.mode === 'title' ? -1 : game.me,
       Math.min(seconds * game.rate() + game.moved, 0.1),
-      still && game.sim.s.phase !== 'over',
+      still && game.sim.state.phase !== 'over',
     );
     ui.dip(game.fight.isPale);
     ui.frame(view);
@@ -998,7 +1004,7 @@ async function start() {
     if (press.key === 'Alt') press.preventDefault();
   }); // letting go of Alt would move the focus to the browser's menu
   addEventListener('beforeunload', event => {
-    if (game.mode === 'net' && !game.left && game.sim.s.phase !== 'over') event.preventDefault();
+    if (game.mode === 'net' && !game.left && game.sim.state.phase !== 'over') event.preventDefault();
   });
   addEventListener('blur', () => {
     input.clear();
@@ -1019,9 +1025,9 @@ async function start() {
   });
 
   view.onGiantStep = (fighterNumber, loud = 1) => {
-    const state = game.sim.s,
-      fighter = state.f[fighterNumber],
-      distance = Math.hypot(fighter.x - state.f[game.me].x, fighter.z - state.f[game.me].z);
+    const state = game.sim.state,
+      fighter = state.fighters[fighterNumber],
+      distance = Math.hypot(fighter.x - state.fighters[game.me].x, fighter.z - state.fighters[game.me].z);
     if (game.fight.isWide && distance > 25) return;
     if (kitOf(fighter)?.spec.hooves) {
       if (distance < 22) sound.playSound('hoof', { loud: 0.9 * loud * (1 - distance / 22) });
@@ -1035,11 +1041,14 @@ async function start() {
     view.bump(0.25 * Math.max(0, 1 - distance / 10));
   };
   view.onStep = fighterNumber => {
-    const state = game.sim.s;
-    if (state.f[fighterNumber].low) return;
+    const state = game.sim.state;
+    if (state.fighters[fighterNumber].crouching) return;
     const distance =
       game.fight.isWide && fighterNumber !== game.me
-        ? Math.hypot(state.f[fighterNumber].x - state.f[game.me].x, state.f[fighterNumber].z - state.f[game.me].z)
+        ? Math.hypot(
+            state.fighters[fighterNumber].x - state.fighters[game.me].x,
+            state.fighters[fighterNumber].z - state.fighters[game.me].z,
+          )
         : 0;
     if (distance < 16) sound.playSound('step', { loud: fighterNumber === game.me ? 1 : 0.7 * (1 - distance / 16) });
   };

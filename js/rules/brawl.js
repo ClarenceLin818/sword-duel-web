@@ -32,17 +32,17 @@ export class BrawlSim extends Sim {
   }
   begin(weapons, map) {
     super.begin(weapons, map);
-    const state = this.s;
-    state.wins = Array(this.opts.team ? 2 : this.sides.length).fill(0);
-    state.again = this.none();
-    state.f = this.lineup(weapons);
+    const state = this.state;
+    state.roundsWon = Array(this.opts.team ? 2 : this.sides.length).fill(0);
+    state.wantsRematch = this.none();
+    state.fighters = this.lineup(weapons);
   }
   // Free-for-all: evenly round a circle, looking at its middle. Teams: two rows facing each other.
   lineup(weapons) {
-    const state = this.s,
+    const state = this.state,
       count = this.sides.length,
       radius = ARENA_FLOORS[state.map].spawn,
-      old = state.f,
+      old = state.fighters,
       fighters = this.everyone.map(i => {
         const fighter = newFighter(0, WEAPON_IDS[(weapons[i] || 0) % WEAPON_IDS.length], state.map),
           mates = this.everyone.filter(other => this.sides[other] === this.sides[i]);
@@ -51,26 +51,35 @@ export class BrawlSim extends Sim {
           const dir = this.sides[i] ? 1 : -1;
           fighter.x = dir * radius;
           fighter.z = (mates.indexOf(i) - (mates.length - 1) / 2) * BRAWL_RULES.apart;
-          fighter.face = (-dir * Math.PI) / 2;
+          fighter.facing = (-dir * Math.PI) / 2;
         } else {
           const angle = (i * 2 * Math.PI) / count - Math.PI / 2;
           fighter.x = tidy(radius * Math.sin(angle));
           fighter.z = tidy(radius * Math.cos(angle));
-          fighter.face = Math.atan2(-fighter.x, -fighter.z);
+          fighter.facing = Math.atan2(-fighter.x, -fighter.z);
         }
-        // foe: whom this fighter is locked on to or aims at. mark: whom an attack that can't miss goes for. prey: whom they parried last.
-        // from: who hit them last, for the slide. struck: whom this swing has hit, a bit for each.
-        return Object.assign(fighter, { pause: 0, foe: -1, mark: -1, prey: -1, hitBy: -1, struck: 0, gone: !!old[i]?.gone });
+        // lockedOnTo: whom this fighter is locked on to or aims at. sureTarget: whom an attack that can't miss goes for. lastParried: whom
+        // they parried last.
+        // lastHitBy: who hit them last, for the slide. hitFighters: whom this swing has hit, a bit for each.
+        return Object.assign(fighter, {
+          pauseLeft: 0,
+          lockedOnTo: -1,
+          sureTarget: -1,
+          lastParried: -1,
+          lastHitBy: -1,
+          hitFighters: 0,
+          hasLeft: !!old[i]?.hasLeft,
+        });
       });
     fighters.forEach((fighter, i) => {
-      const all = this.everyone.filter(other => this.sides[other] !== this.sides[i] && !fighters[other].gone);
-      fighter.foe = fighter.mark =
+      const all = this.everyone.filter(other => this.sides[other] !== this.sides[i] && !fighters[other].hasLeft);
+      fighter.lockedOnTo = fighter.sureTarget =
         (this.opts.team
           ? this.closest(fighters, fighter, all)
           : [...Array(count).keys()]
               .map(step => (i + (count === 4 ? [2, 1, 3, 0] : [1, 2, 0, 3])[step]) % count)
               .find(other => all.includes(other))) ?? (i + 1) % count;
-      if (fighter.gone) this.remove(fighter);
+      if (fighter.hasLeft) this.remove(fighter);
     });
     return fighters;
   }
@@ -89,27 +98,27 @@ export class BrawlSim extends Sim {
 
   // ---------- two at a time ----------
   get F() {
-    return this.all || this.s.f;
+    return this.all || this.state.fighters;
   }
   duel(i, other, fn) {
-    const state = this.s,
+    const state = this.state,
       fighters = this.F,
-      was = [state.f, state.freeze, this.all, this.who, this.other];
+      was = [state.fighters, state.pauseLeft, this.all, this.who, this.other];
     this.all = fighters;
     this.who = i;
     this.other = other;
-    state.f = [fighters[i], fighters[other]];
-    state.freeze = 0;
+    state.fighters = [fighters[i], fighters[other]];
+    state.pauseLeft = 0;
     try {
       return fn();
     } finally {
-      const z = state.freeze;
-      if (z > 0) for (const fighter of state.f) fighter.pause = Math.max(fighter.pause, z);
-      [state.f, state.freeze, this.all, this.who, this.other] = was;
+      const z = state.pauseLeft;
+      if (z > 0) for (const fighter of state.fighters) fighter.pauseLeft = Math.max(fighter.pauseLeft, z);
+      [state.fighters, state.pauseLeft, this.all, this.who, this.other] = was;
     }
   }
   as(i, fn) {
-    return this.duel(i, this.F[i].mark, fn);
+    return this.duel(i, this.F[i].sureTarget, fn);
   } // fighter i and whoever they are up against
   // vs: the other one of the two an event is about
   emit(kind, by, data) {
@@ -120,22 +129,22 @@ export class BrawlSim extends Sim {
     super.emit(kind, by, data);
   }
   facing(i) {
-    return this.F[i].foe;
+    return this.F[i].lockedOnTo;
   }
   dist(i = 0) {
     const fighters = this.F,
       first = this.all ? fighters[this.who] : fighters[i],
-      second = this.all ? fighters[this.other] : fighters[first.foe];
+      second = this.all ? fighters[this.other] : fighters[first.lockedOnTo];
     return Math.hypot(first.x - second.x, first.z - second.z);
   }
   still(i) {
-    return this.F[i].pause > 0;
+    return this.F[i].pauseLeft > 0;
   }
   none() {
     return this.sides.map(() => false);
   }
   agreed(again) {
-    return !this.settled() && again.every((x, i) => x || this.F[i].gone);
+    return !this.settled() && again.every((x, i) => x || this.F[i].hasLeft);
   }
   standing(other) {
     return this.F[other].state !== 'dead';
@@ -151,7 +160,7 @@ export class BrawlSim extends Sim {
     return this.standing(i) ? this.rivals(i) : this.everyone.filter(other => other !== i && this.standing(other));
   }
   away(fighter, foe) {
-    return super.away(fighter, this.F[fighter.hitBy] ?? foe);
+    return super.away(fighter, this.F[fighter.lastHitBy] ?? foe);
   }
 
   // Whom everyone is up against now. Locked on, that is the player's choice, or the nearest once it has fallen. With a free camera it
@@ -171,38 +180,41 @@ export class BrawlSim extends Sim {
             value = this.duel(i, other, () => this.aims(fighter, target, to)) ? distance : 100 + angle;
           if (value < best) {
             best = value;
-            fighter.foe = other;
+            fighter.lockedOnTo = other;
           }
         }
-      } else if (can.includes(input.foe)) fighter.foe = input.foe;
-      else if (!can.includes(fighter.foe)) fighter.foe = this.closest(fighters, fighter, can);
+      } else if (can.includes(input.foe)) fighter.lockedOnTo = input.foe;
+      else if (!can.includes(fighter.lockedOnTo)) fighter.lockedOnTo = this.closest(fighters, fighter, can);
     }
     if (fighter.state === 'attack' && fighter.homing) return; // it goes on to whom it was meant for
     const by = fighter.state === 'stagger' ? this.finisher(i) : -1;
-    fighter.mark = by < 0 ? fighter.foe : by;
+    fighter.sureTarget = by < 0 ? fighter.lockedOnTo : by;
   }
   finisher(other) {
-    return this.F.findIndex(fighter => super.executes(fighter) && fighter.mark === other);
+    return this.F.findIndex(fighter => super.executes(fighter) && fighter.sureTarget === other);
   } // who is landing a critical strike on j, or -1
   executes(fighter) {
-    return super.executes(fighter) && (!this.all || this.F[fighter.mark] === this.s.f[fighter === this.s.f[0] ? 1 : 0]);
+    return (
+      super.executes(fighter) &&
+      (!this.all || this.F[fighter.sureTarget] === this.state.fighters[fighter === this.state.fighters[0] ? 1 : 0])
+    );
   }
 
   // ---------- parry, critical strike, one swing at several ----------
   waive(fighter) {
-    if (this.s.now >= fighter.riposteTill) return;
-    fighter.riposteTill = -9;
+    if (this.state.fightTime >= fighter.riposteUntil) return;
+    fighter.riposteUntil = -9;
     const prey = this.prey(fighter);
-    if (prey) prey.guardLock = -9;
+    if (prey) prey.guardLockedUntil = -9;
   }
   prey(fighter) {
-    return this.F[fighter.prey];
+    return this.F[fighter.lastParried];
   }
   // The one in front of them if they kneel or show their back, or else any other enemy who does, in reach and to the same side. One
   // critical strike for each time someone kneels.
   kneeler(fighter, angle) {
     const me = this.F.indexOf(fighter);
-    return [fighter.foe, ...this.rivals(me)].find(
+    return [fighter.lockedOnTo, ...this.rivals(me)].find(
       other =>
         this.sides[other] !== this.sides[me] &&
         this.finisher(other) < 0 &&
@@ -223,37 +235,47 @@ export class BrawlSim extends Sim {
   start(fighter, move) {
     const me = this.F.indexOf(fighter),
       prey =
-        move === 'slash1' && this.s.now < fighter.riposteTill && this.F[fighter.prey] && this.standing(fighter.prey) ? fighter.prey : -1,
+        move === 'slash1' &&
+        this.state.fightTime < fighter.riposteUntil &&
+        this.F[fighter.lastParried] &&
+        this.standing(fighter.lastParried)
+          ? fighter.lastParried
+          : -1,
       to = move === 'critical' ? this.bound : prey >= 0 ? prey : this.other;
-    if (prey < 0) fighter.riposteTill = -9; // the one they parried is down already
+    if (prey < 0) fighter.riposteUntil = -9; // the one they parried is down already
     this.duel(me, to, () => {
       super.start(fighter, move);
-      fighter.mark = to;
-      fighter.struck = 0;
-      if (this.F[to].backed) this.F[to].mark = me;
+      fighter.sureTarget = to;
+      fighter.hitFighters = 0;
+      if (this.F[to].struckFromBehind) this.F[to].sureTarget = me;
     });
   }
   lands(fighter) {
-    if (fighter.stopped || (fighter.struck >> this.other) & 1 || (fighter.move === 'critical' && fighter.mark !== this.other)) return false;
-    const was = fighter.landed;
-    fighter.landed = false;
+    if (
+      fighter.attackStopped ||
+      (fighter.hitFighters >> this.other) & 1 ||
+      (fighter.move === 'critical' && fighter.sureTarget !== this.other)
+    )
+      return false;
+    const was = fighter.hasHit;
+    fighter.hasHit = false;
     try {
       return super.lands(fighter);
     } finally {
-      fighter.landed = was;
+      fighter.hasHit = was;
     }
   }
   // Always asked for as the attacker, number 0 of the two.
   resolve(i, move) {
-    const [fighter, foe] = this.s.f,
+    const [fighter, foe] = this.state.fighters,
       me = this.who,
       him = this.other,
       how = super.resolve(i, move);
-    fighter.struck |= 1 << him;
-    foe.hitBy = me;
+    fighter.hitFighters |= 1 << him;
+    foe.lastHitBy = me;
     if (how === 'parry') {
-      fighter.hitBy = him;
-      foe.prey = me;
+      fighter.lastHitBy = him;
+      foe.lastParried = me;
     }
     return how;
   }
@@ -270,55 +292,55 @@ export class BrawlSim extends Sim {
         return x ?? NO_INPUT;
       }),
     );
-    const state = this.s,
+    const state = this.state,
       left = this.settled();
     if (left && state.phase !== 'over') {
       state.phase = 'over';
-      state.t = 0;
-      state.last = left.side;
-      state.again = this.none();
-      this.emit('over', state.last);
+      state.phaseTime = 0;
+      state.lastWinner = left.side;
+      state.wantsRematch = this.none();
+      this.emit('over', state.lastWinner);
     }
   }
   // Is only one side left in the game? Then { side }.
   settled() {
-    const on = [...new Set(this.everyone.filter(i => !this.F[i].gone).map(i => this.sides[i]))];
+    const on = [...new Set(this.everyone.filter(i => !this.F[i].hasLeft).map(i => this.sides[i]))];
     return on.length < 2 && { side: on[0] ?? -1 };
   }
   quit(i) {
     const fighter = this.F[i];
-    if (!fighter.gone) {
-      fighter.gone = true;
+    if (!fighter.hasLeft) {
+      fighter.hasLeft = true;
       this.remove(fighter);
     }
   }
   remove(fighter) {
     fighter.health = 0;
-    fighter.pause = 0;
-    this.set(fighter, 'dead', { block: false });
+    fighter.pauseLeft = 0;
+    this.set(fighter, 'dead', { blockHeld: false });
     fighter.armed = true;
-    fighter.flyFor = fighter.restAt = -1;
-    fighter.air = -1;
-    fighter.vx = fighter.vz = 0;
-    fighter.slide = 0;
+    fighter.flyTime = fighter.restAt = -1;
+    fighter.airTime = -1;
+    fighter.velocityX = fighter.velocityZ = 0;
+    fighter.slideLeft = 0;
   }
   step(input) {
-    const state = this.s,
-      fighters = state.f,
+    const state = this.state,
+      fighters = state.fighters,
       idle = state.phase !== 'fight',
-      on = this.everyone.filter(i => !fighters[i].gone),
-      busy = on.filter(i => !(fighters[i].pause > 0)),
-      held = on.filter(i => fighters[i].pause > 0);
-    for (const fighter of fighters) fighter.flash += STEP_SECONDS;
-    state.now += STEP_SECONDS;
+      on = this.everyone.filter(i => !fighters[i].hasLeft),
+      busy = on.filter(i => !(fighters[i].pauseLeft > 0)),
+      held = on.filter(i => fighters[i].pauseLeft > 0);
+    for (const fighter of fighters) fighter.sinceHit += STEP_SECONDS;
+    state.fightTime += STEP_SECONDS;
     for (const i of held) {
       const fighter = fighters[i];
-      fighter.pause -= STEP_SECONDS;
+      fighter.pauseLeft -= STEP_SECONDS;
       postponeMarks(fighter);
     }
     for (const i of on) this.choose(i, input[i]);
     for (const i of on) this.as(i, () => this.buttons(fighters[i], input[i], idle));
-    for (const i of busy) this.as(i, () => this.advance(fighters[i], fighters[fighters[i].mark], input[i], idle));
+    for (const i of busy) this.as(i, () => this.advance(fighters[i], fighters[fighters[i].sureTarget], input[i], idle));
     this.crowd(on, held);
     // Every blade is checked before any result is applied, so two hits in the same step trade.
     if (!idle) {
@@ -333,8 +355,8 @@ export class BrawlSim extends Sim {
   }
   // Enemies block each other's way. Team mates are eased apart, and a dash, roll or jump goes past them.
   crowd(on, held) {
-    const fighters = this.s.f,
-      past = fighter => fighter.air >= 0 || fighter.state === 'dash' || fighter.state === 'roll';
+    const fighters = this.state.fighters,
+      past = fighter => fighter.airTime >= 0 || fighter.state === 'dash' || fighter.state === 'roll';
     for (const i of on)
       for (const other of on) {
         if (other <= i || (held.includes(i) && held.includes(other))) continue;
@@ -359,15 +381,15 @@ export class BrawlSim extends Sim {
     for (const i of on) this.keep(fighters[i], 0);
   }
   finish() {
-    const state = this.s,
+    const state = this.state,
       up = this.everyone.filter(i => this.standing(i)),
       sides = new Set(up.map(i => this.sides[i]));
     if (sides.size > 1) return;
     state.winner = up.length ? this.sides[up[0]] : -1;
-    state.last = state.winner;
-    if (state.winner >= 0) state.wins[state.winner]++; // if the last of all fall together the round is played again
+    state.lastWinner = state.winner;
+    if (state.winner >= 0) state.roundsWon[state.winner]++; // if the last of all fall together the round is played again
     state.phase = 'end';
-    state.t = 0;
+    state.phaseTime = 0;
     this.emit('ko', up[0] ?? -1, { side: state.winner });
   }
 }

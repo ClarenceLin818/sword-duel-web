@@ -18,16 +18,24 @@ export const LEVELING_RULES = {
 // The four stats, in the order of the menu and of the buttons that buy them. gives: what one point adds. Damage and speed are shares of
 // what the weapon has.
 export const PLAYER_STATS = [
-  { id: 'health', field: 'upHealth', name: 'Health', gives: 25 },
-  { id: 'posture', field: 'upPosture', name: 'Posture', gives: 25 },
-  { id: 'damage', field: 'upDamage', name: 'Weapon damage', gives: 0.15 },
-  { id: 'speed', field: 'upSpeed', name: 'Attack speed', gives: 0.08 },
+  { id: 'health', field: 'healthPoints', name: 'Health', gives: 25 },
+  { id: 'posture', field: 'posturePoints', name: 'Posture', gives: 25 },
+  { id: 'damage', field: 'damagePoints', name: 'Weapon damage', gives: 0.15 },
+  { id: 'speed', field: 'speedPoints', name: 'Attack speed', gives: 0.08 },
 ];
 
 // The numbers a fighter has because of all this, for the check of a state that comes over the network.
-export const LEVEL_FIELDS = ['souls', 'buys', 'most', 'brim', 'force', 'fast', ...PLAYER_STATS.map(stat => stat.field)];
+export const LEVEL_FIELDS = [
+  'souls',
+  'levelButtonHeld',
+  'maxHealth',
+  'maxPosture',
+  'damageFactor',
+  'attackSpeedFactor',
+  ...PLAYER_STATS.map(stat => stat.field),
+];
 const [HEALTH, POSTURE, DAMAGE, SPEED] = PLAYER_STATS,
-  KEPT = LEVEL_FIELDS.filter(name => !['most', 'brim', 'force', 'fast'].includes(name));
+  KEPT = LEVEL_FIELDS.filter(name => !['maxHealth', 'maxPosture', 'damageFactor', 'attackSpeedFactor'].includes(name));
 
 export const pointsIn = (player, stat) => player[stat.field] || 0,
   levelsBought = player => PLAYER_STATS.reduce((total, stat) => total + pointsIn(player, stat), 0),
@@ -41,21 +49,23 @@ export const statWorth = (stat, count) =>
     : stat === POSTURE
       ? FIGHT_RULES.posture + count * stat.gives
       : 1 + count * stat.gives;
-// Works out what the fighter's points give them. most, brim: full health and posture. force: how much harder the weapon hits. fast: how
+// Works out what the fighter's points give them. maxHealth, maxPosture: full health and posture. damageFactor: how much harder the weapon
+// hits. attackSpeedFactor: how
 // much faster it swings.
 const applyStats = player =>
   Object.assign(player, {
-    most: statWorth(HEALTH, pointsIn(player, HEALTH)),
-    brim: statWorth(POSTURE, pointsIn(player, POSTURE)),
-    force: statWorth(DAMAGE, pointsIn(player, DAMAGE)),
-    fast: statWorth(SPEED, pointsIn(player, SPEED)),
+    maxHealth: statWorth(HEALTH, pointsIn(player, HEALTH)),
+    maxPosture: statWorth(POSTURE, pointsIn(player, POSTURE)),
+    damageFactor: statWorth(DAMAGE, pointsIn(player, DAMAGE)),
+    attackSpeedFactor: statWorth(SPEED, pointsIn(player, SPEED)),
   });
 
-// A new fighter for a player: nothing learnt yet, or everything the one before had. souls: not spent. buys: the button that is down.
+// A new fighter for a player: nothing learnt yet, or everything the one before had. souls: not spent. levelButtonHeld: the button that is
+// down.
 export const carryLevelsOver = (player, previous) => {
   for (const name of KEPT) player[name] = previous?.[name] || 0;
   applyStats(player);
-  player.health = player.most;
+  player.health = player.maxHealth;
   return player;
 };
 
@@ -67,13 +77,17 @@ export const buyLevel = (player, stat, costs) => {
   player.souls -= levelPrice(player, costs);
   player[stat.field]++;
   applyStats(player);
-  player.health = player.most;
+  player.health = player.maxHealth;
   return true;
 };
 
 // The same blow from somebody whose weapon hits harder. Whole tenths, so that every point counts and nothing is lost in the sum. Fists and
 // the shotgun stay as they are.
 export const damageWithLevels = (player, blow, move) =>
-  !(player.force > 1) || blow.punch || move === 'shotgun'
+  !(player.damageFactor > 1) || blow.punch || move === 'shotgun'
     ? blow
-    : { ...blow, damage: Math.round(blow.damage * player.force * 10) / 10, posture: Math.round(blow.posture * player.force * 10) / 10 };
+    : {
+        ...blow,
+        damage: Math.round(blow.damage * player.damageFactor * 10) / 10,
+        posture: Math.round(blow.posture * player.damageFactor * 10) / 10,
+      };

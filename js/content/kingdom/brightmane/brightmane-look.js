@@ -85,7 +85,7 @@ class Spears {
     const on = fighter.state === 'attack' && fighter.move === 'spears';
     if (on) {
       this.t = time;
-      this.last = fighter.marks;
+      this.last = fighter.strikeSpots;
       this.of = fighter;
       this.fade = 1;
     } else this.fade = Math.max(0, this.fade - dt / 0.2);

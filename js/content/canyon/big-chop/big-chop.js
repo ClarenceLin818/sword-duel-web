@@ -43,15 +43,15 @@ const STRINGS = [
   { id: 'combo', moves: ['chop', 'chop2', 'cleave'], near: 0, far: 5.4, w: 3, hot: 3 },
   { id: 'sweep', moves: ['chop', 'chop2', 'hook'], near: 0, far: 5.4, w: 2, hot: 3 },
   { id: 'flurry', moves: ['short', 'chop', 'chop2', 'cleave'], near: 0, far: 3.8, w: 1.5, hot: 4 },
-  { id: 'storm', moves: ['chop', 'chop2', 'whirl'], near: 0, far: 5.2, w: 0, hot: 3, wait: 'spinAt' },
+  { id: 'storm', moves: ['chop', 'chop2', 'whirl'], near: 0, far: 5.2, w: 0, hot: 3, wait: 'nextSpinAt' },
   { id: 'cleave', moves: ['cleave'], near: 0, far: 5.4, w: 1, hot: 0.5 },
   { id: 'hook', moves: ['hook'], near: 0, far: 5.0, w: 1.5, hot: 1 },
   { id: 'short', moves: ['short', 'chop'], near: 0, far: 3.8, w: 3, hot: 2 },
   { id: 'charge', moves: ['charge'], near: 5.0, far: 8.5, w: 3, hot: 3 },
   { id: 'rush', moves: ['rush'], near: 5.5, far: 10, w: 3, hot: 4 },
-  { id: 'whirl', moves: ['whirl'], near: 0, far: 6.0, w: 1.5, hot: 2.5, wait: 'spinAt' },
-  { id: 'stomp', moves: ['stomp'], near: 0, far: 9, w: 3, hot: 4, wait: 'leapAt' },
-  { id: 'ram', moves: ['shoulder'], near: 0, far: 24, w: 9, hot: 13, wait: 'ramAt' },
+  { id: 'whirl', moves: ['whirl'], near: 0, far: 6.0, w: 1.5, hot: 2.5, wait: 'nextSpinAt' },
+  { id: 'stomp', moves: ['stomp'], near: 0, far: 9, w: 3, hot: 4, wait: 'nextLeapAt' },
+  { id: 'ram', moves: ['shoulder'], near: 0, far: 24, w: 9, hot: 13, wait: 'nextRamAt' },
 ];
 
 // Where the haft and the cutting edge are at every half tick of every hit, worked out once.
@@ -83,7 +83,7 @@ const near = ([hilt, tip], x, z, low, high, radius) => {
 // flat: the same for the axe thrown from the side, which spins lying flat, close to the floor: often is its share of the throws, and
 // whoever has their feet higher than clear jumps over it.
 // bend: how far it follows the direction it bounced off in, as a share of the way back, before it has turned to him.
-export const thrownAxeSpeed = fighter => (fighter.hot ? THROWN_AXE.hot : 1);
+export const thrownAxeSpeed = fighter => (fighter.enraged ? THROWN_AXE.hot : 1);
 export const THROWN_AXE = {
   near: 1.2,
   far: 15,
@@ -111,8 +111,8 @@ const hand = (moveId, time) => {
   FROM = [hand('hurl', AXE_THROW_TIMES.out), hand('skim', AXE_THROW_TIMES.out)],
   TO = hand('hurl', AXE_THROW_TIMES.back);
 const beside = (fighter, [right, , ahead]) => {
-  const sin = Math.sin(fighter.face),
-    cos = Math.cos(fighter.face);
+  const sin = Math.sin(fighter.facing),
+    cos = Math.cos(fighter.facing);
   return [fighter.x + ahead * sin - right * cos, fighter.z + ahead * cos + right * sin];
 };
 
@@ -143,7 +143,8 @@ const TRAILS = axeLine(bossPose(BOSS_MOVES.shoulder, RAM_TIMES.run + RAM_TIMES.c
 // Is he running, or still sliding so fast that it hurts?
 export const isRamming = fighter =>
   fighter.state === 'attack' &&
-  ((fighter.move === 'shoulder' && fighter.t >= RAM_TIMES.run) || (fighter.move === 'halt' && fighter.t <= BOSS_MOVES.halt.hits[0].end));
+  ((fighter.move === 'shoulder' && fighter.stateTime >= RAM_TIMES.run) ||
+    (fighter.move === 'halt' && fighter.stateTime <= BOSS_MOVES.halt.hits[0].end));
 
 export const BIG_CHOP_KIT = registerKit({
   id: 'orc',
@@ -180,12 +181,24 @@ export const BIG_CHOP_KIT = registerKit({
   red: 'whirl hurl skim',
   body: 'stomp shoulder',
   blows: HIT_PLACES,
-  own: { axeT: -1, axeX: 0, axeZ: 0, axeA: 0, axeOut: 0, axeRate: 1, axeFlat: 0, axeAt: THROWN_AXE.first, ramAt: RAM_RULES.first, gait: 0 },
-  wakes: { axeAt: THROWN_AXE.first, ramAt: RAM_RULES.first },
-  fresh: { gait: 0 },
+  own: {
+    axeTime: -1,
+    axeX: 0,
+    axeZ: 0,
+    axeAngle: 0,
+    axeToEdge: 0,
+    axeLoopSpeed: 1,
+    axeFromSide: 0,
+    nextAxeThrowAt: THROWN_AXE.first,
+    nextRamAt: RAM_RULES.first,
+    runSpeed: 0,
+  },
+  wakes: { nextAxeThrowAt: THROWN_AXE.first, nextRamAt: RAM_RULES.first },
+  fresh: { runSpeed: 0 },
   check: fields =>
-    [0, 1].includes(fields.axeFlat) &&
-    (fields.axeT === -1 || (fields.axeT >= 0 && fields.axeT < 9 && fields.axeOut > 0 && fields.axeOut < 40 && fields.axeRate > 0)),
+    [0, 1].includes(fields.axeFromSide) &&
+    (fields.axeTime === -1 ||
+      (fields.axeTime >= 0 && fields.axeTime < 9 && fields.axeToEdge > 0 && fields.axeToEdge < 40 && fields.axeLoopSpeed > 0)),
   sounds: {
     stomp: [
       ['roar', 0.8],
@@ -199,9 +212,11 @@ export const BIG_CHOP_KIT = registerKit({
   },
 });
 
-// f.ramAt: no shoulder charge sooner than this; gait: how fast he runs in it.
-// f.axeT: seconds since the axe left his hands, or -1 while he holds it; axeX, axeZ, axeA: from where and which way; axeOut: how far it is
-// to the edge; axeRate: how fast he goes through the rounds of waiting; axeAt: no throw sooner than this; axeFlat: 1 when he threw it from
+// f.nextRamAt: no shoulder charge sooner than this; runSpeed: how fast he runs in it.
+// f.axeTime: seconds since the axe left his hands, or -1 while he holds it; axeX, axeZ, axeAngle: from where and which way; axeToEdge: how
+// far it is
+// to the edge; axeLoopSpeed: how fast he goes through the rounds of waiting; nextAxeThrowAt: no throw sooner than this; axeFromSide: 1 when
+// he threw it from
 // the side.
 export class OrcSim extends BossSim {
   get kit() {
@@ -217,10 +232,10 @@ export class OrcSim extends BossSim {
   }
   // The whole flight: where it turns round, the corner its way back bends about, his hand, and how long both ways take.
   course(fighter) {
-    const sin = Math.sin(fighter.axeA),
-      cos = Math.cos(fighter.axeA),
-      x = fighter.axeX + sin * fighter.axeOut,
-      z = fighter.axeZ + cos * fighter.axeOut,
+    const sin = Math.sin(fighter.axeAngle),
+      cos = Math.cos(fighter.axeAngle),
+      x = fighter.axeX + sin * fighter.axeToEdge,
+      z = fighter.axeZ + cos * fighter.axeToEdge,
       margin = 0.05;
     let normalX = this.open(x + margin, z) - this.open(x - margin, z),
       normalZ = this.open(x, z + margin) - this.open(x, z - margin);
@@ -232,7 +247,7 @@ export class OrcSim extends BossSim {
       way = Math.hypot(handX - x, handZ - z),
       mid = { x: x + (sin - scale * normalX) * way * THROWN_AXE.bend, z: z + (cos - scale * normalZ) * way * THROWN_AXE.bend };
     this.keep(mid, 1);
-    const out = fighter.axeOut / THROWN_AXE.out,
+    const out = fighter.axeToEdge / THROWN_AXE.out,
       long = (Math.hypot(mid.x - x, mid.z - z) + Math.hypot(handX - mid.x, handZ - mid.z) + way) / 2,
       back = Math.max(long / THROWN_AXE.back, THROWN_AXE.least - out);
     return { x, z, mx: mid.x, mz: mid.z, hx: handX, hz: handZ, out, back, total: out + back };
@@ -240,8 +255,8 @@ export class OrcSim extends BossSim {
   // Where the axe is t seconds after it left his hands, and which way it goes.
   axeAt(fighter, time, course = this.course(fighter)) {
     if (time < course.out) {
-      const sin = Math.sin(fighter.axeA),
-        cos = Math.cos(fighter.axeA);
+      const sin = Math.sin(fighter.axeAngle),
+        cos = Math.cos(fighter.axeAngle);
       return { x: fighter.axeX + sin * THROWN_AXE.out * time, z: fighter.axeZ + cos * THROWN_AXE.out * time, dx: sin, dz: cos, leg: 0 };
     }
     const share = Math.min(1, (time - course.out) / course.back),
@@ -258,55 +273,62 @@ export class OrcSim extends BossSim {
     };
   }
   busy(fighter) {
-    return fighter.axeT >= 0;
+    return fighter.axeTime >= 0;
   }
   special(fighter, foe) {
     if (this.busy(fighter)) return true;
     const distance = this.span(),
       angle = this.toward(fighter, foe),
-      off = angle - fighter.face;
+      off = angle - fighter.facing;
     if (
-      this.s.now < fighter.axeAt ||
+      this.state.fightTime < fighter.nextAxeThrowAt ||
       distance < THROWN_AXE.near ||
       distance > THROWN_AXE.far ||
       Math.cos(off) < 0.83 ||
       this.reach(fighter.x, fighter.z, angle) < THROWN_AXE.room ||
-      this.random(fighter) >= THROWN_AXE.odds[+fighter.hot]
+      this.random(fighter) >= THROWN_AXE.odds[+fighter.enraged]
     )
       return false;
-    fighter.axeAt = this.s.now + THROWN_AXE.apart;
-    fighter.moves = '';
-    fighter.last = 'hurl';
+    fighter.nextAxeThrowAt = this.state.fightTime + THROWN_AXE.apart;
+    fighter.nextMoves = '';
+    fighter.lastString = 'hurl';
     this.begins(fighter, foe, this.random(fighter) < THROWN_AXE.flat.often ? 'skim' : 'hurl');
     return true;
   }
   begins(fighter, foe, index) {
     super.begins(fighter, foe, index);
-    if (throwing(fighter)) fighter.far = -THROWN_AXE.hop;
+    if (throwing(fighter)) fighter.stepScale = -THROWN_AXE.hop;
     if (index === 'shoulder') {
-      fighter.gait = 0;
-      fighter.ramAt = this.s.now + RAM_RULES.apart;
+      fighter.runSpeed = 0;
+      fighter.nextRamAt = this.state.fightTime + RAM_RULES.apart;
     }
   }
   // The axe leaves his hands.
   during(fighter, move, quick) {
-    if (fighter.move === 'shoulder' && fighter.t >= RAM_TIMES.run) return this.rams(fighter, quick);
+    if (fighter.move === 'shoulder' && fighter.stateTime >= RAM_TIMES.run) return this.rams(fighter, quick);
     if (fighter.move === 'halt') return this.slides(fighter, quick);
     if (!throwing(fighter)) return;
     const at = time => this.passes(fighter, time, quick);
     if (at(AXE_THROW_TIMES.out)) {
       const flat = +(fighter.move === 'skim'),
         [x, z] = beside(fighter, FROM[flat]);
-      Object.assign(fighter, { axeT: 0, axeFlat: flat, axeX: x, axeZ: z, axeA: fighter.face, axeOut: this.reach(x, z, fighter.face) });
+      Object.assign(fighter, {
+        axeTime: 0,
+        axeFromSide: flat,
+        axeX: x,
+        axeZ: z,
+        axeAngle: fighter.facing,
+        axeToEdge: this.reach(x, z, fighter.facing),
+      });
       this.emit('hurl', 1);
     }
     // The rounds of waiting he needs until it is back, a little faster or slower so that they end in time. The others are left out.
-    if (at(AXE_THROW_TIMES.wait) && fighter.axeT >= 0) {
+    if (at(AXE_THROW_TIMES.wait) && fighter.axeTime >= 0) {
       const last = AXE_THROW_TIMES.back - AXE_THROW_TIMES.wait - AXE_THROW_TIMES.loops * AXE_THROW_TIMES.round,
-        left = (this.course(fighter).total - fighter.axeT) / thrownAxeSpeed(fighter) - last,
+        left = (this.course(fighter).total - fighter.axeTime) / thrownAxeSpeed(fighter) - last,
         hitNo = Math.max(1, Math.min(AXE_THROW_TIMES.loops, Math.round(left / AXE_THROW_TIMES.round)));
-      fighter.axeRate = (hitNo * AXE_THROW_TIMES.round) / left;
-      fighter.t += (AXE_THROW_TIMES.loops - hitNo) * AXE_THROW_TIMES.round;
+      fighter.axeLoopSpeed = (hitNo * AXE_THROW_TIMES.round) / left;
+      fighter.stateTime += (AXE_THROW_TIMES.loops - hitNo) * AXE_THROW_TIMES.round;
     }
   }
   // ---------- the shoulder charge ----------
@@ -327,28 +349,28 @@ export class OrcSim extends BossSim {
   }
   // One step of the run: he goes on past the player to the far side, and brakes in time for the edge.
   rams(fighter, quick) {
-    const foe = this.s.f[0],
+    const foe = this.state.fighters[0],
       to = this.toward(fighter, foe),
       scale = STEP_SECONDS * quick;
-    if (foe.state !== 'dead' && foe.state !== 'hit' && this.span() * Math.cos(to - fighter.face) > RAM_RULES.blind)
+    if (foe.state !== 'dead' && foe.state !== 'hit' && this.span() * Math.cos(to - fighter.facing) > RAM_RULES.blind)
       this.turn(fighter, to, RAM_RULES.steer * scale);
-    fighter.gait = Math.min(RAM_RULES.speed, fighter.gait + RAM_RULES.gain * scale);
+    fighter.runSpeed = Math.min(RAM_RULES.speed, fighter.runSpeed + RAM_RULES.gain * scale);
     this.runs(fighter, scale);
     if (
-      this.runway(fighter.x, fighter.z, fighter.face) <= (fighter.gait * fighter.gait) / 2 / RAM_RULES.brake ||
-      fighter.t >= RAM_TIMES.most
+      this.runway(fighter.x, fighter.z, fighter.facing) <= (fighter.runSpeed * fighter.runSpeed) / 2 / RAM_RULES.brake ||
+      fighter.stateTime >= RAM_TIMES.most
     ) {
-      const rest = fighter.gait;
+      const rest = fighter.runSpeed;
       this.begins(fighter, foe, 'halt');
-      fighter.gait = rest;
+      fighter.runSpeed = rest;
     }
   }
   slides(fighter, quick) {
-    fighter.gait = Math.max(0, fighter.gait - RAM_RULES.brake * STEP_SECONDS * quick);
+    fighter.runSpeed = Math.max(0, fighter.runSpeed - RAM_RULES.brake * STEP_SECONDS * quick);
     this.runs(fighter, STEP_SECONDS * quick);
   }
   runs(fighter, scale) {
-    this.push(fighter, fighter.face, fighter.gait * scale);
+    this.push(fighter, fighter.facing, fighter.runSpeed * scale);
     this.keep(fighter, this.edge);
   }
   string(fighter, foe, id) {
@@ -363,83 +385,88 @@ export class OrcSim extends BossSim {
     );
   } // no charge without room for it
   apart() {
-    if (!isRamming(this.s.f[1])) return super.apart();
-    this.keep(this.s.f[0], 0);
-    this.keep(this.s.f[1], this.edge);
+    if (!isRamming(this.state.fighters[1])) return super.apart();
+    this.keep(this.state.fighters[0], 0);
+    this.keep(this.state.fighters[1], this.edge);
   } // he runs right through people
   // Whoever he has run into flies forwards and out of his way.
   advance(fighter, foe, i, idle) {
     super.advance(fighter, foe, i, idle);
     const { speed, time } = RAM_RULES.flings;
-    if (!fighter.giant && fighter.state === 'hit' && fighter.from === 'floored' && fighter.t < time)
-      this.push(fighter, fighter.heading, speed * (1 - fighter.t / time) * STEP_SECONDS);
+    if (!fighter.isBoss && fighter.state === 'hit' && fighter.hitClip === 'floored' && fighter.stateTime < time)
+      this.push(fighter, fighter.dodgeHeading, speed * (1 - fighter.stateTime / time) * STEP_SECONDS);
   }
   rammed(i) {
-    const [player, fighter] = this.s.f,
+    const [player, fighter] = this.state.fighters,
       { out, down } = RAM_RULES.flings,
-      right = (player.z - fighter.z) * Math.sin(fighter.face) - (player.x - fighter.x) * Math.cos(fighter.face),
+      right = (player.z - fighter.z) * Math.sin(fighter.facing) - (player.x - fighter.x) * Math.cos(fighter.facing),
       how = super.resolve(i, 'shoulder');
-    if (player.state === 'hit' && player.t === 0) {
-      player.slide = 0;
-      player.heading = fighter.face + (right > 0 ? -out : out);
-      Object.assign(player, { from: 'floored', hitFor: down, hitGuard: down - 0.1 });
+    if (player.state === 'hit' && player.stateTime === 0) {
+      player.slideLeft = 0;
+      player.dodgeHeading = fighter.facing + (right > 0 ? -out : out);
+      Object.assign(player, { hitClip: 'floored', hitDuration: down, hitGuardAfter: down - 0.1 });
     }
     return how;
   }
   giant(fighter, foe, idle) {
-    if (idle && fighter.state === 'attack' && (fighter.move === 'halt' || (fighter.move === 'shoulder' && fighter.t >= RAM_TIMES.run))) {
+    if (
+      idle &&
+      fighter.state === 'attack' &&
+      (fighter.move === 'halt' || (fighter.move === 'shoulder' && fighter.stateTime >= RAM_TIMES.run))
+    ) {
       const quick = attackPace(fighter);
       if (fighter.move === 'shoulder') {
-        fighter.t += STEP_SECONDS * quick;
-        fighter.clipT += STEP_SECONDS;
+        fighter.stateTime += STEP_SECONDS * quick;
+        fighter.clipTime += STEP_SECONDS;
         return this.rams(fighter, quick);
       }
       this.slides(fighter, quick);
     } // the fight is over, but nobody that heavy stops at once
     const quick = attackPace(fighter),
       waits =
-        fighter.axeT >= 0 &&
+        fighter.axeTime >= 0 &&
         fighter.state === 'attack' &&
-        fighter.t >= AXE_THROW_TIMES.wait + STEP_SECONDS &&
-        fighter.t < AXE_THROW_TIMES.back - (AXE_THROW_TIMES.back - AXE_THROW_TIMES.wait - AXE_THROW_TIMES.loops * AXE_THROW_TIMES.round);
-    if (waits) fighter.t += STEP_SECONDS * quick * (fighter.axeRate - 1);
+        fighter.stateTime >= AXE_THROW_TIMES.wait + STEP_SECONDS &&
+        fighter.stateTime <
+          AXE_THROW_TIMES.back - (AXE_THROW_TIMES.back - AXE_THROW_TIMES.wait - AXE_THROW_TIMES.loops * AXE_THROW_TIMES.round);
+    if (waits) fighter.stateTime += STEP_SECONDS * quick * (fighter.axeLoopSpeed - 1);
     super.giant(fighter, foe, idle);
-    if (fighter.axeT < 0 || (fighter.state === 'attack' && fighter.t < AXE_THROW_TIMES.out + STEP_SECONDS / 2)) return;
-    const was = fighter.axeT,
+    if (fighter.axeTime < 0 || (fighter.state === 'attack' && fighter.stateTime < AXE_THROW_TIMES.out + STEP_SECONDS / 2)) return;
+    const was = fighter.axeTime,
       course = this.course(fighter);
-    fighter.axeT += STEP_SECONDS * quick * thrownAxeSpeed(fighter);
-    if (was < course.out && fighter.axeT >= course.out) this.emit('bounce', 1);
-    else if (Math.floor(was / THROWN_AXE.turn) !== Math.floor(fighter.axeT / THROWN_AXE.turn)) this.emit('whirr', 1);
-    if (fighter.axeT >= course.total) {
-      fighter.axeT = -1;
+    fighter.axeTime += STEP_SECONDS * quick * thrownAxeSpeed(fighter);
+    if (was < course.out && fighter.axeTime >= course.out) this.emit('bounce', 1);
+    else if (Math.floor(was / THROWN_AXE.turn) !== Math.floor(fighter.axeTime / THROWN_AXE.turn)) this.emit('whirr', 1);
+    if (fighter.axeTime >= course.total) {
+      fighter.axeTime = -1;
       this.emit('caught', 1);
     }
   }
   // The flying axe hurts whoever is in its way, once on the way out and once on the way back. When he has been brought to his knees it
   // hurts nobody any more.
   lands(fighter) {
-    if (!fighter.giant || !throwing(fighter)) return super.lands(fighter);
-    if (fighter.state !== 'attack' || fighter.axeT <= 0) return false;
-    const foe = this.s.f[0],
-      axe = this.axeAt(fighter, fighter.axeT);
-    if (axe.leg <= fighter.hitN || foe.state === 'dead' || this.immune(foe) || this.slips(foe)) return false;
+    if (!fighter.isBoss || !throwing(fighter)) return super.lands(fighter);
+    if (fighter.state !== 'attack' || fighter.axeTime <= 0) return false;
+    const foe = this.state.fighters[0],
+      axe = this.axeAt(fighter, fighter.axeTime);
+    if (axe.leg <= fighter.lastHitIndex || foe.state === 'dead' || this.immune(foe) || this.slips(foe)) return false;
     const x = foe.x - axe.x,
       z = foe.z - axe.z,
-      { wide, long } = fighter.axeFlat ? THROWN_AXE.flat : THROWN_AXE;
+      { wide, long } = fighter.axeFromSide ? THROWN_AXE.flat : THROWN_AXE;
     if (
       Math.abs(x * axe.dz - z * axe.dx) > wide + BIG_CHOP.body[2] ||
       Math.abs(x * axe.dx + z * axe.dz) > long + BIG_CHOP.body[2] ||
-      (fighter.axeFlat && heightOf(foe) > THROWN_AXE.flat.clear)
+      (fighter.axeFromSide && heightOf(foe) > THROWN_AXE.flat.clear)
     )
       return false;
-    fighter.hitN = axe.leg;
+    fighter.lastHitIndex = axe.leg;
     return true;
   }
   // A guard has to face the axe, not him.
   off(fighter, foe) {
-    const boss = this.s.f[1];
-    if (fighter.giant || !foe.giant || !throwing(boss) || boss.axeT < 0 || !this.flown) return super.off(fighter, foe);
-    const axe = this.axeAt(boss, boss.axeT);
+    const boss = this.state.fighters[1];
+    if (fighter.isBoss || !foe.isBoss || !throwing(boss) || boss.axeTime < 0 || !this.flown) return super.off(fighter, foe);
+    const axe = this.axeAt(boss, boss.axeTime);
     return super.off(fighter, { x: fighter.x - axe.dx, z: fighter.z - axe.dz });
   }
   resolve(i, move) {
@@ -457,14 +484,16 @@ export class OrcSim extends BossSim {
       z = foe.z - fighter.z;
     if (fighter.move === 'shoulder' || fighter.move === 'halt') {
       // his body, and the axe he drags along on his right
-      const sin = Math.sin(fighter.face),
-        cos = Math.cos(fighter.face),
+      const sin = Math.sin(fighter.facing),
+        cos = Math.cos(fighter.facing),
         ahead = x * sin + z * cos,
         right = z * sin - x * cos;
       if (['hit', 'stagger'].includes(foe.state)) return false;
       if (ahead >= -RAM_RULES.behind && ahead <= RAM_RULES.ahead && Math.abs(right) <= RAM_RULES.side) return true;
       const [shaft, edge] =
-          fighter.move === 'halt' ? path('halt')[0][Math.min(path('halt')[0].length - 1, Math.round(fighter.t / STEP_SECONDS))] : TRAILS,
+          fighter.move === 'halt'
+            ? path('halt')[0][Math.min(path('halt')[0].length - 1, Math.round(fighter.stateTime / STEP_SECONDS))]
+            : TRAILS,
         y = heightOf(foe),
         low = y + BIG_CHOP.body[0],
         high = y + hit.tall,
