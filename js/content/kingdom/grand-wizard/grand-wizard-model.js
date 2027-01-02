@@ -1,8 +1,9 @@
 // The Grand Wizard's body: the Wizard's (wizard-model.js) in crimson, and on top of it what shows his rank: a crown on his hood, a high collar, shoulder pieces and a longer beard.
-import { PARTS as BASE, PAINT as BLUE, FURY, more } from '../wizard/wizard-model.js';
+import { PARTS as BASE, PAINT as BLUE, FURY } from '../wizard/wizard-model.js';
+import { build } from '../../../engines/large-body-kit.js';
 export { FURY };
 export const PAINT={ ...BLUE, robe:'#B3242C', robe2:'#951B26', deep:'#7A1420', deep2:'#64101B', lining:'#2C0A12', cream:'#2B2230', leather:'#3F2A2E', leather2:'#2B1C20', beard:'#F4F5FA', beard2:'#CDD2E2', wood:'#4A3440', wood2:'#35242F', crystal:'#8FD0FF', crystal2:'#5B8CFF', crystal3:'#E6F6FF', gem:'#5BB8FF', gem2:'#BFE6FF' };
-export const PARTS=[...BASE,...more(({ part, loft, ring, box, disc, cone, tube, facing }) => {
+export const PARTS=[...BASE,...build(({ part, loft, ring, box, disc, cone, tube, facing }) => {
   // the crown sits on the hood: a band, seven points, the one in front the highest, and a blue stone
   part('head'); { const y=.330, back=-.030, rx=.190, rz=.196, N=14, at=(i,r,h) => { const a=i/N*2*Math.PI+Math.PI/2; return [Math.cos(a)*rx*r,y+h-.030*Math.sin(a),back+Math.sin(a)*rz*r]; };
     for (let i=0;i<N;i++) { const [a,b,c,d]=[at(i,1.03,0),at(i+1,1.03,0),at(i+1,1.10,.062),at(i,1.10,.062)], [e,f,g,h]=[at(i,.94,0),at(i+1,.94,0),at(i+1,1.02,.062),at(i,1.02,.062)], out=[a[0],0,a[2]-back], inn=out.map(v => -v);

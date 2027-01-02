@@ -1,14 +1,14 @@
 // The Mountain Witch's body in both her shapes, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Made with the same pieces as the Wizard.
 // young, old: what only one of her two shapes has; witch-view.js shows the right ones. Her kimono below the sash and the young one's long hair are in witch-view.js, because they bend.
 import { BODY as S } from './witch-moves.js';
-import { more } from '../../kingdom/wizard/wizard-model.js';
+import { build } from '../../../engines/large-body-kit.js';
 export const PAINT={ skin:'#F1DCCD', shade:'#D8B7A6', cheek:'#E3A59C', nose:'#E6C9B8', white:'#FBF8EE', ink:'#241C2A', lips:'#B3263A', kohl:'#8E2438', hair:'#1C1824', hair2:'#2C2536', robe:'#43305F', robe2:'#38274F', deep:'#43305F', deep2:'#38274F', cream:'#E9DFEE', gold:'#8C1F33', collar:'#F0E7DF', sash:'#A62A3E', sash2:'#7F1C2E', cord:'#E0B04A', comb:'#E0B04A', bead:'#C9364B',
   steel:'#D9DDE6', steel2:'#9AA2B2', grip:'#5A2230', bone:'#E8E0C8', mane:'#F4F2EC', mane2:'#D9D6D2', mane3:'#BDB9BA', line:'#8E9477', wart:'#6F7A58', gum:'#5B1A28', nail:'#3B3240', nail2:'#6FBF3A', eye:'#FBF8EE', patch:'#6A5A4A' };
 // Her colours change with her: grey-green skin, yellow eyes, a faded kimono.
 export const FURY={ skin:'#B4BC9A', shade:'#8C9576', cheek:'#99A17F', nose:'#A3AB88', eye:'#F6D34A', lips:'#4C2A33', robe:'#575066', robe2:'#4A4458', collar:'#B8AE9E', sash:'#6E3038', sash2:'#54252C' };
 export const RAGS={ deep:'#575066', deep2:'#4A4458', cream:'#8A8294', gold:'#3C3648' }; // the old one's skirt
 
-export const PARTS=more(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
+export const PARTS=build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
   // ---------- body ----------
   part('pelvis'); blob([[.105,.118,-.03],[.122,.128,.04],[.120,.120,.10],[.112,.108,.13]],(i,k) => k%2?'robe':'robe2',0,12);
   part('chest'); blob([[.112,.102,-.06],[.122,.110,.02],[.142,.122,.14],[.158,.122,.24],[.150,.104,.31],[.075,.070,.365]],(i,k) => k%2?'robe':'robe2',0,12);

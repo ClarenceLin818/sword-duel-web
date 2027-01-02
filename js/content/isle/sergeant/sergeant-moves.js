@@ -4,7 +4,8 @@
 // A swing of the left stick is one of the right stick seen in a mirror. left and both tell which stick strikes.
 import { REACT, FINISH, MOVE_SETS, walkPose, runPose } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { from, swing, enlist, attuned } from '../scout/scout-moves.js';
+import { from, swing } from '../../../engines/small-enemies/key-poses.js';
+import { attuned, enlist } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // The same pose in a mirror: the hands, the feet and the turn of the body change sides.
 const flip=v => [-v[0],v[1],v[2]], SWAP={ g:'l', l:'g', d:'ld', ld:'d', e:'le', le:'e', fr:'fl', fl:'fr' };

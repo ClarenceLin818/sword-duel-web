@@ -1,9 +1,10 @@
 // Samurai armour as flat triangles, at a fighter's size and on the fighters' own skeleton (pose.js): laced rows of lacquered plates, shoulder boards, a skirt of plates, a ribbed
 // helmet and a neck guard. The Samurai wears all of it; the other foot soldiers of the Shogun can wear it in other colours, with another crest, or only parts of it.
-// Our own design, in the style of the Shogun's (shogun-model.js). Real centimetres in the resting pose: x to his left, y backwards, z up, as in scout-model.js. No drawing here.
-import { PARTS as SCOUT, HEAD as BALL, kit } from '../../isle/scout/scout-model.js';
+// Our own design, in the style of the Shogun's (shogun-model.js). Real centimetres in the resting pose: x to his left, y backwards, z up, as in small-body-kit.js. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
 const { part, parts, loft, ring, blob, box, limb, disc, drawn }=kit;
-export const HEAD=BALL;
+export { HEAD };
 // Every colour the armour uses. For another soldier: { ...PAINT, plate:'…', lace:'…' }.
 export const PAINT={ skin:'#DDAA80', cheek:'#D3906C', white:'#FFFDF6', ink:'#1F1A22', tongue:'#C8503F', brow:'#241D22',
   plate:'#3B4568', plate2:'#2E3653', rib:'#4D5982', lace:'#EADFC4', lace2:'#3B4568', trim:'#D9A93B', trim2:'#A97E28', cord:'#B5231F', cord2:'#8C171A', mark:'#B5231F',
@@ -74,8 +75,7 @@ export const HELMET=({ crest=CRESTS.blades, turned=true }={}) => { part('head');
   for (const k of [-1,1]) for (const [p,q] of [[[21.6,-7,150],[17.6,-14.4,139]],[[17.6,-14.4,139],[5,-19.6,131.6]]]) limb([k*p[0],p[1],p[2]],[k*q[0],q[1],q[2]],[[-.03,1.5],[1.03,1.5]],'cord',6); limb([-5,-20.4,131.4],[5,-20.4,131.4],[[0,1.6],[.3,2.6],[.7,2.6],[1,1.6]],'cord',6); for (const k of [-1,1]) limb([k*1.4,-21,131],[k*4,-21.6,123.6],[[0,1.1],[.7,1.5],[1,1.8]],'cord',6); // the cord under his chin
   crest?.(); };
 // His head is the Scout's ball up to where the cap begins, with the Scout's eyes and mouth; brows and beard come on top.
-const bare=P => { const n=P.c.indexOf('cap2'); return { ...P, v:P.v.slice(0,n*9), c:P.c.slice(0,n) }; };
-export const FACE=SCOUT.filter(P => P.bone==='head').map(P => P.group==='body'?bare(P):{ ...P });
+export const FACE=roundHead();
 const STERN=() => { part('head'); for (const k of [-1,1]) { loft([[1.6,HEAD.mouth+5,1.5],[6.4,HEAD.mouth+4,1.6],[10,HEAD.mouth+.6,.7]].map(([x,z,w]) => { const f=Math.sqrt(HEAD.r**2-x*x-(z-HEAD.z)**2); return [[k*x,-f+1,z-w],[k*x,-f-2.2,z-w],[k*x,-f-2.2,z+w],[k*x,-f+1,z+w]]; }),'brow'); } limb([0,-20.4,136.4],[0,-20.6,130],[[0,2.6],[.5,3.2],[1,.8]],'brow',6,.6);
   part('head','brows'); for (const k of [-1,1]) loft([[2.4,HEAD.eyes+5.2,2.0],[8,HEAD.eyes+8.0,2.3],[15,HEAD.eyes+9.4,1.2]].map(([x,z,w]) => [[k*x,-17,z-w],[k*x,-25+x*.16,z-w],[k*x,-25+x*.16,z+w],[k*x,-17,z+w]]),'brow'); };
 // Where two pieces of a strip meet, both have a lid in the same place. Without those the dark outline runs on from one to the next.

@@ -3,7 +3,7 @@
 import { STEP, ARMS, height } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
 import { MobSim } from '../../../engines/mob-abilities.js';
-import { SCOUT } from '../../isle/scout/scout.js';
+import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { BULLHORN_MOVES as M, BULLHORN_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './bullhorn-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
@@ -19,7 +19,7 @@ export const BULLHORN={ ...built('bullhorn'), name:'Bullhorn',
 
 const STRINGS=[ { id:'reap', moves:['reap'], near:0, far:3.7, w:1 }, { id:'reaps', moves:['reap','reap2'], near:0, far:3.7, w:2 }, { id:'combo', moves:['reap','reap2','ram'], near:0, far:3.7, w:4 }, { id:'timber', moves:['timber'], near:0, far:4.4, w:4, wait:'leapAt', guarded:2.5 } ];
 export const LOG=enlist({ id:'bullhorn', spec:BULLHORN, M, clips:BULLHORN_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick*SCALE, arms:'treelog', variant:'treelog', strings:STRINGS, spin:'', wakes:{ leapAt:BULLHORN.firsts.leapAt }, attacks:{ combo:'reap reap2', heavy:'ram', area:'timber' }, body:'ram' });
-ARMS.treelog.sounds=SCOUT.sounds; // wood
+ARMS.treelog.sounds=WOOD_SOUNDS; // wood
 
 export class BullhornSim extends MobSim {
   get kit() { return LOG; }

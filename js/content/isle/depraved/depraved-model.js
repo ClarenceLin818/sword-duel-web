@@ -1,7 +1,9 @@
-// The Depraved Scout's body and his broken stick, in the same format and with the same tools as the Scout's (scout-model.js): plainly the same boy, with
+// The Depraved Scout's body and his broken stick, in the same format and with the same tools as the Scout's (small-body-kit.js): plainly the same boy, with
 // the same round head, big eyes and cap, after far too long out there. Everything about him is a little darker, his uniform is in rags, one boot is gone,
-// and his face has come apart: tiny pupils, tired eyes, pleading brows and a mouth that never stops wailing. No drawing here, so that both games can use it.
-import { PAINT, WOOD, HEAD, kit } from '../scout/scout-model.js';
+// and his face has come apart: tiny pupils, tired eyes, pleading brows and a mouth that never stops wailing. No drawing here.
+import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { HEAD } from '../../../engines/small-enemies/round-head.js';
+import { PAINT, WOOD } from '../scout/scout-model.js';
 const { part, parts, loft, ring, blob, box, limb, disc }=kit, first=parts.length;
 // The Scout's own colours, a little darker, but for his skin, which has gone grey.
 const darker=(c, k=.84) => '#'+[1,3,5].map(i => Math.round(parseInt(c.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');

@@ -14,7 +14,7 @@ export default {
       { name:'A high terrace', hint:'jump down to the path', from:[172.3,34.2,5.5] },
       { name:'Attack from above', hint:'sprint, jump and attack on the way down', from:[172.3,34.2,5.5], mob:{ who:4, at:[159.3,47.2], face:5.5 } },
       { name:'The beach', hint:'jump standing, running and sprinting', from:[15,32,1.57] } ],
-    rules:() => import('../../engines/level-rules.js'), world:() => import('./isle-world.js') },
+    rules:() => import('./isle.js'), world:() => import('./isle-world.js') },
   arenas:[ { id:'emberisle', place:5, name:'Ember Isle', picture:'map-emberisle.jpg', across:24, floor:{ arena:12, spawn:5 }, crowd:{ seconds:24 } } ],
   enemies:[
     { id:'scout', name:'Scout', the:'the Scout', weapon:'stick', who:'Your size, with a stick. He swings up to three times, blocks, parries and may step aside from a jump attack. Three hits beat him, and one parry breaks his posture.', bot:true,
@@ -34,7 +34,7 @@ export default {
   bosses:[
     { id:'toast', name:'Big Toast', arena:'emberisle', place:1, weapon:'marshmallow sticks', who:'a giant scout on Ember Isle', size:'He’s three times your size, with nearly four times your health and double your posture. One fight decides it.', won:'Big Toast is down', lost:'You got toasted',
     parry:'sticks', tips:['His sticks flash red before the Cannonball leap and the Campfire spin. Those can’t be blocked or parried: roll or get away. The leap can also be jumped.','Double smash: he leans far back with both sticks over his head, and they flash yellow before they come down. That goes through a block: parry it or roll.'],
-      rules:() => import('../../engines/boss.js'), look:() => import('./big-toast/big-toast-look.js') },
+      rules:() => import('./big-toast/big-toast.js'), look:() => import('./big-toast/big-toast-look.js') },
     { id:'scoutmaster', name:'Scoutmaster', arena:'emberisle', place:6, calm:true, weapon:'bare hands', who:'a mini-boss on Ember Isle', size:'He’s half as tall again as you and unarmed, with very long arms, with half as much health again as you and a little more posture. He has no second phase. One fight decides it.', won:'The Scoutmaster is down', lost:'You were screamed at',
     parry:'arms', tips:['Three blows: a long swipe, one with the other hand, then both arms down. You can parry all three. Before the third he stands there for a while with his arms behind his head, and they flash yellow: a block doesn’t help against that one.','His arms flash red before he grabs you. That can’t be blocked, parried or jumped: roll, dash or step back. If he catches you, his scream takes half your health.','Unlike other bosses he can be struck from behind: get round him while he’s busy with a blow or a friend.'],
       rules:() => import('./scoutmaster/scoutmaster.js'), look:() => import('./scoutmaster/scoutmaster-look.js') } ]

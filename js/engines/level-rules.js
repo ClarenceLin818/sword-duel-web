@@ -1,31 +1,26 @@
-// Scout Island: one player, or up to four friends, on the way from the beach to Big Toast, past Scouts, Depraved Scouts, the Scout Sergeant and the Scoutmaster. Asked for by Clarence, with a drawn map.
+// The rules of every level: one player, or up to four friends, on the way to a boss, past the enemies who stand there. Each level has a file of its own that makes its rules with trail (isle.js is the plainest one). Scout Island was the first, so a few names here are still about an island.
 // Everyone keeps the rules they have in a duel or in the boss fight. For that each mob has a judge: the Sim that runs his practice fight, whose state holds only him and the player he is up against at that moment.
 // What a duel doesn't know is here: hills and coasts instead of a round floor, several mobs at once, who notices the player, the healing pots, the shotgun and the cannon.
 // The player, or the host, is fighter 0, mob k of MOBS (isle-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the one this screen belongs to (eye).
 // Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and wound back (session.js).
-import { mark } from '../definitions/attack-types.js';
 import { TOOL, toolkit, given, busy, using } from '../rules/player-tools.js';
 import { cure, touched } from '../rules/effects.js';
 import { Sim, typeOf, RULES, STEP, WEAPON_IDS, ARMS, SPIN, MOBILE, JUMP, AIR, NEUTRAL, ATTACKS, fighter, waits, soar, SPECIAL } from '../rules/sim.js';
 import { Bot, PRESETS } from '../rules/bot.js';
-import { BOSS, wakes } from './boss.js';
-import { CAST, opens } from '../definitions/registry.js';
-// Whoever stands on Scout Island. The other levels bring their own.
-import '../content/isle/scout/scout.js'; import '../content/isle/depraved/depraved.js'; import '../content/isle/sergeant/sergeant.js'; import '../content/isle/scoutmaster/scoutmaster.js';
-import * as LAND from '../content/isle/isle-map.js';
+import { wakes } from './boss.js';
+import { SHOTGUN, potsAndShotgun } from './pots-and-shotgun.js';
+import { CAST } from '../definitions/registry.js';
 import { over, rimmed } from '../rules/ledges.js';
 import { LANDING, slid } from '../rules/landing.js';
-import { OBJECTS } from '../content/isle/isle-objects.js';
 import { THROW, flight as soars } from '../definitions/throw-rules.js';
 import { worldPolys } from '../drawing/arena-geometry.js';
 import { ranked, NUMBERS } from '../definitions/numbers.js';
 import { PORTAL, TELEPORT, packed } from '../rules/run.js';
 import { Chest, BOX, dealt, untouched, shut, lidsOn, known, sound as shipshape } from '../rules/chests.js';
-import { ITEM, has, count, takes, mostOf, filled, asked } from '../definitions/items.js';
+import { ITEM, has, count, mostOf, filled } from '../definitions/items.js';
 import { LEVELS, STATS, outfit, buy, harder } from '../definitions/souls-levels.js';
 import { GIFT, PLAIN, lays, picks } from './helping-hand.js';
-import { arenaNo } from '../definitions/catalog.js';
 
 export const ISLAND={
   // Asked for by Clarence: a mob notices the player only by seeing them himself, in a cone in front of him that is 10 metres long, and tells nobody. All who noticed may attack at once.
@@ -81,9 +76,6 @@ export const ISLAND={
   again:RULES.roundEnd, rows:[0,1.7,-1.7,3.4], wary:6, ease:3,
 };
 const STILL={ attack:false, block:false, dash:false, roll:false, jump:false, sprint:false, forward:0, side:0, loose:false, yaw:0 };
-// The shot as an attack, so that a hit follows the same rules as a blow.
-export const SHOTGUN=mark({ clip:'', speed:1, hit:0, end:0, chain:null, guard:0, total:0, next:null, damage:ISLAND.gun.damage, posture:ISLAND.gun.posture, reach:ISLAND.gun.far,
-  near:0, travel:ISLAND.gun.far, parry:'parryL', heavy:true, root:[[0,0]] },'shotgun','shot');
 const BASICS=ATTACKS.slice(0,3), holds=m => typeOf(m)==='hold'; // has he a player in his hands?
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), far=(a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const copy=x => Array.isArray(x)?x.map(copy):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v]) => [k,copy(v)])):x;
@@ -678,19 +670,7 @@ class Trail extends Sim {
     if (over<=0) return; const ux=d>.001?(B.x-A.x)/d:0, uz=d>.001?(B.z-A.z)/d:1; A.x-=ux*over*k; A.z-=uz*over*k; B.x+=ux*over*(1-k); B.z+=uz*over*(1-k); this.keep(A); this.keep(B); }
 
   // ---------- healing pots, falling and winning ----------
-  // A healing pot: pressed for, drunk while walking slowly, and it works towards the end. Whatever stops the player before that leaves the pot full.
-  drink(i) {
-    const s=this.s, p=this.p, N=ISLAND.pot, press=asked(i,'pot'); if (press&&!p.asks) p.thirst=s.now; p.asks=press;
-    if (p.sip<0) {
-      if (p.trig>=0) return i;
-      if (s.now-p.thirst>N.wait||p.state!=='free'||p.air>=0||s.now<p.lockUntil) return i; p.thirst=-9;
-      if (!has(p,'pot')||p.health>=this.most(p)) { this.say('dry',{ full:has(p,'pot') }); return i; }
-      p.sip=0; p.healed=false; this.say('sip'); }
-    if (p.state!=='free'||(i.dash||i.roll||i.jump)&&p.sip>0) { if (!p.healed) this.say('spare'); p.sip=-1; return i; }
-    if (!p.held_) p.sip+=STEP;
-    if (!p.healed&&p.sip>=N.at-1e-6) { p.healed=true; takes(p,'pot'); const was=p.health; p.health=Math.min(this.most(p),p.health+this.most(p)*N.heals); this.say('healed',{ amount:p.health-was }); }
-    if (p.sip>=N.total) { p.sip=-1; return i; }
-    return { ...i, attack:false, block:false, sprint:false, forward:i.forward*N.pace, side:i.side*N.pace }; }
+  // The healing pots: drink in pots-and-shotgun.js.
   // ---------- crouching ----------
   // One press crouches, the next one stands up. Attacking, blocking, dodging, jumping, sprinting, firing the shotgun and being hit end it too.
   stoop(i) {
@@ -708,12 +688,6 @@ class Trail extends Sim {
   points(i) {
     const p=this.p, foe=this.s.f[p.foe], can=this.stands(p.foe)&&far(p,foe)<ISLAND.near; if (!i.loose) return can?this.toward(p,foe):p.face;
     const to=this.judge(p.foe).heads(p,foe,i); return can&&this.aims(p,foe,to)?this.toward(p,foe):to; }
-  // Can a tool be used now? Like one in Sekiro also between two attacks of a combo, and while blocking, but not in the air.
-  handy() {
-    const p=this.p, J=this.judge(p.mark), m=p.state==='attack'&&J.move(p); if (p.air>=0||J.locked(p)||p.state==='pickup'||J.executes(p)) return false;
-    return m&&m.next&&p.t>=m.chain||J.free(p)&&!(MOBILE[p.state]&&p.t<MOBILE[p.state].act); }
-  // What the shotgun does. The buttons and the arm: player-tools.js.
-  blast() { const all=this.coned(); this.say('blast',{ hits:all.length }); this.blasting=true; try { for (const k of all) this.pellets(k); } finally { this.blasting=false; } }
   // ---------- the spin attack ----------
   // Would it hit anyone now?
   spinCovers() {
@@ -846,10 +820,4 @@ class Trail extends Sim {
     const p=this.p; if (p.state==='rise') { p.vx=p.vz=0; p.x+=slid(p.t+STEP)-slid(p.t); if (p.t>=LANDING.total-1e-6) this.set(p,'free'); return; }
     if (p.fresh&&(i.forward||i.side||i.attack||i.dash||i.roll||i.jump||p.trig>=0||p.state!=='free')) p.fresh=false; }
 }
-Object.assign(Trail.prototype,using); return { Sim:Trail, seat, playerAt, clear }; };
-
-// ---------- Scout Island itself ----------
-const SCOUTS=trail({ land:LAND, objects:OBJECTS, map:arenaNo('emberisle'), tier:0, far:205, boss:BOSS });
-export const { seat, playerAt, clear }=SCOUTS;
-export class IslandSim extends SCOUTS.Sim {}
-opens('isle',{ Sim:IslandSim, seat });
+Object.assign(Trail.prototype,using,potsAndShotgun); return { Sim:Trail, seat, playerAt, clear }; };

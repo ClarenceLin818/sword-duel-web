@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate, warning, gleam, lead, tempo } from '../js/rules/sim.js';
 import { pace } from '../js/engines/boss.js';
-import { IslandSim, ISLAND } from '../js/engines/level-rules.js';
+import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim } from '../js/content/isle/isle.js';
 import { ranked } from '../js/definitions/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/definitions/souls-levels.js';
 import { MOBS, SPAWN, at } from '../js/content/isle/isle-map.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { LAND as ORCS } from '../js/content/canyon/canyon-map.js'; import { LAND as ROAD } from '../js/content/kingdom/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/content/castle/castle-map.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();

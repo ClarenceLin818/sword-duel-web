@@ -1,5 +1,5 @@
 // The orc boss's body and axe as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
-// from the bone, as in big-chop-moves.js. The same chunky pieces as Big Toast and the duelists. Our own design. No drawing here, so that both games can use it.
+// from the bone, as in big-chop-moves.js. The same chunky pieces as Big Toast and the duelists. Our own design. No drawing here.
 import { BODY as S } from './big-chop-moves.js';
 export const PAINT={ skin:'#6FA84A', skin2:'#588A3B', lip:'#4C7833', white:'#FFFDF6', ink:'#2B2636', tusk:'#FFF1CF', hair:'#E5533D', hair2:'#F08A3C', leather:'#7A4B32', leather2:'#5A3A2E', fur:'#C9A06A', fur2:'#A97F4E', iron:'#6E7486', iron2:'#4B5062', gold:'#F4C542', cloth:'#A8443A', wrap:'#E6CB8E', wood:'#8B5A33', steel:'#AEB6C6', edge:'#EEF2F8', tongue:'#E5533D' };
 // What changes on his body once he is furious.

@@ -1,10 +1,11 @@
 // The Hatamoto's clips with his long sword: a combo of three, a charged sweep out of each, a grab with the left hand and the throw over his shoulder, a block, parries, and the
-// fighters' own reactions with his stance put in. Same format, bones and tools as the Scout's (scout-moves.js); the clips get hatamoto_ in front.
+// fighters' own reactions with his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get hatamoto_ in front.
 // At the end: how somebody he throws goes over his shoulder, and how they get up again.
 import { EXTRA, MOVE_SETS, samplePose, G, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { CLASSES } from '../../../definitions/weapon-classes.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { free, from, enlist, wield } from '../../isle/scout/scout-moves.js';
+import { free, from } from '../../../engines/small-enemies/key-poses.js';
+import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 import { rise } from '../samurai/samurai-moves.js';
 import { ENDS } from '../../../rules/backstab.js';
 

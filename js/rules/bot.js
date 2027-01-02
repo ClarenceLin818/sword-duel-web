@@ -1,6 +1,6 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ASIDE } from '../content/isle/scout/scout-moves.js';
+import { ASIDE } from '../definitions/numbers.js';
 import {
   ARMS,
   rate,

@@ -1,7 +1,7 @@
 // The shotgun on Scout Island: how it looks, the arm that fires it, and the shot itself. Our own design. The rules are in level-rules.js and player-tools.js.
 import * as T from 'three';
 import { ISLAND } from '../engines/level-rules.js';
-import { kit } from '../content/isle/scout/scout-model.js';
+import { kit } from '../engines/small-enemies/small-body-kit.js';
 const { part, loft, limb, disc, drawn }=kit, N=ISLAND.gun;
 const PAINT={ steel:'#5A566B', dark:'#3E3B4C', bore:'#17141E', brass:'#E9B44C', wood:'#9A5B31', wood2:'#7A4426', band:'#D8483A' };
 

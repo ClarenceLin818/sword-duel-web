@@ -2,7 +2,7 @@
 // He throws a bolt of fire the way the Troll throws his spear, see Throws in mob-abilities.js. A clean hit while he is gathering the fire puts it out.
 import { ARMS } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
-import { SCOUT } from '../../isle/scout/scout.js';
+import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { MobSim, Throws, FLYING } from '../../../engines/mob-abilities.js';
 import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './wizard-moves.js';
 import { joins } from '../../../definitions/registry.js';
@@ -25,7 +25,7 @@ export const STAFF=enlist({ id:'wizard', spec:WIZARD, M, clips:WIZARD_CLIPS, pos
   shot:{ move:'bolt', back:'retreat', out:THROWN.out, flight:FIRE, from:FROM, reach:0, near:FROM[2], frail:true },
   fire:'bolt', // the move that is heard and seen as fire, see main.js
   sounds:{ bolt:[['firegather',THROWN.gather]] } });
-ARMS.wizardstaff.sounds=SCOUT.sounds; // the staff is made of wood
+ARMS.wizardstaff.sounds=WOOD_SOUNDS; // the staff is made of wood
 
 export class WizardSim extends Throws(MobSim) { get kit() { return STAFF; } }
 joins('wizard',{ name:'Wizard', Sim:WizardSim, kit:STAFF, throws:true, taste:{ far:true }, wide:.40, tall:1 });

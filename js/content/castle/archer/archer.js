@@ -2,7 +2,7 @@
 // He shoots the way the Troll throws his spear, see Throws in mob-abilities.js. He never blocks or parries, and a clean hit while he draws the bow stops the shot.
 import { ARMS } from '../../../rules/sim.js';
 import { built, enlist } from '../../../engines/boss.js';
-import { SCOUT } from '../../isle/scout/scout.js';
+import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
 import { MobSim, Shots, FLYING } from '../../../engines/mob-abilities.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
 import { joins } from '../../../definitions/registry.js';
@@ -25,6 +25,6 @@ export const SHOTS=[shot('arrow',THROWN.out,ARROWS[0],.04),shot('longdraw',HEAVY
 export const YUMI=enlist({ id:'archer', spec:ARCHER, M, clips:ARCHER_CLIPS, pose:bossPose, sticks:bossSticks, thick:BODY.thick, arms:'yumi', strings:STRINGS, spin:'', wakes:{ leapAt:.6, spinAt:4 }, own:{ ...FLYING, spBig:0 }, bare:['free','attack','recoil'], attacks:{ combo:'bowswipe bowreturn', shot:'arrow', charged:'longdraw', step:'hopback' },
   lobs:['charged','throw'], shoots:{ arrow:'bowshot', longdraw:'bowheavy' }, // what is heard when each arrow leaves the string, see main.js
   shots:SHOTS, sounds:{ arrow:[['bowdraw',.30]], longdraw:[['bowstrain',.42]] } });
-ARMS.yumi.sounds=SCOUT.sounds; // the bow is made of wood
+ARMS.yumi.sounds=WOOD_SOUNDS; // the bow is made of wood
 export class ArcherSim extends Shots(MobSim) { get kit() { return YUMI; } }
 joins('archer',{ name:'Archer', Sim:ArcherSim, kit:YUMI, throws:true, taste:{ far:true }, wide:.40, tall:1 });

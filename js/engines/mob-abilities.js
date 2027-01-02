@@ -2,17 +2,17 @@
 //   class SumoSim extends Charges(MobSim) { get kit() { return PALMS; } }
 // MobSim: a big or unusual mob who fights by the bosses' rules (boss.js), but in rounds like a duelist. His combos, waits and favourite attacks come from the list of strings in his kit.
 // A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Shots: the same with a charged one as well. Blinks: he vanishes and is somewhere else.
-// Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
+// Tosses is for the small enemies (small-enemy.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
 // What each block reads from the kit, the spec and the clips is written above it.
 import { RULES, STEP, FLOORS, ATTACKS, ARMS, MOBILE, Sim, height } from '../rules/sim.js';
 import { goes } from '../definitions/large-body.js';
 import { BossSim, kitOf } from './boss.js';
 import { catches, squeezes } from '../rules/grabs.js';
-import { leapt } from '../content/isle/scout/scout.js';
+import { leapt } from './small-enemies/small-enemy.js';
 
 const wrap=a => Math.atan2(Math.sin(a),Math.cos(a));
 
-// spec.basic, spec.dent: every basic hit takes the same from him whatever the weapon, see scout.js; without them the weapons' own numbers count.
+// spec.basic, spec.dent: every basic hit takes the same from him whatever the weapon, see small-enemy.js; without them the weapons' own numbers count.
 // spec.flinch: a hit makes him give way this long, unless he is in the middle of an attack that he doesn't break off, see shakes.
 // kit.bare: the states in which he can be struck from behind. kit.own: what else his state holds, see boss.js.
 // A string can have guarded: how much likelier it is against somebody who is blocking.
@@ -37,7 +37,7 @@ export const Brawls=Base => class extends Base {
     if (this.spec.flinch&&i===0&&how==='hit'&&(was==='free'&&f.state==='free'||was==='attack'&&f.state==='attack'&&this.shakes(f))) { f.vx=f.vz=0; f.moves=''; this.set(f,'recoil',{ lockFor:this.spec.flinch, lockUntil:this.s.now+this.spec.flinch }); }
     return how; }
 };
-// While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where the part that strikes will come past, with the steps he still has to take. A dash, a roll or a jump still gets in. The same as ScoutSim has for the small ones. Needs blows in his kit.
+// While he winds up, nobody walks or runs in under his weapon: their own way towards him ends where the part that strikes will come past, with the steps he still has to take. A dash, a roll or a jump still gets in. The same as SmallEnemySim has for the small ones. Needs blows in his kit.
 export const Spaced=Base => class extends Base {
   apart() { const [p,f]=this.s.f, b=f.state==='attack'&&!f.landed&&this.kit.blows?.[f.move];
     if (b&&f.t<=b.t&&!MOBILE[p.state]&&p.state!=='dead'&&p.air<0) { const m=this.kit.M[f.move], d=this.span()||.001, x=(p.x-f.x)/d, z=(p.z-f.z)/d, over=Math.min(b.reach+Math.max(0,goes(m,b.t,f.far)-f.goWas)-d,-(p.vx*x+p.vz*z)*STEP); if (over>0) { p.x+=x*over; p.z+=z*over; } }
@@ -198,7 +198,7 @@ export const Blinks=Base => class extends Base {
 // spec.grab: { near: from how far away he goes for it. reach: how far in front of him his hand catches someone, between the two middles. damage: of the throw. first, wait: seconds into a round before the first one, and between two.
 //   often: how many of his attacks turn into it once he may. guarded: the same against someone who is blocking, because that is what it's for.
 //   tossed(t, caught), turned(t): how far along and beside the way they are, and how far round he has turned. near2, lies, up: until when the throw can't hurt yet, when they lie, and when they stand again. down: where the clip of the dead one goes on }
-// armWith in scout.js gives him the two moves, grab and hold.
+// armWith in small-enemy.js gives him the two moves, grab and hold.
 export const Tosses=Base => class extends Base {
   lineup(weapons) { const F=super.lineup(weapons); Object.assign(F[1],{ grabAt:this.spec.grab.first, grips:false, caught:1, way:0, luckless:0 }); return F; }
   // What his first blow would be, he sometimes turns into the grab.

@@ -1,24 +1,15 @@
 // The two orcs' clips: for each weapon three swings, a block, two parries, and the fighters' own reactions with its stance put in. Same format, bones and tools as the
-// Scout's (scout-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
+// other small enemies' (small-enemy-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe with one.
 import { CLASSES } from '../../../definitions/weapon-classes.js';
 import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
 import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing, enlist, wield } from '../../isle/scout/scout-moves.js';
+import { swing } from '../../../engines/small-enemies/key-poses.js';
+import { at, defence } from '../../../engines/small-enemies/defence-clips.js';
+import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const two={ lw:1, l:[-.1,1.1,.42] }, FR=[.14,0,.20], FL=[-.16,0,-.20];
-export const at=(pose, t, root, more) => ({ t, root, ...two, ...pose, fr:[FR[0],0,FR[2]+root], fl:[FL[0],0,FL[2]+root], ...more });
-export const from=(keys, t) => { const k=keys.find(x => x.t===t); return { ...two, ...k, t:0, root:0, fr:[k.fr[0],k.fr[1],k.fr[2]-k.root], fl:[k.fl[0],k.fl[1],k.fl[2]-k.root] }; };
-const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k), unit=v => { const l=Math.hypot(...v); return v.map(x => x/l); };
+const mix=(a, b, k) => a.map((v,i) => v+(b[i]-v)*k);
 
-// ---------- block and parry, made the same way out of the pose in which each of them blocks ----------
-// k: from 1, all the way to his left, to -1, to his right. The weapon goes along with the chest and tips over to that side.
-const swept=(hold, k) => { const a=30*k*Math.PI/180, c=Math.cos(a), s=Math.sin(a), tip=v => [v[0]*c-v[1]*s,v[1]*c+v[0]*s,v[2]], go=v => [v[0]-.20*k,v[1]+.02,v[2]+.05-.03*Math.abs(k)]; return { ...hold, p:[-.02*k,hold.p[1]-.04,.05], c:[8,hold.c[1]+38*k,-3*k], g:go(hold.g), d:tip(hold.d), e:tip(hold.e), ...(hold.l?{ l:go(hold.l) }:{}) }; };
-const eased=(hold, dp, dc, dg) => ({ ...hold, p:hold.p.map((v,i) => v+dp[i]), c:hold.c.map((v,i) => v+dc[i]), g:hold.g.map((v,i) => v+dg[i]), ...(hold.l?{ l:hold.l.map((v,i) => v+dg[i]) }:{}) });
-export const defence=(guard, hold) => { const parry=(k, name) => ({ name, total:.34, act:.06, keys:[ at(swept(hold,-.12*k),0,0), at(swept(hold,-.18*k),.06,0), at(swept(hold,k),.12,.06,{ fr:[FR[0],0,.30], fl:FL }), at(swept(hold,1.08*k),.20,.07,{ fr:[FR[0],0,.30], fl:FL }), at(hold,.34,.05) ] });
-  return { block:{ name:'Block, raise', total:.08, keys:[ at(guard,0,0), at(hold,.08,0) ] }, lower:{ name:'Block, lower', total:.15, keys:[ at(hold,0,0), at(guard,.15,0) ] },
-    jolt:{ name:'Block, take a hit', total:.30, keys:[ at(hold,0,0), at(eased(hold,[0,-.05,-.06],[-8,-2,0],[0,0,-.09]),.03,-.05,{ fr:FR, fl:FL }), at(eased(hold,[0,-.07,-.04],[-4,-1,0],[0,-.02,-.05]),.13,-.14,{ fr:FR, fl:FL }), at(hold,.30,-.15) ] },
-    joltH:{ name:'Block, take a jump attack', total:.30, keys:[ at(eased(hold,[0,-.14,-.07],[6,0,0],[0,-.05,-.06]),0,-.04,{ fr:FR, fl:[FL[0],0,-.24] }), at(eased(hold,[0,-.21,-.05],[12,0,0],[0,-.14,-.04]),.10,-.12,{ fr:[FR[0],0,.14], fl:[FL[0],.02,-.34] }), at(eased(hold,[0,-.17,-.04],[8,0,0],[0,-.10,-.03]),.18,-.15,{ fr:[FR[0],0,.07], fl:[FL[0],0,-.35] }), at(hold,.30,-.15) ] },
-    parryL:parry(1,'Parry to the left'), parryR:parry(-1,'Parry to the right') }; };
 // On one knee he leans on his weapon; when he has won he lays it on his shoulder. low: how high his hand is while he leans.
 const moods=(low, on) => ({ stagger:{ .38:{ g:[.44,low+.10,.34], d:[.40,-.62,.67] }, .48:{ g:[.31,low,.42], d:[.10,-.92,.36] }, .76:{ g:[.31,low+.01,.42], d:[.10,-.92,.36] }, 1.06:{ g:[.31,low,.42], d:[.10,-.92,.36] }, 1.28:{ g:[.28,low+.12,.38], d:[.30,.30,.90] } },
   victory:{ .30:{ g:[.34,.98,.24], d:[.14,.86,-.48], e:[0,.5,.86] }, .46:{ g:[.36,1.02,.20], d:[.12,.72,-.68], e:[0,.68,.73] }, .64:{ g:[.36,on,.15], d:[.16,.72,-.67], e:[0,.67,.72] }, .90:{ g:[.36,on,.15], d:[.16,.70,-.69], e:[0,.69,.70] } } });
