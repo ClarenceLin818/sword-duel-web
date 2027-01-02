@@ -1165,7 +1165,7 @@ const speedOf = (q, before, dt) => { const o = {}, most = { p:3, g:9, l:9, d:25,
 const roundTo = (a, b, side, u) => { const n = v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, p=n(a), q=n(b), yaw = v => { const y=Math.atan2(v[0],v[2]); return (y*side<-Math.PI/2 ? y+side*2*Math.PI : y); }, ya=yaw(p), yb=yaw(q), y=ya+(yb-ya)*u, h=Math.asin(p[1])+(Math.asin(q[1])-Math.asin(p[1]))*u; return [Math.sin(y)*Math.cos(h),Math.sin(h),Math.cos(y)*Math.cos(h)]; };
 
 // Moves for the axe and spear, in the same format as moves.js. Load moves.js first.
-// Sizes and meshes come from data/weapons.json. Each set is drawn for the first weapon named under fits. A second
+// Sizes and meshes come from data/weapons/models.json. Each set is drawn for the first weapon named under fits. A second
 // weapon of the type plays the same clips at its own speed.
 // One channel is new: hs, how far the left hand sits behind the right along the shaft, in metres (0.18 on the sword).
 // Clip ids are the weapon type, an underscore and the sword clip's name, such as axe_slash1 or spear_parryL.

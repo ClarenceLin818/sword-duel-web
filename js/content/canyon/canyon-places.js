@@ -37,7 +37,7 @@ export const ROADS=[
   { from:'tusks.out', to:'terrace.in', w:4 } ];
 
 // ---------- what only Orc Canyon has ----------
-// Big Chop and his arena, which one is thrown into. It is drawn from data/orcpit.json. Tall standards, a great totem and smoke show from far away where it is.
+// Big Chop and his arena, which one is thrown into. It is drawn from data/arenas/orcpit/. Tall standards, a great totem and smoke show from far away where it is.
 // The way back (Clarence, 31 Dec 2026: every map has one): the totem stands on the rim of the pit, and once Big Chop is beaten it falls across the gorge, on to the terrace with the catapult. TOTEM: the line it falls along and how thick it is; its back is flat, and that is what one walks on.
 const TOTEM={ from:[-20.4,-6.2], to:[-50.4,-3.9], half:1.5, falls:[1.3,3.2] }, TALL=Math.hypot(TOTEM.to[0]-TOTEM.from[0],TOTEM.to[1]-TOTEM.from[1]);
 made('bonepit',{ name:'The Bonepit', of:'canyon', free:{}, keeps:[['Big Chop is there',P => P.spots[0].kind==='chop']],

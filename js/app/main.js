@@ -20,6 +20,7 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { View } from '../drawing/view.js';
 import { Input, aimed, LEVEL, MOUSE, nice as nameOf } from './input.js';
 import { CHEER } from '../drawing/crowd.js';
+import { loadFigures } from '../drawing/figure-files.js';
 import { UI, MAPS, restore, defaults, botSettings } from './ui.js';
 import { Net, newCode, codeIn, kindOf, split, uneven, VERSION } from '../online/connection.js';
 import { Recorder, logOnline, write } from '../online/fight-log.js';
@@ -34,13 +35,13 @@ const fail=t => { const e=$('#load'); e.hidden=false; e.innerHTML='Sword Duel<sm
 const get=u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 async function start() {
-  const [fighters,weapons,faces]=await Promise.all([...['fighters','weapons'].map(n => get(`data/${n}.json?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
+  const [figures,faces]=await Promise.all([loadFigures(file => get(`${file}?v=${VERSION}`)),new TextureLoader().loadAsync('img/faces.png')]);
   loadWeapons();
   const solo=(kit, move, t) => { const w=kit?.solo?.[move]; return !!w&&t>w[0]&&t<w[1]; }; // see solo in boss.js
   let S=defaults(); try { S=restore(JSON.parse(localStorage.getItem('sword-duel'))); if (!WEAPON_IDS.includes(S.wep)) S.wep=WEAPON_IDS[0]; S.map=MAPS[S.map]?+S.map:0; } catch {}
   await bring({ arena:S.map }); // of the arenas only the one behind the title is here before the menu
   let view;
-  try { view=new View($('#c'),{ fighters, weapons },faces); } catch (e) {
+  try { view=new View($('#c'),figures,faces); } catch (e) {
     console.error(e); return fail('This game needs WebGL, which this browser has turned off or does not support.'); }
   const input=new Input(() => S.keys), wid=() => WEAPON_IDS.indexOf(S.wep), botId=() => S.botw==='Same as yours'?wid():WEAPON_IDS.indexOf(S.botw.toLowerCase());
   const tuned=() => G.mob.bot?G.mob.bot(botSettings(S)):{}; // the AI's settings, for the opponent of the practice fight

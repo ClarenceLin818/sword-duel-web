@@ -45,7 +45,7 @@ const [ball,...face]=roundHead(); ball.v.push(...cap[0].v); ball.c.push(...cap[0
 export const PARTS=[...body,ball,...face];
 
 // ---------- the stick ----------
-// As data/weapons.json has weapons: y runs from the right hand to the tip, x towards the leading side, in centimetres. A stout branch, longer behind
+// As data/weapons/models.json has weapons, with the line they strike along (hit): y runs from the right hand to the tip, x towards the leading side, in centimetres. A stout branch, longer behind
 // the hand than a sword, because he holds it with both hands apart. hit: from, to and how far to the side the part that strikes is.
 const [stick]=drawn(() => { part('stick'); const bend=y => 1.7*Math.sin((y+44)/26), at=(y,r) => Array.from({ length:7 },(_,i) => { const a=(i+.5)/7*2*Math.PI; return [bend(y)-bend(0)+Math.cos(a)*r,y,Math.sin(a)*r]; });
   loft([at(-46,2.4),at(-44,3.2),at(-24,2.9),at(-9,2.8)],'wood2'); loft([at(-9.5,3.4),at(8.5,3.4)],'wrap'); loft([at(8,2.9),at(34,3.3)],'wood'); loft([at(33,3.4),at(60,3.9)],'wood'); loft([at(59,3.9),at(76,4.8),at(86,5.2)],'wood'); loft([at(85.5,5.2),at(89,4.3)],'pale');

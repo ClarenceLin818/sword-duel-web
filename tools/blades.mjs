@@ -1,10 +1,10 @@
 // Writes js/definitions/blades.js: where each weapon is while it can hit, from the poses the view draws. Run it again after changing an
-// attack in js/definitions/moves.js, a time in js/definitions/weapon-classes.js or a weapon in data/weapons.json: node tools/blades.mjs
+// attack in js/definitions/moves.js, a time in js/definitions/weapon-classes.js or a hitLine in js/definitions/weapons.js: node tools/blades.mjs
 // For enemies with a weapon of a class also which jumps clear each of their blows.
 import fs from 'node:fs'; import { forNode } from './scripts.mjs';
-const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
+const here=f => new URL('../'+f,import.meta.url);
 const { solve }=await import(forNode('pose')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, jumpArc, JUMP }=await import(here('js/definitions/moves.js')), { ARMS, ATTACKS, SPECIALS, CHARGES, SPIN, WEAPON_IDS, STEP, loadWeapons }=await import(here('js/rules/sim.js'));
-loadWeapons(); const shapes=JSON.parse(read('data/weapons.json')).weapons;
+loadWeapons(); const { each }=await import(here('js/definitions/weapons.js')), shapes=each(weapon => ({ hit:weapon.hitLine }));
 const row=(id,m,t) => {
   const q=samplePose(m.clip,t*m.speed), r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; // the fighter's own travel is not part of it
   const clip=EXTRA[m.clip], B=solve(q), [from,tip,out]=shapes[id].hit, p=(hand,x,y) => { const v=new Vector3(x,y,0).applyMatrix4(B[hand]); return [Math.round(v.x),Math.round(-v.y)]; };
