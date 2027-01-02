@@ -493,11 +493,11 @@ function edges(dirs, first, last) {
   let to = square(last, y);
   if (dot(to, z) < 0) to = to.map(pose => -pose);
   const off = Math.atan2(dot(cross(z, to), y), dot(z, to));
-  return out.map((value, i) => {
+  return out.map((list, i) => {
     const undone = ease((i / count - 0.6) / 0.4) * off;
     return add(
-      value.map(pose => pose * Math.cos(undone)),
-      cross(dirs[i], value),
+      list.map(item => item * Math.cos(undone)),
+      cross(dirs[i], list),
       Math.sin(undone),
     );
   });

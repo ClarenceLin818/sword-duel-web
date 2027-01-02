@@ -365,8 +365,8 @@ export function pentagon(x, z) {
   let farthest = -1e9;
   for (let scale = 0; scale < 5; scale++) {
     const angle = (72 * scale - 54) * DEGREE,
-      count = [Math.cos(angle), Math.sin(angle)];
-    farthest = Math.max(farthest, x * count[0] + z * count[1]);
+      point = [Math.cos(angle), Math.sin(angle)];
+    farthest = Math.max(farthest, x * point[0] + z * point[1]);
   }
   return farthest - CANNON.r * K * Math.cos(36 * DEGREE);
 }
@@ -439,8 +439,8 @@ function over(x, z, depth, height) {
   if (depth > 4.5) return false;
   const cave = caveAt(x, z);
   if (cave.r < cave.edge + 0.4) return false;
-  const length = inland(x, z, cave);
-  return length.high > 0.5 && length.soft <= 0.5 && height < length.h - LIP && !(length.soft > 0.05 && height < 3);
+  const entry = inland(x, z, cave);
+  return entry.high > 0.5 && entry.soft <= 0.5 && height < entry.h - LIP && !(entry.soft > 0.05 && height < 3);
 } // but the beach goes on a little round the last corner in the south
 // Can someone stand here? bare: as if no trees, rocks and the like stood there.
 export function open(x, z, bare) {

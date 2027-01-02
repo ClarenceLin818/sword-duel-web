@@ -240,10 +240,10 @@ export class ShogunSim extends Wards(BossSim) {
   strikes(fighter, foe, move, hitNo) {
     const [ahead, side] = this.aside(foe, fighter.x, fighter.z, fighter.face);
     if (fighter.move === 'lance') {
-      const [angle] = bossSticks(bossPose(move, fighter.t)).l,
+      const [point] = bossSticks(bossPose(move, fighter.t)).l,
         up = height(foe),
         [low, high, radius] = this.spec.body,
-        player = [angle[0], angle[1], Math.max(angle[2], Math.min(angle[2] + LANCE.long, ahead))];
+        player = [point[0], point[1], Math.max(point[2], Math.min(point[2] + LANCE.long, ahead))];
       return apart([player, player, LANCE.wide], side, ahead, up + low, up + high)[0] <= radius;
     } // the short sword and the streak of blood that one sees shoot straight out of it
     return super.strikes(fighter, foe, move, hitNo);

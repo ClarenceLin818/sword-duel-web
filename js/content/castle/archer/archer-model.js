@@ -178,10 +178,10 @@ const QUIVER = () => {
     );
     for (const arrowNo of [0, 1, 2]) {
       const angle = arrowNo * 2.1 + i,
-        width = [Math.cos(angle), Math.sin(angle)],
+        point = [Math.cos(angle), Math.sin(angle)],
         ringAt = (share, radius, offset) => {
           const value = pointAt(share);
-          return [value[0] + width[0] * radius - width[1] * offset, value[1] + width[1] * radius + width[0] * offset, value[2]];
+          return [value[0] + point[0] * radius - point[1] * offset, value[1] + point[1] * radius + point[0] * offset, value[2]];
         };
       loft(
         [-0.5, 0.5].map(offset => [ringAt(1.22, 0.8, offset), ringAt(1.36, 4, offset), ringAt(1.7, 4, offset), ringAt(1.66, 0.8, offset)]),
@@ -252,14 +252,14 @@ export const fitted = parts =>
   parts.map(part => {
     const bone = boneFor(part.bone),
       boneName = REST[bone],
-      value = [];
+      entry = [];
     for (let i = 0; i < part.c.length; i++)
       for (const axis of [0, 2, 1]) {
         const at = i * 9 + axis * 3,
           offset = sub([-part.v[at] / 100, part.v[at + 2] / 100, -part.v[at + 1] / 100], boneName.at);
-        value.push(dot(offset, boneName.x), dot(offset, boneName.y), dot(offset, boneName.z));
+        entry.push(dot(offset, boneName.x), dot(offset, boneName.y), dot(offset, boneName.z));
       }
-    return { bone, group: part.group, v: value, c: part.c };
+    return { bone, group: part.group, v: entry, c: part.c };
   });
 export const PARTS = fitted(WORN);
 const up = z => z / 100 - BODY.spine - BODY.neck;

@@ -109,7 +109,7 @@ export function bossBones(pose) {
 // The staff in real metres: [fist, point]. This is what hits.
 export function bossSticks(pose, size = SCALE) {
   const frame = bossBones(pose).staff;
-  return { staff: [frame.at, add(frame.at, frame.y, BODY.tip)].map(value => value.map(x => x * size)) };
+  return { staff: [frame.at, add(frame.at, frame.y, BODY.tip)].map(list => list.map(x => x * size)) };
 }
 // How far each fist is from the place on the shaft it should hold.
 export const bossStretch = pose => {

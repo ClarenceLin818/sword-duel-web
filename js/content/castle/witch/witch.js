@@ -452,7 +452,7 @@ export class WitchSim extends Wards(BossSim) {
         HOW.flies,
       );
     fighter.knives = all.slice(-18 * PART.knife);
-    this.emit('spear', 1, { move: move });
+    this.emit('spear', 1, { move });
   }
   lobs(fighter, foe) {
     const [least, most, each] = FLASK.time,

@@ -83,7 +83,7 @@ const ME = hunter({
   backs: { gore: [0.05, 0.39], scythe: [0.02, 0.35], crash: [0.1, 0.7], reaper: [0.02, 0.22], gore2: [0.05, 0.39], crash2: [0.1, 0.7] },
   more: ({ stab, plunge, javelin, backhand }, HURT) => {
     const again = Object.fromEntries(
-        Object.entries(REFILL).map(([moveId, value]) => [moveId, [...value, ...late(javelin.tracks[moveId], value.at(-1)[0])]]),
+        Object.entries(REFILL).map(([moveId, list]) => [moveId, [...list, ...late(javelin.tracks[moveId], list.at(-1)[0])]]),
       ),
       fling = (moveId, after) => ({
         ...javelin,

@@ -1216,7 +1216,7 @@ export function bossBones(pose) {
 export function bossSticks(pose) {
   const bones = bossBones(pose),
     hammer = bones.hammer;
-  return { r: [bones.stick_r.at, add(hammer.at, hammer.y, BODY.mallow)].map(value => value.map(x => x * SCALE)) };
+  return { r: [bones.stick_r.at, add(hammer.at, hammer.y, BODY.mallow)].map(list => list.map(x => x * SCALE)) };
 }
 // Where the head of the hammer meets the player, see blowsOf.
 export const BLOWS = blowsOf(

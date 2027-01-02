@@ -15,10 +15,10 @@ const MID = new THREE.Vector3(0, -2, 172),
 export class King {
   constructor(view) {
     this.view = view;
-    const value = (this.v = view.stranger('King', { parts: PARTS, paint: PAINT, held: { sceptre: SCEPTRE }, wood: PAINT, moods: MOODS }));
-    value.nod = 2;
-    this.root = value.root;
-    const paint = view.toon({ vertexColors: true }, value.hit),
+    const entry = (this.v = view.stranger('King', { parts: PARTS, paint: PAINT, held: { sceptre: SCEPTRE }, wood: PAINT, moods: MOODS }));
+    entry.nod = 2;
+    this.root = entry.root;
+    const paint = view.toon({ vertexColors: true }, entry.hit),
       pal = {};
     this.crown = view.mesh(
       CROWN.v,
@@ -40,34 +40,34 @@ export class King {
   // t: seconds since the player began, -1 before that, or -2 once he is no longer there. y: how high the dais is. near: is the player near
   // enough to see him?
   frame(nextTime, y, near, time) {
-    const value = this.v;
+    const entry = this.v;
     this.root.visible = near && nextTime > -2;
     if (!this.root.visible) return;
-    const share = kingStands(nextTime),
-      [x, z] = place(share.f, share.z),
+    const item = kingStands(nextTime),
+      [x, z] = place(item.f, item.z),
       pose = kingPose(nextTime);
     if (nextTime < 0) pose.p = [pose.p[0], pose.p[1] + 0.006 * Math.sin(time * 1.7), pose.p[2]]; // he breathes
     const bones = solve(pose, {});
-    for (const name in value.bones) value.bones[name].matrix.copy(bones[name]);
-    value.hand.matrix.copy(bones.w);
-    value.root.position.set(x, y + share.up, z);
-    value.root.rotation.y = share.yaw;
-    value.root.updateMatrixWorld(true);
-    value.face = kingFace(nextTime);
-    this.view.express(value);
-    value.hit.value =
+    for (const name in entry.bones) entry.bones[name].matrix.copy(bones[name]);
+    entry.hand.matrix.copy(bones.w);
+    entry.root.position.set(x, y + item.up, z);
+    entry.root.rotation.y = item.yaw;
+    entry.root.updateMatrixWorld(true);
+    entry.face = kingFace(nextTime);
+    this.view.express(entry);
+    entry.hit.value =
       nextTime >= THRONE.stab && nextTime < THRONE.stab + 0.3 ? this.view.flashSize * (1 - (nextTime - THRONE.stab) / 0.3) : 0;
   }
   // Where the crown is on somebody's head, or in the left hand: its middle and its three axes, as long as it is large.
-  worn(value, thing) {
-    thing.axes.forEach((x, index) => x.setFromMatrixColumn(value.bones.head.matrixWorld, index));
-    thing.at.copy(MID).applyMatrix4(value.bones.head.matrixWorld);
+  worn(entry, thing) {
+    thing.axes.forEach((x, index) => x.setFromMatrixColumn(entry.bones.head.matrixWorld, index));
+    thing.at.copy(MID).applyMatrix4(entry.bones.head.matrixWorld);
     return thing;
   }
-  held(value, thing) {
-    this.worn(value, thing);
-    const yaw = value.root.rotation.y;
-    vector.setFromMatrixPosition(FINGER.m).applyMatrix4(value.bones.hand_l.matrixWorld);
+  held(entry, thing) {
+    this.worn(entry, thing);
+    const yaw = entry.root.rotation.y;
+    vector.setFromMatrixPosition(FINGER.m).applyMatrix4(entry.bones.hand_l.matrixWorld);
     thing.at.set(
       vector.x + Math.sin(yaw) * 0.13 - Math.cos(yaw) * 0.13,
       vector.y + 0.05,

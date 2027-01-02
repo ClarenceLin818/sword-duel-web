@@ -628,12 +628,12 @@ export const orcs = ({ add, on, thing, block, beam, beside, ground, floorAt, R: 
   };
   // For an area that is turned these work with places in the world; their short forms below are what an area uses, see inside() in
   // area-props.js.
-  const rope = length =>
-    length.forEach(([x, z], i) => {
+  const rope = list =>
+    list.forEach(([x, z], i) => {
       const place = on(x, z),
         top = options => [options[0], ground(...options) + 1, options[1]];
       add('cylinder', [place[0], place[1] + 0.5, place[2]], [0, 0, 0], [0.16, 0.16, 1.4], 'log', { sides: 5 });
-      if (i) beam(top(length[i - 1]), top([x, z]), 0.07, 'rope');
+      if (i) beam(top(list[i - 1]), top([x, z]), 0.07, 'rope');
     });
   const pair = (x, z, offX, offZ) => {
     for (const side of [-1, 1]) {

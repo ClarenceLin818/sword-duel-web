@@ -124,7 +124,7 @@ export function bossSticks(pose) {
     result[side] = [
       bones['fore_' + side].at,
       add(hand.at, hand.y, body.hand + (pose.old > 0.5 ? body.nails : side === 'r' ? body.knife : 0)),
-    ].map(value => value.map(x => x * SCALE));
+    ].map(list => list.map(x => x * SCALE));
   }
   return result;
 }
@@ -186,10 +186,10 @@ function drawn(move) {
   const go = time => (move.go && !move.leap ? along(move.go, time) / SCALE : 0),
     feet = ['right', 'left'].map((name, i) => {
       const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
-        steps = (size[name] || []).map(([start, end, x, z, hit = 0.05, y = 0]) => ({
+        steps = (size[name] || []).map(([start, end, x, z, hold = 0.05, y = 0]) => ({
           a: start,
           b: end,
-          h: hit,
+          h: hold,
           to: [x, y, z + (move.slides ? 0 : go(end))],
         }));
       return time => {
@@ -313,12 +313,12 @@ function crawl(phase, share = 1) {
   };
   const rest = 1 - share,
     hand = (at, z) => {
-      const [fighter, hit] = on(at, 0.62, 0.02);
-      return [fighter * share + z * rest, 0.04 + 0.24 * hit * share];
+      const [fighter, hold] = on(at, 0.62, 0.02);
+      return [fighter * share + z * rest, 0.04 + 0.24 * hold * share];
     },
     foot = (at, z) => {
-      const [fighter, hit] = on(at, 0.32, -0.66);
-      return [fighter * share + z * rest, 0.2 * hit * share];
+      const [fighter, hold] = on(at, 0.32, -0.66);
+      return [fighter * share + z * rest, 0.2 * hold * share];
     },
     [ringZ, ringY] = hand(0, 0.44),
     [leftZ, leftY] = hand(0.1, 0.34),
@@ -374,12 +374,11 @@ export const MAUL = {
   },
 };
 export const HOLDS = { feed: FEED, maul: MAUL };
-export function carried(time, from, height = FEED) {
-  const scale =
-    ease((time - height.up[0]) / (height.up[1] - height.up[0])) * (1 - ease((time - height.until) / (height.release - height.until)));
+export function carried(time, from, entry = FEED) {
+  const scale = ease((time - entry.up[0]) / (entry.up[1] - entry.up[0])) * (1 - ease((time - entry.until) / (entry.release - entry.until)));
   return [
-    from + (height.ahead - from) * ease(time / height.near) + 0.25 * ease((time - height.until) / (height.release - height.until)),
-    height.lift * scale,
+    from + (entry.ahead - from) * ease(time / entry.near) + 0.25 * ease((time - entry.until) / (entry.release - entry.until)),
+    entry.lift * scale,
   ];
 }
 
@@ -716,8 +715,8 @@ const flit = {
 };
 export const FLIT = { from: 0.06, until: 0.4, far: 3.6 };
 // She has someone: she pulls them up against her, bends their head aside with one hand and bites.
-const grip = (pose, time, height, hands, key) => {
-  const [ahead, lift] = carried(time, height.ahead, height);
+const grip = (pose, time, entry, hands, key) => {
+  const [ahead, lift] = carried(time, entry.ahead, entry);
   for (const side of ['r', 'l']) {
     const to = hands[side].map((value, axis) => value + (axis === 1 ? lift : axis === 2 ? ahead : 0)).map(value => value / SCALE);
     pose[side] = mix(pose[side], to, key);
@@ -1968,9 +1967,9 @@ export const ROBE = {
   },
 }; // rows: [on the thigh or the shin, how far down it, half its width and depth there besides the distance between the legs]
 export function robe(bones, lag = [0, 0], old = false) {
-  const width = old ? ROBE.old : ROBE.young,
+  const entry = old ? ROBE.old : ROBE.young,
     movedX = bones.pelvis.x;
-  return width.rows.map(([low, share, wide, deep], i) => {
+  return entry.rows.map(([low, share, wide, deep], i) => {
     const on = key => {
         const after = bones[(low ? 'shin_' : 'thigh_') + key];
         return add(after.at, after.y, share * (low ? BODY.shin : BODY.thigh));
@@ -1980,7 +1979,7 @@ export function robe(bones, lag = [0, 0], old = false) {
       chest = add(
         add(spot, nextSpot).map(value => value / 2),
         [lag[0], 0, lag[1]],
-        ((i - 1) / (width.rows.length - 2)) ** 2 * (i > 1),
+        ((i - 1) / (entry.rows.length - 2)) ** 2 * (i > 1),
       ),
       leg = low ? 'shin_' : 'thigh_';
     let y = unit(add(bones[leg + 'r'].y, bones[leg + 'l'].y));
@@ -1996,7 +1995,7 @@ export function robe(bones, lag = [0, 0], old = false) {
     const x = unit(add(movedX, y, -dot(movedX, y))),
       z = cross(y, x),
       half = sub(spot, nextSpot).map(value => value / 2),
-      last = i === width.rows.length - 1;
+      last = i === entry.rows.length - 1;
     return WAYS.map((way, index) => {
       const distance = add(
           x.map(value => value * Math.cos(way)),
@@ -2006,9 +2005,9 @@ export function robe(bones, lag = [0, 0], old = false) {
         far =
           Math.abs(dot(half, distance)) +
           1 / Math.hypot(Math.cos(way) / wide, Math.sin(way) / deep) +
-          (i > 1 && index > 4 ? width.fold * (index % 2 ? 1 : -1) : 0);
+          (i > 1 && index > 4 ? entry.fold * (index % 2 ? 1 : -1) : 0);
       let hips = add(chest, distance, far);
-      if (last && width.rag) hips = add(hips, y, (index % 2 ? -1 : 0.6) * width.rag * (0.6 + 0.4 * Math.sin(index * 2.3)));
+      if (last && entry.rag) hips = add(hips, y, (index % 2 ? -1 : 0.6) * entry.rag * (0.6 + 0.4 * Math.sin(index * 2.3)));
       return [hips[0], Math.max(0.012, hips[1]), hips[2]];
     });
   });

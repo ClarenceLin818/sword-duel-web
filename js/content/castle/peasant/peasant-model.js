@@ -71,9 +71,9 @@ const torn = (start, end, share, radius, long, col) => {
       1 / Math.hypot(...end.map((value, i) => value - start[i])),
     ),
     aside = (() => {
-      const value = [-way[2], 0, way[0]],
-        length = Math.hypot(...value);
-      return value.map(x => x / length);
+      const list = [-way[2], 0, way[0]],
+        length = Math.hypot(...list);
+      return list.map(x => x / length);
     })(),
     across = [way[1] * aside[2] - way[2] * aside[1], way[2] * aside[0] - way[0] * aside[2], way[0] * aside[1] - way[1] * aside[0]],
     colour = between(start, end, share),

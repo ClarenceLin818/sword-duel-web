@@ -33,7 +33,7 @@ export class RedSky {
       frames.push([mood.fog.value, RED.fog]);
     }
     if (view.S.fog?.color) frames.push([view.S.fog.color, RED.haze]);
-    for (const length of view.S.children) if (length.isLight) frames.push([length.color, length === view.sun ? RED.sun : RED.ambient]);
+    for (const entry of view.S.children) if (entry.isLight) frames.push([entry.color, entry === view.sun ? RED.sun : RED.ambient]);
     return frames.map(([colour, to]) => ({ c: colour, was: colour.clone(), to: new THREE.Color(to) }));
   }
   set(index) {
@@ -93,11 +93,11 @@ const streak = (wide, nextMesh) => {
     };
   for (let row = 1; row < rows.length; row++)
     for (let i = 0; i < 6; i++) {
-      const angle = at(rows[row - 1], i),
+      const point = at(rows[row - 1], i),
         bones = at(rows[row - 1], i + 1),
         colour = at(rows[row], i + 1),
-        distance = at(rows[row], i);
-      points.push(...angle, ...bones, ...colour, ...angle, ...colour, ...distance);
+        corner = at(rows[row], i);
+      points.push(...point, ...bones, ...colour, ...point, ...colour, ...corner);
     }
   return mesh(points, nextMesh);
 };
@@ -113,49 +113,49 @@ const crescent = (half, deep, high, back, nextMesh) => {
       return { x: share * half, tip: z + deep * thin, tail: z - deep * 0.35 * thin, y: high * thin };
     };
   for (let i = 0; i < sides; i++) {
-    const angle = at(i),
+    const place = at(i),
       bones = at(i + 1);
     for (const y of [1, -1]) {
       points.push(
-        angle.x,
+        place.x,
         0,
-        angle.tip,
+        place.tip,
         bones.x,
         0,
         bones.tip,
         bones.x,
         y * bones.y,
         bones.tail,
-        angle.x,
+        place.x,
         0,
-        angle.tip,
+        place.tip,
         bones.x,
         y * bones.y,
         bones.tail,
-        angle.x,
-        y * angle.y,
-        angle.tail,
+        place.x,
+        y * place.y,
+        place.tail,
       );
     }
     points.push(
-      angle.x,
-      angle.y,
-      angle.tail,
+      place.x,
+      place.y,
+      place.tail,
       bones.x,
       bones.y,
       bones.tail,
       bones.x,
       -bones.y,
       bones.tail,
-      angle.x,
-      angle.y,
-      angle.tail,
+      place.x,
+      place.y,
+      place.tail,
       bones.x,
       -bones.y,
       bones.tail,
-      angle.x,
-      -angle.y,
-      angle.tail,
+      place.x,
+      -place.y,
+      place.tail,
     );
   }
   return mesh(points, nextMesh);
@@ -185,8 +185,8 @@ export class Blood {
           [1.0, 0.34, 0.2, 0, '#c4121c', 0.92],
           [0.9, 0.16, 0.09, 0.16, '#ff6a58', 0.95],
           [0.94, 0.3, 0.15, -0.42, '#8e0a14', 0.45],
-        ].map(([width, distance, height, bones, colour, angle]) => {
-          const mesh = crescent(TIDES.wide * width, distance, height, bones, see(colour, angle));
+        ].map(([wave, distance, height, bones, colour, angle]) => {
+          const mesh = crescent(TIDES.wide * wave, distance, height, bones, see(colour, angle));
           mesh.visible = true;
           mesh.userData.a = angle;
           group.add(mesh);
@@ -297,7 +297,7 @@ export class Blood {
       this.drip(this.on('chest', -0.02), this.q.set((rnd(this.n) - 0.5) * 0.6, 0.2, (rnd(this.n + 0.5) - 0.5) * 0.6), 0.045);
     const from = OATH.out + 0.08;
     if (!(this.rope.visible = on && time > from && time < OATH.hard)) return;
-    const angle = this.on('katana', BODY.stick * 0.96).clone(),
+    const entry = this.on('katana', BODY.stick * 0.96).clone(),
       bones = this.on('stick_l', 0).clone(),
       grow = ease((time - from) / 0.22),
       end = ease((time - OATH.hand - 0.25) / (OATH.hard - OATH.hand - 0.25)),
@@ -305,9 +305,9 @@ export class Blood {
       array = this.rope.geometry.attributes.position.array;
     let count = 0,
       last = null;
-    bones.lerpVectors(angle, bones, grow);
-    angle.lerp(bones, end);
-    const way = bones.clone().sub(angle),
+    bones.lerpVectors(entry, bones, grow);
+    entry.lerp(bones, end);
+    const way = bones.clone().sub(entry),
       side = way
         .clone()
         .cross(this.q.set(0, 1, 0))
@@ -315,24 +315,24 @@ export class Blood {
       up = side.clone().cross(way).normalize();
     for (let i = 0; i <= 14; i++) {
       const share = i / 14,
-        colour = angle.clone().lerp(bones, share);
+        colour = entry.clone().lerp(bones, share);
       colour.y -= sag * 4 * share * (1 - share);
       colour.addScaledVector(side, 0.07 * Math.sin(share * 9 + time * 11) * (1 - end));
       const radius = (0.03 + 0.022 * Math.sin(share * 14 - time * 16) + 0.05 * share * end) * (1 - 0.3 * end),
         row = Array.from({ length: 6 }, (unused, index) => {
-          const angle = (index / 6) * 2 * Math.PI;
+          const wave = (index / 6) * 2 * Math.PI;
           return colour
             .clone()
-            .addScaledVector(side, Math.cos(angle) * radius)
-            .addScaledVector(up, Math.sin(angle) * radius);
+            .addScaledVector(side, Math.cos(wave) * radius)
+            .addScaledVector(up, Math.sin(wave) * radius);
         });
       if (last)
         for (let inner = 0; inner < 6; inner++) {
           const next = (inner + 1) % 6;
-          for (const value of [last[inner], last[next], row[next], last[inner], row[next], row[inner]]) {
-            array[count++] = value.x;
-            array[count++] = value.y;
-            array[count++] = value.z;
+          for (const place of [last[inner], last[next], row[next], last[inner], row[next], row[inner]]) {
+            array[count++] = place.x;
+            array[count++] = place.y;
+            array[count++] = place.z;
           }
         }
       last = row;

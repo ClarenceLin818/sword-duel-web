@@ -169,8 +169,8 @@ export class MountedSim extends MobSim {
           rider.x += alongX * scale;
           rider.z += alongZ * scale;
           this.keep(rider, 0);
-          const radius = this.nearest(rider),
-            left = need - Math.hypot(rider.x - radius.x, rider.z - radius.z);
+          const place = this.nearest(rider),
+            left = need - Math.hypot(rider.x - place.x, rider.z - place.z);
           if (left > 0.01 && over < 0.25) {
             boss.x -= alongX * left;
             boss.z -= alongZ * left;

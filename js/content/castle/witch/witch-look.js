@@ -38,17 +38,17 @@ GRIPS.witchnails = {
   hurts: gap => holds(gap)?.at[0] ?? Infinity,
   pose({ clip, g: gap, time }) {
     const share = gap.t,
-      height = holds(gap),
+      list = holds(gap),
       pose = clip('stagger', 0.48);
-    if (!height) return pose;
+    if (!list) return pose;
     const soft = x => ease(clamp(x, 0, 1)),
-      jerk = height.at.reduce((sum, x) => sum + (share > x ? Math.exp(-(share - x) / 0.09) * Math.sin((share - x) * 44) : 0), 0),
+      jerk = list.at.reduce((sum, x) => sum + (share > x ? Math.exp(-(share - x) / 0.09) * Math.sin((share - x) * 44) : 0), 0),
       sin = Math.sin(time * 15),
       sinTurn = Math.sin(time * 15 + 2.2),
-      index = soft(share / height.near),
-      faint = soft((share - height.at[0]) / 1.1),
+      index = soft(share / list.near),
+      faint = soft((share - list.at[0]) / 1.1),
       loose = 1 - 0.65 * faint;
-    if (height.pose === 'bitten')
+    if (list.pose === 'bitten')
       return {
         ...pose,
         lw: 0,

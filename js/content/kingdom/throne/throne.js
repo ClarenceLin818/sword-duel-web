@@ -736,7 +736,7 @@ export const LIMP = [
 ];
 export function draggedPose(time, up, count = 0, drop = REAP.drops) {
   // n: which of them, so that they don't all sway together. drop: when they are let go
-  const { hangs: hangs, flat: flat, g: grip, d: direction, e: elbow, l: hold } = LIMP[+up],
+  const { hangs, flat, g: grip, d: direction, e: elbow, l: hold } = LIMP[+up],
     blend = time < 0 ? 1 : clamp((time - drop) / 0.24) ** 2,
     sways = (1 - blend) * Math.sin(time * 8.5 + count * 2.1);
   return {

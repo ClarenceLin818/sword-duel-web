@@ -247,10 +247,10 @@ function sides(dirs, first) {
     ),
     off = Math.atan2(dot(cross(edge, to), y), dot(edge, to)),
     count = dirs.length - 1;
-  return carried.map((value, i) =>
+  return carried.map((list, i) =>
     add(
-      value.map(x => x * Math.cos((off * i) / count)),
-      cross(dirs[i], value),
+      list.map(x => x * Math.cos((off * i) / count)),
+      cross(dirs[i], list),
       Math.sin((off * i) / count),
     ),
   );

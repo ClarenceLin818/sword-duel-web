@@ -332,9 +332,9 @@ loft(
     [0.085, 0.09, 0.378, -0.018],
   ]
     .map(([width, depth, y, z]) => ring(width, depth, y, 0, z, 16, 0.5, 0))
-    .map((radius, i) =>
-      radius.map(radiu =>
-        i < 2 && radiu[2] > 0.02 ? [radiu[0] * 0.95, radiu[1] + 0.085 * Math.min(1, radiu[2] / 0.15), Math.min(radiu[2], 0.15)] : radiu,
+    .map((list, i) =>
+      list.map(item =>
+        i < 2 && item[2] > 0.02 ? [item[0] * 0.95, item[1] + 0.085 * Math.min(1, item[2] / 0.15), Math.min(item[2], 0.15)] : item,
       ),
     ),
   (i, corner) => (corner % 4 === 1 ? 'hair2' : 'hair'),
