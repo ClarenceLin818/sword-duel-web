@@ -32,7 +32,7 @@ export class Inspector {
   pause() { this.ui.G.held=!this.ui.G.held; }
   step() { const G=this.ui.G; G.held=true; G.steps=1; } // buttons pressed while paused count on this step
   slower() { const G=this.ui.G; G.speed=SPEEDS[(SPEEDS.indexOf(G.speed)+1)%SPEEDS.length]; }
-  who(i) { const G=this.ui.G; return i===G.me?'You':G.island?G.nameOf(i):G.boss&&i===1?G.sim.spec.name:G.pair||G.brawl?G.nameOf(i):G.mode==='ai'?G.tutor||G.mob.id==='duelist'?'AI':G.mob.name:G.foeName||'Friend'; }
+  who(i) { return this.ui.G.fight.labelOf(i); }
   add(e) { const s=this.ui.G.sim.s; if (e.kind==='round'||e.kind==='map') this.lines=[]; const text=describe(e,i => this.who(i)); if (!text) return; this.lines.unshift([sec(s.now),text]); this.lines.length=Math.min(this.lines.length,5); this.fresh=true; }
   frame() {
     const ui=this.ui, G=ui.G; ui.put('insp',this.on,v => { this.el.hidden=!v; this.fresh=true; }); if (!this.on||ui.open) return;

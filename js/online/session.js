@@ -265,8 +265,7 @@ export class Session {
     this.snaps.set(tick, copyState(this.sim.s));
     this.snaps.delete(tick - SNAPSHOTS_KEPT);
     this.prev = this.snaps.get(tick);
-    if (this.sim.opts.boss || this.sim.opts.brawl || this.sim.opts.island) this.sim.tick(inputsNow);
-    else this.sim.tick(inputsNow[0], inputsNow[1]);
+    this.sim.tick(inputsNow);
   }
 
   // Moves the fight on by this many seconds. readInput() gives this player's packed input and is asked once per tick.

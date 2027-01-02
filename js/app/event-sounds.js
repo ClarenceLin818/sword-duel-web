@@ -2,19 +2,17 @@
 // It also keeps the music, the crowd and the sounds of the place up to date.
 import { heard } from '../rules/effects.js';
 import { lookOf } from '../rules/chests.js';
-import { RULES, ARMS, FLOORS, MAP_IDS, THROW, IMPACT, height, lead } from '../rules/sim.js';
+import { RULES, ARMS, FLOORS, THROW, IMPACT, height, lead } from '../rules/sim.js';
 import { erupted, pace } from '../engines/boss.js';
-import { BOSSES } from '../engines/bosses.js';
 import { gotten } from '../engines/boss-levels.js';
 import { TELEPORT } from '../rules/run.js';
 import { CHEER } from '../drawing/crowd.js';
 import { MAPS } from './settings.js';
 import * as sound from '../sound/audio.js';
-import { PIECES, scene } from '../sound/music.js';
+import { PIECES } from '../sound/music.js';
 import { gained } from './souls-bar.js';
 
 export function createEventSounds({ G, view, input, getUi }) {
-  const settings=G.S;
   const solo=(kit, move, t) => { const w=kit?.solo?.[move]; return !!w&&t>w[0]&&t<w[1]; }; // see solo in boss.js
   const jar=(what,suffered) => { const n=suffered?1:0; view.bump(IMPACT.shake[what][n],IMPACT.dip[what][n]); };
   // What only happens on Scout Island and in Orc Canyon.
@@ -31,8 +29,8 @@ export function createEventSounds({ G, view, input, getUi }) {
     if (e.kind==='found') {
       view.spark('heal',f,f);
       if (e.boon&&own) {
-        sound.play('swing',{ pitch:1.4, loud:.6 }); if (G.boss) G.given[BOSSES[G.who].name]='taken';
-        getUi().shout(gotten(e.what,a => getUi().key(a),G.sim),G.boss?2.2:3.2); } }
+        sound.play('swing',{ pitch:1.4, loud:.6 }); G.fight.tookGift();
+        getUi().shout(gotten(e.what,a => getUi().key(a),G.sim),G.fight.giftShout); } }
     if (e.kind==='boon'&&own) sound.play('fall',{ pitch:1.5, loud:.6 });
     if (e.kind==='lever') {
       sound.play('woodblock',{ pitch:.6, loud:1.2 }); sound.play('crack',{ pitch:.7, loud:.8 }); view.bump(own?.8:0);
@@ -69,25 +67,18 @@ export function createEventSounds({ G, view, input, getUi }) {
     if (e.kind==='back'&&own) { view.snap=true; }
     if (e.kind==='land'&&e.hard) { sound.play('slam',{ pitch:1.2, loud:.7 }); view.puff(e.by,f.w); view.bump(own?.9:0,own?1.1:0); }
     if (e.kind==='touchdown') { sound.play('slam',{ pitch:.8 }); view.thud(e.by,f.w); view.bump(own?1.6:.5*sound.volume.near,+own); if (own) G.front(); } };
-  const GUNFIRE=['raise','blast','click','found','boon']; // what the Gods' gift brings to a boss fight from the levels
-  // Counts the deaths to each boss, but not those to a mini-boss on the way. In a level that waits until the player is back where they begin, which is also when they are asked.
-  const reckon=e => {
-    if (G.boss) { const { name }=BOSSES[G.who]; if (e.kind==='over') e.by===0?G.beat(name):G.fell(name); if (e.kind==='round') G.regift(); return; }
-    if (!G.island) return; const { boss }=G.land; if (e.kind==='hit'&&G.sim.last(e.by)&&!G.sim.stands(e.by)) G.beat(boss);
-    if (e.kind==='round'&&e.by===G.me&&G.killer) { const by=G.killer; G.killer=''; G.fell(by); } };
   const happened=e => {
-    reckon(e);     if (!G.crew||e.by===G.me||e.vs===G.me) getUi().insp.add(e); const s=G.sim.s, isle=G.island;
+    G.fight.countResult(e); if (!G.fight.hearsByDistance||e.by===G.me||e.vs===G.me) getUi().insp.add(e); const s=G.sim.s;
     // big: a giant is part of this. gi: which fighter he is. rules: the ones he fights by.
-    const gi=isle?s.f[e.by]?.giant?e.by:s.f[e.vs]?.giant?e.vs:0:1, big=isle?gi>0:G.giant, rules=isle&&big?G.sim.judge(gi):G.sim, apart=big?Math.hypot(s.f[gi].x-s.f[G.me].x,s.f[gi].z-s.f[G.me].z):0;
-    if (big) view.giantOf[gi]?.happened(isle?{ ...e, by:e.by===gi?1:0 }:e); // What happens between a friend and somebody else is quieter the further away it is.
-    if (G.crew) {
+    const gi=G.fight.giantIn(e), big=!!s.f[gi]?.giant, rules=big?G.fight.rulesOf(gi):G.sim, apart=big?Math.hypot(s.f[gi].x-s.f[G.me].x,s.f[gi].z-s.f[G.me].z):0;
+    if (big) view.giantOf[gi]?.happened(G.fight.asGiantSees(e,gi)); // What happens between a friend and somebody else is quieter the further away it is.
+    if (G.fight.hearsByDistance) {
       const far=[e.by,e.vs].filter(i => s.f[i]).map(i => i===G.me?0:Math.hypot(s.f[i].x-s.f[G.me].x,s.f[i].z-s.f[G.me].z)),
         d=['ko','round','portal','through'].includes(e.kind)?0:Math.min(...far,99), reach=e.kind==='fire'?90:e.kind==='blast'?45:22;
       if (d>=reach) return; sound.volume.near=Math.min(1,1.25*(1-d/reach)); }
-    try { if (isle||G.boss&&GUNFIRE.includes(e.kind)) onIsland(e); sounds(e,s,isle,gi,big,rules,apart); } finally { sound.volume.near=1; } };
-  const sounds=(e,s,isle,gi,big,rules,apart) => {
-    const other=G.brawl||isle?e.vs??(e.by<0?0:e.by):big?e.by===1?e.who??0:1:1-e.by, a=s.f[G.brawl||isle?Math.max(0,e.by):big?e.by===1?other:e.by:0],
-      b=s.f[G.brawl||isle?other:1], mine=e.by===G.me, near=!(G.pair||G.brawl||G.crew)||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
+    try { if (G.fight.hasWorldSound(e.kind)) onIsland(e); sounds(e,s,gi,big,rules,apart); } finally { sound.volume.near=1; } };
+  const sounds=(e,s,gi,big,rules,apart) => {
+    const sides=G.fight.sidesOf(e,big), { other }=sides, a=s.f[sides.first], b=s.f[sides.second], mine=e.by===G.me, near=!G.fight.hasSeveral||mine||other===G.me; // other: whoever this happened with. near: false when it is between two others
     const span=Math.hypot(a.x-b.x,a.z-b.z);
     const m=(by,move) => ARMS[s.f[by].w].M[move], pitch=(by,move) => s.f[by].giant?big&&rules.kit?.pitch||.62:Math.min(1.15,Math.max(.8,.4/m(by,'slash1').hit))*(m(by,move)?.heavy?.88:1); // slower weapons sound deeper
     const own=(f,kind) => f.armed&&ARMS[f.w].sounds?.[kind], meets=(kind,by,on) => own(by,kind)||kind!=='hit'&&own(on,kind)||kind; // a wooden weapon sounds of wood, also against metal
@@ -159,12 +150,12 @@ export function createEventSounds({ G, view, input, getUi }) {
     if (e.kind==='slam'&&his) { sound.play('slam',{ pitch:.7 }); const round=!!his.hits.at(-1).ring; view.quake(round,gi); view.bump((round?2.2:1.2)*Math.max(.25,1-apart/14),round?1.5:.7); }
     else if (e.kind==='slam') {
       const leap=e.move==='jumpAttack'; sound.play('slam',{ pitch:pitch(e.by,'slash1') }); view.puff(e.by,s.f[e.by].w);
-      if (leap&&(mine||(G.pair||G.brawl||isle?Math.hypot(s.f[e.by].x-s.f[G.me].x,s.f[e.by].z-s.f[G.me].z):G.sim.dist())<=IMPACT.slamRange)) jar('slam',!mine); }
+      if (leap&&(mine||G.fight.distanceTo(e.by)<=IMPACT.slamRange)) jar('slam',!mine); }
     if (e.kind==='pull'&&near) jar('pull',!mine);
     if (e.kind==='ko') {
       sound.play('fall');
       if (e.by>=0) {
-        const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+((G.boss||isle?e.by===0:G.brawl?e.side===G.sim.side(G.me):mine)?'won':'lost');
+        const what=(s.phase==='over'||s.wins[e.side??e.by]>=G.sim.goal?'match':'round')+(G.fight.isWonBy(e)?'won':'lost');
         const crowded=!!(FLOORS[s.map].walls||FLOORS[s.map].crowd);
         setTimeout(() => { if (!sound.endingPlays()) sound.play(what,{ exact:true, loud:crowded?1.4:1 }); },crowded?1800:700); } }
     if (e.kind==='go') sound.play('go',{ exact:true });
@@ -173,8 +164,8 @@ export function createEventSounds({ G, view, input, getUi }) {
     if (loudly) sound.cheer(...loudly); if (e.kind==='parry') sound.hush();
     if (e.kind==='map'&&G.mode==='net') { getUi().close(); getUi().toast(G.me?`The host changed the map to ${MAPS[s.map][0]}.`:`Now on ${MAPS[s.map][0]}.`); }
     const first=s.wins.every(w => !w);
-    if (e.kind==='round'&&(!isle||e.by===G.me)) { if (G.boss&&first) input.locked=settings.aim==='Locked on'; G.front(); input.foe=G.gripped=-1; if (isle) { view.snap=true; G.relock=settings.aim==='Locked on'; } }
-    if (e.kind==='round'&&G.mode==='net'&&(G.again||!isle&&getUi().path[0]==='main'&&first)) { G.again=false; if (getUi().open) getUi().close(); }
+    if (e.kind==='round'&&G.fight.isOwnRound(e)) { G.fight.startRound(first); G.front(); input.foe=G.gripped=-1; }
+    if (e.kind==='round'&&G.mode==='net'&&(G.again||G.fight.hasRounds&&getUi().path[0]==='main'&&first)) { G.again=false; if (getUi().open) getUi().close(); }
   };
   // What is heard while somebody pushes the castle's doors open: seconds after their hands are on them, the sound, how high and how loud.
   const DOORS=[[.1,'woodblock',.45,.9],[.8,'crack',.45,.7],[1.5,'crack',.5,.8],...[...Array(5)].flatMap((_,i) => [[2.3+i*1.4,'crack',.42+.03*(i%2),.8],[2.5+i*1.4,'slam',.45,.35]]),[9.4,'woodblock',.35,1.1],[13.6,'slam',.5,1]],
@@ -199,12 +190,12 @@ export function createEventSounds({ G, view, input, getUi }) {
 
   // Once per picture or timer step: sounds that go on or are due now, and the music of the place.
   const update=() => {
-    const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.island?G.sim.giant:1]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); }
+    const s=G.sim.s, [fire,since]=G.mode==='title'?[0,0]:erupted(s.f[G.fight.giant]); if (fire&&!burning&&since<.5) { sound.erupt(); view.rumble(2.8,1.6); }
     burning=!!fire; sound.burning(burning&&s.phase==='fight',getUi().open);
-    const tune=G.mode==='title'||!(G.boss||G.island)?null:scene(G.sim,G.island); sound.music(G.left?null:tune,getUi().open);
-    sound.crowd(G.mode==='title'?'':G.island?G.sim.atTop&&G.land.top:MAP_IDS[s.map],view.mood.level,getUi().open,PIECES[tune?.piece]?.crowd);
-    const here=G.mode!=='title'&&G.island&&!G.left&&s.f[G.me];
-    sound.place(here?G.land.id:'',here?{ x:here.x, z:here.z, yaw:input.yaw }:null,{ noticed:!!here&&G.sim.chased, boss:!!here&&(!!tune||G.sim.atTop), quiet:getUi().open });
+    const tune=G.mode==='title'?null:G.fight.tune; sound.music(G.left?null:tune,getUi().open);
+    sound.crowd(G.mode==='title'?'':G.fight.crowdPlace,view.mood.level,getUi().open,PIECES[tune?.piece]?.crowd);
+    const here=G.mode!=='title'&&!G.left&&s.f[G.me], place=here?G.fight.surroundings:null;
+    sound.place(place?.id??'',place?{ x:here.x, z:here.z, yaw:input.yaw }:null,{ noticed:!!place?.hasNoticed, boss:!!place&&(!!tune||place.isAtTop), quiet:getUi().open });
     if (G.mode!=='title') {
       const n=s.phase==='count'?Math.ceil((RULES.count-s.t)/(RULES.count/3)):0; if (n&&n!==beat) sound.play('count',{ exact:true }); beat=n;
       cues=cues.filter(c => {

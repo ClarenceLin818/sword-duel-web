@@ -40,7 +40,7 @@ export function createPointer({ G, input, stage, getUi }) {
     const n='touch '+b.dataset.a;
     b.onpointerdown=e => {
       e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); if (b.dataset.a!=='Throw') return input.press(n);
-      if (G.sim.s.f[G.me].armed) input.throw(() => G.pair?G.sim.as(G.me,() => G.sim.throws(G.sim.s.f[G.me])):G.sim.throws(G.sim.s.f[G.me])); else getUi().pulse(); };
+      if (G.sim.s.f[G.me].armed) input.throw(() => G.fight.as(() => G.sim.throws(G.fight.you))); else getUi().pulse(); };
     b.onpointerup=b.onpointercancel=() => { b.classList.remove('on'); input.release(n); }; }
   const st=$('#stick'), knob=st.firstElementChild,
     drag=e => {

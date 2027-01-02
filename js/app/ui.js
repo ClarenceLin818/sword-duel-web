@@ -4,21 +4,18 @@ import { WEAPONS, TOOLS } from '../definitions/catalog.js';
 import { has, count } from '../definitions/items.js';
 import { TOOL } from '../rules/player-tools.js';
 import { nearGift } from '../engines/helping-hand.js';
-import { BOSSES } from '../engines/bosses.js';
 import { gauge } from '../rules/effects.js';
 import { mobCalled } from '../engines/mobs.js';
 import { LESSONS } from './tutorial.js';
-import { ISLAND } from '../engines/level-rules.js';
-import { LANDS } from '../engines/boss-levels.js'; import { RUN, PORTAL } from '../rules/run.js';
-import { drawMap, drawMini } from '../drawing/level-map.js';
+import { LANDS } from '../engines/boss-levels.js';
 import { SPOTS } from '../definitions/jump-spots.js';
 import { soulsBar } from './souls-bar.js';
 import { FACE, LOOKS } from '../drawing/view.js';
 import { MAPS, TUNE, offers, levelSettings, wname } from './settings.js';
-import { SIDES } from './menu/menu-parts.js';
 import { GUN_ICON, SPIN_ICON } from './menu/tool-icons.js';
 import { TABS, GOD, createMenuPages } from './menu/menu-pages.js';
 import { Inspector } from './inspect.js';
+import { LevelScreen } from './level-screen.js';
 import { PAD, MOUSE, nice } from './input.js';
 
 const $=s => document.querySelector(s), el=(tag,cls,txt) => { const e=document.createElement(tag); if (cls) e.className=cls; if (txt!=null) e.textContent=txt; return e; };
@@ -33,7 +30,7 @@ export class UI {
     $('#foe').innerHTML='<b></b>'+bars; $('#boss').innerHTML=`<div class="life"><b></b><output></output>${bars}</div>`; $('#boss').append($('#boss .po'));
     for (const e of document.querySelectorAll('.pal')) e.insertAdjacentHTML('beforeend',bars);
     $('#you').innerHTML=`<div class="face"></div><div class="bars"><div class="who"><b></b><span class="pips"><i></i><i></i><i></i></span><span class="pots" hidden><i></i><i></i><i></i><i hidden></i><kbd></kbd></span><span class="ven" hidden><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C13 7 17.5 11 17.5 15.5a7.5 7.5 0 0 1-15 0C2.500 11 7 7 10 1.500Z"/></svg><i><u></u></i><em>Poisoned</em></span><small class="bare" hidden>Unarmed</small></div>${bars}</div><div class="gun" data-tool="gun" hidden>${GUN_ICON}<u></u><b></b><kbd></kbd></div><div class="gun spin" data-tool="spin" hidden>${SPIN_ICON}<u></u><b></b><kbd></kbd></div>`;
-    this.insp=new Inspector(this); this.pages=createMenuPages(this); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
+    this.insp=new Inspector(this); this.levelScreen=new LevelScreen(this); this.pages=createMenuPages(this); this.events(); new ResizeObserver(() => this.fit()).observe($('#stage')); this.fit(); this.draw();
   }
   get S() { return this.G.S; }
   get over() { return this.G.mode!=='title'&&(this.G.left||this.G.sim.s.phase==='over')&&!this.G.passing; } // between two maps of a Run nothing is over
@@ -48,7 +45,7 @@ export class UI {
     this.draw(); if (G.mode==='title') return this.toast(`You’ll hold ${n}.`);
     if (k===hand&&!this.over&&!G.sim.s.f[G.me].armed) { if (G.mode==='ai') G.regain=true; return this.toast(G.mode==='ai'?`You have your ${n} back.`:`Your ${n} is on the floor. Walk over it to pick it up.`); }
     if (k===hand) return this.toast(had?`You’re keeping ${n}.`:`You’re already holding ${n}.`);
-    this.toast(G.mode==='net'&&(G.boss||G.island)?this.over?`You’ll hold ${n} in the next ${G.boss?'fight':'game'}.`:`You’ll hold ${n} as soon as you’re standing free.`:G.mode==='ai'?`${n} is yours as soon as you carry on.`:this.over?`You’ll hold ${n} in the next duel.`:`You’ll hold ${n} from ${this.when()}. Your opponent${G.brawl?'s find':' finds'} out then.`);
+    this.toast(G.mode==='net'&&G.fight.changesAtOnce?this.over?`You’ll hold ${n} in the next ${G.fight.word}.`:`You’ll hold ${n} as soon as you’re standing free.`:G.mode==='ai'?`${n} is yours as soon as you carry on.`:this.over?`You’ll hold ${n} in the next duel.`:`You’ll hold ${n} from ${this.when()}. ${G.fight.opponentsFind} out then.`);
   }
   info(k) {
     const at=id => { const m=ARMS[id].M.slash1; return [m.travel,m.hit,m.damage,m.posture*RULES.blockCost]; }, w=at(k), o=at(this.S.wep),
@@ -74,7 +71,7 @@ export class UI {
     if (r.wpn) {
       const e=el('button','row wpn'), i=el('img'); e.type='button'; e.r=r; i.src=`img/${r.wpn}_${LOOKS[G.sim.look(G.me)].team}.png`; i.alt=''; e.append(el('span','',wname(r.wpn)));
       if (r.hand) e.append(el('small',r.floor?'tag floor':'tag',r.floor?'On the floor':'In hand'));
-      if (r.next) e.append(el('small','tag next',G.mode==='ai'||G.boss||G.island?'Next':'From '+this.when())); e.append(i); e.onclick=() => this.choose(r.wpn);
+      if (r.next) e.append(el('small','tag next',G.mode==='ai'||G.fight.changesAtOnce?'Next':'From '+this.when())); e.append(i); e.onclick=() => this.choose(r.wpn);
       e.onmouseenter=e.onfocus=() => this.info(r.wpn); return e; }
     const dis=r.no||r.k&&this.off(r.k);
     if (r.f) {
@@ -107,15 +104,15 @@ export class UI {
   }
   live() {
     const G=this.G, on=G.mode==='net'&&!this.over&&G.sim.s.phase!=='end'&&this.path[0]!=='vow', e=$('#live'); if (e.hidden===on) e.hidden=!on;
-    if (on) this.put('live',G.island?'game':G.boss||G.brawl?'fight':'duel',b => { e.textContent=`The ${b} is still running. You can be hit.`; }); }
+    if (on) this.put('live',G.fight.word,b => { e.textContent=`The ${b} is still running. You can be hit.`; }); }
   focusAt(i) {
     const a=this.items(), list=$('#list'); if (!a.length) return; const e=a[(i+a.length)%a.length];
     if (e.type==='text'&&this.dev!=='pad'&&!this.moved) return $('#stage').focus({ preventScroll:true }); e.focus({ preventScroll:true });
     const r=e.closest('.row'), t=r.offsetTop-list.offsetTop;
     if (t<list.scrollTop) list.scrollTop=i?t-40:0; else if (t+r.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=t+r.offsetHeight-list.clientHeight+8; }
   // In a level the menu has three tabs.
-  get all() { return this.G.god&&this.G.island?[...TABS,GOD]:TABS; }
-  get tabbed() { return this.open&&this.G.island&&!this.G.tutor&&!this.over&&this.path.length<2&&this.all.some(([p]) => p===this.path[0]); }
+  get all() { return this.G.god&&this.G.fight.hasTabs?[...TABS,GOD]:TABS; }
+  get tabbed() { return this.open&&this.G.fight.hasTabs&&!this.over&&this.path.length<2&&this.all.some(([p]) => p===this.path[0]); }
   tabs() {
     const box=$('#tabs'), on=this.tabbed, pad=this.dev==='pad';
     box.hidden=!on; if (!on) return; box.classList.toggle('five',this.all.length>4);
@@ -127,7 +124,7 @@ export class UI {
   // Opens the map, or closes it. Only the levels have one.
   chart() {
     const G=this.G; if (G.mode==='title'||this.over) return;
-    if (!G.island||G.tutor) { if (!this.open) this.toast(`There’s a map in ${LANDS.map(l => l.name).join(' and in ')}.`); return; }
+    if (!G.fight.hasTabs) { if (!this.open) this.toast(`There’s a map in ${LANDS.map(l => l.name).join(' and in ')}.`); return; }
     if (!this.open||this.path[0]!=='chart') return this.root('chart'); this.G.sound('menuback'); this.close(); }
   go(p) { this.path.push(p); this.draw(0); }
   root(p) { this.path=[p]; this.look={ zoom:1 }; this.open=true; this.capture=null; this.draw(0); }
@@ -218,13 +215,12 @@ export class UI {
     this.put('lost',!!p,v => { tag.hidden=!v; }); if (!p) return; this.put('lostw',you.w,w => { tag.firstChild.src=`img/l-${w}.png`; });
     const c=view.cam.position, turn=Math.atan2(you.restX-c.x,you.restZ-c.z)-view.dir, off=!p.front||p.x<.05||p.x>.95, side=off?(Math.sin(turn)>0?'left':'right'):''; // off screen it waits at the side you'd turn to
     this.put('lostc',side,v => { tag.className=v; }); tag.style.left=(side==='left'?0:side==='right'?this.w:p.x*this.w)+'px';
-    tag.style.top=Math.max(side?102:140,Math.min(this.h-(this.G.boss?250:150),p.front?p.y*this.h:this.h/2))+'px';
+    tag.style.top=Math.max(side?102:140,Math.min(this.h-this.G.fight.lowestTag,p.front?p.y*this.h:this.h/2))+'px';
   }
   // A boss's bars don't float over him: his name and health are at the bottom centre, above the player's own, and his stagger bar is at the top.
   // The number at the right of his name is the damage of the last hits together. It goes when he hasn't been hit for 1.5 s.
-  // foe: always the boss himself. In a level G.foe is whoever is nearest, and once the boss is down that is somebody on the way.
-  boss(foe, name) {
-    const on=this.G.boss&&!this.G.left?1:this.G.island?this.lord:0; this.put('boss',on,v => { $('#boss').hidden=!v; this.dealt=0; this.struck=0; this.was=foe.health; }); if (!on) return;
+  boss({ fighter, name, isOn }) {
+    const foe=this.G.sim.s.f[fighter], on=isOn?fighter:0; this.put('boss',on,v => { $('#boss').hidden=!v; this.dealt=0; this.struck=0; this.was=foe.health; }); if (!on) return;
     this.bars('#boss',foe); this.put('bossname',name,t => { $('#boss b').textContent=t; });
     const now=performance.now(); if (foe.health<this.was) { this.dealt=(now-this.struck<1500?this.dealt:0)+this.was-foe.health; this.struck=now; } else if (foe.health>this.was) this.dealt=0; this.was=foe.health;
     this.put('dealt',now-this.struck<1500?Math.round(this.dealt):0,n => { $('#boss output').textContent=n||''; });
@@ -241,13 +237,13 @@ export class UI {
     this.put(id+'busy',wait>0,v => { box.classList.toggle('busy',v); pad.classList.toggle('busy',v); }); }
   // What the button for chests would do now, and the question of the Gods, which waits until the player stands where they begin again.
   gifts(sim, you) {
-    const G=this.G, tutor=!!G.tutor, on=G.boss||G.island, isle=G.island&&!tutor&&sim, what=!on||G.left?'':nearGift(you)&&sim.s.phase==='fight'?'Pick up the shotgun':isle&&isle.offers?isle.offer:'';
+    const G=this.G, tutor=!!G.tutor, on=G.fight.hasTools, what=!on||G.left?'':nearGift(you)&&sim.s.phase==='fight'?'Pick up the shotgun':G.fight.offer;
     this.put('use',!this.open&&what?`${this.key('Interact')}|${what}`:'',t => {
       const e=$('#use'), [k,say]=t.split('|'); e.hidden=!t; if (!t) return e.classList.remove('on'); e.querySelector('kbd').textContent=k; e.querySelector('kbd').hidden=!k;
       e.querySelector('span').textContent=say; });
-    this.put('gifted',on&&!tutor,v => { $('#ui').classList.toggle('gifted',v); }); if (!on||tutor) return this.weapon2(G.island?sim:null);
-    if (G.boss) sim.as(G.me,() => this.weapon2(sim)); else this.weapon2(sim);
-    if (G.offer&&isle&&!this.open&&!G.god&&!isle.asked&&sim.s.phase==='fight'&&you.state==='free') this.root('offer'); if (!G.offer) this.asking=''; }
+    this.put('gifted',on&&!tutor,v => { $('#ui').classList.toggle('gifted',v); }); if (!on||tutor) return this.weapon2(on?sim:null);
+    G.fight.as(() => this.weapon2(sim));
+    if (G.offer&&!this.open&&G.fight.asksNow) this.root('offer'); if (!G.offer) this.asking=''; }
   grew(id) { this.fresh={ id, till:performance.now()+400 }; if (this.open) this.draw(); } // a point was bought
   dip(on) { $('#dip').classList.toggle('on',on); } // the screen goes pale for a moment while the player is put back where they jumped
   empty(what) { const e=$(`#you [data-tool=${what||'gun'}]`); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }
@@ -258,45 +254,30 @@ export class UI {
     const n=count(p,'pot'); this.put('pots',[n,most,this.dev,this.S.keys.Heal].join(),() => {
       [...document.querySelectorAll('#you .pots i')].forEach((e,k) => { e.className=k<n?'on':''; e.hidden=k>=most; }); const key=this.key('Heal');
       $('#you .pots kbd').textContent=key; $('#you .pots kbd').hidden=!key; $('#pads [data-a=Heal]').textContent='Heal '+n; }); }
-  // On the way through a level: how to use the cannon or the catapult, once you stand before it.
-  trek(isle) {
-    this.flasks(isle.p,this.G.land.pots(isle.p));
-    this.put('crouch',isle.p.low,v => { $('#pads [data-a=Crouch]').textContent=v?'Stand':'Crouch'; });
-    // The question can't be closed, only answered. Whoever opens the menu meanwhile gets back to it.
-    const asks=isle.asked&&performance.now()-(this.G.answered||-9e9)>1500, left=isle.s.act===1&&isle.s.phase==='fight'?Math.ceil(isle.left_-1e-6):0;
-    if (asks&&!this.open) this.root('vow'); else if (!asks&&this.open&&this.path[0]==='vow') this.close();
-    // How long they still have, for everybody at the top in the middle, also for those who have chosen and for whoever sits there.
-    this.put('vow',left,n => { const e=$('#left'); e.hidden=!n; e.textContent=n||''; e.classList.toggle('soon',n<=3); $('#ui').classList.toggle('asking',!!n); if (n&&n<=3) this.G.sound('count',{ exact:true }); });
-    this.put('cine',!this.open&&isle.kinged>=0&&(isle.s.phase==='fight'||isle.beams>=0),v => $('#ui').classList.toggle('cine',v));
-    this.put('potless',isle.fights===true,v => { $('#you .pots').hidden=v; }); // no healing in the fight for the throne
-    const waits=this.G.crew&&isle.atTop&&isle.stands(isle.giant)&&!isle.after(isle.giant)&&isle.p.state!=='dead',
-      near=isle.s.phase==='fight'&&isle.p.shot<0&&isle.p.state!=='dead'&&!isle.atTop&&isle.atCannon<9,
-      t=isle.p.fresh&&isle.stands(isle.giant)&&!isle.after(isle.giant)&&isle.s.phase==='fight'?isle.p.state==='rise'?'':`${this.G.land.boss} waits until you move.`:waits?`${this.G.land.boss} waits until all of you are ${this.G.land.walks?'inside':'here and up'}, or somebody walks up to him.`:!near?'':isle.barred?`The ${this.G.land.ride} only works once nobody is after you.`:`Walk up to the ${this.G.land.ride} to climb in.`;
-    this.put('trek',t,x => { if (x) this.toast(x); }); }
   frame(view) {
     const G=this.G, s=G.sim.s, me=G.me, ui=$('#ui');
-    if (G.mode==='title') return;
-    const you=s.f[me], foe=s.f[G.foe], pals=G.pals, team=G.boss||G.island?0:G.sim.side(me), left=s.wins[team], right=s.wins[1-team], colour=i => LOOKS[G.sim.look(i)].colour;
-    this.put('col',[me,colour(me),G.pair,G.foe,colour(G.foe)].join(),() => {
-      for (const id of ['#you','#lost']) $(id).style.setProperty('--c',colour(me)); $('#foe').style.setProperty('--c',G.pair?'#e0862c':colour(G.foe)); });
-    this.put('fname',G.brawl||G.island?G.nameOf(G.foe):'',t => { $('#foe b').textContent=t; }); this.score(colour);
-    this.bars('#you',you,this.S.name||'You',left,view.F[me].face||'focus'); this.poison(you); const isle=G.island&&G.sim, lord=isle?this.lord:0, boss=G.boss||lord>0;
-    if (!boss||lord&&lord!==G.foe) this.bars('#foe',foe); this.boss(lord?s.f[lord]:isle?s.f[isle.giant]:foe,lord?isle.name(lord):isle?G.land.boss:G.boss?G.sim.spec.name:'');
-    this.put('isle',!!isle,v => ui.classList.toggle('isle',v)); this.put('potted',!!isle||!!G.boss,v => { ui.classList.toggle('potted',v); $('#you .pots').hidden=!v; });
-    if (isle&&!G.tutor) this.trek(isle); if (G.boss) G.sim.as(G.me,() => this.flasks(G.sim.p,ISLAND.pot.most)); this.gifts(G.sim,you); this.friends(isle,colour);
+    if (G.mode==='title') return; this.isLocked=view.aim.locked;
+    const you=s.f[me], foe=s.f[G.foe], pals=G.pals, left=s.wins[G.fight.side], colour=i => LOOKS[G.sim.look(i)].colour;
+    const foeColour=G.fight.foeColour(colour); this.put('col',[me,colour(me),foeColour].join(),() => {
+      for (const id of ['#you','#lost']) $(id).style.setProperty('--c',colour(me)); $('#foe').style.setProperty('--c',foeColour); });
+    this.put('fname',G.fight.foeTitle,t => { $('#foe b').textContent=t; }); this.score(colour);
+    this.bars('#you',you,this.S.name||'You',left,view.F[me].face||'focus'); this.poison(you); const bar=G.fight.bossBar;
+    if (G.fight.canShowFoe) this.bars('#foe',foe); this.boss(bar); const tools=G.fight.hasTools;
+    this.put('isle',G.fight.isWide,v => ui.classList.toggle('isle',v)); this.put('potted',tools,v => { ui.classList.toggle('potted',v); $('#you .pots').hidden=!v; });
+    G.fight.showTools(); this.gifts(G.sim,you); this.levelScreen.friends(colour);
     for (const [k,i] of pals.entries()) { this.bars('#pal'+k,s.f[i]); this.put('pc'+k,colour(i),c => { $('#pal'+k).style.setProperty('--c',c); }); this.put('pn'+k,G.nameOf(i),t => { $('#pal'+k+' b').textContent=t; }); }
     this.put('low',you.health<25&&you.health>0&&s.phase==='fight',v => ui.classList.toggle('low',v));
-    this.insp.frame(); this.astray(view,you); const now=performance.now(); this.maps(view); soulsBar(this,Math.min(.1,(now-(this.drawnAt||now))/1000)); this.drawnAt=now;
-    if (isle) { const p=isle.p; this.put('grown',[p.souls,p.most,p.brim,p.force,p.fast,isle.calm,JSON.stringify(p.bag),p.armed].join(),() => { if (this.open&&['level','bag'].includes(this.path.at(-1))) this.draw(); }); }
+    this.insp.frame(); this.astray(view,you); const now=performance.now(); this.levelScreen.maps(view); soulsBar(this,Math.min(.1,(now-(this.drawnAt||now))/1000)); this.drawnAt=now;
+    this.levelScreen.grown();
     // The reticle: a ring in the middle of the screen, which is where attacks go, or a dot on the opponent's chest while locked on. Gold when the next attack would reach. An arrow head means that attack would throw the weapon.
     const lock=view.aim.locked, to=Math.atan2(foe.x-you.x,foe.z-you.z), yaw=lock?to:G.yaw(), aim=lock?to:G.sim.sight(you,foe,yaw),
-      prey=G.left||this.over?-1:G.sim.marked(me,lock&&isle&&!isle.targets().length?you.face:aim), d=G.sim.dist(me), mark=lock?view.spot(G.foe):{ x:.5, y:.5, front:true },
+      prey=G.left||this.over?-1:G.sim.marked(me,lock&&!G.fight.hasTargets?you.face:aim), d=G.sim.dist(me), mark=lock?view.spot(G.foe):{ x:.5, y:.5, front:true },
       on=mark.front&&!(lock&&prey===G.foe)&&!G.left&&this.S.inspect!=='On'&&(s.phase==='fight'||s.phase==='count')&&(lock||this.S.ret==='On'), dot=$('#dot');
-    const as=f => G.pair||G.brawl?G.sim.as(me,f):f(); // the rules measure from the player in place 0
+    const as=f => G.fight.as(f); // the rules measure from the player in place 0
     const side=to-aim, toss=as(() => G.sim.throws(you)), M=ARMS[you.w].M, sure=as(() => G.sim.kneels(you,foe,aim)),
       far=toss?THROW[you.w].range:(!you.armed?M.punch:as(() => G.sim.rushing(you,yaw))?M.sprintAttack:M.slash1).travel,
       near=sure||foe.health>0&&d<=far&&(toss?Math.cos(side)>0&&Math.abs(Math.sin(side)*d)<=.5:as(() => G.sim.aims(you,foe,aim)));
-    const shot=on&&(isle?isle.covers(yaw,lock):G.boss&&G.sim.as(me,() => G.sim.covers(yaw,lock))); // red in the middle: the shotgun or the spin attack is ready and would hit
+    const shot=on&&tools&&as(() => G.sim.covers(yaw,lock)); // red in the middle: the shotgun or the spin attack is ready and would hit
     this.put('dot',[on,lock,near,toss,shot].join(),() => {
       dot.toggleAttribute('hidden',!on); dot.setAttribute('class',[lock&&'lock',near&&'gold',near&&!toss&&'reach',toss&&'toss',shot&&'shot'].filter(Boolean).join(' ')); });
     if (on) { dot.style.left=(lock?mark.x*this.w:Math.max(90,Math.min(this.w-90,mark.x*this.w)))+'px'; dot.style.top=(lock?mark.y*this.h:Math.max(90,Math.min(this.h-90,mark.y*this.h)))+'px'; }
@@ -304,74 +285,41 @@ export class UI {
     const hot=prey>=0&&view.middle(prey), crit=$('#crit'); this.put('crit',!!hot&&hot.front,v => { crit.toggleAttribute('hidden',!v); });
     if (hot?.front) { crit.style.left=hot.x*this.w+'px'; crit.style.top=hot.y*this.h+'px'; crit.style.setProperty('--far',Math.min(1.5,Math.max(.6,4.5/view.above(prey).d)).toFixed(3)); }
     // In the fight for the throne friends are enemies, who have bars as such.
-    const mates=isle&&isle.fights?[]:G.mates, placed=[];
+    const mates=G.fight.allies, placed=[];
     for (const [id,i] of [['#foe',G.foe],['#pal0',pals[0]],['#pal1',pals[1]],['#pal2',pals[2]],['#pal3',mates[0]],['#pal4',mates[1]],['#pal5',mates[2]]].sort((a,b) => a[1]==null||b[1]==null||a[1]===b[1]?(a[1]==null)-(b[1]==null):view.above(a[1]).d-view.above(b[1]).d)) {
       const q=s.f[i], a=q&&view.above(i),
-        show=!!a&&!(q.giant&&boss)&&(!isle||mates.includes(i)&&q.shot<0||isle.after(i)||id==='#foe'&&lock||isle.stands(i)&&Math.hypot(q.x-you.x,q.z-you.z)<12)&&q.health>0&&!G.left&&a.seen&&!view.bonking(i),
+        show=!!a&&!(q.giant&&bar.isOn)&&G.fight.isBarShown(i,id==='#foe'&&lock)&&q.health>0&&!G.left&&a.seen&&!view.bonking(i),
         f=$(id);
       this.put(id+'on',show,v => { f.hidden=!v; });
       if (show) {
         f.style.left=a.x*this.w+'px';
         const far=Math.min(1,Math.max(.75,1-(a.d-8)*.04)), x=a.x*this.w, wide=(id==='#foe'?172:130)*far, tall=58*far; let y=Math.max(96,a.y*this.h); // someone standing behind another has their bars above the other's
-      for (const p of placed) if (Math.abs(p.x-x)<(p.wide+wide)/2&&y>p.y-p.tall&&y-tall<p.y) y=p.y-p.tall; if (G.pair||G.brawl||isle) placed.push({ x, y, wide, tall });
+      for (const p of placed) if (Math.abs(p.x-x)<(p.wide+wide)/2&&y>p.y-p.tall&&y-tall<p.y) y=p.y-p.tall; placed.push({ x, y, wide, tall });
         f.style.top=y+'px'; f.style.setProperty('--far',far.toFixed(3)); } }
     // A question mark over everyone near who has just seen a player, who has heard somebody and hasn't seen them yet, or who searches because of an ally. An exclamation mark from when he sees the body until he has looked at it, and while he follows an ally who is after a player.
-    [...document.querySelectorAll('.huh')].forEach((e,k) => {
-      const i=isle?this.wonders(isle)[k]:undefined, a=i===undefined?null:view.above(i), show=!!a&&a.seen&&!this.open; this.put('huh'+k,show,v => { e.hidden=!v; });
+    const listening=G.fight.listening; [...document.querySelectorAll('.huh')].forEach((e,k) => {
+      const i=listening[k], a=i===undefined?null:view.above(i), show=!!a&&a.seen&&!this.open; this.put('huh'+k,show,v => { e.hidden=!v; });
       if (show) { const f=s.f[i]; this.put('huhs'+k,f.ear<0&&f.shock<0&&(f.task<4||f.task===7)?'!':'?',v => { e.textContent=v; }); e.style.left=a.x*this.w+'px'; e.style.top=Math.max(150,a.y*this.h)+'px'; } });
-    this.put('giant',G.boss||G.island,v => ui.classList.toggle('bossy',v)); this.teach();
-    this.put('rnd',G.tutor?`Lesson ${Math.min(LESSONS.length,G.tutor.at+1)} of ${LESSONS.length}`:G.boss||isle?'':'Round '+roundNumber(s),t => { $('#rnd').textContent=t; $('#rnd').hidden=!t; });
-    this.put('tag',G.tutor?'Tutorial':G.trial?`${SPOTS[G.trial.at].name}: ${SPOTS[G.trial.at].hint}${this.dev==='key'?'. T again, N next':''}`:isle?`${s.portal>=0?'Step through the Portal':isle.atTop?G.land.name:isle.freed?G.land.after(s):G.land.goal}${G.net?.me===0&&G.net.waiting?.length?`. ${G.net.waiting.length} waiting for you`:''}${G.god?'. God mode':''}`:G.boss&&G.mode==='ai'?(G.hosting?G.room.length>1?`Boss fight. ${G.room.length-1} waiting for you`:'Boss fight. Your invite is open':'Boss fight')+(G.god?'. God mode':''):G.mode==='ai'?(G.hosting?'Practice. Your invite is open':`Practice: ${G.mob.id==='duelist'?'':G.mob.name+(G.mob.bot?', ':'')}${G.mob.bot?`${this.S.beh}, ${this.S.diff}`:''}`):this.S.ping==='On'?`Ping ${Math.round(G.session.rtt)} ms`:'',t => { $('#tag').textContent=t; $('#tag').hidden=!t; });
-    const n=Math.min(3,Math.ceil((RULES.count-s.t)/(RULES.count/3))), won=s.winner===team,
-      big=this.open?'':this.loud&&performance.now()<this.loud[1]&&(G.boss||isle)?this.loud[0]:G.tutor||G.trial?'':isle?G.crew&&s.phase==='fight'&&you.state==='dead'&&you.t>.7&&!(s.act>2)?isle.fights?'You fell|The last one standing takes the crown':isle.returns?`You fell|Back ${G.land.at}${mates.length?', while the others go on':''}`:'You fell|A friend can bring you back by throwing their weapon at you':isle.fights&&s.span<4?`${s.span<3?Math.ceil(3-s.span):'Fight'}|The last one standing takes the crown`:isle.asked===false&&s.act===1&&me!==s.reign?'The king is dead|Waiting for the others to choose':s.act===1&&me===s.reign?'You have the throne|The others choose: take the crown or bend the knee':s.phase==='end'&&s.t>.7?s.winner?isle.opts.run?`${G.run?'The Run is over':'It is over'}|${G.crew?'All of you have fallen':'You fell'}`:`You fell|Back ${G.land.at}`:isle.beams>=0?isle.kinged>=0?'':isle.beams<2.4?G.sim.opts.run.next?`${G.sim.opts.run.next}|Map ${G.run.at+2} of ${RUN.tiers.length} is next`:G.run?'Run complete|Well fought':`${this.ending()}|Well fought`:'':`${this.ending()}|Well fought`:s.phase==='fight'&&isle.found?G.land.gets[isle.found](a => this.key(a),isle):s.phase==='fight'&&s.now<3.5&&!isle.chased&&!G.tutor?`${G.land.name}|${G.run?`Map ${G.run.at+1} of ${RUN.tiers.length}. `:''}${G.land.goal}`:'':s.phase==='count'?`${n}|${G.brawl?this.versus():wname(you.w)+(pals.length>1?` and ${pals.length} friends`:pals.length?' and '+wname(s.f[pals[0]].w):'')+` against ${G.boss?G.sim.spec.name:G.mode==='ai'&&!G.tutor&&G.mob.id!=='duelist'?G.mob.the:wname(foe.w)}`}`+(this.S.lockUsed==='On'||view.aim.locked?'':'|'+(this.dev==='touch'||touchy()?'The Lock on button':this.S.keys.Lock[this.dev==='pad'?1:0]||'Lock on')+' locks onto your opponent'):s.phase==='end'&&s.t>.7?(s.winner<0?'Both down|This round is played again':G.boss?(won?BOSSES[G.who].won+(G.sim.helped?'|With God mode':'|Well fought'):BOSSES[G.who].lost+'|Try again'):`Round ${won?'won':'lost'}|${G.brawl?this.tally().map(([t,n]) => `${t} ${n}`).join(', '):`${left} – ${right}`}`):'';
+    this.put('giant',tools,v => ui.classList.toggle('bossy',v)); this.teach();
+    this.put('rnd',G.tutor?`Lesson ${Math.min(LESSONS.length,G.tutor.at+1)} of ${LESSONS.length}`:G.fight.showsRound?'Round '+roundNumber(s):'',t => { $('#rnd').textContent=t; $('#rnd').hidden=!t; });
+    this.put('tag',G.tutor?'Tutorial':G.trial?`${SPOTS[G.trial.at].name}: ${SPOTS[G.trial.at].hint}${this.dev==='key'?'. T again, N next':''}`:G.fight.tag(),t => { $('#tag').textContent=t; $('#tag').hidden=!t; });
+    const big=this.open?'':this.loud&&performance.now()<this.loud[1]&&tools?this.loud[0]:G.tutor||G.trial?'':G.fight.announcement();
     this.put('say',big,t => { const [x,y,z]=t.split('|'); $('#say').replaceChildren(...(t?[el('b','',x),el('span','',y),...(z?[el('span','tip',z)]:[])]:[])); }); // as text, never as HTML: the names of other players are in it
     const slow=G.mode==='net'&&!G.left?G.session.slow:-1; this.put('wait',slow,p => { $('#wait').hidden=p<0; $('#wait span').textContent=`Waiting for ${G.names[p]||'your friend'}…`; });
-    this.put('over',this.over+'/'+G.left+'/'+G.again+'/'+(this.over&&(G.pair||G.brawl||G.crew)?s.again.join()+G.others.length+G.mates.length:''),() => {
+    this.put('over',this.over+'/'+G.left+'/'+G.again+'/'+(this.over&&G.fight.hasSeveral?s.again.join()+G.others.length+G.mates.length:''),() => {
       if (this.over) {
-        const asks=G.offer&&G.boss&&!G.left; if (asks) this.path=['offer']; else if (!this.open||!['main','gitgud'].includes(this.path[0])||G.left) this.path=['main']; this.open=true;
+        const asks=G.offer&&G.fight.offersAfterFight&&!G.left; if (asks) this.path=['offer']; else if (!this.open||!['main','gitgud'].includes(this.path[0])||G.left) this.path=['main']; this.open=true;
         this.draw(this.path.length<2&&this.dev!=='touch'?0:undefined); } });
-    this.put('down',G.brawl&&you.health<=0&&s.phase==='fight'&&!G.left,v => {
+    this.put('down',G.fight.isWatching,v => {
       if (v) this.toast('You’re down until the round ends. '+(this.dev==='pad'?'Flick the right stick':this.dev==='touch'?'Swipe sideways':'Move the mouse to the side')+' to watch someone else.'); });
     if (this.open) this.live();
   }
-  // The minimap, all the way through a level, and the big one while its page is open.
-  maps(view) {
-    const G=this.G, on=G.island&&!G.tutor&&!this.over, colour=i => LOOKS[G.sim.look(i)].colour; this.put('mapped',on,v => { $('#ui').classList.toggle('mapped',v); $('#mini').hidden=!v; }); if (!on) return;
-    const big=this.open&&$('#list .chart'); if (big) drawMap(big,G,colour,this.look); else drawMini($('#mini'),G,view.dir,colour,this.key('Map')); }
-  // The mobs who are listening or alarmed by a dead ally, the nearest first.
-  wonders(isle) {
-    const f=isle.s.f, d=i => Math.hypot(f[i].x-isle.p.x,f[i].z-isle.p.z);
-    return isle.mobs.filter(i => (f[i].ear>=0||f[i].shock>=0||isle.alarmed(i))&&isle.stands(i)&&!isle.after(i)&&d(i)<ISLAND.lock).sort((a,b) => d(a)-d(b)); }
-  // In a level with friends: how each of them is and where, at the top left under the objective, because they can be far away. Their bars also float over them, as those of friends do in the boss fight.
-  friends(isle, colour) {
-    const G=this.G, L=G.mates, s=G.sim.s, you=s.f[G.me], box=$('#crew'); this.put('crew',L.map(i => [i,G.nameOf(i),colour(i)].join()).join('|'),() => {
-      box.hidden=!L.length;
-      $('#ui').classList.toggle('crewed',!!L.length);
-      box.replaceChildren(...L.map((i,k) => {
-        const e=el('div'), h=el('i'); h.append(el('u')); e.style.setProperty('--c',colour(i)); $('#pal'+(k+3)).style.setProperty('--c',colour(i));
-        $('#pal'+(k+3)+' b').textContent=G.nameOf(i); e.append(el('b','',G.nameOf(i)),h,el('span')); return e; })); });
-    for (const k of [3,4,5]) if (L[k-3]===undefined) this.put('#pal'+k+'on',false,() => { $('#pal'+k).hidden=true; });
-    // Somebody has just gone down, and won't be back by themselves.
-    this.put('downs',isle&&!isle.returns&&!this.open?isle.downed(G.me).join():'',v => {
-      if (v) this.toast(`${v.split(',').map(i => G.nameOf(+i)).join(' and ')} ${v.includes(',')?'are':'is'} down. Throw your weapon at them to bring them back.`); });
-    L.forEach((i,k) => {
-      const f=s.f[i], e=box.children[k], d=Math.hypot(f.x-you.x,f.z-you.z),
-        at=f.state==='dead'?isle.returns?'fallen':`down, ${Math.round(d/5)*5} m away`:f.shot>=0?G.land.in:f.top!==you.top?f.top?`with ${G.land.boss}`:G.land.on:d<4?'beside you':Math.round(d/5)*5+' m away';
-      this.bars('#pal'+(k+3),f);
-      this.put('mate'+k,Math.round(f.health/(f.most||RULES.health)*100),h => { e.children[1].firstChild.style.width=h+'%'; });
-        this.put('where'+k,at,t => { e.children[2].textContent=t; e.classList.toggle('down',t==='fallen'); }); }); }
-  // What it says at the end of a level.
-  // The boss whose bar is shown in a level, or 0. In a Run it goes once the portal is open.
-  get lord() { const g=this.G.sim; return g.s.portal>=PORTAL.opens?0:g.lord; }
-  ending() { const G=this.G, i=G.sim.s.reign; return !G.land.ends?`${G.land.boss} is down`:i>=0&&i!==G.me?G.sim.s.f[i].gone?'The throne is empty':`${G.nameOf(i)} has the throne`:G.land.ends; }
-  // Who fights whom, in words.
-  versus() {
-    const G=this.G, names=a => a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0], sim=G.sim, on=mine => G.others.filter(i => (sim.side(i)===sim.side(G.me))===mine).map(i => G.nameOf(i));
-    return (names(['You',...on(true)])+' against '+names(on(false))); }
-  // Round wins: [name, wins, a fighter whose colour it has, has left] for everyone, or for both teams.
-  tally() { const G=this.G, sim=G.sim, W=sim.s.wins; return sim.opts.team?W.map((n,t) => [SIDES[t],n,sim.sides.indexOf(t),false]):W.map((n,i) => [i===G.me?'You':G.nameOf(i),n,i,sim.s.f[i].gone]); }
+  // The countdown of a round, who fights whom, and how to lock on for whoever has never done it.
+  countdown(who) {
+    const s=this.G.sim.s, n=Math.min(3,Math.ceil((RULES.count-s.t)/(RULES.count/3))), key=this.dev==='touch'||touchy()?'The Lock on button':this.S.keys.Lock[this.dev==='pad'?1:0]||'Lock on';
+    return `${n}|${who}${this.S.lockUsed==='On'||this.isLocked?'':`|${key} locks onto your opponent`}`; }
   score(colour) {
-    const L=this.G.brawl?this.tally():[];
+    const L=this.G.fight.score();
     this.put('score',L.map(x => x.join()+colour(x[2])).join('|'),() => {
       const e=$('#score'); e.hidden=!L.length;
       e.replaceChildren(...L.map(([t,n,i,out]) => { const s=el('span',out?'out':'',`${t} ${n}`); s.style.setProperty('--c',colour(i)); return s; })); }); }

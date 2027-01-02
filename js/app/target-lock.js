@@ -4,7 +4,7 @@ import { aimed } from './input.js';
 export function createTargetLock({ G, input }) {
   const settings=G.S;
   // Whom the lock can move to now. On Scout Island also mobs who haven't noticed anybody, but those only if the player sees them.
-  const inReach=() => { const can=G.sim.targets(G.me); return G.island?can.filter(i => i===G.foe||G.sim.after(i)||G.sim.inView(i)):can; };
+  const inReach=() => { const can=G.sim.targets(G.me); return can.filter(i => G.fight.canLockOn(i)); };
   // The one of these the player looks at most nearly. Whoever is after somebody comes first unless he is far off to the side.
   const ahead=list => {
     const s=G.sim.s, me=s.f[G.me],
@@ -31,10 +31,11 @@ export function createTargetLock({ G, input }) {
   const hop=d => {
     const s=G.sim.s, me=s.f[G.me], can=inReach(), now=can.includes(input.foe)?input.foe:G.foe, to=i => Math.atan2(s.f[i].x-me.x,s.f[i].z-me.z), turn=i => ((to(now)-to(i))*d%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
     const next=can.filter(i => i!==now).sort((a,b) => turn(a)-turn(b))[0]; if (next!=null) input.foe=next; };
+  const ways={ grips:grip, holds }; // by what the mode says of its lock. In a duel there is only one to lock on to
   // Once per tick, after the buttons have been read.
   const update=() => {
-    if (G.island) grip(); else if (G.brawl) holds();
-    if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else {
+    ways[G.fight.lock]?.();
+    if (!ways[G.fight.lock]) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else {
       while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; hop(d); } sway(); } };
   return { update };
 }

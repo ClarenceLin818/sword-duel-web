@@ -37,17 +37,15 @@ export function createMenuParts(ui) {
     go(
       'Weapon',
       'wpn',
-      settings().wep === inHand() ? wname(settings().wep) : `${wname(settings().wep)}, ${game.boss || game.island ? 'next' : ui.when()}`,
+      settings().wep === inHand() ? wname(settings().wep) : `${wname(settings().wep)}, ${game.fight.changesAtOnce ? 'next' : ui.when()}`,
     );
   const map = () => go('Map', 'map', MAPS[game.mode === 'title' ? settings().map : game.sim.s.map][0]);
   const name = { t: 'Your name', text: 'name' };
   const list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] || 'your friend');
-  const foe = () =>
-    game.crew
-      ? list(game.mates.map(game.nameOf))
-      : game.boss || game.brawl
-        ? list(game.others.map(game.nameOf))
-        : game.foeName || 'your friend';
+  const foe = () => {
+    const { company } = game.fight;
+    return company ? list(company.map(game.nameOf)) : game.foeName || 'your friend';
+  };
   const Foe = () => {
     const t = foe();
     return t[0].toUpperCase() + t.slice(1);
@@ -80,7 +78,7 @@ export function createMenuParts(ui) {
   const can = (k, all) => all.filter(x => offers(game.rival, k, x));
 
   // Who still has to agree to fight again.
-  const unsure = () => list((game.crew ? game.mates : game.others).filter(i => !game.sim.s.again[game.playerOf(i)]).map(game.nameOf));
+  const unsure = () => list((game.fight.company ?? game.others).filter(i => !game.sim.s.again[game.playerOf(i)]).map(game.nameOf));
 
   // The waiting room of a fight between friends. Everyone can change sides there, the host also the mode.
   const teams = () => (game.net?.me ? game.rules === 'team' : settings().pvp === 'Teams');
@@ -112,9 +110,13 @@ export function createMenuParts(ui) {
   const open = () =>
     `Your invite to ${{ '': 'a duel', boss: 'the boss fight', pvp: 'a fight with friends', ...Object.fromEntries([...LANDS, RUN].map(l => [l.id, l.name])) }[game.hostKind]} is still open. Cancel it to make a new one.`;
 
-  return {
+  // Those of the mode that is on: paused, result, left and leave.
+  const getModePages = () => game.fight.createPages(parts);
+
+  const parts = {
     ui,
     game,
+    getModePages,
     settings,
     go,
     act,
@@ -153,4 +155,5 @@ export function createMenuParts(ui) {
     late,
     open,
   };
+  return parts;
 }

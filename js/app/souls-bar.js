@@ -8,7 +8,7 @@ const canLevel = sim => sim.calm && !refuses(sim.p, sim.costs);
 // The Souls at the top right of the fight screen. New amounts count up.
 export function soulsBar(ui, dt) {
   const G = ui.G,
-    on = G.island && !G.left,
+    on = G.fight.hasSouls && !G.left,
     box = document.querySelector('#souls');
   ui.put('souls', on, v => {
     box.hidden = !v;
