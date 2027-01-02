@@ -14,7 +14,7 @@ const ARENA={ name:text, version:num, materials:x => !!x&&typeof x==='object', p
   sky:{ type:text, radius:num, horizonColor:colour, midColor:colour, zenithColor:colour, horizonElevation:num, midElevation:num, zenithElevation:num, steps:num },
   'opening?':{ side:text, yaw:num, width:num, atRadius:num, closedBy:text }, 'emblem?':{ what:text, red:colour, cloth:colour }, 'groups?':{ far:text, gate:text } };
 const MATERIAL={ hex:colour, use:text, 'unlit?':flag, texture:x => x===null||!amiss(x,{ pattern:oneOf('speckle','pixel','planks','courses'), px:oneOf(64,128), cmPerTile:num, strength:share, 'world?':flag },'') };
-const PIECE={ name:text, group:text, stage:text, shape:oneOf('box','cylinder','cone'), location:at, rotation:turn, size:at, material:text, color:colour, visible:flag, castShadow:flag, 'sides?':x => Number.isInteger(x)&&x>=3, 'top?':num, 'faces?':oneOf('-x'),
+const PIECE={ name:text, group:text, shape:oneOf('box','cylinder','cone'), location:at, rotation:turn, size:at, material:text, visible:flag, castShadow:flag, 'sides?':x => Number.isInteger(x)&&x>=3, 'top?':num, 'faces?':oneOf('-x'),
   'crowd?':{ seat:num, phase:num, part:oneOf('body','wing','flag'), 'duck?':flag }, 'motion?':{ kind:oneOf('tide','flame','spark','pillar','ember','sway','cloth'), phase:num, 'base?':num, 'x?':num, 'y?':num, 'top?':num, 'len?':num } };
 test('data: every arena has the fields the drawing reads, spelled as it reads them, and every piece a material that is there', () => { assert.ok(ARENAS.length>=8);
   for (const f of ARENAS) { const J=read(f), no=amiss(J,ARENA,f); assert.equal(no,''); for (const [id,m] of Object.entries(J.materials)) assert.equal(amiss(m,MATERIAL,`${f} material ${id}`),'');

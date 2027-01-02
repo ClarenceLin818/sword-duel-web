@@ -24,9 +24,9 @@ function flat(tris, mat) { // [a, b, c, colour, how much lighter]
   const pos=[], col=[], k=new T.Color(), cache={}; for (const [a,b,c,h,j=0] of tris) { pos.push(...a,...b,...c); k.copy(cache[h]??=new T.Color(h)).multiplyScalar(1+j); for (let i=0;i<3;i++) col.push(k.r,k.g,k.b); }
   const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('color',new T.Float32BufferAttribute(col,3)); g.computeVertexNormals(); const m=new T.Mesh(g,mat); m.receiveShadow=true; return m; }
 
-// base: an arena file, for its light. arena: the Shogun's. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can walk through (see castle-map.js).
-export function buildSamurai(base, ramp, arena) { L.survey(); s0=7;
-  const G=new T.Group(), J={ ...base, ...LOOK }, M=LOOK.materials, solid=[], [bx,bz]=L.BOSS.at;
+// arena: the file of the Shogun's arena. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can walk through (see castle-map.js).
+export function buildSamurai(ramp, arena) { L.survey(); s0=7;
+  const G=new T.Group(), J=LOOK, M=LOOK.materials, solid=[], [bx,bz]=L.BOSS.at;
   // ---------- the land ----------
   const land=[]; for (const t of L.TRI) { const [a,b,c]=t.map(i => L.V[i]); if (Math.max(a[1],b[1],c[1])<=L.LOW+.01) continue; const x=(a[0]+b[0]+c[0])/3, z=(a[2]+b[2]+c[2])/3, y=(a[1]+b[1]+c[1])/3;
     const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2], nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, up=Math.abs(ny)/Math.hypot(nx,ny,nz), Z=L.zoneAt(x,z), q=Z?null:floorAt(x,z), n=noise(x/7,z/7); let col;
@@ -259,4 +259,4 @@ function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogD
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
 FORGET.castle=L.forget;
-WORLDS.castle=(M, ramp) => buildSamurai(M.kingdom,ramp,M.shogun);
+WORLDS.castle=(M, ramp) => buildSamurai(ramp,M.shogun);
