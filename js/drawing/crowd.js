@@ -1,11 +1,11 @@
 // Moves the crowd in the vertex shader. Shared by the arena previews and made to be copied into the browser version as it is.
 // Everything is cosmetic: nothing here may be read by the fight.
-import { axes } from '../definitions/arena-geometry.js';
+import { axesOfAngles } from '../definitions/arena-geometry.js';
 
 // Three numbers per vertex: the bird's own phase 0..1 (plus 1 for those that duck out of the camera's way), how much a flap lifts this
 // point (0 body, 1 wing tip), height above the seat in m.
-export function crowdData(piece, corner) {
-  const upAxis = axes(piece.rotation)[2],
+export function crowdVertexData(piece, corner) {
+  const upAxis = axesOfAngles(piece.rotation)[2],
     along =
       ((corner[0] - piece.location.x) * upAxis[0] +
         (corner[1] - piece.location.y) * upAxis[1] +
@@ -20,8 +20,8 @@ export function crowdData(piece, corner) {
 }
 
 // uTime in seconds, uCheer 0..1. P is the position in metres with y up; the arena's middle is at 0.
-export const CROWD_HEAD = 'attribute vec3 aCrowd;uniform float uTime,uCheer;\n';
-export const CROWD_BODY = `{
+export const CROWD_SHADER_HEAD = 'attribute vec3 aCrowd;uniform float uTime,uCheer;\n';
+export const CROWD_SHADER_BODY = `{
   float ph=fract(aCrowd.x), turn=atan(transformed.z,transformed.x)/6.2831853+.5, on=step(fract(ph*13.7),mix(.6,1.,uCheer));
   float hop=abs(sin(3.1415927*(uTime*(1.1+.8*fract(ph*7.3))+ph*5.)))*mix(.12,.4,uCheer)*on;
   float lap=mod(uTime,15.)/5.*1.2-.1, wave=lap>1.1?0.:max(0.,1.-abs(lap-turn)/.08); wave=wave*wave*(3.-2.*wave);
@@ -36,9 +36,9 @@ export const CROWD_BODY = `{
   }
 }`;
 
-// How loud the crowd is. Call cheer(CHEER.hit) when something happens and tick(dt) every frame, then hand level to uCheer.
-export const CHEER = { start: 0.6, hit: 0.45, parry: 0.7, heavy: 0.8, break: 0.9, win: 1 };
-export class Mood {
+// How loud the crowd is. Call cheer(CHEER_LEVELS.hit) when something happens and tick(dt) every frame, then hand level to uCheer.
+export const CHEER_LEVELS = { start: 0.6, hit: 0.45, parry: 0.7, heavy: 0.8, break: 0.9, win: 1 };
+export class CrowdMood {
   constructor() {
     this.level = 0;
     this.hold = 0;

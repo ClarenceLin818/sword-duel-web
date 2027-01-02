@@ -1,8 +1,8 @@
 // The shockwave of a boss's rage: a ring that runs outwards over the floor from his feet, with a flash where it starts and stones thrown up
 // as it passes.
-// Only for show. It is drawn from how far the wave has come by the rules (shocks in boss.js), so what is seen is what hurts.
+// Only for show. It is drawn from how far the wave has come by the rules (shockwaveDistance in boss.js), so what is seen is what hurts.
 import * as THREE from 'three';
-import { shocks } from '../engines/boss.js';
+import { shockwaveDistance } from '../engines/boss.js';
 const RING_STEPS = 64,
   STONES = 26,
   easeInOut = share => (share <= 0 ? 0 : share >= 1 ? 1 : share * share * (3 - 2 * share)),
@@ -10,7 +10,7 @@ const RING_STEPS = 64,
     const value = Math.sin(n * 127.1 + 3.7) * 43758.5453;
     return value - Math.floor(value);
   };
-export class Shock {
+export class ShockwaveView {
   // numbers: those of the wave, from the boss's own (spec.shock)
   constructor(scene, view, numbers) {
     this.S = numbers;
@@ -88,7 +88,7 @@ export class Shock {
   }
   draw(fighter, place, time) {
     const numbers = this.S,
-      way = shocks(fighter, time),
+      way = shockwaveDistance(fighter, time),
       start = fighter.state === 'ignite' ? way : -1;
     if (!(this.root.visible = start >= 0)) return;
     this.root.position.set(place.x, 0, place.z);

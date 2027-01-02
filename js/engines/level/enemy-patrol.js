@@ -1,6 +1,6 @@
 // How the enemies of a level walk when they fight nobody, how they give up and go home, and how everybody keeps apart.
-import { ISLAND } from './level-numbers.js';
-import { STEP, RULES } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS, FIGHT_RULES } from '../../rules/sim.js';
 import { wrap, far, holds } from './level-distances.js';
 
 export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
@@ -13,7 +13,7 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
       const state = this.s,
         mob = state.f[mobNo + 1],
         player = this.p,
-        cut = ISLAND.cut;
+        cut = LEVEL_ENGINE_RULES.cut;
       if (
         mob.mood !== 'after' ||
         mob.state !== 'free' ||
@@ -39,21 +39,21 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
         mob.eyesOn = this.follows(mob, this.me) ? this.me : -1;
         return true;
       }
-      mob.t += STEP;
-      mob.clipT += STEP;
+      mob.t += STEP_SECONDS;
+      mob.clipT += STEP_SECONDS;
       mob.block = false;
       const angle = Math.atan2(to[0] - mob.x, to[1] - mob.z),
-        most = 5 * STEP;
+        most = 5 * STEP_SECONDS;
       mob.face += Math.max(-most, Math.min(most, wrap(angle - mob.face)));
       const run = this.legs(mob, cut.run),
         changeX = Math.sin(angle) * run - mob.vx,
         changeZ = Math.cos(angle) * run - mob.vz,
         gap = Math.hypot(changeX, changeZ),
-        share = gap ? Math.min(1, (12 * STEP) / gap) : 0;
+        share = gap ? Math.min(1, (12 * STEP_SECONDS) / gap) : 0;
       mob.vx += changeX * share;
       mob.vz += changeZ * share;
-      mob.x += mob.vx * STEP;
-      mob.z += mob.vz * STEP;
+      mob.x += mob.vx * STEP_SECONDS;
+      mob.z += mob.vz * STEP_SECONDS;
       this.keep(mob);
       return true;
     }
@@ -77,17 +77,17 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
       return Math.min(speed, this.J[this.s.f.indexOf(mob) - 1]?.strides?.(mob) ?? speed);
     } // a mob who never runs doesn't run here either
     stroll(mob, place) {
-      mob.t += STEP;
-      mob.clipT += STEP;
+      mob.t += STEP_SECONDS;
+      mob.clipT += STEP_SECONDS;
       mob.block = false;
       let to = null,
         speed = 0,
         faces = null;
-      const ears = ISLAND.ears,
+      const ears = LEVEL_ENGINE_RULES.ears,
         shocked = mob.shock >= 0,
         hears = !shocked && mob.ear >= 0,
         away = mob.mood === 'back' && mob.eyesOn >= 0;
-      if (hears) mob.ear += STEP;
+      if (hears) mob.ear += STEP_SECONDS;
       if (shocked)
         faces = this.toward(mob, this.s.f[mob.spied]); // he stands and stares at the player
       else if (hears) {
@@ -95,7 +95,7 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
       else if (mob.mood === 'alert') [to, speed, faces] = this.inquire(mob);
       else if (mob.mood === 'back') {
         to = mob.home;
-        speed = away ? ISLAND.parts.pace : ISLAND.home;
+        speed = away ? LEVEL_ENGINE_RULES.parts.pace : LEVEL_ENGINE_RULES.home;
         if (away) faces = this.toward(mob, this.s.f[mob.eyesOn]);
         if (Math.hypot(to[0] - mob.x, to[1] - mob.z) < 0.2) {
           if (!away) mob.mood = 'home';
@@ -110,9 +110,9 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
         }
       } else if (place.patrol) {
         to = at(...place.patrol[mob.leg > 0 ? 1 : 0]);
-        speed = ISLAND.walk;
+        speed = LEVEL_ENGINE_RULES.walk;
         if (mob.rest > 0) {
-          mob.rest -= STEP;
+          mob.rest -= STEP_SECONDS;
           to = null;
         } else if (Math.hypot(to[0] - mob.x, to[1] - mob.z) < 0.15) {
           mob.leg = -mob.leg;
@@ -132,8 +132,8 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
                 ? mob.face
                 : mob.eyes,
         off = wrap(want - mob.face),
-        step = Math.min(kindOf(this.s.f.indexOf(mob) - 1).turns || 9, hears ? ears.turn : 5) * STEP;
-      if (hears && mob.ear >= ears.wait && Math.abs(off) < 0.1 && (mob.gaze += STEP) >= ears.looks) {
+        step = Math.min(kindOf(this.s.f.indexOf(mob) - 1).turns || 9, hears ? ears.turn : 5) * STEP_SECONDS;
+      if (hears && mob.ear >= ears.wait && Math.abs(off) < 0.1 && (mob.gaze += STEP_SECONDS) >= ears.looks) {
         mob.ear = -1;
         mob.gaze = 0;
       }
@@ -144,11 +144,11 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
         changeX = Math.sin(goes) * speed - mob.vx,
         changeZ = Math.cos(goes) * speed - mob.vz,
         gap = Math.hypot(changeX, changeZ),
-        share = gap ? Math.min(1, (12 * STEP) / gap) : 0;
+        share = gap ? Math.min(1, (12 * STEP_SECONDS) / gap) : 0;
       mob.vx += changeX * share;
       mob.vz += changeZ * share;
-      mob.x += mob.vx * STEP;
-      mob.z += mob.vz * STEP;
+      mob.x += mob.vx * STEP_SECONDS;
+      mob.z += mob.vz * STEP_SECONDS;
       this.keep(mob);
     }
     // The player and a mob are in each other's way as in a duel. Mobs ease each other apart, and so do friends, but a dash, roll or jump
@@ -174,7 +174,7 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
         .filter(player => !['dead', 'held', 'dash', 'roll'].includes(player.state) && player.air < 0);
       still.forEach((one, index) => {
         for (const other of still.slice(index + 1))
-          if (this.shares(one, other)) this.ease(one, other, 2 * RULES.radius, ISLAND.ease, this.yields(one, other, 0.5));
+          if (this.shares(one, other)) this.ease(one, other, 2 * FIGHT_RULES.radius, LEVEL_ENGINE_RULES.ease, this.yields(one, other, 0.5));
       });
       for (const oneNo of up)
         for (const otherNo of up)
@@ -182,7 +182,7 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
             this.ease(
               state.f[oneNo + 1],
               state.f[otherNo + 1],
-              (kindOf(oneNo).wide || RULES.radius) + (kindOf(otherNo).wide || RULES.radius),
+              (kindOf(oneNo).wide || FIGHT_RULES.radius) + (kindOf(otherNo).wide || FIGHT_RULES.radius),
               3,
               0.5,
             );
@@ -192,7 +192,7 @@ export const withPatrol = (Base, { TOP, kindOf, feet, at }) =>
     // Moves two apart who stand nearer than this, at most so fast. k: how much of it falls to the first one.
     ease(one, other, room, fast, share) {
       const distance = far(one, other),
-        over = Math.min(room - distance, fast * STEP);
+        over = Math.min(room - distance, fast * STEP_SECONDS);
       if (over <= 0) return;
       const alongX = distance > 0.001 ? (other.x - one.x) / distance : 0,
         alongZ = distance > 0.001 ? (other.z - one.z) / distance : 1;

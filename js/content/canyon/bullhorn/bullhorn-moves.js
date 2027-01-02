@@ -1,38 +1,39 @@
 // Bullhorn, a bull twice the size of a fighter with a whole tree log for a club. His size, moves and skeleton. No drawing and no rules
 // here, only numbers.
-// Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward]. Built like big-chop-moves.js, but
+// Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up, forward]. Built like
+// big-chop-moves.js, but
 // a log has no edge.
 import {
-  R,
-  add,
-  cross,
-  frame,
-  put,
-  elbow,
-  trunkOf,
-  shoulderOf,
-  legs,
-  arm,
-  heaved,
-  ease,
-  smooth,
-  track,
-  along,
-  sharing,
-  facing,
-  mixedTurn,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  boneFrame,
+  pointOnBone,
+  elbowPole,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  placeArm,
+  holdHeavyWeapon,
+  easeInOut,
+  smoothBetween,
+  trackAt,
+  valueAlong,
+  playAtClassTimes,
+  mixTurns,
+  mixPosesWithTurn,
   sub,
   dot,
   len,
   unit,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-import { VARIANTS } from '../../../definitions/weapon-classes.js';
-export { along };
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
-const HURT = blows('bullhorn'); // damage and posture of every attack
-export const SCALE = 2;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+import { WEAPON_VARIANTS } from '../../../definitions/weapon-classes.js';
+export { valueAlong };
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('bullhorn'); // damage and posture of every attack
+export const BODY_SCALE = 2;
+export const BODY_SIZES = {
   hip: 0.64,
   spine: 0.8,
   shoulder: [0.39, 1.23, 0],
@@ -54,7 +55,7 @@ export const BODY = {
 // r: right fist; rd: from it towards the thick end; ed: which side of the log is up, so that it doesn't spin in his hands; l: the left hand
 // when it is free; two: 1 while it holds the log too. sl: how far the right fist has slid up the log from there;
 // turn: how far his hips are turned (his chest is c[1]). er, el: how far each elbow swings outwards and up from hanging, in degrees.
-export const GRIP = VARIANTS.treelog.grip; // how far below the right fist the left one holds the log
+export const GRIP_POINTS = WEAPON_VARIANTS.treelog.grip; // how far below the right fist the left one holds the log
 // He stands with the log over his right shoulder.
 const GUARD = {
   p: [0, -0.05, 0],
@@ -80,48 +81,53 @@ const GUARD = {
 // x points right, y up along the part (for arms, legs and the log: from the joint outwards), z forwards.
 export function bossBones(pose) {
   const [pitch, yaw, roll] = pose.c,
-    body = BODY,
+    body = BODY_SIZES,
     frames = {};
-  frames.pelvis = frame([pose.p[0], body.hip + pose.p[1], pose.p[2]], pitch * 0.35, pose.turn, roll * 0.4);
-  frames.chest = frame(put(frames.pelvis, [0, body.spine - body.hip, 0]), pitch, yaw, roll);
-  frames.head = frame(put(frames.chest, [0, body.neck - body.spine, body.headZ]), pitch * 0.35 + pose.look, yaw * 0.25, roll * 0.5);
-  const { hands, at, dir, edge } = heaved(body, pose, frames, GRIP);
-  frames.log = { at, y: dir, z: edge, x: cross(dir, edge) };
+  frames.pelvis = boneFrame([pose.p[0], body.hip + pose.p[1], pose.p[2]], pitch * 0.35, pose.turn, roll * 0.4);
+  frames.chest = boneFrame(pointOnBone(frames.pelvis, [0, body.spine - body.hip, 0]), pitch, yaw, roll);
+  frames.head = boneFrame(
+    pointOnBone(frames.chest, [0, body.neck - body.spine, body.headZ]),
+    pitch * 0.35 + pose.look,
+    yaw * 0.25,
+    roll * 0.5,
+  );
+  const { hands, at, dir, edge } = holdHeavyWeapon(body, pose, frames, GRIP_POINTS);
+  frames.log = { at, y: dir, z: edge, x: crossProduct(dir, edge) };
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    arm(
+    placeArm(
       frames,
       side,
-      shoulderOf(body, frames.chest, sign),
+      shoulderPoint(body, frames.chest, sign),
       hands[side],
       body.upper,
       body.fore,
-      elbow(frames.chest, sign, pose['e' + side]),
+      elbowPole(frames.chest, sign, pose['e' + side]),
       true,
     );
   }
-  legs(frames, body, pose, 0.25, -8);
+  placeLegs(frames, body, pose, 0.25, -8);
   return frames;
 }
 // The log in real metres, from his fist to its end. This is what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const frame = bossBones(pose).log;
-  return { log: [0, BODY.log].map(y => add(frame.at, frame.y, y).map(value => value * SCALE)) };
+  return { log: [0, BODY_SIZES.log].map(y => addVectors(frame.at, frame.y, y).map(value => value * BODY_SCALE)) };
 }
 // How far the left fist is from the log while it should hold it.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   if (pose.two < 0.99) return 0;
   const bones = bossBones(pose);
-  return len(sub(add(bones.fore_l.at, bones.fore_l.y, BODY.fore), add(bones.log.at, bones.log.y, -GRIP)));
+  return len(sub(addVectors(bones.fore_l.at, bones.fore_l.y, BODY_SIZES.fore), addVectors(bones.log.at, bones.log.y, -GRIP_POINTS)));
 };
 
 // ---------- sampling ----------
 export function bossPose(clip, time) {
   const pose = posed(clip, time);
-  pose.led = ledAt(clip, time);
-  pose.low = lowOf(clip);
+  pose.led = ruleShareAt(clip, time);
+  pose.low = levelRuleCounts(clip);
   return pose;
 }
 function posed(clip, time) {
@@ -138,10 +144,10 @@ function posed(clip, time) {
     pose = {};
   for (const name in GUARD)
     pose[name] = Array.isArray(GUARD[name])
-      ? GUARD[name].map((unused, index) => smooth(time, earlier, before, after, later, key => key[name][index]))
-      : smooth(time, earlier, before, after, later, key => key[name]);
-  [pose.rd, pose.ed] = facing(before, after, key =>
-    smooth(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
+      ? GUARD[name].map((unused, index) => smoothBetween(time, earlier, before, after, later, key => key[name][index]))
+      : smoothBetween(time, earlier, before, after, later, key => key[name]);
+  [pose.rd, pose.ed] = mixTurns(before, after, key =>
+    smoothBetween(time, earlier && key(earlier), key(before), key(after), later && key(later), x => x.v),
   );
   return pose;
 }
@@ -153,10 +159,10 @@ const copy = key => {
   pose.ed = unit(pose.ed);
   return pose;
 };
-export const mixPose = (from, to, share) => mixedTurn(from, to, share, GUARD);
+export const mixBossPoses = (from, to, share) => mixPosesWithTurn(from, to, share, GUARD);
 // Heavy steps, the log bouncing a little on his shoulder. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes
 // forwards and to the right.
-export const STRIDE = { cycle: 1.05, speed: 2.6 };
+export const STRIDE_LENGTH = { cycle: 1.05, speed: 2.6 };
 export function bossWalk(phase, ahead, aside, strength) {
   const pose = copy(GUARD),
     foot = phaseNow => {
@@ -194,25 +200,25 @@ const LEAD = 0.09,
   FPS = 60;
 // The right fist from the middle of his chest, for a log that points this far to the side of his chest and this far up.
 const reach = (side, up) => {
-  const aim = Math.max(-100, Math.min(100, side)) * R,
+  const aim = Math.max(-100, Math.min(100, side)) * RADIANS_PER_DEGREE,
     sin = Math.sin(aim),
-    high = ease(up / 135);
+    high = easeInOut(up / 135);
   return [0.29 * sin + 0.06, (up < 0 ? 0.004 * up : 0) + 0.09 + 0.68 * high, 0.66 - 0.22 * Math.abs(sin) - 0.27 * high];
 };
-const chestOf = pose => trunkOf(BODY, pose, 0.35).chest;
+const chestOf = pose => trunkBones(BODY_SIZES, pose, 0.35).chest;
 const inChest = (pose, point) => {
   const chest = chestOf(pose),
     offset = sub(point, chest.at);
   return [dot(offset, chest.x), dot(offset, chest.y), dot(offset, chest.z)];
 };
 const points = ([side, up]) => {
-  const angle = side * R,
-    hit = up * R;
+  const angle = side * RADIANS_PER_DEGREE,
+    hit = up * RADIANS_PER_DEGREE;
   return [Math.sin(angle) * Math.cos(hit), Math.sin(hit), Math.cos(angle) * Math.cos(hit)];
 };
 const STAND = (() => {
   const y = unit(GUARD.rd),
-    at = [Math.atan2(y[0], y[2]) / R, Math.asin(y[1]) / R];
+    at = [Math.atan2(y[0], y[2]) / RADIANS_PER_DEGREE, Math.asin(y[1]) / RADIANS_PER_DEGREE];
   return { log: at, hand: sub(inChest(GUARD, GUARD.r), reach(at[0] - GUARD.c[1], at[1])) };
 })();
 // Which side of the log is up at every sample: carried along without rolling, and turned back evenly to where it was.
@@ -245,12 +251,12 @@ function sides(dirs, first) {
         y.map(value => value * dot(GUARD.ed, y)),
       ),
     ),
-    off = Math.atan2(dot(cross(edge, to), y), dot(edge, to)),
+    off = Math.atan2(dot(crossProduct(edge, to), y), dot(edge, to)),
     count = dirs.length - 1;
   return carried.map((list, i) =>
-    add(
+    addVectors(
       list.map(x => x * Math.cos((off * i) / count)),
-      cross(dirs[i], list),
+      crossProduct(dirs[i], list),
       Math.sin((off * i) / count),
     ),
   );
@@ -266,7 +272,7 @@ function flow(move, swing) {
             .filter(point => point[0] < start.chain - 0.001)
             .slice(-2)
             .map(([time, ...values]) => [time - start.chain, ...values]),
-          [0, ...track(start.lines[name], start.chain)],
+          [0, ...trackAt(start.lines[name], start.chain)],
         ];
       return (lines[name] = [...(was || [[0, ...rest]]), ...rows, [total, ...rest]]);
     };
@@ -278,7 +284,7 @@ function flow(move, swing) {
       push: line('push', [0]),
       look: line('look', [GUARD.look]),
     },
-    go = time => (move.go ? along(move.go, time) / SCALE : 0);
+    go = time => (move.go ? valueAlong(move.go, time) / BODY_SCALE : 0);
   const feet = ['right', 'left'].map((name, i) => {
     const first = start ? start.feet[i] : i ? GUARD.fl : GUARD.fr,
       steps = (swing[name] || []).map(([start, end, x, z, hit = 0.07]) => ({ a: start, b: end, h: hit, to: [x, 0, z + go(end)] }));
@@ -291,7 +297,7 @@ function flow(move, swing) {
         }
         if (time > step.a) {
           const share = (time - step.a) / (step.b - step.a),
-            eased = ease((share - 0.14) / 0.72);
+            eased = easeInOut((share - 0.14) / 0.72);
           at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
           at[1] += step.h * Math.sin(share * Math.PI) ** 0.6;
         }
@@ -302,7 +308,7 @@ function flow(move, swing) {
   });
   const count = Math.round(total * FPS),
     list = Array.from({ length: count + 1 }, (unused, i) => (i / count) * total),
-    at = list.map(item => track(lineTracks.log, item)),
+    at = list.map(item => trackAt(lineTracks.log, item)),
     dirs = at.map(points),
     edges = sides(dirs, start ? start.ed : GUARD.ed),
     begins = swing.log[0][0],
@@ -311,20 +317,20 @@ function flow(move, swing) {
     const pose = {
       ...GUARD,
       t: +item.toFixed(4),
-      p: track(lineTracks.hips, item),
-      c: track(lineTracks.body, item),
-      sl: track(lineTracks.slide, item)[0],
-      look: track(lineTracks.look, item)[0],
+      p: trackAt(lineTracks.hips, item),
+      c: trackAt(lineTracks.body, item),
+      sl: trackAt(lineTracks.slide, item)[0],
+      look: trackAt(lineTracks.look, item)[0],
       fr: feet[0](item),
       fl: feet[1](item),
     };
-    pose.turn = track(lineTracks.body, item + LEAD)[1] * 0.58;
-    if (!start) pose.turn = GUARD.turn + (pose.turn - GUARD.turn) * ease(item / 0.12);
-    const row = (start ? 0 : 1 - ease(item / begins)) + ease((item - ends) / (total - ends)),
+    pose.turn = trackAt(lineTracks.body, item + LEAD)[1] * 0.58;
+    if (!start) pose.turn = GUARD.turn + (pose.turn - GUARD.turn) * easeInOut(item / 0.12);
+    const row = (start ? 0 : 1 - easeInOut(item / begins)) + easeInOut((item - ends) / (total - ends)),
       hand = reach(at[i][0] - pose.c[1], at[i][1]).map((value, axis) => value + STAND.hand[axis] * row);
     pose.rd = dirs[i];
     pose.ed = edges[i];
-    pose.r = add(put(chestOf(pose), hand), dirs[i], track(lineTracks.push, item)[0]);
+    pose.r = addVectors(pointOnBone(chestOf(pose), hand), dirs[i], trackAt(lineTracks.push, item)[0]);
     return pose;
   });
   return { keys, lines };
@@ -332,7 +338,7 @@ function flow(move, swing) {
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs.
 // Clarence, 31 Dec 2026.
-const share = sharing('treelog', NUMBERS.bullhorn);
+const share = playAtClassTimes('treelog', ENEMY_NUMBERS.bullhorn);
 // hits: when each blow can land. by: with the log; front: also hits everyone straight ahead up to this far, for the ram and the slam, which
 // he does with his whole body or into the ground. go: metres travelled by time. aim: until when he still turns to the player. chain: from
 // here the next move of a string can start.
@@ -677,7 +683,7 @@ const stepped = move => {
         const way = Math.hypot(end[foot][0] - start[foot][0], end[foot][2] - start[foot][2]),
           step = Math.min(0.45, end.t - start.t),
           share = Math.max(0, Math.min(1, (time - start.t) / step)),
-          eased = ease(share);
+          eased = easeInOut(share);
         pose[foot] = start[foot].map((value, x) => value + (end[foot][x] - value) * eased);
         if (way > 0.015) pose[foot][1] += Math.min(0.07, 0.02 + way * 0.25) * Math.sin(share * Math.PI);
       }

@@ -1,12 +1,20 @@
 // The Scout Sergeant's looks: the Scout's body with a buzz cut and a stern face in place of the cap and the smile, a row of gold medals in
 // place of the sash, and a short stick for each hand.
 // Real centimetres in the resting pose, as in small-body-kit.js. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD } from '../../../engines/small-enemies/round-head.js';
-import { PARTS as SCOUT, PAINT as HIS } from '../scout/scout-model.js';
-export { WOOD } from '../scout/scout-model.js';
-const { part, loft, limb, disc, drawn } = kit;
-export const PAINT = { ...HIS, gold: '#F7B52C', gold2: '#FFE07A', red: '#D8483A', blue: '#3F6FD0', hair: '#4A3A36', stubble: '#4A5F7C' };
+import { MODEL_PARTS as SCOUT, PAINT_COLORS as HIS } from '../scout/scout-model.js';
+export { STICK_PAINT } from '../scout/scout-model.js';
+const { part, loft, limb, disc, drawn } = modelKit;
+export const PAINT_COLORS = {
+  ...HIS,
+  gold: '#F7B52C',
+  gold2: '#FFE07A',
+  red: '#D8483A',
+  blue: '#3F6FD0',
+  hair: '#4A3A36',
+  stubble: '#4A5F7C',
+};
 export { HEAD };
 
 // The chest is the Scout's up to where his sash begins, and without the pocket flaps, which would show between the medals.
@@ -202,14 +210,14 @@ const head = drawn(() => {
   sulk(5.6, 2.2, 17.2, 3.6, HEAD.mouth + 0.4, 'ink');
 });
 // How open his eyes and mouth are in each mood, as in express in view.js. He doesn't smile when he wins either.
-export const MOODS = {
+export const FACE_EXPRESSIONS = {
   focus: [1, 1, 0.55, 0],
   shout: [1, 1, 1.35, 0],
   smirk: [0.9, 1, 0.55, 0],
   happy: [0.95, 1, 0.55, 0],
   sad: [0.8, 1, 0.55, 0],
 };
-export const PARTS = [
+export const MODEL_PARTS = [
   ...SCOUT.filter(part => !['eyes', 'pupils', 'mouth'].includes(part.group)).map(part =>
     part.bone === 'spine_03'
       ? chest(part)
@@ -239,4 +247,4 @@ const [stick] = drawn(() => {
   loft([at(51, 4.1), at(64, 4.9), at(70, 5.0)], 'wood');
   loft([at(69.5, 5.0), at(73, 4.1)], 'pale');
 });
-export const STICKS = { name: 'Two sticks', base: 10, hit: [14, 72, 0], tip: 73, butt: -15, part: stick };
+export const TWO_STICKS_MODEL = { name: 'Two sticks', base: 10, hit: [14, 72, 0], tip: 73, butt: -15, part: stick };

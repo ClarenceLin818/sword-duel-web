@@ -2,9 +2,9 @@
 // the
 // same kind of clips. Real centimetres in the resting pose: x to his left, y backwards, z up. Our own design, a small cousin of Big Toast:
 // the same round head, uniform and big eyes, but blue, with a cap and one plain stick.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { roundHead } from '../../../engines/small-enemies/round-head.js';
-export const PAINT = {
+export const PAINT_COLORS = {
   skin: '#5DB4F0',
   cheek: '#83CDFB',
   white: '#FFFDF6',
@@ -29,9 +29,9 @@ export const PAINT = {
   tongue: '#E5533D',
 };
 // The stick's colours.
-export const WOOD = { wood: '#9A6A3E', wood2: '#7C5230', pale: '#E2BD85', wrap: '#D8483A', leaf: '#6FA84A' };
+export const STICK_PAINT = { wood: '#9A6A3E', wood2: '#7C5230', pale: '#E2BD85', wrap: '#D8483A', leaf: '#6FA84A' };
 
-const { part, loft, ring, blob, box, limb, disc, drawn } = kit;
+const { part, loft, ring, blob, box, limb, disc, drawn } = modelKit;
 
 // ---------- body ----------
 const body = drawn(() => {
@@ -346,7 +346,7 @@ const cap = drawn(() => {
 const [ball, ...face] = roundHead();
 ball.v.push(...cap[0].v);
 ball.c.push(...cap[0].c);
-export const PARTS = [...body, ball, ...face];
+export const MODEL_PARTS = [...body, ball, ...face];
 
 // ---------- the stick ----------
 // As data/weapons/models.json has weapons, with the line they strike along (hit): y runs from the right hand to the tip, x towards the
@@ -390,4 +390,4 @@ const [stick] = drawn(() => {
     0.3,
   ); // the stub of a twig that still has a leaf
 });
-export const STICK = { name: 'Stick', base: 10, hit: [14, 88, 0], tip: 89, butt: -46, part: stick };
+export const STICK_MODEL = { name: 'Stick', base: 10, hit: [14, 88, 0], tip: 89, butt: -46, part: stick };

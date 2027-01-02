@@ -1,19 +1,21 @@
 // Draws a boss: his body, his face, the trails of his weapon and what burns or shines on him. It only reads the state.
-import { deathOf, struckDead, dying } from '../definitions/death-clips.js';
-import { tinted, tints } from './effects-view.js';
-import { RED, YELLOW, warner, tones, painted, around, Gleam } from './flash-view.js';
+import { deathClipFor, isKillingStrike, isDyingClip } from '../definitions/death-clips.js';
+import { newTint, updateTint } from './effects-view.js';
+import { RED_FLASH, YELLOW_FLASH_COLOR, newWarning, chooseWarningTone, flashPaint, drawAround, WeaponGleam } from './flash-view.js';
 import * as THREE from 'three';
-import { Shock } from './shockwave.js';
-import { KITS } from '../definitions/registry.js'; import { kitOf, pace, flares } from '../engines/boss.js';
-import { warning, gleam, yellows, typeOf, ARMS } from '../rules/sim.js';
-import { HAUL } from '../definitions/moves.js';
-import { GIANTS } from '../definitions/registry.js';
-import { ledOf } from '../definitions/handling.js';
+import { ShockwaveView } from './shockwave.js';
+import { KITS_BY_WEAPON } from '../definitions/registry.js';
+import { kitOf, attackPace, shockwaveFlash } from '../engines/boss.js';
+import { warningStrength, flashStrength, flashesYellow, attackTypeOf, WEAPON_STATS } from '../rules/sim.js';
+import { HAUL_CLIPS } from '../definitions/moves.js';
+import { LARGE_ENEMY_LOOKS } from '../definitions/registry.js';
+import { ruleShareBetween } from '../definitions/handling.js';
 const easeInOut = share => (share <= 0 ? 0 : share >= 1 ? 1 : share * share * (3 - 2 * share)),
   GLOWS = ['flames'];
 
-// How each boss looks stands in his <id>-look.js, by the name of his weapon (GIANTS in registry.js). What is in a look: moves: a file with
-// bossPose, bossWalk, bossBones, bossSticks, mixPose, SCALE, STRIDE and BODY.
+// How each boss looks stands in his <id>-look.js, by the name of his weapon (LARGE_ENEMY_LOOKS in registry.js). What is in a look: moves: a
+// file with
+// bossPose, bossWalk, bossBones, weaponLines, mixBossPoses, BODY_SCALE, STRIDE_LENGTH and BODY_SIZES.
 // parts, paint, fury: his model, and the colours that change at half health, over the colour in between. eyes, pupils, mouth: how high the
 // middle of each is on his head.
 // hands: whose weapons leave a trail. chest: how high the middle of his chest is, in metres. brows: seen all the time, or only when he is
@@ -37,7 +39,7 @@ const easeInOut = share => (share <= 0 ? 0 : share >= 1 ? 1 : share * share * (3
 // it happened(event),
 // which gets every event of the fight.
 // Red hands before a grab, from and until these seconds, with a slow beat.
-export const reddish = ([from, to], seconds) =>
+export const handRedness = ([from, to], seconds) =>
   seconds < from || seconds > to
     ? 0
     : Math.min(1, (seconds - from) / 0.05, (to - seconds) / 0.14) * (0.86 + 0.14 * Math.cos((seconds - from) * 14));
@@ -52,14 +54,14 @@ const swing = seconds =>
     : seconds < 0.04
       ? Math.sin(((seconds / 0.04) * Math.PI) / 2)
       : Math.exp(-(seconds - 0.04) / 0.14) * Math.cos(((seconds - 0.04) * 2 * Math.PI) / 0.19);
-export class Giant {
+export class LargeEnemyView {
   // view lends its toon paint, outline and scene
   constructor(view, arms) {
     this.view = view;
     this.arms = arms;
-    const look = (this.is = GIANTS[arms]);
-    const skin = view.toon({ vertexColors: true }, (this.hit = { value: 0, ill: tinted() }), look.glow && (this.shine = { value: 0 })),
-      weapon = view.toon({ vertexColors: true }, (this.warn = warner()), look.blaze && (this.blaze = { value: 0 })),
+    const look = (this.is = LARGE_ENEMY_LOOKS[arms]);
+    const skin = view.toon({ vertexColors: true }, (this.hit = { value: 0, ill: newTint() }), look.glow && (this.shine = { value: 0 })),
+      weapon = view.toon({ vertexColors: true }, (this.warn = newWarning()), look.blaze && (this.blaze = { value: 0 })),
       glove = view.toon({ vertexColors: true }, (this.glove = { value: 0 })),
       glow = new THREE.MeshBasicMaterial({ vertexColors: true });
     this.root = new THREE.Group();
@@ -187,18 +189,18 @@ export class Giant {
     });
     this.lit0 = new THREE.Vector3();
     this.lit1 = new THREE.Vector3();
-    this.gleams = look.hands.map(() => new Gleam(view.S));
+    this.gleams = look.hands.map(() => new WeaponGleam(view.S));
     this.base = new THREE.Group();
     this.far = new THREE.Group();
     view.S.add(this.base, this.far);
     this.extras = (look.extras?.() || []).map(Extra => new Extra(Extra.absolute ? this.far : this.base, view, this));
-    const spec = KITS[arms].spec;
-    if (spec.hot) this.extras.push(new Shock(this.base, view, spec.shock));
+    const spec = KITS_BY_WEAPON[arms].spec;
+    if (spec.hot) this.extras.push(new ShockwaveView(this.base, view, spec.shock));
     // base: lies as high as the floor he stands on. An extra that is absolute knows about heights itself
     if (look.gait) this.gait = new look.gait(view, this);
   }
   pose(sim, boss, deltaSeconds, extra) {
-    const { bossPose, bossWalk, mixPose, STRIDE } = this.is.moves,
+    const { bossPose, bossWalk, mixBossPoses, STRIDE_LENGTH } = this.is.moves,
       kit = kitOf(boss),
       clips = (boss.hot && (kit.clips2 || kit.wild)) || kit.clips,
       state = sim.s,
@@ -215,16 +217,20 @@ export class Giant {
     this.calm = near(this.calm || 0, this.idle, 0.35);
     this.stoop = near(this.stoop || 0, boss.state === 'free' && boss.mood === 'alert' && boss.task === 3 && boss.ear < 0, 0.4);
     const foot = Math.floor(this.phase * 2);
-    this.phase = (this.phase + (deltaSeconds / STRIDE.cycle) * Math.min(1.4, speed / STRIDE.speed + Math.min(0.5, speed))) % 1;
+    this.phase =
+      (this.phase + (deltaSeconds / STRIDE_LENGTH.cycle) * Math.min(1.4, speed / STRIDE_LENGTH.speed + Math.min(0.5, speed))) % 1;
     if (Math.floor(this.phase * 2) !== foot && speed > 0.5 && boss.state === 'free' && !this.gait) this.onStep?.();
     if (boss.state === 'attack') {
       pose = this.gait?.attack(boss, time) || bossPose(kit.M[boss.move], time, boss.far);
       clipId = boss.move;
     } else if (boss.state === 'dead') {
       // a critical strike that kills looks different from in front and from behind
-      if (!dying(this.id)) {
+      if (!isDyingClip(this.id)) {
         const player = sim.team.find(player => player.move === 'critical' && sim.executes(player));
-        this.end = deathOf({ behind: boss.backed, by: player ? ARMS[player.w].type : '', cause: boss.cause }, name => !!clips[name]);
+        this.end = deathClipFor(
+          { behind: boss.backed, by: player ? WEAPON_STATS[player.w].type : '', cause: boss.cause },
+          name => !!clips[name],
+        );
       }
       clipId = this.end;
       pose = bossPose(clips[clipId], Math.min(clips[clipId].total, time));
@@ -262,7 +268,7 @@ export class Giant {
       this.on = this.is.flows && this.playing;
       this.blend = 0;
       this.fade =
-        clipId === 'struck' || clipId === 'hit' || clipId === 'stagger' || clipId === 'seized' || struckDead(clipId)
+        clipId === 'struck' || clipId === 'hit' || clipId === 'stagger' || clipId === 'seized' || isKillingStrike(clipId)
           ? 0.05
           : clipId === 'free'
             ? 0.25
@@ -288,21 +294,22 @@ export class Giant {
     if (was && this.blend < this.fade) {
       const goal = pose,
         share = easeInOut(this.blend / this.fade);
-      pose = mixPose(was, goal, share);
-      pose.led = ledOf(was, goal, share);
+      pose = mixBossPoses(was, goal, share);
+      pose.led = ruleShareBetween(was, goal, share);
       pose.low = (was.low ?? 1) + ((goal.low ?? 1) - (was.low ?? 1)) * share;
     }
     this.now = pose;
-    return boss.state === 'hit' || struckDead(clipId) ? this.hauled(sim, boss, pose, time) : this.shaken(sim, boss, pose);
+    return boss.state === 'hit' || isKillingStrike(clipId) ? this.hauled(sim, boss, pose, time) : this.shaken(sim, boss, pose);
   }
-  // A critical strike: as long as the weapon is in him it drags his hips along, by the way that weapon goes (HAUL in moves.js), and lets go
+  // A critical strike: as long as the weapon is in him it drags his hips along, by the way that weapon goes (HAUL_CLIPS in moves.js), and
+  // lets go
   // of them when it is torn out.
   hauled(sim, boss, pose, time) {
     const player = sim.team.find(player => player.move === 'critical' && player.state === 'attack');
     if (!player || time <= 0 || time > HAULED + 0.2) return pose;
-    const type = ARMS[player.w].type,
-      [side, up, away] = HAUL[type](Math.min(time, HAULED)),
-      share = (time < HAULED ? 1 : 1 - easeInOut((time - HAULED) / 0.2)) / this.is.moves.SCALE,
+    const type = WEAPON_STATS[player.w].type,
+      [side, up, away] = HAUL_CLIPS[type](Math.min(time, HAULED)),
+      share = (time < HAULED ? 1 : 1 - easeInOut((time - HAULED) / 0.2)) / this.is.moves.BODY_SCALE,
       sinFace = Math.sin(boss.face),
       cosFace = Math.cos(boss.face),
       x = boss.x - player.x,
@@ -376,13 +383,13 @@ export class Giant {
     return shaken;
   }
   draw(sim, boss, place, deltaSeconds, extra, flashSize) {
-    const quick = pace(boss),
-      { bossBones, SCALE, BODY } = this.is.moves,
+    const quick = attackPace(boss),
+      { bossBones, BODY_SCALE, BODY_SIZES } = this.is.moves,
       look = this.is,
       clips = kitOf(boss).clips;
     extra *= quick;
     this.sim = sim;
-    tints(this.hit.ill, boss, this.view.time, deltaSeconds);
+    updateTint(this.hit.ill, boss, this.view.time, deltaSeconds);
     this.gait?.start(boss, place, deltaSeconds);
     const stance = (this.shown = this.pose(sim, boss, deltaSeconds, extra)),
       pose = this.gait ? this.gait.treads(stance, deltaSeconds) : stance,
@@ -395,7 +402,7 @@ export class Giant {
     this.yaw = boss.face;
     root.rotation.y = boss.face;
     const set = (group, bone) => {
-      const scale = SCALE;
+      const scale = BODY_SCALE;
       group.matrix.fromArray([
         bone.x[0] * scale,
         -bone.x[1] * scale,
@@ -420,7 +427,7 @@ export class Giant {
       let bone = bones[boneName];
       if (!bone && boneName.startsWith('flame')) {
         const arm = bones['stick_' + boneName.slice(-1)];
-        bone = { at: arm.at.map((value, i) => value + arm.y[i] * BODY.mallow), x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+        bone = { at: arm.at.map((value, i) => value + arm.y[i] * BODY_SIZES.mallow), x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
       }
       set(this.bones[boneName], bone);
     }
@@ -523,30 +530,30 @@ export class Giant {
       }
     }
     this.hit.value = boss.flash < 0.35 ? flashSize * Math.max(0, Math.min(1, 1 - (boss.flash - 0.1) / 0.25)) : 0;
-    const hit = ARMS[this.arms].M[boss.move]?.hit;
-    const early = ARMS[this.arms].M[boss.move]?.alarm != null;
+    const hit = WEAPON_STATS[this.arms].M[boss.move]?.hit;
+    const early = WEAPON_STATS[this.arms].M[boss.move]?.alarm != null;
     const sooner = early || quick === 1 ? boss.t + extra : hit - (hit - boss.t - extra) / quick;
-    this.flash = warning(boss, sooner, quick);
-    this.warn.value = painted(this.flash, gleam(boss, sooner, quick));
-    if (boss.state === 'ignite') this.warn.value = flares(boss, boss.t + extra);
+    this.flash = warningStrength(boss, sooner, quick);
+    this.warn.value = flashPaint(this.flash, flashStrength(boss, sooner, quick));
+    if (boss.state === 'ignite') this.warn.value = shockwaveFlash(boss, boss.t + extra);
     if (look.reddens) this.warn.value = Math.max(this.warn.value, look.reddens(boss, boss.t + extra));
     this.glove.value = Math.max(
       this.hit.value,
-      typeOf(boss) !== 'grab'
+      attackTypeOf(boss) !== 'grab'
         ? 0
         : kitOf(boss).M[boss.move].reds
-          ? reddish(kitOf(boss).M[boss.move].reds, boss.t + extra)
+          ? handRedness(kitOf(boss).M[boss.move].reds, boss.t + extra)
           : this.warn.value,
     );
-    tones(this.warn, boss);
-    if (groups.arms && this.hit.value > this.warn.value) this.warn.tone.value = RED;
+    chooseWarningTone(this.warn, boss);
+    if (groups.arms && this.hit.value > this.warn.value) this.warn.tone.value = RED_FLASH;
     if (groups.arms)
       // before an attack that can't be parried his weapon turns red, never the body; as long before the blow when he is fast
       this.warn.value = Math.max(this.warn.value, this.hit.value); /* bare arms turn red with the rest of him when he is hit */
     root.updateMatrixWorld(true);
     this.head.set(0, 0.72, 0).applyMatrix4(this.bones.head.matrixWorld);
     this.trail(boss, boss.t + extra);
-    this.shines(boss, pose, bones, gleam(boss, sooner, quick));
+    this.shines(boss, pose, bones, flashStrength(boss, sooner, quick));
     this.base.position.y = place.y || 0;
     for (const extraPart of this.extras) extraPart.draw(boss, root.position, boss.t + extra, deltaSeconds);
   }
@@ -558,7 +565,7 @@ export class Giant {
     this.is.hands.forEach((hand, i) => {
       const glow = this.gleams[i],
         own = move && this.is.gleams?.(pose, bones),
-        way = move && (own ? i === 0 && own : (!struck.length || struck.includes(hand)) && this.is.moves.bossSticks(pose)[hand]);
+        way = move && (own ? i === 0 && own : (!struck.length || struck.includes(hand)) && this.is.moves.weaponLines(pose)[hand]);
       if (!way) return glow.hide();
       const [a, b] = way.map(([x, y, z], j) => this['lit' + j].set(-x, y, z).applyMatrix4(this.root.matrixWorld));
       glow.show(share, this.flash, a, b);
@@ -583,7 +590,7 @@ export class Giant {
   // Where the head of his weapon is, or his hand.
   mallow(i) {
     if (this.is.lands) return new THREE.Vector3().setFromMatrixPosition(this.bones[this.is.lands[i]].matrixWorld);
-    return new THREE.Vector3(0, this.is.moves.BODY.mallow ?? 0.12, 0).applyMatrix4(
+    return new THREE.Vector3(0, this.is.moves.BODY_SIZES.mallow ?? 0.12, 0).applyMatrix4(
       (
         this.bones.hammer ||
         this.bones.axe ||
@@ -596,7 +603,7 @@ export class Giant {
     );
   }
   trail(boss, time) {
-    const { bossPose, bossSticks } = this.is.moves,
+    const { bossPose, weaponLines } = this.is.moves,
       move =
         boss.state === 'attack' &&
         (!kitOf(boss).steady?.includes(boss.move) || kitOf(boss).streaks?.includes(boss.move)) &&
@@ -610,11 +617,11 @@ export class Giant {
       const positions = trail.geometry.attributes.position.array;
       let next = 0,
         last = null;
-      trail.material.color.set(yellows(boss) ? YELLOW : this.is.trail[+boss.hot]);
-      around(trail.material, yellows(boss));
+      trail.material.color.set(flashesYellow(boss) ? YELLOW_FLASH_COLOR : this.is.trail[+boss.hot]);
+      drawAround(trail.material, flashesYellow(boss));
       for (let j = 0; j <= 12; j++) {
         const share = j / 12,
-          [start, end] = bossSticks(bossPose(move, time - 0.12 * (1 - share), boss.far))[hand],
+          [start, end] = weaponLines(bossPose(move, time - 0.12 * (1 - share), boss.far))[hand],
           width = 0.35 + 0.65 * (1 - share) * 0.0,
           pointAt = x => [-(start[0] + (end[0] - start[0]) * x), start[1] + (end[1] - start[1]) * x, start[2] + (end[2] - start[2]) * x],
           edge = [pointAt(1.08 - 0.55 * share * 1), pointAt(1.08)];

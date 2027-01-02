@@ -1,7 +1,7 @@
 // What the Sumo stirs up besides his own body: dust under his feet when he stamps and runs, and round whoever he drops. It only reads the
 // state.
 import { FootDust } from '../../../drawing/foot-dust.js';
-import { SUMO_MOVES, DASHING } from './sumo-moves.js';
+import { SUMO_MOVES, RUN_STEPS } from './sumo-moves.js';
 const STAMPS = [
   ['victory', 1.1],
   ['tackle', 0.66],
@@ -26,7 +26,7 @@ export class Stamps extends FootDust {
           view.bump?.(index === 'victory' ? 0.9 : 0.35);
         }
       if (id === 'tackle' && time > SUMO_MOVES.tackle.run) {
-        const beat = Math.floor(((time - SUMO_MOVES.tackle.run) / DASHING.cycle) * 2);
+        const beat = Math.floor(((time - SUMO_MOVES.tackle.run) / RUN_STEPS.cycle) * 2);
         if (beat !== this.beat) {
           this.beat = beat;
           const [x, z] = this.foot(at, fighter, beat % 2 ? 'l' : 'r');

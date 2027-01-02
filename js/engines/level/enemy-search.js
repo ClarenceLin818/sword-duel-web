@@ -1,6 +1,6 @@
 // What alarms an enemy of a level, and how he then searches: a dead ally, or one who is after a player. See alarm and follow in senses.js.
-import { ISLAND } from './level-numbers.js';
-import { STEP, RULES } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS, FIGHT_RULES } from '../../rules/sim.js';
 import { far } from './level-distances.js';
 
 export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
@@ -19,7 +19,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
       const fighters = this.s.f,
         mob = fighters[mobNo + 1],
         now = this.s.now,
-        [soonest, latest] = ISLAND.follow.takes;
+        [soonest, latest] = LEVEL_ENGINE_RULES.follow.takes;
       if (mob.eyed && (!this.after(mob.eyed) || !this.within(mob, fighters[mob.eyed]))) mob.eyed = 0;
       if (mob.eyed && now < mob.dawns - 1e-6) return false;
       let lead = mob.eyed;
@@ -43,7 +43,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
       }
       mob.eyed = 0;
       mob.heed |= 1 << (lead - 1);
-      Object.assign(mob, { mood: 'alert', lead, bx: fighters[lead].x, bz: fighters[lead].z, left: ISLAND.alarm.places });
+      Object.assign(mob, { mood: 'alert', lead, bx: fighters[lead].x, bz: fighters[lead].z, left: LEVEL_ENGINE_RULES.alarm.places });
       this.turnsTo(mob, 1);
       this.events.push({ kind: 'alarm', by: mobNo + 1, vs: lead, tick: this.s.tick });
       return true;
@@ -53,7 +53,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     // where to look, see discover.
     trails(mob) {
       const ally = this.s.f[mob.lead],
-        follow = ISLAND.follow,
+        follow = LEVEL_ENGINE_RULES.follow,
         look = Math.atan2(ally.x - mob.x, ally.z - mob.z);
       if (!this.after(mob.lead) || !this.within(mob, ally)) {
         mob.lead = 0;
@@ -72,7 +72,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     }
     // Does this mob see a body he doesn't know yet? The nearest one alarms him.
     discover(mobNo) {
-      const alarm = ISLAND.alarm,
+      const alarm = LEVEL_ENGINE_RULES.alarm,
         fighters = this.s.f,
         mob = fighters[mobNo + 1];
       if (mob.state !== 'free') return;
@@ -144,8 +144,8 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
       if (distance < mob.best - 0.1) {
         mob.best = distance;
         mob.idle = 0;
-      } else mob.idle += STEP;
-      if (mob.idle > ISLAND.alarm.stuck) {
+      } else mob.idle += STEP_SECONDS;
+      if (mob.idle > LEVEL_ENGINE_RULES.alarm.stuck) {
         mob.best = 1e6;
         mob.idle = 0;
         mob.round = false;
@@ -176,7 +176,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     }
     // On to the next place near the body, drawn at random, or home when he has searched enough.
     seeks(mob) {
-      const alarm = ISLAND.alarm,
+      const alarm = LEVEL_ENGINE_RULES.alarm,
         mobNo = this.s.f.indexOf(mob) - 1;
       if (mob.left-- > 0) {
         for (let i = 0; i < 16; i++) {
@@ -198,9 +198,9 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     // One step of a mob who is alarmed: [where he walks, or null, how fast, which way he faces when he stands]. He still notices players
     // only by seeing them, and turns round for footsteps as always.
     inquire(mob) {
-      const alarm = ISLAND.alarm,
+      const alarm = LEVEL_ENGINE_RULES.alarm,
         stare = Math.atan2(mob.bx - mob.x, mob.bz - mob.z);
-      mob.clock += STEP;
+      mob.clock += STEP_SECONDS;
       if (mob.task === 1) {
         if (mob.clock >= alarm.starts) this.turnsTo(mob, mob.lead ? 7 : 2);
         return [null, 0, stare];
@@ -215,7 +215,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
         return [null, 0, mob.ahead + Math.sin((mob.clock / alarm.scans) * 2 * Math.PI) * alarm.turn];
       }
       const distance = Math.hypot(mob.gx - mob.x, mob.gz - mob.z),
-        room = mob.task === 2 ? alarm.near + (kindOf(this.s.f.indexOf(mob) - 1).wide || RULES.radius) : 0.4,
+        room = mob.task === 2 ? alarm.near + (kindOf(this.s.f.indexOf(mob) - 1).wide || FIGHT_RULES.radius) : 0.4,
         to = distance > room ? this.goes(mob, mob.gx, mob.gz) : null;
       if (!to) {
         if (mob.task === 6) this.seeks(mob);
@@ -229,12 +229,13 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
       const fighters = this.s.f;
       if (
         mob.bar >= 0 &&
-        (!up.includes(mob.bar) || (!fighters[mob.bar].aloft && Math.abs(feet(fighters[mob.bar]) - feet(mob)) <= ISLAND.cut.over))
+        (!up.includes(mob.bar) ||
+          (!fighters[mob.bar].aloft && Math.abs(feet(fighters[mob.bar]) - feet(mob)) <= LEVEL_ENGINE_RULES.cut.over))
       )
         mob.bar = -1;
       return (
         up
-          .filter(i => i !== mob.bar && far(fighters[i], mob) <= ISLAND.sees && this.within(mob, fighters[i]))
+          .filter(i => i !== mob.bar && far(fighters[i], mob) <= LEVEL_ENGINE_RULES.sees && this.within(mob, fighters[i]))
           .sort((one, other) => far(fighters[one], mob) - far(fighters[other], mob))
           .find(i => this.spots(mob, fighters[i])) ?? -1
       );
@@ -256,7 +257,7 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
         !this.crew.some(i => fighters[i].state === 'rise') &&
         (mob.mood === 'back' ||
           this.crew.every(i => fighters[i].top && !fighters[i].fresh) ||
-          on.some(i => far(fighters[i], mob) < ISLAND.wary))
+          on.some(i => far(fighters[i], mob) < LEVEL_ENGINE_RULES.wary))
       )
         this.wake(TOP, next());
     }

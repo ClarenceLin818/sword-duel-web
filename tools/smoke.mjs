@@ -26,7 +26,7 @@ const failed=[], opened=async () => { const page=await browser.newPage({ viewpor
 
 // Runs in the page, at the start. all: what there is to play, asked of the game itself, so that new enemies and maps are in it without a change here. seen: whether something on the fight screen can be seen.
 async function prepare() {
-  const map=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, at=f => import(new URL(map[Object.keys(map).find(k => k.endsWith(`/${f}.js`))],location.href)), [{ MOBS }, { BOSSES }, { LANDS }]=await Promise.all(['mobs','bosses','boss-levels'].map(at)); window.all={ MOBS, BOSSES, LANDS };
+  const map=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, at=f => import(new URL(map[Object.keys(map).find(k => k.endsWith(`/${f}.js`))],location.href)), [{ MOBS }, { BOSSES }, { PLAYABLE_LEVELS:LANDS }]=await Promise.all(['mobs','bosses','boss-levels'].map(at)); window.all={ MOBS, BOSSES, LANDS };
   window.ways=[...LANDS.map((l,i) => ['level',i,l.id]),['run',0],['tutorial',0],...BOSSES.map((b,i) => ['boss',i,b.id]),...MOBS.map((m,i) => ['practice',i,m.id])];
   window.seen=q => { const e=document.querySelector(q), r=e?.getBoundingClientRect(); return !!r&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'; };
   
@@ -46,7 +46,7 @@ async function plays({ page, errors }, way) {
   const [kind,i]=way, lacks=[], see=async (what, fn, arg) => { try { await page.waitForFunction(fn,arg,{ timeout:30000 }); } catch { lacks.push(what); } };
   try {
     // Exactly what the buttons of the menu do.
-    await page.evaluate(([kind,i]) => { window.drawn=0; const { G }=window.duel, { MOBS, BOSSES, LANDS }=window.all; if (kind==='tutorial') G.tutorial(); else if (kind==='practice') { G.rival=MOBS[i]; G.practice(); } else if (kind==='boss') { G.chosen=i; G.fightBoss(); } else if (kind==='level') G.explore(LANDS[i]); else G.startRun(); },[kind,i]);
+    await page.evaluate(([kind,i]) => { window.drawn=0; const { G }=window.duel, { MOBS, BOSSES, LANDS }=window.all; if (kind==='tutorial') G.tutorial(); else if (kind==='practice') { G.S.rival=MOBS[i].name; G.practice(); } else if (kind==='boss') { G.S.boss=BOSSES[i].name; G.fightBoss(); } else if (kind==='level') G.explore(LANDS[i]); else G.startRun(); },[kind,i]);
     if (kind==='practice'||kind==='boss') await see('no countdown',() => /^[123]/.test(document.querySelector('#say b')?.textContent||'')&&window.seen('#say b'));
     await see('the fight does not begin',() => { const { G, ui }=window.duel; return !G.loading&&!ui.open&&G.mode==='ai'&&G.sim.s.phase==='fight'; });
     await see('no reticle',() => window.seen('#dot')); await see('no health bar of the player',() => window.seen('#you .hp'));

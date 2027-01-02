@@ -4,10 +4,10 @@
 // a tall blue flag with a demon's face on
 // his back. Our own design, after a picture from Clarence. Real centimetres in the resting pose: x to his left, y backwards, z up, as in
 // small-body-kit.js. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
-const { part, parts, loft, ring, blob, box, limb, disc, drawn } = kit;
-export const PAINT = {
+const { part, parts, loft, ring, blob, box, limb, disc, drawn } = modelKit;
+export const PAINT_COLORS = {
   skin: '#EDB98A',
   cheek: '#E69A78',
   white: '#FFFDF6',
@@ -870,11 +870,11 @@ const body = drawn(() => {
 });
 
 // ---------- the flag ----------
-// Strips of cloth from the pole outwards, each on a hinge of its own, so that the view can let it blow (FLAG and wave in view.js). u:
+// Strips of cloth from the pole outwards, each on a hinge of its own, so that the view can let it blow (BACK_FLAG and wave in view.js). u:
 // centimetres from the pole, v: from the top.
-export const FLAG = { x: -7, y: 27, top: 256, wide: 46, high: 66, strips: 6 };
+export const BACK_FLAG = { x: -7, y: 27, top: 256, wide: 46, high: 66, strips: 6 };
 const flag = drawn(() => {
-  const flag = FLAG,
+  const flag = BACK_FLAG,
     step = flag.wide / flag.strips,
     clip = (outline, edge, keep) => {
       const out = [];
@@ -1026,14 +1026,20 @@ const flag = drawn(() => {
     for (const [col, offset, outline] of PICTURE) slab(face(outline), offset, col);
   }
 }).map((outline, i) => {
-  const strips = FLAG.strips,
-    seams = [i ? i : -1, i < strips - 1 ? i + 1 : -1].filter(index => index > 0).map(scale => FLAG.x - (scale * FLAG.wide) / strips);
+  const strips = BACK_FLAG.strips,
+    seams = [i ? i : -1, i < strips - 1 ? i + 1 : -1]
+      .filter(index => index > 0)
+      .map(scale => BACK_FLAG.x - (scale * BACK_FLAG.wide) / strips);
   return pick(outline, triangleNo => !seams.some(x => [0, 3, 6].every(corner => Math.abs(outline.v[triangleNo * 9 + corner] - x) < 0.01)));
 }); // no lids between the strips
 // His head is the Scout's ball up to where the cap begins, and so are his eyes. His mouth is the mask's, further out.
 const out = part => ({ ...part, v: part.v.map((value, i) => (i % 3 === 1 ? value - 3.4 : i % 3 === 2 ? value - 1.6 : value)) });
-export const PARTS = [...roundHead().map(part => (['mouth', 'grit'].includes(part.group) ? out(part) : part)), ...body.map(clean), ...flag];
-export const MOODS = {
+export const MODEL_PARTS = [
+  ...roundHead().map(part => (['mouth', 'grit'].includes(part.group) ? out(part) : part)),
+  ...body.map(clean),
+  ...flag,
+];
+export const FACE_EXPRESSIONS = {
   focus: [0.72, 1, 0.6, 0],
   shout: [1, 1, 1.7, 0],
   grit: [0.6, 1, 0, 1],
@@ -1044,7 +1050,7 @@ export const MOODS = {
 // ---------- the sword ----------
 // y runs from the right hand to the tip, x towards the edge, in centimetres. hit: from, to and how far to the side the part that strikes
 // is.
-export const STEEL = { ...PAINT, steel: '#C9D1DF', edge: '#F6F8FC', back: '#8D97AD', wrap: '#CF4335', wrap2: '#F6E3AE' };
+export const SWORD_PAINT = { ...PAINT_COLORS, steel: '#C9D1DF', edge: '#F6F8FC', back: '#8D97AD', wrap: '#CF4335', wrap2: '#F6E3AE' };
 export const [KATANA] = drawn(() => {
   part('hatamoto');
   const oval = (y, width, depth, count = 8) =>
@@ -1088,4 +1094,4 @@ export const [KATANA] = drawn(() => {
     loft(cut(false), 'steel');
   }
 });
-export const SWORD = { name: 'Katana', base: 12, hit: [14, 88, 0], tip: 89, butt: -26, part: KATANA };
+export const HATAMOTO_SWORD = { name: 'Katana', base: 12, hit: [14, 88, 0], tip: 89, butt: -26, part: KATANA };

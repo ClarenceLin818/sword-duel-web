@@ -5,9 +5,9 @@
 // kind usually is, who: who stands on which spot.
 import '../../engines/areas/area-kinds.js';
 import { SQUARE } from './kingdom-endzone.js';
-export const FAR = 270; // past this x lies Kingsbell Square
+export const ARENA_STARTS_AT = 270; // past this x lies Kingsbell Square
 const pair = (first, second) => ({ [first]: 'knight', [second]: 'knight' });
-export const AREAS = [
+export const AREA_LIST = [
   { id: 'fields', is: 'opening', at: [6, 0, 1] },
   { id: 'patrol', is: 'crossing', at: [28, 0, 1.6], flip: true, who: { 'guard 1': 'knight' } },
   { id: 'shrine', is: 'shrine', at: [45, 16, 2.6], flip: true, v: { size: 7 }, who: pair('one 1', 'one 2') },
@@ -56,7 +56,7 @@ export const AREAS = [
   { id: 'castle', is: 'castle', at: SQUARE },
 ];
 // torches: how far along the road a pair of lamps stands, from 0 to 1.
-export const ROADS = [
+export const ROAD_LIST = [
   {
     from: 'fields.out',
     to: 'patrol.in',

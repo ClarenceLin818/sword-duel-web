@@ -2,13 +2,13 @@
 // breaks on whoever it strikes.
 // Only for show: where it is comes from the rules (TrollSim in troll.js).
 import * as THREE from 'three';
-import { SCALE, BODY } from './troll-moves.js';
-import { HOW, pointAt } from '../../../engines/mob-abilities.js';
-import { FLIGHT, flightOf, armed } from './troll.js';
+import { BODY_SCALE, BODY_SIZES } from './troll-moves.js';
+import { FLIGHT_ENDINGS, spearPointAt } from '../../../engines/mob-abilities.js';
+import { SPEAR_FLIGHT, spearFlightOf, holdsSpear } from './troll.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   DEEP = 0.22;
 // The same for anybody who throws like him: his size, his measures, the flight and whether he holds a spear now.
-export const spearsOf = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed }) => {
+export const makeSpears = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed }) => {
   const REACH = BODY.tip * SCALE;
   return class {
     static absolute = true;
@@ -50,9 +50,9 @@ export const spearsOf = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed }
       if (fighter.spT < 0) return this.hide();
       const now = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
         flown = fighter.spEnd >= 0 ? fighter.spEnd : now,
-        point = pointAt(fighter, flown, flightOf(fighter)),
+        point = spearPointAt(fighter, flown, flightOf(fighter)),
         since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-        stuck = fighter.spHow === HOW.ground,
+        stuck = fighter.spHow === FLIGHT_ENDINGS.ground,
         depth = stuck ? DEEP : 0,
         fall = point.fall;
       const dir = this.to.set(Math.sin(fighter.spA) * Math.cos(fall), -Math.sin(fall), Math.cos(fighter.spA) * Math.cos(fall)).normalize(),
@@ -81,7 +81,7 @@ export const spearsOf = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed }
         if (!chip.m.visible) continue;
         const turned = tip.clone().addScaledVector(dir, -chip.along * REACH * 1.35),
           out = chip.v * (stuck ? 0.5 : 1),
-          lift = fighter.spHow === HOW.parried ? 2.2 : stuck ? 0.2 : 1;
+          lift = fighter.spHow === FLIGHT_ENDINGS.parried ? 2.2 : stuck ? 0.2 : 1;
         chip.m.position.set(
           turned.x + Math.sin(chip.a) * out * share,
           Math.max(this.view.floor(turned.x, turned.z) + 0.03, turned.y + chip.up * lift * share - 4.9 * share * share),
@@ -93,4 +93,4 @@ export const spearsOf = ({ SCALE, BODY, FLIGHT, flightOf = () => FLIGHT, armed }
     }
   };
 };
-export const TrollSpears = spearsOf({ SCALE, BODY, FLIGHT, flightOf, armed });
+export const TrollSpears = makeSpears({ SCALE:BODY_SCALE, BODY:BODY_SIZES, FLIGHT:SPEAR_FLIGHT, flightOf:spearFlightOf, armed:holdsSpear });

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildArena } from '../../drawing/arena.js';
 import * as map from './isle-map.js';
-import { FORGET, WORLDS } from '../../definitions/registry.js';
+import { LAND_FORGETTERS, LEVEL_WORLDS } from '../../definitions/registry.js';
 import './isle-barriers.js';
 import './isle-sound.js';
 const { K: scale, at, ground, shore, noise } = map,
@@ -739,5 +739,5 @@ const pieces = (isle, ramp, over) => buildArena(isle, ramp, over).children.filte
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come
 // along with it.
-FORGET.isle = map.forget;
-WORLDS.isle = (materials, ramp) => buildIsland(materials.emberisle, ramp);
+LAND_FORGETTERS.isle = map.forget;
+LEVEL_WORLDS.isle = (materials, ramp) => buildIsland(materials.emberisle, ramp);

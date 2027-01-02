@@ -2,33 +2,33 @@
 // (boss.js) with his own moves.
 // At half health he drives the sword into himself and draws a short one out of his blood; from then on he fights with both, and his blood
 // reaches players far away.
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { STEP, RULES, height } from '../../../rules/sim.js';
-import { BossSim, BOSS, apart, built, enlist } from '../../../engines/boss.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { STEP_SECONDS, FIGHT_RULES, heightOf } from '../../../rules/sim.js';
+import { BossSim, BIG_TOAST, distanceToUpright, bossSpec, registerKit } from '../../../engines/boss.js';
 import {
   SHOGUN_MOVES,
   SHOGUN_CLIPS,
   SHOGUN_CLIPS2,
-  STRIDE,
-  THROW,
-  FLURRY,
-  LANCE,
-  TIDES,
-  OATH,
+  STRIDE_LENGTH,
+  GRAB_THROW_TIMES,
+  FLURRY_RULES,
+  LANCE_TIMES,
+  WAVE_TIMES,
+  OATH_TIMES,
   bossPose,
-  bossSticks,
-  thrown,
+  weaponLines,
+  thrownPlayerAt,
 } from './shogun-moves.js';
-import { Wards } from '../../../rules/boss-blocking.js';
-import { joins, lord } from '../../../definitions/registry.js';
-import { arenaNo } from '../../../definitions/catalog.js';
+import { withBlocking } from '../../../rules/boss-blocking.js';
+import { registerEnemy, bossEntry } from '../../../definitions/registry.js';
+import { arenaNumber } from '../../../definitions/catalog.js';
 
 export const SHOGUN = {
-  ...built('shogun'),
+  ...bossSpec('shogun'),
   name: 'The Shogun',
-  map: arenaNo('shogun'),
+  map: arenaNumber('shogun'),
   start: [-5, 5],
-  pair: { ...built('shogun').pair, apart: 2.4 },
+  pair: { ...bossSpec('shogun').pair, apart: 2.4 },
   radius: 0.62,
   kneel: 3.0,
   critical: 2.4,
@@ -36,7 +36,7 @@ export const SHOGUN = {
   ignite: SHOGUN_CLIPS.ignite.total,
   turn: 7,
   aim: 5.5,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   run: 7,
   accel: 20,
   haste: 1.12, // run: metres a second when the player is further than far
@@ -47,11 +47,12 @@ export const SHOGUN = {
   front: 0.7,
   nag: 0.04,
   // What waits on what: spinAt, leapAt, grabAt, lanceAt, tidesAt: the gale, the charged draw, the grab and the two attacks with blood
-  shock: { ...BOSS.shock, color: '#c4161c' },
+  shock: { ...BIG_TOAST.shock, color: '#c4161c' },
   reach: [1.75, 0.62],
 }; // the grab: how far in front of him it catches someone, between the two middles, and how far to either side
 
-// What he can do. See STRINGS in boss.js. Clarence, 30 Dec 2026: "attacks should be unique, having the same attack combo but with the final
+// What he can do. See BIG_TOAST_STRINGS in boss.js. Clarence, 30 Dec 2026: "attacks should be unique, having the same attack combo but with
+// the final
 // strike delayed will make the game feel inconsistent and frustrating". So every move always takes the same time, and the Held cut, his
 // straight cut held for longer, comes on its own and not at the end of the combo that ends in the straight cut.
 const STRINGS = [
@@ -81,7 +82,7 @@ const DRAWN = [
   ['iaicut', SHOGUN_MOVES.iai1.hits[0].at - 0.08],
 ];
 
-export const DAISHO = enlist({
+export const SHOGUN_KIT = registerKit({
   id: 'shogun',
   music: 'shogun',
   spec: SHOGUN,
@@ -89,23 +90,23 @@ export const DAISHO = enlist({
   clips: SHOGUN_CLIPS,
   clips2: { ...SHOGUN_CLIPS2, ignite: SHOGUN_CLIPS.ignite },
   pose: bossPose,
-  sticks: bossSticks,
+  sticks: weaponLines,
   drills: { skip: ['cast'], far: { twingale: 9.5 }, hot: ['twingale'], cold: ['gale'] },
   thick: 0.1,
   arms: 'daisho',
   variant: 'katana',
-  by: NUMBERS.shogun,
+  by: ENEMY_NUMBERS.shogun,
   alone: 'level lunge press sidecut needle flow',
   strings: STRINGS,
   spin: 'gale',
   grabs: { seize: { hold: 'cast', reach: SHOGUN.reach } },
   holds: {
     cast: {
-      release: THROW.free + 2e-6,
-      lands: THROW.lands,
-      ahead: (time, from) => thrown(time, from).ahead,
-      lost: { lies: [RULES.heavy[0], RULES.heavy[1], 'hitH'] },
-      pause: () => RULES.hitPause,
+      release: GRAB_THROW_TIMES.free + 2e-6,
+      lands: GRAB_THROW_TIMES.lands,
+      ahead: (time, from) => thrownPlayerAt(time, from).ahead,
+      lost: { lies: [FIGHT_RULES.heavy[0], FIGHT_RULES.heavy[1], 'hitH'] },
+      pause: () => FIGHT_RULES.hitPause,
     },
   },
   attacks: {
@@ -127,22 +128,22 @@ export const DAISHO = enlist({
   wakes: { grabAt: SHOGUN.firsts.grabAt, lanceAt: SHOGUN.firsts.lanceAt, tidesAt: SHOGUN.firsts.tidesAt },
   check: boss => Array.isArray(boss.waves) && boss.waves.length <= 16 && boss.waves.length % 4 === 0 && boss.waves.every(Number.isFinite),
   mute: ['iai1'],
-  solo: { cast: [THROW.stomp - 0.15, THROW.stomp + 0.1] },
+  solo: { cast: [GRAB_THROW_TIMES.stomp - 0.15, GRAB_THROW_TIMES.stomp + 0.1] },
   sounds: {
     iai1: DRAWN,
     seize: [['sheathe', 0.12]],
     cast: [
-      ['slam', THROW.slam - 0.02],
-      ['bones', THROW.stomp - 0.01],
+      ['slam', GRAB_THROW_TIMES.slam - 0.02],
+      ['bones', GRAB_THROW_TIMES.stomp - 0.01],
     ],
-    lance: [['bloodlance', LANCE.out - 0.02]],
-    tides: TIDES.calls.map(call => ['bloodwave', call - 0.02]),
+    lance: [['bloodlance', LANCE_TIMES.out - 0.02]],
+    tides: WAVE_TIMES.calls.map(call => ['bloodwave', call - 0.02]),
     ignite: 'oath',
   },
 });
 
 // How red the sky is, from 0 to 1: from the moment the sword goes in until he is beaten.
-export const bloody = (fighter, time = fighter.t) => {
+export const skyRedness = (fighter, time = fighter.t) => {
   const up = x => {
     x = Math.max(0, Math.min(1, x));
     return x * x * (3 - 2 * x);
@@ -150,23 +151,23 @@ export const bloody = (fighter, time = fighter.t) => {
   return !fighter.hot
     ? 0
     : fighter.state === 'ignite'
-      ? up((time - OATH.stab) / 1.4)
+      ? up((time - OATH_TIMES.stab) / 1.4)
       : fighter.state === 'dead'
         ? 1 - up((time - 0.4) / 2.6)
         : 1;
 };
 // Where wave k of f.waves is t seconds into the attack: how far it has come, or -1 when it isn't there.
-export const wave = (fighter, move, time = fighter.t) => {
-  const way = TIDES.from + (time - fighter.waves[move]) * TIDES.speed;
-  return time >= fighter.waves[move] && way <= TIDES.far ? way : -1;
+export const waveAt = (fighter, move, time = fighter.t) => {
+  const way = WAVE_TIMES.from + (time - fighter.waves[move]) * WAVE_TIMES.speed;
+  return time >= fighter.waves[move] && way <= WAVE_TIMES.far ? way : -1;
 };
 
 // f.grabAt, f.lanceAt, f.tidesAt: none sooner than this. f.caught: see grabs.js.
 // f.waves: the waves of blood on their way, as [when it left his blade, x, z, which way] one after the other. A new list each time, because
 // copies of the state share it.
-export class ShogunSim extends Wards(BossSim) {
+export class ShogunSim extends withBlocking(BossSim) {
   get kit() {
-    return DAISHO;
+    return SHOGUN_KIT;
   }
   unbroken(fighter) {
     return fighter.state === 'ignite' || (fighter.state === 'attack' && FIRM.includes(fighter.move));
@@ -195,10 +196,10 @@ export class ShogunSim extends Wards(BossSim) {
       foe = this.s.f[0];
     if (fighter.t < Math.min(move.aim, move.hits[0].at)) this.judges(fighter, move);
     if (move.chases && fighter.t >= move.chases[0] && fighter.t < move.chases[1])
-      this.turn(fighter, this.toward(fighter, foe), move.chases[2] * STEP);
-    if (fighter.move === 'lance' && now(LANCE.out)) this.emit('lance', 1);
+      this.turn(fighter, this.toward(fighter, foe), move.chases[2] * STEP_SECONDS);
+    if (fighter.move === 'lance' && now(LANCE_TIMES.out)) this.emit('lance', 1);
     if (fighter.move === 'tides')
-      TIDES.calls.forEach((call, i) => {
+      WAVE_TIMES.calls.forEach((call, i) => {
         if (now(call)) {
           fighter.waves = [...fighter.waves, call, fighter.x, fighter.z, fighter.face];
           this.emit('wave', 1, { wave: i });
@@ -210,15 +211,15 @@ export class ShogunSim extends Wards(BossSim) {
       rage = fighter.state === 'ignite';
     super.giant(fighter, foe, idle);
     if (rage)
-      for (const time of [OATH.stab, OATH.burst])
-        if (was < time && fighter.t >= time) this.emit('tremor', 1, { burst: time === OATH.burst });
+      for (const time of [OATH_TIMES.stab, OATH_TIMES.burst])
+        if (was < time && fighter.t >= time) this.emit('tremor', 1, { burst: time === OATH_TIMES.burst });
     if (fighter.waves.length && !(fighter.state === 'attack' && fighter.move === 'tides')) fighter.waves = [];
   }
   // Parrying a cut of the gale doesn't end it, and until the last one his posture can't break.
   blow(fighter, move) {
     const nextMove = super.blow(fighter, move);
     return fighter.giant && STORM.includes(move) && fighter.hitN < SHOGUN_MOVES[move].hits.length - 1
-      ? { ...nextMove, ranged: true, parried: Math.max(0, Math.min(FLURRY.toll, this.full(fighter) - 1 - fighter.posture)) }
+      ? { ...nextMove, ranged: true, parried: Math.max(0, Math.min(FLURRY_RULES.toll, this.full(fighter) - 1 - fighter.posture)) }
       : nextMove;
   }
   lands(fighter) {
@@ -227,10 +228,10 @@ export class ShogunSim extends Wards(BossSim) {
     if (foe.state === 'dead' || this.immune(foe) || this.slips(foe)) return false;
     for (let index = 0; index < fighter.waves.length; index += 4) {
       if (index / 4 <= fighter.hitN) continue;
-      const way = wave(fighter, index);
+      const way = waveAt(fighter, index);
       if (way < 0) continue;
       const [ahead, side] = this.aside(foe, fighter.waves[index + 1], fighter.waves[index + 2], fighter.waves[index + 3]);
-      if (Math.abs(ahead - way) <= TIDES.deep + this.spec.body[2] && Math.abs(side) <= TIDES.wide + this.spec.body[2]) {
+      if (Math.abs(ahead - way) <= WAVE_TIMES.deep + this.spec.body[2] && Math.abs(side) <= WAVE_TIMES.wide + this.spec.body[2]) {
         fighter.hitN = index / 4;
         return true;
       }
@@ -240,13 +241,13 @@ export class ShogunSim extends Wards(BossSim) {
   strikes(fighter, foe, move, hitNo) {
     const [ahead, side] = this.aside(foe, fighter.x, fighter.z, fighter.face);
     if (fighter.move === 'lance') {
-      const [point] = bossSticks(bossPose(move, fighter.t)).l,
-        up = height(foe),
+      const [point] = weaponLines(bossPose(move, fighter.t)).l,
+        up = heightOf(foe),
         [low, high, radius] = this.spec.body,
-        player = [point[0], point[1], Math.max(point[2], Math.min(point[2] + LANCE.long, ahead))];
-      return apart([player, player, LANCE.wide], side, ahead, up + low, up + high)[0] <= radius;
+        player = [point[0], point[1], Math.max(point[2], Math.min(point[2] + LANCE_TIMES.long, ahead))];
+      return distanceToUpright([player, player, LANCE_TIMES.wide], side, ahead, up + low, up + high)[0] <= radius;
     } // the short sword and the streak of blood that one sees shoot straight out of it
     return super.strikes(fighter, foe, move, hitNo);
   }
 }
-joins('shogun', lord(DAISHO, ShogunSim));
+registerEnemy('shogun', bossEntry(SHOGUN_KIT, ShogunSim));

@@ -4,13 +4,13 @@ import * as hag from './witch-moves.js';
 import * as HAG from './witch-model.js';
 import { WitchThings } from './witch-view.js';
 import { kitOf } from '../../../engines/boss.js';
-import { appears, GRIPS } from '../../../definitions/registry.js';
+import { registerLargeLook, GRAB_VIEWS } from '../../../definitions/registry.js';
 
-appears('witchnails', {
+registerLargeLook('witchnails', {
   moves: hag,
-  parts: HAG.PARTS,
-  paint: HAG.PAINT,
-  fury: HAG.FURY,
+  parts: HAG.MODEL_PARTS,
+  paint: HAG.PAINT_COLORS,
+  fury: HAG.ENRAGED_PAINT,
   trail: ['#fff1d6', '#a6e36a'],
   eyes: 0.204,
   pupils: 0.202,
@@ -29,11 +29,11 @@ const lerp = (from, to, share) => from + (to - from) * share,
   ease = x => x * x * (3 - 2 * x);
 const holds = gap => (gap.state === 'attack' ? kitOf(gap).holds[gap.move] : undefined);
 // In her hands: drawn up against her with the head bent aside, or on the back under her with arms and legs flailing. Every bite and scratch
-// goes through the whole body. What is in a hold: GRIPS in registry.js.
-GRIPS.witchnails = {
+// goes through the whole body. What is in a hold: GRAB_VIEWS in registry.js.
+GRAB_VIEWS.witchnails = {
   lift(grab, time) {
     const height = holds(grab);
-    return height ? hag.carried(time, grab.caught, height)[1] : 0;
+    return height ? hag.carriedAt(time, grab.caught, height)[1] : 0;
   },
   hurts: gap => holds(gap)?.at[0] ?? Infinity,
   pose({ clip, g: gap, time }) {

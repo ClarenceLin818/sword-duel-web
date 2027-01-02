@@ -2,7 +2,9 @@
 // attacks of a type stands here, once. Asked for by Clarence, 30 Dec 2026:
 // "a grab attack should have common characteristics regardless of which mob, boss or mini-boss performs the grab". Whoever has the attack
 // brings only his own numbers (numbers.js) and clips.
-// This file knows nobody. enlist in boss.js, armWith in scout.js and loadWeapons in sim.js mark their moves with it, the rules read the
+// This file knows nobody. registerKit in boss.js, registerWeaponOf in scout.js and loadWeapons in sim.js mark their moves with it, the
+// rules read
+// the
 // marks, and test/types.test.mjs checks every attack of everybody.
 //
 // red: true: always flashes red, so neither a block nor a parry helps. false: never does. Without it each attack says so itself.
@@ -22,7 +24,7 @@
 // hit each flash begins; the last one is over just when a parry is due. The weapon glows from the first flash until the blow lands,
 // as strongly as glow in between. An attack too quick for all that shows the same in less time, never fewer flashes. Every yellow attack
 // goes by this, whoever has it.
-export const YELLOW = { color: '#ffc800', from: [0.66, 0.32], rise: 0.05, hold: 0.12, time: 0.24, glow: 0.55 };
+export const YELLOW_FLASH = { color: '#ffc800', from: [0.66, 0.32], rise: 0.05, hold: 0.12, time: 0.24, glow: 0.55 };
 export const ATTACK_TYPES = {
   combo: { says: 'a blow of a combo', red: false, hurts: true, winds: 0.15 },
   charged: {
@@ -30,7 +32,7 @@ export const ATTACK_TYPES = {
     red: false,
     yellow: true,
     hurts: true,
-    winds: YELLOW.from[0] + 0.15,
+    winds: YELLOW_FLASH.from[0] + 0.15,
   }, // time for both flashes
   heavy: { says: 'a heavy blow', red: false, hurts: true, winds: 0.5 },
   jump: { says: 'a jump attack: he leaps and comes down on somebody', hurts: true, winds: 0.75 },
@@ -50,11 +52,11 @@ export const ATTACK_TYPES = {
 
 // Every attack in the game that flashes red, by name, as they arrive. The rules go by the mark on the attack itself, not by this list: two
 // enemies can have attacks of the same name.
-export const UNPARRYABLE = [];
+export const UNPARRYABLE_MOVES = [];
 // m.long: it flashes for as long as it can still hit, as a type with long does.
 // Marks a move, m, as an attack of this type. red: it flashes red, for a type that leaves that open. body: he hits with his whole body.
 // Gives back the move.
-export function mark(move, id, type, { red = false, body = false } = {}) {
+export function markAttackType(move, id, type, { red = false, body = false } = {}) {
   const attackType = ATTACK_TYPES[type];
   if (!attackType) throw new Error(`${id}: there is no type of attack called ${type}`);
   if (red && attackType.red === false) throw new Error(`${id}: ${attackType.says} never flashes red`);
@@ -63,7 +65,7 @@ export function mark(move, id, type, { red = false, body = false } = {}) {
   move.red = body || (attackType.red ?? red);
   move.yellow = !body && !!attackType.yellow;
   move.catches = !!(attackType.long || move.long);
-  if (move.red && !UNPARRYABLE.includes(id)) UNPARRYABLE.push(id);
+  if (move.red && !UNPARRYABLE_MOVES.includes(id)) UNPARRYABLE_MOVES.push(id);
   return move;
 }
 
@@ -71,7 +73,7 @@ export function mark(move, id, type, { red = false, body = false } = {}) {
 // front, near and ring hit where nothing need be seen, so only shocks on the ground,
 // attacks with the whole body and grabs may carry them. These blows carried a narrow front strip before this check came and still do; they
 // are Clarence's to judge. Take one out when it loses its strip; none is ever added.
-export const STRIPS = {
+export const FLOOR_STRIPS = {
   shogun: 'still level lunge dashcut gale iai1 press sidecut needle flow scissor twinrush twingale',
   scoutmaster: 'slam',
   wizard: 'crook',
@@ -82,8 +84,8 @@ export const STRIPS = {
 
 const UNSEEN = ['area', 'shockwave', 'grab', 'hold', 'shot', 'step', 'ward', 'teleport', 'skid'];
 // who: the kit's id; move: its name; type: of the attack; m: the move as its moves file has it.
-export function seen(who, move, type, moveData, { red = false, body = false } = {}) {
-  if (UNSEEN.includes(type) || body || (red && moveData.slam) || STRIPS[who]?.split(' ').includes(move)) return;
+export function checkZoneIsVisible(who, move, type, moveData, { red = false, body = false } = {}) {
+  if (UNSEEN.includes(type) || body || (red && moveData.slam) || FLOOR_STRIPS[who]?.split(' ').includes(move)) return;
   for (const hit of moveData.hits)
     for (const zone of ['front', 'near', 'ring'])
       if (hit[zone] && !['body', 'none'].includes(hit.by))
@@ -91,7 +93,7 @@ export function seen(who, move, type, moveData, { red = false, body = false } = 
 }
 
 // The types of somebody's moves, written as { combo:'swat swat2', grab:'seize' }, turned round: { swat:'combo', ... }.
-export const sorted = types => {
+export const typesByMove = types => {
   const typeOfMove = {};
   for (const [type, list] of Object.entries(types))
     for (const moveName of list.split(' ')) {

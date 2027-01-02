@@ -1,12 +1,12 @@
 // What Orc Canyon looks like: the orcs' things (orc-props.js), the colours of its ground, and what lies about on its walls and far away.
 // The rules use it too, because what is drawn also stands in the way. No drawing here.
-import { orcs, PAINT } from './orc-props.js';
-import { along } from '../../engines/areas/area-props.js';
-import { fortress, FORT_PAINT } from './fortress-props.js';
-export const LOOK = {
+import { orcProps, PAINT_COLORS } from './orc-props.js';
+import { placeAlongLine } from '../../engines/areas/area-props.js';
+import { fortressProps, FORTRESS_PAINT } from './fortress-props.js';
+export const LEVEL_LOOK = {
   lacks: ['storeys'],
-  things: [orcs, fortress],
-  paint: { ...PAINT, ...FORT_PAINT, bank: { hex: '#8A5239' } },
+  things: [orcProps, fortressProps],
+  paint: { ...PAINT_COLORS, ...FORTRESS_PAINT, bank: { hex: '#8A5239' } },
   sea: '#c98b62',
   thin: ['sage', 'sage2', 'rope'],
   haze: ['#F0B98A', 45, 520],
@@ -27,7 +27,7 @@ export const LOOK = {
   },
   // Along a road: pairs of torches and pikes, as far along it as the map says.
   road: (entry, { p: path }, areaProps) => {
-    const at = share => along(path, share);
+    const at = share => placeAlongLine(path, share);
     for (const torch of areaProps.torches || []) entry.pair(...at(torch));
     for (const pike of areaProps.pikes || []) {
       const [x, z, offX, offZ] = at(pike);

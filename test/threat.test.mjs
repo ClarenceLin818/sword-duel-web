@@ -1,11 +1,11 @@
-// Whom a mob goes for among several players (ISLAND.threat in js/engines/level-rules.js), asked for by Clarence after play testers found the mobs too easy to steer.
+// Whom a mob goes for among several players (LEVEL_ENGINE_RULES.threat in js/engines/level-rules.js), asked for by Clarence after play testers found the mobs too easy to steer.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack } from '../js/rules/sim.js';
-import { ISLAND } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
+import { loadWeapons, packInput } from '../js/rules/sim.js';
+import { LEVEL_ENGINE_RULES } from '../js/engines/level-rules.js'; import { IslandSim, seat } from '../js/content/isle/isle.js';
 import { MOBS } from '../js/content/isle/isle-map.js';
-import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { fetchAllScripts } from '../js/definitions/catalog.js'; await fetchAllScripts();
 loadWeapons();
-const T=ISLAND.threat, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=pack({ loose:true }), go=(yaw, o={}) => pack({ loose:true, yaw, ...o });
+const T=LEVEL_ENGINE_RULES.threat, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=packInput({ loose:true }), go=(yaw, o={}) => packInput({ loose:true, yaw, ...o });
 const game=(players=2, opts={}) => { const g=new IslandSim({ seed:4, players, ...opts }); g.begin(Array(players).fill(0)); return g; }, us=g => g.seats.map(i => g.s.f[i]);
 const put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), beat=(g, ...ids) => { for (const i of ids) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, mood:'home' }); };
 const run=(g, n, press=() => []) => { for (let i=0;i<n;i++) { const b=press(i); g.tick(g.seats.map((_,k) => b[k]===undefined?idle:b[k])); } return g; };

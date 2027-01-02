@@ -2,9 +2,9 @@
 // After each success both fighters go back to their places at full health and the next lesson starts.
 // Lessons with isle are about what only the levels have. They take place on Scout Island (level-rules.js), with everybody out of the way
 // whom the lesson doesn't need.
-import { ARMS, CHARGES, TICK, STEP, RULES } from '../rules/sim.js';
-import { ISLAND } from '../engines/level-rules.js';
-import { gives } from '../definitions/items.js';
+import { WEAPON_STATS, CHARGES, TICK_SECONDS, STEP_SECONDS, FIGHT_RULES } from '../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from '../engines/level-rules.js';
+import { giveItem } from '../definitions/items.js';
 import { CHESTS, at } from '../content/isle/isle-map.js';
 
 const mine = event => event.by === 0,
@@ -61,7 +61,7 @@ const howToSwitch = (keys, device) => {
   return `Move the mouse towards the other one${keys[0] ? ` or press ${keys[0]}` : ''}`;
 };
 
-export const LESSONS = [
+export const TUTORIAL_LESSONS = [
   {
     id: 'move',
     locked: false,
@@ -70,7 +70,7 @@ export const LESSONS = [
     text: keys => `Walk around with ${keys.join(', ')}.`,
     watch: (tutorial, sim) => {
       const fighter = sim.s.f[0];
-      tutorial.far += Math.hypot(fighter.vx, fighter.vz) * TICK;
+      tutorial.far += Math.hypot(fighter.vx, fighter.vz) * TICK_SECONDS;
       return tutorial.far >= 4;
     },
   },
@@ -158,7 +158,7 @@ export const LESSONS = [
     key: ['Forward'],
     text: keys => `Tap ${keys[0]} twice quickly and keep it held.`,
     watch: (tutorial, sim) => {
-      tutorial.ran = sim.s.f[0].sprint ? tutorial.ran + TICK : 0;
+      tutorial.ran = sim.s.f[0].sprint ? tutorial.ran + TICK_SECONDS : 0;
       return tutorial.ran >= 0.5;
     },
   },
@@ -195,11 +195,11 @@ export const LESSONS = [
       `The dummy’s posture is almost full. Hit it to drop it to one knee, then press ${keys[0]} up close ` +
       `while the red circle shows. Nothing can hurt you during it.`,
     begin: sim => {
-      sim.s.f[1].posture = RULES.posture - 1;
+      sim.s.f[1].posture = FIGHT_RULES.posture - 1;
     },
     keep: sim => {
       const fighter = sim.s.f[1];
-      if (fighter.state === 'free') fighter.posture = Math.max(fighter.posture, RULES.posture - 1);
+      if (fighter.state === 'free') fighter.posture = Math.max(fighter.posture, FIGHT_RULES.posture - 1);
     },
     won: event => event.kind === 'hit' && onDummy(event) && event.move === 'critical',
   },
@@ -245,12 +245,12 @@ export const LESSONS = [
     isle: true,
     key: ['Crouch'],
     text: keys =>
-      `Enemies in the levels hear footsteps within ${ISLAND.ears.near} metres. Press ${keys[0]} to crouch: ` +
+      `Enemies in the levels hear footsteps within ${LEVEL_ENGINE_RULES.ears.near} metres. Press ${keys[0]} to crouch: ` +
       `you’re slow, but silent. Sneak up right behind the Scout.`,
     begin: sim => stage(sim, [[ONE, 0, 5.5, false]]),
     keep: heal,
     watch: (tutorial, sim) => {
-      tutorial.near = sim.p.low && apart(sim) <= 1.7 && sim.s.f[ONE].ear < 0 ? tutorial.near + TICK : 0;
+      tutorial.near = sim.p.low && apart(sim) <= 1.7 && sim.s.f[ONE].ear < 0 ? tutorial.near + TICK_SECONDS : 0;
       return tutorial.near >= 0.3;
     },
     lost: noticed,
@@ -274,7 +274,7 @@ export const LESSONS = [
     isle: true,
     key: ['Heal'],
     text: keys =>
-      `In the levels you carry ${ISLAND.pot.begins} healing pots. Press ${keys[0]} to drink one. ` +
+      `In the levels you carry ${LEVEL_ENGINE_RULES.pot.begins} healing pots. Press ${keys[0]} to drink one. ` +
       `Being hit or dodging before it’s empty stops you.`,
     begin: sim => {
       stage(sim, []);
@@ -304,19 +304,19 @@ export const LESSONS = [
     text: keys =>
       `You learn this one from a chest. Walk up to the Scouts and press ${keys[0]}: you spin round three times ` +
       `and hit everyone near you. Nobody can block or parry it, and blows hurt you but don’t interrupt you. ` +
-      `Only a grab does. The dot turns red when it would hit. It’s ready again after ${ISLAND.spin.load} seconds.`,
+      `Only a grab does. The dot turns red when it would hit. It’s ready again after ${LEVEL_ENGINE_RULES.spin.load} seconds.`,
     begin: sim => {
       stage(sim, [
         [ONE, 1.0, 6, true],
         [TWO, -1.0, 6, true],
       ]);
-      gives(sim.p, 'spin');
+      giveItem(sim.p, 'spin');
     },
     keep: heal,
     won: event => event.kind === 'hit' && !mine(event) && event.move === 'spinAttack',
   },
 ];
-export const PRAISE = 1.4; // seconds between a success, or a failure, and the next try
+export const PRAISE_TIME = 1.4; // seconds between a success, or a failure, and the next try
 
 export class Tutorial {
   constructor(at = 0) {
@@ -324,10 +324,10 @@ export class Tutorial {
     this.fresh();
   }
   get lesson() {
-    return LESSONS[this.at];
+    return TUTORIAL_LESSONS[this.at];
   }
   get done() {
-    return this.at >= LESSONS.length;
+    return this.at >= TUTORIAL_LESSONS.length;
   }
   fresh() {
     this.far = 0;
@@ -355,19 +355,19 @@ export class Tutorial {
       idle = {};
     if (!does || this.passed >= 0 || sim.s.freeze > 0) return idle;
     if (this.press > 0) {
-      this.press -= STEP;
+      this.press -= STEP_SECONDS;
       return { attack: true };
     }
     if (does === 'leap' && dummy.state === 'jump') return { forward: 1, attack: dummy.t > 0.2 };
     if (dummy.state !== 'free' || you.state === 'stagger') return idle;
-    const attack = ARMS[dummy.w].M[does === 'charge' ? 'thrust' : 'slash1'],
+    const attack = WEAPON_STATS[dummy.w].M[does === 'charge' ? 'thrust' : 'slash1'],
       near = does === 'leap' ? LEAPS : Math.max(1.3, attack.travel - 0.35);
     if (sim.dist() > near) return { forward: 0.6 };
-    this.wait -= STEP;
+    this.wait -= STEP_SECONDS;
     if (this.wait > 0) return idle;
     this.wait = 1.4;
     if (does === 'leap') return { forward: 1, jump: true };
-    this.press = does === 'charge' ? RULES.tapHold + 0.15 : STEP;
+    this.press = does === 'charge' ? FIGHT_RULES.tapHold + 0.15 : STEP_SECONDS;
     return { attack: true };
   }
   // Called after every tick with that tick's events. Returns 'passed' at a success and 'next' when it is time to reset, for the next lesson
@@ -375,14 +375,14 @@ export class Tutorial {
   tick(sim, events, look) {
     if (this.done) return '';
     if (this.passed >= 0) {
-      this.passed += TICK;
-      if (this.passed < PRAISE) return '';
+      this.passed += TICK_SECONDS;
+      if (this.passed < PRAISE_TIME) return '';
       this.at++;
       return 'next';
     }
     if (this.failed >= 0) {
-      this.failed += TICK;
-      return this.failed < PRAISE ? '' : 'next';
+      this.failed += TICK_SECONDS;
+      return this.failed < PRAISE_TIME ? '' : 'next';
     }
     const lesson = this.lesson;
     lesson.keep?.(sim);

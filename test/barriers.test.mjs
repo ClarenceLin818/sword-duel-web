@@ -3,9 +3,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadWeapons } from '../js/rules/sim.js';
 import { IslandSim } from '../js/content/isle/isle.js';
 import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
-import { LINES as BARRIERS } from '../js/definitions/registry.js'; for (const id of ['isle','canyon','kingdom','castle']) await import(urlOf(id+'-barriers'));
+import { BARRIER_LINES as BARRIERS } from '../js/definitions/registry.js'; for (const id of ['isle','canyon','kingdom','castle']) await import(urlOf(id+'-barriers'));
 import { found } from '../tools/barriers.mjs';
-import { urlOf } from '../tools/scripts.mjs'; import { needAll, LEVELS } from '../js/definitions/catalog.js'; await needAll();
+import { urlOf } from '../tools/scripts.mjs'; import { fetchAllScripts, LEVELS } from '../js/definitions/catalog.js'; await fetchAllScripts();
 loadWeapons();
 const game=Sim => { const g=new Sim({ seed:4, god:true }); g.begin([0]); if (g.s.lever!==undefined) g.s.lever=9; return g; };
 const pieces=lines => lines.flatMap(l => { const all=[]; for (let i=3;i<l.length;i+=3) all.push([l[i-3],l[i-1],l[i],l[i+2]]); return all; });

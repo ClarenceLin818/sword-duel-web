@@ -6,7 +6,7 @@ const GROW = 0.12,
   LIFE = 6,
   REACH = 4.6,
   clamp = value => Math.max(0, Math.min(1, value));
-export class Cracks {
+export class GroundCracks {
   constructor(scene, view, seed = 7, tones = ['#96603F', '#B47A50', '#774C37'], dust = '#E3BC94') {
     // tones, dust: the colours of the ground
     this.now = 0;

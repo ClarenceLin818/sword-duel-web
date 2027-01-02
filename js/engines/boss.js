@@ -3,33 +3,33 @@
 // (big-toast.js is the plainest one; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always
 // fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still
 // plays back exactly from the player's buttons.
-import { NUMBERS, SHOCK, harms } from '../definitions/numbers.js';
+import { ENEMY_NUMBERS, SHOCK, damageFactorFor } from '../definitions/numbers.js';
 import {
   Sim,
-  ARMS,
-  tempo,
-  RULES,
-  STEP,
+  WEAPON_STATS,
+  currentAttackSpeed,
+  FIGHT_RULES,
+  STEP_SECONDS,
   SPECIAL,
   IMPACT,
-  MOBILE,
+  DODGE_MOVES,
   RIPOSTE,
   WEAPON_IDS,
-  NEUTRAL,
-  fighter,
-  waits,
-  height,
+  NO_INPUT,
+  newFighter,
+  postponeMarks,
+  heightOf,
 } from '../rules/sim.js';
-import { drill } from '../rules/drills.js';
-import { mark, sorted, seen } from '../definitions/attack-types.js';
-import { Grabs } from '../rules/grabs.js';
-import { along, goes } from '../definitions/large-body.js';
-import { KITS } from '../definitions/registry.js';
-import { weightOf } from '../definitions/weapon-classes.js';
+import { drillCalled } from '../rules/drills.js';
+import { markAttackType, typesByMove, checkZoneIsVisible } from '../definitions/attack-types.js';
+import { withGrabs } from '../rules/grabs.js';
+import { valueAlong, distanceGone } from '../definitions/large-body.js';
+import { KITS_BY_WEAPON } from '../definitions/registry.js';
+import { weaponWeightOf } from '../definitions/weapon-classes.js';
 
 // What every boss has unless his own file says otherwise. What is his alone isn't here: name, map (the arena), ignite (how long his rage at
-// half health takes) and what his entry in numbers.js says, see built.
-export const BOSS = {
+// half health takes) and what his entry in numbers.js says, see bossSpec.
+export const BIG_TOAST = {
   start: [-9, 7], // he and the player start this far along x from the middle
   // Against more than one: size (from numbers.js) is his health and posture against one, two, three and four, apart how far from each other
   // they start. How he picks whom to go for: He picks before every string:
@@ -51,7 +51,8 @@ export const BOSS = {
   // back in most of his blows, so between them he comes in again
   follow: 6.2,
   step: 4, // the player's first attack after a parry can cover this much, because big weapons reach so far
-  // how long the strings that wait on a field can't be used after the start of a round, see waits in numbers.js. Everybody has spinAt
+  // how long the strings that wait on a field can't be used after the start of a round, see postponeMarks in numbers.js. Everybody has
+  // spinAt
   firsts: { spinAt: 0 },
   nag: 0.2, // how much every hit he takes shortens his rest between two strings, see pause in numbers.js
   front: 0.95, // half the width of the strip that he covers in front of him
@@ -62,39 +63,40 @@ export const BOSS = {
   body: [0.3, 1.45, 0.32], // the player as an upright capsule: from, to, radius
   // The shockwave of his rage, asked for by Clarence: it throws everybody back and hurts them. It leaves him at the burst of his ignite
   // clip, runs outwards at speed metres a second as far as reach, and is deep metres thick.
-  // push: how fast it throws someone back, in metres a second, which RULES.accel brakes: 13 is about 3.5 m. stun: how long they reel, and
+  // push: how fast it throws someone back, in metres a second, which FIGHT_RULES.accel brakes: 13 is about 3.5 m. stun: how long they reel,
+  // and
   // until when they can't block. color: of the wave, for the view.
   shock: { reach: 9, speed: 16, deep: 0.9, ...SHOCK, push: 13, stun: [0.7, 0.55], color: '#ff8a2a' },
 };
 
-// The start of a spec for a boss or anybody built like one: everything of BOSS (or of from), with that one's own numbers. export const
+// The start of a spec for a boss or anybody built like one: everything of BIG_TOAST (or of from), with that one's own numbers. export const
 // TROLL={ ...built('troll'), name:'Troll', ... }
 // Of his numbers: parried is the posture he loses when an attack of his is parried, see parries in numbers.js. pause: how long he rests
 // between two strings, before and after half health. first: how long before his first one.
 // waits: seconds from one string that waits on this to the next, before and after half health. firsts: none of them sooner than this in a
 // fight.
-export const built = (id, from = BOSS) => {
-  const { blows, souls, shock, size = [[NUMBERS[id].health, NUMBERS[id].posture]], ...own } = NUMBERS[id];
+export const bossSpec = (id, from = BIG_TOAST) => {
+  const { blows, souls, shock, size = [[ENEMY_NUMBERS[id].health, ENEMY_NUMBERS[id].posture]], ...own } = ENEMY_NUMBERS[id];
   return { ...from, ...own, health: size[0][0], posture: size[0][1], pair: { ...from.pair, size } };
 };
 
-// Everything the rules need to know about each boss, by the name of his weapon. What is in a kit: see enlist.
-export const kitOf = fighter => KITS[fighter.w];
+// Everything the rules need to know about each boss, by the name of his weapon. What is in a kit: see registerKit.
+export const kitOf = fighter => KITS_BY_WEAPON[fighter.w];
 // How fast his clock runs during an attack. Every time in his moves is at speed 1.
-export const pace = fighter =>
+export const attackPace = fighter =>
   fighter.giant && fighter.hot && fighter.state === 'attack' && !kitOf(fighter).steady?.includes(fighter.move)
     ? kitOf(fighter).spec.haste
     : fighter.giant
       ? 1
-      : tempo(fighter);
+      : currentAttackSpeed(fighter);
 // Which fighter a player is: the boss stands between the host and the others.
-export const seat = playerNo => (playerNo ? playerNo + 1 : 0);
+export const fighterIndexOf = playerNo => (playerNo ? playerNo + 1 : 0);
 // The shockwave can't be blocked or parried, like every attack that flashes red, and his weapon does flash before it. It has a name of its
 // own because it is no move: he does it while he is in the state ignite.
 export const SHOCKWAVE = 'shockwave';
-const WAVE = mark({ parry: 'parryL', heavy: true, near: 0 }, SHOCKWAVE, 'shockwave');
+const WAVE = markAttackType({ parry: 'parryL', heavy: true, near: 0 }, SHOCKWAVE, 'shockwave');
 // How far it has come at this time in his rage, in metres, or -1 when it isn't there.
-export const shocks = (fighter, time = fighter.t) => {
+export const shockwaveDistance = (fighter, time = fighter.t) => {
   const kit = kitOf(fighter),
     shock = kit.spec.shock,
     since = time - kit.clips.ignite.burst,
@@ -103,7 +105,7 @@ export const shocks = (fighter, time = fighter.t) => {
 };
 
 // His weapon's red flash before it, 0 to 1, as long before as with a player's red attack.
-export const flares = (fighter, clock = fighter.t) => {
+export const shockwaveFlash = (fighter, clock = fighter.t) => {
   const { before, rise, hold, time } = SPECIAL.unparryable.flash,
     since = fighter.state === 'ignite' ? clock - kitOf(fighter).clips.ignite.burst + before : -1;
   return since < 0 || since >= time ? 0 : Math.min(1, since / rise, (time - since) / (time - hold));
@@ -117,8 +119,9 @@ const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // spec: his numbers. M, clips, pose, sticks: his moves and where his weapon is. thick: the radius of its head. arms: its name.
 // strings: what he can do, as strings of moves. near and far: the distances between the two middles he starts it from. w: how likely it is,
-// hot: the same after half health. wait: the field that says when he may do it again, see waits in his numbers; any name will do, and one
-// number instead of two counts for both phases. holds: see waits below. spin is his answer to someone behind him.
+// hot: the same after half health. wait: the field that says when he may do it again, see postponeMarks in his numbers; any name will do,
+// and one
+// number instead of two counts for both phases. holds: see postponeMarks below. spin is his answer to someone behind him.
 // own: what else his state holds and what it is at first: numbers, or lists of numbers, which are never changed but replaced, because
 // copies of the state share them. The numbers are checked online by themselves, a list needs a check.
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
@@ -133,8 +136,8 @@ const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 // except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one
 // for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its
 // own sound is the only one: no common swing or hit.
-export const enlist = kit => {
-  KITS[kit.arms] = kit;
+export const registerKit = kit => {
+  KITS_BY_WEAPON[kit.arms] = kit;
   kit.paths = {};
   if (kit.grabs) kit.own = { caught: 1, ...kit.own };
   if (kit.wards) {
@@ -149,15 +152,15 @@ export const enlist = kit => {
       ...Object.keys(kit.spec.firsts || {}),
     ]),
   ];
-  const type = sorted(kit.attacks),
+  const type = typesByMove(kit.attacks),
     red = kit.red?.split(' ') || [],
     body = kit.body?.split(' ') || [];
   for (const name of [...red, ...body]) if (!kit.M[name]) throw new Error(`${kit.id}: ${name} is no move of his`);
   for (const name of [...Object.keys(kit.M), ...Object.keys(type)])
     if (!type[name] || !kit.M[name]) throw new Error(`${kit.id}: ${name} is ${kit.M[name] ? 'of no type of attack' : 'no move of his'}`);
   for (const [name, move] of Object.entries(kit.M))
-    seen(kit.id, name, type[name], move, { red: red.includes(name), body: body.includes(name) });
-  ARMS[kit.arms] = {
+    checkZoneIsVisible(kit.id, name, type[name], move, { red: red.includes(name), body: body.includes(name) });
+  WEAPON_STATS[kit.arms] = {
     id: kit.arms,
     type: 'boss',
     speed: 1,
@@ -167,7 +170,7 @@ export const enlist = kit => {
         const hit = move.hits[0];
         return [
           name,
-          mark(
+          markAttackType(
             {
               clip: name,
               speed: 1,
@@ -188,7 +191,7 @@ export const enlist = kit => {
               root: [[0, 0]],
               ...(move.alarm != null && { alarm: move.alarm }),
               ...(move.long && { long: true }),
-              ...(move.shares && weightOf(kit.variant) && { weight: weightOf(kit.variant) }),
+              ...(move.shares && weaponWeightOf(kit.variant) && { weight: weaponWeightOf(kit.variant) }),
             },
             name,
             type[name],
@@ -198,12 +201,12 @@ export const enlist = kit => {
       }),
     ),
   };
-  kit.unparryable = Object.keys(kit.M).filter(name => ARMS[kit.arms].M[name].red);
+  kit.unparryable = Object.keys(kit.M).filter(name => WEAPON_STATS[kit.arms].M[name].red);
   return kit;
 };
 
 // What begins in a level when a mob, who has this kit, notices somebody.
-export const wakes = (kit, mob, now) => {
+export const startAttackTimers = (kit, mob, now) => {
   const fields = kit.wakes;
   for (const field in fields) mob[field] = now + fields[field];
   return Object.assign(mob, kit.fresh);
@@ -212,7 +215,7 @@ export const wakes = (kit, mob, now) => {
 // What hits in this blow, in this pose, is what one sees of his weapon and nothing else: the plan "Fair hits for every attack", approved by
 // Clarence, 31 Dec 2026. A list of [from, to, radius at the end, radius before it], as seen from him.
 // The check for it is tools/floor.mjs. What is no weapon has a rule of its own: shocks along the ground, whole bodies and grabs.
-export const shape = (kit, pose, hit) => {
+export const weaponSegments = (kit, pose, hit) => {
   const sticks = kit.sticks(pose);
   return [
     ...(hit.by === 'both' ? ['r', 'l'] : [hit.by]).filter(hand => sticks[hand]).map(hand => [...sticks[hand], kit.thick, 0.1]),
@@ -225,11 +228,12 @@ const path = (kit, move) =>
   (kit.paths[move] ??= (drawn =>
     drawn.hits.map(hit => {
       const rows = [];
-      for (let time = hit.at; time <= hit.end + STEP; time += STEP) rows.push(shape(kit, kit.pose(drawn, time), hit));
+      for (let time = hit.at; time <= hit.end + STEP_SECONDS; time += STEP_SECONDS)
+        rows.push(weaponSegments(kit, kit.pose(drawn, time), hit));
       return rows;
     }))(kit.M[move]));
 // The shortest distance between a stick and an upright line from low to high at (x, z), as [distance, how far along the stick].
-export function apart([from, to, thick, shaft = thick], x, z, low, high) {
+export function distanceToUpright([from, to, thick, shaft = thick], x, z, low, high) {
   let best = 9,
     at = 0;
   for (let i = 0; i <= 8; i++) {
@@ -255,7 +259,7 @@ class Boss extends Sim {
     return this.kit.spec;
   }
   get edge() {
-    return this.spec.radius - RULES.radius;
+    return this.spec.radius - FIGHT_RULES.radius;
   } // how much further out his body starts than a fighter's
   // opts.seed: any whole number. The same seed and buttons give the same fight. opts.players: how many, up to 4.
   // opts.pair is short for two, and is on whenever there is more than one.
@@ -270,12 +274,12 @@ class Boss extends Sim {
   // Player 0 is the host. A null in place of someone's buttons takes them out of the fight for good.
   tick(first, second) {
     const all = Array.isArray(first) ? [...first] : [first, second];
-    while (all.length < 2) all.push(NEUTRAL);
+    while (all.length < 2) all.push(NO_INPUT);
     if (this.god && this.s.phase === 'fight') this.helped = true;
     super.tick(
       all.map((x, index) => {
-        if (x === null) this.quit(seat(index));
-        return x ?? NEUTRAL;
+        if (x === null) this.quit(fighterIndexOf(index));
+        return x ?? NO_INPUT;
       }),
     );
   }
@@ -283,7 +287,7 @@ class Boss extends Sim {
     return !!this.opts.god && !this.opts.pair;
   }
   get only() {
-    return this.opts.pair ? null : drill(this.kit, this.opts.only);
+    return this.opts.pair ? null : drillCalled(this.kit, this.opts.only);
   }
   begin(weapons) {
     this.helped = false;
@@ -309,7 +313,7 @@ class Boss extends Sim {
       this.s.again = this.none();
       for (let index = 0; index < count; index++) {
         const player = index
-          ? (this.s.f[seat(index)] = fighter(0, WEAPON_IDS[(weapons[index] || 0) % WEAPON_IDS.length], this.spec.map))
+          ? (this.s.f[fighterIndexOf(index)] = newFighter(0, WEAPON_IDS[(weapons[index] || 0) % WEAPON_IDS.length], this.spec.map))
           : you;
         player.x = this.spec.start[0];
         player.z = (index - (count - 1) / 2) * this.spec.pair.apart;
@@ -345,16 +349,16 @@ class Boss extends Sim {
     return 1;
   } // one win ends it
   full(fighter) {
-    return fighter.giant ? fighter.brim : RULES.posture;
+    return fighter.giant ? fighter.brim : FIGHT_RULES.posture;
   }
   // Three questions that many attacks ask. slips: is this player in the part of a dash or roll where nothing hits them? passes: has his
   // clock just gone past this time? aside: how far ahead of a point somebody is, seen along this direction, and how far to its right.
   slips(player) {
-    const safe = MOBILE[player.state]?.safe;
+    const safe = DODGE_MOVES[player.state]?.safe;
     return !!safe && player.t >= safe[0] - 1e-6 && player.t <= safe[1] + 1e-6;
   }
   passes(fighter, time, quick) {
-    return fighter.t >= time - 1e-6 && fighter.t - STEP * quick < time - 1e-6;
+    return fighter.t >= time - 1e-6 && fighter.t - STEP_SECONDS * quick < time - 1e-6;
   }
   aside(player, x, z, face) {
     const sin = Math.sin(face),
@@ -394,7 +398,7 @@ class Boss extends Sim {
     player.vx = player.vz = 0;
   }
   get harm() {
-    return this.opts.pair ? harms(Math.max(1, this.team.filter(player => !player.gone).length)) : 1;
+    return this.opts.pair ? damageFactorFor(Math.max(1, this.team.filter(player => !player.gone).length)) : 1;
   } // how much harder he strikes, by how many are in the fight
   blow(fighter, move) {
     if (fighter.giant && move === SHOCKWAVE) {
@@ -409,9 +413,9 @@ class Boss extends Sim {
     if (!fighter.giant) return super.blow(fighter, move);
     const hit = this.kit.M[move].hits[Math.max(0, fighter.hitN)];
     return {
-      ...ARMS[this.kit.arms].M[move],
+      ...WEAPON_STATS[this.kit.arms].M[move],
       ...hit,
-      damage: Math.round((hit.damage ?? ARMS[this.kit.arms].M[move].damage) * this.harm),
+      damage: Math.round((hit.damage ?? WEAPON_STATS[this.kit.arms].M[move].damage) * this.harm),
       near: 0,
       parry: this.kit.M[move].hits[Math.max(0, fighter.hitN)].side,
       ...(this.god ? { damage: 0, posture: 0 } : {}),
@@ -451,7 +455,7 @@ class Boss extends Sim {
   } // hits don't stop him, nor a player in God mode
   covered() {
     return false;
-  } // whether what he is doing now protects his back, see Brawls in mob-abilities.js
+  } // whether what he is doing now protects his back, see withMobFighting in mob-abilities.js
   guarding(fighter) {
     return !fighter.giant && super.guarding(fighter);
   }
@@ -461,7 +465,9 @@ class Boss extends Sim {
   aims(fighter, foe, yaw) {
     const offset = this.toward(fighter, foe) - yaw,
       front = Math.cos(offset);
-    return front >= Math.cos(RULES.aimArc) || (front > 0 && Math.abs(Math.sin(offset)) * this.span() <= RULES.aimLine + this.edge);
+    return (
+      front >= Math.cos(FIGHT_RULES.aimArc) || (front > 0 && Math.abs(Math.sin(offset)) * this.span() <= FIGHT_RULES.aimLine + this.edge)
+    );
   }
   touches(fighter, foe, move) {
     if (this.dist() > move.reach || fighter.t > move.end + 1e-6) return false;
@@ -472,7 +478,8 @@ class Boss extends Sim {
       left = x * cos - z * sin,
       ahead = x * sin + z * cos;
     if (!move.turns && ahead > 0 && Math.abs(left) <= this.spec.radius) return fighter.t >= (move.ahead ?? move.hit) - 1e-6;
-    const row = fighter.t >= move.hit - 1e-6 && move.blade?.[Math.min(move.blade.length - 1, Math.round((fighter.t - move.hit) / STEP))];
+    const row =
+      fighter.t >= move.hit - 1e-6 && move.blade?.[Math.min(move.blade.length - 1, Math.round((fighter.t - move.hit) / STEP_SECONDS))];
     if (!row) return false;
     for (let index = 0; index < row.length; index += 4) {
       const tailX = row[index] / 100,
@@ -500,7 +507,7 @@ class Boss extends Sim {
       return;
     } // his hands say where they are
     const [player, boss] = this.s.f,
-      need = RULES.radius + this.spec.radius,
+      need = FIGHT_RULES.radius + this.spec.radius,
       distance = this.span() || 0.001;
     // A roll goes between his legs. Whoever ends up inside him is eased out instead of thrown out.
     if (distance < need && boss.state !== 'dead' && !this.yields(player, boss, 1)) {
@@ -512,7 +519,7 @@ class Boss extends Sim {
     else if (distance < need && player.state !== 'dead' && boss.state !== 'dead' && player.state !== 'roll') {
       const alongX = (player.x - boss.x) / distance,
         alongZ = (player.z - boss.z) / distance,
-        eased = Math.min(need - distance, Math.max(8 * STEP, need - distance < 0.25 ? need - distance : 0));
+        eased = Math.min(need - distance, Math.max(8 * STEP_SECONDS, need - distance < 0.25 ? need - distance : 0));
       player.x += alongX * eased;
       player.z += alongZ * eased;
       this.keep(player, 0);
@@ -561,7 +568,7 @@ class Boss extends Sim {
     if (blow.special) fighter.vx = fighter.vz = 0;
     if (!sure && foe.state !== 'stagger' && foe.health > 0) {
       foe.calmAt = state.now;
-      foe.posture = Math.min(this.unbroken(foe) ? Math.max(before, foe.brim - 1) : foe.brim, before + cost * RULES.hitCost);
+      foe.posture = Math.min(this.unbroken(foe) ? Math.max(before, foe.brim - 1) : foe.brim, before + cost * FIGHT_RULES.hitCost);
     }
     if (this.opts.pair) fighter.dealt += damage;
     const broke = foe.posture >= foe.brim && foe.state !== 'stagger' && foe.health > 0;
@@ -638,7 +645,7 @@ class Boss extends Sim {
   // fights him by the same rules as alone. A pause holds only the player concerned: he and the friend go on, or a blow by one would throw
   // off the other's parry.
   get seats() {
-    return Array.from({ length: this.opts.players }, (_, index) => seat(index));
+    return Array.from({ length: this.opts.players }, (_, index) => fighterIndexOf(index));
   }
   get team() {
     return (this.all || this.s.f).filter(fighter => !fighter.giant);
@@ -689,7 +696,7 @@ class Boss extends Sim {
     return Array(Math.max(2, this.opts.players)).fill(false);
   }
   agreed(again) {
-    return this.opts.pair ? again.every((x, index) => x || this.s.f[seat(index)].gone) : super.agreed(again);
+    return this.opts.pair ? again.every((x, index) => x || this.s.f[fighterIndexOf(index)].gone) : super.agreed(again);
   }
   still(i) {
     return this.opts.pair ? i !== 1 && this.s.f[i].pause > 0 : super.still(i);
@@ -753,12 +760,12 @@ class Boss extends Sim {
           if (!fighters[i].gone) this.as(i, () => action(fighters[i], input[index]));
         });
       };
-    for (const each of fighters) each.flash += STEP;
-    state.now += STEP;
-    for (const i of this.seats) if (fighters[i].pause > 0) waits(fighters[i]);
+    for (const each of fighters) each.flash += STEP_SECONDS;
+    state.now += STEP_SECONDS;
+    for (const i of this.seats) if (fighters[i].pause > 0) postponeMarks(fighters[i]);
     each((player, pressed) => this.buttons(player, pressed, idle));
     each((player, pressed) => {
-      if (state.freeze > 0) state.freeze = Math.max(0, state.freeze - STEP);
+      if (state.freeze > 0) state.freeze = Math.max(0, state.freeze - STEP_SECONDS);
       else this.advance(player, boss, pressed, idle);
     });
     if (fighters[boss.target].state === 'dead' && this.team.some(player => player.state !== 'dead')) {
@@ -792,7 +799,7 @@ class Boss extends Sim {
     for (const one of still)
       for (const other of still.slice(still.indexOf(one) + 1)) {
         const distance = Math.hypot(other.x - one.x, other.z - one.z),
-          over = Math.min(2 * RULES.radius - distance, 3 * STEP);
+          over = Math.min(2 * FIGHT_RULES.radius - distance, 3 * STEP_SECONDS);
         if (over > 0) {
           const alongX = distance > 0.001 ? (other.x - one.x) / distance : 0,
             alongZ = distance > 0.001 ? (other.z - one.z) / distance : 1,
@@ -844,7 +851,7 @@ class Boss extends Sim {
   // through it.
   sweeps(boss) {
     const player = this.s.f[0],
-      way = shocks(boss),
+      way = shockwaveDistance(boss),
       shock = this.spec.shock;
     if (way < 0 || boss.hitN >= 0 || player.state === 'dead' || this.immune(player)) return false;
     const distance = this.span();
@@ -866,7 +873,7 @@ class Boss extends Sim {
       cos = Math.cos(boss.face),
       right = z * sin - x * cos,
       ahead = x * sin + z * cos,
-      up = height(foe);
+      up = heightOf(foe);
     if (hit.low && up >= hit.low) return false; // low: whoever is that high off the floor has jumped over it
     if (hit.near && Math.hypot(x, z) <= hit.near) return true;
     if (
@@ -877,9 +884,10 @@ class Boss extends Sim {
     const rows = path(this.kit, boss.move)[hitNo],
       // full: only where it has been already, not where it is about to be. For a head so fast that half a step is half a metre: both stand
       // still as it hits, and it has to be on the player then
-      row = rows[Math.min(rows.length - 1, (hit.full ? Math.floor : Math.round)((boss.t - hit.at) / STEP + (hit.full ? 1e-6 : 0)))];
+      row = rows[Math.min(rows.length - 1, (hit.full ? Math.floor : Math.round)((boss.t - hit.at) / STEP_SECONDS + (hit.full ? 1e-6 : 0)))];
     return row.some(
-      stick => apart(stick, right, ahead, up + this.spec.body[0], up + Math.max(this.spec.body[1], hit.tall))[0] <= this.spec.body[2],
+      stick =>
+        distanceToUpright(stick, right, ahead, up + this.spec.body[0], up + Math.max(this.spec.body[1], hit.tall))[0] <= this.spec.body[2],
     );
   }
   begins(boss, foe, id) {
@@ -962,15 +970,15 @@ class Boss extends Sim {
   }
   giant(boss, foe, idle) {
     const state = this.s,
-      quick = pace(boss);
-    boss.t += STEP * quick;
-    boss.clipT += STEP;
+      quick = attackPace(boss);
+    boss.t += STEP_SECONDS * quick;
+    boss.clipT += STEP_SECONDS;
     const to = this.toward(boss, foe);
     let speed = 0;
     if (boss.state === 'dead') return;
     if (idle) {
       if (boss.state !== 'attack') {
-        this.turn(boss, to, this.spec.turn * STEP);
+        this.turn(boss, to, this.spec.turn * STEP_SECONDS);
         boss.vx = boss.vz = 0;
       } else if (boss.t >= this.kit.M[boss.move].total) this.ends(boss);
       return;
@@ -979,7 +987,7 @@ class Boss extends Sim {
       const move = this.kit.M[boss.move],
         next = boss.moves.split(',')[0];
       this.during(boss, move, quick);
-      if (boss.t < move.aim) this.turn(boss, to, this.spec.aim * (move.leap ? 1.5 : 1) * quick * STEP);
+      if (boss.t < move.aim) this.turn(boss, to, this.spec.aim * (move.leap ? 1.5 : 1) * quick * STEP_SECONDS);
       // until he sets off he judges how far to step
       // he has stepped back; if the player leaves meanwhile he can still step after them
       if (move.backs && boss.far < 0 && boss.t >= move.backs[1]) boss.far = boss.goWas = 0;
@@ -991,18 +999,18 @@ class Boss extends Sim {
             Math.min(move.run || move.go.at(-1)[1] + this.spec.stretch, this.span() - blow.reach),
           ) / blow.share;
       if (move.leap?.[2] && boss.t <= move.go[0][0]) boss.far = leaps(move, this.span()); // the same for a leap, until he takes off
-      const travel = goes(move, boss.t, boss.far),
+      const travel = distanceGone(move, boss.t, boss.far),
         step = travel - boss.goWas;
       boss.goWas = travel;
       if (step < 0) this.push(boss, move.turns ? to : boss.face, step);
       else if (step > 0) {
         const heading = move.turns && !move.leap ? to : boss.face,
-          room = this.span() - (move.keeps && blow ? blow.reach : RULES.radius + this.spec.radius + 0.25);
+          room = this.span() - (move.keeps && blow ? blow.reach : FIGHT_RULES.radius + this.spec.radius + 0.25);
         this.push(boss, heading, Math.cos(to - heading) > 0.5 ? Math.min(step, Math.max(0, room)) : step);
       } // he never walks over the player, and with keeps he stays as far away as the head of his weapon reaches
       if (move.follows && blow && (!move.keeps || boss.hitN >= 0) && boss.t > move.hits[0].at && boss.t < move.hits.at(-1).end)
         // so that the second turn of a whirl reaches somebody whom the first has thrown back
-        this.push(boss, to, Math.max(0, Math.min(move.follows * quick * STEP, this.span() - blow.reach)));
+        this.push(boss, to, Math.max(0, Math.min(move.follows * quick * STEP_SECONDS, this.span() - blow.reach)));
       if (next && boss.t >= move.chain && this.span() < this.spec.follow && Math.abs(wrap(to - boss.face)) < 1.6) {
         boss.moves = boss.moves.split(',').slice(1).join();
         this.begins(boss, foe, next);
@@ -1014,7 +1022,7 @@ class Boss extends Sim {
         boss.state === 'attack' &&
         move.slam &&
         boss.t >= move.hits.at(-1).at + 0.04 - 1e-6 &&
-        boss.t - STEP * quick < move.hits.at(-1).at + 0.04 - 1e-6
+        boss.t - STEP_SECONDS * quick < move.hits.at(-1).at + 0.04 - 1e-6
       )
         this.emit('slam', 1, { move: boss.move });
     } else if (boss.state === 'recoil') {
@@ -1030,19 +1038,19 @@ class Boss extends Sim {
     } else if (boss.state === 'hit') {
       const travel = boss.backed && this.kit.clips.pierced?.go;
       // struck from behind he is thrown forwards
-      if (travel) this.push(boss, boss.face, along(travel, boss.t) - along(travel, boss.t - STEP));
+      if (travel) this.push(boss, boss.face, valueAlong(travel, boss.t) - valueAlong(travel, boss.t - STEP_SECONDS));
       if (boss.t >= this.spec.struck) this.rests(boss, -0.4);
     } else if (boss.state === 'ignite') {
       const at = this.kit.clips.ignite.burst;
-      if (boss.t >= at - 1e-6 && boss.t - STEP < at - 1e-6) this.emit('shock', 1);
+      if (boss.t >= at - 1e-6 && boss.t - STEP_SECONDS < at - 1e-6) this.emit('shock', 1);
       if (boss.t >= this.spec.ignite) this.rests(boss, -0.6);
     }
     if (boss.state === 'free') {
       const distance = this.span(),
         only = this.only,
         back = only?.back && distance <= only.far;
-      boss.wait -= STEP;
-      this.turn(boss, back ? to + Math.PI : to, this.spec.turn * STEP);
+      boss.wait -= STEP_SECONDS;
+      this.turn(boss, back ? to + Math.PI : to, this.spec.turn * STEP_SECONDS);
       if (only?.cold) boss.hot = false; // an attack of the first phase takes him back to it, one of the second starts that at once
       if (!boss.hot && (only?.hot || (!only?.cold && boss.health <= boss.most * this.spec.hot))) {
         boss.hot = true;
@@ -1062,20 +1070,21 @@ class Boss extends Sim {
       changeX = speedX - boss.vx,
       changeZ = speedZ - boss.vz,
       gap = Math.hypot(changeX, changeZ),
-      share = gap ? Math.min(1, (this.spec.accel * STEP) / gap) : 0;
+      share = gap ? Math.min(1, (this.spec.accel * STEP_SECONDS) / gap) : 0;
     boss.vx += changeX * share;
     boss.vz += changeZ * share;
     if (boss.state === 'free') {
-      boss.x += boss.vx * STEP;
-      boss.z += boss.vz * STEP;
+      boss.x += boss.vx * STEP_SECONDS;
+      boss.z += boss.vz * STEP_SECONDS;
     }
-    if (boss.state !== 'stagger' && boss.posture > 0 && state.now - boss.calmAt > RULES.recoverDelay)
+    if (boss.state !== 'stagger' && boss.posture > 0 && state.now - boss.calmAt > FIGHT_RULES.recoverDelay)
       boss.posture = Math.max(
         0,
-        boss.posture - (boss.health < (boss.most * RULES.hurtBelow) / 100 ? RULES.recoverHurt : RULES.recover) * STEP,
+        boss.posture -
+          (boss.health < (boss.most * FIGHT_RULES.hurtBelow) / 100 ? FIGHT_RULES.recoverHurt : FIGHT_RULES.recover) * STEP_SECONDS,
       );
     if (boss.slide > 0) {
-      const eased = Math.min(boss.slide, 1.6 * STEP);
+      const eased = Math.min(boss.slide, 1.6 * STEP_SECONDS);
       boss.slide -= eased;
       this.push(boss, to + Math.PI, eased);
     }
@@ -1087,11 +1096,11 @@ class Boss extends Sim {
 }
 
 // Everybody with his rules can grab, see grabs.js: grabs and holds in his kit are all it takes.
-export class BossSim extends Grabs(Boss) {}
+export class BossSim extends withGrabs(Boss) {}
 
 // How far the campfires of his arena have erupted, 0 or 1, and the seconds since (0 before). Only for show: they hurt nobody. Only for a
 // boss with erupts in his kit.
-export function erupted(fighter, extra = 0) {
+export function eruptionAt(fighter, extra = 0) {
   const kit = kitOf(fighter);
   if (!kit?.erupts || !fighter.hot || fighter.state === 'dead') return [0, 0];
   const since = fighter.state === 'ignite' ? fighter.t + extra - kit.clips.ignite.burst : 9;

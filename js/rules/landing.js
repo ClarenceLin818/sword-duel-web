@@ -1,13 +1,13 @@
 // The hard landing after the cannon and the catapult, asked for by Clarence: the player hits the ground, slides, lies there and gets up
 // slowly. The rules are in level-rules.js; here are the numbers and what it looks like.
-import { EXTRA, prepare } from '../definitions/moves.js';
+import { EXTRA_CLIPS, prepareClip } from '../definitions/moves.js';
 
 // total: seconds until the player can do anything. slide, slows: how far they slide on along the ground, in metres, and for how many
 // seconds. plants: when a foot comes down again. easy: for how many seconds at the end the clip turns into the relaxed stand.
-export const LANDING = { total: 3.6, slide: 1, slows: 0.5, plants: 2.35, easy: 0.5 };
-export const slid = time => {
-  const share = Math.min(1, Math.max(0, time / LANDING.slows));
-  return LANDING.slide * share * (2 - share);
+export const DEEP_LANDING = { total: 3.6, slide: 1, slows: 0.5, plants: 2.35, easy: 0.5 };
+export const landingSlide = time => {
+  const share = Math.min(1, Math.max(0, time / DEEP_LANDING.slows));
+  return DEEP_LANDING.slide * share * (2 - share);
 }; // how far they have slid after so many seconds
 
 const arms = (grip, direction, edge, left) => ({ g: grip, d: direction, e: edge, lw: 0, hs: 0.18, l: left });
@@ -62,7 +62,7 @@ const KEYS = [
 ];
 
 for (const prefix of ['', 'axe_', 'spear_', 'bare_']) {
-  const clip = { name: 'Getting up after the landing', total: LANDING.total, keys: KEYS.map(key => ({ root: 0, ...key })) };
-  prepare(clip);
-  EXTRA[prefix + 'landing'] = clip;
+  const clip = { name: 'Getting up after the landing', total: DEEP_LANDING.total, keys: KEYS.map(key => ({ root: 0, ...key })) };
+  prepareClip(clip);
+  EXTRA_CLIPS[prefix + 'landing'] = clip;
 }

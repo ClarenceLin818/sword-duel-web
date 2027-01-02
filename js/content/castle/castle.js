@@ -5,13 +5,13 @@
 // hand and falls shut again behind whoever fights him,
 // the witch, who counts as a boss of her own and whose poison stays with the players, the gate behind her hut that opens once she is
 // beaten, and two chests.
-import { STEP } from '../../rules/sim.js';
-import { ISLAND, trail, sidesOf } from '../../engines/level-rules.js';
+import { STEP_SECONDS } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES, makeTrailLevel, objectSides } from '../../engines/level-rules.js';
 import { SHOGUN } from './shogun/shogun.js';
-import { healthy, cure } from '../../rules/effects.js';
+import { noEffects, cureEffects } from '../../rules/effects.js';
 import { OBJECTS } from './castle-objects.js';
 import * as LAND from './castle-map.js';
-import { opens } from '../../definitions/registry.js';
+import { registerLevel } from '../../definitions/registry.js';
 // Whoever stands here, besides the boss.
 import './peasant/peasant.js';
 import './samurai/samurai.js';
@@ -19,8 +19,8 @@ import './hatamoto/hatamoto.js';
 import './archer/archer.js';
 import './sumo/sumo.js';
 import './witch/witch.js';
-import { arenaNo } from '../../definitions/catalog.js';
-import { PUSH } from '../../rules/gate-pushing.js';
+import { arenaNumber } from '../../definitions/catalog.js';
+import { GATE_PUSH } from '../../rules/gate-pushing.js';
 const { MOBS, BOSS, GATES, GATE, DOOR, ground } = LAND,
   TOP = MOBS.length,
   HAG = MOBS.findIndex(mob => mob.kind === 'witch') + 1; // TOP: the Shogun's number. HAG: the witch's
@@ -30,17 +30,17 @@ export const CASTLE = {
   // The great gate. from: from here on, and wide: this far from the middle, one can push it. lets: the player lets go this long after the
   // last shove. reach: how far in front of the player the hands are. shuts: seconds it takes to fall shut. room: nobody may be this near to
   // its line then.
-  doors: { from: 266.6, wide: 3.4, lets: 0.55, ...PUSH, shuts: 1.6, room: 3.9 },
+  doors: { from: 266.6, wide: 3.4, lets: 0.55, ...GATE_PUSH, shuts: 1.6, room: 3.9 },
   ring: 13.5,
   porch: 273.4,
   wing: 2.2, // where the Shogun can go: ring metres round the middle, and wing to each side of the way in, as far as porch
   inside: BOSS.at[0] - 13.4, // whoever is past this x is in the arena
 };
 const OPEN = DOOR.strain + DOOR.push + DOOR.swing; // so many seconds after somebody laid hands on it the gate stands open
-const ROAD = trail({
+const ROAD = makeTrailLevel({
   land: LAND,
   objects: OBJECTS,
-  map: arenaNo('shogun'),
+  map: arenaNumber('shogun'),
   tier: 3,
   far: DOOR.x + 1,
   boss: SHOGUN,
@@ -50,7 +50,7 @@ const ROAD = trail({
 let bars;
 const barred = () =>
     (bars ??= [
-      sidesOf(
+      objectSides(
         GATES.map(({ at: [x, z], dir: [dirX, dirZ] }) => [
           0,
           1,
@@ -63,7 +63,7 @@ const barred = () =>
           ...GATE,
         ]),
       ),
-      sidesOf([[0, 1, DOOR.x, BOSS.up + DOOR.high / 2, 0, 0, 0, 0, DOOR.thick, 2 * DOOR.half, DOOR.high]]),
+      objectSides([[0, 1, DOOR.x, BOSS.up + DOOR.high / 2, 0, 0, 0, 0, DOOR.thick, 2 * DOOR.half, DOOR.high]]),
     ]),
   some = [[], [], [], []];
 const far = (player, { at: [x, z] }) => Math.hypot(player.x - x, player.z - z),
@@ -88,7 +88,7 @@ export class CastleSim extends ROAD.Sim {
   }
   arrive(i, row) {
     super.arrive(i, row);
-    Object.assign(this.s.f[i], healthy(), { heave: -1 });
+    Object.assign(this.s.f[i], noEffects(), { heave: -1 });
   }
   get through() {
     return this.s.hag >= CASTLE.gate.opens;
@@ -237,8 +237,8 @@ export class CastleSim extends ROAD.Sim {
       state = this.s,
       doors = CASTLE.doors,
       turn = Math.atan2(Math.sin(Math.PI / 2 - player.hy), Math.cos(Math.PI / 2 - player.hy));
-    player.heave += STEP;
-    player.t += STEP;
+    player.heave += STEP_SECONDS;
+    player.t += STEP_SECONDS;
     const time = player.heave - doors.comes,
       over = time - DOOR.strain - DOOR.push,
       x = DOOR.x + LAND.handAt(Math.min(LAND.doorAt(Math.max(0, time)), DOOR.slip))[0] - doors.reach;
@@ -271,10 +271,10 @@ export class CastleSim extends ROAD.Sim {
     const state = this.s,
       fighters = state.f,
       up = this.crew.filter(i => fighters[i].state !== 'dead');
-    if (state.hag >= 0 && state.hag < 99) state.hag += STEP;
+    if (state.hag >= 0 && state.hag < 99) state.hag += STEP_SECONDS;
     else if (state.hag < 0 && fighters[HAG].state === 'dead') {
       state.hag = 0;
-      for (const i of this.crew) cure(fighters[i]);
+      for (const i of this.crew) cureEffects(fighters[i]);
       this.events.push({ kind: 'lever', by: 0, vs: 0, tick: state.tick });
     }
     this.gates(up);
@@ -293,10 +293,10 @@ export class CastleSim extends ROAD.Sim {
         player.foe = TOP;
       } else if (player.top && player.x < DOOR.x) player.top = false;
     }
-    if (state.doors >= 0 && state.doors < 99) state.doors += STEP;
+    if (state.doors >= 0 && state.doors < 99) state.doors += STEP_SECONDS;
     const inside = up.some(i => fighters[i].top);
     if (state.shuts >= 0) {
-      state.shuts += STEP;
+      state.shuts += STEP_SECONDS;
       if (state.shuts >= doors.shuts) state.doors = state.shuts = -1;
     } else if (
       this.after(TOP) &&
@@ -311,7 +311,7 @@ export class CastleSim extends ROAD.Sim {
   }
   revives(playerNo) {
     super.revives(playerNo);
-    cure(this.s.f[playerNo]);
+    cureEffects(this.s.f[playerNo]);
   }
   round(i) {
     super.round(i);
@@ -340,4 +340,4 @@ export class CastleSim extends ROAD.Sim {
   }
 }
 export const { seat, playerAt, clear } = ROAD;
-opens('castle', { Sim: CastleSim, seat });
+registerLevel('castle', { Sim: CastleSim, seat });

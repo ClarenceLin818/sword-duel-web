@@ -2,36 +2,36 @@
 // standard on his back. A stronger Samurai, asked for by
 // Clarence: more health, damage and posture, the same block, parry and combo of three, and two things of his own: a charged attack, which
 // flashes yellow, and a grab, which flashes red and ends in a throw over his shoulder.
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { SmallEnemySim, armWith, carrying } from '../../../engines/small-enemies/small-enemy.js';
-import { Tosses } from '../../../engines/mob-abilities.js';
-import { TOSS, DOWN, tossed, turned } from './hatamoto-moves.js';
-import { joins } from '../../../definitions/registry.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { SmallEnemySim, registerWeaponOf, withWeapon } from '../../../engines/small-enemies/small-enemy.js';
+import { withTosses } from '../../../engines/mob-abilities.js';
+import { TOSS_TIMES, LYING_CLIP_TIME, tossedPlayerAt, turnShare } from './hatamoto-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
 
-export const HATAMOTO = carrying('longsword', {
-  ...NUMBERS.hatamoto,
+export const HATAMOTO = withWeapon('longsword', {
+  ...ENEMY_NUMBERS.hatamoto,
   id: 'hatamoto',
   arm: 'hatamoto',
   look: 'hatamoto',
-  charge: { ...NUMBERS.hatamoto.charge, reach: 1.85, clears: [0.22, 0.44] }, // holding attack, see small-enemy.js
-  // His grab, see Tosses in mob-abilities.js.
+  charge: { ...ENEMY_NUMBERS.hatamoto.charge, reach: 1.85, clears: [0.22, 0.44] }, // holding attack, see small-enemy.js
+  // His grab, see withTosses in mob-abilities.js.
   grab: {
-    ...NUMBERS.hatamoto.grab,
+    ...ENEMY_NUMBERS.hatamoto.grab,
     near: 2.15,
     reach: 1.22,
     lunge: 1.05,
     often: 0.35,
     guarded: 0.8,
-    tossed,
-    turned,
-    near2: TOSS.near,
-    lies: TOSS.lies,
-    up: TOSS.up,
-    down: DOWN,
+    tossed:tossedPlayerAt,
+    turned:turnShare,
+    near2: TOSS_TIMES.near,
+    lies: TOSS_TIMES.lies,
+    up: TOSS_TIMES.up,
+    down: LYING_CLIP_TIME,
   },
 });
-armWith(HATAMOTO);
-export class HatamotoSim extends Tosses(SmallEnemySim) {
+registerWeaponOf(HATAMOTO);
+export class HatamotoSim extends withTosses(SmallEnemySim) {
   get spec() {
     return HATAMOTO;
   }
@@ -53,4 +53,4 @@ export const hatamotoBot = set => ({
   throws: 0,
   strike: 1,
 });
-joins('hatamoto', { name: 'Hatamoto', Sim: HatamotoSim, bot: hatamotoBot, taste: { hurt: 2 } });
+registerEnemy('hatamoto', { name: 'Hatamoto', Sim: HatamotoSim, bot: hatamotoBot, taste: { hurt: 2 } });

@@ -1,17 +1,29 @@
 // The Wizard: an opponent for practice, a fighter's size, with a staff. He shoots fire from afar and swings the staff at whoever comes
 // close, and he never blocks or parries. Asked for by Clarence: less health than the Knight, and one and a half times his damage.
-// He throws a bolt of fire the way the Troll throws his spear, see Throws in mob-abilities.js. A clean hit while he is gathering the fire
+// He throws a bolt of fire the way the Troll throws his spear, see withThrows in mob-abilities.js. A clean hit while he is gathering the
+// fire
 // puts it out.
-import { ARMS } from '../../../rules/sim.js';
-import { BOSS, built, enlist } from '../../../engines/boss.js';
+import { WEAPON_STATS } from '../../../rules/sim.js';
+import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
 import { WOOD_SOUNDS } from '../../../engines/small-enemies/small-enemy.js';
-import { MobSim, Throws, FLYING } from '../../../engines/mob-abilities.js';
-import { WIZARD_MOVES, WIZARD_CLIPS, THROWN, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks } from './wizard-moves.js';
-import { joins } from '../../../definitions/registry.js';
+import { MobSim, withThrows, THROW_FIELDS } from '../../../engines/mob-abilities.js';
+import {
+  WIZARD_MOVES,
+  WIZARD_CLIPS,
+  THROW_TIMES,
+  STRIDE_LENGTH,
+  BODY_SIZES,
+  BODY_SCALE,
+  bossPose,
+  bossBones,
+  weaponLines,
+} from './wizard-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
 
-// He is a Basic Ranged mob (TYPES in numbers.js), and one parry of his staff breaks his posture. A bolt that is parried costs him as much.
+// He is a Basic Ranged mob (ENEMY_TYPES in numbers.js), and one parry of his staff breaks his posture. A bolt that is parried costs him as
+// much.
 export const WIZARD = {
-  ...built('wizard'),
+  ...bossSpec('wizard'),
   name: 'Wizard',
   radius: 0.4,
   kneel: 2.4,
@@ -20,7 +32,7 @@ export const WIZARD = {
   ignite: WIZARD_CLIPS.ignite.total,
   turn: 5.2,
   aim: 5.6,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   accel: 16,
   hot: 0,
   haste: 1, // hot 0: he never gets a second phase
@@ -33,13 +45,13 @@ export const WIZARD = {
   quiet: true,
   flinch: 0.4, // quiet: he walks like a fighter. flinch: a hit makes him give way this long
   waits: { leapAt: 2.3 },
-  firsts: { ...BOSS.firsts, leapAt: 1 },
+  firsts: { ...BIG_TOAST.firsts, leapAt: 1 },
   front: 0.42,
 }; // waits: seconds between two spells at least, firsts: none sooner than this in a round
 
-// The flight of a bolt, see Throws in mob-abilities.js. stays: how long it takes to burst. through: the share of its damage that still
+// The flight of a bolt, see withThrows in mob-abilities.js. stays: how long it takes to burst. through: the share of its damage that still
 // burns whoever blocks it, asked for by Clarence. A parry lets nothing through.
-export const FIRE = {
+export const BOLT_FLIGHT = {
   speed: 15,
   size: 0.17,
   high: 1.05,
@@ -59,33 +71,33 @@ const STRINGS = [
   { id: 'spring', moves: ['retreat'], near: 0, far: 3.4, w: 2.5, wait: 'leapAt' },
 ];
 // Where the crystal is when the fire leaves it: this far to his right, up and ahead.
-const FROM = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY.mallow) * SCALE))(
-  bossBones(bossPose(WIZARD_MOVES.bolt, THROWN.out)).staff,
+const FROM = (frame => frame.at.map((value, i) => (value + frame.y[i] * BODY_SIZES.mallow) * BODY_SCALE))(
+  bossBones(bossPose(WIZARD_MOVES.bolt, THROW_TIMES.out)).staff,
 );
-export const STAFF = enlist({
+export const WIZARD_KIT = registerKit({
   id: 'wizard',
   spec: WIZARD,
   M: WIZARD_MOVES,
   clips: WIZARD_CLIPS,
   pose: bossPose,
-  sticks: bossSticks,
-  thick: BODY.thick * SCALE,
+  sticks: weaponLines,
+  thick: BODY_SIZES.thick * BODY_SCALE,
   arms: 'wizardstaff',
   strings: STRINGS,
   spin: '',
   wakes: { leapAt: 0.6 },
-  own: FLYING,
+  own: THROW_FIELDS,
   bare: ['free', 'attack', 'recoil'],
   attacks: { combo: 'crook', shot: 'bolt', step: 'retreat' },
-  shot: { move: 'bolt', back: 'retreat', out: THROWN.out, flight: FIRE, from: FROM, reach: 0, near: FROM[2], frail: true },
+  shot: { move: 'bolt', back: 'retreat', out: THROW_TIMES.out, flight: BOLT_FLIGHT, from: FROM, reach: 0, near: FROM[2], frail: true },
   fire: 'bolt', // the move that is heard and seen as fire, see main.js
-  sounds: { bolt: [['firegather', THROWN.gather]] },
+  sounds: { bolt: [['firegather', THROW_TIMES.gather]] },
 });
-ARMS.wizardstaff.sounds = WOOD_SOUNDS; // the staff is made of wood
+WEAPON_STATS.wizardstaff.sounds = WOOD_SOUNDS; // the staff is made of wood
 
-export class WizardSim extends Throws(MobSim) {
+export class WizardSim extends withThrows(MobSim) {
   get kit() {
-    return STAFF;
+    return WIZARD_KIT;
   }
 }
-joins('wizard', { name: 'Wizard', Sim: WizardSim, kit: STAFF, throws: true, taste: { far: true }, wide: 0.4, tall: 1 });
+registerEnemy('wizard', { name: 'Wizard', Sim: WizardSim, kit: WIZARD_KIT, throws: true, taste: { far: true }, wide: 0.4, tall: 1 });

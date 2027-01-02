@@ -2,24 +2,32 @@
 // fighters' own reactions with
 // his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get samurai_ in front.
 // While nobody is about, the sword is in its scabbard.
-import { CLASSES } from '../../../definitions/weapon-classes.js';
-import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing } from '../../../engines/small-enemies/key-poses.js';
-import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
-import { at, defence } from '../../../engines/small-enemies/defence-clips.js';
-import { SAYA } from './samurai-armor.js';
+import { WEAPON_CLASSES } from '../../../definitions/weapon-classes.js';
+import { GUARD_POSE, MOVE_SETS, walkPose, runPose, curveAt, prepareClip, addMomentum } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { registerClips, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { at, defenceClips } from '../../../engines/small-enemies/defence-clips.js';
+import { SCABBARD } from './samurai-armor.js';
 
 const two = { lw: 1, l: [-0.1, 1.1, 0.42], hs: 0.18 },
   LEFT_FOOT = [-0.16, 0, -0.2];
 // Ready: the sword upright beside his right shoulder. The block holds it slanting across his chest.
-export const guard = { ...CLASSES.sword.rest.guard, p: [0, -0.08, 0], c: [3, -6, 0], hs: 0.18 };
-export const hold = { p: [0, -0.11, -0.03], c: [3, -8, 0], g: [0.16, 0.9, 0.44], d: [-0.7, 0.7, 0.14], e: [0.1, -0.1, 0.99], hs: 0.18 };
+export const guardPose = { ...WEAPON_CLASSES.sword.rest.guard, p: [0, -0.08, 0], c: [3, -6, 0], hs: 0.18 };
+export const blockPose = {
+  p: [0, -0.11, -0.03],
+  c: [3, -8, 0],
+  g: [0.16, 0.9, 0.44],
+  d: [-0.7, 0.7, 0.14],
+  e: [0.1, -0.1, 0.99],
+  hs: 0.18,
+};
 
 // ---------- the sword in its scabbard ----------
-// Where his hands and the sword are, given his hips and chest. out: how far the sword is drawn, in metres. The hips turn as in solve() in
+// Where his hands and the sword are, given his hips and chest. out: how far the sword is drawn, in metres. The hips turn as in solvePose()
+// in
 // pose.js.
-export const sheathed = (pose, out = 0) => {
+export const sheathedPose = (pose, out = 0) => {
   const angle = ((pose.c[1] * 0.45 + (pose.hy || 0)) * Math.PI) / 180,
     bearing = (pose.c[0] * 0.4 * Math.PI) / 180,
     turn = ([x, y, z]) => {
@@ -35,8 +43,8 @@ export const sheathed = (pose, out = 0) => {
       const [x, y, z] = way([value[0], value[1], value[2] - 74.2]);
       return [x / 100 + pose.p[0], y / 100 + 0.7 + pose.p[1], z / 100 + pose.p[2]];
     };
-  const near = scale => place(SAYA.mouth.map((value, i) => value + SAYA.along[i] * scale));
-  return { g: near(-SAYA.hilt - out * 100), d: way(SAYA.along), e: way(SAYA.up), l: near(1.5), lw: 0, hs: 0.18 };
+  const near = scale => place(SCABBARD.mouth.map((value, i) => value + SCABBARD.along[i] * scale));
+  return { g: near(-SCABBARD.hilt - out * 100), d: way(SCABBARD.along), e: way(SCABBARD.up), l: near(1.5), lw: 0, hs: 0.18 };
 };
 const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share),
   blend = (start, end, scale) => {
@@ -51,7 +59,7 @@ const SWEEP = { g: [0.1, 1.12, 0.5], d: [-0.84, 0.34, 0.4], e: [0.38, -0.1, 0.92
 
 // ---------- the combo: the cuts of every sword, but the second one is his own ----------
 // The way back up: from beside his left knee to over his right shoulder.
-export const rise = swing(
+export const risingCut = swingClip(
   'Rising cut',
   'Low left to high right',
   [0.34, 0.43, 0.5, 0.64, 1.0],
@@ -125,22 +133,27 @@ export const rise = swing(
       fl: [-0.17, 0, 0.52],
     },
     { t: 0.82, fr: [0.14, 0.05, 0.4], fl: [-0.17, 0, 0.42] },
-    at(guard, 1.0, 0.37),
+    at(guardPose, 1.0, 0.37),
   ],
   'parryR',
 );
-export const attacks = wield('samurai', 'katana', NUMBERS.samurai, { guard, own: { slash2: rise }, fr: [0.14, 0, 0.2], fl: LEFT_FOOT });
-addMomentum('sword', attacks, { curve, prepare });
+export const attackClips = attacksWith('samurai', 'katana', ENEMY_NUMBERS.samurai, {
+  guard: guardPose,
+  own: { slash2: risingCut },
+  fr: [0.14, 0, 0.2],
+  fl: LEFT_FOOT,
+});
+addMomentum('sword', attackClips, { curve: curveAt, prepare: prepareClip });
 
 // ---------- when he has won: he flicks the blade clean, puts it away and bows ----------
 const feet = { fr: [0.13, 0, 0.12], fl: [-0.14, 0, -0.06] },
-  sizeAt = (hips, chest, out) => ({ p: hips, c: chest, ...sheathed({ p: hips, c: chest }, out) });
+  sizeAt = (hips, chest, out) => ({ p: hips, c: chest, ...sheathedPose({ p: hips, c: chest }, out) });
 const victory = {
   name: 'Victory',
   total: 2.6,
   point: 9,
   keys: [
-    { ...at(guard, 0, 0), look: 0 },
+    { ...at(guardPose, 0, 0), look: 0 },
     {
       t: 0.22,
       root: 0,
@@ -190,23 +203,23 @@ const patch = {
     1.28: { g: [0.28, 1.0, 0.36], d: [0.2, 0.5, 0.84] },
   },
 }; // on one knee he leans on the sword
-enlist('samurai', { ...defence(guard, hold), ...attacks, victory }, { guard, hold, patch });
+registerClips('samurai', { ...defenceClips(guardPose, blockPose), ...attackClips, victory }, { guard: guardPose, hold: blockPose, patch });
 
 // ---------- walking and running ----------
 // relax goes from 0 (guard) to 1, when the sword is in its scabbard with his hand on it. On the way he draws it: out along the scabbard,
 // round in front of him, up to his shoulder.
 const walk = (phase, speedRight, speedAhead, relax = 1) => {
   const nextPose = walkPose(phase, speedRight, speedAhead, relax);
-  nextPose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
-  nextPose.c = nextPose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+  nextPose.p[1] += (guardPose.p[1] - GUARD_POSE.p[1]) * (1 - relax);
+  nextPose.c = nextPose.c.map((value, i) => value + (guardPose.c[i] - GUARD_POSE.c[i]) * (1 - relax));
   const right = relax,
-    ready = { ...guard, ...two },
+    ready = { ...guardPose, ...two },
     pose =
       right <= 0.3
         ? blend(ready, SWEEP, right / 0.3)
         : right <= 0.62
-          ? blend(SWEEP, sheathed(nextPose, 0.42), (right - 0.3) / 0.32)
-          : sheathed(nextPose, 0.42 * (1 - (right - 0.62) / 0.38));
+          ? blend(SWEEP, sheathedPose(nextPose, 0.42), (right - 0.3) / 0.32)
+          : sheathedPose(nextPose, 0.42 * (1 - (right - 0.62) / 0.38));
   return Object.assign(nextPose, pose);
 };
 const run = (phase, speedRight, speedAhead) => {
@@ -214,4 +227,13 @@ const run = (phase, speedRight, speedAhead) => {
     swing = Math.cos(2 * Math.PI * phase) * Math.max(-1, Math.min(1, speedAhead / 5));
   return Object.assign(pose, { g: [0.29, 1.1 + 0.012 * swing, 0.24], d: [0.16, 0.88, -0.44], e: [0, 0.45, 0.89], ...two });
 };
-MOVE_SETS.samurai = { name: 'Katana', fits: ['samurai'], guard, hold, attacks, walkPose: walk, runPose: run, sprintPose: run };
+MOVE_SETS.samurai = {
+  name: 'Katana',
+  fits: ['samurai'],
+  guard: guardPose,
+  hold: blockPose,
+  attacks: attackClips,
+  walkPose: walk,
+  runPose: run,
+  sprintPose: run,
+};

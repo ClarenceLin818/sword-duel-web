@@ -5,20 +5,20 @@
 // comes with BossSim and his kit.
 // parry: what the player parries, for the first tip; without it he brings that one himself. tips: one for each special attack. shock: his
 // own words for the last one.
-import { CHIEFS, ARENAS, arenaNo } from '../definitions/catalog.js';
-import { CAST } from '../definitions/registry.js';
-import { armed } from './boss-gun.js';
+import { CHIEFS, ARENAS, arenaNumber } from '../definitions/catalog.js';
+import { ENEMY_ROLES } from '../definitions/registry.js';
+import { withShotgun } from './boss-gun.js';
 const classes = {};
 export const BOSSES = CHIEFS.map(({ tips, ...boss }) => ({
   ...boss,
-  on: ARENAS[arenaNo(boss.arena)].name,
-  map: arenaNo(boss.arena),
+  on: ARENAS[arenaNumber(boss.arena)].name,
+  map: arenaNumber(boss.arena),
   get Sim() {
-    const rules = CAST[boss.id];
-    return (classes[boss.id] ??= armed(rules.Duel || rules.Sim));
+    const rules = ENEMY_ROLES[boss.id];
+    return (classes[boss.id] ??= withShotgun(rules.Duel || rules.Sim));
   },
   get kit() {
-    return CAST[boss.id]?.kit;
+    return ENEMY_ROLES[boss.id]?.kit;
   },
   tips: [
     ...(boss.parry
@@ -38,9 +38,9 @@ export const BOSSES = CHIEFS.map(({ tips, ...boss }) => ({
   ],
 }));
 
-export const bossNo = id =>
+export const bossIndexOf = id =>
   Math.max(
     0,
     BOSSES.findIndex(boss => boss.id === id),
-  ); // an id from outside. bossOf: the same, and it stays an id
-export const bossOf = id => BOSSES[bossNo(id)].id;
+  ); // an id from outside. validBossId: the same, and it stays an id
+export const validBossId = id => BOSSES[bossIndexOf(id)].id;

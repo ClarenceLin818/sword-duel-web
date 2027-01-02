@@ -1,9 +1,9 @@
 // What else belongs to the Shogun: the sky that turns red and everything made of blood.
 // Only for show: where the lance and the waves are comes from the rules (shogun.js).
 import * as THREE from 'three';
-import { SHOGUN_MOVES, LANCE, TIDES, OATH, THROW, BODY, SCALE } from './shogun-moves.js';
-import { bloody, wave } from './shogun.js';
-import { Cracks } from '../../../drawing/ground-cracks.js';
+import { SHOGUN_MOVES, LANCE_TIMES, WAVE_TIMES, OATH_TIMES, GRAB_THROW_TIMES, BODY_SIZES, BODY_SCALE } from './shogun-moves.js';
+import { skyRedness, waveAt } from './shogun.js';
+import { GroundCracks } from '../../../drawing/ground-cracks.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   ease = x => {
     x = clamp(x);
@@ -51,7 +51,7 @@ export class RedSky {
 }
 
 // The ground breaks under the player he steps on: the orc's cracks, smaller and in the colours of the camp's gravel.
-export class Trampled extends Cracks {
+export class TrampledGrass extends GroundCracks {
   constructor(scene, view) {
     super(scene, view, 11, ['#B8A682', '#CDBE9C', '#8F7F60'], '#E2D6B8');
     this.root.scale.setScalar(0.6);
@@ -59,9 +59,14 @@ export class Trampled extends Cracks {
   happened() {}
   draw(fighter, at, time, dt) {
     const on = fighter.state === 'attack' && fighter.move === 'cast';
-    if (on && this.last < THROW.stomp && time >= THROW.stomp) this.due = true;
+    if (on && this.last < GRAB_THROW_TIMES.stomp && time >= GRAB_THROW_TIMES.stomp) this.due = true;
     this.last = on ? time : 9;
-    super.draw(fighter, { x: at.x + Math.sin(fighter.face) * THROW.mid, z: at.z + Math.cos(fighter.face) * THROW.mid }, time, dt);
+    super.draw(
+      fighter,
+      { x: at.x + Math.sin(fighter.face) * GRAB_THROW_TIMES.mid, z: at.z + Math.cos(fighter.face) * GRAB_THROW_TIMES.mid },
+      time,
+      dt,
+    );
   }
 }
 
@@ -179,14 +184,14 @@ export class Blood {
     this.lance.add(this.skin, this.core);
     this.lance.visible = false;
     scene.add(this.lance);
-    this.waves = TIDES.calls.map(() => {
+    this.waves = WAVE_TIMES.calls.map(() => {
       const group = new THREE.Group(),
         layers = [
           [1.0, 0.34, 0.2, 0, '#c4121c', 0.92],
           [0.9, 0.16, 0.09, 0.16, '#ff6a58', 0.95],
           [0.94, 0.3, 0.15, -0.42, '#8e0a14', 0.45],
         ].map(([wave, distance, height, bones, colour, angle]) => {
-          const mesh = crescent(TIDES.wide * wave, distance, height, bones, see(colour, angle));
+          const mesh = crescent(WAVE_TIMES.wide * wave, distance, height, bones, see(colour, angle));
           mesh.visible = true;
           mesh.userData.a = angle;
           group.add(mesh);
@@ -243,30 +248,32 @@ export class Blood {
       giant = this.giant,
       last = this.last ?? time,
       passed = x => this.id === fighter.state + fighter.move && last < x && time >= x;
-    this.sky.set(this.view.calm.matches && fighter.hot ? Math.min(1, bloody(fighter, time)) : bloody(fighter, time));
+    this.sky.set(this.view.calm.matches && fighter.hot ? Math.min(1, skyRedness(fighter, time)) : skyRedness(fighter, time));
     this.oath(fighter, time, passed);
     this.thrust(fighter, at, time, dt, passed);
-    TIDES.calls.forEach((unused, i) => {
+    WAVE_TIMES.calls.forEach((unused, i) => {
       const width = this.waves[i],
         share = i * 4,
-        way = fighter.move === 'tides' && share < fighter.waves.length ? wave(fighter, share, time) : -1;
+        way = fighter.move === 'tides' && share < fighter.waves.length ? waveAt(fighter, share, time) : -1;
       width.g.visible = way >= 0;
       if (way < 0) return;
       const [, x, z, angle] = fighter.waves.slice(share, share + 4),
-        grown = ease((way - TIDES.from) / 1.6),
-        gone = clamp((TIDES.far - way) / 2.5);
+        grown = ease((way - WAVE_TIMES.from) / 1.6),
+        gone = clamp((WAVE_TIMES.far - way) / 2.5);
       width.g.position.set(x + Math.sin(angle) * way, 1.12, z + Math.cos(angle) * way);
-      width.g.rotation.set(0, angle, (TIDES.tilt[i] * Math.PI) / 180, 'YXZ');
+      width.g.rotation.set(0, angle, (WAVE_TIMES.tilt[i] * Math.PI) / 180, 'YXZ');
       width.g.scale.set(0.45 + 0.55 * grown, 0.6 + 0.4 * grown, 0.5 + 0.5 * grown);
       for (const layer of width.layers) layer.material.opacity = layer.userData.a * gone;
       if (dt > 0 && rnd(this.n + time) < dt * 26)
         this.drip(width.g.position, this.q.set((rnd(this.n) - 0.5) * 2, 0.6, (rnd(this.n + 0.4) - 0.5) * 2), 0.04);
     });
     if (mesh?.two && fighter.move === 'tides')
-      for (const call of TIDES.calls) if (passed(call)) this.spurt(this.on('wakizashi', BODY.short), 5, fighter.face, 1.6, 3, 0.045);
+      for (const call of WAVE_TIMES.calls)
+        if (passed(call)) this.spurt(this.on('wakizashi', BODY_SIZES.short), 5, fighter.face, 1.6, 3, 0.045);
     if (fighter.hot && fighter.state !== 'dead' && fighter.state !== 'ignite' && (this.trickle += dt) > 0.16) {
       this.trickle = 0;
-      if (this.giant.shown?.d > 0.8) this.drip(this.on('wakizashi', BODY.short * (0.5 + 0.5 * rnd(this.n))), this.q.set(0, 0, 0), 0.032);
+      if (this.giant.shown?.d > 0.8)
+        this.drip(this.on('wakizashi', BODY_SIZES.short * (0.5 + 0.5 * rnd(this.n))), this.q.set(0, 0, 0), 0.032);
     }
     for (const drop of this.drops) {
       drop.t += dt;
@@ -288,19 +295,19 @@ export class Blood {
   // blade.
   oath(fighter, time, passed) {
     const on = fighter.state === 'ignite';
-    if (on && passed(OATH.stab)) this.spurt(this.on('chest', 0.05), 22, fighter.face + Math.PI, 2.6, 2.6, 0.06);
-    if (on && passed(OATH.out)) this.spurt(this.on('chest', 0.05), 16, fighter.face, 2.2, 2.2, 0.06);
-    if (on && passed(OATH.burst)) {
-      this.spurt(this.on('wakizashi', BODY.short * 0.6), 10, fighter.face - 1.2, 2.4, 4, 0.05);
+    if (on && passed(OATH_TIMES.stab)) this.spurt(this.on('chest', 0.05), 22, fighter.face + Math.PI, 2.6, 2.6, 0.06);
+    if (on && passed(OATH_TIMES.out)) this.spurt(this.on('chest', 0.05), 16, fighter.face, 2.2, 2.2, 0.06);
+    if (on && passed(OATH_TIMES.burst)) {
+      this.spurt(this.on('wakizashi', BODY_SIZES.short * 0.6), 10, fighter.face - 1.2, 2.4, 4, 0.05);
     }
-    if (on && time > OATH.stab && time < OATH.out && rnd(this.n + time * 7) < 0.35)
+    if (on && time > OATH_TIMES.stab && time < OATH_TIMES.out && rnd(this.n + time * 7) < 0.35)
       this.drip(this.on('chest', -0.02), this.q.set((rnd(this.n) - 0.5) * 0.6, 0.2, (rnd(this.n + 0.5) - 0.5) * 0.6), 0.045);
-    const from = OATH.out + 0.08;
-    if (!(this.rope.visible = on && time > from && time < OATH.hard)) return;
-    const entry = this.on('katana', BODY.stick * 0.96).clone(),
+    const from = OATH_TIMES.out + 0.08;
+    if (!(this.rope.visible = on && time > from && time < OATH_TIMES.hard)) return;
+    const entry = this.on('katana', BODY_SIZES.stick * 0.96).clone(),
       bones = this.on('stick_l', 0).clone(),
       grow = ease((time - from) / 0.22),
-      end = ease((time - OATH.hand - 0.25) / (OATH.hard - OATH.hand - 0.25)),
+      end = ease((time - OATH_TIMES.hand - 0.25) / (OATH_TIMES.hard - OATH_TIMES.hand - 0.25)),
       sag = 0.55 * (1 - end) + 0.1,
       array = this.rope.geometry.attributes.position.array;
     let count = 0,
@@ -342,30 +349,30 @@ export class Blood {
   // The lance: it is there at once along its whole way, stays as long as it can hurt, and then falls to drops.
   thrust(fighter, at, time, dt, passed) {
     const on = fighter.state === 'attack' && fighter.move === 'lance';
-    if (on && time < LANCE.out && time > LANCE.out - 0.42 && rnd(this.n + time * 9) < dt * 60) {
-      const scale = 1 - (LANCE.out - time) / 0.42;
-      this.drip(this.on('wakizashi', BODY.short * scale), this.q.set(0, 0.5, 0), 0.05);
+    if (on && time < LANCE_TIMES.out && time > LANCE_TIMES.out - 0.42 && rnd(this.n + time * 9) < dt * 60) {
+      const scale = 1 - (LANCE_TIMES.out - time) / 0.42;
+      this.drip(this.on('wakizashi', BODY_SIZES.short * scale), this.q.set(0, 0.5, 0), 0.05);
     }
-    if (on && time >= LANCE.out) {
+    if (on && time >= LANCE_TIMES.out) {
       if (this.shot > 5) {
         this.shot = 0;
-        this.spurt(this.on('wakizashi', BODY.short), 8, fighter.face, 0.8, 5, 0.05);
-        const place = this.on('wakizashi', BODY.short * 0.8);
+        this.spurt(this.on('wakizashi', BODY_SIZES.short), 8, fighter.face, 0.8, 5, 0.05);
+        const place = this.on('wakizashi', BODY_SIZES.short * 0.8);
         this.lance.position.set(at.x + Math.sin(fighter.face) * 0.6, place.y, at.z + Math.cos(fighter.face) * 0.6);
         this.lance.position.copy(place);
         this.lance.rotation.y = fighter.face;
       }
-      this.shot = time - LANCE.out;
+      this.shot = time - LANCE_TIMES.out;
     } else if (this.shot < 9) this.shot += dt;
     const shot = this.shot,
-      stays = LANCE.lasts + 0.03,
+      stays = LANCE_TIMES.lasts + 0.03,
       over = stays + 0.14;
     this.lance.visible = shot < over && (on || shot > 0);
     if (!this.lance.visible) {
       if (!on) this.shot = 9;
       return;
     }
-    const long = LANCE.long * Math.min(1, 0.25 + shot / 0.05),
+    const long = LANCE_TIMES.long * Math.min(1, 0.25 + shot / 0.05),
       thin = 1 - ease((shot - stays) / 0.14),
       beat = 1 + 0.12 * Math.sin(shot * 90);
     this.lance.scale.set(Math.max(0.01, thin * beat), Math.max(0.01, thin * beat), long);
@@ -373,7 +380,7 @@ export class Blood {
     if (shot > stays && !this.broke) {
       this.broke = true;
       for (let i = 0; i < 16; i++) {
-        const distance = ((i + rnd(i)) * LANCE.long) / 16;
+        const distance = ((i + rnd(i)) * LANCE_TIMES.long) / 16;
         this.drip(
           this.p.set(
             this.lance.position.x + Math.sin(fighter.face) * distance,

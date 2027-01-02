@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { buildArena } from '../../drawing/arena.js';
 import { noise } from '../../engines/areas/area-land.js';
-import { props, inside, chance, seedOf } from '../../engines/areas/area-props.js';
-import { walls, tower } from './town-walls.js';
+import { placeProps, insideArea, seededRandom, seedFromWord } from '../../engines/areas/area-props.js';
+import { buildWalls, buildTower } from './town-walls.js';
 const DEGREE = Math.PI / 180;
 const COLOURS = {
   road: '#B79B6C',
@@ -20,7 +20,7 @@ const COLOURS = {
   street: '#6F6A63',
   water: '#3F8FBF',
 };
-export function flat(tris, mat) {
+export function flatMesh(tris, mat) {
   // tris: [a, b, c, colour, how much lighter]
   const pos = [],
     col = [],
@@ -40,15 +40,15 @@ export function flat(tris, mat) {
   return mesh;
 }
 // Everything of an arena file but its sky, which stays round the camera.
-export const bodies = (sky, ramp, over) =>
+export const arenaMeshes = (sky, ramp, over) =>
   buildArena({ ...sky, fog: { ...sky.fog, fogDensity: 0 } }, ramp, over).children.filter(mesh => mesh.renderOrder !== -1);
 
-// map: from mapOf. sky: the model whose sky and materials it uses. What comes back: group, t: the things to build with, toon: a material
-// for flat(), moving(at, fn): a group of its own of the pieces that fn adds, on(x, z, up): a place on the ground, draw(pieces), and
+// map: from buildMap. sky: the model whose sky and materials it uses. What comes back: group, t: the things to build with, toon: a material
+// for flatMesh(), moving(at, fn): a group of its own of the pieces that fn adds, on(x, z, up): a place on the ground, draw(pieces), and
 // frame(dt, cam, fired, now), as in area-world.js.
 export function drawTown(map, sky, ramp) {
   const { land, look } = map,
-    { R: random, pick } = chance(seedOf(map.seed + ':ground')),
+    { R: random, pick } = seededRandom(seedFromWord(map.seed + ':ground')),
     group = new THREE.Group(),
     toon = options => new THREE.MeshToonMaterial({ gradientMap: ramp, vertexColors: true, ...options }),
     stone = sky.materials.stone;
@@ -57,7 +57,7 @@ export function drawTown(map, sky, ramp) {
       ...sky,
       materials: { ...sky.materials, ...look.paint, cobbles: { hex: stone.hex, texture: { ...stone.texture, world: false } } },
     },
-    draw = list => bodies({ ...pieces, pieces: list }, ramp),
+    draw = list => arenaMeshes({ ...pieces, pieces: list }, ramp),
     sides = () => toon({ side: THREE.DoubleSide }); // cobbles: the arena's stone, but its texture runs along a wall
   // ---------- the ground ----------
   const all = [],
@@ -95,7 +95,7 @@ export function drawTown(map, sky, ramp) {
     all.push([first, second, third, col, (random() - 0.5) * 0.055]);
   }
   {
-    const mesh = flat(all, toon({}));
+    const mesh = flatMesh(all, toon({}));
     mesh.castShadow = true;
     group.add(mesh);
   }
@@ -137,7 +137,7 @@ export function drawTown(map, sky, ramp) {
         ];
       places.push([outline[0], outline[1], outline[2], COLOURS.water], [outline[0], outline[2], outline[3], COLOURS.water]);
     }
-    group.add(flat(places, sides()));
+    group.add(flatMesh(places, sides()));
   }
   for (const brook of land.BROOKS) {
     const places = [],
@@ -151,20 +151,20 @@ export function drawTown(map, sky, ramp) {
         [pointAt(-world, value), pointAt(world, value + 2), pointAt(world, value), COLOURS.water],
         [pointAt(-world, value), pointAt(-world, value + 2), pointAt(world, value + 2), COLOURS.water],
       );
-    group.add(flat(places, sides()));
+    group.add(flatMesh(places, sides()));
   }
 
   // ---------- what stands there ----------
-  const use = word => props(land, seedOf(`${map.seed}:${word}`), ...look.things),
+  const use = word => placeProps(land, seedFromWord(`${map.seed}:${word}`), ...look.things),
     wallTools = use('walls'),
     all_ = [...map.pieces];
-  walls(wallTools, land, true);
+  buildWalls(wallTools, land, true);
   if (land.TOWER) {
     const world = use('tower'),
-      { decks, rim } = tower(world, land, true);
+      { decks, rim } = buildTower(world, land, true);
     all_.push(...world.pieces.filter(piece => piece.own));
     /* the rest of it is in map.pieces */ for (const list of [decks, rim]) {
-      const mesh = flat(list, sides());
+      const mesh = flatMesh(list, sides());
       mesh.castShadow = true;
       group.add(mesh);
     }
@@ -192,7 +192,7 @@ export function drawTown(map, sky, ramp) {
     // userData.moves: the camera asks where it is now; userData.air: the camera goes through it
     on = (x, z, up = 0) => [x, land.ground(x, z) + up, z];
   const more = map.areas.flatMap(({ F: floor, P: part }) => {
-    const own = inside(moveTools, floor);
+    const own = insideArea(moveTools, floor);
     return (part.moves?.(own, part.v) || []).map(({ at: [x, up, z], parts, frame }) => {
       const [placeX, placeZ] = floor.put(x, z),
         group = moving([placeX, floor.up(up), placeZ], parts);

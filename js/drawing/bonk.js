@@ -1,4 +1,5 @@
-// What it looks like when a thrown weapon brings a fallen friend back, asked for by Clarence: a comic burst with BONK! at their head, and a
+// What it looks like when a thrown weapon brings a fallen friend back, asked for by Clarence: a comic burst with BONK_TIMES! at their head,
+// and a
 // few stars that circle it while they get up. Only the drawing; the rule is bonks in level-rules.js.
 import * as THREE from 'three';
 const clamp = (value, least, most) => Math.max(least, Math.min(most, value)),
@@ -6,9 +7,9 @@ const clamp = (value, least, most) => Math.max(least, Math.min(most, value)),
     new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide });
 // Times in seconds. pops: the burst has jumped to its largest. rests: it is as big as it stays. holds: until it begins to go. gone: it has.
 // circles: how long the stars go round.
-export const BONK = { pops: 0.07, rests: 0.2, holds: 0.95, gone: 1.15, circles: 2.1 };
-export const burst = time => {
-  const times = BONK;
+export const BONK_TIMES = { pops: 0.07, rests: 0.2, holds: 0.95, gone: 1.15, circles: 2.1 };
+export const burstSize = time => {
+  const times = BONK_TIMES;
   if (time < 0 || time > times.gone) return 0;
   if (time < times.pops) return 0.35 + (0.95 * time) / times.pops;
   if (time < times.rests) return 1.3 - (0.3 * (time - times.pops)) / (times.rests - times.pops);
@@ -109,7 +110,7 @@ const word = (halfWidth, shiftX = 0, shiftY = 0) => {
   return positions;
 };
 
-export class Bonk {
+export class BonkView {
   constructor(view) {
     this.t = -1;
     const group = (this.g = new THREE.Group()),
@@ -158,14 +159,14 @@ export class Bonk {
       return (group.visible = false);
     }
     const time = (this.t += real > 0.1 ? real : deltaSeconds);
-    if (time > BONK.circles) {
+    if (time > BONK_TIMES.circles) {
       this.t = -1;
       return (group.visible = false);
     }
     group.visible = true;
     const far = head.distanceTo(cam.position),
       size = clamp(far / 6, 0.8, 3.4),
-      grown = burst(time),
+      grown = burstSize(time),
       sign = this.big;
     sign.visible = grown > 0;
     (this.at ??= head.clone()).lerp(head, time < 0.02 ? 1 : 0.25);
@@ -174,7 +175,7 @@ export class Bonk {
     sign.quaternion.copy(cam.quaternion);
     sign.rotateZ(0.14 + 0.05 * Math.sin(time * 9) * Math.exp(-time * 3));
     sign.scale.setScalar(Math.max(0.001, 0.58 * size * grown));
-    const out = clamp((time - 0.12) / 0.2, 0, 1) * clamp((BONK.circles - time) / 0.35, 0, 1);
+    const out = clamp((time - 0.12) / 0.2, 0, 1) * clamp((BONK_TIMES.circles - time) / 0.35, 0, 1);
     this.stars.forEach((star, i) => {
       const angle = time * 5.2 + (i * Math.PI) / 2;
       star.visible = out > 0;

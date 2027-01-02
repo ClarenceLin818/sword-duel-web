@@ -1,6 +1,6 @@
 // Every page of the menu by its name, which a row's go leads to. Each has a file of its own.
-import { LANDS } from '../../engines/boss-levels.js';
-import { RUN } from '../../rules/run.js';
+import { PLAYABLE_LEVELS } from '../../engines/boss-levels.js';
+import { RUN_RULES } from '../../rules/run.js';
 import { levelMapPage } from './level-map-page.js';
 import { levelUpPage } from './level-up-page.js';
 import { inventoryPage } from './inventory-page.js';
@@ -34,13 +34,13 @@ import { runStartPage } from './run-start-page.js';
 import { levelFriendsPage } from './level-friends-page.js';
 
 // The tabs of the menu in a level, and one more while God mode is on.
-export const TABS = [
+export const MENU_TABS = [
   ['main', 'Menu'],
   ['chart', 'Map'],
   ['level', 'Level'],
   ['bag', 'Inventory'],
 ];
-export const GOD = ['gods', 'God mode'];
+export const GOD_TAB = ['gods', 'God mode'];
 
 export function createMenuPages(ui) {
   const parts = createMenuParts(ui);
@@ -48,7 +48,7 @@ export function createMenuPages(ui) {
     startLevel = levelStartPage(parts),
     levelWithFriends = levelFriendsPage(parts);
   const levels = Object.fromEntries(
-    LANDS.flatMap(land => [
+    PLAYABLE_LEVELS.flatMap(land => [
       [land.page, () => startLevel(land)],
       [land.friends, () => levelWithFriends(land)],
     ]),
@@ -80,8 +80,8 @@ export function createMenuPages(ui) {
     friend: () => invite(false),
     pair: () => invite(true),
     ...levels,
-    [RUN.page]: runStartPage(parts),
-    [RUN.friends]: () => levelWithFriends(RUN),
+    [RUN_RULES.page]: runStartPage(parts),
+    [RUN_RULES.friends]: () => levelWithFriends(RUN_RULES),
     chart: () => levelMapPage(ui),
     level: () => levelUpPage(ui),
     bag: () => inventoryPage(ui, { gun: GUN_ICON, spin: SPIN_ICON }),

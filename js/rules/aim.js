@@ -1,31 +1,43 @@
 // Aiming a throw with the free camera, asked for by Clarence: the weapon goes to whatever is under the reticle, near or far.
 // Three questions, answered from the rules' own numbers and without ever changing the fight: what is under the reticle (under), which way
 // and how far up to throw so that the flight passes through it (solve), and where a throw really ends (lands).
-// The buttons carry the answer to the rules, see LOFT in sim.js. The dotted line and its ring are drawn from lands, so they show the flight
+// The buttons carry the answer to the rules, see LIFT_RANGE in sim.js. The dotted line and its ring are drawn from lands, so they show the
+// flight
 // itself and not the wish.
-import { ARMS, THROW, LOFT, STEP, TICK, RULES, PLUNGE, tipOf, height } from './sim.js';
-import { curve } from '../definitions/moves.js';
+import {
+  WEAPON_STATS,
+  THROW_RULES,
+  LIFT_RANGE,
+  STEP_SECONDS,
+  TICK_SECONDS,
+  FIGHT_RULES,
+  DIVE_RULES,
+  diveTipDistance,
+  heightOf,
+} from './sim.js';
+import { curveAt } from '../definitions/moves.js';
 import { flight, flightTime } from '../definitions/throw-rules.js';
 
 // far, step: how far the line through the reticle is followed, and how finely, in metres. near: nothing is aimed at from closer than this.
 // sky: with nothing under the reticle the throw crosses it at this share of its range. arc: a throw never goes more than this much steeper
 // than straight at the place, in radians: a high lob would leave the reticle. over: whoever is aimed at is hit at least this far above
 // their feet
-export const AIM = { far: 40, step: 0.25, near: 0.65, over: 0.1, sky: 0.7, arc: 0.35 };
+export const AIM_RULES = { far: 40, step: 0.25, near: 0.65, over: 0.1, sky: 0.7, arc: 0.35 };
 const {
     ahead,
     height: from,
     rest: { lie },
-  } = THROW,
+  } = THROW_RULES,
   clamp = (x, least, most) => Math.max(least, Math.min(most, x));
 
 // How far the thrower still steps forward before the weapon leaves the hand.
-export const strides = fighter => Math.max(0, curve(ARMS[fighter.w].M.throw.root, THROW.release - STEP) - fighter.rootWas);
+export const throwStepLeft = fighter =>
+  Math.max(0, curveAt(WEAPON_STATS[fighter.w].M.throw.root, THROW_RULES.release - STEP_SECONDS) - fighter.rootWas);
 const foes = (sim, me) =>
   sim.quarry(me).map(index => {
     const target = sim.s.f[index],
       fighter = sim.s.f[me];
-    return { who: index, x: target.x, z: target.z, feet: sim.liesAt(fighter, target.x, target.z) + height(target), ...sim.bulk(index) };
+    return { who: index, x: target.x, z: target.z, feet: sim.liesAt(fighter, target.x, target.z) + heightOf(target), ...sim.bulk(index) };
   });
 
 // Fallen friends whom a thrown weapon brings back, in a Run: low and wide, and only for a throw. See bonks in level-rules.js.
@@ -38,7 +50,13 @@ const lying = (sim, me) =>
 // What the line through the middle of the screen meets first, not counting what is nearer to the camera than the thrower. eye: [x, y, z,
 // which way, how far up] of the camera. on: 'ground', 'body' (who: whose), 'edge' (where a weapon can't go on) or 'air'. reach: from how
 // many metres on nobody asks for an edge.
-export function under(sim, me, eye, thrown, reach = THROW[sim.s.f[me].w].range * (1 + THROW.draw.range * sim.s.f[me].draw)) {
+export function findAimPoint(
+  sim,
+  me,
+  eye,
+  thrown,
+  reach = THROW_RULES[sim.s.f[me].w].range * (1 + THROW_RULES.draw.range * sim.s.f[me].draw),
+) {
   const fighter = sim.s.f[me],
     [x0, y0, z0, yaw, tip] = eye,
     flat = Math.cos(tip),
@@ -47,7 +65,7 @@ export function under(sim, me, eye, thrown, reach = THROW[sim.s.f[me].w].range *
     dz = Math.cos(yaw) * flat,
     at = along => ({ x: x0 + dx * along, y: y0 + dy * along, z: z0 + dz * along });
   const start = flat > 1e-3 ? Math.max(0, ((fighter.x - x0) * Math.sin(yaw) + (fighter.z - z0) * Math.cos(yaw)) / flat) : 0;
-  let best = { t: AIM.far, on: 'air' };
+  let best = { t: AIM_RULES.far, on: 'air' };
   // Somebody: the place on the line that is closest to the middle of them, because that is how high the weapon will be when it reaches
   // them.
   for (const target of thrown ? [...foes(sim, me), ...lying(sim, me)] : foes(sim, me)) {
@@ -68,7 +86,7 @@ export function under(sim, me, eye, thrown, reach = THROW[sim.s.f[me].w].range *
       t: along - deep,
       on: 'body',
       who: target.who,
-      p: { ...at(along), y: clamp(y(along), target.feet + AIM.over, target.feet + target.tall - 0.02) },
+      p: { ...at(along), y: clamp(y(along), target.feet + AIM_RULES.over, target.feet + target.tall - 0.02) },
     };
   }
   let inside = false;
@@ -95,7 +113,7 @@ export function under(sim, me, eye, thrown, reach = THROW[sim.s.f[me].w].range *
   };
   const first = meets(start); // it may begin in the ground, right beside the thrower
   for (let near = start, far = start, on; near < best.t; near = far) {
-    far = Math.min(best.t, near + AIM.step);
+    far = Math.min(best.t, near + AIM_RULES.step);
     on = (near === start && first) || meets(far);
     if (!on) continue;
     if (near > start || !first)
@@ -115,22 +133,22 @@ export function under(sim, me, eye, thrown, reach = THROW[sim.s.f[me].w].range *
   }
   if (best.p) return { ...best.p, on: 'body', who: best.who };
   // Nothing there: the sky. The weapon crosses the middle of the screen well within its range, and goes on from there.
-  return { ...at(start + AIM.sky * reach), on: 'air' };
+  return { ...at(start + AIM_RULES.sky * reach), on: 'air' };
 }
 
 // How high the weapon is, over the ground where it was thrown, once it is this many metres away.
 const high = (weapon, metres, lift, power) => {
   const far = (metres - ahead) / Math.cos(lift),
-    stretch = 1 + THROW.draw.range * power,
-    numbers = THROW[weapon],
+    stretch = 1 + THROW_RULES.draw.range * power,
+    numbers = THROW_RULES[weapon],
     more = far - numbers.range * stretch;
   return flight(weapon, flightTime(weapon, far, power) + Math.max(0, more) / numbers.slow, lift, power).y;
 };
 
 // The flattest throw that is as high as up after so many metres, or null if there is none.
 const through = (weapon, metres, up, power) => {
-  const top = Math.min(LOFT.most, Math.atan2(up - from, metres - ahead) + AIM.arc);
-  let lower = -LOFT.least,
+  const top = Math.min(LIFT_RANGE.most, Math.atan2(up - from, metres - ahead) + AIM_RULES.arc);
+  let lower = -LIFT_RANGE.least,
     upper = lower;
   if (high(weapon, metres, lower, power) >= up) return lower;
   do {
@@ -150,13 +168,14 @@ const through = (weapon, metres, up, power) => {
 
 // How far up to throw so that the weapon passes a place metres away and up metres above the thrower's ground. reaches: whether it gets
 // there. If not, it is the throw that gets furthest towards it.
-export function solve(weapon, metres, up, power = 0) {
+export function liftToReach(weapon, metres, up, power = 0) {
   const lift = through(weapon, Math.max(ahead + 0.05, metres), up, power);
   if (lift !== null) return { lift, reaches: true };
   let near = ahead + 0.05,
     far = metres,
     best = through(weapon, near, up, power);
-  if (best === null) return { lift: clamp(Math.atan2(up - from, Math.max(0.1, metres - ahead)), -LOFT.least, LOFT.most), reaches: false };
+  if (best === null)
+    return { lift: clamp(Math.atan2(up - from, Math.max(0.1, metres - ahead)), -LIFT_RANGE.least, LIFT_RANGE.most), reaches: false };
   while (far - near > 0.02) {
     const middle = (near + far) / 2,
       tried = through(weapon, middle, up, power);
@@ -172,7 +191,7 @@ export function solve(weapon, metres, up, power = 0) {
 // The whole of it: the direction and the lift to send for this camera.
 export function aimThrow(sim, me, eye) {
   const fighter = sim.s.f[me],
-    to = under(sim, me, eye, true),
+    to = findAimPoint(sim, me, eye, true),
     x = to.x - fighter.x,
     z = to.z - fighter.z,
     far = Math.hypot(x, z),
@@ -180,7 +199,7 @@ export function aimThrow(sim, me, eye) {
     up = to.y - sim.liesAt(fighter, fighter.x, fighter.z) + (to.on === 'ground' ? lie : 0);
   return {
     yaw,
-    ...solve(fighter.w, Math.max(AIM.near, far - strides(fighter)), up, fighter.draw),
+    ...liftToReach(fighter.w, Math.max(AIM_RULES.near, far - throwStepLeft(fighter)), up, fighter.draw),
     ...(to.on === 'air' && { reaches: true }),
     to,
   };
@@ -188,18 +207,18 @@ export function aimThrow(sim, me, eye) {
 
 // Where a throw that leaves now, with this lift, ends: the same questions as fly and meets in sim.js. along: metres from where it leaves,
 // at x0, z0, over ground as high as y0.
-export function lands(sim, me, lift) {
+export function landingPlace(sim, me, lift) {
   const fighter = sim.s.f[me],
     sin = Math.sin(fighter.face),
     cos = Math.cos(fighter.face),
-    go = strides(fighter),
+    go = throwStepLeft(fighter),
     x0 = fighter.x + sin * go,
     z0 = fighter.z + cos * go,
     y0 = sim.liesAt(fighter, x0, z0),
     all = [...foes(sim, me), ...lying(sim, me)];
   let was = null;
   const out = (on, place) => ({ ...place, on, x0, y0, z0 });
-  for (let time = 0; time <= 8; time += 2 * STEP) {
+  for (let time = 0; time <= 8; time += 2 * STEP_SECONDS) {
     const flown = flight(fighter.w, time, lift, fighter.draw),
       place = { along: flown.along, x: x0 + sin * flown.along, z: z0 + cos * flown.along, y: y0 + flown.y },
       floor = sim.liesAt(fighter, place.x, place.z),
@@ -207,8 +226,8 @@ export function lands(sim, me, lift) {
     if (
       all.some(
         target =>
-          Math.hypot(target.x - place.x, target.z - place.z) <= THROW.size + target.wide &&
-          place.y - THROW.size <= target.feet + target.tall,
+          Math.hypot(target.x - place.x, target.z - place.z) <= THROW_RULES.size + target.wide &&
+          place.y - THROW_RULES.size <= target.feet + target.tall,
       )
     )
       return out('body', place);
@@ -236,18 +255,18 @@ export function lands(sim, me, lift) {
   return out('air', was);
 }
 
-const stout = target => Math.max(0, target.wide - RULES.radius); // how much further out than a fighter's somebody's body starts
+const stout = target => Math.max(0, target.wide - FIGHT_RULES.radius); // how much further out than a fighter's somebody's body starts
 // Where a jump attack has to go for this camera: the direction from the fighter and how many metres the dive has to carry them, so that the
 // weapon comes down on the place under the reticle. later: how many ticks from now the buttons count, online.
 // Whoever is aimed at is struck where they stand. Close to the reticle is enough, as for every attack, but only for somebody who is about
 // as far away as the place: the reticle on the ground in front of an enemy means the ground.
 export function aimLeap(sim, me, eye, later = 0) {
   const fighter = sim.s.f[me],
-    startX = fighter.x + fighter.vx * later * TICK,
-    startZ = fighter.z + fighter.vz * later * TICK,
-    tip = tipOf(fighter),
+    startX = fighter.x + fighter.vx * later * TICK_SECONDS,
+    startZ = fighter.z + fighter.vz * later * TICK_SECONDS,
+    tip = diveTipDistance(fighter),
     all = foes(sim, me),
-    to = under(sim, me, eye, false, PLUNGE.far[1] + 3),
+    to = findAimPoint(sim, me, eye, false, DIVE_RULES.far[1] + 3),
     sin = Math.sin(eye[3]),
     cos = Math.cos(eye[3]);
   let x = to.x - startX,
@@ -256,7 +275,7 @@ export function aimLeap(sim, me, eye, later = 0) {
     on = all.find(target => target.who === to.who);
   if (to.on === 'air') {
     const side = (eye[0] - startX) * cos - (eye[2] - startZ) * sin,
-      far = PLUNGE.far[1] + tip;
+      far = DIVE_RULES.far[1] + tip;
     x = sin * far + cos * side;
     z = cos * far - sin * side;
   } // nothing there: as far as it goes, on the line through the reticle
@@ -271,7 +290,7 @@ export function aimLeap(sim, me, eye, later = 0) {
           more = stout(target);
         return front > 0 &&
           Math.abs(distance - more - far) <= 1 &&
-          (front >= distance * Math.cos(RULES.aimArc) || beside <= RULES.aimLine + more)
+          (front >= distance * Math.cos(FIGHT_RULES.aimArc) || beside <= FIGHT_RULES.aimLine + more)
           ? distance
           : Infinity;
       };

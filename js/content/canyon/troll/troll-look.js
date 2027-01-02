@@ -2,13 +2,13 @@
 import * as hunter from './troll-moves.js';
 import * as HUNTER from './troll-model.js';
 import { TrollSpears } from './troll-spear.js';
-import { appears } from '../../../definitions/registry.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
-appears('trollspear', {
+registerLargeLook('trollspear', {
   moves: hunter,
-  parts: HUNTER.PARTS,
-  paint: HUNTER.PAINT,
-  fury: HUNTER.FURY,
+  parts: HUNTER.MODEL_PARTS,
+  paint: HUNTER.PAINT_COLORS,
+  fury: HUNTER.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
   eyes: 0.212,
   pupils: 0.21,

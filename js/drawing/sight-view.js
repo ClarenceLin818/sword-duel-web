@@ -1,7 +1,7 @@
 // Draws where every mob on the way to a boss sees, as a cone of light on the ground. Only in God mode. What he sees comes from sight.js.
 import * as THREE from 'three';
-import { ISLAND } from '../engines/level-rules.js';
-import { RAYS, RINGS, along, watches } from '../rules/sight.js';
+import { LEVEL_ENGINE_RULES } from '../engines/level-rules.js';
+import { SIGHT_RAYS, SIGHT_RINGS, visibleAlongRay, isWatching } from '../rules/sight.js';
 
 const SHOWN = 45,
   LIFT = 0.13,
@@ -17,7 +17,7 @@ void main() { vSeen=seen; vPolar=polar; gl_Position=projectionMatrix*viewMatrix*
 const FRAGMENT = `uniform vec3 ink; uniform float full; varying float vSeen; varying vec2 vPolar;
 void main() {
   if (vSeen<.5) discard;
-  float rim=min((${ISLAND.sees.toFixed(1)}-vPolar.x),(${ISLAND.cone.toFixed(5)}-abs(vPolar.y))*vPolar.x);
+  float rim=min((${LEVEL_ENGINE_RULES.sees.toFixed(1)}-vPolar.x),(${LEVEL_ENGINE_RULES.cone.toFixed(5)}-abs(vPolar.y))*vPolar.x);
   float cut=(vSeen-.5)/max(fwidth(vSeen),1e-4);
   float line=max(1.-smoothstep(.06,.10,rim),vSeen<.999?1.-smoothstep(1.5,2.5,cut):0.);
   gl_FragColor=vec4(ink,mix(.26,.9,line)*full);
@@ -26,19 +26,19 @@ void main() {
 
 class Cone {
   constructor(scene) {
-    const count = RAYS * (RINGS + 1),
+    const count = SIGHT_RAYS * (SIGHT_RINGS + 1),
       geometry = new THREE.BufferGeometry(),
       polar = new Float32Array(count * 2),
       index = [];
-    this.keys = Array(RAYS).fill('');
+    this.keys = Array(SIGHT_RAYS).fill('');
     this.next = 0;
-    for (let i = 0; i < RAYS; i++)
-      for (let j = 0; j <= RINGS; j++) {
-        const corner = i * (RINGS + 1) + j;
-        polar[corner * 2] = j ? (ISLAND.sees * j) / RINGS : 0;
-        polar[corner * 2 + 1] = ISLAND.cone * ((2 * i) / (RAYS - 1) - 1);
+    for (let i = 0; i < SIGHT_RAYS; i++)
+      for (let j = 0; j <= SIGHT_RINGS; j++) {
+        const corner = i * (SIGHT_RINGS + 1) + j;
+        polar[corner * 2] = j ? (LEVEL_ENGINE_RULES.sees * j) / SIGHT_RINGS : 0;
+        polar[corner * 2 + 1] = LEVEL_ENGINE_RULES.cone * ((2 * i) / (SIGHT_RAYS - 1) - 1);
         if (i && j) {
-          const before = corner - RINGS - 1;
+          const before = corner - SIGHT_RINGS - 1;
           index.push(before - 1, before, corner, before - 1, corner, corner - 1);
         }
       }
@@ -70,18 +70,18 @@ class Cone {
   // nothing is drawn.
   look(sim, mob, low) {
     const key = [mob.x.toFixed(2), mob.z.toFixed(2), mob.face.toFixed(2), low, !!sim.through].join();
-    for (let n = 0; n < RAYS; n++) {
-      const ray = (this.next + n) % RAYS;
+    for (let n = 0; n < SIGHT_RAYS; n++) {
+      const ray = (this.next + n) % SIGHT_RAYS;
       if (this.keys[ray] === key) continue;
-      const start = ray * (RINGS + 1),
-        sights = along(sim, mob, ray, low);
+      const start = ray * (SIGHT_RINGS + 1),
+        sights = visibleAlongRay(sim, mob, ray, low);
       this.seen.array[start] = 1;
       sights.forEach((sight, j) => {
         this.seen.array[start + 1 + j] = sight;
       });
       this.seen.needsUpdate = true;
       this.keys[ray] = key;
-      this.next = (ray + 5) % RAYS;
+      this.next = (ray + 5) % SIGHT_RAYS;
       this.whole ||= this.keys.every(key => key);
       return true;
     }
@@ -105,7 +105,7 @@ class Cone {
   }
 }
 
-export class Cones {
+export class SightCones {
   constructor(scene) {
     this.scene = scene;
     this.all = new Map();
@@ -148,7 +148,7 @@ export class Cones {
     }
     if (isOn && player.shot < 0 && !player.top)
       for (let i = 1; i < fighters.length; i++)
-        if (watches(sim, i) && Math.hypot(places[i].x - places[me].x, places[i].z - places[me].z) < SHOWN) near.push(i);
+        if (isWatching(sim, i) && Math.hypot(places[i].x - places[me].x, places[i].z - places[me].z) < SHOWN) near.push(i);
     for (const [i, cone] of this.all)
       if (!near.includes(i)) {
         cone.mesh.visible = false;

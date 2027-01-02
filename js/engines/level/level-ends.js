@@ -1,8 +1,8 @@
 // How a level ends or starts again: falling, being brought back by a friend in a Run, winning, the portal, and God mode’s way back.
-import { ISLAND } from './level-numbers.js';
-import { STEP, WEAPON_IDS } from '../../rules/sim.js';
-import { TELEPORT } from '../../rules/run.js';
-import { flight as soars, THROW } from '../../definitions/throw-rules.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS, WEAPON_IDS } from '../../rules/sim.js';
+import { TELEPORT_TIMES } from '../../rules/run.js';
+import { flight as soars, THROW_NUMBERS } from '../../definitions/throw-rules.js';
 
 export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
   class extends Base {
@@ -27,14 +27,14 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
         : [];
     }
     get lies() {
-      const revive = ISLAND.revive;
+      const revive = LEVEL_ENGINE_RULES.revive;
       return { wide: revive.near, tall: revive.high };
     } // how big they are to it, see aim.js
     // Does this player's flying weapon reach one of them in this step? Whoever is met first gets up again, and the weapon drops beside
     // them.
     bonks() {
       const player = this.p,
-        revive = ISLAND.revive;
+        revive = LEVEL_ENGINE_RULES.revive;
       if (player.flyFor < 0 || player.restAt >= 0) return false;
       const all = this.downed();
       if (!all.length) return false;
@@ -42,7 +42,7 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
         sin = Math.sin(player.flyA),
         cos = Math.cos(player.flyA),
         was = soars(player.w, player.flyFor, player.flyP, player.flyK),
-        now = soars(player.w, player.flyFor + STEP, player.flyP, player.flyK);
+        now = soars(player.w, player.flyFor + STEP_SECONDS, player.flyP, player.flyK);
       const hit = all
         .map(friendNo => {
           const friend = this.s.f[friendNo],
@@ -53,14 +53,14 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
             j: friendNo,
             along,
             off: Math.hypot(along - Math.max(was.along, Math.min(now.along, along)), x * cos - z * sin),
-            low: now.y - judge.under(player, friend.x, friend.z) <= revive.high + THROW.size,
+            low: now.y - judge.under(player, friend.x, friend.z) <= revive.high + THROW_NUMBERS.size,
           };
         })
-        .filter(met => met.low && met.off <= revive.near + THROW.size)
+        .filter(met => met.low && met.off <= revive.near + THROW_NUMBERS.size)
         .sort((one, other) => one.along - other.along)[0];
       if (!hit) return false;
-      player.flyFor += STEP;
-      judge.drops(player, now.along + THROW.rest.hit);
+      player.flyFor += STEP_SECONDS;
+      judge.drops(player, now.along + THROW_NUMBERS.rest.hit);
       this.revives(hit.j);
       return true;
     }
@@ -69,7 +69,7 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
       this.s.falls++;
       friend.falls++;
       Object.assign(friend, {
-        health: Math.max(1, Math.round(this.most(friend) * ISLAND.revive.health)),
+        health: Math.max(1, Math.round(this.most(friend) * LEVEL_ENGINE_RULES.revive.health)),
         posture: 0,
         pause: 0,
         vx: 0,
@@ -96,7 +96,7 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
         lockUntil: -9,
       });
       this.set(friend, 'rise', { block: false, sprint: false, queued: -9, want: '', clip: '' });
-      friend.t = ISLAND.revive.from;
+      friend.t = LEVEL_ENGINE_RULES.revive.from;
       this.events.push({ kind: 'bonk', by: this.me, vs: friendNo, tick: this.s.tick });
     }
 
@@ -137,10 +137,16 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
     // Seconds since everybody began to be taken away to the next map, or -1.
     get beams() {
       const state = this.s;
-      return this.opts.run && state.winner === 0 ? (state.phase === 'end' ? state.t : state.phase === 'over' ? TELEPORT.total : -1) : -1;
+      return this.opts.run && state.winner === 0
+        ? state.phase === 'end'
+          ? state.t
+          : state.phase === 'over'
+            ? TELEPORT_TIMES.total
+            : -1
+        : -1;
     }
     get pausing() {
-      return this.beams >= 0 ? TELEPORT.total : super.pausing;
+      return this.beams >= 0 ? TELEPORT_TIMES.total : super.pausing;
     }
     // The player starts again on the beach, asked for by Clarence. Who is beaten stays beaten.
     back(weapon) {
@@ -152,7 +158,7 @@ export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
         const [x, z] = at(...land.PORTAL.at),
           returned = this.p;
         returned.x = returned.lx = returned.sx = x - 3;
-        returned.z = returned.lz = returned.sz = z + ISLAND.rows[playerAt(this.me)] * 0.7;
+        returned.z = returned.lz = returned.sz = z + LEVEL_ENGINE_RULES.rows[playerAt(this.me)] * 0.7;
         returned.top = this.arena;
       } /* once the portal is open nobody has to walk the whole way again */
       const left = this.mobs.filter(foeNo => this.stands(foeNo));

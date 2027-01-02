@@ -1,14 +1,15 @@
 // The flash of a weapon before an attack that no block stops: red if only a dodge helps, yellow if a parry does too. When it comes is in
-// warning and gleam in sim.js, which attacks have it in attack-types.js, the colours and the rhythm in SPECIAL.unparryable in moves.js.
+// warning and flashStrength in sim.js, which attacks have it in attack-types.js, the colours and the rhythm in SPECIAL.unparryable in
+// moves.js.
 // Both views, of the fighters and of the big enemies, draw it from here: one change reaches every attack of everybody.
 import * as THREE from 'three';
-import { SPECIAL, yellows } from '../rules/sim.js';
-export const RED = new THREE.Color(SPECIAL.unparryable.flash.color),
-  YELLOW = new THREE.Color(SPECIAL.unparryable.yellow.color);
+import { SPECIAL, flashesYellow } from '../rules/sim.js';
+export const RED_FLASH = new THREE.Color(SPECIAL.unparryable.flash.color),
+  YELLOW_FLASH_COLOR = new THREE.Color(SPECIAL.unparryable.yellow.color);
 // For the toon paint of a weapon (see toon in view.js): how strongly, 0 to 1, and in which colour.
-export const warner = () => ({ value: 0, tone: { value: RED } });
-export function tones(warn, fighter) {
-  warn.tone.value = yellows(fighter) ? YELLOW : RED;
+export const newWarning = () => ({ value: 0, tone: { value: RED_FLASH } });
+export function chooseWarningTone(warn, fighter) {
+  warn.tone.value = flashesYellow(fighter) ? YELLOW_FLASH_COLOR : RED_FLASH;
 }
 
 // The glow round a weapon in a yellow attack: soft light along it that always faces the camera, with a burst at its tip in each flash.
@@ -16,12 +17,12 @@ export function tones(warn, fighter) {
 // the figures, never over one: every figure leaves a mark in the stencil where it is seen (solid), and the light keeps off those marks.
 // What stands in front of it hides it as usual.
 // So that it is still seen from the front, the weapon itself stays a little yellow between the flashes (painted).
-export const painted = (flash, shine) => Math.max(flash, 0.6 * shine);
+export const flashPaint = (flash, shine) => Math.max(flash, 0.6 * shine);
 const MARK = 1,
   REPLACE = 7681,
   NOT_EQUAL = 517,
   markedMaterials = new WeakSet(); // three's ReplaceStencilOp and NotEqualStencilFunc, which our small copy of it doesn't name
-export const solid = root =>
+export const markSolid = root =>
   root.traverseVisible(object => {
     for (const material of object.material ? [object.material].flat() : [])
       if (!markedMaterials.has(material) && material.depthWrite) {
@@ -35,20 +36,20 @@ export const solid = root =>
 const SIZE = { wide: 0.2, more: 0.06, burst: 2.6 };
 // The same for the streak behind a yellow blow (material: what it is drawn with), so that it passes behind the figures instead of tinting
 // them.
-export const around = (material, isYellow) => {
+export const drawAround = (material, isYellow) => {
   material.stencilWrite = isYellow;
   material.stencilRef = MARK;
   material.stencilFunc = NOT_EQUAL;
 };
 
-export class Gleam {
+export class WeaponGleam {
   constructor(parent) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, -1, 0, 1, 1, 0, 0, 1, 0], 3));
     this.u = {
       a: { value: new THREE.Vector3() },
       b: { value: new THREE.Vector3() },
-      tone: { value: YELLOW },
+      tone: { value: YELLOW_FLASH_COLOR },
       wide: { value: 0.2 },
       k: { value: 0 },
       burst: { value: 0 },

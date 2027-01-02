@@ -30,11 +30,11 @@ export const EFFECTS = {
   },
 }; // the colour they take on, and what rises from them
 
-export const POISON = EFFECTS.poison;
+export const POISON_RULES = EFFECTS.poison;
 const ALL = Object.values(EFFECTS);
 
 // What a fighter has to remember.
-export const healthy = () =>
+export const noEffects = () =>
   Object.fromEntries(
     ALL.flatMap(effect => [
       [effect.bar, 0],
@@ -43,7 +43,7 @@ export const healthy = () =>
       [effect.times, 0],
     ]),
   );
-export const cure = fighter => {
+export const cureEffects = fighter => {
   for (const effect of ALL)
     if (fighter[effect.bar] !== undefined) {
       fighter[effect.bar] = 0;
@@ -53,18 +53,18 @@ export const cure = fighter => {
 };
 
 // Is there anything for the time to work on? And which effect they suffer from now, for their looks.
-export const touched = fighter => ALL.some(effect => fighter[effect.bar] > 0 || fighter[effect.left] > 0 || fighter[effect.at] < 9),
-  ailing = fighter => ALL.find(effect => fighter[effect.left] > 0);
+export const hasEffects = fighter => ALL.some(effect => fighter[effect.bar] > 0 || fighter[effect.left] > 0 || fighter[effect.at] < 9),
+  currentEffect = fighter => ALL.find(effect => fighter[effect.left] > 0);
 // Whether what came over the network holds all of it, or nothing.
-export const whole = fighter =>
+export const isValidEffectState = fighter =>
   ALL.every(effect => {
     const all = [effect.bar, effect.at, effect.left, effect.times];
     return all.every(field => fighter[field] === undefined) || all.every(field => Number.isFinite(fighter[field]));
   });
 // Gives them a dose. True if that was the one that set it off.
-export function dose(fighter, much, id = 'poison') {
+export function addDose(fighter, much, id = 'poison') {
   const effect = EFFECTS[id];
-  if (fighter[effect.bar] === undefined) Object.assign(fighter, healthy());
+  if (fighter[effect.bar] === undefined) Object.assign(fighter, noEffects());
   if (!(much > 0)) return false;
   if (fighter[effect.left] > 0) {
     if (effect.renews) fighter[effect.left] = effect.lasts;
@@ -81,7 +81,7 @@ export function dose(fighter, much, id = 'poison') {
 
 // Time goes by, step seconds. Gives back how much health it costs them just now: once a second, so that every bite of it can be seen and
 // heard. most: the most health they can have.
-export function wears(fighter, step, most, id = 'poison') {
+export function advanceEffects(fighter, step, most, id = 'poison') {
   const effect = EFFECTS[id];
   if (fighter[effect.left] > 0) {
     const was = fighter[effect.left];
@@ -96,7 +96,7 @@ export function wears(fighter, step, most, id = 'poison') {
 }
 
 // How full the bar is drawn, 0 to 1: how close they are to it, and then how much longer it lasts.
-export const gauge = (fighter, id = 'poison') => {
+export const effectBar = (fighter, id = 'poison') => {
   const effect = EFFECTS[id];
   return fighter[effect.left] > 0 ? fighter[effect.left] / effect.lasts : (fighter[effect.bar] || 0) / effect.full;
 };
@@ -104,7 +104,7 @@ export const gauge = (fighter, id = 'poison') => {
 // How an event of an effect sounds, as [name, how], or nothing if it is something else. me: the player who listens. near: it happens to
 // them, or to whoever they fight.
 // While somebody holds the player only his blows are heard: a tick between them would sound like a blow out of time.
-export function heard(event, me, near) {
+export function effectSound(event, me, near) {
   const effect = ALL.find(effect => event.kind === effect.tells.on || event.kind === effect.tells.tick),
     held = me.state === 'held';
   if (!effect) return null;
@@ -116,7 +116,7 @@ export function heard(event, me, near) {
 }
 
 // And in words, for the fight log. who: whom it happens to.
-export function told(event, who) {
+export function effectText(event, who) {
   const you = who === 'You';
   for (const effect of ALL) {
     if (event.kind === effect.tells.on) return `${who} ${you ? 'are' : 'is'} ${effect.words.on}.`;

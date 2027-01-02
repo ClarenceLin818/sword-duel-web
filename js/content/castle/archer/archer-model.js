@@ -1,12 +1,12 @@
 // The Archer's body as flat triangles, one group per bone, laid out like wizard-model.js. His armor is made for the fighters' skeleton and
 // turned here into the bones of archer-moves.js. The bow and the arrows are in archer-bow.js, because they bend and fly.
-import { BODY } from './archer-moves.js';
-import { pointing, frame, sub, dot } from '../../../definitions/large-body.js';
-import { soldier, PAINT as ARMY, HEAD, on } from '../samurai/samurai-armor.js';
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { BODY_SIZES } from './archer-moves.js';
+import { frameAlong, boneFrame, sub, dot } from '../../../definitions/large-body.js';
+import { soldierParts, PAINT_COLORS as ARMY, HEAD, pointOnHead } from '../samurai/samurai-armor.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 const FORWARD = [0, 0, 1];
 // The Samurai's armor in moss green with rust-coloured trousers, and arrows with white and red feathers.
-export const PAINT = {
+export const PAINT_COLORS = {
     ...ARMY,
     plate: '#4C7350',
     plate2: '#3B5C41',
@@ -26,16 +26,16 @@ export const PAINT = {
     feather: '#FFFDF6',
     feather2: '#C8352E',
   },
-  FURY = {};
+  ENRAGED_PAINT = {};
 
 // ---------- what only he wears, in centimetres on the fighters' skeleton: x to his left, y backwards, z up ----------
-const { part, loft, ring, limb, blob } = kit;
+const { part, loft, ring, limb, blob } = modelKit;
 // A wide flat hat of lacquered plates instead of the helmet. It leaves room for the string beside his cheek.
 const HAT = () => {
   part('head');
   const sides = 16,
     z = HEAD.z,
-    back = (height, radius) => Array.from({ length: 13 }, (unused, i) => on(192 + i * 13, height, radius)),
+    back = (height, radius) => Array.from({ length: 13 }, (unused, i) => pointOnHead(192 + i * 13, height, radius)),
     hair = (height, radius) => [...back(height, radius), ...back(height, 0.2).reverse()];
   loft([hair(-26, 0.4), hair(-16, 1.6), hair(6, 2), hair(24, 2)], 'brow');
   const brimRows = [
@@ -48,7 +48,7 @@ const HAT = () => {
     ringAt = ([width, height]) => ring(width, width, z + height, 0, 0, sides, 0);
   loft([ringAt([31, 7.2]), ringAt(brimRows[0]), ringAt(brimRows[1])], 'trim');
   for (let i = 2; i < brimRows.length; i++) {
-    const colour = kit.parts.at(-1).c,
+    const colour = modelKit.parts.at(-1).c,
       from = colour.length;
     loft([ringAt(brimRows[i - 1]), ringAt(brimRows[i])], 'hat');
     for (let axis = from; axis < colour.length; axis++) if (((axis - from) >> 1) % 2) colour[axis] = 'hat2';
@@ -200,7 +200,7 @@ const QUIVER = () => {
     6,
   );
 };
-export const WORN = soldier({
+export const ARCHER_CLOTHES = soldierParts({
   crest: null,
   saya: false,
   helmet: false,
@@ -213,9 +213,9 @@ export const WORN = soldier({
 // The fighters' bones in their resting pose, as [right, up, forward] in metres, and which of the Archer's bones each part belongs to.
 const joint = (side, x, y, z = 0) => [side === 'l' ? -x : x, y, z],
   REST = {
-    pelvis: frame([0, BODY.hip, 0], 0, 0, 0),
-    chest: frame([0, BODY.spine, 0], 0, 0, 0),
-    head: frame([0, BODY.spine + BODY.neck, 0], 0, 0, 0),
+    pelvis: boneFrame([0, BODY_SIZES.hip, 0], 0, 0, 0),
+    chest: boneFrame([0, BODY_SIZES.spine, 0], 0, 0, 0),
+    head: boneFrame([0, BODY_SIZES.spine + BODY_SIZES.neck, 0], 0, 0, 0),
   };
 for (const side of ['r', 'l']) {
   const shoulder = joint(side, 0.2226, 1.198),
@@ -225,16 +225,16 @@ for (const side of ['r', 'l']) {
     knee = joint(side, 0.117, 0.403, 0.01),
     ankle = joint(side, 0.127, 0.117);
   Object.assign(REST, {
-    ['arm_' + side]: pointing(shoulder, sub(elbowAt, shoulder), FORWARD),
-    ['fore_' + side]: pointing(elbowAt, sub(wrist, elbowAt), FORWARD),
-    ['hand_' + side]: pointing(wrist, sub(wrist, elbowAt), FORWARD),
-    ['thigh_' + side]: pointing(hip, sub(knee, hip), FORWARD),
-    ['shin_' + side]: pointing(knee, sub(ankle, knee), FORWARD),
-    ['foot_' + side]: frame(ankle, 0, 0, 0),
+    ['arm_' + side]: frameAlong(shoulder, sub(elbowAt, shoulder), FORWARD),
+    ['fore_' + side]: frameAlong(elbowAt, sub(wrist, elbowAt), FORWARD),
+    ['hand_' + side]: frameAlong(wrist, sub(wrist, elbowAt), FORWARD),
+    ['thigh_' + side]: frameAlong(hip, sub(knee, hip), FORWARD),
+    ['shin_' + side]: frameAlong(knee, sub(ankle, knee), FORWARD),
+    ['foot_' + side]: boneFrame(ankle, 0, 0, 0),
   });
 }
 const NAMES = { upperarm: 'arm', lowerarm: 'fore', hand: 'hand', thigh: 'thigh', calf: 'shin', foot: 'foot', ball: 'foot' };
-export const boneFor = bone => {
+export const boneOfPart = bone => {
   const [, part, side] = /^(.*)_([lr])$/.exec(bone) || [];
   return part
     ? part === 'clavicle'
@@ -248,9 +248,9 @@ export const boneFor = bone => {
 };
 // Centimetres with x to his left, y backwards and z up become metres along the bone. That mirrors them, so the corners go round the other
 // way.
-export const fitted = parts =>
+export const fitParts = parts =>
   parts.map(part => {
-    const bone = boneFor(part.bone),
+    const bone = boneOfPart(part.bone),
       boneName = REST[bone],
       entry = [];
     for (let i = 0; i < part.c.length; i++)
@@ -261,6 +261,6 @@ export const fitted = parts =>
       }
     return { bone, group: part.group, v: entry, c: part.c };
   });
-export const PARTS = fitted(WORN);
-const up = z => z / 100 - BODY.spine - BODY.neck;
+export const MODEL_PARTS = fitParts(ARCHER_CLOTHES);
+const up = z => z / 100 - BODY_SIZES.spine - BODY_SIZES.neck;
 export const FACE = { eyes: up(HEAD.eyes), pupils: up(HEAD.pupils), mouth: up(HEAD.mouth) };

@@ -1,6 +1,6 @@
 // The mouse and the fingers: they turn the camera, press the buttons of the mouse and of a touch screen,
 // and keep the pointer in the page.
-import { MOUSE } from './input.js';
+import { MOUSE_BUTTONS } from './input.js';
 
 const $ = selector => document.querySelector(selector);
 
@@ -58,7 +58,7 @@ export function createPointer({ G: game, input, stage, getUi }) {
     event.preventDefault();
     getUi().device('key');
     stage.focus({ preventScroll: true });
-    input.press(MOUSE[event.button]);
+    input.press(MOUSE_BUTTONS[event.button]);
     grab();
   });
   let wheeled = 0;
@@ -93,7 +93,7 @@ export function createPointer({ G: game, input, stage, getUi }) {
     addEventListener(name, event => {
       if (finger?.id === event.pointerId) finger = null;
     });
-  addEventListener('mouseup', event => input.release(MOUSE[event.button]));
+  addEventListener('mouseup', event => input.release(MOUSE_BUTTONS[event.button]));
   stage.addEventListener('contextmenu', event => {
     if (!event.target.closest('input,.link')) event.preventDefault();
   });

@@ -1,10 +1,10 @@
 // The way through a level, alone or with friends. Here the host is fighter 0, everyone else on the way has a number of
 // their own, and the friends come after them. Some lessons of the tutorial take place in a level as well.
-import { GIFT } from '../../engines/helping-hand.js';
-import { landOf, stageOf } from '../../engines/boss-levels.js';
-import { ISLAND } from '../../engines/level-rules.js';
-import { PORTAL, RUN, TELEPORT } from '../../rules/run.js';
-import { scene } from '../../sound/music.js';
+import { GIFT_RULES } from '../../engines/helping-hand.js';
+import { levelById, levelOfStage } from '../../engines/boss-levels.js';
+import { LEVEL_ENGINE_RULES } from '../../engines/level-rules.js';
+import { PORTAL_RULES, RUN_RULES, TELEPORT_TIMES } from '../../rules/run.js';
+import { musicSceneOf } from '../../sound/music.js';
 import { createLevelPages } from '../menu/level-mode-pages.js';
 import { FightMode, joinNames } from './fight-mode.js';
 
@@ -89,7 +89,7 @@ export class LevelMode extends FightMode {
     game.enterFight(null, text);
   }
   landFor(info, kind) {
-    return info.run ? stageOf(info.run) : landOf(kind);
+    return info.run ? levelOfStage(info.run) : levelById(kind);
   }
   needs(info, kind) {
     const land = this.landFor(info, kind);
@@ -161,12 +161,12 @@ export class LevelMode extends FightMode {
     game.fell(name);
   }
   acceptGift() {
-    this.game.orders.push(GIFT.gives);
+    this.game.orders.push(GIFT_RULES.gives);
     this.getUi().close();
   }
   declineGift() {
     this.getUi().close();
-    this.getUi().shout(GIFT.well.join('|'));
+    this.getUi().shout(GIFT_RULES.well.join('|'));
   }
   giantIn(event) {
     const fighters = this.sim.s.f;
@@ -202,7 +202,7 @@ export class LevelMode extends FightMode {
     return this.sim.giant;
   }
   get tune() {
-    return scene(this.sim, true);
+    return musicSceneOf(this.sim, true);
   }
   get crowdPlace() {
     return this.sim.atTop && this.land.top;
@@ -215,7 +215,7 @@ export class LevelMode extends FightMode {
   // ---------- the screen ----------
   // While somebody is put back where they jumped, or taken away by the portal.
   get isPale() {
-    return this.you.sunk >= 0 || (this.sim.beams >= TELEPORT.pale && !this.getUi().over);
+    return this.you.sunk >= 0 || (this.sim.beams >= TELEPORT_TIMES.pale && !this.getUi().over);
   }
   get side() {
     return 0;
@@ -225,7 +225,7 @@ export class LevelMode extends FightMode {
   }
   // The boss whose bar is shown, or 0. In a Run it goes once the portal is open.
   get lord() {
-    return this.sim.s.portal >= PORTAL.opens ? 0 : this.sim.lord;
+    return this.sim.s.portal >= PORTAL_RULES.opens ? 0 : this.sim.lord;
   }
   // Always the boss himself: the one the player is up against is whoever is nearest, and once the boss is down that is
   // somebody on the way.
@@ -264,7 +264,7 @@ export class LevelMode extends FightMode {
       hasHeard = i => fighters[i].ear >= 0 || fighters[i].shock >= 0 || sim.alarmed(i),
       distance = i => this.distanceTo(i);
     return sim.mobs
-      .filter(i => hasHeard(i) && sim.stands(i) && !sim.after(i) && distance(i) < ISLAND.lock)
+      .filter(i => hasHeard(i) && sim.stands(i) && !sim.after(i) && distance(i) < LEVEL_ENGINE_RULES.lock)
       .sort((one, other) => distance(one) - distance(other));
   }
 
@@ -288,7 +288,7 @@ export class LevelMode extends FightMode {
     if (state.phase !== 'fight') return '';
     if (sim.found) return this.land.gets[sim.found](button => this.getUi().key(button), sim);
     if (state.now >= 3.5 || sim.chased || game.tutor) return '';
-    return `${this.land.name}|${game.run ? `Map ${game.run.at + 1} of ${RUN.tiers.length}. ` : ''}${this.land.goal}`;
+    return `${this.land.name}|${game.run ? `Map ${game.run.at + 1} of ${RUN_RULES.tiers.length}. ` : ''}${this.land.goal}`;
   }
   // While the player lies there and friends are still on their feet.
   fallenWords() {
@@ -307,7 +307,7 @@ export class LevelMode extends FightMode {
     if (sim.beams >= 0) {
       if (sim.kinged >= 0 || sim.beams >= 2.4) return '';
       const { next } = sim.opts.run;
-      if (next) return `${next}|Map ${game.run.at + 2} of ${RUN.tiers.length} is next`;
+      if (next) return `${next}|Map ${game.run.at + 2} of ${RUN_RULES.tiers.length} is next`;
       if (game.run) return 'Run complete|Well fought';
     }
     return `${this.endingWords}|Well fought`;

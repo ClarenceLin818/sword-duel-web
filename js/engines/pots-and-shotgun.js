@@ -2,13 +2,13 @@
 // (boss-gun.js).
 // Both are about one player, and input is what that player's buttons say. Their numbers are in items.js and player-tools.js, and the
 // buttons and the arm of the shotgun in player-tools.js.
-import { mark } from '../definitions/attack-types.js';
-import { ITEM, asked, has, takes } from '../definitions/items.js';
-import { TOOL } from '../rules/player-tools.js';
-import { MOBILE, STEP } from '../rules/sim.js';
+import { markAttackType } from '../definitions/attack-types.js';
+import { ITEMS_BY_ID, inputAsksFor, hasItem, takeItem } from '../definitions/items.js';
+import { TOOL_RULES } from '../rules/player-tools.js';
+import { DODGE_MOVES, STEP_SECONDS } from '../rules/sim.js';
 
 // The shot as an attack, so that a hit follows the same rules as a blow.
-export const SHOTGUN = mark(
+export const SHOTGUN_ATTACK = markAttackType(
   {
     clip: '',
     speed: 1,
@@ -18,11 +18,11 @@ export const SHOTGUN = mark(
     guard: 0,
     total: 0,
     next: null,
-    damage: TOOL.gun.damage,
-    posture: TOOL.gun.posture,
-    reach: TOOL.gun.far,
+    damage: TOOL_RULES.gun.damage,
+    posture: TOOL_RULES.gun.posture,
+    reach: TOOL_RULES.gun.far,
     near: 0,
-    travel: TOOL.gun.far,
+    travel: TOOL_RULES.gun.far,
     parry: 'parryL',
     heavy: true,
     root: [[0, 0]],
@@ -37,16 +37,16 @@ export const potsAndShotgun = {
   drink(input) {
     const now = this.s.now;
     const player = this.p;
-    const pot = ITEM.pot;
-    const isPressed = asked(input, 'pot');
+    const pot = ITEMS_BY_ID.pot;
+    const isPressed = inputAsksFor(input, 'pot');
     if (isPressed && !player.asks) player.thirst = now;
     player.asks = isPressed;
     if (player.sip < 0) {
       if (player.trig >= 0) return input;
       if (now - player.thirst > pot.wait || player.state !== 'free' || player.air >= 0 || now < player.lockUntil) return input;
       player.thirst = -9;
-      if (!has(player, 'pot') || player.health >= this.most(player)) {
-        this.say('dry', { full: has(player, 'pot') });
+      if (!hasItem(player, 'pot') || player.health >= this.most(player)) {
+        this.say('dry', { full: hasItem(player, 'pot') });
         return input;
       }
       player.sip = 0;
@@ -58,10 +58,10 @@ export const potsAndShotgun = {
       player.sip = -1;
       return input;
     }
-    if (!player.held_) player.sip += STEP;
+    if (!player.held_) player.sip += STEP_SECONDS;
     if (!player.healed && player.sip >= pot.at - 1e-6) {
       player.healed = true;
-      takes(player, 'pot');
+      takeItem(player, 'pot');
       const before = player.health;
       player.health = Math.min(this.most(player), player.health + this.most(player) * pot.heals);
       this.say('healed', { amount: player.health - before });
@@ -79,7 +79,7 @@ export const potsAndShotgun = {
     const move = player.state === 'attack' && judge.move(player);
     if (player.air >= 0 || judge.locked(player) || player.state === 'pickup' || judge.executes(player)) return false;
     if (move && move.next && player.t >= move.chain) return true;
-    const dodge = MOBILE[player.state];
+    const dodge = DODGE_MOVES[player.state];
     return judge.free(player) && !(dodge && player.t < dodge.act);
   },
   // What the shotgun does to everybody in front of it.

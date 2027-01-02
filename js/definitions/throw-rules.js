@@ -1,10 +1,10 @@
 // How a thrown weapon flies, sticks and is picked up again, and what a punch does in the meantime. Numbers and rules only: the clips of
 // throwing are in moves.js. Seconds, metres and degrees.
-import { each } from './weapons.js';
+import { forEachWeapon } from './weapons.js';
 
-export const PUNCH = { damage: 3, posture: 4 };
+export const PUNCH_NUMBERS = { damage: 3, posture: 4 };
 
-export const THROW = {
+export const THROW_NUMBERS = {
   held: 0.15, // block must have been held this long before the attack press
   quiet: 0.6, // and no hit blocked or parried for this long; otherwise the press is the normal first attack
   // Where the flight begins, above the floor and in front of the thrower: the hand lets go at the top of its swing, see LETGO in moves.js.
@@ -32,13 +32,13 @@ export const THROW = {
   // stands; and how it trembles then, in radians.
   stick: { tilt: { sword: 62, axe: 50, spear: 52 }, deep: 0.14, in: 0.1, shakes: 0.11 },
   rest: { hit: -0.9, block: -1.1, parry: 2.5, lie: 0.06 }, // where it lies then, beyond the defender as seen from the thrower
-  ...each(weapon => weapon.throw), // how each weapon flies
+  ...forEachWeapon(weapon => weapon.throw), // how each weapon flies
 };
 
 // How a weapon flies when it was drawn back. power: how far, 0 to 1.
 const thrownWith = (weapon, power = 0) => {
-  const flying = THROW[weapon],
-    { draw } = THROW,
+  const flying = THROW_NUMBERS[weapon],
+    { draw } = THROW_NUMBERS,
     further = 1 + draw.range * power;
   if (!(power > 0)) return flying;
   return {
@@ -63,23 +63,23 @@ export const flightTime = (weapon, metres, power = 0) => {
 // Where the thrown weapon is, some seconds after release: distance along the floor, height, turns, tilt and speed. lift: how far up it
 // was aimed, in radians. y: the height without the floor in its way, for ground that is lower than where it was thrown; up and done are
 // for level ground. It goes straight where it was aimed and sinks more and more: thrown level it reaches the floor at range. Thrown
-// upwards it is still in the air then, goes on at its last speed and comes down with THROW.pull.
+// upwards it is still in the air then, goes on at its last speed and comes down with THROW_NUMBERS.pull.
 export const flight = (weapon, seconds, lift = 0, power = 0) => {
   const flying = thrownWith(weapon, power),
     whole = flightTime(weapon, undefined, power),
     time = Math.max(0, seconds),
     on = Math.min(time, whole),
     over = time - on,
-    drop = THROW.height - 0.06,
+    drop = THROW_NUMBERS.height - 0.06,
     brake = brakeOf(flying),
     late = Math.max(0, on - flying.fast / flying.speed),
     far = flying.speed * on - (brake * late * late) / 2 + flying.slow * over,
     speed = flying.speed - brake * late,
-    sunk = drop * (on / whole) ** 2 + ((2 * drop) / whole) * over + (THROW.pull * over * over) / 2,
-    sinking = (2 * drop * on) / (whole * whole) + THROW.pull * over,
-    up = THROW.height + far * Math.sin(lift) - sunk;
+    sunk = drop * (on / whole) ** 2 + ((2 * drop) / whole) * over + (THROW_NUMBERS.pull * over * over) / 2,
+    sinking = (2 * drop * on) / (whole * whole) + THROW_NUMBERS.pull * over,
+    up = THROW_NUMBERS.height + far * Math.sin(lift) - sunk;
   return {
-    along: THROW.ahead + far * Math.cos(lift),
+    along: THROW_NUMBERS.ahead + far * Math.cos(lift),
     up: Math.max(0.06, up),
     y: up,
     turn: (flying.spin / flying.speed) * 360 * far,

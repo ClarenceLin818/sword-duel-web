@@ -1,8 +1,8 @@
 // Draws what stops the player though nothing stands there, as walls of light. Only in God mode, asked for by Clarence. The lines come from
 // barrier-lines.js, and the edge of a boss fight's arena from the rules.
 import * as THREE from 'three';
-import { FLOORS } from '../rules/sim.js';
-import { INK, ring, linesOf } from '../engines/barrier-lines.js';
+import { ARENA_FLOORS } from '../rules/sim.js';
+import { BARRIER_COLORS, circleLine, barrierLinesOf } from '../engines/barrier-lines.js';
 
 const TALL = 2.4,
   LOW = 0.7,
@@ -20,7 +20,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export class Barriers {
+export class BarrierView {
   constructor(scene) {
     this.scene = scene;
     this.made = {};
@@ -60,11 +60,11 @@ export class Barriers {
   build(sim, land, levelId) {
     const group = new THREE.Group();
     if (!land) {
-      group.add(this.wall([ring(FLOORS[sim.s.map].arena)], TALL, INK.edge));
+      group.add(this.wall([circleLine(ARENA_FLOORS[sim.s.map].arena)], TALL, BARRIER_COLORS.edge));
       return group;
     }
-    const { edge, hill } = linesOf(levelId, land);
-    group.add(this.wall(edge, TALL, INK.edge), this.wall(hill, LOW, INK.hill));
+    const { edge, hill } = barrierLinesOf(levelId, land);
+    group.add(this.wall(edge, TALL, BARRIER_COLORS.edge), this.wall(hill, LOW, BARRIER_COLORS.hill));
     return group;
   }
   // place: where the player is drawn.

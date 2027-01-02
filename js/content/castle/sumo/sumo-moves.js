@@ -1,35 +1,35 @@
 // The Sumo: a wrestler half as tall again as a player and three times as wide, who fights with his bare hands. His size, moves and
 // skeleton.
 // No drawing and no rules here, only numbers. Laid out like scoutmaster-moves.js.
-// Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+// Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up, forward].
 import {
-  R,
-  add,
-  cross,
-  aimed,
-  frame,
-  put,
-  pointing,
-  trunkOf,
-  shoulderOf,
-  legs,
-  ease,
-  track,
-  along,
-  mixed,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  directionTo,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  easeInOut,
+  trackAt,
+  valueAlong,
+  mixBodyPoses,
   sub,
   dot,
   len,
   unit,
-  arm,
-  elbow,
+  placeArm,
+  elbowPole,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-export { along };
-import { blows, NUMBERS } from '../../../definitions/numbers.js';
-const HURT = blows('sumo'); // damage and posture of every attack
-export const SCALE = 1.5;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+export { valueAlong };
+import { attackNumbersOf, ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('sumo'); // damage and posture of every attack
+export const BODY_SCALE = 1.5;
+export const BODY_SIZES = {
   hip: 0.58,
   spine: 0.69,
   shoulder: [0.31, 1.13, 0],
@@ -50,12 +50,12 @@ export const BODY = {
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms and legs: from the joint outwards), z forwards.
-const trunk = pose => trunkOf(BODY, pose, 0.45);
+const trunk = pose => trunkBones(BODY_SIZES, pose, 0.45);
 const turnedBy = (list, axis, angle) => {
   const cos = Math.cos(angle),
     sin = Math.sin(angle),
     scale = dot(axis, list) * (1 - cos),
-    swing = cross(axis, list);
+    swing = crossProduct(axis, list);
   return list.map((x, index) => x * cos + swing[index] * sin + axis[index] * scale);
 };
 // r, l: the palms. rc, lc: how far the hands bend towards his middle, degrees. re, le: how high the elbows are held, 0 to 1. rk, lk: how
@@ -63,13 +63,23 @@ const turnedBy = (list, axis, angle) => {
 // gut: how far the belly is pushed out, 0 is as it hangs. bob: how far it lags behind his hips, upwards. long: how much longer his arms are
 // drawn, to go right round somebody.
 export function bossBones(pose) {
-  const body = BODY,
+  const body = BODY_SIZES,
     [pitch, yaw, roll] = pose.c,
     frames = trunk(pose),
     guard = 1 + pose.long;
-  frames.head = frame(put(frames.chest, [0, body.neck - body.spine, 0.02]), pitch * 0.3 + pose.look, yaw * 0.25, roll * 0.5 + pose.tilt);
+  frames.head = boneFrame(
+    pointOnBone(frames.chest, [0, body.neck - body.spine, 0.02]),
+    pitch * 0.3 + pose.look,
+    yaw * 0.25,
+    roll * 0.5 + pose.tilt,
+  );
   {
-    const nextFrame = frame(put(frames.pelvis, [0, 0.2 + pose.bob, 0.05]), pitch * 0.62, pose.turn + (yaw - pose.turn) * 0.4, roll * 0.6),
+    const nextFrame = boneFrame(
+        pointOnBone(frames.pelvis, [0, 0.2 + pose.bob, 0.05]),
+        pitch * 0.62,
+        pose.turn + (yaw - pose.turn) * 0.4,
+        roll * 0.6,
+      ),
       swing = 1 + 0.1 * pose.gut,
       hit = 1 - 0.08 * pose.gut + 0.5 * pose.bob,
       way = 1 + 0.22 * pose.gut;
@@ -84,22 +94,22 @@ export function bossBones(pose) {
     ['r', 1],
     ['l', -1],
   ]) {
-    const shoulder = shoulderOf(body, frames.chest, sign),
+    const shoulder = shoulderPoint(body, frames.chest, sign),
       edge = pose[side + 'e'],
-      { hand, y } = arm(
+      { hand, y } = placeArm(
         frames,
         side,
         shoulder,
         pose[side],
         body.upper * guard,
         body.fore * guard,
-        elbow(frames.chest, sign, 85 * edge),
+        elbowPole(frames.chest, sign, 85 * edge),
         false,
         pose.led,
       ),
-      angle = pose[side + 'c'] * R,
-      back = pose[side + 'k'] * R;
-    const to = add(
+      angle = pose[side + 'c'] * RADIANS_PER_DEGREE,
+      back = pose[side + 'k'] * RADIANS_PER_DEGREE;
+    const to = addVectors(
         frames.chest.x.map(value => -value * sign),
         frames.chest.z,
         0.35,
@@ -110,30 +120,30 @@ export function bossBones(pose) {
           y.map(value => value * dot(to, y)),
         ),
       ),
-      up = unit(add([0, 1, 0], y, -y[1] * 0.98)),
+      up = unit(addVectors([0, 1, 0], y, -y[1] * 0.98)),
       bent = unit(
-        add(
+        addVectors(
           y.map(value => value * Math.cos(back)),
           up,
           Math.sin(back),
         ),
       ),
       front = unit(
-        add(
+        addVectors(
           inner.map(value => value * Math.cos(back)),
           y,
           Math.sin(back),
         ),
       );
     for (const frame of [frames['arm_' + side], frames['fore_' + side]]) frame.y = frame.y.map(value => value * guard);
-    const place = (frames['hand_' + side] = pointing(
+    const place = (frames['hand_' + side] = frameAlong(
       hand,
-      add(
+      addVectors(
         bent.map(value => value * Math.cos(angle)),
         front,
         Math.sin(angle),
       ),
-      add(
+      addVectors(
         front.map(value => value * Math.cos(angle)),
         bent,
         -Math.sin(angle),
@@ -142,29 +152,34 @@ export function bossBones(pose) {
     {
       const swing = pose[side + 'f'] * 1.9;
       frames['fing_' + side] = {
-        at: put(place, [0, 0.055, 0.005]),
+        at: pointOnBone(place, [0, 0.055, 0.005]),
         x: place.x,
         y: turnedBy(place.y, place.x, swing),
         z: turnedBy(place.z, place.x, swing),
       };
     }
   }
-  legs(frames, body, pose, 1.1, 24);
-  frames.apron = frame(put(frames.pelvis, [0, -0.055, 0.325 + (0.02 * Math.max(0, pitch)) / 50]), -pose.sway * 0.6, pose.turn, 0);
+  placeLegs(frames, body, pose, 1.1, 24);
+  frames.apron = boneFrame(
+    pointOnBone(frames.pelvis, [0, -0.055, 0.325 + (0.02 * Math.max(0, pitch)) / 50]),
+    -pose.sway * 0.6,
+    pose.turn,
+    0,
+  );
   return frames;
 }
 // Where his arms are, in real metres: [elbow, fingertips] for each. This is what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const bones = bossBones(pose),
     result = {};
   for (const side of ['r', 'l']) {
     const hand = bones['hand_' + side];
-    result[side] = [bones['fore_' + side].at, add(hand.at, hand.y, 0.02)].map(list => list.map(x => x * SCALE));
+    result[side] = [bones['fore_' + side].at, addVectors(hand.at, hand.y, 0.02)].map(list => list.map(x => x * BODY_SCALE));
   }
   return result;
 }
 // How far a pose asks a hand to be beyond the end of its arm. Zero for every move.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   const bones = bossBones(pose);
   return Math.max(...['r', 'l'].map(side => len(sub(bones['hand_' + side].at, pose[side]))));
 };
@@ -190,7 +205,7 @@ const REST = {
 function drawn(move) {
   const size = move.tracks || {},
     end = move.stays ? null : move.total,
-    start = move.after && (name => track(move.after.lines[name], move.after.chain)),
+    start = move.after && (name => trackAt(move.after.lines[name], move.after.chain)),
     line = (name, rest, keys = size[name] || []) => [
       [0, ...(move.from?.[name] || start?.(name) || rest)],
       ...keys,
@@ -203,7 +218,7 @@ function drawn(move) {
     hips: line('hips', REST.hips),
     head: line('head', REST.head),
   };
-  const go = time => (move.go ? along(move.go, time) / SCALE : 0),
+  const go = time => (move.go ? valueAlong(move.go, time) / BODY_SCALE : 0),
     feet = ['right', 'left'].map((name, i) => {
       const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
         steps = (size[name] || []).map(([start, end, x, z, hit = 0.07, y = 0]) => ({ a: start, b: end, h: hit, to: [x, y, z + go(end)] }));
@@ -216,7 +231,7 @@ function drawn(move) {
           }
           if (time > step.a) {
             const share = (time - step.a) / (step.b - step.a),
-              eased = ease((share - 0.12) / 0.76);
+              eased = easeInOut((share - 0.12) / 0.76);
             at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
             at[1] += step.h * Math.sin(share * Math.PI);
           }
@@ -228,7 +243,7 @@ function drawn(move) {
   return { ...move, lines, footing: feet };
 }
 // The legs of somebody that heavy at full speed: short, quick, stamping steps.
-export const DASHING = { cycle: 0.3, long: 0.3, high: 0.13 };
+export const RUN_STEPS = { cycle: 0.3, long: 0.3, high: 0.13 };
 const patter = (pose, share, nextShare) => {
   for (const [word, count, result] of [
     ['fr', 1, 0],
@@ -239,8 +254,8 @@ const patter = (pose, share, nextShare) => {
       y = angle < 0.5 ? 0 : Math.sin((angle - 0.5) * 2 * Math.PI);
     pose[word] = [
       pose[word][0] + (count * 0.21 - pose[word][0]) * nextShare,
-      pose[word][1] * (1 - nextShare) + y * DASHING.high * nextShare,
-      pose[word][2] * (1 - nextShare) + (z * DASHING.long - 0.06) * nextShare,
+      pose[word][1] * (1 - nextShare) + y * RUN_STEPS.high * nextShare,
+      pose[word][2] * (1 - nextShare) + (z * RUN_STEPS.long - 0.06) * nextShare,
     ];
   }
   pose.p[1] += 0.02 * nextShare * Math.cos(share * 4 * Math.PI);
@@ -248,22 +263,22 @@ const patter = (pose, share, nextShare) => {
   pose.c[2] += 4 * nextShare * Math.cos(share * 2 * Math.PI);
 };
 const pressed = time =>
-  HOLD.squeezes.reduce(
-    (sum, x) => sum + (time < x - 0.14 ? 0 : time < x ? ease((time - x + 0.14) / 0.14) : Math.exp(-(time - x) / 0.13)),
+  SQUEEZE_TIMES.squeezes.reduce(
+    (sum, x) => sum + (time < x - 0.14 ? 0 : time < x ? easeInOut((time - x + 0.14) / 0.14) : Math.exp(-(time - x) / 0.13)),
     0,
   ); // how hard he squeezes right now, 0 to 1
 export function bossPose(clip, time, far = 1) {
   time = Math.max(0, Math.min(clip.total, time));
   const lines = clip.lines,
-    hands = track(lines.head, time),
-    hips = track(lines.hips, time),
-    late = track(lines.hips, Math.max(0, time - 0.09)),
+    hands = trackAt(lines.head, time),
+    hips = trackAt(lines.hips, time),
+    late = trackAt(lines.hips, Math.max(0, time - 0.09)),
     pose = {
-      led: ledAt(clip, time),
-      low: lowOf(clip),
+      led: ruleShareAt(clip, time),
+      low: levelRuleCounts(clip),
       p: hips,
-      c: track(lines.body, time),
-      turn: track(lines.body, time + LEAD)[1] * 0.55,
+      c: trackAt(lines.body, time),
+      turn: trackAt(lines.body, time + LEAD)[1] * 0.55,
       look: hands[0],
       tilt: hands[1],
       jaw: hands[2],
@@ -277,8 +292,8 @@ export function bossPose(clip, time, far = 1) {
       fl: clip.footing[1](time),
     };
   if (clip.run != null) {
-    const scale = ease((time - clip.run) / 0.1);
-    if (scale > 0) patter(pose, (time - clip.run) / DASHING.cycle, scale);
+    const scale = easeInOut((time - clip.run) / 0.1);
+    if (scale > 0) patter(pose, (time - clip.run) / RUN_STEPS.cycle, scale);
     pose.sway -= 30 * scale;
   }
   if (clip.holds) {
@@ -294,11 +309,11 @@ export function bossPose(clip, time, far = 1) {
     ['r', 1],
     ['l', -1],
   ]) {
-    const [out, up, far, curl, edge, back, fist] = track(lines[side], time);
-    pose[side] = add(
-      put(chest, [BODY.shoulder[0] * sign, BODY.shoulder[1] - BODY.spine, 0]),
+    const [out, up, far, curl, edge, back, fist] = trackAt(lines[side], time);
+    pose[side] = addVectors(
+      pointOnBone(chest, [BODY_SIZES.shoulder[0] * sign, BODY_SIZES.shoulder[1] - BODY_SIZES.spine, 0]),
       (value => chest.x.map((unused, index) => chest.x[index] * value[0] + chest.y[index] * value[1] + chest.z[index] * value[2]))(
-        aimed(out * sign, up),
+        directionTo(out * sign, up),
       ),
       far,
     );
@@ -309,9 +324,9 @@ export function bossPose(clip, time, far = 1) {
   }
   // Both arms go round whoever he has caught, and draw closer with every squeeze.
   if (clip.holds) {
-    const share = ease(time / 0.16) * (1 - ease((time - HOLD.release + 0.18) / 0.16)),
-      [far0, lift] = carried(time),
-      ahead = Math.min(far0, HOLD.ahead),
+    const share = easeInOut(time / 0.16) * (1 - easeInOut((time - SQUEEZE_TIMES.release + 0.18) / 0.16)),
+      [far0, lift] = carriedAt(time),
+      ahead = Math.min(far0, SQUEEZE_TIMES.ahead),
       tight = pressed(time);
     pose.long = 0.34 * share;
     if (share > 0)
@@ -319,7 +334,11 @@ export function bossPose(clip, time, far = 1) {
         ['r', 1],
         ['l', -1],
       ]) {
-        const to = [sign * (0.07 - 0.03 * tight), (lift + (sign > 0 ? 1.06 : 0.86)) / SCALE, (ahead + 0.27 - 0.08 * tight) / SCALE];
+        const to = [
+          sign * (0.07 - 0.03 * tight),
+          (lift + (sign > 0 ? 1.06 : 0.86)) / BODY_SCALE,
+          (ahead + 0.27 - 0.08 * tight) / BODY_SCALE,
+        ];
         pose[side] = pose[side].map((value, axis) => value + (to[axis] - value) * share);
         pose[side + 'c'] += (58 - pose[side + 'c']) * share;
         pose[side + 'e'] += (0.5 - pose[side + 'e']) * share;
@@ -328,27 +347,38 @@ export function bossPose(clip, time, far = 1) {
   }
   return pose;
 }
-export const mixPose = mixed;
+export const mixBossPoses = mixBodyPoses;
 
 // ---------- the bear hug ----------
 // Seconds into `hold`: against his belly by near, lifted off the ground from up[0] to up[1], crushed at each of squeezes, and dropped at
 // release.
 // ahead, lift: where the feet of whoever he holds are then, in real metres.
-export const HOLD = { near: 0.16, up: [0.2, 0.56], squeezes: [0.86, 1.28, 1.78], release: 2.14, ahead: 0.72, lift: 0.46, drop: 1.02 };
-export function carried(time, from = HOLD.ahead) {
-  const scale = ease((time - HOLD.up[0]) / (HOLD.up[1] - HOLD.up[0])),
-    out = ease((time - HOLD.release + 0.16) / 0.16);
+export const SQUEEZE_TIMES = {
+  near: 0.16,
+  up: [0.2, 0.56],
+  squeezes: [0.86, 1.28, 1.78],
+  release: 2.14,
+  ahead: 0.72,
+  lift: 0.46,
+  drop: 1.02,
+};
+export function carriedAt(time, from = SQUEEZE_TIMES.ahead) {
+  const scale = easeInOut((time - SQUEEZE_TIMES.up[0]) / (SQUEEZE_TIMES.up[1] - SQUEEZE_TIMES.up[0])),
+    out = easeInOut((time - SQUEEZE_TIMES.release + 0.16) / 0.16);
   return [
-    from + (HOLD.ahead - from) * ease(time / HOLD.near) - 0.05 * pressed(time) + (HOLD.drop - HOLD.ahead) * out,
-    HOLD.lift * scale + 0.05 * pressed(time),
+    from +
+      (SQUEEZE_TIMES.ahead - from) * easeInOut(time / SQUEEZE_TIMES.near) -
+      0.05 * pressed(time) +
+      (SQUEEZE_TIMES.drop - SQUEEZE_TIMES.ahead) * out,
+    SQUEEZE_TIMES.lift * scale + 0.05 * pressed(time),
   ];
 }
 // What is drawn of whoever is in his arms: q is a fighter's pose, T a clock for the kicking. Arms pinned, legs kicking less and less, and
 // every squeeze goes through the whole body.
-export function squashed(pose, time, parts) {
-  const up = ease((time - HOLD.up[0]) / 0.3),
+export function squeezedPose(pose, time, parts) {
+  const up = easeInOut((time - SQUEEZE_TIMES.up[0]) / 0.3),
     hurt = pressed(time),
-    faint = ease((time - HOLD.squeezes[0]) / 1.0),
+    faint = easeInOut((time - SQUEEZE_TIMES.squeezes[0]) / 1.0),
     kick = up * (1 - 0.6 * faint) * (1 - hurt),
     sin = Math.sin(parts * 14),
     sinTurn = Math.sin(parts * 14 + 2.6),
@@ -613,7 +643,7 @@ const hold = {
   chain: 2.44,
   aim: 0,
   ...HURT.hold,
-  hits: HOLD.squeezes.map((at, i) => ({ at, end: at + 0.04, by: 'both', damage: NUMBERS.sumo.squeezes[i] })),
+  hits: SQUEEZE_TIMES.squeezes.map((at, i) => ({ at, end: at + 0.04, by: 'both', damage: ENEMY_NUMBERS.sumo.squeezes[i] })),
   go: [
     [0, 0],
     [1, 0],
@@ -629,8 +659,8 @@ const hold = {
   },
   tracks: {
     both: [
-      [HOLD.release - 0.1, 14, -4, 0.44, 30, 0.6, 10, 0],
-      [HOLD.release + 0.04, 58, 0, 0.56, -8, 0.5, 40, 0],
+      [SQUEEZE_TIMES.release - 0.1, 14, -4, 0.44, 30, 0.6, 10, 0],
+      [SQUEEZE_TIMES.release + 0.04, 58, 0, 0.56, -8, 0.5, 40, 0],
       [2.4, 52, -24, 0.54, 0, 0.4, 50, 0],
     ],
     body: [
@@ -670,7 +700,7 @@ const hold = {
 };
 // He stamps back out of reach, goes down with one fist on the ground, and charges. Nothing stops that: it can't be blocked or parried. run:
 // when he sets off; from then on sumo.js moves him, for as long as it takes.
-export const CROUCH = { down: 0.98, run: 1.42 };
+export const CHARGE_TIMES = { down: 0.98, run: 1.42 };
 const tackle = {
   name: 'Charge',
   side: 'parryL',
@@ -678,9 +708,9 @@ const tackle = {
   total: 4,
   aim: 1.3,
   alarm: 1.42,
-  run: CROUCH.run,
+  run: CHARGE_TIMES.run,
   ...HURT.tackle,
-  hits: [{ at: CROUCH.run, end: 3.95, by: 'body' }],
+  hits: [{ at: CHARGE_TIMES.run, end: 3.95, by: 'body' }],
   go: [
     [0.06, 0],
     [0.54, -2.2],
@@ -1298,7 +1328,7 @@ export const SUMO_CLIPS = Object.fromEntries(
 // A heavy waddle, his weight going from one foot to the other. phase 0..1 is one step with each foot; f and s are -1..1, how much of it
 // goes forwards and to the right; k how fast.
 // calm 1: he stands upright with his hands on his belt. stoop 1: he bends down to look at something on the ground.
-export const STRIDE = { cycle: 0.78, speed: 2.9 };
+export const STRIDE_LENGTH = { cycle: 0.78, speed: 2.9 };
 export function bossWalk(phase, ahead, aside, strength, calm = 1, stoop = 0) {
   calm = Math.max(0, Math.min(1, calm)) * (1 - stoop);
   const pose = bossPose(SUMO_CLIPS.guard, 0),
@@ -1335,10 +1365,10 @@ export function bossWalk(phase, ahead, aside, strength, calm = 1, stoop = 0) {
   ]) {
     const grip = -sign * sway * strength * ahead,
       mix = (x, y) => x + (y - x) * calm,
-      value = aimed(mix(26 - 4 * grip, 54) * sign, mix(-30 + 12 * grip, -58 + 8 * grip)),
+      value = directionTo(mix(26 - 4 * grip, 54) * sign, mix(-30 + 12 * grip, -58 + 8 * grip)),
       far = mix(0.42, 0.4);
-    pose[side] = add(
-      put(chest, [BODY.shoulder[0] * sign, BODY.shoulder[1] - BODY.spine, 0]),
+    pose[side] = addVectors(
+      pointOnBone(chest, [BODY_SIZES.shoulder[0] * sign, BODY_SIZES.shoulder[1] - BODY_SIZES.spine, 0]),
       chest.x.map((unused, index) => chest.x[index] * value[0] + chest.y[index] * value[1] + chest.z[index] * value[2]),
       far,
     );

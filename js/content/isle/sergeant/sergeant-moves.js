@@ -4,22 +4,22 @@
 // Two more channels than the other weapons have: ld, where the left stick points, and le, its leading edge. The left hand is at l, and lw
 // is always 0.
 // A swing of the left stick is one of the right stick seen in a mirror. left and both tell which stick strikes.
-import { REACT, FINISH, MOVE_SETS, walkPose, runPose } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { from, swing } from '../../../engines/small-enemies/key-poses.js';
-import { attuned, enlist } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { REACTION_CLIPS, ROUND_END_CLIPS, MOVE_SETS, walkPose, runPose } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { startFrom, swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { attacksAtClassTimes, registerClips } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 // The same pose in a mirror: the hands, the feet and the turn of the body change sides.
 const flip = point => [-point[0], point[1], point[2]],
   SWAP = { g: 'l', l: 'g', d: 'ld', ld: 'd', e: 'le', le: 'e', fr: 'fl', fl: 'fr' };
-export const mirror = pose => {
+export const mirrorPose = pose => {
   const mirroredPose = {};
   for (const key in pose)
     mirroredPose[SWAP[key] || key] =
       SWAP[key] || key === 'p' ? flip(pose[key]) : key === 'c' ? [pose.c[0], -pose.c[1], -pose.c[2]] : pose[key];
   return mirroredPose;
 };
-const mirrored = clip => ({ ...clip, keys: clip.keys.map(mirror) });
+const mirrored = clip => ({ ...clip, keys: clip.keys.map(mirrorPose) });
 const rightArm = (grip, direction, elbow) => ({ g: grip, d: direction, e: elbow }),
   // a left hand is written down as if it were a right one
   leftArm = (grip, direction, elbow) => ({ l: flip(grip), ld: flip(direction), le: flip(elbow) });
@@ -29,7 +29,7 @@ const two = { lw: 0, hs: 0.17 },
   LEFT_FOOT = [-0.15, 0, -0.2],
   feet = root => ({ fr: [RIGHT_FOOT[0], 0, RIGHT_FOOT[2] + root], fl: [LEFT_FOOT[0], 0, LEFT_FOOT[2] + root] });
 // Ready like a drummer: arms hanging long at his sides and both sticks up in front, the left one a little further forward.
-export const guard = {
+export const guardPose = {
   p: [0, -0.07, 0],
   c: [5, -6, 0],
   ...rightArm([0.28, 0.62, 0.24], [-0.08, 0.55, 0.83], [0, -0.83, 0.55]),
@@ -37,15 +37,15 @@ export const guard = {
   ...two,
 };
 // The block: the sticks crossed in front of his face and chest, one just behind the other.
-export const hold = {
+export const blockPose = {
   p: [0, -0.11, -0.03],
   c: [3, 0, 0],
   ...rightArm([0.17, 0.9, 0.46], [-0.46, 0.88, 0.1], [0.1, 0, 1]),
   ...leftArm([0.17, 0.9, 0.39], [-0.46, 0.88, 0.12], [0.1, 0, 1]),
   ...two,
 };
-const ready = (time, root) => ({ t: time, root, ...guard, ...feet(root) }),
-  held = (time, root) => ({ t: time, root, ...hold, ...feet(root) });
+const ready = (time, root) => ({ t: time, root, ...guardPose, ...feet(root) }),
+  held = (time, root) => ({ t: time, root, ...blockPose, ...feet(root) });
 
 // ---------- the combo ----------
 // Where a stick is at the four points of a swing. The other one is on its way to UP meanwhile, so that it is wound up when this one is
@@ -192,7 +192,7 @@ const first = [
 const next = (was, chain, level) => {
   const blown = blow(level);
   return [
-    mirror(from(was, chain)),
+    mirrorPose(startFrom(was, chain)),
     {
       t: 0.09,
       root: 0.01,
@@ -270,13 +270,13 @@ const next = (was, chain, level) => {
 const secondBlow = next(first, 0.55),
   third = next(secondBlow, 0.41, true),
   fourthBlow = next(third, 0.41, true),
-  back = pose => [...pose.slice(0, -1).map(mirror), ready(0.9, 0.24)],
+  back = pose => [...pose.slice(0, -1).map(mirrorPose), ready(0.9, 0.24)],
   second = back(secondBlow),
   fourth = back(fourthBlow);
 // The last one: he goes up on his toes, both sticks behind his head, and brings them down together.
 const both = (grip, direction, elbow) => ({ ...rightArm(grip, direction, elbow), ...leftArm(grip, direction, elbow) });
 const drum = [
-  from(fourth, 0.41),
+  startFrom(fourth, 0.41),
   {
     t: 0.16,
     root: 0.01,
@@ -339,12 +339,12 @@ const drum = [
   ready(1.35, 0.48),
 ];
 const NEXT = [0.27, 0.37, 0.41, 0.55, 0.9];
-export const attacks = attuned('twigs', 'twigs', NUMBERS.sergeant, {
-  slash1: swing('Right stick', 'High right to low left', [0.41, 0.51, 0.55, 0.68, 1.0], first, 'parryL'),
-  slash2: swing('Left stick', 'High left to low right', NEXT, second, 'parryR', { left: true }),
-  slash3: swing('Right stick, level', 'Level, right to left', NEXT, third, 'parryL', { as: 'slash1' }),
-  slash4: swing('Left stick, level', 'Level, left to right', NEXT, fourth, 'parryR', { left: true, as: 'slash2' }),
-  slash5: swing('Drum roll', 'Both sticks straight down from overhead', [0.51, 0.61, null, 1.05, 1.35], drum, 'parryL', {
+export const attackClips = attacksAtClassTimes('twigs', 'twigs', ENEMY_NUMBERS.sergeant, {
+  slash1: swingClip('Right stick', 'High right to low left', [0.41, 0.51, 0.55, 0.68, 1.0], first, 'parryL'),
+  slash2: swingClip('Left stick', 'High left to low right', NEXT, second, 'parryR', { left: true }),
+  slash3: swingClip('Right stick, level', 'Level, right to left', NEXT, third, 'parryL', { as: 'slash1' }),
+  slash4: swingClip('Left stick, level', 'Level, left to right', NEXT, fourth, 'parryR', { left: true, as: 'slash2' }),
+  slash5: swingClip('Drum roll', 'Both sticks straight down from overhead', [0.51, 0.61, null, 1.05, 1.35], drum, 'parryL', {
     both: true,
     heavy: true,
     as: 'slash3',
@@ -430,16 +430,16 @@ clips.parryR.keys.forEach((key, i) => {
 
 // The fighters' own clips. Where they hold one weapon with one or both hands, his left hand does what the right one does, on its own side.
 const plain = (pose, own) => pose.g[0] === own.g[0] && pose.g[1] === own.g[1] && pose.d[0] === own.d[0];
-const START = REACT.hitL.keys[0],
-  OFF = REACT.recoilL.keys[0];
+const START = REACTION_CLIPS.hitL.keys[0],
+  OFF = REACTION_CLIPS.recoilL.keys[0];
 const pair = (clip, patch = {}) => ({
   ...clip,
   keys: clip.keys.map(key => {
     const pose = { ...key };
     if (key.g && key.d && plain(key, START)) {
-      Object.assign(pose, guard);
+      Object.assign(pose, guardPose);
       if (key.look != null) pose.look = key.look;
-    } else if (key.g && key.d && plain(key, OFF)) Object.assign(pose, hold, { c: key.c });
+    } else if (key.g && key.d && plain(key, OFF)) Object.assign(pose, blockPose, { c: key.c });
     else if (key.g) {
       pose.l = key.lw === 0 && key.l ? key.l : flip(key.g);
       pose.lw = 0;
@@ -492,19 +492,19 @@ const thrown = {
   0.52: leftArm([0.24, 0.98, 0.36], [-0.2, 0.76, 0.62], [0, -0.62, 0.76]),
   0.67: leftArm([0.23, 1.04, 0.39], [-0.22, 0.8, 0.56], [0, -0.57, 0.82]),
 };
-for (const id in REACT) clips[id] = pair(REACT[id], id === 'recoilR' ? thrown : patch[id]);
-for (const id in FINISH) clips[id] = pair(FINISH[id], patch[id]);
+for (const id in REACTION_CLIPS) clips[id] = pair(REACTION_CLIPS[id], id === 'recoilR' ? thrown : patch[id]);
+for (const id in ROUND_END_CLIPS) clips[id] = pair(ROUND_END_CLIPS[id], patch[id]);
 {
   const steps = clips.recoilR.keys;
-  clips.recoilL = { ...mirrored(clips.recoilR), name: REACT.recoilL.name };
+  clips.recoilL = { ...mirrored(clips.recoilR), name: REACTION_CLIPS.recoilL.name };
   clips.recoilL.keys = clips.recoilL.keys.map((key, i) => ({
     ...key,
     fr: steps[i].fr,
     fl: steps[i].fl,
-    ...(i === 0 || i === steps.length - 1 ? { ...(i ? guard : hold), c: steps[i].c } : {}),
+    ...(i === 0 || i === steps.length - 1 ? { ...(i ? guardPose : blockPose), c: steps[i].c } : {}),
   }));
 }
-enlist('twigs', { ...clips, ...attacks }, { guard, hold });
+registerClips('twigs', { ...clips, ...attackClips }, { guard: guardPose, hold: blockPose });
 
 // Between fights he marches with both sticks low at his sides, each arm swinging against the leg on its side. relax goes from 0 (guard) to
 // 1.
@@ -515,7 +515,7 @@ const arms = (nextPose, swing, strength, height, width) => {
     ...rightArm([0.33, height, 0.05 - width * swing], SIDE.d, SIDE.e),
     ...leftArm([0.33, height, 0.05 + width * swing], SIDE.d, SIDE.e),
   };
-  for (const name in pose) nextPose[name] = mix(guard[name], pose[name], strength);
+  for (const name in pose) nextPose[name] = mix(guardPose[name], pose[name], strength);
   nextPose.lw = 0;
   nextPose.hs = 0.17;
   return nextPose;
@@ -523,8 +523,8 @@ const arms = (nextPose, swing, strength, height, width) => {
 const walk = (phase, speedRight, speedAhead, relax = 1) => {
   const pose = walkPose(phase, speedRight, speedAhead, relax),
     swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1));
-  pose.p[1] += (guard.p[1] + 0.06) * (1 - relax);
-  pose.c = pose.c.map((value, i) => value + (guard.c[i] - [4, 8, 0][i]) * (1 - relax));
+  pose.p[1] += (guardPose.p[1] + 0.06) * (1 - relax);
+  pose.c = pose.c.map((value, i) => value + (guardPose.c[i] - [4, 8, 0][i]) * (1 - relax));
   return arms(pose, swing, relax, 0.7, 0.13);
 };
 const run = (phase, speedRight, speedAhead) => {
@@ -532,4 +532,13 @@ const run = (phase, speedRight, speedAhead) => {
     swing = Math.cos(2 * Math.PI * phase) * Math.max(-1, Math.min(1, speedAhead / 5));
   return arms(pose, swing, 1, 0.84, 0.2);
 };
-MOVE_SETS.twigs = { name: 'Two sticks', fits: ['twigs'], guard, hold, attacks, walkPose: walk, runPose: run, sprintPose: run };
+MOVE_SETS.twigs = {
+  name: 'Two sticks',
+  fits: ['twigs'],
+  guard: guardPose,
+  hold: blockPose,
+  attacks: attackClips,
+  walkPose: walk,
+  runPose: run,
+  sprintPose: run,
+};

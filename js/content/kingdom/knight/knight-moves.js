@@ -3,10 +3,10 @@
 // reactions with his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the clips get knight_
 // in front.
 // The shield is held like the Sergeant's second stick: the left hand is at l, ld is up along the shield and le is where its front points.
-import { REACT, FINISH, MOVE_SETS, walkPose, runPose, G, prepare } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing } from '../../../engines/small-enemies/key-poses.js';
-import { enlist, refit, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { REACTION_CLIPS, ROUND_END_CLIPS, MOVE_SETS, walkPose, runPose, GUARD_POSE, prepareClip } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { registerClips, refitClip, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) * share),
   unit = list => {
@@ -29,7 +29,7 @@ const add = (...parts) => parts.reduce((sum, [value, scale]) => sum.map((x, i) =
   hip = pose => [pose.p[0], pose.p[1] + 0.7, pose.p[2]];
 // Where the shield points when a pose doesn't say: away from his body, to the side on which the hand is. Once he lies down it lies flat,
 // with its front up.
-export const shieldOf = pose => {
+export const shieldDirection = pose => {
   const [right, up, forwards] = axes(pose.c),
     offset = pose.l.map((value, i) => value - hip(pose)[i]),
     side = dot(offset, right),
@@ -44,12 +44,12 @@ const free = key => {
   const [right, up, ahead] = axes(key.c),
     leftHand = key.lw === 0 && key.l ? key.l : add([hip(key), 1], [right, -0.3], [up, 0.36], [ahead, 0.3]),
     pose = { ...key, lw: 0, hs: 0.17, l: leftHand };
-  return { ...pose, ...shieldOf(pose) };
+  return { ...pose, ...shieldDirection(pose) };
 };
 const shielded = (hand, direction, elbow) => ({ lw: 0, hs: 0.17, l: hand, ld: direction, le: elbow });
 
 // Ready: the shield in front of his left side, the sword drawn back beside his right hip with its point at the enemy.
-export const guard = {
+export const guardPose = {
   p: [0, -0.09, 0],
   c: [6, -20, 0],
   g: [0.38, 0.62, 0.14],
@@ -58,7 +58,7 @@ export const guard = {
   ...shielded([-0.13, 1.04, 0.47], [-0.04, 0.99, 0.08], [-0.1, -0.08, 0.99]),
 };
 // The block: he ducks behind the shield and looks over its edge.
-export const hold = {
+export const blockPose = {
   p: [0, -0.14, -0.04],
   c: [8, -10, 0],
   g: [0.4, 0.72, 0.02],
@@ -191,11 +191,11 @@ const stab = [
     fr: [0.14, 0, 0.98],
     fl: [-0.17, 0.05, 0.42],
   },
-  at(guard, 1.36, 0.73),
+  at(guardPose, 1.36, 0.73),
 ];
-export const attacks = wield('knight', 'armingsword', NUMBERS.knight, {
-  guard,
-  own: { slash3: swing('Thrust', 'Straight ahead, past the shield', [0.52, 0.62, null, 1.02, 1.36], stab, 'parryL', { heavy: true }) },
+export const attackClips = attacksWith('knight', 'armingsword', ENEMY_NUMBERS.knight, {
+  guard: guardPose,
+  own: { slash3: swingClip('Thrust', 'Straight ahead, past the shield', [0.52, 0.62, null, 1.02, 1.36], stab, 'parryL', { heavy: true }) },
   hand: free,
   fr: RIGHT_FOOT,
   fl: LEFT_FOOT,
@@ -204,7 +204,13 @@ export const attacks = wield('knight', 'armingsword', NUMBERS.knight, {
 // ---------- block and parry, all with the shield ----------
 const behindIt = (time, root, hipsOff, chestOff, shield, more) =>
     at(
-      { ...hold, p: add([hold.p, 1], [hipsOff, 1]), c: add([hold.c, 1], [chestOff, 1]), g: add([hold.g, 1], [hipsOff, 1]), l: shield },
+      {
+        ...blockPose,
+        p: add([blockPose.p, 1], [hipsOff, 1]),
+        c: add([blockPose.c, 1], [chestOff, 1]),
+        g: add([blockPose.g, 1], [hipsOff, 1]),
+        l: shield,
+      },
       time,
       root,
       more,
@@ -216,30 +222,36 @@ const bash = (name, fromHand, toHand, to0, to1, yaw) => ({
   total: 0.34,
   act: 0.06,
   keys: [
-    at({ ...hold, c: [6, -10 - yaw * 0.2, 0], l: fromHand, le: to0 }, 0, 0),
-    at({ ...hold, c: [6, -10 - yaw * 0.3, 0], l: fromHand, le: to0 }, 0.06, 0),
-    at({ ...hold, p: [0, -0.15, 0.05], c: [9, -10 + yaw, 0], l: toHand, le: to1 }, 0.12, 0.06, step),
+    at({ ...blockPose, c: [6, -10 - yaw * 0.2, 0], l: fromHand, le: to0 }, 0, 0),
+    at({ ...blockPose, c: [6, -10 - yaw * 0.3, 0], l: fromHand, le: to0 }, 0.06, 0),
+    at({ ...blockPose, p: [0, -0.15, 0.05], c: [9, -10 + yaw, 0], l: toHand, le: to1 }, 0.12, 0.06, step),
     at(
-      { ...hold, p: [0, -0.15, 0.05], c: [9, -10 + yaw * 1.12, 0], l: add([toHand, 1], [[toHand[0] - fromHand[0], 0, 0], 0.08]), le: to1 },
+      {
+        ...blockPose,
+        p: [0, -0.15, 0.05],
+        c: [9, -10 + yaw * 1.12, 0],
+        l: add([toHand, 1], [[toHand[0] - fromHand[0], 0, 0], 0.08]),
+        le: to1,
+      },
       0.2,
       0.07,
       step,
     ),
-    at(hold, 0.34, 0.05),
+    at(blockPose, 0.34, 0.05),
   ],
 });
 const clips = {
-  ...attacks,
-  block: { name: 'Block, raise', total: 0.08, keys: [at(guard, 0, 0), at(hold, 0.08, 0)] },
-  lower: { name: 'Block, lower', total: 0.15, keys: [at(hold, 0, 0), at(guard, 0.15, 0)] },
+  ...attackClips,
+  block: { name: 'Block, raise', total: 0.08, keys: [at(guardPose, 0, 0), at(blockPose, 0.08, 0)] },
+  lower: { name: 'Block, lower', total: 0.15, keys: [at(blockPose, 0, 0), at(guardPose, 0.15, 0)] },
   jolt: {
     name: 'Block, take a hit',
     total: 0.3,
     keys: [
-      at(hold, 0, 0),
+      at(blockPose, 0, 0),
       behindIt(0.03, -0.05, [0, -0.05, -0.06], [-7, -2, 0], [0.0, 1.05, 0.38], still),
       behindIt(0.13, -0.14, [0, -0.07, -0.04], [-3, -1, 0], [0.0, 1.04, 0.42], still),
-      at(hold, 0.3, -0.15),
+      at(blockPose, 0.3, -0.15),
     ],
   },
   joltH: {
@@ -252,7 +264,7 @@ const clips = {
         fl: [LEFT_FOOT[0], 0.02, -0.34],
       }),
       behindIt(0.18, -0.15, [0, -0.16, -0.04], [8, 0, 0], [0.0, 1.0, 0.45], { fr: [RIGHT_FOOT[0], 0, 0.07], fl: [LEFT_FOOT[0], 0, -0.35] }),
-      at(hold, 0.3, -0.15),
+      at(blockPose, 0.3, -0.15),
     ],
   },
   parryL: bash('Parry to the left', [0.06, 1.14, 0.46], [-0.32, 1.18, 0.52], [0.2, -0.1, 0.97], [-0.62, 0.02, 0.78], -24),
@@ -278,13 +290,14 @@ const low = (x, y, z) => ({ lw: 0, l: [x, y, z] }),
     },
   };
 const own = clip => ({ ...clip, keys: clip.keys.map(free) });
-for (const set of [REACT, FINISH]) for (const id in set) clips[id] = own(refit(set[id], id, guard, hold, patch));
-for (const id in attacks) {
-  attacks[id].keys = attacks[id].keys.map(free);
-  prepare(attacks[id]);
+for (const set of [REACTION_CLIPS, ROUND_END_CLIPS])
+  for (const id in set) clips[id] = own(refitClip(set[id], id, guardPose, blockPose, patch));
+for (const id in attackClips) {
+  attackClips[id].keys = attackClips[id].keys.map(free);
+  prepareClip(attackClips[id]);
 }
-MOVE_SETS.knight = { guard, off: shieldOf };
-enlist('knight', clips, { guard, hold });
+MOVE_SETS.knight = { guard: guardPose, off: shieldDirection };
+registerClips('knight', clips, { guard: guardPose, hold: blockPose });
 
 // Between fights he marches with the sword against his shoulder and the shield at his side. relax goes from 0 (guard) to 1.
 const SIDE = { l: [-0.36, 0.84, 0.08], ld: [0.04, 1, 0.06], le: [-0.97, 0.04, 0.22] },
@@ -293,10 +306,10 @@ const walk = (phase, speedRight, speedAhead, relax = 1) => {
   const pose = walkPose(phase, speedRight, speedAhead, relax),
     swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1)),
     sway = (value, scale) => [value[0], value[1] + 0.012 * Math.abs(swing), value[2] + scale * swing];
-  pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
-  pose.c = pose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+  pose.p[1] += (guardPose.p[1] - GUARD_POSE.p[1]) * (1 - relax);
+  pose.c = pose.c.map((value, i) => value + (guardPose.c[i] - GUARD_POSE.c[i]) * (1 - relax));
   const to = { ...MARCH, ...SIDE, g: sway(MARCH.g, 0.025), l: sway(SIDE.l, -0.07) };
-  for (const name in to) pose[name] = mix(guard[name], to[name], relax);
+  for (const name in to) pose[name] = mix(guardPose[name], to[name], relax);
   pose.lw = 0;
   pose.hs = 0.17;
   return pose;
@@ -314,10 +327,10 @@ const run = (phase, speedRight, speedAhead) => {
 MOVE_SETS.knight = {
   name: 'Sword and shield',
   fits: ['knight'],
-  guard,
-  hold,
-  off: shieldOf,
-  attacks,
+  guard: guardPose,
+  hold: blockPose,
+  off: shieldDirection,
+  attacks: attackClips,
   walkPose: walk,
   runPose: run,
   sprintPose: run,

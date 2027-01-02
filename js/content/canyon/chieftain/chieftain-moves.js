@@ -1,9 +1,9 @@
 // The Troll Chieftain: half as tall again as a player, broader and straighter than the other Trolls, with a longer spear. His size and
 // moves; how he stands and walks is in troll-shared-moves.js. No drawing and no rules here, only numbers.
-import { hunter, THROWN } from '../troll/troll-shared-moves.js';
+import { trollMoves, THROW_TIMES } from '../troll/troll-shared-moves.js';
 import { SPECIAL } from '../../../definitions/special-attacks.js';
-export { along } from '../../../definitions/large-body.js';
-export const BODY = {
+export { valueAlong } from '../../../definitions/large-body.js';
+export const BODY_SIZES = {
   hip: 0.9,
   spine: 1.01,
   shoulder: [0.315, 1.47, 0],
@@ -24,13 +24,17 @@ export const BODY = {
 
 // Three spears one after the other. From the second on he already has his hand at the bundle on his back when the last one has left. out:
 // when each leaves his hand. next: when he has a new one in his hand. from: when he has this one, if he starts without.
-export const FLINGS = { fling1: { from: 0, ...THROWN }, fling2: { from: 0.24, ...THROWN }, fling3: { from: 0.24, ...THROWN } };
+export const SPEAR_THROWS = {
+  fling1: { from: 0, ...THROW_TIMES },
+  fling2: { from: 0.24, ...THROW_TIMES },
+  fling3: { from: 0.24, ...THROW_TIMES },
+};
 // Three spears in one leap. outs: when each leaves his hand. next: how long after that he has the one behind it in his hand. again: when he
 // has a new one after the last.
-export const RAIN = { outs: [0.82, 1.24, 1.66], next: 0.18, again: 2.28 };
+export const SPEAR_RAIN = { outs: [0.82, 1.24, 1.66], next: 0.18, again: 2.28 };
 // The war cry. roars: from when on he roars. out: when it is over and he is in his frenzy. Until then only a posture break stops it, asked
 // for by Clarence.
-export const CRY = { roars: 0.84, out: 2.5 };
+export const WAR_CRY = { roars: 0.84, out: 2.5 };
 // The way to the next spear and back over his shoulder, in place of the first part of the Troll's throw.
 const REFILL = {
   hand: [
@@ -73,11 +77,11 @@ const REFILL = {
 const RED = SPECIAL.unparryable.flash.before; // a flash begins this long before its alarm, so with this one at the very start of the clip
 const late = (rows, time) => rows.filter(row => row[0] > time + 0.02);
 
-const ME = hunter({
+const ME = trollMoves({
   id: 'chieftain',
   variant: 'warspear',
   SCALE: 1.5,
-  BODY,
+  BODY: BODY_SIZES,
   stoop: 11,
   names: { stab: 'gore', sweep: 'scythe', plunge: 'crash', javelin: 'fling1', skip: 'leapback' },
   backs: { gore: [0.05, 0.39], scythe: [0.02, 0.35], crash: [0.1, 0.7], reaper: [0.02, 0.22], gore2: [0.05, 0.39], crash2: [0.1, 0.7] },
@@ -112,11 +116,11 @@ const ME = hunter({
     // Three throws in the air: each time the spear is back over his shoulder, leaves his hand, his arm follows it, and he has the next one
     // from his back.
     const hurls = (back, out, past, next) =>
-      RAIN.outs.flatMap((nextOut, i) => [
+      SPEAR_RAIN.outs.flatMap((nextOut, i) => [
         [+(nextOut - 0.09).toFixed(2), ...back],
         [nextOut, ...out],
         [+(nextOut + 0.07).toFixed(2), ...past],
-        ...(i < RAIN.outs.length - 1 ? [[+(nextOut + RAIN.next).toFixed(2), ...next]] : []),
+        ...(i < SPEAR_RAIN.outs.length - 1 ? [[+(nextOut + SPEAR_RAIN.next).toFixed(2), ...next]] : []),
       ]);
     return {
       javelin: { ...javelin, name: 'Volley of spears', chain: 0.95 },
@@ -242,7 +246,7 @@ const ME = hunter({
         total: 2.71,
         aim: 0,
         chain: undefined,
-        hits: [{ at: RAIN.outs[0], end: RAIN.outs[0] + 0.02, by: 'none' }],
+        hits: [{ at: SPEAR_RAIN.outs[0], end: SPEAR_RAIN.outs[0] + 0.02, by: 'none' }],
         go: [
           [0.32, 0],
           [0.9, -3.8],
@@ -327,7 +331,7 @@ const ME = hunter({
         calls: true,
         total: 3.2,
         aim: 0.3,
-        hits: [{ at: CRY.out, end: CRY.out + 0.01, by: 'none' }],
+        hits: [{ at: WAR_CRY.out, end: WAR_CRY.out + 0.01, by: 'none' }],
         go: [[0, 0]],
         ...HURT.warcry,
         tracks: {
@@ -383,7 +387,7 @@ const ME = hunter({
           head: [
             [0.3, 0, 0, 0],
             [0.62, 14, 0, 0.1],
-            [CRY.roars, -32, 0, 1],
+            [WAR_CRY.roars, -32, 0, 1],
             [1.15, -28, 7, 0.9],
             [1.45, -34, -6, 1],
             [1.75, -29, 7, 0.9],
@@ -398,15 +402,15 @@ const ME = hunter({
   },
 });
 export const {
-  SCALE,
-  STRIDE,
+  SCALE: BODY_SCALE,
+  STRIDE: STRIDE_LENGTH,
   MOVES: CHIEFTAIN_MOVES,
   CLIPS: CHIEFTAIN_CLIPS,
   bossPose,
   bossBones,
-  bossSticks,
-  bossStretch,
+  bossSticks: weaponLines,
+  bossStretch: attackStretch,
   bossWalk,
-  mixPose,
-  BLOWS,
+  mixPose: mixBossPoses,
+  BLOWS: HIT_PLACES,
 } = ME;

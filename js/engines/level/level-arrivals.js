@@ -1,13 +1,13 @@
 // Puts everybody in place: a player where the level begins, and every enemy where he stands, with a fight of his own (his judge).
-import { Bot, PRESETS } from '../../rules/bot.js';
-import { ISLAND } from './level-numbers.js';
-import { NUMBERS } from '../../definitions/numbers.js';
-import { fighter, WEAPON_IDS } from '../../rules/sim.js';
-import { filled } from '../../definitions/items.js';
-import { known } from '../../rules/chests.js';
-import { outfit } from '../../definitions/souls-levels.js';
-import { packed } from '../../rules/run.js';
-import { toolkit } from '../../rules/player-tools.js';
+import { Bot, BOT_PRESETS } from '../../rules/bot.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { ENEMY_NUMBERS } from '../../definitions/numbers.js';
+import { newFighter, WEAPON_IDS } from '../../rules/sim.js';
+import { startingBag } from '../../definitions/items.js';
+import { chestsAlreadyKnown } from '../../rules/chests.js';
+import { carryLevelsOver } from '../../definitions/souls-levels.js';
+import { packPlayer } from '../../rules/run.js';
+import { freshToolState } from '../../rules/player-tools.js';
 
 export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, kindOf }) =>
   class extends Base {
@@ -25,12 +25,12 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
         playerNo = playerAt(i),
         old = state.f[i]?.souls === undefined ? this.brings(playerNo) : state.f[i],
         [x, z] = at(...SPAWN.at),
-        player = fighter(0, WEAPON_IDS[weapon % WEAPON_IDS.length], state.map),
+        player = newFighter(0, WEAPON_IDS[weapon % WEAPON_IDS.length], state.map),
         kept = { ...FIRST };
       for (const field in FIRST) if (old[field] !== undefined) kept[field] = old[field];
       Object.assign(player, {
         x,
-        z: z + ISLAND.rows[playerNo],
+        z: z + LEVEL_ENGINE_RULES.rows[playerNo],
         face: Math.PI / 2,
         pause: 0,
         foe: old.foe || 1,
@@ -49,16 +49,16 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
         thirst: -9,
         asks: false,
         healed: false,
-        ...toolkit(state.now),
+        ...freshToolState(state.now),
         low: false,
         stoops: false,
         darts: false,
         used: false,
         duck: 0,
         ...kept,
-        bag: filled(kept.bag),
+        bag: startingBag(kept.bag),
       });
-      outfit(player, old);
+      carryLevelsOver(player, old);
       player.lx = player.x;
       player.lz = player.z;
       state.f[i] = player;
@@ -67,10 +67,10 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
     // What a player has when the map begins.
     brings(playerNo) {
       const pack = this.opts.packs?.[playerNo];
-      return pack ? { ...pack, had: known(this.stock, pack.bag) } : {};
+      return pack ? { ...pack, had: chestsAlreadyKnown(this.stock, pack.bag) } : {};
     }
     get packs() {
-      return this.seats.map(i => packed(this.s.f[i]));
+      return this.seats.map(i => packPlayer(this.s.f[i]));
     } // what they take along to the next one
     // A mob fresh in his place, with a judge of his own.
     // hunts: which player he is after. hitBy and prey: who hit him last, and whom he parried last. struck: whom this swing has hit, a bit
@@ -85,7 +85,8 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
     // shock: seconds since he saw a player and was startled, or -1. spied: which player.
     // eyed: the ally whom he has seen be after a player, before he has grasped it, or 0. dawns: when he will.
     // eyesOn: the player on whom he keeps his eyes while he backs away, or -1.
-    // heat0 to heat3: how much of his health each player has taken off him lately, see ISLAND.threat. rap0 to rap3: when each last struck
+    // heat0 to heat3: how much of his health each player has taken off him lately, see LEVEL_ENGINE_RULES.threat. rap0 to rap3: when each
+    // last struck
     // him. veers: the player he turns to as soon as his swing is over, or -1. bides: until when he stays with the one he is after. sworn:
     // until when blows can't turn him again. onset: since when he has been after this one. peeks: when he weighs them next.
     // How many players are in the game, standing or not, and what a mob is like against so many on a map of this tier.
@@ -97,7 +98,7 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
     }
     // His full health, and his full posture if that grows with the players too, as a boss's and a mini-boss's does.
     might(mobNo) {
-      const numbers = NUMBERS[MOBS[mobNo].kind];
+      const numbers = ENEMY_NUMBERS[MOBS[mobNo].kind];
       return [Math.round((numbers.health ?? numbers.size[0][0]) * this.rank(mobNo).health), numbers.brims?.[this.company - 1]];
     }
     settle(mobNo) {
@@ -191,7 +192,7 @@ export const withArrivals = (Base, { playerAt, at, SPAWN, FIRST, RANKS, MOBS, ki
       state.f[mobNo + 1] = mob;
       if (fresh && kind.bot)
         this.B[mobNo] = new Bot(
-          kind.bot({ mode: 'full', attackChoice: 'any', hold: false, ...(PRESETS[this.opts.level] || PRESETS.normal) }),
+          kind.bot({ mode: 'full', attackChoice: 'any', hold: false, ...(BOT_PRESETS[this.opts.level] || BOT_PRESETS.normal) }),
           () => this.chance(mobNo),
         );
       if (this.many) this.resize();

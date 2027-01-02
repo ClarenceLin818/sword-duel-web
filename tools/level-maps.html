@@ -7,15 +7,15 @@ document.write(`<script type="importmap">${JSON.stringify({ imports:{ three:'../
 </script>
 <script type="module">
 import * as T from 'three';
-import { lights } from '../js/drawing/arena.js';
+import { createLights } from '../js/drawing/arena.js';
 import { arenaFiles, joinArena } from '../js/drawing/arena-files.js';
 import { LEVELS } from '../js/definitions/catalog.js';
-import { WORLDS } from '../js/definitions/registry.js';
-import { PICTURES, DOTS } from '../js/drawing/level-map.js';
+import { LEVEL_WORLDS } from '../js/definitions/registry.js';
+import { MAP_PICTURES, DOT_SIZE } from '../js/drawing/level-map.js';
 for (const { id, data, world } of LEVELS) {
   await world(); const models=Object.fromEntries(await Promise.all(data.map(async n => [n,joinArena(await Promise.all(arenaFiles(n).map(async file => (await fetch('../'+file)).json())))])));
-  const { x, z, w, h }=PICTURES[id], R=new T.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true }), S=new T.Scene(), L=lights(), W=WORLDS[id](models,L.ramp);
-  R.setSize(w*DOTS,h*DOTS); L.sun.castShadow=false; S.add(L.sun,L.ambient,W.group);
+  const { x, z, w, h }=MAP_PICTURES[id], R=new T.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true }), S=new T.Scene(), L=createLights(), W=LEVEL_WORLDS[id](models,L.ramp);
+  R.setSize(w*DOT_SIZE,h*DOT_SIZE); L.sun.castShadow=false; S.add(L.sun,L.ambient,W.group);
   const FAR=4000, C=new T.PerspectiveCamera(2*Math.atan(h/2/FAR)*180/Math.PI,w/h,FAR-95,FAR+100); C.position.set(x+w/2,FAR,z+h/2); C.up.set(0,0,-1); C.lookAt(x+w/2,0,z+h/2); // from so far up that nothing leans outwards, and without the clouds
   W.frame(0,C.position,-1,{ x:200, y:0, z:0, top:true, lever:-1, ride:-1 }); W.group.traverse(o => { if (o.userData.mist) o.visible=false; }); R.render(S,C); // top: without the smoke that hides the pit
   const i=new Image(); i.id=id; i.src=R.domElement.toDataURL('image/jpeg',.82); i.style.width='100%'; document.body.append(id,i); }

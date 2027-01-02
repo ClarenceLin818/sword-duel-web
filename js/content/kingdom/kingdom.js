@@ -3,38 +3,38 @@
 // The rules are Scout Island's (level-rules.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels
 // one would have by then. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by
 // jumping down, three chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
-import { rested } from '../../rules/player-tools.js';
-import { STEP, JUMP, ARMS, RULES, soar } from '../../rules/sim.js';
+import { toolsReady } from '../../rules/player-tools.js';
+import { STEP_SECONDS, JUMP, WEAPON_STATS, FIGHT_RULES, heightAfterJump } from '../../rules/sim.js';
 import { flight } from '../../definitions/throw-rules.js';
-import { ISLAND, trail } from '../../engines/level-rules.js';
-import { PALADIN } from './brightmane/brightmane.js';
+import { LEVEL_ENGINE_RULES, makeTrailLevel } from '../../engines/level-rules.js';
+import { BRIGHTMANE } from './brightmane/brightmane.js';
 import { LAND, OBJECTS } from './kingdom-map.js';
 import {
-  THRONE,
-  ROAR,
-  REAP,
-  dragged,
-  rests,
-  WATCH,
-  KNEEL,
-  RING,
-  place,
-  front,
-  playerStands,
-  stepsDown,
-  reapAt,
-  looter,
-  hauled,
+  THRONE_TIMES,
+  ROAR_TIMES,
+  LOOTING_TIMES,
+  draggedBodyAt,
+  bodyRestingPlace,
+  WATCHING_PLACES,
+  KNEELING_PLACES,
+  FINAL_FIGHT_RING,
+  toWorld,
+  fromWorld,
+  playerPlaceAt,
+  walkDownAt,
+  lootingPhaseAt,
+  looterPlaceAt,
+  haulDistanceAt,
 } from './throne/throne.js';
 import { ThroneFight, ThronePair } from './throne/throne-fight.js';
-import { opens } from '../../definitions/registry.js';
+import { registerLevel } from '../../definitions/registry.js';
 // Whoever stands here, besides the boss.
 import './knight/knight.js';
 import './wizard/wizard.js';
 import './grand-wizard/grand-wizard.js';
 import './mounted/mounted.js';
-import { arenaNo } from '../../definitions/catalog.js';
-import { PUSH } from '../../rules/gate-pushing.js';
+import { arenaNumber } from '../../definitions/catalog.js';
+import { GATE_PUSH } from '../../rules/gate-pushing.js';
 const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey, stand, floorAt } = LAND,
   TOP = MOBS.length,
   FAR = 270,
@@ -49,7 +49,7 @@ export const KINGDOM = {
   bridge: { near: 3.2 },
   // from here on, and this far from the middle, one can push the castle's doors. lets: the player lets go this long after the last shove.
   // The rest is in gate-pushing.js, which both great gates share
-  doors: { from: 367.4, wide: 3.6, lets: 0.55, ...PUSH },
+  doors: { from: 367.4, wide: 3.6, lets: 0.55, ...GATE_PUSH },
   // near: how close to the king one gets the prompt. most: whoever attacks him from further off begins the end from this far in front of
   // him. arc, strikes: a blow counts as one at him if he is this nearly ahead (a cosine) and at most this much further off than it reaches.
   // A blow counts from 0.6 of the way to its hit, because without a lock a lunge can go past him. line: the same for a thrown weapon, how
@@ -73,7 +73,7 @@ const OWN = { up: 0, su: 0, hop: -1, heave: -1, hx: 0, hy: 0, hz: 0, jx: 0, jy: 
 // comes right after 1. Asked for by Clarence: one who wants it is enough for a fight.
 const ACT = { choose: 1, fight: 2, takes: 3, last: 4, roar: 5 },
   COURT = { act: 0, span: 0, reign: -1, heir: -1, fell: -1, prize: 0, hauls: 0, backs: 0 };
-const ROAD = trail({ land: LAND, objects: OBJECTS, map: arenaNo('kingdom'), tier: 2, far: FAR, boss: PALADIN });
+const ROAD = makeTrailLevel({ land: LAND, objects: OBJECTS, map: arenaNumber('kingdom'), tier: 2, far: FAR, boss: BRIGHTMANE });
 const far = (player, { at: [x, z] }) => Math.hypot(player.x - x, player.z - z),
   away = (x, z) => Math.hypot(x - CAVE.mid[0], z - CAVE.mid[1]),
   ease = x => {
@@ -173,7 +173,7 @@ export class KingdomSim extends ROAD.Sim {
     if (LAND.lost(x, z)) return true; // there is no staying, see lands
     const offRoad = floorAt(x, z).d;
     if (offRoad <= 0) return this.open(x, z, fighter) > 0;
-    const entry = LAND.wild(x, z, fighter.aloft ? fighter.base + soar(fighter) + 0.5 : -1e9);
+    const entry = LAND.wild(x, z, fighter.aloft ? fighter.base + heightAfterJump(fighter) + 0.5 : -1e9);
     if (entry.slip || entry.h > 90) return false;
     return offRoad < 1.05 || super.holds(x, z, top, fighter);
   }
@@ -213,7 +213,7 @@ export class KingdomSim extends ROAD.Sim {
     else if (LAND.lost(fighter.x, fighter.z) && fighter.state !== 'dead') {
       this.set(fighter, 'jump', { queued: -9 });
       Object.assign(fighter, { t: JUMP.leave, air: JUMP.launch / JUMP.gravity, dive: -1, aloft: true, off: false, sunk: 0, vx: 0, vz: 0 });
-      fighter.base = stand(fighter) - soar(fighter);
+      fighter.base = stand(fighter) - heightAfterJump(fighter);
       this.say('sink', { sea: LAND.ravine(fighter.x, fighter.z) < 5 });
     }
   }
@@ -284,7 +284,7 @@ export class KingdomSim extends ROAD.Sim {
   hops() {
     const player = this.p,
       hop = KINGDOM.hop;
-    player.hop += STEP;
+    player.hop += STEP_SECONDS;
     const share = Math.min(1, player.hop / hop.takes),
       most = Math.max(player.high, player.hy + 0.6),
       y =
@@ -301,7 +301,7 @@ export class KingdomSim extends ROAD.Sim {
       air: JUMP.launch / JUMP.gravity,
       t: Math.min(JUMP.land, JUMP.leave + share * (JUMP.land - JUMP.leave)),
     });
-    player.base = y - soar(player);
+    player.base = y - heightAfterJump(player);
     if (share < 1) return;
     Object.assign(player, { hop: -1, aloft: false, out: false, up: 0, air: -1, sink: 0, skid: 0 });
     this.set(player, 'free', { queued: -9, want: '', clip: '' });
@@ -315,8 +315,8 @@ export class KingdomSim extends ROAD.Sim {
       state = this.s,
       doors = KINGDOM.doors,
       turn = Math.atan2(Math.sin(Math.PI / 2 - player.hy), Math.cos(Math.PI / 2 - player.hy));
-    player.heave += STEP;
-    player.t += STEP;
+    player.heave += STEP_SECONDS;
+    player.t += STEP_SECONDS;
     const time = player.heave - doors.comes,
       over = time - DOOR.strain - DOOR.push,
       x = DOOR.x + LAND.handAt(Math.min(LAND.doorAt(Math.max(0, time)), DOOR.slip))[0] - doors.reach;
@@ -371,12 +371,12 @@ export class KingdomSim extends ROAD.Sim {
   get roaring() {
     const rivals = this.rivals,
       last = rivals.length - 1,
-      time = this.s.span - STEP + 1e-6,
-      field = Math.min(last, Math.floor(time / ROAR.each)),
+      time = this.s.span - STEP_SECONDS + 1e-6,
+      field = Math.min(last, Math.floor(time / ROAR_TIMES.each)),
       own = rivals[last] === this.s.reign && field === last;
-    return [rivals[field] ?? -1, time - field * ROAR.each - (own ? ROAR.down : 0), field];
+    return [rivals[field] ?? -1, time - field * ROAR_TIMES.each - (own ? ROAR_TIMES.down : 0), field];
   }
-  // What the winner does, see reapAt in throne.js, and whom they drag away.
+  // What the winner does, see lootingPhaseAt in throne.js, and whom they drag away.
   get felled() {
     return this.seats.filter(i => (this.s.hauls >> playerAt(i)) & 1);
   }
@@ -393,12 +393,12 @@ export class KingdomSim extends ROAD.Sim {
   }
   get reaping() {
     const state = this.s;
-    return state.act === ACT.takes ? reapAt(state.span - STEP, state.prize === 3, this.felled.length) : ['', 0, 0];
+    return state.act === ACT.takes ? lootingPhaseAt(state.span - STEP_SECONDS, state.prize === 3, this.felled.length) : ['', 0, 0];
   }
   get how() {
     const state = this.s;
     return state.heir < 0 ? 0 : state.prize === 1 ? 1 : 2;
-  } // which way they sit down, see playerStands
+  } // which way they sit down, see playerPlaceAt
   get fights() {
     return this.s.act === ACT.fight;
   }
@@ -412,18 +412,18 @@ export class KingdomSim extends ROAD.Sim {
     return Math.max(0, KINGDOM.vow.asks - this.s.span);
   }
   get dais() {
-    return ground(...place(2));
+    return ground(...toWorld(2));
   }
   // One press in front of the king begins it, and so does any attack on him: a blow, a thrown weapon, the shotgun.
   crowns() {
     const player = this.p,
       state = this.s,
-      [fighter, z] = front(player.x, player.z),
+      [fighter, z] = fromWorld(player.x, player.z),
       placeX = Math.atan2(z, Math.max(0.1, fighter)),
       distance = Math.min(Math.hypot(fighter, z), KINGDOM.throne.most),
       near = Math.max(distance * Math.cos(placeX), 1.1);
     if (state.crown >= 0 || state.phase !== 'fight') return;
-    const [x, y] = place(near, Math.max(-2, Math.min(2, distance * Math.sin(placeX))));
+    const [x, y] = toWorld(near, Math.max(-2, Math.min(2, distance * Math.sin(placeX))));
     Object.assign(player, {
       x,
       z: y,
@@ -455,7 +455,7 @@ export class KingdomSim extends ROAD.Sim {
   // Does what this player does now strike the king?
   strikes(player) {
     const throne = KINGDOM.throne,
-      [x, z] = place(0),
+      [x, z] = toWorld(0),
       offX = x - player.x,
       offZ = z - player.z,
       distance = Math.hypot(offX, offZ),
@@ -477,10 +477,10 @@ export class KingdomSim extends ROAD.Sim {
       )
         return true;
     }
-    if (player.trig >= 0 && player.fired && player.trig < ISLAND.gun.free)
+    if (player.trig >= 0 && player.fired && player.trig < LEVEL_ENGINE_RULES.gun.free)
       return (
-        distance - RULES.radius <= ISLAND.gun.far &&
-        Math.acos(Math.min(1, ahead)) <= ISLAND.gun.arc + Math.asin(Math.min(1, RULES.radius / Math.max(distance, 0.01)))
+        distance - FIGHT_RULES.radius <= LEVEL_ENGINE_RULES.gun.far &&
+        Math.acos(Math.min(1, ahead)) <= LEVEL_ENGINE_RULES.gun.arc + Math.asin(Math.min(1, FIGHT_RULES.radius / Math.max(distance, 0.01)))
       );
     if (player.state !== 'attack' || player.move === 'throw') return false;
     const move = this.judge(player.mark).move(player);
@@ -496,9 +496,9 @@ export class KingdomSim extends ROAD.Sim {
   crowned() {
     const player = this.p,
       state = this.s,
-      field = playerStands(state.crown, [...front(player.hx, player.hz), player.hy], ARMS[player.w].type, this.how),
-      [x, z] = place(field.f, field.z);
-    player.t += STEP;
+      field = playerPlaceAt(state.crown, [...fromWorld(player.hx, player.hz), player.hy], WEAPON_STATS[player.w].type, this.how),
+      [x, z] = toWorld(field.f, field.z);
+    player.t += STEP_SECONDS;
     player.vx = player.vz = 0;
     player.x = player.lx = x;
     player.z = player.lz = z;
@@ -506,14 +506,14 @@ export class KingdomSim extends ROAD.Sim {
     if (state.act || state.phase !== 'fight' || state.crown > 1.4) return;
     for (const i of this.crew) {
       const fighter = state.f[i],
-        [placeX, placeZ] = place(...WATCH[playerAt(i)]);
+        [placeX, placeZ] = toWorld(...WATCHING_PLACES[playerAt(i)]);
       if (fighter === player || fighter.x < 396 || fighter.state === 'dead' || fighter.gone) continue;
       if (fighter.state !== 'free') this.set(fighter, 'free', { block: false, queued: -9, want: '', clip: '' });
-      const share = 1 - Math.exp(-STEP * 5);
+      const share = 1 - Math.exp(-STEP_SECONDS * 5);
       fighter.x = fighter.lx = mix(fighter.x, placeX, share);
       fighter.z = fighter.lz = mix(fighter.z, placeZ, share);
       fighter.vx = fighter.vz = 0;
-      fighter.face = Math.atan2(place(0)[0] - fighter.x, place(0)[1] - fighter.z);
+      fighter.face = Math.atan2(toWorld(0)[0] - fighter.x, toWorld(0)[1] - fighter.z);
     }
   }
   // Once the player sits, the others choose, if there are any, and otherwise comes the last shot.
@@ -522,14 +522,14 @@ export class KingdomSim extends ROAD.Sim {
       i = this.kinged;
     if (state.phase !== 'fight' || state.crown < 0) return;
     if (i < 0) return this.closes();
-    if (state.crown < THRONE.total) return;
-    state.crown = THRONE.total;
+    if (state.crown < THRONE_TIMES.total) return;
+    state.crown = THRONE_TIMES.total;
     state.reign = i;
     this.set(state.f[i], 'reign');
     const rest = this.crew.filter(mob => mob !== i);
     this.acts(rest.length ? ACT.choose : ACT.last);
     for (const fallenNo of rest) {
-      const [fighter, z] = WATCH[playerAt(fallenNo)];
+      const [fighter, z] = WATCHING_PLACES[playerAt(fallenNo)];
       this.stage(fallenNo, fighter, z, Math.atan2(fighter, -z));
     }
   }
@@ -557,7 +557,7 @@ export class KingdomSim extends ROAD.Sim {
   // Puts a player somewhere in the hall, on their feet and as good as new, wherever they were and whatever they did.
   stage(i, row, z, face) {
     const fighter = this.s.f[i],
-      [x, y] = place(row, z);
+      [x, y] = toWorld(row, z);
     Object.assign(fighter, {
       x,
       z: y,
@@ -601,7 +601,7 @@ export class KingdomSim extends ROAD.Sim {
       guardLock: -9,
       guardUntil: -9,
       riposteTill: -9,
-      ...rested(this.s.now),
+      ...toolsReady(this.s.now),
       prey: -1,
       hitBy: -1,
       foe: TOP,
@@ -617,14 +617,15 @@ export class KingdomSim extends ROAD.Sim {
       vowTimes = KINGDOM.vow,
       fighters = state.f,
       crew = this.crew;
-    state.span += STEP;
+    state.span += STEP_SECONDS;
     if (fighters[state.reign]?.gone && (state.act === on.choose || state.act === on.last)) return this.closes();
     if (state.act !== on.fight) {
-      state.now += STEP;
-      for (const i of crew) fighters[i].flash += STEP;
+      state.now += STEP_SECONDS;
+      for (const i of crew) fighters[i].flash += STEP_SECONDS;
     }
     for (const i of crew)
-      if (['reign', 'kneel'].includes(fighters[i].state) || (fighters[i].state === 'dead' && state.act !== on.fight)) fighters[i].t += STEP;
+      if (['reign', 'kneel'].includes(fighters[i].state) || (fighters[i].state === 'dead' && state.act !== on.fight))
+        fighters[i].t += STEP_SECONDS;
     const kneeling = crew.filter(i => fighters[i].vow === 2),
       takers = this.rivals;
     for (const i of kneeling) this.bends(fighters[i]);
@@ -641,7 +642,7 @@ export class KingdomSim extends ROAD.Sim {
             this.as(i, () => this.say('vow', { vow }));
           }
         }
-        if (player.vow !== 2) player.t += STEP;
+        if (player.vow !== 2) player.t += STEP_SECONDS;
       }
       if (crew.some(i => i !== state.reign && !fighters[i].vow)) return;
       if (takers.length) this.roars();
@@ -652,19 +653,19 @@ export class KingdomSim extends ROAD.Sim {
       const [i, time] = this.roaring;
       if (i < 0) return this.closes();
       if (takers.length === 1 && fighters[i].state === 'reign') return this.acts(on.last); // all the challengers have left
-      if (time < 0) this.descends(time + ROAR.down);
+      if (time < 0) this.descends(time + ROAR_TIMES.down);
       else if (fighters[i].state !== 'roar') this.set(fighters[i], 'roar');
       /* the first player roars where the steps end, because the camera doesn't stop in between */ for (const taker of takers)
         if (fighters[taker].state === 'roar') fighters[taker].t = taker === i ? Math.max(0, time) : 0;
-      if (Math.abs(time - ROAR.bursts) < STEP / 2) this.as(i, () => this.say('roar'));
-      if (time >= ROAR.each) this.duels(takers);
+      if (Math.abs(time - ROAR_TIMES.bursts) < STEP_SECONDS / 2) this.as(i, () => this.say('roar'));
+      if (time >= ROAR_TIMES.each) this.duels(takers);
       return;
     }
     if (state.act === on.fight) {
       (this.fight ??= new ThroneFight(this)).run(input, takers.map(playerAt), state.span < vowTimes.ready);
       const up = takers.filter(i => fighters[i].state !== 'dead');
       if (state.span < vowTimes.ready || up.length > 1) return;
-      state.fell = Math.max(0, state.fell) + STEP;
+      state.fell = Math.max(0, state.fell) + STEP_SECONDS;
       if (state.fell < vowTimes.fallen) return;
       if (up.length) this.usurps(up[0]);
       else if (takers.length) this.duels(takers);
@@ -677,10 +678,10 @@ export class KingdomSim extends ROAD.Sim {
       if (player.gone) return this.closes();
       if (what !== 'sits') return this.reaps(player, what, time);
       if (player.state !== 'crown') this.homes();
-      state.crown += STEP;
+      state.crown += STEP_SECONDS;
       this.as(state.heir, () => this.crowned());
-      if (state.crown >= THRONE.total) {
-        state.crown = THRONE.total;
+      if (state.crown >= THRONE_TIMES.total) {
+        state.crown = THRONE_TIMES.total;
         state.reign = state.heir;
         this.set(player, 'reign');
         this.acts(on.last);
@@ -689,39 +690,39 @@ export class KingdomSim extends ROAD.Sim {
     }
     for (const i of kneeling)
       if (fighters[i].state === 'free') {
-        [fighters[i].x, fighters[i].z] = place(...KNEEL[fighters[i].row]);
+        [fighters[i].x, fighters[i].z] = toWorld(...KNEELING_PLACES[fighters[i].row]);
         this.kneelsDown(fighters[i]);
       }
-    if (state.span >= THRONE.finale) this.closes();
+    if (state.span >= THRONE_TIMES.finale) this.closes();
   }
   // One step of the way to the place beside the throne, and down on one knee there.
   bends(player) {
     if (player.state !== 'free') return;
-    const [x, z] = place(...KNEEL[player.row]),
+    const [x, z] = toWorld(...KNEELING_PLACES[player.row]),
       offX = x - player.x,
       offZ = z - player.z,
       distance = Math.hypot(offX, offZ),
       walk = KINGDOM.vow.walk;
-    player.t += STEP;
-    if (distance <= walk * STEP) {
+    player.t += STEP_SECONDS;
+    if (distance <= walk * STEP_SECONDS) {
       player.x = x;
       player.z = z;
       return this.kneelsDown(player);
     }
     player.vx = (offX / distance) * walk;
     player.vz = (offZ / distance) * walk;
-    player.x += player.vx * STEP;
-    player.z += player.vz * STEP;
+    player.x += player.vx * STEP_SECONDS;
+    player.z += player.vz * STEP_SECONDS;
     player.lx = player.x;
     player.lz = player.z;
     const off = Math.atan2(offX, offZ) - player.face;
-    player.face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-STEP * 8));
+    player.face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-STEP_SECONDS * 8));
   }
   kneelsDown(player) {
     player.vx = player.vz = 0;
     player.lx = player.x;
     player.lz = player.z;
-    player.face = Math.atan2(place(0)[0] - player.x, -player.z);
+    player.face = Math.atan2(toWorld(0)[0] - player.x, -player.z);
     this.set(player, 'kneel');
   }
   // Whoever has the crown fights for it like everybody else, and wears it meanwhile. They stay on the throne until all the others have
@@ -738,13 +739,13 @@ export class KingdomSim extends ROAD.Sim {
   // t: seconds since the first player began to get up.
   descends(time) {
     const player = this.s.f[this.s.reign],
-      field = stepsDown(time);
+      field = walkDownAt(time);
     if (player.state !== 'descend') {
       this.set(player, 'descend');
       this.as(this.s.reign, () => this.say('descend'));
     }
     player.t = time;
-    [player.x, player.z] = place(field.f, field.z);
+    [player.x, player.z] = toWorld(field.f, field.z);
     player.lx = player.x;
     player.lz = player.z;
     player.face = field.yaw;
@@ -764,10 +765,10 @@ export class KingdomSim extends ROAD.Sim {
     all.forEach((i, field) => {
       if (!who.includes(i)) return;
       const placeX = Math.PI + ((field + 1) * 2 * Math.PI) / all.length,
-        fighter = (RING.from + RING.to) / 2;
+        fighter = (FINAL_FIGHT_RING.from + FINAL_FIGHT_RING.to) / 2;
       this.stage(i, fighter + 4.4 * Math.cos(placeX), 3.6 * Math.sin(placeX), 0);
       const player = this.s.f[i],
-        [x] = place(fighter);
+        [x] = toWorld(fighter);
       player.face = Math.atan2(x - player.x, -player.z);
     });
   }
@@ -781,9 +782,9 @@ export class KingdomSim extends ROAD.Sim {
     state.prize = i === state.reign ? 2 : old.gone ? 1 : 3;
     state.hauls = fallen.reduce((sum, value) => sum | (1 << playerAt(value)), 0);
     state.backs = fallen.reduce((sum, value) => sum | (this.toss(value) << playerAt(value)), 0);
-    this.stage(i, THRONE.from, 0, Math.PI / 2);
+    this.stage(i, THRONE_TIMES.from, 0, Math.PI / 2);
     if (state.prize !== 3) return;
-    let [fighter, z] = front(old.x, old.z);
+    let [fighter, z] = fromWorld(old.x, old.z);
     fighter = Math.min(21, Math.max(9, fighter));
     z = Math.min(2.6, Math.max(-2.6, z));
     this.lays(old, fighter, z, -1); // where there is room for the winner and the camera
@@ -793,9 +794,9 @@ export class KingdomSim extends ROAD.Sim {
     let shares = 0;
     for (const fallenNo of fallen) {
       const player = state.f[fallenNo],
-        [placeX, placeZ] = front(player.x, player.z);
+        [placeX, placeZ] = fromWorld(player.x, player.z);
       if (player === old || placeX > fighter + 2.4 || placeX < fighter - 6 || (placeZ - z) * far > 1.6) continue;
-      [player.x, player.z] = place(fighter + 2.9 + 1.3 * shares++, z + far * 0.6);
+      [player.x, player.z] = toWorld(fighter + 2.9 + 1.3 * shares++, z + far * 0.6);
       player.lx = player.x;
       player.lz = player.z;
     }
@@ -804,7 +805,7 @@ export class KingdomSim extends ROAD.Sim {
   lays(player, fighter, z, time) {
     if (player.state !== 'dragged') this.set(player, 'dragged');
     player.t = time;
-    [player.x, player.z] = place(fighter, z);
+    [player.x, player.z] = toWorld(fighter, z);
     player.lx = player.x;
     player.lz = player.z;
     player.vx = player.vz = 0;
@@ -814,38 +815,38 @@ export class KingdomSim extends ROAD.Sim {
   reaps(player, what, time) {
     const state = this.s,
       at = (fighter, z, face) => {
-        [player.x, player.z] = place(fighter, z);
+        [player.x, player.z] = toWorld(fighter, z);
         player.lx = player.x;
         player.lz = player.z;
         player.face = face;
       };
-    if (player.state !== what || time < STEP / 2) {
+    if (player.state !== what || time < STEP_SECONDS / 2) {
       this.set(player, what);
       this.as(state.heir, () => this.say(what));
     }
     player.t = time;
     if (what === 'loot') {
       const fighter = state.f[state.reign],
-        [ahead, z] = front(fighter.x, fighter.z);
-      return at(looter(time, ahead, this.upturned(state.reign)), z, -Math.PI / 2);
+        [ahead, z] = fromWorld(fighter.x, fighter.z);
+      return at(looterPlaceAt(time, ahead, this.upturned(state.reign)), z, -Math.PI / 2);
     }
     const felled = this.felled;
     felled.forEach((i, field) => {
-      const entry = dragged(time, felled.length, field, this.upturned(i));
+      const entry = draggedBodyAt(time, felled.length, field, this.upturned(i));
       this.lays(state.f[i], entry.f, entry.z, time);
-      if (Math.abs(entry.fell) < STEP / 2) this.as(state.heir, () => this.say('drops'));
+      if (Math.abs(entry.fell) < STEP_SECONDS / 2) this.as(state.heir, () => this.say('drops'));
     });
-    at(hauled(time), 0, Math.PI / 2);
+    at(haulDistanceAt(time), 0, Math.PI / 2);
   }
   // And then to the throne, and the beaten lie where they are to be found from now on.
   homes() {
     const state = this.s,
       i = state.heir,
       how = this.how,
-      timing = THRONE;
+      timing = THRONE_TIMES;
     this.felled.forEach((fallenNo, field) => {
-      const resting = rests(field, this.upturned(fallenNo));
-      this.lays(state.f[fallenNo], resting.f, resting.z, REAP.haul);
+      const resting = bodyRestingPlace(field, this.upturned(fallenNo));
+      this.lays(state.f[fallenNo], resting.f, resting.z, LOOTING_TIMES.haul);
       state.f[fallenNo].face = resting.yaw;
     });
     this.stage(i, how > 1 ? timing.walk : timing.from, 0, Math.PI / 2);
@@ -902,9 +903,9 @@ export class KingdomSim extends ROAD.Sim {
   coned(face) {
     if (!this.fights) return super.coned(face);
     const player = this.p,
-      gun = ISLAND.gun,
+      gun = LEVEL_ENGINE_RULES.gun,
       way = face ?? player.face,
-      radius = RULES.radius;
+      radius = FIGHT_RULES.radius;
     return this.targets().filter(i => {
       const fighter = this.s.f[i],
         distance = Math.hypot(fighter.x - player.x, fighter.z - player.z),
@@ -912,7 +913,7 @@ export class KingdomSim extends ROAD.Sim {
       return (
         distance - radius <= gun.far &&
         Math.abs(Math.atan2(Math.sin(placeX), Math.cos(placeX))) <= gun.arc + Math.asin(Math.min(1, radius / Math.max(distance, 0.01))) &&
-        !this.judge(i).dodged(player, ARMS[player.w].M.shotgun)
+        !this.judge(i).dodged(player, WEAPON_STATS[player.w].M.shotgun)
       );
     });
   }
@@ -925,7 +926,7 @@ export class KingdomSim extends ROAD.Sim {
   }
   step(input) {
     if (this.s.act && this.beams >= 0) {
-      this.s.now += STEP;
+      this.s.now += STEP_SECONDS;
       return;
     } // nobody moves any more while they are taken away
     if (this.s.act && this.s.phase === 'fight') return this.courtly(input);
@@ -1010,7 +1011,7 @@ export class KingdomSim extends ROAD.Sim {
       Math.abs(player.z) < doors.wide
     )
       return 'doors';
-    const [fighter, z] = front(player.x, player.z);
+    const [fighter, z] = fromWorld(player.x, player.z);
     return state.doors >= 0 && state.crown < 0 && fighter > 0.6 && Math.hypot(fighter - 1.4, z) <= KINGDOM.throne.near ? 'throne' : '';
   }
   get prompts() {
@@ -1042,7 +1043,7 @@ export class KingdomSim extends ROAD.Sim {
     for (const field of WORLD)
       if (state[field] >= 0 && state[field] < 99) {
         const was = state[field];
-        state[field] += STEP;
+        state[field] += STEP_SECONDS;
         if (field === 'bridge' && was < 4.8 && state[field] >= 4.8) this.events.push({ kind: 'thump', by: 0, vs: 0, tick: state.tick });
       }
     if (state.lift >= BRIDGE.time) state.bridge = state.lift = -1;
@@ -1087,7 +1088,7 @@ export class KingdomSim extends ROAD.Sim {
         player =>
           [0, 1, 2].includes(player.vow) &&
           Number.isInteger(player.row) &&
-          player.row < KNEEL.length &&
+          player.row < KNEELING_PLACES.length &&
           (player.vow !== 2 || player.row >= 0),
       ) &&
       state.f.every(storeys) &&
@@ -1099,4 +1100,4 @@ export class KingdomSim extends ROAD.Sim {
   }
 }
 export const { seat, playerAt, clear } = ROAD;
-opens('kingdom', { Sim: KingdomSim, seat });
+registerLevel('kingdom', { Sim: KingdomSim, seat });

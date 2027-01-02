@@ -3,15 +3,25 @@
 // the player: a bear hug that crushes three times and drops them. Then he stamps back, goes down with one hand on the ground, and charges.
 // Neither the hug nor the charge can be blocked or parried.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
-import { ARMS } from '../../../rules/sim.js';
-import { BOSS, built, enlist } from '../../../engines/boss.js';
-import { MobSim, Charges, RUNNING, charging } from '../../../engines/mob-abilities.js';
-import { SUMO_MOVES, SUMO_CLIPS, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './sumo-moves.js';
-import { joins } from '../../../definitions/registry.js';
+import { WEAPON_STATS } from '../../../rules/sim.js';
+import { BIG_TOAST, bossSpec, registerKit } from '../../../engines/boss.js';
+import { MobSim, withCharges, CHARGE_FIELDS, isCharging } from '../../../engines/mob-abilities.js';
+import {
+  SUMO_MOVES,
+  SUMO_CLIPS,
+  STRIDE_LENGTH,
+  SQUEEZE_TIMES,
+  BODY_SIZES,
+  BODY_SCALE,
+  bossPose,
+  weaponLines,
+  carriedAt,
+} from './sumo-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
 
-// A Tank (TYPES in numbers.js).
+// A Tank (ENEMY_TYPES in numbers.js).
 export const SUMO = {
-  ...built('sumo'),
+  ...bossSpec('sumo'),
   name: 'Sumo',
   radius: 0.66,
   kneel: 2.4,
@@ -20,7 +30,7 @@ export const SUMO = {
   ignite: SUMO_CLIPS.ignite.total,
   turn: 3.6,
   aim: 4.4,
-  walk: STRIDE.speed,
+  walk: STRIDE_LENGTH.speed,
   accel: 12,
   hot: 0,
   haste: 1, // hot 0: he never gets a second phase
@@ -33,12 +43,12 @@ export const SUMO = {
   hug: [1.95, 0.75],
   waits: { leapAt: 2.8, rushAt: 9 },
   // leapAt: seconds between two hugs, and none sooner than this in a round. rushAt: the same for a charge that doesn't follow a hug
-  firsts: { ...BOSS.firsts, leapAt: 1.2, rushAt: 3 },
+  firsts: { ...BIG_TOAST.firsts, leapAt: 1.2, rushAt: 3 },
   front: 0.62,
 };
 
-// The charge, see Charges in mob-abilities.js. near, far: from how far away a charge that doesn't follow a hug can start.
-export const CHARGE = {
+// The charge, see withCharges in mob-abilities.js. near, far: from how far away a charge that doesn't follow a hug can start.
+export const CHARGE_RULES = {
   speed: 9.5,
   gain: 34,
   brake: 20,
@@ -57,25 +67,25 @@ export const CHARGE = {
   room: 0.35,
 };
 // Whoever he drops lies on the ground for this long before they can do anything. There is time to get out of the way of the charge.
-export const FLOORED = 1.15;
+export const LYING_TIME = 1.15;
 
 const STRINGS = [
   { id: 'palm', moves: ['palm'], near: 0, far: 2.6, w: 1 },
   { id: 'palms', moves: ['palm', 'palm2'], near: 0, far: 2.6, w: 1.5 },
   { id: 'combo', moves: ['palm', 'palm2', 'palm3'], near: 0, far: 2.6, w: 4 },
   { id: 'hug', moves: ['grab'], near: 0, far: 3.0, w: 9, wait: 'leapAt', guarded: 2 },
-  { id: 'charge', moves: ['tackle'], near: CHARGE.near, far: CHARGE.far, w: 2.5, wait: 'rushAt' },
+  { id: 'charge', moves: ['tackle'], near: CHARGE_RULES.near, far: CHARGE_RULES.far, w: 2.5, wait: 'rushAt' },
 ];
-const OWN = { ...RUNNING },
-  DROPPED = [FLOORED, FLOORED - 0.1, 'floored'];
-export const PALMS = enlist({
+const OWN = { ...CHARGE_FIELDS },
+  DROPPED = [LYING_TIME, LYING_TIME - 0.1, 'floored'];
+export const SUMO_KIT = registerKit({
   id: 'sumo',
   spec: SUMO,
   M: SUMO_MOVES,
   clips: SUMO_CLIPS,
   pose: bossPose,
-  sticks: bossSticks,
-  thick: BODY.thick * SCALE,
+  sticks: weaponLines,
+  thick: BODY_SIZES.thick * BODY_SCALE,
   arms: 'palms',
   strings: STRINGS,
   spin: '',
@@ -89,32 +99,32 @@ export const PALMS = enlist({
   grabs: { grab: { hold: 'hold', reach: SUMO.hug } },
   holds: {
     hold: {
-      release: HOLD.release,
-      ahead: (time, from) => carried(time, from)[0],
+      release: SQUEEZE_TIMES.release,
+      ahead: (time, from) => carriedAt(time, from)[0],
       then: 'tackle',
       lies: DROPPED,
       slides: 0.45,
       lost: { lies: DROPPED, slides: 0.2 },
     },
   },
-  charge: { by: 'tackle', stop: 'skid', ...CHARGE },
+  charge: { by: 'tackle', stop: 'skid', ...CHARGE_RULES },
   sounds: {
-    hold: HOLD.squeezes.map((squeeze, i) => ['crush' + (i === 2 ? 2 : 1), squeeze - 0.1]),
+    hold: SQUEEZE_TIMES.squeezes.map((squeeze, i) => ['crush' + (i === 2 ? 2 : 1), squeeze - 0.1]),
     tackle: [
       ['stomp', 0.66],
       ['sumocall', SUMO_MOVES.tackle.run - 0.1],
     ],
   },
 });
-ARMS.palms.sounds = { hit: 'palm', block: 'palmblock' };
+WEAPON_STATS.palms.sounds = { hit: 'palm', block: 'palmblock' };
 
-export { charging };
+export { isCharging };
 // How red his arms are besides the flash: until he stops.
-export const reddens = (fighter, time) => (charging(fighter) ? 1 : 0);
+export const armRedness = (fighter, time) => (isCharging(fighter) ? 1 : 0);
 
-export class SumoSim extends Charges(MobSim) {
+export class SumoSim extends withCharges(MobSim) {
   get kit() {
-    return PALMS;
+    return SUMO_KIT;
   }
 }
-joins('sumo', { name: 'Sumo', Sim: SumoSim, kit: PALMS, wide: 0.66, tall: 1.5 });
+registerEnemy('sumo', { name: 'Sumo', Sim: SumoSim, kit: SUMO_KIT, wide: 0.66, tall: 1.5 });

@@ -1,7 +1,8 @@
-// Bullhorn's body and his log as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
+// Bullhorn's body and his log as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Metres, [right, up,
+// forward]
 // from the bone, as in bullhorn-moves.js. The same chunky pieces as the other opponents. Our own design. No drawing here.
-import { BODY } from './bullhorn-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './bullhorn-moves.js';
+export const PAINT_COLORS = {
   fur: '#93603F',
   fur2: '#774A31',
   cream: '#EED3A8',
@@ -31,7 +32,7 @@ export const PAINT = {
   leaf: '#8CCB52',
   cap: '#E5533D',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -533,8 +534,8 @@ for (const [side, sign] of [
       [0.11, 0.11, -0.09],
       [0.165, 0.165, -0.03],
       [0.16, 0.16, 0.13],
-      [0.115, 0.115, BODY.upper - 0.02],
-      [0.1, 0.1, BODY.upper + 0.03],
+      [0.115, 0.115, BODY_SIZES.upper - 0.02],
+      [0.1, 0.1, BODY_SIZES.upper + 0.03],
     ],
     'fur',
   );
@@ -587,7 +588,7 @@ for (const [side, sign] of [
       [0.14, 0.15, -0.05],
       [0.18, 0.19, 0.04],
       [0.165, 0.17, 0.17],
-      [0.12, 0.12, BODY.thigh + 0.02],
+      [0.12, 0.12, BODY_SIZES.thigh + 0.02],
     ],
     'fur',
   );
@@ -596,8 +597,8 @@ for (const [side, sign] of [
     [
       [0.105, 0.11, -0.03],
       [0.115, 0.12, 0.04],
-      [0.085, 0.09, BODY.shin - 0.06],
-      [0.085, 0.085, BODY.shin],
+      [0.085, 0.09, BODY_SIZES.shin - 0.06],
+      [0.085, 0.085, BODY_SIZES.shin],
     ],
     'fur',
   );
@@ -605,7 +606,13 @@ for (const [side, sign] of [
     const angle = ((i + 0.5) / 8) * 2 * Math.PI,
       x = Math.sin(angle),
       z = Math.cos(angle);
-    lock([x * 0.08, 0.12, z * 0.08], [x * 0.165, BODY.shin + 0.015 - 0.03 * (i % 2), z * 0.175], 0.062, 1, i % 2 ? 'cream' : 'cream2');
+    lock(
+      [x * 0.08, 0.12, z * 0.08],
+      [x * 0.165, BODY_SIZES.shin + 0.015 - 0.03 * (i % 2), z * 0.175],
+      0.062,
+      1,
+      i % 2 ? 'cream' : 'cream2',
+    );
   } // long hair over his hooves
   part('foot_' + side);
   blobAt(
@@ -623,8 +630,8 @@ for (const [side, sign] of [
 }
 // ---------- the log: y along it, towards the thick end; z is the side that is up ----------
 {
-  const log = BODY.log,
-    thick = BODY.thick,
+  const log = BODY_SIZES.log,
+    thick = BODY_SIZES.thick,
     sides = 9,
     logRing = (radius, y, rough = 0, x = 0, z = 0) =>
       Array.from({ length: sides }, (unused, index) => {
@@ -635,7 +642,13 @@ for (const [side, sign] of [
     bark = (i, corner) => ['bark', 'bark2', 'bark', 'bark3'][(corner * 5 + i * 3) % 4];
   part('log', 'wood');
   loft(
-    [logRing(0.045, -BODY.butt), logRing(0.058, -BODY.butt + 0.02), logRing(0.056, -0.1), logRing(0.06, 0.12), logRing(0.075, 0.2)],
+    [
+      logRing(0.045, -BODY_SIZES.butt),
+      logRing(0.058, -BODY_SIZES.butt + 0.02),
+      logRing(0.056, -0.1),
+      logRing(0.06, 0.12),
+      logRing(0.075, 0.2),
+    ],
     (i, corner) => ((corner + i) % 3 ? 'wood' : 'wood2'),
   );
   for (const [across, beltRing] of [
@@ -721,4 +734,4 @@ for (const [side, sign] of [
     );
   }
 } // toadstools
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

@@ -1,6 +1,6 @@
 // What the view and the screen ask about a level: who stands, who has noticed whom, whom one can be locked on to.
-import { ISLAND } from './level-numbers.js';
-import { RULES } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { FIGHT_RULES } from '../../rules/sim.js';
 import { far } from './level-distances.js';
 
 export const withOverview = (Base, { playerAt, seat, TOP, KINDS, MOBS, stand, clear }) =>
@@ -18,10 +18,10 @@ export const withOverview = (Base, { playerAt, seat, TOP, KINDS, MOBS, stand, cl
       return this.s.f[i].pause > 0;
     }
     full(fighter) {
-      return fighter.brim || RULES.posture;
+      return fighter.brim || FIGHT_RULES.posture;
     }
     most(fighter) {
-      return fighter.most || RULES.health;
+      return fighter.most || FIGHT_RULES.health;
     } // full health
     dist(i = this.me) {
       return playerAt(i) < 0 ? this.judge(i).dist() : this.as(i, () => this.judge(this.p.foe).dist());
@@ -56,7 +56,10 @@ export const withOverview = (Base, { playerAt, seat, TOP, KINDS, MOBS, stand, cl
     get lord() {
       if (this.atTop) return this.giant;
       const player = this.p;
-      return this.mobs.find(i => i !== TOP + 1 && this.chief(i) && this.after(i) && far(this.s.f[i], player) < ISLAND.leash + 10) || 0;
+      return (
+        this.mobs.find(i => i !== TOP + 1 && this.chief(i) && this.after(i) && far(this.s.f[i], player) < LEVEL_ENGINE_RULES.leash + 10) ||
+        0
+      );
     }
     last(i) {
       return i === TOP + 1;
@@ -74,7 +77,7 @@ export const withOverview = (Base, { playerAt, seat, TOP, KINDS, MOBS, stand, cl
       return this.after(i) || this.alarmed(i) || (this.stands(i) && this.s.f[i].eyesOn >= 0);
     } // Only then does a mob hold his weapon ready, however near the player is. Asked for by Clarence
     get hop() {
-      return ISLAND.hop;
+      return LEVEL_ENGINE_RULES.hop;
     }
     startled(i) {
       const mob = this.s.f[i];
@@ -103,16 +106,16 @@ export const withOverview = (Base, { playerAt, seat, TOP, KINDS, MOBS, stand, cl
           this.stands(i) &&
           this.hostile(this.me, i) &&
           this.shares(player, this.s.f[i]) &&
-          (i === TOP + 1 ? player.top : far(player, this.s.f[i]) < ISLAND.lock),
+          (i === TOP + 1 ? player.top : far(player, this.s.f[i]) < LEVEL_ENGINE_RULES.lock),
       );
     }
     // Can the player see mob i? Whoever is after somebody can be locked on to through a hill, the others can't.
     inView(i) {
       const player = this.p,
         mob = this.s.f[i],
-        y = stand(player) + ISLAND.eyes,
+        y = stand(player) + LEVEL_ENGINE_RULES.eyes,
         mobGround = stand(mob);
-      return ISLAND.seen.some(([, up]) => clear([player.x, y, player.z], [mob.x, mobGround + up, mob.z], this.shut));
+      return LEVEL_ENGINE_RULES.seen.some(([, up]) => clear([player.x, y, player.z], [mob.x, mobGround + up, mob.z], this.shut));
     }
     // Once everybody is beaten, it stays the boss. It has to be somebody.
     closest(list) {

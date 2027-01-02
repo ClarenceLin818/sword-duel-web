@@ -2,16 +2,16 @@
 // catalog.js.
 import * as moves from './chieftain-moves.js';
 import * as CHIEF from './chieftain-model.js';
-import { spearsOf } from '../troll/troll-spear.js';
-import { FLIGHT, flightOf, armed } from './chieftain.js';
-import { appears } from '../../../definitions/registry.js';
+import { makeSpears } from '../troll/troll-spear.js';
+import { SPEAR_FLIGHT, flightOf, holdsSpear } from './chieftain.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
-const Spears = spearsOf({ SCALE: moves.SCALE, BODY: moves.BODY, FLIGHT, flightOf, armed });
-appears('warspear', {
+const Spears = makeSpears({ SCALE: moves.BODY_SCALE, BODY: moves.BODY_SIZES, FLIGHT:SPEAR_FLIGHT, flightOf, armed:holdsSpear });
+registerLargeLook('warspear', {
   moves,
-  parts: CHIEF.PARTS,
-  paint: CHIEF.PAINT,
-  fury: CHIEF.FURY,
+  parts: CHIEF.MODEL_PARTS,
+  paint: CHIEF.PAINT_COLORS,
+  fury: CHIEF.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
   eyes: 0.212,
   pupils: 0.21,

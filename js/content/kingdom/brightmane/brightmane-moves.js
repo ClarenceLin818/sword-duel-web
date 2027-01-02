@@ -1,38 +1,38 @@
 // The paladin boss: a golden-haired giant with a double-sided warhammer in both hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as big-toast-moves.js.
-// Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
+// Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up, forward].
 import {
-  R,
-  add,
-  cross,
-  across,
-  aimed,
-  frame,
-  put,
-  pointing,
-  bend,
-  shoulderOf,
-  arm,
-  ease,
-  smooth,
-  along,
-  blowsOf,
-  retimed,
-  sharing,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  perpendicularTo,
+  directionTo,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  bendJoint,
+  shoulderPoint,
+  placeArm,
+  easeInOut,
+  smoothBetween,
+  valueAlong,
+  hitsOfMoves,
+  retimeMove,
+  playAtClassTimes,
   sub,
   dot,
   len,
   unit,
-  elbow,
-  hilted,
+  elbowPole,
+  holdHilt,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf, restsOf } from '../../../definitions/handling.js';
-import { VARIANTS } from '../../../definitions/weapon-classes.js';
-export { along };
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
-const HURT = blows('bright'); // damage and posture of every attack
-export const SCALE = 2.4;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts, rightHandRests } from '../../../definitions/handling.js';
+import { WEAPON_VARIANTS } from '../../../definitions/weapon-classes.js';
+export { valueAlong };
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('bright'); // damage and posture of every attack
+export const BODY_SCALE = 2.4;
+export const BODY_SIZES = {
   hip: 0.56,
   spine: 0.66,
   shoulder: [0.29, 1.05, 0],
@@ -50,9 +50,9 @@ export const BODY = {
 };
 // The hammer sits in the right fist (bone stick_r) and points along rd. stick: how far the shaft stands out of the fist; mallow: the middle
 // of the hammer's head; thick: its radius.
-// g: 1 = the left hand holds the shaft too, GRIP metres below the right one; 0 = the left hand goes to l and points along ld.
-export const GRIP = VARIANTS.warhammer.grip,
-  END = 0.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
+// g: 1 = the left hand holds the shaft too, GRIP_POINTS metres below the right one; 0 = the left hand goes to l and points along ld.
+export const GRIP_POINTS = WEAPON_VARIANTS.warhammer.grip,
+  HAMMER_END = 0.46; // the left hand is this far below the hammer's own zero point, and the shaft ends this far below it
 // The guard. p: his hips. c: chest: [bent forward, right shoulder forward, leaning right]. h, w, s: see the moves. l, ld: the left hand
 // while it is off the shaft (g 0). fr, fl: feet.
 const GUARD = {
@@ -97,14 +97,15 @@ const other = move => ({
 
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs.
 // Clarence, 31 Dec 2026.
-const share = sharing('warhammer', NUMBERS.bright, 0.22);
+const share = playAtClassTimes('warhammer', ENEMY_NUMBERS.bright, 0.22);
 // How a heavy hammer is swung here. A key says where the hands are and where the hammer points as angles, so that both travel in arcs:
 // h: the right hand, seen from between his shoulders: [degrees to his right, degrees up, metres]. w: the hammer: [degrees to his right,
 // degrees up]. Up may pass 90: then it is over his back.
 // s: how far the right hand has slid up the shaft, metres. High on the shaft to lift, down to the other hand to strike.
 // The order in every blow: feet, hips, chest, hands, and the hammer last. It trails behind the hands in the wind-up and passes them as it
 // lands.
-// hits, go, aim, chain, ring: as in big-toast-moves.js. How far go really takes him depends on where the player stands, see BLOWS. run: the
+// hits, go, aim, chain, ring: as in big-toast-moves.js. How far go really takes him depends on where the player stands, see HIT_PLACES.
+// run: the
 // furthest it can.
 // steps: [foot, leaves the floor, lands, right, forward, height, lift], where it lands seen from his middle at that moment, and how high it
 // is raised on the way if that is more than usual. Between steps a foot stays on its spot of floor, also while he turns. stops: when the
@@ -618,7 +619,7 @@ export const PALADIN_MOVES = Object.fromEntries(
   Object.entries({
     swing,
     backswing,
-    overhead: retimed(overhead, [[0.98, 0.68]]),
+    overhead: retimeMove(overhead, [[0.98, 0.68]]),
     uppercut,
     butt,
     charge,
@@ -870,7 +871,7 @@ function bake(clip) {
           hit * slopeEnd * (cubed - squared)
         );
       } // still gaining speed as it lands
-      return smooth(time, hard(before) ? null : earlier, before, after, keys[i + 1], get);
+      return smoothBetween(time, hard(before) ? null : earlier, before, after, keys[i + 1], get);
     };
     const one = axis => {
       const raw = new Float64Array(count + 1),
@@ -919,12 +920,13 @@ function bake(clip) {
 }
 // How far the body has travelled at t, at a fighter's size. far: as in the fight, 1 is as drawn. In a turn to someone behind him he goes
 // backwards, seen from where he began.
-const gone = (clip, time, far) => (clip.go ? ((along(clip.go, time) * far) / SCALE) * (Math.abs(clip.turns) === 180 ? -1 : 1) : 0);
+const gone = (clip, time, far) =>
+  clip.go ? ((valueAlong(clip.go, time) * far) / BODY_SCALE) * (Math.abs(clip.turns) === 180 ? -1 : 1) : 0;
 // On the floor a foot stays on its spot, and keeps its direction, while the body moves and turns over it.
 function foot(clip, time, index, far, turn) {
   const home = clip.feet?.[index] || (index === 'r' ? GUARD.fr : GUARD.fl),
     floor = (x, z, share) => {
-      const angle = turn(share) * R,
+      const angle = turn(share) * RADIANS_PER_DEGREE,
         cos = Math.cos(angle),
         sin = Math.sin(angle);
       return [x * cos - z * sin, z * cos + x * sin + gone(clip, share, far), turn(share)];
@@ -945,7 +947,7 @@ function foot(clip, time, index, far, turn) {
         ? Math.sin(Math.PI * share) ** 1.5 * Math.max(lift, Math.min(0.09, 0.045 + 0.1 * Math.hypot(to[0] - from[0], to[1] - from[1])))
         : 0);
   }
-  const angle = -turn(time) * R,
+  const angle = -turn(time) * RADIANS_PER_DEGREE,
     cos = Math.cos(angle),
     sin = Math.sin(angle),
     z = at[1] - gone(clip, time, far);
@@ -963,9 +965,9 @@ function posed(clip, time, far = 1) {
     pose = {};
   for (const name in before.out)
     pose[name] = Array.isArray(before.out[name]) ? before.out[name].map(earlier => read(earlier, time)) : read(before.out[name], time);
-  pose.led = ledAt(clip, time);
-  pose.low = lowOf(clip);
-  pose.rests = restsOf(clip);
+  pose.led = ruleShareAt(clip, time);
+  pose.low = levelRuleCounts(clip);
+  pose.rests = rightHandRests(clip);
   pose.up = 0;
   pose.toes = [0, 0];
   if (clip.steps)
@@ -984,9 +986,9 @@ function posed(clip, time, far = 1) {
 // From angles to places: r, the right hand, and rd, where the hammer points.
 function hands(pose) {
   const chest = trunk(pose).chest,
-    way = aimed(pose.h[0], pose.h[1]);
-  pose.r = add(put(chest, [0, BODY.shoulder[1] - BODY.spine - 0.04, 0]), way, pose.h[2]);
-  pose.rd = aimed(...pose.w);
+    way = directionTo(pose.h[0], pose.h[1]);
+  pose.r = addVectors(pointOnBone(chest, [0, BODY_SIZES.shoulder[1] - BODY_SIZES.spine - 0.04, 0]), way, pose.h[2]);
+  pose.rd = directionTo(...pose.w);
   pose.ld = unit(pose.ld);
   return pose;
 }
@@ -1006,12 +1008,12 @@ function turnHead(clip) {
   for (let i = 0; i <= count; i++) {
     const pose = posed(clip, at(i)),
       stick_r = bossBones({ ...pose, f: FRONT }).stick_r,
-      whole = frame([0, 0, 0], 0, pose.spin, 0);
+      whole = boneFrame([0, 0, 0], 0, pose.spin, 0);
     heads.push(pose);
-    points.push(add(stick_r.at, stick_r.y, BODY.mallow - pose.s));
+    points.push(addVectors(stick_r.at, stick_r.y, BODY_SIZES.mallow - pose.s));
     angles.push(whole);
-    points[i] = add(points[i], [0, 0, 1], clip.go ? along(clip.go, at(i)) / SCALE : 0);
-    base.push(across(i ? base[i - 1] : FRONT, pose.rd));
+    points[i] = addVectors(points[i], [0, 0, 1], clip.go ? valueAlong(clip.go, at(i)) / BODY_SCALE : 0);
+    base.push(perpendicularTo(i ? base[i - 1] : FRONT, pose.rd));
   }
   const speed = i => {
       const before = Math.max(0, i - 1),
@@ -1021,7 +1023,7 @@ function turnHead(clip) {
       return [dot(value, turned.x), dot(value, turned.y), dot(value, turned.z)];
     },
     turnTo = (i, z) => {
-      const x = cross(heads[i].rd, base[i]);
+      const x = crossProduct(heads[i].rd, base[i]);
       return Math.atan2(dot(z, x), dot(z, base[i]));
     };
   // the same turn, or half a turn further, whichever is closest to b
@@ -1053,7 +1055,7 @@ function turnHead(clip) {
   }
   if (clip.shows)
     for (let i = Math.round(clip.shows.from / TURN); i <= Math.round(clip.shows.to / TURN); i++)
-      want[i] = last = near(turnTo(i, across(clip.shows.f, heads[i].rd)), last);
+      want[i] = last = near(turnTo(i, perpendicularTo(clip.shows.f, heads[i].rd)), last);
   const keys = want.map((angle, i) => [i, angle]).filter(key => key),
     free = clip.chain ? Math.round(clip.chain / TURN) : 0;
   if (!keys.length) keys.push([0, 0]);
@@ -1061,7 +1063,7 @@ function turnHead(clip) {
   const end = keys.at(-1);
   if (end[0] < count) {
     if (free > end[0]) keys.push([free, end[1]]);
-    keys.push([count, near(turnTo(count, across(FRONT, heads[count].rd)), end[1])]);
+    keys.push([count, near(turnTo(count, perpendicularTo(FRONT, heads[count].rd)), end[1])]);
   }
   let keyNo = 0;
   return heads.map((head, i) => {
@@ -1070,10 +1072,10 @@ function turnHead(clip) {
       [end, toTurn] = keys[Math.min(keyNo + 1, keys.length - 1)],
       turned =
         end > start
-          ? fromTurn + (toTurn - fromTurn) * (end - start > 2 ? ease((i - start) / (end - start)) : (i - start) / (end - start))
+          ? fromTurn + (toTurn - fromTurn) * (end - start > 2 ? easeInOut((i - start) / (end - start)) : (i - start) / (end - start))
           : fromTurn,
-      x = cross(head.rd, base[i]);
-    return add(
+      x = crossProduct(head.rd, base[i]);
+    return addVectors(
       base[i].map(part => part * Math.cos(turned)),
       x,
       Math.sin(turned),
@@ -1088,10 +1090,10 @@ export function bossPose(clip, time, far = 1) {
     i = Math.floor(share),
     before = footing[i],
     after = footing[Math.min(footing.length - 1, i + 1)];
-  pose.f = across(add(before, sub(after, before), share - i), pose.rd);
+  pose.f = perpendicularTo(addVectors(before, sub(after, before), share - i), pose.rd);
   return pose;
 }
-export const mixPose = (from, to, share) => {
+export const mixBossPoses = (from, to, share) => {
   const pose = {};
   if (dot(from.f, to.f) < 0) to = { ...to, f: to.f.map(value => -value) };
   for (const name in from)
@@ -1105,19 +1107,19 @@ export const mixPose = (from, to, share) => {
 // From one direction to another the way a swing goes, not straight through his body.
 const swung = (from, to, scale) => {
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(from, to))));
-  if (angle < 0.01) return unit(add(from, sub(to, from), scale));
-  let count = cross(from, to);
+  if (angle < 0.01) return unit(addVectors(from, sub(to, from), scale));
+  let count = crossProduct(from, to);
   count = len(count) < 0.02 ? [0, 1, 0] : unit(count);
   return unit(
-    add(
+    addVectors(
       from.map(value => value * Math.cos(angle * scale)),
-      cross(count, from),
+      crossProduct(count, from),
       Math.sin(angle * scale),
     ),
   );
 };
 // Heavy steps. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes forwards and to the right.
-export const STRIDE = { cycle: 1.3, speed: 2.6 };
+export const STRIDE_LENGTH = { cycle: 1.3, speed: 2.6 };
 export function bossWalk(phase, ahead, aside, strength) {
   const pose = bossPose(PALADIN_CLIPS.guard, 0),
     foot = phaseNow => {
@@ -1148,64 +1150,65 @@ export function bossWalk(phase, ahead, aside, strength) {
 // x points right, y up along the part (for arms, legs and sticks: from the joint outwards), z forwards.
 // Both hands on one shaft: moves the hammer as little as needed for both arms to reach it.
 function hold(pose, frames) {
-  const body = BODY,
-    hilt = hilted(body, pose, frames, GRIP + pose.s, Math.abs(body.upper - body.fore) + 0.12, 24);
-  return { ...hilt, ld: unit(add(pose.ld, sub(hilt.rd, pose.ld), pose.g)) };
+  const body = BODY_SIZES,
+    hilt = holdHilt(body, pose, frames, GRIP_POINTS + pose.s, Math.abs(body.upper - body.fore) + 0.12, 24);
+  return { ...hilt, ld: unit(addVectors(pose.ld, sub(hilt.rd, pose.ld), pose.g)) };
 }
 // Hips and chest of a pose, before he is lifted or turned.
 function trunk(pose) {
   const [pitch, yaw, roll] = pose.c,
-    pelvis = frame([pose.p[0], BODY.hip + pose.p[1], pose.p[2]], ...pose.hips, roll * 0.4);
-  return { pelvis, chest: frame(put(pelvis, [0, BODY.spine - BODY.hip, 0]), pitch, yaw, roll) };
+    pelvis = boneFrame([pose.p[0], BODY_SIZES.hip + pose.p[1], pose.p[2]], ...pose.hips, roll * 0.4);
+  return { pelvis, chest: boneFrame(pointOnBone(pelvis, [0, BODY_SIZES.spine - BODY_SIZES.hip, 0]), pitch, yaw, roll) };
 }
 export function bossBones(pose) {
   const result = {},
     [pitch, yaw, roll] = pose.c,
-    body = BODY,
-    whole = frame([0, pose.up, 0], 0, pose.spin, 0),
-    toWorld = point => put(whole, point),
-    turnToWorld = point => sub(put(whole, point), whole.at);
+    body = BODY_SIZES,
+    whole = boneFrame([0, pose.up, 0], 0, pose.spin, 0),
+    toWorld = point => pointOnBone(whole, point),
+    turnToWorld = point => sub(pointOnBone(whole, point), whole.at);
   const frames = trunk(pose);
-  frames.head = frame(put(frames.chest, [0, body.neck - body.spine, 0]), pitch * 0.35 + pose.look, yaw * 0.25, roll * 0.5);
+  frames.head = boneFrame(pointOnBone(frames.chest, [0, body.neck - body.spine, 0]), pitch * 0.35 + pose.look, yaw * 0.25, roll * 0.5);
   const hands = hold(pose, frames);
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    const { hand } = arm(
+    const { hand } = placeArm(
       frames,
       side,
-      shoulderOf(body, frames.chest, sign),
+      shoulderPoint(body, frames.chest, sign),
       hands[side],
       body.upper,
       body.fore,
-      elbow(frames.chest, sign, 0),
+      elbowPole(frames.chest, sign, 0),
       true,
     );
-    frames['stick_' + side] = pointing(hand, hands[side + 'd'], Math.abs(hands[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
+    frames['stick_' + side] = frameAlong(hand, hands[side + 'd'], Math.abs(hands[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
     const fighter = pose['f' + side],
-      hip = put(frames.pelvis, [body.hipX * sign, 0, 0]),
-      [knee, ankle] = bend(hip, [fighter[0], fighter[1] + body.ankle, fighter[2]], body.thigh, body.shin, [sign * 0.25, 0, 1]);
-    frames['thigh_' + side] = pointing(hip, sub(knee, hip), [0, 0, 1]);
-    frames['shin_' + side] = pointing(knee, sub(ankle, knee), [0, 0, 1]);
-    frames['foot_' + side] = frame(ankle, Math.min(50, fighter[1] * 160), -sign * 8 + (pose.toes ? pose.toes[sign > 0 ? 0 : 1] : 0), 0);
+      hip = pointOnBone(frames.pelvis, [body.hipX * sign, 0, 0]),
+      [knee, ankle] = bendJoint(hip, [fighter[0], fighter[1] + body.ankle, fighter[2]], body.thigh, body.shin, [sign * 0.25, 0, 1]);
+    frames['thigh_' + side] = frameAlong(hip, sub(knee, hip), [0, 0, 1]);
+    frames['shin_' + side] = frameAlong(knee, sub(ankle, knee), [0, 0, 1]);
+    frames['foot_' + side] = boneFrame(ankle, Math.min(50, fighter[1] * 160), -sign * 8 + (pose.toes ? pose.toes[sign > 0 ? 0 : 1] : 0), 0);
   }
   const [first, second, third] = pose.trail || [0, 0, 0];
-  frames.cape = frame(
-    put(frames.chest, [0, 0.24, -0.21]),
+  frames.cape = boneFrame(
+    pointOnBone(frames.chest, [0, 0.24, -0.21]),
     pitch + Math.max(-4, first) * 0.8 - Math.abs(second) * 0.25,
     yaw + second * 0.6,
     roll - second * 0.35 + third,
   );
-  frames.hair = frame(
-    put(frames.head, [0, 0.3, -0.12]),
+  frames.hair = boneFrame(
+    pointOnBone(frames.head, [0, 0.3, -0.12]),
     pitch * 0.35 + pose.look + Math.max(-3, first) * 0.6 - Math.abs(second) * 0.18,
     yaw * 0.25 + second * 0.35,
     roll * 0.5 - second * 0.4 + third,
   ); // hang loose
   const y = frames.stick_r.y,
-    z = across(pose.f, y);
-  frames.hammer = { at: add(frames.stick_r.at, y, -pose.s), y, z, x: cross(y, z) }; // turns in his fist, so it has a bone of its own
+    z = perpendicularTo(pose.f, y);
+  // turns in his fist, so it has a bone of its own
+  frames.hammer = { at: addVectors(frames.stick_r.at, y, -pose.s), y, z, x: crossProduct(y, z) };
   for (const sign in frames) {
     const frame = frames[sign];
     result[sign] = { at: toWorld(frame.at), x: turnToWorld(frame.x), y: turnToWorld(frame.y), z: turnToWorld(frame.z) };
@@ -1213,20 +1216,20 @@ export function bossBones(pose) {
   return result;
 }
 // Where the sticks are, in real metres: [fist, middle of the marshmallow] for each hand. This is what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const bones = bossBones(pose),
     hammer = bones.hammer;
-  return { r: [bones.stick_r.at, add(hammer.at, hammer.y, BODY.mallow)].map(list => list.map(x => x * SCALE)) };
+  return { r: [bones.stick_r.at, addVectors(hammer.at, hammer.y, BODY_SIZES.mallow)].map(list => list.map(x => x * BODY_SCALE)) };
 }
-// Where the head of the hammer meets the player, see blowsOf.
-export const BLOWS = blowsOf(
+// Where the head of the hammer meets the player, see hitsOfMoves.
+export const HIT_PLACES = hitsOfMoves(
   Object.entries(PALADIN_MOVES).filter(([, paladinMove]) => !paladinMove.hits[0].ring && paladinMove.hits[0].by !== 'none'),
-  (move, time) => bossSticks(bossPose(move, time)).r[1],
+  (move, time) => weaponLines(bossPose(move, time)).r[1],
 );
 // How far the left fist is from its place on the shaft, for poses with both hands on it. Should stay near zero.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   if (pose.g < 0.99) return 0;
   const bones = bossBones(pose),
     stick_r = bones.stick_r;
-  return len(sub(bones.stick_l.at, add(stick_r.at, stick_r.y, -GRIP - pose.s)));
+  return len(sub(bones.stick_l.at, addVectors(stick_r.at, stick_r.y, -GRIP_POINTS - pose.s)));
 };

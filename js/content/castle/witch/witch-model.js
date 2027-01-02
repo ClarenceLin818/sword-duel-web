@@ -1,10 +1,11 @@
-// The Mountain Witch's body in both her shapes, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Made with
+// The Mountain Witch's body in both her shapes, as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Made
+// with
 // the same pieces as the Wizard.
 // young, old: what only one of her two shapes has; witch-view.js shows the right ones. Her kimono below the sash and the young one's long
 // hair are in witch-view.js, because they bend.
-import { BODY } from './witch-moves.js';
+import { BODY_SIZES } from './witch-moves.js';
 import { build } from '../../../engines/large-body-kit.js';
-export const PAINT = {
+export const PAINT_COLORS = {
   skin: '#F1DCCD',
   shade: '#D8B7A6',
   cheek: '#E3A59C',
@@ -43,7 +44,7 @@ export const PAINT = {
   patch: '#6A5A4A',
 };
 // Her colours change with her: grey-green skin, yellow eyes, a faded kimono.
-export const FURY = {
+export const ENRAGED_PAINT = {
   skin: '#B4BC9A',
   shade: '#8C9576',
   cheek: '#99A17F',
@@ -56,9 +57,9 @@ export const FURY = {
   sash: '#6E3038',
   sash2: '#54252C',
 };
-export const RAGS = { deep: '#575066', deep2: '#4A4458', cream: '#8A8294', gold: '#3C3648' }; // the old one's skirt
+export const OLD_CLOTHES_PAINT = { deep: '#575066', deep2: '#4A4458', cream: '#8A8294', gold: '#3C3648' }; // the old one's skirt
 
-export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
+export const MODEL_PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
   // ---------- body ----------
   part('pelvis');
   blob(
@@ -454,7 +455,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [0.005, 0.07],
         [0.08, 0.068],
         [0.2, 0.06],
-        [BODY.upper + 0.025, 0.06],
+        [BODY_SIZES.upper + 0.025, 0.06],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 8)),
       (i, corner) => (corner % 2 ? 'robe' : 'robe2'),
     );
@@ -463,7 +464,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
       [
         [0.14, 0.03],
         [0.24, 0.027],
-        [BODY.fore - 0.02, 0.025],
+        [BODY_SIZES.fore - 0.02, 0.025],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
       'skin',
     );
@@ -586,7 +587,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
       [
         [0, 0.066],
         [0.2, 0.058],
-        [BODY.thigh + 0.01, 0.042],
+        [BODY_SIZES.thigh + 0.01, 0.042],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
       'skin',
     );
@@ -596,7 +597,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [-0.02, 0.042],
         [0.1, 0.046],
         [0.26, 0.034],
-        [BODY.shin, 0.028],
+        [BODY_SIZES.shin, 0.028],
       ].map(([y, width]) => ring(width, width, y, 0, -0.004, 6)),
       'skin',
     );
@@ -664,4 +665,4 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
   );
   box(0, 0.026, 0.044, 0.01, 0.01, 0.026, 'cord', 0.2);
 });
-for (const part of PARTS) if (part.bone === 'mane') part.line = 0.005; // so many thin pieces need a thin outline
+for (const part of MODEL_PARTS) if (part.bone === 'mane') part.line = 0.005; // so many thin pieces need a thin outline

@@ -1,36 +1,36 @@
 // Draws the end of Kingsbell Road: how the players look who take the throne, fight for it and sit on it, the King himself, and where the
 // camera stands meanwhile. When and where is in throne.js. The view makes one of these for the level (play in kingdom-world.js) and asks
 // it.
-import { mix } from '../../../definitions/pose.js';
-import { ARMS } from '../../../rules/sim.js';
+import { mixPoses } from '../../../definitions/pose.js';
+import { WEAPON_STATS } from '../../../rules/sim.js';
 import {
-  THRONE,
-  ROAR,
-  REAP,
-  DROPS,
-  place,
-  playerPose,
-  playerFace,
-  playerStands,
-  kneelPose,
-  roarPose,
-  roarFace,
-  roarAt,
-  stepsDown,
-  downPose,
-  downAt,
-  lootPose,
-  haulPose,
-  draggedPose,
-  lootShot,
-  haulShot,
-  front,
-  shotAt,
-  finaleAt,
+  THRONE_TIMES,
+  ROAR_TIMES,
+  LOOTING_TIMES,
+  DROP_TIMES,
+  toWorld,
+  playerPoseAt,
+  playerFaceAt,
+  playerPlaceAt,
+  kneelPoseAt,
+  roarPoseAt,
+  roarFaceAt,
+  roarShotAt,
+  walkDownAt,
+  walkDownPoseAt,
+  walkDownShotAt,
+  lootPoseAt,
+  haulPoseAt,
+  draggedPoseAt,
+  lootShotAt,
+  haulShotAt,
+  fromWorld,
+  cameraShotAt,
+  finalShotAt,
 } from './throne.js';
 import { King } from './king-view.js';
 
-export class Court {
+export class ThroneRoom {
   constructor(view) {
     this.view = view;
     this.king = null;
@@ -41,37 +41,37 @@ export class Court {
     const state = sim.s,
       fighter = state.f[i],
       steps = share => walk(share, 0, 1.3, 1),
-      type = ARMS[fighter.w].type;
+      type = WEAPON_STATS[fighter.w].type;
     switch (fighter.state) {
       case 'crown':
-        return playerPose(state.crown + extra, type, steps, mix, sim.how); // takes the throne
+        return playerPoseAt(state.crown + extra, type, steps, mixPoses, sim.how); // takes the throne
       case 'reign': {
-        const pose = playerPose(THRONE.total, type, null, mix, 0);
+        const pose = playerPoseAt(THRONE_TIMES.total, type, null, mixPoses, 0);
         return { ...pose, p: [pose.p[0], pose.p[1] + 0.004 * Math.sin(this.view.time * 1.8), pose.p[2]] };
       } // and sits there
       case 'roar':
-        return roarPose(time); // before the fight for it
+        return roarPoseAt(time); // before the fight for it
       case 'descend':
-        return downPose(time, type, steps, mix); // the first player comes to it
+        return walkDownPoseAt(time, type, steps, mixPoses); // the first player comes to it
       case 'loot':
-        return lootPose(time, steps, mix); // and after it
+        return lootPoseAt(time, steps, mixPoses); // and after it
       case 'haul':
-        return haulPose(time, steps, mix, sim.felled.length);
+        return haulPoseAt(time, steps, mixPoses, sim.felled.length);
       case 'dragged':
-        return draggedPose(
-          fighter.t < 0 || fighter.t >= REAP.haul ? -1 : time,
+        return draggedPoseAt(
+          fighter.t < 0 || fighter.t >= LOOTING_TIMES.haul ? -1 : time,
           sim.upturned(i),
           sim.felled.indexOf(i),
-          DROPS[sim.felled.length - 1]?.[sim.felled.indexOf(i)],
+          DROP_TIMES[sim.felled.length - 1]?.[sim.felled.indexOf(i)],
         );
       case 'kneel':
-        return kneelPose(time);
+        return kneelPoseAt(time);
     }
   }
   face(sim, fighter) {
     switch (fighter.state) {
       case 'crown':
-        return playerFace(sim.s.crown, sim.how);
+        return playerFaceAt(sim.s.crown, sim.how);
       case 'reign':
         return 'smirk';
       case 'descend':
@@ -83,7 +83,7 @@ export class Court {
       case 'dragged':
         return 'out';
       case 'roar':
-        return roarFace(fighter.t);
+        return roarFaceAt(fighter.t);
       case 'kneel':
         return 'strain';
     }
@@ -91,22 +91,22 @@ export class Court {
   // How much higher than the floor a player stands on the steps and the plate of the throne.
   up(sim, fighter) {
     if (fighter.state === 'crown')
-      return playerStands(sim.s.crown, [...front(fighter.hx, fighter.hz), fighter.hy], ARMS[fighter.w].type, sim.how).up;
-    return fighter.state === 'reign' ? THRONE.plate : fighter.state === 'descend' ? stepsDown(fighter.t).up : 0;
+      return playerPlaceAt(sim.s.crown, [...fromWorld(fighter.hx, fighter.hz), fighter.hy], WEAPON_STATS[fighter.w].type, sim.how).up;
+    return fighter.state === 'reign' ? THRONE_TIMES.plate : fighter.state === 'descend' ? walkDownAt(fighter.t).up : 0;
   }
   // The king on his throne, and the crown.
   frame(sim, from, late) {
     const state = sim.s,
       figures = this.view.F;
     if (!(state.crown >= -1)) return this.king?.hide();
-    const time = state.crown < 0 ? -1 : Math.min(THRONE.total, state.crown + (state.act === 0 || state.act === 3 ? late : 0)),
-      near = Math.hypot(from.x - place(0)[0], from.z - place(0)[1]) < 60,
+    const time = state.crown < 0 ? -1 : Math.min(THRONE_TIMES.total, state.crown + (state.act === 0 || state.act === 3 ? late : 0)),
+      near = Math.hypot(from.x - toWorld(0)[0], from.z - toWorld(0)[1]) < 60,
       who = x => {
         const i = sim.crew.find(i => state.f[i].state === x);
         return i === undefined ? null : figures[i];
       },
       king = (this.king ??= new King(this.view));
-    king.frame(state.act ? THRONE.total : time, sim.dais, near, this.view.time);
+    king.frame(state.act ? THRONE_TIMES.total : time, sim.dais, near, this.view.time);
     const [what, share] = sim.reaping,
       has = i => (i < 0 || state.f[i].gone ? 'seat' : figures[i]); // who has the crown now
     if (what === 'loot') king.crowned(share + late, near, 2, has(state.reign), sim.dais, figures[state.heir]);
@@ -121,23 +121,23 @@ export class Court {
   // The camera while somebody takes his throne, for everyone: what films in view.js wants, and over which height.
   shot(sim) {
     const state = sim.s,
-      across = ([fighter, z, up]) => [...place(fighter, z), up],
+      across = ([fighter, z, up]) => [...toWorld(fighter, z), up],
       film = (film, y) => [{ at: across(film.at), look: across(film.look), knees: film.knees, high: film.high }, y],
       [what, share] = sim.reaping,
       [i, time, count] = state.act === 5 ? sim.roaring : [-1, 0, 0],
       figures = this.view.F;
-    if (i >= 0 && i === state.reign) return film(downAt(time + ROAR.down), sim.dais);
+    if (i >= 0 && i === state.reign) return film(walkDownShotAt(time + ROAR_TIMES.down), sim.dais);
     if (i >= 0) {
       const fighter = state.f[i];
-      return [roarAt(time, fighter.x, fighter.z, fighter.face, count), figures[i].stand];
+      return [roarShotAt(time, fighter.x, fighter.z, fighter.face, count), figures[i].stand];
     }
     if (what === 'loot') {
       const fighter = state.f[state.reign],
-        [ahead, z] = front(fighter.x, fighter.z);
-      return film(lootShot(share, ahead, z, z > 0 ? -1 : 1, sim.upturned(state.reign)), figures[state.reign].stand);
+        [ahead, z] = fromWorld(fighter.x, fighter.z);
+      return film(lootShotAt(share, ahead, z, z > 0 ? -1 : 1, sim.upturned(state.reign)), figures[state.reign].stand);
     }
-    if (what === 'haul') return film(haulShot(share), figures[sim.felled[0]].stand);
-    return film(sim.closing >= 0 ? finaleAt(sim.closing) : shotAt(Math.min(THRONE.total, state.crown), sim.how), sim.dais);
+    if (what === 'haul') return film(haulShotAt(share), figures[sim.felled[0]].stand);
+    return film(sim.closing >= 0 ? finalShotAt(sim.closing) : cameraShotAt(Math.min(THRONE_TIMES.total, state.crown), sim.how), sim.dais);
   }
   // What of all this the camera stays out of.
   bodies() {

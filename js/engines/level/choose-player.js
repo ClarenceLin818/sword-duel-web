@@ -1,5 +1,5 @@
 // Whom an enemy of a level goes for among several players: he weighs everyone he knows of, see threat in senses.js.
-import { ISLAND } from './level-numbers.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
 import { far, holds } from './level-distances.js';
 
 export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
@@ -13,7 +13,7 @@ export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
       mob.hunts = i;
       mob.veers = -1;
       mob.onset = this.s.now;
-      mob.bides = this.s.now + (kindOf(mobNo).taste?.hold ?? ISLAND.threat.hold);
+      mob.bides = this.s.now + (kindOf(mobNo).taste?.hold ?? LEVEL_ENGINE_RULES.threat.hold);
       if (mob.giant) mob.run = 0;
       if (bot) {
         bot.seen = bot.plan = bot.landing = bot.last = null;
@@ -57,7 +57,7 @@ export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
       if (mobNo === TOP) for (const i of this.seats) fighters[i].dealt = 0;
     }
     within(mob, player) {
-      return Math.hypot(player.x - mob.home[0], player.z - mob.home[1]) <= ISLAND.leash;
+      return Math.hypot(player.x - mob.home[0], player.z - mob.home[1]) <= LEVEL_ENGINE_RULES.leash;
     } // is this player still near enough to his place?
     // A blow of the player's on this mob, or a parry against him: it counts against them for a while.
     stung(mobNo, share) {
@@ -73,7 +73,7 @@ export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
       if (!this.many) return;
       const state = this.s,
         mob = state.f[mobNo + 1],
-        threat = ISLAND.threat,
+        threat = LEVEL_ENGINE_RULES.threat,
         field = 'rap' + playerAt(this.me),
         again = state.now - mob[field] <= threat.twice;
       if (how !== 'hit') return;
@@ -90,19 +90,19 @@ export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
         i === mob.hunts ||
         mob['heat' + playerAt(i)] > 0.02 ||
         this.views(mob, player) ||
-        (far(player, mob) < ISLAND.threat.feels && this.follows(mob, i))
+        (far(player, mob) < LEVEL_ENGINE_RULES.threat.feels && this.follows(mob, i))
       );
     }
     // What this player counts for this mob: more the nearer they are, the more they hurt him lately and the more open they are to him, less
     // the
     // more others are after them already, and a little by chance.
     weigh(mobNo, i, taste) {
-      const threat = ISLAND.threat,
+      const threat = LEVEL_ENGINE_RULES.threat,
         fighters = this.s.f,
         mob = fighters[mobNo + 1],
         player = fighters[i],
         distance = far(player, mob),
-        share = Math.min(1, distance / ISLAND.sees);
+        share = Math.min(1, distance / LEVEL_ENGINE_RULES.sees);
       const open =
           distance < threat.reach &&
           (player.sip >= 0 ||
@@ -127,13 +127,13 @@ export const withChoice = (Base, { kindOf, PAIR, TOP, playerAt, feet }) =>
       const state = this.s,
         fighters = state.f,
         mob = fighters[mobNo + 1],
-        threat = ISLAND.threat,
+        threat = LEVEL_ENGINE_RULES.threat,
         can = i =>
           fighters[i].state !== 'held' &&
           i !== mob.bar &&
           this.within(mob, fighters[i]) &&
           this.shares(mob, fighters[i]) &&
-          Math.abs(feet(fighters[i]) - feet(mob)) <= ISLAND.cut.over;
+          Math.abs(feet(fighters[i]) - feet(mob)) <= LEVEL_ENGINE_RULES.cut.over;
       if (holds(mob) || this.finisher(mobNo + 1) >= 0) return;
       if (mob.veers >= 0) {
         const i = mob.veers;

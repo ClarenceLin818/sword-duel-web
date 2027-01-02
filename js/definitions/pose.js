@@ -1,13 +1,27 @@
 // Turns a sampled pose from moves.js into one matrix per bone for the real fighter models.
-// A port of solve() in the character build script, so both must agree. It works in the models' own space:
+// A port of solvePose() in the character build script, so both must agree. It works in the models' own space:
 // centimetres divided by SC, z up, facing -y, left is +x.
 import { Vector3, Matrix4 } from 'three';
-import { PIVOT } from './moves.js';
-import { HANDLING, counted, away, stretch, ledOf, lowered, flat, lined, rolled, hang, freed, BODY_SMALL, soft } from './handling.js';
-export const SC = 1.06;
+import { TUMBLE_PIVOT } from './moves.js';
+import {
+  HANDLING_RULES,
+  reachWhileLettingGo,
+  awayFromNeck,
+  limitReach,
+  ruleShareBetween,
+  lowerWeapon,
+  levelness,
+  lineUpWeapon,
+  rollWrist,
+  hangingEdge,
+  keepHandsOffBody,
+  PLAYER_BODY_SIZE,
+  smoothStep,
+} from './handling.js';
+export const MODEL_SCALE = 1.06;
 const RADIANS = Math.PI / 180,
   pointAt = (left, forward, up) => new Vector3(left, -forward, up),
-  CM = 100 / SC;
+  CM = 100 / MODEL_SCALE;
 const SIN_48 = Math.sin(48 * RADIANS),
   COS_48 = Math.cos(48 * RADIANS),
   UPPER_ARM = 29,
@@ -46,8 +60,8 @@ for (const [side, sign] of [
 
 JOINTS.weapon_r = JOINTS.hand_r.clone().add(new Vector3(-SIN_48, 0, -COS_48).multiplyScalar(8));
 // the base of the neck in the resting model (real centimetres), for the test of the hands
-export const NECK = JOINTS.neck_01.clone().multiplyScalar(SC).toArray();
-export const WRIST = JOINTS.hand_r.clone().multiplyScalar(SC).toArray(); // the same for the right wrist
+export const NECK_POINT = JOINTS.neck_01.clone().multiplyScalar(MODEL_SCALE).toArray();
+export const WRIST_POINT = JOINTS.hand_r.clone().multiplyScalar(MODEL_SCALE).toArray(); // the same for the right wrist
 const HEAD_CENTRE = pointAt(0, 1, 142),
   FORWARD = pointAt(0, 1, 0),
   UPWARD = new Vector3(0, 0, 1);
@@ -69,7 +83,7 @@ const hangOnBack = (across, up, at) => basis(across, up).setPosition(at),
     sword: hangOnBack(pointAt(0.87, 0, 0.5), pointAt(0.5, 0, -0.87), pointAt(-16, -20, 124)),
     long: hangOnBack(pointAt(0.94, 0, 0.34), pointAt(-0.34, 0, 0.94), pointAt(9, -20, 84)),
   };
-export const stowed = (bones, weapon) => bones.spine_05.clone().multiply(weapon === 'sword' ? STOWED.sword : STOWED.long);
+export const stowedWeapon = (bones, weapon) => bones.spine_05.clone().multiply(weapon === 'sword' ? STOWED.sword : STOWED.long);
 const rigid = (rotation, source, target) => rotation.clone().setPosition(target.clone().sub(source.clone().applyMatrix4(rotation)));
 const turnZ = degrees => new Matrix4().makeRotationZ(degrees * RADIANS),
   turnX = degrees => new Matrix4().makeRotationX(degrees * RADIANS),
@@ -93,17 +107,17 @@ const TORSO = JOINTS.neck_01.z - JOINTS.thigh_r.z; // from the hip joints to the
 const elbowOf = (chest, sign, direction) => {
   const elements = chest.elements,
     along = i => direction.x * elements[i] + direction.y * elements[i + 1] + direction.z * elements[i + 2],
-    pole = hang([along(0) * sign, along(8), -along(4)]);
+    pole = hangingEdge([along(0) * sign, along(8), -along(4)]);
   return turnRaw(chest, new Vector3(pole[0] * sign, -pole[2], pole[1]));
 };
 
 // Where the knuckles point on a handle whose edge points there, for an arm that goes in this direction: as far round the handle as the
-// forearm asks, see rolled.
+// forearm asks, see rollWrist.
 const straightKnuckles = (edge, handle, direction) => {
   const square = handle.clone().cross(edge),
     alongEdge = direction.dot(edge),
     acrossEdge = direction.dot(square),
-    angle = rolled(alongEdge, acrossEdge);
+    angle = rollWrist(alongEdge, acrossEdge);
   return edge.clone().multiplyScalar(Math.cos(angle)).addScaledVector(square, Math.sin(angle));
 };
 
@@ -114,7 +128,7 @@ const toModel = point => new Vector3(-point[0] * CM, -point[2] * CM, point[1] * 
 // holds a weapon of its own at pose.l, pointing along ld with its edge to le, and bones.w2 is where that is; both elbows then stay close to
 // the
 // body. turns: extra { crest, tail } degrees.
-export function solve(pose, turns = {}) {
+export function solvePose(pose, turns = {}) {
   const bones = {},
     bend = pose.c,
     yaw = bend[1] * 0.45 + (pose.hy || 0),
@@ -122,7 +136,7 @@ export function solve(pose, turns = {}) {
     lean = bend[0],
     lying = pose.go ? 0 : Math.min(1, Math.max(0, (Math.abs(lean) - 40) / 35)),
     leftHolds = pose.lw ?? 1;
-  const hips = add(pointAt(0, 0, 70 / SC), toModel(pose.p)),
+  const hips = add(pointAt(0, 0, 70 / MODEL_SCALE), toModel(pose.p)),
     hipShare = 0.4 + 0.6 * lying;
   bones.root = new Matrix4();
   bones.pelvis = rigid(turnZX(yaw, lean * hipShare), JOINTS.pelvis, hips);
@@ -155,9 +169,9 @@ export function solve(pose, turns = {}) {
     edge = flatTo(toModel(pose.e), direction),
     blow = (1 - (pose.led ?? 1)) * (pose.low ?? 1),
     drawn = pose.hs != null ? pose.hs * CM : 17,
-    span = drawn > 13 && drawn < 30 ? drawn + (13 - drawn) * blow * flat(direction.z) : drawn,
+    span = drawn > 13 && drawn < 30 ? drawn + (13 - drawn) * blow * levelness(direction.z) : drawn,
     held = pose.l && toModel(pose.l),
-    led = HANDLING.neck.on && !pose.bare ? (pose.led ?? 1) : 0;
+    led = HANDLING_RULES.neck.on && !pose.bare ? (pose.led ?? 1) : 0;
   // span: how far apart the hands are. In a level blow the upper hand slides down to the lower one, so that both arms get long; on a spear
   // they stay apart.
   // How a hand sits on what it holds: its shoulder, its wrist, and where its knuckles and its weapon point.
@@ -212,18 +226,18 @@ export function solve(pose, turns = {}) {
       };
     const level = (point, direction, hands) => {
       point.z -=
-        lowered(neck.z - (point.z - (hands > 1 ? (direction.z * span) / 2 : 0)), TORSO, direction.z, blow, point.z) * (pose.low ?? 1);
-      const share = blow * flat(direction.z),
+        lowerWeapon(neck.z - (point.z - (hands > 1 ? (direction.z * span) / 2 : 0)), TORSO, direction.z, blow, point.z) * (pose.low ?? 1);
+      const share = blow * levelness(direction.z),
         own = point === fist ? ['r'] : ['l'];
       const over = () => Math.max(...(hands > 1 ? ['r', 'l'] : own).map(armReach));
       if (share > 0) {
         const from = hands > 1 ? neck : transform(chest, JOINTS['upperarm_' + own[0]]),
           outwards = new Vector3(point.x - from.x, point.y - from.y, 0),
           was = point.clone();
-        const wide = soft(outwards.length() / 25);
+        const wide = smoothStep(outwards.length() / 25);
         if (wide > 0.01) {
           outwards.normalize();
-          const want = HANDLING.level.arms * (UPPER_ARM + FOREARM);
+          const want = HANDLING_RULES.level.arms * (UPPER_ARM + FOREARM);
           if (over() < want) {
             let least = 0,
               greatest = 30;
@@ -246,13 +260,13 @@ export function solve(pose, turns = {}) {
       swapAxes = vector => [vector.x, vector.z, vector.y],
       chop =
         (pose.low ?? 1) && drawn < 30
-          ? lined(
+          ? lineUpWeapon(
               swapAxes(from),
-              HANDLING.level.arms * (UPPER_ARM + FOREARM) + 6,
+              HANDLING_RULES.level.arms * (UPPER_ARM + FOREARM) + 6,
               swapAxes(mid),
               swapAxes(direction),
               swapAxes(edge),
-              105 / SC,
+              105 / MODEL_SCALE,
             )
           : null;
     if (chop) {
@@ -289,15 +303,15 @@ export function solve(pose, turns = {}) {
       body = {
         trunk: [transform(bones.pelvis, JOINTS.pelvis).toArray(), neck.toArray()],
         ball: transform(bones.head, HEAD_CENTRE).toArray(),
-        thick: BODY_SMALL.trunk,
-        round: BODY_SMALL.head,
+        thick: PLAYER_BODY_SIZE.trunk,
+        round: PLAYER_BODY_SIZE.head,
       },
       front = turnRaw(chest, FORWARD).toArray(),
-      long = (drawn < 30 ? 95 : 150) / SC,
+      long = (drawn < 30 ? 95 : 150) / MODEL_SCALE,
       weaponLine = (point, direction) => [
         point
           .clone()
-          .addScaledVector(direction, -18 / SC)
+          .addScaledVector(direction, -18 / MODEL_SCALE)
           .toArray(),
         point.clone().addScaledVector(direction, long).toArray(),
       ];
@@ -311,7 +325,7 @@ export function solve(pose, turns = {}) {
       },
       bothHands = leftHolds > 0.5 && !pose.ld;
     if (!pose.bare) {
-      const shift = freed(
+      const shift = keepHandsOffBody(
         [fist.toArray(), ...(bothHands ? [fist.clone().addScaledVector(direction, -span).toArray()] : [])],
         [weaponLine(fist, direction)],
         body,
@@ -321,7 +335,7 @@ export function solve(pose, turns = {}) {
       if (shift) fist.add(new Vector3(...shift));
       if (pose.ld) {
         const leftDirection = toModel(pose.ld).normalize(),
-          shift = freed([held.toArray()], [weaponLine(held, leftDirection)], body, front, [limb('l', 1, held)]);
+          shift = keepHandsOffBody([held.toArray()], [weaponLine(held, leftDirection)], body, front, [limb('l', 1, held)]);
         if (shift) held.add(new Vector3(...shift));
       }
     }
@@ -334,12 +348,12 @@ export function solve(pose, turns = {}) {
       rightWrist = right.wrist,
       left = seat('l', 1),
       shift = new Vector3(),
-      roomFor = (wrist, holds) => counted(wrist.toArray(), neck, UPPER_ARM + FOREARM, holds),
+      roomFor = (wrist, holds) => reachWhileLettingGo(wrist.toArray(), neck, UPPER_ARM + FOREARM, holds),
       rightRoom = roomFor(rightWrist, 1),
       leftRoom = roomFor(left.wrist, pose.ld ? 1 : Math.max(0, leftHolds * 2 - 1));
     const pushOut = (wrist, room) => {
       const shifted = wrist.clone().add(shift).toArray(),
-        moved = away(shifted, neck, room);
+        moved = awayFromNeck(shifted, neck, room);
       if (moved !== shifted) shift.add(new Vector3(...moved).sub(new Vector3(...shifted)));
       return moved !== shifted;
     };
@@ -373,7 +387,7 @@ export function solve(pose, turns = {}) {
       UPPER_ARM,
       FOREARM,
       elbowOf(chest, sign, sub(wrist, shoulder).normalize()),
-      stretch(UPPER_ARM + FOREARM, Infinity),
+      limitReach(UPPER_ARM + FOREARM, Infinity),
     );
     bones[named('upperarm')] = rigid(
       turnBetween(alongHand, FORWARD, sub(elbow, shoulder), add(turnRaw(chest, FORWARD), new Vector3(0, 0, 0.6))),
@@ -424,7 +438,7 @@ export function solve(pose, turns = {}) {
   if (pose.ld) bones.w2 = lies.l;
   // Dash, roll and jump: carry the finished body along, turned and tumbled as a whole. A deep bend in those is a tuck.
   if (pose.go) {
-    const pivot = toModel(PIVOT),
+    const pivot = toModel(TUMBLE_PIVOT),
       turn = turnZ(-pose.turn),
       whole = turn.clone().multiply(turnX(pose.flip)),
       target = transform(turn, add(pivot, new Vector3(0, 0, pose.rise * CM))).add(toModel(pose.go));
@@ -433,9 +447,9 @@ export function solve(pose, turns = {}) {
   }
   for (const matrix of new Set(Object.values(bones))) {
     const elements = matrix.elements;
-    elements[12] *= SC;
-    elements[13] *= SC;
-    elements[14] *= SC;
+    elements[12] *= MODEL_SCALE;
+    elements[13] *= MODEL_SCALE;
+    elements[14] *= MODEL_SCALE;
   } // positions in real centimetres
   return bones;
 }
@@ -450,17 +464,20 @@ function turnRaw(matrix, vector) {
 }
 
 // Where the victory finger sits, in the resting model's space (real centimetres).
-export const FINGER = (() => {
+export const VICTORY_FINGER = (() => {
   const wrist = JOINTS.hand_l,
     direction = dirTo(JOINTS.hand_l, JOINTS.end_l),
     place = wrist
       .clone()
-      .addScaledVector(direction, 8 + 4 + (3 + 9 / SC) / 2)
+      .addScaledVector(direction, 8 + 4 + (3 + 9 / MODEL_SCALE) / 2)
       .addScaledVector(FORWARD, 4);
-  return { m: basis(direction, FORWARD).setPosition(place.multiplyScalar(SC)), size: [(3 + 9 / SC) * SC, 4.3 * SC, 4.3 * SC] };
+  return {
+    m: basis(direction, FORWARD).setPosition(place.multiplyScalar(MODEL_SCALE)),
+    size: [(3 + 9 / MODEL_SCALE) * MODEL_SCALE, 4.3 * MODEL_SCALE, 4.3 * MODEL_SCALE],
+  };
 })();
 // Between two poses, share from 0 to 1.
-export const mix = (from, to, share) => {
+export const mixPoses = (from, to, share) => {
   const mixed = {};
   for (const part in to) {
     const start = part in from ? from[part] : part === 'hy' ? 0 : to[part];
@@ -468,7 +485,7 @@ export const mix = (from, to, share) => {
       ? to[part].map((value, i) => start[i] + (value - start[i]) * share)
       : start + (to[part] - start) * share;
   }
-  if ('led' in from || 'led' in to) mixed.led = ledOf(from, to, share);
+  if ('led' in from || 'led' in to) mixed.led = ruleShareBetween(from, to, share);
   if ('low' in from || 'low' in to) mixed.low = (from.low ?? 1) + ((to.low ?? 1) - (from.low ?? 1)) * share;
   return mixed;
 };

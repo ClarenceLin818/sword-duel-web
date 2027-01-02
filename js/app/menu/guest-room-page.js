@@ -1,17 +1,17 @@
 // The waiting room as a guest sees it.
-import { tripOf, landOf } from '../../engines/boss-levels.js';
-import { RUN } from '../../rules/run.js';
-import { wname } from '../settings.js';
+import { levelOrRunById, levelById } from '../../engines/boss-levels.js';
+import { RUN_RULES } from '../../rules/run.js';
+import { weaponLabel } from '../settings.js';
 import { BOSSES } from '../../engines/bosses.js';
 
 export function guestRoomPage({ game, note, list, room, weapon, go, act, teams, brawlers, swap }) {
   const describeTrip = () => {
-    if (game.invited === RUN.id) return `You’ll go on a Run together: ${list(RUN.stops)}, one after the other.`;
-    const level = landOf(game.invited);
+    if (game.invited === RUN_RULES.id) return `You’ll go on a Run together: ${list(RUN_RULES.stops)}, one after the other.`;
+    const level = levelById(game.invited);
     return `You’ll cross ${level.name} together, from ${level.start} to ${level.boss}.`;
   };
   return () =>
-    tripOf(game.invited)
+    levelOrRunById(game.invited)
       ? {
           h: 'Waiting room',
           sub: game.busy
@@ -19,7 +19,7 @@ export function guestRoomPage({ game, note, list, room, weapon, go, act, teams, 
             : `${game.room[0]?.name || 'The host'} starts the game when everyone is here.`,
           big: 1,
           rows: [
-            note(`${describeTrip()} Difficulty: ${wname(game.hostLevel)}.`),
+            note(`${describeTrip()} Difficulty: ${weaponLabel(game.hostLevel)}.`),
             ...room(),
             weapon(),
             go('How to play', 'how'),

@@ -1,36 +1,40 @@
 // The chest class: what every chest on every map does. Asked for by Clarence, 31 Dec 2026, so that there can be other chests for other maps
 // without writing one anew. A chest has four parts, and each can change without the others:
 //   the chest itself   Chest, below: it stands in the way, opens, lets what is in it rise, and gives every player one of their own
-//   its tier           TIER: which table it draws from. 1 stands on the way: found, or behind a group of mobs or a mini-boss. 2 only stands
+//   its tier           CHEST_TIERS: which table it draws from. 1 stands on the way: found, or behind a group of mobs or a mini-boss. 2 only
+//   stands
 //   behind the boss
-//   its look           LOOK: model, colours, how it opens, glow and sound. One for each map, on its card (chests), or for one chest in its
+//   its look           CHEST_LOOKS: model, colours, how it opens, glow and sound. One for each map, on its card (chests), or for one chest
+//   in its
 //   place (look)
-//   what is in it      LOOT: a table for each tier, drawn by the seed of the game, so it is the same for everybody who plays together, and
+//   what is in it      LOOT_BY_TIER: a table for each tier, drawn by the seed of the game, so it is the same for everybody who plays
+//   together, and
 //   in every replay
 // A map lists its chests in <name>-places.js as CHESTS, any number of them (up to 30): { tier, at, face, up, r, size, after, holds, look }.
 // at, face: where it stands and the place it faces. up: the storey. r: how much room it takes. size: wide, deep, high, in metres. after: it
 // can only be used once the boss is beaten. holds: always this, instead of the draw.
 // How it is drawn is in chest-view.js.
-import { TYPES } from '../definitions/numbers.js';
-import { roll } from './run.js';
-import { STEP } from './sim.js';
-import { ITEM, full, gives } from '../definitions/items.js';
+import { ENEMY_TYPES } from '../definitions/numbers.js';
+import { randomAt } from './run.js';
+import { STEP_SECONDS } from './sim.js';
+import { ITEMS_BY_ID, hasMost, giveItem } from '../definitions/items.js';
 import { LEVELS } from '../definitions/catalog.js';
-import { TOOL, given } from './player-tools.js';
+import { TOOL_RULES, giveTool } from './player-tools.js';
 
 // near: how close the player has to stand. shows: how many seconds after it opens its treasure has come up. gives: how long that takes to
 // reach whoever picks it up. button: the number for the map that means the button for both.
-export const BOX = { near: 1.75, shows: 0.57, gives: 0.3, button: 6 };
+export const CHEST_RULES = { near: 1.75, shows: 0.57, gives: 0.3, button: 6 };
 
 // ---------- what is in it ----------
 // Asked for by Clarence, 30 Dec 2026: every chest holds something else each time, drawn from what chests of its tier can hold. The shotgun
 // is never in one.
-// Each line: item: its name in ITEM. weight: how much likelier than one with weight 1. times: how many Souls: as many as a Tank on this map
+// Each line: item: its name in ITEMS_BY_ID. weight: how much likelier than one with weight 1. times: how many Souls: as many as a Tank on
+// this map
 // is worth, times one of these. from: only on maps of this tier and higher.
 // Two chests of the same tier on a map never hold the same, unless there are more of them than things. Whoever already has as many of it as
 // one can have finds Souls instead, see twice.
 // In tier 2 there is nothing but Souls as long as there are no secondary weapons, so at least how many is left to chance.
-export const LOOT = {
+export const LOOT_BY_TIER = {
   1: [
     { item: 'morepots', weight: 1 },
     { item: 'spin', weight: 1 },
@@ -39,11 +43,11 @@ export const LOOT = {
   2: [{ item: 'souls', weight: 1, times: [3, 4, 5] }],
 };
 
-export const LEAST = 30,
-  purseOf = tier => TYPES.tank.souls[tier] || LEAST; // LEAST: on Scout Island, which has no Tanks
-export const TIER = { 1: { loot: LOOT[1] }, 2: { loot: LOOT[2] } };
+export const LEAST_SOULS = 30,
+  soulsInChest = tier => ENEMY_TYPES.tank.souls[tier] || LEAST_SOULS; // LEAST_SOULS: on Scout Island, which has no Tanks
+export const CHEST_TIERS = { 1: { loot: LOOT_BY_TIER[1] }, 2: { loot: LOOT_BY_TIER[2] } };
 // One line out of a list, by a number from 0 to 1.
-export function picked(list, x) {
+export function pickFrom(list, x) {
   let left = x * list.reduce((sum, entry) => sum + entry.weight, 0);
   for (const entry of list) if ((left -= entry.weight) < 0) return entry;
   return list.at(-1);
@@ -51,17 +55,17 @@ export function picked(list, x) {
 
 // seed: the game's. chests: as a map lists them, in its order. tier: the map's. What is in each: holds, and purse, how many Souls if it is
 // Souls.
-export function dealt(seed, chests, tier) {
+export function dealLoot(seed, chests, tier) {
   const left = {};
   return chests.map((chest, index) => {
     const highest = chest.tier || 1,
-      chance = which => roll(seed ^ 0x5eed, index * 2 + which),
-      can = () => TIER[highest].loot.filter(entry => tier >= (entry.from || 0));
+      chance = which => randomAt(seed ^ 0x5eed, index * 2 + which),
+      can = () => CHEST_TIERS[highest].loot.filter(entry => tier >= (entry.from || 0));
     if (!left[highest]?.length) left[highest] = can();
-    const holds = chest.holds || picked(left[highest], chance(0)).item;
+    const holds = chest.holds || pickFrom(left[highest], chance(0)).item;
     left[highest] = left[highest].filter(entry => entry.item !== holds);
-    const times = TIER[highest].loot.find(entry => entry.item === 'souls')?.times || [1];
-    return { holds, purse: purseOf(tier) * times[Math.floor(chance(1) * times.length)] };
+    const times = CHEST_TIERS[highest].loot.find(entry => entry.item === 'souls')?.times || [1];
+    return { holds, purse: soulsInChest(tier) * times[Math.floor(chance(1) * times.length)] };
   });
 }
 
@@ -83,7 +87,7 @@ const OAK = {
   tiers: {},
 };
 
-export const LOOK = { oak: {} };
+export const CHEST_LOOKS = { oak: {} };
 const joined = (base, change = {}) => ({
   ...base,
   ...change,
@@ -94,9 +98,9 @@ const joined = (base, change = {}) => ({
 });
 
 // spot: the chest in its map's list. road: the map's id.
-export function lookOf(spot, road = '') {
+export function chestLookOf(spot, road = '') {
   const id = spot.look || LEVELS.find(level => level.id === road)?.chests || 'oak',
-    look = joined(OAK, LOOK[id]);
+    look = joined(OAK, CHEST_LOOKS[id]);
   return joined(look, look.tiers[spot.tier || 1]);
 }
 
@@ -109,7 +113,7 @@ const set = (list, index, value) => list.map((x, position) => (position === inde
 export class Chest {
   // number: its number on the map, from 0. drawn: what dealt gave it. tier: the map's.
   constructor(spot, number, drawn, tier) {
-    Object.assign(this, { spot, n: number, id: `chest ${number + 1}`, bit: 1 << number, instead: purseOf(tier), ...drawn });
+    Object.assign(this, { spot, n: number, id: `chest ${number + 1}`, bit: 1 << number, instead: soulsInChest(tier), ...drawn });
   }
   open(state) {
     return state.lids[this.n];
@@ -134,7 +138,7 @@ export class Chest {
     return !this.owns(player) && this.taking(player) < 0 && (!this.spot.after || won);
   } // is there something to do with it for them?
   offer(state, player) {
-    return this.open(state) < 0 ? 'Open the chest' : ITEM[this.gift(player)].offer;
+    return this.open(state) < 0 ? 'Open the chest' : ITEMS_BY_ID[this.gift(player)].offer;
   }
   // The button: the first press opens it, the next one picks up what is in it, both asked for by Clarence. True if it has just been opened.
   press(state, player) {
@@ -148,8 +152,8 @@ export class Chest {
   // One step for one player. True when it has just reached them. A press while it is still coming up counts once it has.
   comes(state, player) {
     const time = this.taking(player);
-    if (time >= 0 && time < 9 && this.open(state) >= BOX.shows) player.takes = set(player.takes, this.n, time + STEP);
-    return !this.owns(player) && this.taking(player) >= BOX.gives;
+    if (time >= 0 && time < 9 && this.open(state) >= CHEST_RULES.shows) player.takes = set(player.takes, this.n, time + STEP_SECONDS);
+    return !this.owns(player) && this.taking(player) >= CHEST_RULES.gives;
   }
   // Then it is theirs for good. There is one in it for everybody. now: the fight's clock.
   empties(player, now) {
@@ -157,24 +161,25 @@ export class Chest {
       amount = this.worth(player);
     player.emptied |= this.bit;
     if (id === 'souls') player.souls += amount;
-    else if (TOOL[id]) given(player, id, now);
-    else gives(player, id);
+    else if (TOOL_RULES[id]) giveTool(player, id, now);
+    else giveItem(player, id);
     return { what: id, amount };
   }
 }
 
 // What a player has of so many chests before they touch any, and how the chests stand then. One step of their lids.
-export const untouched = count => ({ takes: Array(count).fill(-1), emptied: 0, had: 0 }),
+export const untouchedChests = count => ({ takes: Array(count).fill(-1), emptied: 0, had: 0 }),
   shut = count => Array(count).fill(-1);
-export const lidsOn = state => {
-  if (state.lids.some(time => time >= 0 && time < 9)) state.lids = state.lids.map(time => (time >= 0 && time < 9 ? time + STEP : time));
+export const openLids = state => {
+  if (state.lids.some(time => time >= 0 && time < 9))
+    state.lids = state.lids.map(time => (time >= 0 && time < 9 ? time + STEP_SECONDS : time));
 };
 
 // Which chests hold what somebody has already who comes with this bag.
-export const known = (chests, bag) =>
-  chests.reduce((count, chest) => (chest.holds !== 'souls' && full({ bag }, chest.holds) ? count | chest.bit : count), 0);
+export const chestsAlreadyKnown = (chests, bag) =>
+  chests.reduce((count, chest) => (chest.holds !== 'souls' && hasMost({ bag }, chest.holds) ? count | chest.bit : count), 0);
 // Whether these fields make sense when they come over the network: count chests.
 const seconds = (list, count) => Array.isArray(list) && list.length === count && list.every(Number.isFinite),
   bits = (x, count) => Number.isInteger(x) && x >= 0 && x < 2 ** count;
-export const sound = (state, us, count) =>
+export const isValidChestState = (state, us, count) =>
   seconds(state.lids, count) && us.every(player => seconds(player.takes, count) && bits(player.emptied, count) && bits(player.had, count));

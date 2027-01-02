@@ -4,7 +4,7 @@
 // floor, tag: which thing it belongs to, for tools/kingdom-clips.mjs.
 const DEGREE = Math.PI / 180;
 // Their colours, on top of those of the arena (data/arenas/kingdom/).
-export const PAINT = {
+export const PAINT_COLORS = {
   stoneWarm: { hex: '#8D877C' },
   stoneMid: { hex: '#7B7A7C' },
   rockA: { hex: '#7D7B78' },
@@ -60,7 +60,7 @@ export const PAINT = {
   flower2: { hex: '#F2D35B' },
   log: { hex: '#5B4030' },
 };
-export const TRIM = { trim: true, castShadow: false };
+export const TRIM_MATERIAL = { trim: true, castShadow: false };
 const PLACED = {
   tower: -1,
   flag: 2,
@@ -104,7 +104,7 @@ const PLACED = {
   dead: -1,
 }; // those that are placed by x and z, and which of their words is a turn
 
-export const town = tools => {
+export const townProps = tools => {
   const { ground, floorAt, land, on, beam, R: random, rr: randomIn, pick, solid, add: raw } = tools,
     wilds = [];
   let tag,
@@ -203,7 +203,7 @@ export const town = tools => {
       );
   };
   function fire([x, y, z], scale) {
-    add('cylinder', [x, y + 0.04, z], [0, 0, 0], [1.7 * scale, 1.7 * scale, 0.12], 'ash', TRIM);
+    add('cylinder', [x, y + 0.04, z], [0, 0, 0], [1.7 * scale, 1.7 * scale, 0.12], 'ash', TRIM_MATERIAL);
     for (let i = 0; i < 10; i++)
       add(
         'box',
@@ -211,7 +211,7 @@ export const town = tools => {
         [0, i * 36 + randomIn(-9, 9), 0],
         [0.34 * scale, 0.44 * scale, randomIn(0.3, 0.46) * scale],
         i % 3 ? 'stoneDark' : 'stoneLight',
-        TRIM,
+        TRIM_MATERIAL,
       );
     for (let i = 0; i < 6; i++)
       add(
@@ -220,7 +220,7 @@ export const town = tools => {
         [-50, i * 60, 0],
         [1.15 * scale, 0.2 * scale, 0.2 * scale],
         i % 2 ? 'plank' : 'log',
-        TRIM,
+        TRIM_MATERIAL,
       );
     flames([x, y + 0.2 * scale, z], 1.25 * scale);
     flames([x + 0.2 * scale, y + 0.15 * scale, z - 0.25 * scale], 0.8 * scale);
@@ -236,13 +236,16 @@ export const town = tools => {
         [0, halfLong, 0],
         [0.15 * scale, 0.15 * scale, 0.42 * scale],
         'iron',
-        TRIM,
+        TRIM_MATERIAL,
       );
     }
-    add('cone', [x, y + 0.42 * scale, z], [180, 0, 0], [0.95 * scale, 0.95 * scale, 0.5 * scale], 'iron', { sides: 8, ...TRIM });
-    add('cylinder', [x, y + 0.62 * scale, z], [0, 0, 0], [1.1 * scale, 1.1 * scale, 0.42 * scale], 'dark', { sides: 8, ...TRIM });
-    add('cylinder', [x, y + 0.84 * scale, z], [0, 0, 0], [1.26 * scale, 1.26 * scale, 0.12 * scale], 'iron', { sides: 8, ...TRIM });
-    add('cylinder', [x, y + 0.9 * scale, z], [0, 0, 0], [1 * scale, 1 * scale, 0.06 * scale], 'ash', { sides: 8, ...TRIM });
+    add('cone', [x, y + 0.42 * scale, z], [180, 0, 0], [0.95 * scale, 0.95 * scale, 0.5 * scale], 'iron', { sides: 8, ...TRIM_MATERIAL });
+    add('cylinder', [x, y + 0.62 * scale, z], [0, 0, 0], [1.1 * scale, 1.1 * scale, 0.42 * scale], 'dark', { sides: 8, ...TRIM_MATERIAL });
+    add('cylinder', [x, y + 0.84 * scale, z], [0, 0, 0], [1.26 * scale, 1.26 * scale, 0.12 * scale], 'iron', {
+      sides: 8,
+      ...TRIM_MATERIAL,
+    });
+    add('cylinder', [x, y + 0.9 * scale, z], [0, 0, 0], [1 * scale, 1 * scale, 0.06 * scale], 'ash', { sides: 8, ...TRIM_MATERIAL });
     for (let i = 0; i < 5; i++)
       add(
         'box',
@@ -250,7 +253,7 @@ export const town = tools => {
         [0, i * 40, 0],
         [0.2 * scale, 0.2 * scale, 0.14 * scale],
         i % 2 ? 'flame' : 'log',
-        TRIM,
+        TRIM_MATERIAL,
       );
     flames([x, y + 0.92 * scale, z], scale);
   };
@@ -267,28 +270,28 @@ export const town = tools => {
         [0, halfLong, 0],
         [0.2, 0.4, 1.1],
         'window',
-        TRIM,
+        TRIM_MATERIAL,
       );
   };
   const flag = (x, z, yaw, height = 5, y = ground(x, z), stop = true) => {
     const tools = thing([x, y, z], yaw);
     tools('cylinder', [0, height / 2 - 0.3, 0], [0, 0, 0], [0.2, 0.2, height + 0.6], 'plank2', { sides: 6, trim: true });
     tools('cone', [0, height + 0.25, 0], [0, 0, 0], [0.3, 0.3, 0.5], 'gold', { sides: 6, trim: true });
-    tools('box', [0.1, height - 0.2, 0], [0, 0, 0], [0.12, 1.5, 0.12], 'plank2', TRIM);
+    tools('box', [0.1, height - 0.2, 0], [0, 0, 0], [0.12, 1.5, 0.12], 'plank2', TRIM_MATERIAL);
     tools('box', [0.12, height - 1.4, 0], [0, 0, 0], [0.07, 1.25, 2.3], 'banner', { trim: true });
     bell(tools, [0.18, height - 1.3, 0], 0.55);
     if (stop) block(x, z, 0.16);
   };
   // The sign of the kingdom, a golden bell
   function bell(tools, [ahead, up, right], scale) {
-    tools('box', [ahead, up, right], [0, 0, 0], [0.05, 0.72 * scale, 0.8 * scale], 'gold', TRIM);
-    tools('box', [ahead, up - 0.42 * scale, right], [0, 0, 0], [0.05, 1.05 * scale, 0.18 * scale], 'gold', TRIM);
-    tools('box', [ahead, up + 0.5 * scale, right], [0, 0, 0], [0.05, 0.3 * scale, 0.24 * scale], 'gold', TRIM);
+    tools('box', [ahead, up, right], [0, 0, 0], [0.05, 0.72 * scale, 0.8 * scale], 'gold', TRIM_MATERIAL);
+    tools('box', [ahead, up - 0.42 * scale, right], [0, 0, 0], [0.05, 1.05 * scale, 0.18 * scale], 'gold', TRIM_MATERIAL);
+    tools('box', [ahead, up + 0.5 * scale, right], [0, 0, 0], [0.05, 0.3 * scale, 0.24 * scale], 'gold', TRIM_MATERIAL);
   }
   const lamp = (x, z, y = ground(x, z)) => {
-    add('box', [x, y + 1.4, z], [0, 0, 0], [0.17, 0.17, 3.2], 'dark', TRIM);
-    add('box', [x, y + 3.2, z], [0, 0, 0], [0.44, 0.44, 0.5], 'window', TRIM);
-    add('box', [x, y + 3.5, z], [0, 0, 0], [0.6, 0.6, 0.16], 'dark', TRIM);
+    add('box', [x, y + 1.4, z], [0, 0, 0], [0.17, 0.17, 3.2], 'dark', TRIM_MATERIAL);
+    add('box', [x, y + 3.2, z], [0, 0, 0], [0.44, 0.44, 0.5], 'window', TRIM_MATERIAL);
+    add('box', [x, y + 3.5, z], [0, 0, 0], [0.6, 0.6, 0.16], 'dark', TRIM_MATERIAL);
     if (floorAt(x, z).d < 0) block(x, z, 0.12);
   };
   const crate = (x, z, width = 0.9, yaw = randomIn(0, 90)) => {
@@ -300,14 +303,15 @@ export const town = tools => {
     ]);
     const tools = thing(on(x, z), yaw);
     tools('box', [0, width / 2, 0], [0, 0, 0], [width, width, width], 'plank');
-    for (const up of [0.12, 0.88]) tools('box', [0, width * up, 0], [0, 0, 0], [width * 1.06, width * 1.06, width * 0.14], 'plank2', TRIM);
+    for (const up of [0.12, 0.88])
+      tools('box', [0, width * up, 0], [0, 0, 0], [width * 1.06, width * 1.06, width * 0.14], 'plank2', TRIM_MATERIAL);
     wallOff(x, z, width / 2, width / 2, yaw);
   };
   const barrel = (x, z) => {
     [x, z] = settle('barrel', x, z, 0, 0.48);
     const tools = thing(on(x, z), randomIn(0, 60));
     tools('cylinder', [0, 0.55, 0], [0, 0, 0], [0.85, 0.85, 1.1], 'plank', { sides: 9 });
-    for (const up of [0.25, 0.85]) tools('cylinder', [0, up, 0], [0, 0, 0], [0.92, 0.92, 0.12], 'iron', { sides: 9, ...TRIM });
+    for (const up of [0.25, 0.85]) tools('cylinder', [0, up, 0], [0, 0, 0], [0.92, 0.92, 0.12], 'iron', { sides: 9, ...TRIM_MATERIAL });
     block(x, z, 0.44);
   };
   const hay = (x, z, yaw = 0, big = true) => {
@@ -328,7 +332,7 @@ export const town = tools => {
       : [[0, 0.6, 0]]) {
       tools('cylinder', [ahead, up, right], [90, 0, 0], [1.25, 1.25, 1.6], random() < 0.5 ? 'hay' : 'hay2', { sides: 9 });
       for (const side of [-1, 1])
-        tools('cylinder', [ahead + side * 0.81, up, right], [90, 0, 0], [0.7, 0.7, 0.04], 'hay2', { sides: 9, ...TRIM });
+        tools('cylinder', [ahead + side * 0.81, up, right], [90, 0, 0], [0.7, 0.7, 0.04], 'hay2', { sides: 9, ...TRIM_MATERIAL });
     }
     wallOff(x, z, 0.8, big ? 1.45 : 0.6, yaw);
   };
@@ -346,8 +350,8 @@ export const town = tools => {
     for (const side of [-1, 1]) {
       tools('box', [0, 1.28, side * 0.75], [0, 0, 0], [2.5, 0.1, 0.55], 'plank2');
       tools('cylinder', [0.1, 0.6, side * 0.9], [0, 0, 90], [1.25, 1.25, 0.14], 'plank2', { sides: 10 });
-      tools('cylinder', [0.1, 0.6, side * 0.98], [0, 0, 90], [0.4, 0.4, 0.06], 'iron', { sides: 8, ...TRIM });
-      tools('box', [1.9, 0.75, side * 0.5], [-12, 0, 0], [1.6, 0.1, 0.1], 'plank2', TRIM);
+      tools('cylinder', [0.1, 0.6, side * 0.98], [0, 0, 90], [0.4, 0.4, 0.06], 'iron', { sides: 8, ...TRIM_MATERIAL });
+      tools('box', [1.9, 0.75, side * 0.5], [-12, 0, 0], [1.6, 0.1, 0.1], 'plank2', TRIM_MATERIAL);
     }
     if (load) {
       tools('cylinder', [-0.4, 1.65, 0], [0, 0, 90], [1.1, 1.1, 1.3], 'hay', { sides: 9 });
@@ -365,15 +369,15 @@ export const town = tools => {
     ]);
     const tools = thing(on(x, z), yaw);
     tools('box', [0, 0.5, 0], [0, 0, 0], [0.9, 2.3, 1], 'plank');
-    tools('box', [0, 1.04, 0], [0, 0, 0], [1.1, 2.5, 0.1], 'plank2', TRIM);
+    tools('box', [0, 1.04, 0], [0, 0, 0], [1.1, 2.5, 0.1], 'plank2', TRIM_MATERIAL);
     for (const side of [-1, 1])
-      for (const ahead of [-0.75, 0.6]) tools('box', [ahead, 1.2, side * 1.15], [0, 0, 0], [0.12, 0.12, 2.4], 'plank2', TRIM);
+      for (const ahead of [-0.75, 0.6]) tools('box', [ahead, 1.2, side * 1.15], [0, 0, 0], [0.12, 0.12, 2.4], 'plank2', TRIM_MATERIAL);
     for (let i = 0; i < 5; i++) tools('box', [-0.05, 2.45, -1.04 + i * 0.52], [14, 0, 0], [1.9, 0.52, 0.1], i % 2 ? 'white' : material);
     tools('box', [-0.6, 1.4, 0], [0, 0, 0], [0.08, 2.2, 1.9], 'plank2');
     for (let i = 0; i < 4; i++)
       tools('cylinder', [randomIn(-0.2, 0.25), 1.2, -0.8 + i * 0.5], [0, 0, 0], [0.36, 0.36, 0.3], pick(['flower', 'flower2', 'hedge2']), {
         sides: 7,
-        ...TRIM,
+        ...TRIM_MATERIAL,
       });
     wallOff(x, z, 0.62, 1.2, yaw);
   };
@@ -393,13 +397,13 @@ export const town = tools => {
         i ? {} : {},
       );
     }
-    tools('cylinder', [0, height + 0.12, 0], [0, 18, 0], [2.25 * right, 2.25 * right, 0.26], 'gold', { sides: 10, ...TRIM });
+    tools('cylinder', [0, height + 0.12, 0], [0, 18, 0], [2.25 * right, 2.25 * right, 0.26], 'gold', { sides: 10, ...TRIM_MATERIAL });
     tools('cone', [0, height + (0.95 * right) / 1.6 + 0.2, 0], [0, 18, 0], [2.3 * right, 2.3 * right, right * 1.25], material, {
       sides: 10,
     });
-    tools('cylinder', [0, height + right * 1.25 + 0.3, 0], [0, 0, 0], [0.1, 0.1, 0.9], 'plank2', { sides: 5, ...TRIM });
-    tools('box', [0.3, height + right * 1.25 + 0.6, 0], [0, 0, 0], [0.6, 0.04, 0.34], 'gold', TRIM);
-    tools('box', [right * 0.96, height * 0.44, 0], [0, 0, 0], [0.1, 0.9, height * 0.86], 'dark', TRIM);
+    tools('cylinder', [0, height + right * 1.25 + 0.3, 0], [0, 0, 0], [0.1, 0.1, 0.9], 'plank2', { sides: 5, ...TRIM_MATERIAL });
+    tools('box', [0.3, height + right * 1.25 + 0.6, 0], [0, 0, 0], [0.6, 0.04, 0.34], 'gold', TRIM_MATERIAL);
+    tools('box', [right * 0.96, height * 0.44, 0], [0, 0, 0], [0.1, 0.9, height * 0.86], 'dark', TRIM_MATERIAL);
     block(x, z, right);
   };
   const rack = (x, z, yaw) => {
@@ -411,15 +415,15 @@ export const town = tools => {
     ]);
     const tools = thing(on(x, z), yaw);
     for (const side of [-1, 1]) tools('box', [0, 0.75, side * 1.1], [0, 0, 0], [0.5, 0.14, 1.5], 'plank2');
-    for (const up of [0.6, 1.35]) tools('box', [0, up, 0], [0, 0, 0], [0.12, 2.3, 0.12], 'plank', TRIM);
+    for (const up of [0.6, 1.35]) tools('box', [0, up, 0], [0, 0, 0], [0.12, 2.3, 0.12], 'plank', TRIM_MATERIAL);
     for (let i = 0; i < 4; i++) {
       const right = -0.75 + i * 0.5;
       if (i % 2) {
-        tools('box', [0.14, 1.0, right], [-7, 0, 0], [0.06, 0.14, 1.7], 'steel', TRIM);
-        tools('box', [0.1, 0.5, right], [-7, 0, 0], [0.1, 0.44, 0.08], 'gold', TRIM);
+        tools('box', [0.14, 1.0, right], [-7, 0, 0], [0.06, 0.14, 1.7], 'steel', TRIM_MATERIAL);
+        tools('box', [0.1, 0.5, right], [-7, 0, 0], [0.1, 0.44, 0.08], 'gold', TRIM_MATERIAL);
       } else {
         tools('box', [0.16, 0.95, right], [-7, 0, 0], [0.08, 0.5, 0.75], 'banner');
-        tools('box', [0.21, 1, right], [-7, 0, 0], [0.05, 0.16, 0.3], 'gold', TRIM);
+        tools('box', [0.21, 1, right], [-7, 0, 0], [0.05, 0.16, 0.3], 'gold', TRIM_MATERIAL);
       }
     }
     wallOff(x, z, 0.3, 1.2, yaw);
@@ -438,7 +442,7 @@ export const town = tools => {
     tools('cylinder', [0, 1.25, 0], [0, 0, 0], [0.7, 0.7, 0.95], 'hay', { sides: 8 });
     tools('box', [0, 1.5, 0], [0, 0, 0], [0.2, 1.8, 0.2], 'plank2');
     tools('box', [0.1, 1.35, 0.85], [0, 0, 0], [0.12, 0.75, 0.9], 'banner');
-    tools('box', [0.17, 1.35, 0.85], [0, 0, 0], [0.05, 0.3, 0.36], 'gold', TRIM);
+    tools('box', [0.17, 1.35, 0.85], [0, 0, 0], [0.05, 0.3, 0.36], 'gold', TRIM_MATERIAL);
     tools('cylinder', [0, 2.05, 0], [0, 0, 0], [0.5, 0.5, 0.5], 'hay2', { sides: 8 });
     block(x, z, 0.36);
   };
@@ -493,7 +497,7 @@ export const town = tools => {
         [0, yaw, 0],
         [1.2, 0.09, 0.32],
         'plank',
-        TRIM,
+        TRIM_MATERIAL,
       );
       add(
         'box',
@@ -501,7 +505,7 @@ export const town = tools => {
         [0, yaw + 45, 0],
         [0.23, 0.23, 0.31],
         'plank',
-        TRIM,
+        TRIM_MATERIAL,
       );
     });
     block(x, z, 0.14);
@@ -517,13 +521,14 @@ export const town = tools => {
         scale = side * (half + right - 0.15);
       tower(x - sin * scale, z + cos * scale, y, right, height, roof);
       solid.push([x - sin * scale, z + cos * scale, right - 0.05]);
-      tools('box', [0, height * 0.62, side * half * 0.8], [0, 0, -side * 38], [1.1, 0.5, 2], 'stoneLight', TRIM);
+      tools('box', [0, height * 0.62, side * half * 0.8], [0, 0, -side * 38], [1.1, 0.5, 2], 'stoneLight', TRIM_MATERIAL);
     }
     tools('box', [0, height - 0.55, 0], [0, 0, 0], [1.4, 2 * half + 1, 1.3], 'stone');
-    tools('box', [0, height + 0.15, 0], [0, 0, 0], [1.7, 2 * half + 0.6, 0.2], 'stoneLight', TRIM);
-    for (const right of [-0.6, 0, 0.6]) tools('box', [0, height + 0.5, right * half], [0, 0, 0], [1.5, 0.7, 0.6], 'stoneLight', TRIM);
+    tools('box', [0, height + 0.15, 0], [0, 0, 0], [1.7, 2 * half + 0.6, 0.2], 'stoneLight', TRIM_MATERIAL);
+    for (const right of [-0.6, 0, 0.6])
+      tools('box', [0, height + 0.5, right * half], [0, 0, 0], [1.5, 0.7, 0.6], 'stoneLight', TRIM_MATERIAL);
     for (const side of [-1, 1]) {
-      tools('box', [side * 0.76, height - 1.3, 0], [0, 0, 0], [0.08, 1.5, 1.9], 'banner', TRIM);
+      tools('box', [side * 0.76, height - 1.3, 0], [0, 0, 0], [0.08, 1.5, 1.9], 'banner', TRIM_MATERIAL);
       const piece = thing([x, y, z], yaw + (side < 0 ? 180 : 0));
       bell(piece, [0.84, height - 1.2, 0], 0.7);
     }
@@ -557,7 +562,7 @@ export const town = tools => {
             [Math.atan2(groundHeight - height, 0.3) / DEGREE, yaw + 180, 0],
             [randomIn(0.6, 0.7), randomIn(0.84, 0.94), 0.12],
             pick(['stoneLight', 'stoneMid', 'stoneWarm']),
-            { ...TRIM, floor: true },
+            { ...TRIM_MATERIAL, floor: true },
           );
         }
     }
@@ -565,19 +570,20 @@ export const town = tools => {
       roofFoot = toHeight + upperHeight,
       ahead = 0.15; // ahead is into the house
     tools('box', [dep / 2, toHeight / 2 - 1.5, 0], [0, 0, 0], [dep, width, toHeight + 3], 'stone');
-    tools('box', [dep / 2, 0, 0], [0, 0, 0], [dep + 0.3, width + 0.3, 0.9], 'stoneDark', TRIM);
+    tools('box', [dep / 2, 0, 0], [0, 0, 0], [dep + 0.3, width + 0.3, 0.9], 'stoneDark', TRIM_MATERIAL);
     tools('box', [dep / 2 - ahead, toHeight + upperHeight / 2, 0], [0, 0, 0], [dep + 0.3, width + 0.3, upperHeight], 'plaster');
-    for (const up of [toHeight, roofFoot - 0.13]) tools('box', [-0.33, up, 0], [0, 0, 0], [0.2, width + 0.5, 0.27], 'timber', TRIM);
+    for (const up of [toHeight, roofFoot - 0.13])
+      tools('box', [-0.33, up, 0], [0, 0, 0], [0.2, width + 0.5, 0.27], 'timber', TRIM_MATERIAL);
     for (const side of [-1, 1]) {
-      tools('box', [-0.33, toHeight + upperHeight / 2, (side * width) / 2], [0, 0, 0], [0.2, 0.3, upperHeight], 'timber', TRIM);
-      tools('box', [-0.33, toHeight + upperHeight / 2, side * width * 0.17], [0, 0, 0], [0.18, 0.2, upperHeight], 'timber', TRIM);
-      tools('box', [-0.32, toHeight + 1.25, side * width * 0.33], [0, 0, 0], [0.14, 0.85, 1.1], 'window', TRIM);
-      tools('box', [-0.44, toHeight + 0.6, side * width * 0.33], [0, 0, 0], [0.34, 1.1, 0.24], 'leaves', TRIM);
-      tools('box', [-0.04, 1.65, side * width * 0.32], [0, 0, 0], [0.14, 0.8, 0.95], 'window', TRIM);
-      tools('box', [-0.08, 2.25, side * width * 0.32], [0, 0, 0], [0.26, 1.1, 0.25], 'stoneLight', TRIM);
+      tools('box', [-0.33, toHeight + upperHeight / 2, (side * width) / 2], [0, 0, 0], [0.2, 0.3, upperHeight], 'timber', TRIM_MATERIAL);
+      tools('box', [-0.33, toHeight + upperHeight / 2, side * width * 0.17], [0, 0, 0], [0.18, 0.2, upperHeight], 'timber', TRIM_MATERIAL);
+      tools('box', [-0.32, toHeight + 1.25, side * width * 0.33], [0, 0, 0], [0.14, 0.85, 1.1], 'window', TRIM_MATERIAL);
+      tools('box', [-0.44, toHeight + 0.6, side * width * 0.33], [0, 0, 0], [0.34, 1.1, 0.24], 'leaves', TRIM_MATERIAL);
+      tools('box', [-0.04, 1.65, side * width * 0.32], [0, 0, 0], [0.14, 0.8, 0.95], 'window', TRIM_MATERIAL);
+      tools('box', [-0.08, 2.25, side * width * 0.32], [0, 0, 0], [0.26, 1.1, 0.25], 'stoneLight', TRIM_MATERIAL);
     }
-    tools('box', [-0.06, 1.18, 0], [0, 0, 0], [0.24, 1.5, 2.36], 'stoneLight', TRIM);
-    tools('box', [-0.14, 1.06, 0], [0, 0, 0], [0.24, 1.1, 2.12], 'timber', TRIM);
+    tools('box', [-0.06, 1.18, 0], [0, 0, 0], [0.24, 1.5, 2.36], 'stoneLight', TRIM_MATERIAL);
+    tools('box', [-0.14, 1.06, 0], [0, 0, 0], [0.24, 1.1, 2.12], 'timber', TRIM_MATERIAL);
     const gable = (len, wide, dir) => {
       const sizeX = roofHeight / 0.75;
       tools('cylinder', [dep / 2 - ahead, roofFoot + sizeX / 4, 0], [90, dir, 0], [sizeX, wide / Math.sqrt(0.75), len], 'roof', {
@@ -590,14 +596,21 @@ export const town = tools => {
     };
     if (front) gable(dep + 1.3, width + 2 * side, 0);
     else gable(width + 2 * side, dep + 1.3, 90); // side: how far the roof reaches over the side walls
-    tools('box', [dep * 0.6, roofFoot + roofHeight / 2 + 0.3, width * 0.3], [0, 0, 0], [0.8, 0.8, roofHeight + 0.6], 'stone', TRIM);
-    tools('box', [dep * 0.6, roofFoot + roofHeight + 0.7, width * 0.3], [0, 0, 0], [1, 1, 0.25], 'stoneDark', TRIM);
+    tools(
+      'box',
+      [dep * 0.6, roofFoot + roofHeight / 2 + 0.3, width * 0.3],
+      [0, 0, 0],
+      [0.8, 0.8, roofHeight + 0.6],
+      'stone',
+      TRIM_MATERIAL,
+    );
+    tools('box', [dep * 0.6, roofFoot + roofHeight + 0.7, width * 0.3], [0, 0, 0], [1, 1, 0.25], 'stoneDark', TRIM_MATERIAL);
   }
   const well = (x, z) => {
     const place = on(x, z);
     add('cylinder', [x, place[1] + 0.45, z], [0, 0, 0], [2.1, 2.1, 1.3], 'stoneLight', { sides: 9 });
-    add('cylinder', [x, place[1] + 1.11, z], [0, 0, 0], [1.6, 1.6, 0.06], 'water', { sides: 9, ...TRIM });
-    for (const side of [-1, 1]) add('box', [x, place[1] + 1.6, z + side * 0.9], [0, 0, 0], [0.18, 0.18, 2.2], 'plank2', TRIM);
+    add('cylinder', [x, place[1] + 1.11, z], [0, 0, 0], [1.6, 1.6, 0.06], 'water', { sides: 9, ...TRIM_MATERIAL });
+    for (const side of [-1, 1]) add('box', [x, place[1] + 1.6, z + side * 0.9], [0, 0, 0], [0.18, 0.18, 2.2], 'plank2', TRIM_MATERIAL);
     add('cylinder', [x, place[1] + 2.95, z], [90, 0, 0], [1.3, 2.2, 1.9], 'roof', { sides: 3 });
     add('box', [x, place[1] + 1.55, z], [0, 0, 0], [0.5, 0.5, 0.5], 'plank');
     block(x, z, 1.05);
@@ -609,7 +622,7 @@ export const town = tools => {
     add('cylinder', [x, y + 4, z], [0, 0, 0], [6, 6, 8.4], 'white', { sides: 9, top: 0.72 });
     add('cylinder', [x, y + 1, z], [0, 0, 0], [6.3, 6.3, 2.4], 'stone', { sides: 9, top: 0.95 });
     add('cone', [x, y + 9.6, z], [0, 0, 0], [5.6, 5.6, 3], 'roof', { sides: 9 });
-    add('box', [x, y + 1.7, z + 2.8], [0, 90, 0], [0.4, 1.3, 2.6], 'timber', TRIM);
+    add('box', [x, y + 1.7, z + 2.8], [0, 90, 0], [0.4, 1.3, 2.6], 'timber', TRIM_MATERIAL);
     for (const [up, halfLong] of [
       [5.2, 70],
       [6.2, 130],
@@ -620,7 +633,7 @@ export const town = tools => {
         [0, halfLong, 0],
         [0.4, 0.8, 1],
         'window',
-        TRIM,
+        TRIM_MATERIAL,
       );
     return [x, y + 7.4, z + 2.7];
   };
@@ -664,11 +677,11 @@ export const town = tools => {
     for (let i = 0; i < 3; i++) tools('box', [-i * 1.05 + 0.6, 1.9 + i * 0.55, 0], [0, 0, 0], [1.1, 13, 0.4 + i * 0.1], 'plank');
     tools('box', [-0.6, 0.8, 0], [0, 0, 0], [3.2, 13, 2], 'plank2');
     for (const right of [-6.3, -2.1, 2.1, 6.3]) {
-      tools('box', [1.05, 3.2, right], [0, 0, 0], [0.2, 0.2, 5.6], 'plank2', TRIM);
-      tools('box', [-2.1, 3.6, right], [0, 0, 0], [0.2, 0.2, 6.4], 'plank2', TRIM);
+      tools('box', [1.05, 3.2, right], [0, 0, 0], [0.2, 0.2, 5.6], 'plank2', TRIM_MATERIAL);
+      tools('box', [-2.1, 3.6, right], [0, 0, 0], [0.2, 0.2, 6.4], 'plank2', TRIM_MATERIAL);
     }
     for (let i = 0; i < 13; i++) tools('box', [-0.5, 6.45, -6 + i], [-14, 0, 0], [4.2, 1, 0.12], i % 2 ? 'white' : 'banner');
-    for (let i = 0; i < 13; i++) tools('box', [1.45, 5.7, -6 + i], [0, 0, 0], [0.06, 1, 0.6], i % 2 ? 'banner' : 'white', TRIM);
+    for (let i = 0; i < 13; i++) tools('box', [1.45, 5.7, -6 + i], [0, 0, 0], [0.06, 1, 0.6], i % 2 ? 'banner' : 'white', TRIM_MATERIAL);
     for (const right of [-1.2, 1.2]) {
       tools('box', [-1.4, 3.7, right], [0, 0, 0], [0.25, 1, 1.8], 'gold');
       tools('box', [-1.1, 3.1, right], [0, 0, 0], [0.8, 1, 0.3], 'red');
@@ -686,12 +699,12 @@ export const town = tools => {
       }
       tools('box', [0.5, 2, side * 1.15], [0, 0, 0], [0.5, 0.42, 2.9], 'plank2');
       tools('box', [-0.7, 1.9, side * 1.15], [-44, 0, 0], [0.36, 0.32, 3.1], 'plank');
-      tools('box', [2.66, 0.75, side * 1.25], [0, 0, 0], [0.16, 0.56, 0.64], 'gold', TRIM);
-      tools('box', [0.5, 1.55, side * 1.4], [0, 90, 0], [0.08, 0.9, 1.3], 'banner', TRIM);
+      tools('box', [2.66, 0.75, side * 1.25], [0, 0, 0], [0.16, 0.56, 0.64], 'gold', TRIM_MATERIAL);
+      tools('box', [0.5, 1.55, side * 1.4], [0, 90, 0], [0.08, 0.9, 1.3], 'banner', TRIM_MATERIAL);
     }
     for (const ahead of [-2.3, 0, 2.3]) tools('box', [ahead, 0.75, 0], [0, 0, 0], [0.4, 2.5, 0.4], 'plank2');
     tools('box', [0.5, 3.4, 0], [0, 0, 0], [0.56, 2.9, 0.5], 'plank2');
-    tools('box', [0.5, 3.72, 0], [0, 0, 0], [0.7, 3.1, 0.16], 'gold', TRIM);
+    tools('box', [0.5, 3.72, 0], [0, 0, 0], [0.7, 3.1, 0.16], 'gold', TRIM_MATERIAL);
     bell(tools, [0.86, 3.35, 0], 1.1);
     bell(thing(on(x, z), yaw + 180), [-0.2, 3.35, 0], 1.1);
     tools('cylinder', [0.5, 2.1, 0], [0, 0, 90], [0.4, 0.4, 2.3], 'iron', { sides: 8 });
@@ -724,10 +737,10 @@ export const town = tools => {
     for (const ahead of [0.25 - halfLong, halfLong - 0.25])
       for (const right of [0.25 - halfWide, halfWide - 0.25]) {
         tools('box', [ahead, height / 2 + 0.45, right], [0, 0, 0], [0.42, 0.42, height + 1.7], 'plank2');
-        tools('cone', [ahead, height + 1.6, right], [0, 45, 0], [0.7, 0.7, 0.5], 'roof', { sides: 4, ...TRIM });
+        tools('cone', [ahead, height + 1.6, right], [0, 45, 0], [0.7, 0.7, 0.5], 'roof', { sides: 4, ...TRIM_MATERIAL });
       }
     tools('box', [0, height / 2 - 0.1, 0], [0, 0, 0], [long - 0.3, wide - 0.3, height - 0.2], 'stoneWarm');
-    tools('box', [0, height - 0.09, 0], [0, 0, 0], [long, wide, 0.18], 'plank', TRIM);
+    tools('box', [0, height - 0.09, 0], [0, 0, 0], [long, wide, 0.18], 'plank', TRIM_MATERIAL);
     tools('box', [halfLong - 0.2, height + 0.5, 0], [0, 90, 0], [wide, 0.16, 0.95], 'plank');
     for (const side of [-1, 1]) tools('box', [0, height + 0.5, side * (halfWide - 0.2)], [0, 0, 0], [long, 0.16, 0.95], 'plank');
     const count = 12,
@@ -739,7 +752,7 @@ export const town = tools => {
         [0, 0, 0],
         [ramp / count + 0.06, width, 0.2],
         i % 2 ? 'plank' : 'plank2',
-        TRIM,
+        TRIM_MATERIAL,
       );
     for (const right of [-width / 2 + 0.02, width / 2 - 0.02]) {
       const lean = ahead => [x + ahead * cos - right * sin, 0, z + ahead * sin + right * cos],
@@ -747,15 +760,15 @@ export const town = tools => {
         rampTop = lean(-halfLong);
       rampFoot[1] = gap - 0.05;
       rampTop[1] = gap + height - 0.05;
-      beam(rampFoot, rampTop, 0.26, 'plank2', TRIM);
+      beam(rampFoot, rampTop, 0.26, 'plank2', TRIM_MATERIAL);
     }
     for (const side of [-1, 1]) wallOff(x - sin * side * (halfWide - 0.05), z + cos * side * (halfWide - 0.05), halfLong, 0.12, yaw);
     wallOff(x + cos * (halfLong - 0.05), z + sin * (halfLong - 0.05), 0.12, halfWide, yaw);
   } // the stairs have open sides: one can walk and jump off them
   const bench = (x, z, yaw = 0) => {
     const tools = thing(on(x, z), yaw);
-    tools('box', [0, 0.45, 0], [0, 0, 0], [1.7, 0.5, 0.12], 'plank', TRIM);
-    for (const side of [-1, 1]) tools('box', [side * 0.65, 0.2, 0], [0, 0, 0], [0.12, 0.45, 0.45], 'stoneDark', TRIM);
+    tools('box', [0, 0.45, 0], [0, 0, 0], [1.7, 0.5, 0.12], 'plank', TRIM_MATERIAL);
+    for (const side of [-1, 1]) tools('box', [side * 0.65, 0.2, 0], [0, 0, 0], [0.12, 0.45, 0.45], 'stoneDark', TRIM_MATERIAL);
     wallOff(x, z, 0.85, 0.25, yaw);
   };
   const bed = (x, z) => {
@@ -766,7 +779,7 @@ export const town = tools => {
         [0, randomIn(0, 90), 0],
         [0.16, 0.16, 0.26],
         pick(['flower', 'flower2']),
-        TRIM,
+        TRIM_MATERIAL,
       );
   }; // flowers
   // A torch on a wall or a pillar: a bracket at [x,y,z], leaning out towards `yaw`. Nothing of it stands on the floor.
@@ -774,8 +787,8 @@ export const town = tools => {
     const cos = Math.cos(yaw * DEGREE),
       sin = Math.sin(yaw * DEGREE),
       at = (options, height) => [x + cos * options, y + height, z + sin * options];
-    add('box', at(0.04, 0), [0, yaw, 0], [0.12, 0.3, 0.55], 'iron', TRIM);
-    beam(at(0.08, -0.12), at(0.42, 0.42), 0.11, 'plank2', TRIM);
+    add('box', at(0.04, 0), [0, yaw, 0], [0.12, 0.3, 0.55], 'iron', TRIM_MATERIAL);
+    beam(at(0.08, -0.12), at(0.42, 0.42), 0.11, 'plank2', TRIM_MATERIAL);
     flames(at(0.41, 0.38), spread);
   }; // the flame sits right on the wood
   const post2 = (x, z, yaw, material) => {
@@ -800,7 +813,7 @@ export const town = tools => {
     for (let i = 0; i < count; i++) {
       const up = i / (count - 1),
         place = on(halfLong[0] + (halfWide[0] - halfLong[0]) * up, halfLong[1] + (halfWide[1] - halfLong[1]) * up, 0.05);
-      add('box', place, [0, yaw, 0], [0.34, 2.5, 0.14], i % 2 ? 'stoneLight' : 'stoneMid', TRIM);
+      add('box', place, [0, yaw, 0], [0.34, 2.5, 0.14], i % 2 ? 'stoneLight' : 'stoneMid', TRIM_MATERIAL);
     }
   };
   const steps = (halfLong, halfWide, wide) => {
@@ -811,7 +824,7 @@ export const town = tools => {
       const up = (i + 0.5) / count,
         x = halfLong[0] + (halfWide[0] - halfLong[0]) * up,
         z = halfLong[1] + (halfWide[1] - halfLong[1]) * up;
-      add('box', [x, ground(x, z) - 0.1, z], [0, yaw, 0], [0.5, wide, 0.32], i % 2 ? 'stoneLight' : 'stoneMid', TRIM);
+      add('box', [x, ground(x, z) - 0.1, z], [0, yaw, 0], [0.5, wide, 0.32], i % 2 ? 'stoneLight' : 'stoneMid', TRIM_MATERIAL);
     }
   };
   const heap = (x, z, scale = 1) => {

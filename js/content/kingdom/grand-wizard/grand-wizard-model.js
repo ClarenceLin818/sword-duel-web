@@ -1,9 +1,9 @@
 // The Grand Wizard's body: the Wizard's (wizard-model.js) in crimson, and on top of it what shows his rank: a crown on his hood, a high
 // collar, shoulder pieces and a longer beard.
-import { PARTS as BASE, PAINT as BLUE, FURY } from '../wizard/wizard-model.js';
+import { MODEL_PARTS as BASE, PAINT_COLORS as BLUE, ENRAGED_PAINT } from '../wizard/wizard-model.js';
 import { build } from '../../../engines/large-body-kit.js';
-export { FURY };
-export const PAINT = {
+export { ENRAGED_PAINT };
+export const PAINT_COLORS = {
   ...BLUE,
   robe: '#B3242C',
   robe2: '#951B26',
@@ -23,7 +23,7 @@ export const PAINT = {
   gem: '#5BB8FF',
   gem2: '#BFE6FF',
 };
-export const PARTS = [
+export const MODEL_PARTS = [
   ...BASE,
   ...build(({ part, loft, ring, box, disc, cone, tube, facing }) => {
     // the crown sits on the hood: a band, seven points, the one in front the highest, and a blue stone

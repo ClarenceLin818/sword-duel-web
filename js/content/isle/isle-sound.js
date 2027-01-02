@@ -1,8 +1,8 @@
 // What Scout Island sounds like where the player stands. What is in a plan: level-sound.js.
 // Scout Island. No crackle of campfires and only small waves at the water's edge: Clarence had both taken down before. The bell on the buoy
 // comes from Big Toast's island.
-import { PLANS } from '../../definitions/registry.js';
-PLANS.isle = {
+import { SOUND_PLANS } from '../../definitions/registry.js';
+SOUND_PLANS.isle = {
   parts: [
     ['arena', x => x > 215],
     ['cave', (x, z) => Math.hypot((x - 120.7) / 19.5, (z - 5) / 13.5) < 1],

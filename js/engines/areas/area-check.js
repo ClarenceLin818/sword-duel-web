@@ -1,17 +1,22 @@
 // Is a map that was put together from areas (area.js) fit to be played? Everything comes back as a list of what is wrong, in words; an
 // empty list is a good map. It looks at one map in about a second and draws nothing, so it can run in a test, in a tool, or before a map is
 // played.
-import { KINDS, mapOf, endsOf } from './area.js';
-import { TOWER } from './area-tower.js';
-export const FIT = { step: 0.4, rise: 0.6, near: 0.7, box: 1.8, ride: 3.5, slope: 0.55, sill: 0.25, quiet: 12, flat: 0.3 };
+import { AREA_KINDS, buildMap, extremeValues } from './area.js';
+import { TOWER_SIZES } from './area-tower.js';
+export const WALK_RULES = { step: 0.4, rise: 0.6, near: 0.7, box: 1.8, ride: 3.5, slope: 0.55, sill: 0.25, quiet: 12, flat: 0.3 };
 // step: between two places that are looked at, metres. rise: how much higher or lower the next one may be. near: how close one has to get
 // to somebody's place, box: to a chest or a lever, ride: to what takes one to the boss. slope: the steepest road, up per metre. sill: a
 // step that is never too steep. quiet: nobody waits this close to the start. flat: how uneven it may be where an enemy stands.
 
 // Every place one can walk to from there, up the stairs of a tower too. through: the gates are open. may(x, z, up): which places count, if
 // not the land's own. up: the storey of a tower.
-export function walk(land, [x, z], through = false, may = (placeX, placeZ, up) => land.open(placeX, placeZ, through, false, null, up)) {
-  const STEP = FIT.step,
+export function placesReachedFrom(
+  land,
+  [x, z],
+  through = false,
+  may = (placeX, placeZ, up) => land.open(placeX, placeZ, through, false, null, up),
+) {
+  const STEP = WALK_RULES.step,
     seen = new Map(),
     key = (i, row, up = 0) => (i * 8192 + row) * 8 + up,
     startColumn = Math.round(x / STEP),
@@ -31,7 +36,7 @@ export function walk(land, [x, z], through = false, may = (placeX, placeZ, up) =
         nextZ = (row + stepRow) * STEP,
         up = land.TOWER ? land.storey(nextX, nextZ, storey) : 0,
         nextKey = key(i + stepColumn, row + stepRow, up);
-      if (seen.has(nextKey) || !may(nextX, nextZ, up) || Math.abs(land.ground(nextX, nextZ, up) - y) > FIT.rise) continue;
+      if (seen.has(nextKey) || !may(nextX, nextZ, up) || Math.abs(land.ground(nextX, nextZ, up) - y) > WALK_RULES.rise) continue;
       seen.set(nextKey, [nextX, nextZ]);
       todo.push([i + stepColumn, row + stepRow, up]);
     }
@@ -55,7 +60,7 @@ const say = place => place.map(value => value.toFixed(1)).join(', '),
   even = (land, [x, z], up) => {
     const y = land.ground(x, z, up);
     for (let angle = 0; angle < 6.28; angle += 0.8)
-      if (Math.abs(land.ground(x + Math.cos(angle) * 0.6, z + Math.sin(angle) * 0.6, up) - y) > FIT.flat) return false;
+      if (Math.abs(land.ground(x + Math.cos(angle) * 0.6, z + Math.sin(angle) * 0.6, up) - y) > WALK_RULES.flat) return false;
     return true;
   };
 // What has to be true inside one area, wherever it stands. on: the places one can get to there.
@@ -69,15 +74,15 @@ function insideOf(map, area, on, bad) {
     if (spot.id !== place.arena?.boss)
       for (const stand of (spot.patrol || [spot.at]).map(at)) {
         if (!land.open(...stand, false, false, null, spot.up)) no(`${spot.id} stands in something at ${say(stand)}`);
-        else if (!spot.high && !on.near(stand, FIT.near, spot.up)) no(`nobody can get to ${spot.id} at ${say(stand)}`);
+        else if (!spot.high && !on.near(stand, WALK_RULES.near, spot.up)) no(`nobody can get to ${spot.id} at ${say(stand)}`);
         if (!even(land, stand, spot.up)) no(`the ground under ${spot.id} is uneven`);
       }
-  for (const chest of place.chests || []) if (!on.near(at(chest.at), FIT.box, chest.up)) no('nobody can get to the chest');
-  if (place.lever && !on.near(at(place.lever.at), FIT.box)) no('nobody can get to the lever');
+  for (const chest of place.chests || []) if (!on.near(at(chest.at), WALK_RULES.box, chest.up)) no('nobody can get to the chest');
+  if (place.lever && !on.near(at(place.lever.at), WALK_RULES.box)) no('nobody can get to the lever');
   for (const fire of place.fires || []) if (!on.near(at(fire.at), 3)) no(`nobody can get to ${fire.name || 'the fire'}`);
-  if (place.launch && !on.near(at(place.launch.at), FIT.ride)) no('nobody can get to what takes one to the boss');
+  if (place.launch && !on.near(at(place.launch.at), WALK_RULES.ride)) no('nobody can get to what takes one to the boss');
   for (const kind of ['npcs', 'scenes'])
-    for (const x of place[kind] || []) if (!on.near(at(x.at), FIT.near)) no(`nobody can get to ${x.id}`);
+    for (const x of place[kind] || []) if (!on.near(at(x.at), WALK_RULES.near)) no(`nobody can get to ${x.id}`);
   for (const x of place.anchors || []) {
     const hook = at(x.at);
     if (!(x.up > 2) || land.rock(hook[0], land.ground(...hook) + x.up, hook[1])) no(`a hook can't reach ${x.id}`);
@@ -93,7 +98,7 @@ function insideOf(map, area, on, bad) {
       }
 }
 
-export function faults(map) {
+export function findMapFaults(map) {
   const bad = [],
     { land, areas, doors, roads, far } = map,
     no = words => bad.push(words);
@@ -122,11 +127,11 @@ export function faults(map) {
   const parts = areas.flatMap(area => [
     ...(area.P.pads || []).map(([x, z, road, y = 0]) => [area, ...area.F.put(x, z), road, area.F.up(y)]),
     ...(area.P.caves || []).map(cave => [area, ...area.F.put(...cave.mid), Math.max(cave.wide, cave.deep), area.F.up(cave.floor || 0)]),
-    ...(area.P.tower ? [[area, ...area.F.put(...area.P.tower.mid), TOWER.r, area.F.up(area.P.tower.floor || 0)]] : []),
+    ...(area.P.tower ? [[area, ...area.F.put(...area.P.tower.mid), TOWER_SIZES.r, area.F.up(area.P.tower.floor || 0)]] : []),
   ]);
   const joined = (one, other) =>
-      KINDS[one.is].pairs === other.is ||
-      KINDS[other.is].pairs === one.is ||
+      AREA_KINDS[one.is].pairs === other.is ||
+      AREA_KINDS[other.is].pairs === one.is ||
       roads.some(road => {
         const joins = [doors[road.from].area, doors[road.to].area];
         return joins.includes(one.id) && joins.includes(other.id);
@@ -134,7 +139,8 @@ export function faults(map) {
     count = {};
   for (const area of areas) count[area.is] = (count[area.is] || 0) + 1;
   for (const kind in count)
-    if (count[kind] > 1 && KINDS[kind].free && !KINDS[kind].free.many) no(`${kind} is there ${count[kind]} times, but it comes only once`);
+    if (count[kind] > 1 && AREA_KINDS[kind].free && !AREA_KINDS[kind].free.many)
+      no(`${kind} is there ${count[kind]} times, but it comes only once`);
   parts.forEach(([area, x, z, radius], i) => {
     if (land.BOSS && !area.P.arena && !area.P.beyond && x + radius > far)
       no(`${area.id} reaches past x ${far}, where the boss's ground begins`);
@@ -150,7 +156,8 @@ export function faults(map) {
       if (i) {
         const length = Math.hypot(point[0] - line[i - 1][0], point[1] - line[i - 1][1]),
           up = Math.abs(point[2] - line[i - 1][2]);
-        if (up > Math.max(FIT.sill, length * FIT.slope)) no(`${name} is too steep: ${up.toFixed(1)} m up in ${length.toFixed(1)}`);
+        if (up > Math.max(WALK_RULES.sill, length * WALK_RULES.slope))
+          no(`${name} is too steep: ${up.toFixed(1)} m up in ${length.toFixed(1)}`);
       }
     });
     for (const [doorName, door] of [
@@ -173,10 +180,10 @@ export function faults(map) {
       )
         no(`${name} runs through ${area.id}`);
   }
-  const on = walk(land, land.SPAWN.at),
-    later = land.GATES ? walk(land, land.SPAWN.at, true) : on,
+  const on = placesReachedFrom(land, land.SPAWN.at),
+    later = land.GATES ? placesReachedFrom(land, land.SPAWN.at, true) : on,
     behind = land.more
-      ? walk(
+      ? placesReachedFrom(
           land,
           land.BOSS.at,
           false,
@@ -188,9 +195,9 @@ export function faults(map) {
       : null;
   // Clarence, 31 Dec 2026: a way back to the section before the boss, open only once he is beaten
   if (land.CANNON && !areas.some(area => area.P.back)) no('there is no way back once the boss is beaten');
-  else if (land.CANNON && !behind?.near(land.CANNON.at, FIT.ride)) no('the way back from the boss leads nowhere');
+  else if (land.CANNON && !behind?.near(land.CANNON.at, WALK_RULES.ride)) no('the way back from the boss leads nowhere');
   if (land.CANNON && later.near(land.BOSS.at, 10)) no('one can walk to the boss without being thrown there');
-  if (land.LEVER && !on.near(land.LEVER.at, FIT.box)) no('the lever stands behind its own gate');
+  if (land.LEVER && !on.near(land.LEVER.at, WALK_RULES.box)) no('the lever stands behind its own gate');
   for (const area of areas) {
     if (area.P.arena) continue;
     if (area.P.beyond) {
@@ -199,7 +206,7 @@ export function faults(map) {
       if (area.P.portal && !behind.near(area.F.put(...area.P.portal.at), 1.5)) bad.push(`${area.id}: nobody can get to the portal`);
       continue;
     }
-    const own = area.apart ? walk(land, area.F.put(...(area.P.duel?.at || [0, 0]))) : later;
+    const own = area.apart ? placesReachedFrom(land, area.F.put(...(area.P.duel?.at || [0, 0]))) : later;
     if (area.apart && on.near(area.F.put(...(area.P.duel?.at || [0, 0])), 2))
       bad.push(`${area.id} should be apart, but one can walk there`);
     if (
@@ -229,21 +236,21 @@ export function faults(map) {
     if ([-2, 2].every(off => on.near([x + alongX * off, z + alongZ * off], 0.8)))
       no(`one can walk round the gate at ${say([x, z])}, so it only opens a shortcut`);
   for (const mob of land.MOBS)
-    if (mob.at[0] < far && Math.hypot(mob.at[0] - land.SPAWN.at[0], mob.at[1] - land.SPAWN.at[1]) < FIT.quiet)
+    if (mob.at[0] < far && Math.hypot(mob.at[0] - land.SPAWN.at[0], mob.at[1] - land.SPAWN.at[1]) < WALK_RULES.quiet)
       no(`${mob.spot} in ${mob.area} stands too close to the start`);
   return bad;
 }
 
 // One kind of area by itself: as it is on its own map, and at the ends of everything that may change. look: the look it is drawn in.
-export function kindFaults(id, look) {
-  const kind = KINDS[id],
+export function findKindFaults(id, look) {
+  const kind = AREA_KINDS[id],
     all = [];
-  for (const values of endsOf(kind))
+  for (const values of extremeValues(kind))
     for (const flip of kind.sided ? [false] : [false, true]) {
       const what = `${id} ${JSON.stringify(values)}${flip ? ' flipped' : ''}`;
       let map;
       try {
-        map = mapOf({ id, seed: 1, look, areas: [{ id, is: id, at: [0, 0, 0], v: values, flip }], roads: [] });
+        map = buildMap({ id, seed: 1, look, areas: [{ id, is: id, at: [0, 0, 0], v: values, flip }], roads: [] });
       } catch (error) {
         all.push(`${what}: ${error.message}`);
         continue;
@@ -257,13 +264,13 @@ export function kindFaults(id, look) {
             : doors.length
               ? doors.map(door => [door.at[0] - Math.cos((door.out * Math.PI) / 180), door.at[1] - Math.sin((door.out * Math.PI) / 180)])
               : [area.F.put(...(area.P.duel?.at || area.P.start || [0, 0]))],
-          on = walk(map.land, from[0]);
+          on = placesReachedFrom(map.land, from[0]);
         if (!area.P.gates)
           from.forEach((place, i) => {
             if (!Object.values(map.doors)[i]?.high && !on.near(place, 0.8))
               bad.push(`its doors aren't joined (${Object.keys(map.doors)[i]})`);
           });
-        insideOf(map, area, area.P.gates ? walk(map.land, from[0], true) : on, bad);
+        insideOf(map, area, area.P.gates ? placesReachedFrom(map.land, from[0], true) : on, bad);
       }
       all.push(...bad.map(fault => `${what}: ${fault}`));
     }

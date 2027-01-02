@@ -1,6 +1,6 @@
-// Sir Brightmane's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like big-toast-model.js.
-import { BODY } from './brightmane-moves.js';
-export const PAINT = {
+// Sir Brightmane's body as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Built like big-toast-model.js.
+import { BODY_SIZES } from './brightmane-moves.js';
+export const PAINT_COLORS = {
   skin: '#F2B98A',
   cheek: '#E58F6E',
   white: '#FFFDF6',
@@ -20,7 +20,7 @@ export const PAINT = {
   halo: '#FFE66B',
 };
 // What changes on him once he has sworn his vow at half health: his hair and hammer shine.
-export const FURY = { hair: '#FFF0A0', hair2: '#FFD23C', stone: '#FFF3B8', stone2: '#FFD95E', gem: '#FFFFFF' };
+export const ENRAGED_PAINT = { hair: '#FFF0A0', hair2: '#FFD23C', stone: '#FFF3B8', stone2: '#FFD95E', gem: '#FFFFFF' };
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -334,7 +334,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.072, 0.072, 0.13],
-      [0.075, 0.075, BODY.upper + 0.02],
+      [0.075, 0.075, BODY_SIZES.upper + 0.02],
     ],
     'cloth2',
   );
@@ -373,7 +373,7 @@ for (const [side, sign] of [
   blob(
     [
       [0.08, 0.08, 0.17],
-      [0.08, 0.08, BODY.thigh + 0.02],
+      [0.08, 0.08, BODY_SIZES.thigh + 0.02],
     ],
     'cloth2',
   );
@@ -391,7 +391,7 @@ for (const [side, sign] of [
     [
       [0.095, 0.095, 0.05],
       [0.11, 0.11, 0.1],
-      [0.1, 0.1, BODY.shin],
+      [0.1, 0.1, BODY_SIZES.shin],
     ],
     'plate',
   );
@@ -418,7 +418,7 @@ blob(
     [0.026, 0.026, -0.38],
     [0.03, 0.03, -0.36],
     [0.03, 0.03, 0.8],
-    [0.026, 0.026, BODY.stick],
+    [0.026, 0.026, BODY_SIZES.stick],
   ],
   'leather',
   0,
@@ -448,7 +448,7 @@ for (const y of [-0.13, 0.16, 0.5])
   );
 part('hammer', 'mallow');
 {
-  const mallow = BODY.mallow;
+  const mallow = BODY_SIZES.mallow;
   const slab = (fromZ, toZ, width, height, colour) =>
     loft(
       [fromZ, fromZ + Math.sign(toZ - fromZ) * 0.02, toZ].map((z, i) => {
@@ -500,4 +500,4 @@ part('hammer', 'mallow');
     );
   }
 }
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

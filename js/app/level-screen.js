@@ -1,9 +1,9 @@
 // What only a level shows over the picture: the maps, the friends and where they are, the question on the throne, and how
 // the cannon or the catapult is used. The rest of the fight screen is in ui.js, whose put() changes the page only when a
 // value is a new one.
-import { RULES } from '../rules/sim.js';
-import { drawMap, drawMini } from '../drawing/level-map.js';
-import { LOOKS } from '../drawing/view.js';
+import { FIGHT_RULES } from '../rules/sim.js';
+import { drawLevelMap, drawMinimap } from '../drawing/level-map.js';
+import { ENEMY_LOOKS } from '../drawing/view.js';
 
 const find = selector => document.querySelector(selector);
 const RIDE_HINT = 9; // how near the cannon or the catapult its hint shows, in metres
@@ -43,10 +43,10 @@ export class LevelScreen {
       find('#mini').hidden = !value;
     });
     if (!isOn) return;
-    const colourOf = i => LOOKS[game.sim.look(i)].colour,
+    const colourOf = i => ENEMY_LOOKS[game.sim.look(i)].colour,
       big = ui.open && find('#list .chart');
-    if (big) drawMap(big, game, colourOf, ui.look);
-    else drawMini(find('#mini'), game, view.dir, colourOf, ui.key('Map'));
+    if (big) drawLevelMap(big, game, colourOf, ui.look);
+    else drawMinimap(find('#mini'), game, view.dir, colourOf, ui.key('Map'));
   }
 
   // ---------- friends ----------
@@ -97,7 +97,7 @@ export class LevelScreen {
       row = find('#crew').children[i],
       place = this.whereIs(friend);
     ui.bars(`#pal${FIRST_PAL + i}`, friend);
-    ui.put(`mate${i}`, Math.round((friend.health / (friend.most || RULES.health)) * 100), percent => {
+    ui.put(`mate${i}`, Math.round((friend.health / (friend.most || FIGHT_RULES.health)) * 100), percent => {
       row.children[1].firstChild.style.width = `${percent}%`;
     });
     ui.put(`where${i}`, place, text => {

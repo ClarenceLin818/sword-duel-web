@@ -10,7 +10,9 @@
 //
 // meets: an enemy with it steps up or back while he winds up, so that the part that strikes meets the body and not the haft (Clarence, 31
 // Dec 2026): so many metres beyond the middle of that part the middle of the player stands at the hit. A player's own step ends there too,
-// but nobody moves a player back. Where that part is comes from the clips, see STRIKES in blades.js; how an enemy steps: SPACING and
+// but nobody moves a player back. Where that part is comes from the clips, see STRIKE_DISTANCES in blades.js; how an enemy steps:
+// SPACING_RULES
+// and
 // ScoutSim in scout.js; a player: spaced in sim.js.
 //
 // A move: name. side: which parry stops it best. hit, end: from when to when it can hit. chain: when the next one of the combo starts.
@@ -39,7 +41,7 @@ const LIGHT = { hit: 0.08, block: 0.03, push: [0.2, 0.3] },
 // BLUNT: the blows of the Stick. The other blunt weapons have the same three, each class in a time of its own: long says how many times as
 // long everything takes. A class can get any other time for one of its blows by writing it after the blunt(...).
 // follow, followback: out of the blow before it, with the other stick or an arm that is already wound up, so it needs less time. Only for
-// whoever has more than three blows, see blows.
+// whoever has more than three blows, see attackNumbersOf.
 const BLUNT = {
   slash1: { side: 'parryL', hit: 0.405, end: 0.495, chain: 0.558, guard: 0.684, total: 0.99 },
   slash2: { side: 'parryR', hit: 0.315, end: 0.405, chain: 0.468, guard: 0.594, total: 0.9 },
@@ -70,7 +72,7 @@ const CLUBBED = {
   block: { p: [0, -0.12, -0.04], c: [4, -8, 0], g: [0.13, 0.9, 0.42], d: [-0.22, 0.96, 0.16], e: [-0.2, -0.2, 0.96], hs: 0.2 },
 };
 
-export const CLASSES = {
+export const WEAPON_CLASSES = {
   sword: {
     name: 'Sword',
     hurts: 'sword',
@@ -203,7 +205,7 @@ export const CLASSES = {
 // hands slide, so there it is in every pose.
 // weight: seconds both freeze on a clean hit and on a blocked one, and metres the one who was hit slides back, [normal, heavy].
 const FIVE = ['slash1', 'followback', 'follow', 'followback', 'slash3'];
-export const VARIANTS = {
+export const WEAPON_VARIANTS = {
   quillblade: { of: 'sword', name: 'Quillblade', speed: 1, hands: 2, weight: LIGHT },
   armingsword: { of: 'sword', name: 'Knight’s sword', speed: 1, hands: 1, weight: LIGHT, own: { slash3: 'a thrust past his shield' } },
   katana: { of: 'sword', name: 'Katana', speed: 1.05, hands: 2, grip: 0.13, weight: LIGHT, own: { slash2: 'a rising cut' } },
@@ -222,7 +224,7 @@ export const VARIANTS = {
   longbill: { of: 'spear', name: 'Longbill', speed: 1, hands: 2, weight: { hit: 0.1, block: 0.03, push: [0.2, 0.3] } },
   trollspear: { of: 'spear', name: 'Troll’s spear', speed: 1, hands: 2 },
   stick: { of: 'stick', name: 'Stick', speed: 1, hands: 2 },
-  // the Depraved Scout's: the same stick as the Scout's (Clarence), swung wildly, see pace in numbers.js
+  // the Depraved Scout's: the same stick as the Scout's (Clarence), swung wildly, see attackPace in numbers.js
   splinter: { of: 'stick', name: 'Stick, broken off', speed: 1, hands: 1, blows: FIVE },
   twigs: { of: 'stick', name: 'Two sticks', speed: 1, hands: 1, blows: FIVE },
   // long ones with a marshmallow on the end of each; heavier, medium speed, high damage
@@ -237,25 +239,25 @@ export const VARIANTS = {
 
 // How fast enemies use their weapons beside a player, by their role (type in numbers.js): one number for all of a role, so that there is a
 // little more time to see a blow coming. The spears stay at 1, because Clarence wants their sweep as fast as the player's.
-export const TEMPO = { weak: 0.9, basic: 0.9, inter: 0.9, tank: 0.9, boss: 0.9, ranged: 1, mini: 1 };
+export const TEMPO_BY_TYPE = { weak: 0.9, basic: 0.9, inter: 0.9, tank: 0.9, boss: 0.9, ranged: 1, mini: 1 };
 
 // The moves of the class that make up somebody's combo, in order.
-export const blowsWith = variant => VARIANTS[variant].blows || ['slash1', 'slash2', 'slash3'];
+export const comboOf = variant => WEAPON_VARIANTS[variant].blows || ['slash1', 'slash2', 'slash3'];
 const TIMES = ['hit', 'ahead', 'end', 'chain', 'guard', 'total'],
   roundTime = seconds => +seconds.toFixed(4);
-export const classOf = variant => CLASSES[VARIANTS[variant].of];
+export const weaponClassOf = variant => WEAPON_CLASSES[WEAPON_VARIANTS[variant].of];
 // How heavy a weapon is: its own weight or its class's.
-export const weightOf = variant => VARIANTS[variant].weight || classOf(variant).weight;
+export const weaponWeightOf = variant => WEAPON_VARIANTS[variant].weight || weaponClassOf(variant).weight;
 // How many times as fast as its class somebody strikes with it. who: an enemy's entry in numbers.js, by its type and its pace; without one
 // it is a player.
 // pace: whoever is weak for his weapon is slower with it than others would be, and whoever is strong or wild is quicker (Clarence, 31 Dec
 // 2026: the hoe has "low speed when wielded by the Peasant", the hammer "medium speed as wielded by a boss"). Always one number for the
 // whole weapon, never for one blow.
-export const speedOf = (variant, who) => VARIANTS[variant].speed * (who ? TEMPO[who.type] * (who.pace || 1) : 1);
+export const weaponSpeedOf = (variant, who) => WEAPON_VARIANTS[variant].speed * (who ? TEMPO_BY_TYPE[who.type] * (who.pace || 1) : 1);
 // A move of a variant as it plays in the hands of who.
-export function beat(variant, move, who) {
-  const classMove = classOf(variant).moves[move],
-    speed = speedOf(variant, who);
+export function moveTimesFor(variant, move, who) {
+  const classMove = weaponClassOf(variant).moves[move],
+    speed = weaponSpeedOf(variant, who);
   return Object.fromEntries(
     Object.entries(classMove).map(([field, value]) => [field, TIMES.includes(field) ? roundTime(value / speed) : value]),
   );
@@ -263,7 +265,7 @@ export function beat(variant, move, who) {
 
 // Gives back the function that turns a second of a move as it was drawn into a second of it as it plays. drawn, plays: [hit, end, ...], the
 // same moments in both, in order. After the last one everything keeps its pace.
-export function pacing(drawn, plays) {
+export function drawnToPlayedTime(drawn, plays) {
   const moments = [[0, 0], ...drawn.map((drawnTime, i) => [drawnTime, plays[i]]).filter(([from, to]) => from != null && to != null)];
   return time => {
     for (let i = 1; i < moments.length; i++)
@@ -279,8 +281,8 @@ export function pacing(drawn, plays) {
 }
 
 // A clip on the fighters' skeleton, drawn in its own time, in the times of beat.
-export function timed(clip, beatTimes) {
-  const playedTime = pacing(
+export function retimeClip(clip, beatTimes) {
+  const playedTime = drawnToPlayedTime(
       TIMES.map(moment => clip[moment]),
       TIMES.map(moment => beatTimes[moment]),
     ),

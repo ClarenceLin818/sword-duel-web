@@ -3,12 +3,12 @@
 // the chest are his own pieces (big-chop-model.js) made smaller, and hair, clothes and weapon are different for each. Real centimetres in
 // the resting pose: x to his left,
 // y backwards, z up, as in small-body-kit.js. No drawing here.
-import { PARTS as CHOP, PAINT as HIS } from '../big-chop/big-chop-model.js';
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
-const { part, loft, ring, blob, box, limb, disc, drawn } = kit;
+import { MODEL_PARTS as CHOP, PAINT_COLORS as HIS } from '../big-chop/big-chop-model.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
+const { part, loft, ring, blob, box, limb, disc, drawn } = modelKit;
 
 // Big Chop's own pieces, brought to this size. cut: up to where in the piece, by the first triangle of a colour.
-const HEAD = { size: [0.92, 0.9, 0.92], at: [0, 2, 126.5] },
+const HEAD_SHAPE = { size: [0.92, 0.9, 0.92], at: [0, 2, 126.5] },
   CHEST = { size: [0.72, 0.74, 0.78], at: [0, 0, 83] };
 const smaller = (group, bone, { size: [width, depth, height], at: [x, ahead, z] }, cut) => {
   const own = CHOP.find(part => part.bone === bone && part.group === group),
@@ -22,12 +22,16 @@ const smaller = (group, bone, { size: [width, depth, height], at: [x, ahead, z] 
   return { bone: bone === 'chest' ? 'spine_03' : 'head', group, v: offset, c: own.c.slice(0, count) };
 };
 const face = () => [
-    smaller('body', 'head', HEAD, 'gold'),
-    ...['eyes', 'pupils', 'brows', 'mouth', 'grit'].map(group => smaller(group, 'head', HEAD)),
+    smaller('body', 'head', HEAD_SHAPE, 'gold'),
+    ...['eyes', 'pupils', 'brows', 'mouth', 'grit'].map(group => smaller(group, 'head', HEAD_SHAPE)),
   ],
   chest = (size = CHEST.size) => smaller('body', 'chest', { ...CHEST, size }, 'leather');
 // A point on his head, in Big Chop's own measures: right, up, forward.
-const on = (x, y, z) => [HEAD.at[0] - x * 100 * HEAD.size[0], -(HEAD.at[1] + z * 100 * HEAD.size[1]), HEAD.at[2] + y * 100 * HEAD.size[2]];
+const on = (x, y, z) => [
+  HEAD_SHAPE.at[0] - x * 100 * HEAD_SHAPE.size[0],
+  -(HEAD_SHAPE.at[1] + z * 100 * HEAD_SHAPE.size[1]),
+  HEAD_SHAPE.at[2] + y * 100 * HEAD_SHAPE.size[2],
+];
 // A tuft or a lock along points on his head: [point, half width, half depth].
 const lock = (rows, col) =>
   loft(
@@ -656,7 +660,7 @@ const raider = () => {
     }); // a ring in his left ear
   return [colour, ...own, ...more];
 };
-export const BODIES = { orcclub: brute(), orcaxe: raider() };
+export const ORC_BODIES = { orcclub: brute(), orcaxe: raider() };
 const GREEN = {
   ...HIS,
   iron: '#7C8398',
@@ -667,13 +671,13 @@ const GREEN = {
   hide3: '#4C2E1C',
   hide4: '#6E472C',
 };
-export const PAINTS = {
+export const ORC_PAINTS = {
   orcclub: { ...GREEN, skin: '#8DAE4B', skin2: '#6F8F38', lip: '#5C7A2E', hair: '#2F2A33', hair2: '#433B47' },
   orcaxe: { ...GREEN, hair: '#4A2E1E', hair2: '#5F3D28' },
 };
-export { HEAD };
+export { HEAD_SHAPE };
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express).
-export const MOODS = {
+export const FACE_EXPRESSIONS = {
   focus: [1, 1, 0, 1],
   shout: [1.05, 1.05, 2.1, 0],
   grit: [0.8, 1, 0, 1],
@@ -689,7 +693,7 @@ export const MOODS = {
 // ---------- the weapons ----------
 // y runs from the right hand to the tip, x towards the leading side, in centimetres. hit: from, to and how far to the side the part that
 // strikes is.
-export const TIMBER = {
+export const ORC_WEAPON_PAINT = {
   wood: '#8B5A33',
   wood2: '#6B4226',
   pale: '#D9AE74',
@@ -785,7 +789,7 @@ const [club, axe] = drawn(() => {
   loft([slab(-4, 41.5, 52.5, 3.2), slab(-8, 43, 51, 2.8), slab(-9.4, 44.4, 49.6, 1.8)], 'iron2');
   for (const z of [-4.5, 4.5]) box(0, -47, z, 1.7, 1.7, 0.9, 'gold');
 });
-export const WEAPONS = {
+export const ORC_WEAPONS = {
   orcclub: { name: 'Wooden club', base: 14, hit: [34, 91, 0], tip: 91, butt: -30, part: club },
   orcaxe: { name: 'Small axe', base: 12, hit: [29, 63, 23], tip: 63, butt: -17, part: axe },
 };

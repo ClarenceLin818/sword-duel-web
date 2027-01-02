@@ -3,10 +3,10 @@
 // and torn jacket, with a frayed straw hat pushed back so that his tired face shows. Our own design. Real centimetres in the resting pose:
 // x to his left, y backwards,
 // z up, as in small-body-kit.js. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
-const { part, parts, loft, ring, blob, box, limb, disc, drawn } = kit;
-export const PAINT = {
+const { part, parts, loft, ring, blob, box, limb, disc, drawn } = modelKit;
+export const PAINT_COLORS = {
   skin: '#D49C70',
   skin2: '#B9805A',
   bag: '#A8705A',
@@ -756,7 +756,7 @@ const ball = part => {
   const index = part.c.findIndex(colour => colour !== 'skin');
   return { ...part, v: part.v.slice(0, index * 9), c: part.c.slice(0, index) };
 };
-export const PARTS = [
+export const MODEL_PARTS = [
   ...roundHead()
     .filter(part => ['body', 'eyes', 'pupils'].includes(part.group))
     .map(part => (part.group === 'body' ? ball(part) : part)),
@@ -764,7 +764,7 @@ export const PARTS = [
 ];
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express). He is never quite awake,
 // not even when he shouts.
-export const MOODS = {
+export const FACE_EXPRESSIONS = {
   focus: [0.86, 1, 0.6, 0],
   shout: [1, 1, 1.7, 0],
   strain: [0.55, 1, 0, 1],
@@ -776,7 +776,7 @@ export const MOODS = {
 // ---------- the hoe ----------
 // y runs from the right hand to the head, x towards the leading side, in centimetres. hit: from, to and how far to the side the part that
 // strikes is.
-export const FARM = {
+export const HOE_PAINT = {
   wood: '#8C6A45',
   wood2: '#6E5033',
   wood3: '#A88359',
@@ -784,9 +784,9 @@ export const FARM = {
   iron2: '#5E626B',
   edge: '#C3C9D0',
   rust: '#9A5F3C',
-  rag: PAINT.rag,
-  rag2: PAINT.rag2,
-  rope: PAINT.rope,
+  rag: PAINT_COLORS.rag,
+  rag2: PAINT_COLORS.rag2,
+  rope: PAINT_COLORS.rope,
 };
 const [hoe] = drawn(() => {
   part('peasant');
@@ -832,4 +832,4 @@ const [hoe] = drawn(() => {
     );
   for (const y of [77.5, 80, 90]) loft([at(y - 1.1, 3.2), at(y, 3.9), at(y + 1.1, 3.2)], 'rope');
 }); // lashed on with cord
-export const HOE = { name: 'Hoe', base: 10, hit: [74, 90, 26], tip: 92, butt: -50, part: hoe };
+export const HOE_MODEL = { name: 'Hoe', base: 10, hit: [74, 90, 26], tip: 92, butt: -50, part: hoe };

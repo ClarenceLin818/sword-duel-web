@@ -1,24 +1,25 @@
 // The map of every level, on its own page of the menu, and the minimap at the top left. Asked for by Clarence.
 // Both draw on a picture of the level from straight above, made by tools/level-maps.html, and show only the players and the places, never
 // the enemies.
-import { INK as BARRIER, linesOf } from '../engines/barrier-lines.js';
+import { BARRIER_COLORS as BARRIER, barrierLinesOf } from '../engines/barrier-lines.js';
 import { LEVELS } from '../definitions/catalog.js';
 
 // The part of a level that its picture shows, in metres: its corner, how wide and how high, and the colour of what is beyond it; from the
-// cards. DOTS: how many pixels a metre has.
-export const PICTURES = Object.fromEntries(LEVELS.map(level => [level.id, level.picture])),
-  DOTS = 10;
-export const ZOOM = { most: 5, step: 1.25 }; // how many times larger the big map can get, and by how much one notch of the wheel changes it
+// cards. DOT_SIZE: how many pixels a metre has.
+export const MAP_PICTURES = Object.fromEntries(LEVELS.map(level => [level.id, level.picture])),
+  DOT_SIZE = 10;
+// how many times larger the big map can get, and by how much one notch of the wheel changes it
+export const ZOOM_RULES = { most: 5, step: 1.25 };
 // how many metres the minimap shows in every direction, and how many pixels a metre has in its own, smaller copy of the picture: shrinking
 // the large one every time would make it flicker
-export const MINI = { sees: 64, dots: 3 };
+export const MINIMAP_RULES = { sees: 64, dots: 3 };
 const INK = '#2b2636',
   CREAM = '#f4e8cf',
   FONT = 'Rubik,sans-serif';
 
 const upper = text => text[0].toUpperCase() + text.slice(1);
 // The places with a name: where one starts, what takes one to the boss, and his arena. Clarence didn't want the campfires on either map.
-export function places(level, land) {
+export function namedPlaces(level, land) {
   const { at } = land,
     spot = (kind, name, place) => ({ kind, name, x: at(...place)[0], z: at(...place)[1] });
   return [
@@ -29,7 +30,7 @@ export function places(level, land) {
 }
 
 // Where someone is and which way he faces. In the air between the two islands that is not in his place in the rules.
-export function whereIs(land, fighter) {
+export function placeOfFighter(land, fighter) {
   const time = fighter.shot >= 0 ? fighter.shot - land.SHOT.load : -1;
   if (!(time > 0)) return { x: fighter.x, z: fighter.z, face: fighter.face };
   const [x, , z] = land.flight(time);
@@ -38,7 +39,7 @@ export function whereIs(land, fighter) {
 
 // Where a place is on the minimap, in metres to the right of its middle and down from it, when up is the direction the player looks in.
 // rim: it is further away than the minimap shows, and is moved to the edge.
-export function turned(place, me, dir, most = MINI.sees) {
+export function placeOnMinimap(place, me, dir, most = MINIMAP_RULES.sees) {
   const x = place.x - me.x,
     z = place.z - me.z,
     sin = Math.sin(dir),
@@ -54,7 +55,7 @@ export function turned(place, me, dir, most = MINI.sees) {
 // narrow
 // space only a part fits, with the player in it.
 // look: { zoom, x, z }, how far the player has zoomed in and which place they have moved to the middle. Without x that is the player.
-export function laid(extent, width, height, me, look = { zoom: 1 }) {
+export function mapLayout(extent, width, height, me, look = { zoom: 1 }) {
   const all = Math.min(width / extent.w, height / extent.h),
     tall = Math.min(height / extent.h, (2.6 * width) / extent.w),
     scale = (tall > all * 1.5 ? tall : all) * look.zoom,
@@ -68,9 +69,9 @@ export function laid(extent, width, height, me, look = { zoom: 1 }) {
 }
 
 // The same map after the place at x, y of the space has moved by dx, dy and everything has become by times larger, seen from there.
-export function moved(extent, width, height, me, look, x, y, shiftX = 0, shiftY = 0, factor = 1) {
-  const was = laid(extent, width, height, me, look),
-    zoom = Math.min(ZOOM.most, Math.max(1, look.zoom * factor)),
+export function moveMap(extent, width, height, me, look, x, y, shiftX = 0, shiftY = 0, factor = 1) {
+  const was = mapLayout(extent, width, height, me, look),
+    zoom = Math.min(ZOOM_RULES.most, Math.max(1, look.zoom * factor)),
     scale = (was.k * zoom) / look.zoom,
     pictureX = (x - was.left) / was.k,
     pictureY = (y - was.top) / was.k,
@@ -79,20 +80,21 @@ export function moved(extent, width, height, me, look, x, y, shiftX = 0, shiftY 
       x: extent.x + pictureX + (width / 2 - x - shiftX) / scale,
       z: extent.z + pictureY + (height / 2 - y - shiftY) / scale,
     };
-  const now = laid(extent, width, height, me, target);
+  const now = mapLayout(extent, width, height, me, target);
   return { zoom, x: extent.x + (width / 2 - now.left) / scale, z: extent.z + (height / 2 - now.top) / scale };
 } // as far as the edge of the picture and no further
 
-// Zooming and dragging: the wheel and the left mouse button, or one finger and two. get and set: where the player looks, see laid. at():
+// Zooming and dragging: the wheel and the left mouse button, or one finger and two. get and set: where the player looks, see mapLayout.
+// at():
 // where the player is.
-export function handle(canvas, extent, playerPlace, get, set) {
+export function handleMapInput(canvas, extent, playerPlace, get, set) {
   const pointers = new Map(),
     spot = event => {
       const box = canvas.getBoundingClientRect(),
         scale = canvas.clientWidth / box.width;
       return { x: (event.clientX - box.left) * scale, y: (event.clientY - box.top) * scale };
     },
-    change = (...args) => set(moved(extent, canvas.clientWidth, canvas.clientHeight, playerPlace(), get(), ...args));
+    change = (...args) => set(moveMap(extent, canvas.clientWidth, canvas.clientHeight, playerPlace(), get(), ...args));
   canvas.addEventListener(
     'wheel',
     event => {
@@ -100,7 +102,7 @@ export function handle(canvas, extent, playerPlace, get, set) {
       if (!event.deltaY) return;
       const point = spot(event),
         notch = Math.max(-1, Math.min(1, (event.deltaY * (event.deltaMode ? 33 : 1)) / 100));
-      change(point.x, point.y, 0, 0, ZOOM.step ** -notch);
+      change(point.x, point.y, 0, 0, ZOOM_RULES.step ** -notch);
     },
     { passive: false },
   ); // a touchpad sends many small steps
@@ -145,8 +147,8 @@ const copyOf = (levelId, extent) => {
   if (!smaller[levelId]) {
     const canvas = (smaller[levelId] = document.createElement('canvas')),
       context = canvas.getContext('2d');
-    canvas.width = extent.w * MINI.dots;
-    canvas.height = extent.h * MINI.dots;
+    canvas.width = extent.w * MINIMAP_RULES.dots;
+    canvas.height = extent.h * MINIMAP_RULES.dots;
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
   }
@@ -300,7 +302,7 @@ const paths = {};
 const barriers = (context, levelId, sim, scale) => {
   if (!sim.god) return;
   const shapes = (paths[levelId] ??= Object.fromEntries(
-    Object.entries(linesOf(levelId, sim.land)).map(([kind, lines]) => {
+    Object.entries(barrierLinesOf(levelId, sim.land)).map(([kind, lines]) => {
       const path = new Path2D();
       for (const line of lines)
         for (let i = 0; i < line.length; i += 3) i ? path.lineTo(line[i], line[i + 2]) : path.moveTo(line[i], line[i + 2]);
@@ -319,17 +321,17 @@ const barriers = (context, levelId, sim, scale) => {
 };
 
 // The big map. mates: the numbers of the friends, colour(i): the colour of fighter i.
-export function drawMap(canvas, game, colour, look) {
+export function drawLevelMap(canvas, game, colour, look) {
   const started = begin(canvas);
   if (!started) return;
   const { context, width, height } = started,
     sim = game.sim,
     land = sim.land,
     levelId = game.land.id,
-    extent = PICTURES[levelId],
+    extent = MAP_PICTURES[levelId],
     fighters = sim.s.f,
-    me = whereIs(land, fighters[game.me]),
-    { k: scale, left, top } = laid(extent, width, height, me, look),
+    me = placeOfFighter(land, fighters[game.me]),
+    { k: scale, left, top } = mapLayout(extent, width, height, me, look),
     screenX = x => left + (x - extent.x) * scale,
     screenY = z => top + (z - extent.z) * scale,
     seen = place => screenX(place.x) > 0 && screenX(place.x) < width && screenY(place.z) > 0 && screenY(place.z) < height;
@@ -357,9 +359,9 @@ export function drawMap(canvas, game, colour, look) {
       context.fillStyle = fill;
       context.fillText(text, x, y);
     };
-  const spots = places(game.land, land);
+  const spots = namedPlaces(game.land, land);
   for (const place of spots) SIGNS[place.kind](context, screenX(place.x), screenY(place.z), place.kind === 'boss' ? 15 : 12);
-  const mates = game.mates.map(i => ({ i, down: fighters[i].state === 'dead', ...whereIs(land, fighters[i]) }));
+  const mates = game.mates.map(i => ({ i, down: fighters[i].state === 'dead', ...placeOfFighter(land, fighters[i]) }));
   for (const place of [...mates, me]) taken.push({ x: screenX(place.x), y: screenY(place.z), w: 30, h: 30 });
   for (const mate of mates) dot(context, screenX(mate.x), screenY(mate.z), 9, colour(mate.i), mate.down);
   arrow(context, screenX(me.x), screenY(me.z), Math.PI - me.face, 15, colour(game.me));
@@ -368,29 +370,29 @@ export function drawMap(canvas, game, colour, look) {
 }
 
 // The minimap. dir: the way the player's camera looks, which is always up here. key: the button that opens the big map, shown at the edge.
-export function drawMini(canvas, game, dir, colour, key = '') {
+export function drawMinimap(canvas, game, dir, colour, key = '') {
   const started = begin(canvas);
   if (!started) return;
   const { context, width } = started,
     middle = width / 2,
     edge = middle - 5,
-    scale = edge / MINI.sees,
+    scale = edge / MINIMAP_RULES.sees,
     sim = game.sim,
     land = sim.land,
     levelId = game.land.id,
     fighters = sim.s.f,
-    me = whereIs(land, fighters[game.me]);
+    me = placeOfFighter(land, fighters[game.me]);
   context.save();
   context.beginPath();
   context.arc(middle, middle, edge, 0, 7);
   context.clip();
-  context.fillStyle = PICTURES[levelId].sea;
+  context.fillStyle = MAP_PICTURES[levelId].sea;
   context.fillRect(0, 0, width, width);
   context.translate(middle, middle);
   context.scale(scale, scale);
   context.rotate(dir - Math.PI);
   context.translate(-me.x, -me.z);
-  ground(context, levelId, PICTURES[levelId], sim, copyOf(levelId, PICTURES[levelId]));
+  ground(context, levelId, MAP_PICTURES[levelId], sim, copyOf(levelId, MAP_PICTURES[levelId]));
   context.restore();
   context.beginPath();
   context.arc(middle, middle, edge, 0, 7);
@@ -402,18 +404,20 @@ export function drawMini(canvas, game, dir, colour, key = '') {
   context.stroke();
   // What is too far away waits at the edge if it matters: the way to the boss, and friends.
   const put = (place, size, draw) => {
-      const shown = turned(place, me, dir, (edge - size) / scale);
+      const shown = placeOnMinimap(place, me, dir, (edge - size) / scale);
       return draw(middle + shown.right * scale, middle + shown.down * scale, shown.rim);
     },
     signSize = Math.max(7, width / 22),
     top = fighters[game.me].top;
-  for (const place of places(game.land, land))
+  for (const place of namedPlaces(game.land, land))
     if (place.kind !== 'boss')
       put(place, signSize, (x, y, rim) => {
         if (!rim || (place.kind === 'ride' && !top)) SIGNS[place.kind](context, x, y, signSize);
       });
   for (const i of game.mates)
-    put(whereIs(land, fighters[i]), signSize, (x, y) => dot(context, x, y, signSize * 0.75, colour(i), fighters[i].state === 'dead'));
+    put(placeOfFighter(land, fighters[i]), signSize, (x, y) =>
+      dot(context, x, y, signSize * 0.75, colour(i), fighters[i].state === 'dead'),
+    );
   arrow(context, middle, middle, dir - me.face, signSize * 0.85, colour(game.me));
   if (key) {
     context.font = `700 18px ${FONT}`;

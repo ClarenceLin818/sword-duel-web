@@ -6,21 +6,22 @@
 // A ball goes from the player's chest up to the head, from there to the shoulder and then back to where the camera wants to be, and stops
 // at the first thing it touches.
 // Where there is little room behind the player, the camera goes up and looks over them. Four kinds of scenery:
-//   solid  everything that is at least LENS.thin wide: stops the ball.
-//   thin   posts, ropes, wire, and things no bigger than LENS.small, such as crates and bushes: the camera may look past them, but is never
+//   solid  everything that is at least CAMERA_RULES.thin wide: stops the ball.
+//   thin   posts, ropes, wire, and things no bigger than CAMERA_RULES.small, such as crates and bushes: the camera may look past them, but
+//   is never
 //   inside one, and never where they hide the player.
 //   moves  a THREE.Group with userData.moves: gates, doors, a bridge. It counts where it is now, and not at all while it is invisible.
 //   air    userData.air, flames, water's edge, sky, and everything transparent: doesn't count.
 import { Matrix4 } from 'three';
 // ball: metres; the corners of the picture's near plane are .14 from the camera. crowd: how high the crowd hops
-export const LENS = { ball: 0.2, thin: 0.45, small: 2.3, post: 0.16, lift: 0.27, tilt: 0.26, out: 5, body: 0.52, crowd: 0.35 };
+export const CAMERA_RULES = { ball: 0.2, thin: 0.45, small: 2.3, post: 0.16, lift: 0.27, tilt: 0.26, out: 5, body: 0.52, crowd: 0.35 };
 const dot = (ax, ay, az, bx, by, bz) => ax * bx + ay * by + az * bz,
   clamp = (x, lowest, highest) => Math.min(highest, Math.max(lowest, x)),
   easeInOut = share => share * share * (3 - 2 * share);
 
 // How far along the direction d (length 1) from the point o until it is radius away from the segment a to b, or Infinity. From inside:
 // Infinity.
-export function toCapsule(ox, oy, oz, dx, dy, dz, ax, ay, az, bx, by, bz, radius) {
+export function rayToCapsule(ox, oy, oz, dx, dy, dz, ax, ay, az, bx, by, bz, radius) {
   const ux = bx - ax,
     uy = by - ay,
     uz = bz - az,
@@ -102,7 +103,7 @@ function nearest(corners, i, x, y, z) {
 }
 
 // Triangles, nine numbers each, sorted into a tree of boxes.
-export class Shell {
+export class TriangleTree {
   constructor(corners) {
     const count = corners.length / 9,
       order = new Uint32Array(count),
@@ -268,9 +269,9 @@ export class Shell {
       if (!radius) return Infinity;
     }
     return Math.min(
-      toCapsule(ox, oy, oz, dx, dy, dz, ax, ay, az, bx, by, bz, radius),
-      toCapsule(ox, oy, oz, dx, dy, dz, bx, by, bz, cx, cy, cz, radius),
-      toCapsule(ox, oy, oz, dx, dy, dz, cx, cy, cz, ax, ay, az, radius),
+      rayToCapsule(ox, oy, oz, dx, dy, dz, ax, ay, az, bx, by, bz, radius),
+      rayToCapsule(ox, oy, oz, dx, dy, dz, bx, by, bz, cx, cy, cz, radius),
+      rayToCapsule(ox, oy, oz, dx, dy, dz, cx, cy, cz, ax, ay, az, radius),
     );
   }
   // Is anything nearer than radius? Then the nearest point of it is in place.
@@ -316,11 +317,11 @@ export class Shell {
 }
 
 // A piece of an arena file: is it thin? By the middle one of its three sizes, or because it is small all round.
-export const thinPiece = piece => {
+export const isThinPiece = piece => {
   if (piece.motion?.kind === 'sway') return true;
   if (piece.crowd || !piece.size) return false;
   const [, middle, largest] = [piece.size.x, piece.size.y, piece.size.z].map(Math.abs).sort((x, y) => x - y);
-  return middle < LENS.thin * 100 || largest < LENS.small * 100;
+  return middle < CAMERA_RULES.thin * 100 || largest < CAMERA_RULES.small * 100;
 };
 
 // The triangles of everything in a group that counts, as it stands now: [solid, thin]. moving: finds the groups with userData.moves, which
@@ -364,10 +365,10 @@ function gather(root, moving, into) {
     for (const child of object.children) walk(child);
   };
   walk(root);
-  return lists.map(list => new Shell(list));
+  return lists.map(list => new TriangleTree(list));
 }
 
-export class Lens {
+export class CameraWalls {
   // group: the whole scenery, as it is drawn.
   constructor(group) {
     group.updateMatrixWorld(true);
@@ -427,7 +428,7 @@ export class Lens {
   }
   // How far a ball gets from a point in a direction (length 1). bodies: { x, y, z, r, tall, big }, upright, of which only the big ones stop
   // it.
-  reach(from, direction, longest, radius = LENS.ball, bodies = [], which = 0) {
+  reach(from, direction, longest, radius = CAMERA_RULES.ball, bodies = [], which = 0) {
     let distance = longest;
     this.each(which, ...from, ...direction, (shell, ...args) => {
       distance = shell.sweep(...args, distance, radius);
@@ -449,12 +450,12 @@ export class Lens {
         const toThing = thing?.to;
         if (toThing)
           local = [0, 1, 2].map(i => toThing[i] * point[0] + toThing[i + 4] * point[1] + toThing[i + 8] * point[2] + toThing[i + 12]);
-        if (!shell.touches(...local, LENS.ball, touched)) continue;
+        if (!shell.touches(...local, CAMERA_RULES.ball, touched)) continue;
         let away = local.map((value, i) => value - touched[i]);
         const length = Math.hypot(...away);
         if (length < 1e-4) continue;
         if (toThing) away = [0, 1, 2].map(i => toThing[i * 4] * away[0] + toThing[i * 4 + 1] * away[1] + toThing[i * 4 + 2] * away[2]);
-        point = point.map((value, i) => value + (away[i] / length) * (LENS.ball + 0.004 - length));
+        point = point.map((value, i) => value + (away[i] / length) * (CAMERA_RULES.ball + 0.004 - length));
         hit = true;
       }
       if (!hit) break;
@@ -468,13 +469,13 @@ export class Lens {
       y = clamp(from[1], low, high);
     return Math.hypot(from[0] - body.x, from[1] - y, from[2] - body.z) < reach
       ? Infinity
-      : toCapsule(...from, ...direction, body.x, low, body.z, body.x, high, body.z, reach);
+      : rayToCapsule(...from, ...direction, body.x, low, body.z, body.x, high, body.z, reach);
   }
   // Is the camera inside something thin here, or inside somebody?
   inside(point, bodies) {
     let yes = false;
     this.each(1, ...point, 0, 0, 0, (shell, x, y, z) => {
-      yes ||= shell.touches(x, y, z, LENS.post);
+      yes ||= shell.touches(x, y, z, CAMERA_RULES.post);
     });
     return (
       yes ||
@@ -485,7 +486,7 @@ export class Lens {
             point[1] - clamp(point[1], body.y + body.r, Math.max(body.y + body.r, body.y + body.tall - body.r)),
             point[2] - body.z,
           ) <
-          body.r + LENS.post,
+          body.r + CAMERA_RULES.post,
       )
     );
   }
@@ -508,7 +509,7 @@ export class Lens {
     this.settle();
     if (snap) this.fresh = true;
     const fresh = this.fresh,
-      ball = LENS.ball,
+      ball = CAMERA_RULES.ball,
       right = [-Math.cos(dir), 0, Math.sin(dir)],
       back = [-Math.sin(dir) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(dir) * Math.cos(pitch)],
       step = (point, direction, distance) => [
@@ -556,7 +557,7 @@ export class Lens {
     // Little room, or a low wall in front of the player: over it. The higher point has a way back of its own.
     const want = shown ? easeInOut(clamp((0.72 - room) / 0.6, 0, 1)) : 1;
     this.up += (want - this.up) * slow(6);
-    const lift = long * LENS.lift * this.up,
+    const lift = long * CAMERA_RULES.lift * this.up,
       raised = lift > 0.001 ? step(origin, [0, 1, 0], this.reach(origin, [0, 1, 0], lift, ball)) : origin,
       aside = wanted => {
         const offset = this.reach(raised, wanted < 0 ? left : right, Math.abs(wanted), ball) * (wanted < 0 ? -1 : 1),
@@ -570,7 +571,7 @@ export class Lens {
     }
     if (wantedSide) this.sideShare = offset / wantedSide; // at once to a better side, where the way there would lead behind a corner
     for (let i = 0; i < 14 && far > 0.02 && !this.sees(origin, step(point, back, far)); i++) far *= 0.8; // not round a corner
-    let share = Math.min(far / long, this.backShare + (far / long - this.backShare) * slow(LENS.out)),
+    let share = Math.min(far / long, this.backShare + (far / long - this.backShare) * slow(CAMERA_RULES.out)),
       distance = share * long;
     // Past a post or a rope in one go, and never behind a fence that hides the player.
     if (this.inside(step(point, back, distance), bodies)) {
@@ -611,7 +612,7 @@ export class Lens {
     return {
       at: eye,
       side: wantedSide ? offset / wantedSide : 1,
-      tilt: -LENS.tilt * this.up * clamp(lift ? (raised[1] - origin[1]) / lift : 1, 0, 1),
+      tilt: -CAMERA_RULES.tilt * this.up * clamp(lift ? (raised[1] - origin[1]) / lift : 1, 0, 1),
     };
   }
   // Straight from the head to a place that somebody else has chosen, as while the player is held or flies. from: metres to leave out at
@@ -632,7 +633,7 @@ export class Lens {
         length;
     this.straightShare = Math.min(
       share,
-      snap ? share : this.straightShare + (share - this.straightShare) * (1 - Math.exp(-deltaSeconds * LENS.out)),
+      snap ? share : this.straightShare + (share - this.straightShare) * (1 - Math.exp(-deltaSeconds * CAMERA_RULES.out)),
     );
     return origin.map((value, i) => value + direction[i] * length * this.straightShare);
   }

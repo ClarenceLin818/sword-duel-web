@@ -1,7 +1,7 @@
 // Where each weapon is while it can hit, made by tools/blades.mjs from the same poses the view draws. One row for every half tick
 // from the start of the hit to its end: lines on the floor plan as x, z, x, z in centimetres, x to the fighter's left and z ahead.
 // The first line runs from the hand to the tip, the second, on the axe, along its edge, and in a blow with both sticks along the left one.
-export const BLADES = {
+export const BLADE_PATHS = {
 quillblade:{
   slash1:[[6,66,4,163],[14,64,23,163],[22,60,43,158],[28,55,62,148],[33,50,77,136],[37,45,90,124],[40,41,100,112],[42,37,108,102],[43,35,114,93],[44,33,118,85],[45,31,121,79],[45,30,124,74],[46,29,127,70]],
   slash2:[[8,63,22,161],[-3,65,-9,164],[-15,65,-40,161],[-25,64,-67,154],[-34,61,-90,143],[-42,57,-108,130],[-47,52,-121,115],[-51,47,-132,101],[-54,43,-139,88],[-56,39,-145,76],[-58,37,-149,66],[-59,34,-152,57],[-61,31,-154,49]],
@@ -84,7 +84,7 @@ peasant:{
   slash2:[[7,63,17,144,-10,131,-8,147],[-4,65,-10,147,-35,129,-36,145],[-15,66,-35,144,-56,123,-60,138],[-24,64,-57,139,-74,114,-81,128],[-33,62,-75,131,-89,104,-97,117],[-39,58,-89,122,-100,93,-110,106],[-44,54,-100,112,-108,83,-118,94],[-47,51,-108,103,-113,73,-125,83],[-50,47,-115,94,-117,64,-130,73],[-52,45,-120,86,-120,56,-134,64],[-54,42,-124,79,-123,49,-136,56],[-56,40,-127,73,-124,43,-138,49],[-57,38,-129,68,-125,38,-139,44],[-57,37,-131,63,-125,33,-140,39],[-58,36,-133,59,-126,30,-140,34],[-59,35,-134,56,-126,26,-141,30],[-59,34,-135,52,-126,23,-141,27],[-60,33,-135,49,-126,21,-141,24],[-60,32,-136,47,-126,18,-141,21]],
   slash3:[[0,72,0,152,0,142,0,158],[1,72,1,154,1,140,1,156],[1,72,1,154,1,137,1,153],[1,72,1,153,1,133,1,149],[2,71,2,151,2,129,2,145],[2,71,2,149,2,125,2,140],[2,71,2,147,2,122,2,137],[2,71,2,145,2,119,2,134],[2,72,2,144,2,118,2,132],[3,72,3,144,3,117,3,131],[3,72,3,143,3,117,3,131],[3,72,3,144,3,118,3,132],[3,72,3,145,3,119,3,134],[3,72,3,147,3,121,3,136],[3,72,3,147,3,122,3,137],[3,71,3,147,3,123,3,138],[3,69,3,147,3,123,3,138],[3,68,3,146,3,123,3,138],[3,67,3,146,3,123,3,138]] } };
 // For enemies with a weapon of a class: when a jump clears each blow, in seconds from the press to the hit, [latest, earliest], or null where none does.
-export const CLEARS = { stick:{"slash1":[0.19,0.53],"slash2":[0.2,0.52],"slash3":[0.24,0.48]},
+export const JUMP_CLEAR_TIMES = { stick:{"slash1":[0.19,0.53],"slash2":[0.2,0.52],"slash3":[0.24,0.48]},
   splinter:{"slash1":[0.21,0.52],"slash2":[0.24,0.5],"slash3":[0.21,0.53],"slash4":[0.23,0.5],"slash5":[0.23,0.5]},
   twigs:{"slash1":[0.2,0.52],"slash2":[0.2,0.52],"slash3":[0.2,0.52],"slash4":[0.2,0.52],"slash5":[0.22,0.45]},
   orcclub:{"slash1":[0.19,0.53],"slash2":[0.2,0.52],"slash3":[0.22,0.47]},
@@ -94,7 +94,7 @@ export const CLEARS = { stick:{"slash1":[0.19,0.53],"slash2":[0.2,0.52],"slash3"
   samurai:{"slash1":[0.22,0.52],"slash2":[0.2,0.51],"slash3":[0.25,0.47]},
   peasant:{"slash1":[0.18,0.53],"slash2":[0.2,0.52],"slash3":[0.24,0.45]} };
 // For every blow: how far in front of whoever strikes the middle of the edge, point or blade is as it lands, in metres.
-export const STRIKES = { quillblade:{"slash1":1.18,"slash2":1.15,"slash3":1.21,"thrust":1.33,"charge2":1.33,"charge3":1.33,"sprintAttack":1.2,"dashAttack":1.31,"rollAttack":0.99},
+export const STRIKE_DISTANCES = { quillblade:{"slash1":1.18,"slash2":1.15,"slash3":1.21,"thrust":1.33,"charge2":1.33,"charge3":1.33,"sprintAttack":1.2,"dashAttack":1.31,"rollAttack":0.99},
   broadwing:{"slash1":1.36,"slash2":1.25,"slash3":1.39,"thrust":1.4,"charge2":1.4,"charge3":1.4,"sprintAttack":1.34,"dashAttack":1.25,"rollAttack":1.2},
   longbill:{"slash1":2.01,"slash2":2.01,"slash3":1.98,"thrust":2.05,"charge2":2.05,"charge3":2.05,"sprintAttack":2.01,"dashAttack":2.02,"rollAttack":1.99},
   stick:{"slash1":1.1,"slash2":1.06,"slash3":1.12},

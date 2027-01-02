@@ -1,8 +1,8 @@
 // Where somebody can be in a level, and what happens at an edge: jumping down, hanging, sliding, falling and being fetched back.
 // Only players fall.
-import { ISLAND } from './level-numbers.js';
-import { SPECIAL, JUMP, soar, STEP, RULES, AIR } from '../../rules/sim.js';
-import { rimmed, over } from '../../rules/ledges.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { SPECIAL, JUMP, heightAfterJump, STEP_SECONDS, FIGHT_RULES, JUMP_RULES } from '../../rules/sim.js';
+import { isBesideDrop, canStepOff } from '../../rules/ledges.js';
 
 export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP, bars, at, ARENA }) =>
   class extends Base {
@@ -50,13 +50,13 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
       return player.shot >= 0;
     } // something carries the player, and their buttons do nothing
     level(one, other) {
-      return Math.abs(feet(one) - feet(other)) < ISLAND.step;
+      return Math.abs(feet(one) - feet(other)) < LEVEL_ENGINE_RULES.step;
     }
     // Can somebody be there? Also on the level strip in front of a ledge, see ledges.js.
     bears(x, z, fighter) {
       return (
         this.open(x, z, fighter) > 0 ||
-        (x < FAR && rimmed(land, (placeX, placeZ) => this.open(placeX, placeZ) > 0, this.solid, x, z, this.stage))
+        (x < FAR && isBesideDrop(land, (placeX, placeZ) => this.open(placeX, placeZ) > 0, this.solid, x, z, this.stage))
       );
     }
     get stage() {
@@ -77,12 +77,13 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
     }
     // Does a step to x, z take a fighter over an edge, from ground as high as y? See ledges.js.
     ledge(fighter, x, z, angle, y) {
-      return over(land, this.solid, x, z, angle, y);
+      return canStepOff(land, this.solid, x, z, angle, y);
     }
     may(fighter, x, z) {
       return true;
     } // can somebody in the air get over this place?
-    // Only players fall. While one is in the air (aloft), base is how high the ground was where they jumped, and soar in sim.js how far
+    // Only players fall. While one is in the air (aloft), base is how high the ground was where they jumped, and heightAfterJump in sim.js
+    // how far
     // over or under that they are, so nothing adds up from step to step.
     // Can someone who comes down here stay?
     holds(x, z, top, fighter) {
@@ -103,7 +104,7 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
           : fighter.move === 'jumpAttack' && fighter.dive >= 0
             ? fighter.due
             : 0;
-      return until > fighter.t && soar(fighter, fighter.air + until - fighter.t) + fighter.base - stand(fighter) > 0.06;
+      return until > fighter.t && heightAfterJump(fighter, fighter.air + until - fighter.t) + fighter.base - stand(fighter) > 0.06;
     }
     // Where somebody who falls from x, z into the sea is put back: the last place where they stood well, which minds looks for a few times
     // a second as they walk.
@@ -138,7 +139,7 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
     // left.
     tumbles(fighter, angle, y, distance) {
       const moved = fighter.state === 'dash' || fighter.state === 'roll',
-        speed = moved ? Math.min(ISLAND.fall.most, distance / STEP) : 0,
+        speed = moved ? Math.min(LEVEL_ENGINE_RULES.fall.most, distance / STEP_SECONDS) : 0,
         [speedX, speedZ] = moved ? [Math.sin(angle) * speed, Math.cos(angle) * speed] : [fighter.vx, fighter.vz],
         spot = this.footing(fighter, fighter.lx, fighter.lz);
       this.set(fighter, 'jump', { queued: -9 });
@@ -157,21 +158,21 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
         sx: spot[0],
         sz: spot[1],
       });
-      fighter.base = y - soar(fighter);
+      fighter.base = y - heightAfterJump(fighter);
     }
     // Are they down? On ground that holds nobody they slide on.
     downs(fighter) {
-      const fall = ISLAND.fall,
+      const fall = LEVEL_ENGINE_RULES.fall,
         groundAt = (x, z) => stand(fighter, x, z),
         y = groundAt(fighter.x, fighter.z),
-        up = fighter.base + soar(fighter),
+        up = fighter.base + heightAfterJump(fighter),
         dead = fighter.state === 'dead',
         fell = fighter.base - y;
       if (
         fighter.off &&
         fighter.state === 'jump' &&
         fighter.want === 'jump' &&
-        this.s.now - fighter.wantAt < RULES.buffer &&
+        this.s.now - fighter.wantAt < FIGHT_RULES.buffer &&
         fighter.air - JUMP.launch / JUMP.gravity <= fall.late
       ) {
         Object.assign(fighter, { off: false, want: '', air: 0, t: JUMP.leave, base: up });
@@ -179,8 +180,8 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
         return false;
       }
       fighter.sink = fell;
-      if (fighter.sunk < 0 && fighter.skid > 0) fighter.skid += STEP;
-      if (fighter.sunk >= 0 || soar(fighter) > soar(fighter, fighter.air - STEP)) return false;
+      if (fighter.sunk < 0 && fighter.skid > 0) fighter.skid += STEP_SECONDS;
+      if (fighter.sunk >= 0 || heightAfterJump(fighter) > heightAfterJump(fighter, fighter.air - STEP_SECONDS)) return false;
       if (!dead && up < DEEP && y < DEEP) {
         fighter.sunk = 0;
         this.say('sink', { sea: !this.dry });
@@ -188,7 +189,7 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
       }
       if (up > y) return false;
       if (dead || this.holds(fighter.x, fighter.z, fighter.top, fighter)) {
-        fighter.hard = fell > AIR.hard && fighter.state === 'jump';
+        fighter.hard = fell > JUMP_RULES.hard && fighter.state === 'jump';
         fighter.aloft = fighter.off = false;
         fighter.sink = 0;
         fighter.skid = 0;
@@ -200,7 +201,7 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
         slope = Math.hypot(slopeX, slopeZ),
         level = slope < 0.35,
         way = level && this.aside(fighter.x, fighter.z, y, fighter);
-      fighter.skid += STEP * (level && !way ? fall.stuck / fall.flat : !fighter.skid);
+      fighter.skid += STEP_SECONDS * (level && !way ? fall.stuck / fall.flat : !fighter.skid);
       if (fighter.skid > fall.stuck) {
         fighter.sunk = 0;
         fighter.vx = fighter.vz = 0;
@@ -216,20 +217,20 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
       }
       if (way || !level) {
         if (fighter.state !== 'jump') {
-          fighter.x += fighter.vx * STEP;
-          fighter.z += fighter.vz * STEP;
+          fighter.x += fighter.vx * STEP_SECONDS;
+          fighter.z += fighter.vz * STEP_SECONDS;
         }
       }
       if (fighter.state === 'attack') this.set(fighter, 'jump', { queued: -9 });
       if (fighter.state === 'jump') fighter.t = SPECIAL.dive.from;
       fighter.dive = -1;
       fighter.air = JUMP.launch / JUMP.gravity + fall.drop / JUMP.fall;
-      fighter.base += y - fighter.base - soar(fighter);
+      fighter.base += y - fighter.base - heightAfterJump(fighter);
       return false;
     }
     // The way from the foot of a wall, where nobody can stand, to the nearest place where one can.
     aside(x, z, y, fighter) {
-      for (let distance = 0.3; distance <= ISLAND.fall.aside; distance += 0.3)
+      for (let distance = 0.3; distance <= LEVEL_ENGINE_RULES.fall.aside; distance += 0.3)
         for (let direction = 0; direction < 8; direction++) {
           const dirX = Math.sin((direction * Math.PI) / 4),
             dirZ = Math.cos((direction * Math.PI) / 4),
@@ -257,8 +258,8 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
         return;
       }
       player.vx = player.vz = 0;
-      player.sunk += STEP;
-      if (player.sunk < ISLAND.fall.waits) return;
+      player.sunk += STEP_SECONDS;
+      if (player.sunk < LEVEL_ENGINE_RULES.fall.waits) return;
       Object.assign(player, {
         x: player.sx,
         z: player.sz,
@@ -284,10 +285,10 @@ export const withFalls = (Base, { land, stand, feet, FAR, ground, playerAt, DEEP
       const movedX = fighter.x - fighter.lx,
         movedZ = fighter.z - fighter.lz,
         distance = Math.hypot(movedX, movedZ),
-        y = fighter.base + soar(fighter);
+        y = fighter.base + heightAfterJump(fighter);
       if (distance < 1e-9) return;
       const angle = Math.atan2(movedX, movedZ),
-        can = (x, z) => stand(fighter, x, z) <= y + ISLAND.fall.step && !this.bars(x, z, y, fighter) && this.may(fighter, x, z);
+        can = (x, z) => stand(fighter, x, z) <= y + LEVEL_ENGINE_RULES.fall.step && !this.bars(x, z, y, fighter) && this.may(fighter, x, z);
       if (can(fighter.x, fighter.z)) return;
       for (const turn of [0.5, -0.5, 1, -1, 1.5, -1.5]) {
         const x = fighter.lx + Math.sin(angle + turn) * distance * 0.9,
