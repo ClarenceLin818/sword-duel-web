@@ -11,11 +11,11 @@ export function jumpTestingPage({ game, act, ui, note, head }) {
       ...(game.trial
         ? [act('Try it again', () => game.tryJump(game.trial.at)), act('End Jump Testing', () => game.endTrial('Back in your game.'))]
         : []),
-      ...LANDS.flatMap(l => [
-        head(l.name),
-        ...SPOTS.map((s, n) => [s, n])
-          .filter(([s]) => s.land === l.id)
-          .map(([s, n]) => act(s.name, () => game.tryJump(n))),
+      ...LANDS.flatMap(level => [
+        head(level.name),
+        ...SPOTS.map((spot, number) => [spot, number])
+          .filter(([spot]) => spot.land === level.id)
+          .map(([spot, number]) => act(spot.name, () => game.tryJump(number))),
       ]),
       ...(ui.dev === 'key' ? [note('While testing, T tries the same place again and N goes to the next one.')] : []),
     ],

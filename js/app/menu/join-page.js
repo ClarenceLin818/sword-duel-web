@@ -11,7 +11,9 @@ export function joinPage({ game, act, note, name, go, ui }) {
           sub: game.problem
             ? ''
             : tripOf(game.invited)
-              ? `A friend wants to ${game.invited === RUN.id ? 'go on a Run through three maps' : `cross ${landOf(game.invited).name}`} with you, up to four of you together.`
+              ? `A friend wants to ` +
+                `${game.invited === RUN.id ? 'go on a Run through three maps' : `cross ${landOf(game.invited).name}`} with you, up ` +
+                `to four of you together.`
               : game.invited
                 ? `A friend wants to fight ${game.invited === 'boss' ? 'the boss with you' : 'you, up to four players at once'}.`
                 : 'A friend wants to duel you.',

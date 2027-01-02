@@ -63,7 +63,7 @@ async function plays({ page, errors }, way) {
     // It goes on for two seconds of the game, with somebody walking and striking, and is drawn all the while.
     const at=await page.evaluate(() => window.duel.G.sim.s.now);
     await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.s.now>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');
-    lacks.push(...await page.evaluate(() => window.leafs(['main',...(window.duel.G.island?window.duel.ui.all.map(([p]) => p):[])])));
+    lacks.push(...await page.evaluate(() => window.leafs(['main',...(window.duel.G.fight.hasTabs?window.duel.ui.all.map(([p]) => p):[])])));
     const wrote=await page.evaluate(() => window.wrote); if (wrote) lacks.push(`${wrote} has changed the fight`);
     await page.evaluate(() => window.duel.G.leave()); await see('no way back to the menu',() => window.duel.G.mode==='title'&&!window.duel.G.loading&&window.duel.ui.open&&window.seen('#menu'));
   } catch (e) { lacks.push(e.message.split('\n')[0]); }

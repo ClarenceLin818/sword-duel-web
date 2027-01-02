@@ -5,7 +5,7 @@ import { el, drawn } from './page-elements.js';
 import { BADGE } from '../souls-bar.js';
 
 const share = x => `+${Math.round((x - 1) * 100)}%`,
-  shown = (stat, n) => (({ damage: share, speed: share })[stat.id] || Math.round)(worth(stat, n));
+  shown = (stat, value) => (({ damage: share, speed: share })[stat.id] || Math.round)(worth(stat, value));
 const WHY = {
   poor: sim => `You need ${price(sim.p, sim.costs) - sim.p.souls} more Souls.`,
   chased: () => 'Not while somebody is after you.',
@@ -16,63 +16,75 @@ const whyNot = sim => {
 };
 
 // One stat: its points, and what it is worth now and after the next one.
-function row(ui, stat, k) {
+function row(ui, stat, index) {
   const sim = ui.G.sim,
-    p = sim.p,
-    n = points(p, stat),
-    no = whyNot(sim),
-    e = el('button', 'row stat' + (no ? ' dim' : '') + (ui.fresh?.id === stat.id && performance.now() < ui.fresh.till ? ' up' : ''));
-  e.type = 'button';
-  e.dataset.stat = stat.id;
-  const count = el('span', 'points' + (n ? ' on' : ''), n),
-    now = shown(stat, n),
-    v = el('span', 'worth', `${now} → `);
-  v.append(el('b', '', shown(stat, n + 1))); // count: how many points the stat has. There is no most
-  e.append(el('span', '', stat.name), count, v);
-  e.setAttribute(
+    player = sim.p,
+    current = points(player, stat),
+    reason = whyNot(sim),
+    element = el(
+      'button',
+      'row stat' + (reason ? ' dim' : '') + (ui.fresh?.id === stat.id && performance.now() < ui.fresh.till ? ' up' : ''),
+    );
+  element.type = 'button';
+  element.dataset.stat = stat.id;
+  const count = el('span', 'points' + (current ? ' on' : ''), current),
+    now = shown(stat, current),
+    worthBox = el('span', 'worth', `${now} → `);
+  worthBox.append(el('b', '', shown(stat, current + 1))); // count: how many points the stat has. There is no most
+  element.append(el('span', '', stat.name), count, worthBox);
+  element.setAttribute(
     'aria-label',
-    `${stat.name}, ${n} ${n === 1 ? 'point' : 'points'}, ${now}, next ${shown(stat, n + 1)}${no ? '. ' + no : ''}`,
+    `${stat.name}, ${current} ${current === 1 ? 'point' : 'points'}, ${now}, next ` +
+      `${shown(stat, current + 1)}${reason ? '. ' + reason : ''}`,
   );
-  e.onclick = () => {
-    const no = whyNot(ui.G.sim);
-    if (no) ui.toast(no);
-    else ui.G.buy(k);
+  element.onclick = () => {
+    const reason = whyNot(ui.G.sim);
+    if (reason) ui.toast(reason);
+    else ui.G.buy(index);
   };
-  return e;
+  return element;
 }
 export function levelUpPage(ui) {
   const sim = ui.G.sim,
-    p = sim.p,
+    player = sim.p,
     purse = () => {
-      const e = el('div', 'purse');
-      e.append(drawn('badge', BADGE), el('b', '', p.souls), el('span', '', 'Souls'), el('em', '', `Next level up: ${price(p, sim.costs)}`));
-      return e;
+      const element = el('div', 'purse');
+      element.append(
+        drawn('badge', BADGE),
+        el('b', '', player.souls),
+        el('span', '', 'Souls'),
+        el('em', '', `Next level up: ${price(player, sim.costs)}`),
+      );
+      return element;
     };
   return {
-    h: `Level ${level(p)}`,
+    h: `Level ${level(player)}`,
     big: 1,
-    info: () => weaponInfo(p),
+    info: () => weaponInfo(player),
     rows: [
       { make: purse },
       ...(sim.calm ? [] : [{ note: 'You can only level up while nobody is after you.', warn: 1 }]),
-      ...STATS.map((s, k) => ({ make: () => row(ui, s, k) })),
+      ...STATS.map((stat, index) => ({ make: () => row(ui, stat, index) })),
       { note: 'Each level up also fills your health.' + (ui.G.mode === 'net' ? '' : ' You keep Souls and levels until you start again.') },
     ],
   };
 }
 // What the weapon in hand does with these levels. The mark on a bar is the weapon without them.
-function weaponInfo(p) {
-  const m = ARMS[p.w].M.slash1,
-    h = harder(p, m, 'slash1'),
-    B = [
-      ['Damage of a hit', h.damage, m.damage, v => v / 20, v => +v.toFixed(1)],
-      ['Time to first hit', m.hit / p.fast, m.hit, v => 0.25 / v, v => v.toFixed(2) + ' s'],
+function weaponInfo(player) {
+  const attack = ARMS[player.w].M.slash1,
+    grown = harder(player, attack, 'slash1'),
+    lines = [
+      ['Damage of a hit', grown.damage, attack.damage, value => value / 20, value => +value.toFixed(1)],
+      ['Time to first hit', attack.hit / player.fast, attack.hit, value => 0.25 / value, value => value.toFixed(2) + ' s'],
     ],
-    name = p.w[0].toUpperCase() + p.w.slice(1);
+    name = player.w[0].toUpperCase() + player.w.slice(1);
   document.querySelector('#info').innerHTML =
     `<p>${name} at your level</p>` +
-    B.map(
-      ([t, v, o, f, s]) =>
-        `<div><span>${t}</span><i><b style="width:${Math.min(100, f(v) * 100)}%"></b><u style="left:${Math.min(100, f(o) * 100)}%"></u></i><output>${s(v)}</output></div>`,
-    ).join('');
+    lines
+      .map(
+        ([title, own, plain, shareOf, write]) =>
+          `<div><span>${title}</span><i><b style="width:${Math.min(100, shareOf(own) * 100)}%"></b>` +
+          `<u style="left:${Math.min(100, shareOf(plain) * 100)}%"></u></i><output>${write(own)}</output></div>`,
+      )
+      .join('');
 }

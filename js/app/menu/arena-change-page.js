@@ -6,7 +6,7 @@ export function arenaChangePage({ ask, ui, game, settings }) {
     ask(
       `Change to ${MAPS[ui.want][0]}?`,
       game.mode === 'net'
-        ? `The ${game.brawl ? 'match' : 'duel'} starts again from round 1, for ${game.brawl ? 'everyone' : 'both of you'}.`
+        ? game.fight.mapChange
         : 'The duel starts again from round 1.',
       'Stay',
       'Change map',

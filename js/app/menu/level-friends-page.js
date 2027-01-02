@@ -3,35 +3,37 @@ import { comeback } from './menu-parts.js';
 import { RUN } from '../../rules/run.js';
 
 export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, weapon, room }) {
-  return L => {
-    const mine = game.hosting && game.hostKind === L.id,
+  return level => {
+    const mine = game.hosting && game.hostKind === level.id,
       hard = pick('Difficulty', 'diff', ['Easy', 'Normal', 'Hard']),
       on = game.mode === 'net' && !ui.over;
     if (game.hosting && !mine)
       return {
-        h: `${L.name} with friends`,
+        h: `${level.name} with friends`,
         big: 1,
         rows: [note(open()), act('Cancel the invite', () => game.cancel()), act('Back', back)],
       };
     if (!mine)
       return {
-        h: `${L.name} with friends`,
+        h: `${level.name} with friends`,
         sub: 'Up to four of you together, each in your own browser.',
         big: 1,
         rows: [
           ...(game.problem ? [note(game.problem, 1)] : []),
           name,
-          act('Make an invite link', () => game.host(L.id)),
+          act('Make an invite link', () => game.host(level.id)),
           hard,
           weapon(),
           note(
-            L.shared +
+            level.shared +
               ' Each enemy goes for whoever he sees or whoever hits him. Everyone has their own three healing pots, ' +
-              L.loot +
+              level.loot +
               '.',
           ),
           note(
-            `${L.tier !== 0 ? comeback(L) : `If you fall, you’re back ${L.at} after a few seconds while the others go on.`} You can’t hurt each other. Every enemy has more health and hits harder the more of you there are. ${L === RUN ? 'The boss' : L.boss} waits until all of you have come across, unless somebody walks up to him.`,
+            `${level.tier !== 0 ? comeback(level) : `If you fall, you’re back ${level.at} after a few seconds while the others go on.`} ` +
+              `You can’t hurt each other. Every enemy has more health and hits harder the more of you there are. ` +
+              `${level === RUN ? 'The boss' : level.boss} waits until all of you have come across, unless somebody walks up to him.`,
           ),
           note('Your browsers connect directly, so you and each friend can see each other’s internet address. Play with people you trust.'),
         ],
@@ -50,10 +52,10 @@ export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, 
                 ? [
                     act(
                       on
-                        ? L === RUN && game.run
+                        ? level === RUN && game.run
                           ? 'Start this map again with everyone here'
                           : 'Start again with everyone here'
-                        : 'Start ' + L.at,
+                        : 'Start ' + level.at,
                       () => game.startParty(),
                     ),
                   ]
@@ -62,7 +64,9 @@ export function levelFriendsPage({ game, pick, ui, note, open, act, back, name, 
               ...room(),
               hard,
               weapon(),
-              ...(game.mode === 'title' ? [act('Play alone while you wait', () => (L === RUN ? game.startRun() : game.explore(L)))] : []),
+              ...(game.mode === 'title'
+                ? [act('Play alone while you wait', () => (level === RUN ? game.startRun() : game.explore(level)))]
+                : []),
             ]
           : [note('Making your link…')]),
         ...(game.mode === 'net' ? [] : [act(game.room.length > 1 ? 'Close the waiting room' : 'Cancel the invite', () => game.cancel())]),

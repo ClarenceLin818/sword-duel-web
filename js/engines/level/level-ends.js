@@ -2,7 +2,7 @@
 import { ISLAND } from './level-numbers.js';
 import { STEP, WEAPON_IDS } from '../../rules/sim.js';
 import { TELEPORT } from '../../rules/run.js';
-import { flight as soars, THROW } from '../../definitions/moves.js';
+import { flight as soars, THROW } from '../../definitions/throw-rules.js';
 
 export const withEnds = (Base, { TOP, at, land, playerAt, MOBS }) =>
   class extends Base {

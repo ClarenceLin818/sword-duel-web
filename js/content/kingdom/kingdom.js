@@ -5,7 +5,7 @@
 // jumping down, three chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
 import { rested } from '../../rules/player-tools.js';
 import { STEP, JUMP, ARMS, RULES, soar } from '../../rules/sim.js';
-import { flight } from '../../definitions/moves.js';
+import { flight } from '../../definitions/throw-rules.js';
 import { ISLAND, trail } from '../../engines/level-rules.js';
 import { PALADIN } from './brightmane/brightmane.js';
 import { LAND, OBJECTS } from './kingdom-map.js';

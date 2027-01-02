@@ -8,7 +8,8 @@ export function brawlPage({ game, pick, note, teams, open, act, back, brawlers, 
         pick('Mode', 'pvp', ['Free-for-all', 'Teams']),
         note(
           teams()
-            ? 'Two teams. Nobody can hurt a team mate, and a round ends when one whole team is down. Two against two, or uneven if you like.'
+            ? 'Two teams. Nobody can hurt a team mate, and a round ends when one whole team is down. Two against two, or uneven ' +
+                'if you like.'
             : 'Everyone for themselves. The last one standing wins the round.',
         ),
       ];
@@ -68,7 +69,7 @@ export function brawlPage({ game, pick, note, teams, open, act, back, brawlers, 
           : [note('Making your link…')]),
         act(game.room.length > 1 && game.mode === 'title' ? 'Close the waiting room' : 'Cancel the invite', () => game.cancel()),
         ...(game.mode === 'title' ? [] : [act('Back', back)]),
-      ].filter(r => r.t !== 'Cancel the invite' || game.mode !== 'net'),
+      ].filter(row => row.t !== 'Cancel the invite' || game.mode !== 'net'),
     };
   };
 }

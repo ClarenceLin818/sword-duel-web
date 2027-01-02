@@ -1,7 +1,7 @@
 // The Archer's bow, which bends as he draws it, the arrow in his hand, the arrows on their way, and those that stick in the ground for a
 // while.
 // Only for show: where an arrow is comes from the rules (ArcherSim in archer.js), the shape of the bow from archer-moves.js.
-import { SPECIAL } from '../../../definitions/moves.js';
+import { SPECIAL } from '../../../definitions/special-attacks.js';
 import * as THREE from 'three';
 import { BOW, HEAVY, bent, arrowOf, bossBones } from './archer-moves.js';
 import { ARROWS } from './archer.js';

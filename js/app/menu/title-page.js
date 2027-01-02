@@ -14,7 +14,7 @@ export function titlePage({ act, go, weapon, map, settings, game }) {
       go('Free-for-all and teams', 'pvp'),
       go('Fight the boss', 'boss'),
       go('Start a Run', RUN.page),
-      ...LANDS.map(l => go(l.name, l.page)),
+      ...LANDS.map(level => go(level.name, level.page)),
       weapon(),
       map(),
       go('How to play', 'how'),

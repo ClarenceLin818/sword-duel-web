@@ -20,7 +20,8 @@ import {
   dives,
   tipOf,
 } from './sim.js';
-import { flightTime, CRITICAL } from '../definitions/moves.js';
+import { flightTime } from '../definitions/throw-rules.js';
+import { CRITICAL } from '../definitions/special-attacks.js';
 const arm = fighter => ARMS[fighter.w];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = moveData => moveData.ahead ?? moveData.hit;

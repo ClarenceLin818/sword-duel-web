@@ -1,6 +1,6 @@
 // Throws with the free camera go to what is under the reticle, and a throw that kills stays in the body. Asked for by Clarence.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/rules/sim.js'; import { solve, aimThrow, under, lands } from '../js/rules/aim.js'; import { flight } from '../js/definitions/moves.js';
+import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/rules/sim.js'; import { solve, aimThrow, under, lands } from '../js/rules/aim.js'; import { flight } from '../js/definitions/throw-rules.js';
 import { BrawlSim } from '../js/rules/brawl.js'; import { LANDS } from '../js/engines/boss-levels.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

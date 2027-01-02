@@ -100,12 +100,8 @@ export function replay(log, onTick) {
       while (next[option] < list.length && list[next[option]][0] <= tick) sim.opts[option] = list[next[option]++][1];
     }
     const thoughts = log.t ? [...log.t[tick]] : null;
-    const hasSeveral = log.more || start.sides;
-    sim.tick(
-      hasSeveral ? [log.a[tick], log.b[tick], ...(log.more || []).map(inputs => inputs[tick])] : log.a[tick],
-      log.b[tick],
-      thoughts ? () => thought(thoughts.shift()) : undefined,
-    );
+    const inputs = [log.a[tick], log.b[tick], ...(log.more || []).map(list => list[tick])];
+    sim.tick(inputs, null, thoughts ? () => thought(thoughts.shift()) : undefined);
     onTick(sim, sim.events.splice(0));
   }
   return sim;

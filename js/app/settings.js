@@ -6,7 +6,7 @@ import { MOBS, mobCalled } from '../engines/mobs.js';
 import { DEFAULT_KEYS } from './input.js';
 import { WEAPON_IDS } from '../rules/sim.js';
 
-export const MAPS = ARENAS.map(a => [a.name, a.picture, a.across]);
+export const MAPS = ARENAS.map(arena => [arena.name, arena.picture, arena.across]);
 export const wname = id => id[0].toUpperCase() + id.slice(1);
 export const BEHAVE = {
   'Stand still': ['idle', 'Does nothing. Good for testing attacks and damage.'],
@@ -18,19 +18,19 @@ export const BEHAVE = {
 };
 export const ATTACK = { Any: 'any', 'One attack': 1, 'Two attacks': 2, 'Three attacks': 3, 'Five attacks': 5, 'Charged attack': 'thrust' };
 export const RARE = ['Five attacks']; // choices only for an opponent who has them (adds in mobs.js)
-export const offers = (mob, k, x) => !mob.lacks?.[k]?.includes(x) && (!RARE.includes(x) || !!mob.adds?.[k]?.includes(x));
+export const offers = (mob, key, x) => !mob.lacks?.[key]?.includes(x) && (!RARE.includes(x) || !!mob.adds?.[key]?.includes(x));
 export const TUNE = ['react', 'parry', 'blockc', 'pause', 'combo', 'thrust', 'dodge', 'dash'];
-export const levelSettings = n => {
-  const p = PRESETS[n.toLowerCase()];
+export const levelSettings = name => {
+  const preset = PRESETS[name.toLowerCase()];
   return {
-    react: p.reaction,
-    parry: p.parry * 100,
-    blockc: p.block * 100,
-    pause: p.pause,
-    combo: p.combo,
-    thrust: p.thrust * 100,
-    dodge: p.dodge * 100,
-    dash: p.dash * 100,
+    react: preset.reaction,
+    parry: preset.parry * 100,
+    blockc: preset.block * 100,
+    pause: preset.pause,
+    combo: preset.combo,
+    thrust: preset.thrust * 100,
+    dodge: preset.dodge * 100,
+    dash: preset.dash * 100,
   };
 };
 export const defaults = () => ({
@@ -70,43 +70,51 @@ export const defaults = () => ({
 });
 // Settings saved by an older version. New buttons get their usual key, or none if the player already uses that key for something else.
 export function restore(old) {
-  const S = defaults();
-  if (!old || typeof old !== 'object') return S;
+  const settings = defaults();
+  if (!old || typeof old !== 'object') return settings;
   // Fights used to start with a free camera, and that was saved for everyone, so only a choice made since then counts.
-  for (const k in S) if (k !== 'keys' && k !== 'keyset' && (k !== 'aim' || old.keyset >= 4) && typeof old[k] === typeof S[k]) S[k] = old[k];
+  for (const key in settings)
+    if (key !== 'keys' && key !== 'keyset' && (key !== 'aim' || old.keyset >= 4) && typeof old[key] === typeof settings[key])
+      settings[key] = old[key];
   // a weapon that has been taken out
-  if (S.botw !== 'Same as yours' && !WEAPON_IDS.includes(S.botw.toLowerCase())) S.botw = 'Same as yours';
-  if (!BOSSES.some(b => b.name === S.boss)) S.boss = BOSSES[0].name;
-  S.rival = mobCalled(S.rival).name;
-  if (!('dodge' in old) && PRESETS[S.diff.toLowerCase()]) Object.assign(S, levelSettings(S.diff));
+  if (settings.botw !== 'Same as yours' && !WEAPON_IDS.includes(settings.botw.toLowerCase())) settings.botw = 'Same as yours';
+  if (!BOSSES.some(boss => boss.name === settings.boss)) settings.boss = BOSSES[0].name;
+  settings.rival = mobCalled(settings.rival).name;
+  if (!('dodge' in old) && PRESETS[settings.diff.toLowerCase()]) Object.assign(settings, levelSettings(settings.diff));
   const mine = old.keys && typeof old.keys === 'object' ? { ...old.keys } : {};
-  if (!(old.keyset >= 2)) for (const k of ['Dash', 'Roll', 'Jump']) delete mine[k]; // their usual keys changed
+  if (!(old.keyset >= 2)) for (const key of ['Dash', 'Roll', 'Jump']) delete mine[key]; // their usual keys changed
   // dash was on Tab for a short while
   if (old.keyset === 2 && mine.Dash?.[0] === 'Tab') mine.Dash = [Object.values(mine).some(x => x?.[0] === 'V') ? '' : 'V', mine.Dash[1]];
-  const ok = k =>
-    Array.isArray(mine[k]) && mine[k].length === 2 && mine[k].every(x => typeof x === 'string') && mine[k][1] !== 'Left stick press';
-  for (const k in S.keys) if (ok(k)) S.keys[k] = [...mine[k]];
-  for (const k in S.keys)
-    if (!ok(k))
-      S.keys[k] = S.keys[k].map((n, j) =>
-        k !== 'Interact' && Object.keys(mine).some(x => x !== 'Interact' && ok(x) && mine[x][j] === n && n !== 'Left stick') ? '' : n,
+  const isValid = key =>
+    Array.isArray(mine[key]) &&
+    mine[key].length === 2 &&
+    mine[key].every(x => typeof x === 'string') &&
+    mine[key][1] !== 'Left stick press';
+  for (const key in settings.keys) if (isValid(key)) settings.keys[key] = [...mine[key]];
+  for (const key in settings.keys)
+    if (!isValid(key))
+      settings.keys[key] = settings.keys[key].map((name, device) =>
+        key !== 'Interact' &&
+        Object.keys(mine).some(x => x !== 'Interact' && isValid(x) && mine[x][device] === name && name !== 'Left stick')
+          ? ''
+          : name,
       ); // the one for the chest may share its button, because it only counts there
-  return S;
+  return settings;
 }
-export const botSettings = S => {
-  const p = PRESETS[S.diff.toLowerCase()] || PRESETS.normal;
+export const botSettings = settings => {
+  const preset = PRESETS[settings.diff.toLowerCase()] || PRESETS.normal;
   return {
-    ...p,
-    mode: BEHAVE[S.beh][0],
-    attackChoice: ATTACK[S.atk],
-    hold: S.hold === 'On',
-    reaction: +S.react,
-    parry: S.parry / 100,
-    block: S.blockc / 100,
-    pause: +S.pause,
-    combo: +S.combo,
-    thrust: S.thrust / 100,
-    dodge: S.dodge / 100,
-    dash: S.dash / 100,
+    ...preset,
+    mode: BEHAVE[settings.beh][0],
+    attackChoice: ATTACK[settings.atk],
+    hold: settings.hold === 'On',
+    reaction: +settings.react,
+    parry: settings.parry / 100,
+    block: settings.blockc / 100,
+    pause: +settings.pause,
+    combo: +settings.combo,
+    thrust: settings.thrust / 100,
+    dodge: settings.dodge / 100,
+    dash: settings.dash / 100,
   };
 };

@@ -24,8 +24,8 @@ export function controlsPage({ note, ui, act, settings, game }) {
         'Map',
         'Lock',
         ...(ui.dev === 'pad' ? [] : ['Switch', 'Forward', 'Back', 'Left', 'Right']),
-      ].map(k =>
-        k === 'Throw'
+      ].map(action =>
+        action === 'Throw'
           ? { t: 'Throw your weapon', fix: 'Hold block, then attack' }
           : {
               t:
@@ -40,8 +40,8 @@ export function controlsPage({ note, ui, act, settings, game }) {
                   Map: 'Open or close the map, in the levels',
                   Lock: 'Lock on or off',
                   Switch: 'Lock on to the next enemy',
-                }[k] || k,
-              key: k,
+                }[action] || action,
+              key: action,
             },
       ),
       {
@@ -59,14 +59,16 @@ export function controlsPage({ note, ui, act, settings, game }) {
       ),
       note('A sprint ends when you let go, attack, block, dash or roll. On a touch screen, flick the stick twice and hold it to sprint.'),
       note(
-        'Dash and roll go the way you’re moving, or backwards if you’re standing still. Walk over a thrown weapon to pick it up. Without it you can only punch.',
+        'Dash and roll go the way you’re moving, or backwards if you’re standing still. Walk over a thrown weapon to pick it up. ' +
+          'Without it you can only punch.',
       ),
       ...(ui.dev === 'pad'
         ? []
         : [
             note('Spare keys: E dashes when there is nothing to open, Q rolls, J attacks, K blocks and the arrow keys move.'),
             note(
-              'On Windows, pressing Shift five times in a row can bring up Sticky Keys. Q avoids that. Alt is a poor choice for a move, because it can open the browser’s menu.',
+              'On Windows, pressing Shift five times in a row can bring up Sticky Keys. Q avoids that. Alt is a poor choice for a ' +
+                'move, because it can open the browser’s menu.',
             ),
           ]),
       act('Reset controls', () => {

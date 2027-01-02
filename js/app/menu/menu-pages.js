@@ -28,7 +28,6 @@ import { arenaChangePage } from './arena-change-page.js';
 import { opponentPage } from './opponent-page.js';
 import { controlsPage } from './controls-page.js';
 import { settingsPage } from './settings-page.js';
-import { leavePage } from './leave-page.js';
 import { invitePage } from './invite-page.js';
 import { levelStartPage } from './level-start-page.js';
 import { runStartPage } from './run-start-page.js';
@@ -77,7 +76,7 @@ export function createMenuPages(ui) {
     foe: opponentPage(parts),
     keys: controlsPage(parts),
     sound: settingsPage(parts),
-    leave: leavePage(parts),
+    leave: () => parts.getModePages().leave(),
     friend: () => invite(false),
     pair: () => invite(true),
     ...levels,
