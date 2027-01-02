@@ -1,92 +1,660 @@
-// What bends, flies and smokes about the Mountain Witch: her kimono and long hair, the smoke she changes in, her knives, the flask and its clouds.
+// What bends, flies and smokes about the Mountain Witch: her kimono and long hair, the smoke she changes in, her knives, the flask and its
+// clouds.
 // Only for show: where everything is comes from the rules (witch.js), the shape of the kimono from witch-moves.js.
-import * as T from 'three';
+import * as THREE from 'three';
 import { BODY, ROBE, MAUL, SCALE, THROWS, WITCH_CLIPS, robe, bossBones } from './witch-moves.js';
 import { PAINT, RAGS } from './witch-model.js';
 import { FLASK, HOW, knifeAt, flaskAt, spreads } from './witch.js';
-const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, GREEN='#7ED348', BURST=WITCH_CLIPS.ignite.burst;
+const clamp = x => Math.max(0, Math.min(1, x)),
+  ease = x => {
+    x = clamp(x);
+    return x * x * (3 - 2 * x);
+  },
+  GREEN = '#7ED348',
+  BURST = WITCH_CLIPS.ignite.burst;
 // Is she the old one at this moment?
-export const aged=(f, t=f.t) => f.hot&&(f.state!=='ignite'||t>BURST);
-const buffer=(n, colours) => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3)); g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3)); if (colours) g.setAttribute('color',new T.Float32BufferAttribute(colours,3)); return g; };
-const plain=(color, opacity=1, more={}) => new T.MeshBasicMaterial({ color, transparent:opacity<1, opacity, depthWrite:opacity===1, ...more });
-const triangles=P => { const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(P,3)); g.computeVertexNormals(); return g; };
-const turned=(R, n) => { const P=[], p=([r,y],k) => [r*Math.cos(k/n*2*Math.PI),y,r*Math.sin(k/n*2*Math.PI)]; for (let i=1;i<R.length;i++) for (let k=0;k<n;k++) { const a=p(R[i-1],k), b=p(R[i-1],k+1), c=p(R[i],k+1), d=p(R[i],k); P.push(...a,...c,...b,...a,...d,...c); } return triangles(P); }; // a shape turned round the upright line: [how wide, how high]
+export const aged = (fighter, time = fighter.t) => fighter.hot && (fighter.state !== 'ignite' || time > BURST);
+const buffer = (count, colours) => {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  if (colours) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  return geometry;
+};
+const plain = (color, opacity = 1, more = {}) =>
+  new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1, ...more });
+const triangles = points => {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+};
+const turned = (rings, count) => {
+  const points = [],
+    pointAt = ([radius, y], index) => [
+      radius * Math.cos((index / count) * 2 * Math.PI),
+      y,
+      radius * Math.sin((index / count) * 2 * Math.PI),
+    ];
+  for (let i = 1; i < rings.length; i++)
+    for (let index = 0; index < count; index++) {
+      const point = pointAt(rings[i - 1], index),
+        bones = pointAt(rings[i - 1], index + 1),
+        colour = pointAt(rings[i], index + 1),
+        corner = pointAt(rings[i], index);
+      points.push(...point, ...colour, ...bones, ...point, ...corner, ...colour);
+    }
+  return triangles(points);
+}; // a shape turned round the upright line: [how wide, how high]
 
 // Her kimono below the sash, drawn anew every frame with a dark outline: long when she is young, rags when she is old.
 class Skirt {
   constructor(giant, view, old) {
-    this.giant=giant; this.old=old; this.lag=[0,0]; const N=ROBE.round, rows=ROBE[old?'old':'young'].rows, R=rows.length-1, n=N*R*6, col=[], P={ ...PAINT, ...(old?RAGS:{}) };
-    for (let i=0;i<R;i++) for (let k=0;k<N;k++) { const flower=!old&&i>=2&&i<5&&(i*5+k*3)%13===0, c=new T.Color(flower?'#C9364B':P[i===R-1?'gold':k<2?'cream':k%2?'deep':'deep2']); for (let j=0;j<6;j++) col.push(c.r,c.g,c.b); }
-    this.g=buffer(n,col); this.h=buffer(n); const m=new T.Mesh(this.g,view.toon({ vertexColors:true, side:T.DoubleSide },giant.hit)), ink=new T.Mesh(this.h,view.ink); m.castShadow=m.receiveShadow=true; m.frustumCulled=ink.frustumCulled=false; this.both=[m,ink]; giant.root.add(m,ink); }
-  draw(f, dt, on) {
-    for (const m of this.both) m.visible=on; if (!on) return; const sn=Math.sin(f.face), cs=Math.cos(f.face), k=1-Math.exp(-dt/.09), dash=f.state==='attack'&&f.move==='flit'?5:0, vx=f.vx+Math.sin(f.veer)*dash, vz=f.vz+Math.cos(f.veer)*dash, to=[-.042*(vz*sn-vx*cs),-.042*(vx*sn+vz*cs)]; this.lag=this.lag.map((v,i) => v+(Math.max(-.22,Math.min(.22,to[i]))-v)*k);
-    const S=SCALE, rows=robe(bossBones(this.giant.shown),this.lag,this.old), N=ROBE.round, P=this.g.attributes.position.array, O=this.h.attributes.position.array; let n=0;
-    const mid=rows.map(r => r.reduce((a,p) => [a[0]+p[0]/N,a[1]+p[1]/N,a[2]+p[2]/N],[0,0,0])), fat=(p,i) => { const d=p.map((v,j) => v-mid[i][j]), l=Math.hypot(...d)||1; return p.map((v,j) => v+d[j]/l*.011); };
-    for (let i=1;i<rows.length;i++) for (let k=0;k<N;k++) { const j=(k+1)%N; for (const [r,q] of [[i-1,k],[i,j],[i-1,j],[i-1,k],[i,k],[i,j]]) { const a=rows[r][q], b=fat(a,r); P[n]=-a[0]*S; P[n+1]=a[1]*S; P[n+2]=a[2]*S; O[n]=-b[0]*S; O[n+1]=b[1]*S; O[n+2]=b[2]*S; n+=3; } }
-    this.g.attributes.position.needsUpdate=this.h.attributes.position.needsUpdate=true; this.g.computeVertexNormals(); }
+    this.giant = giant;
+    this.old = old;
+    this.lag = [0, 0];
+    const round = ROBE.round,
+      rows = ROBE[old ? 'old' : 'young'].rows,
+      rings = rows.length - 1,
+      count = round * rings * 6,
+      col = [],
+      points = { ...PAINT, ...(old ? RAGS : {}) };
+    for (let i = 0; i < rings; i++)
+      for (let index = 0; index < round; index++) {
+        const flower = !old && i >= 2 && i < 5 && (i * 5 + index * 3) % 13 === 0,
+          colour = new THREE.Color(
+            flower ? '#C9364B' : points[i === rings - 1 ? 'gold' : index < 2 ? 'cream' : index % 2 ? 'deep' : 'deep2'],
+          );
+        for (let row = 0; row < 6; row++) col.push(colour.r, colour.g, colour.b);
+      }
+    this.g = buffer(count, col);
+    this.h = buffer(count);
+    const mesh = new THREE.Mesh(this.g, view.toon({ vertexColors: true, side: THREE.DoubleSide }, giant.hit)),
+      ink = new THREE.Mesh(this.h, view.ink);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = ink.frustumCulled = false;
+    this.both = [mesh, ink];
+    giant.root.add(mesh, ink);
+  }
+  draw(fighter, dt, on) {
+    for (const mesh of this.both) mesh.visible = on;
+    if (!on) return;
+    const sin = Math.sin(fighter.face),
+      cos = Math.cos(fighter.face),
+      scale = 1 - Math.exp(-dt / 0.09),
+      dash = fighter.state === 'attack' && fighter.move === 'flit' ? 5 : 0,
+      acrossX = fighter.vx + Math.sin(fighter.veer) * dash,
+      acrossZ = fighter.vz + Math.cos(fighter.veer) * dash,
+      to = [-0.042 * (acrossZ * sin - acrossX * cos), -0.042 * (acrossX * sin + acrossZ * cos)];
+    this.lag = this.lag.map((value, i) => value + (Math.max(-0.22, Math.min(0.22, to[i])) - value) * scale);
+    const body = SCALE,
+      rows = robe(bossBones(this.giant.shown), this.lag, this.old),
+      round = ROBE.round,
+      array = this.g.attributes.position.array,
+      nextArray = this.h.attributes.position.array;
+    let count = 0;
+    const mid = rows.map(row =>
+        row.reduce((sum, point) => [sum[0] + point[0] / round, sum[1] + point[1] / round, sum[2] + point[2] / round], [0, 0, 0]),
+      ),
+      fat = (point, i) => {
+        const way = point.map((value, axis) => value - mid[i][axis]),
+          length = Math.hypot(...way) || 1;
+        return point.map((value, axis) => value + (way[axis] / length) * 0.011);
+      };
+    for (let i = 1; i < rows.length; i++)
+      for (let index = 0; index < round; index++) {
+        const next = (index + 1) % round;
+        for (const [radius, turned] of [
+          [i - 1, index],
+          [i, next],
+          [i - 1, next],
+          [i - 1, index],
+          [i, index],
+          [i, next],
+        ]) {
+          const point = rows[radius][turned],
+            bones = fat(point, radius);
+          array[count] = -point[0] * body;
+          array[count + 1] = point[1] * body;
+          array[count + 2] = point[2] * body;
+          nextArray[count] = -bones[0] * body;
+          nextArray[count + 1] = bones[1] * body;
+          nextArray[count + 2] = bones[2] * body;
+          count += 3;
+        }
+      }
+    this.g.attributes.position.needsUpdate = this.h.attributes.position.needsUpdate = true;
+    this.g.computeVertexNormals();
+  }
 }
 
-// The young one's hair: locks that hang from the back of her head to her hips and swing after her. Each is a chain of points that keep their distance, pulled down by their weight and pushed out of her back.
-const LOCKS=[[-.150,.02],[-.115,-.075],[-.060,-.125],[0,-.140],[.060,-.125],[.115,-.075],[.150,.02]], LINKS=7, LINK=.125*SCALE;
+// The young one's hair: locks that hang from the back of her head to her hips and swing after her. Each is a chain of points that keep
+// their distance, pulled down by their weight and pushed out of her back.
+const LOCKS = [
+    [-0.15, 0.02],
+    [-0.115, -0.075],
+    [-0.06, -0.125],
+    [0, -0.14],
+    [0.06, -0.125],
+    [0.115, -0.075],
+    [0.15, 0.02],
+  ],
+  LINKS = 7,
+  LINK = 0.125 * SCALE;
 class Hair {
   constructor(giant, view) {
-    this.giant=giant; this.fresh=true; const n=LOCKS.length*(LINKS-1)*4*6, col=[]; LOCKS.forEach((_,i) => { for (let j=0;j<(LINKS-1)*4;j++) { const c=new T.Color((i+(j>>2))%3===0?PAINT.hair2:PAINT.hair); for (let q=0;q<6;q++) col.push(c.r,c.g,c.b); } });
-    this.g=buffer(n,col); this.h=buffer(n); const m=new T.Mesh(this.g,view.toon({ vertexColors:true, side:T.DoubleSide },giant.hit)), ink=new T.Mesh(this.h,view.ink); m.castShadow=true; m.frustumCulled=ink.frustumCulled=false; this.both=[m,ink]; giant.root.add(m,ink); this.P=LOCKS.map(() => Array.from({ length:LINKS },() => ({ p:new T.Vector3(), o:new T.Vector3() }))); this.v=new T.Vector3(); }
-  draw(f, dt, on) {
-    for (const m of this.both) m.visible=on; if (!on) { this.fresh=true; return; } const B=this.giant.bones, R=this.giant.root, head=B.head.matrixWorld, chest=B.chest.matrixWorld, v=this.v, c=new T.Vector3(0,.16,0).applyMatrix4(chest), up=new T.Vector3(0,1,0).transformDirection(chest), steps=Math.min(4,Math.max(1,Math.ceil(dt/.012))), h=Math.min(dt,.05)/steps, floor=R.position.y;
-    LOCKS.forEach(([x,z],i) => { const L=this.P[i], root=new T.Vector3(-x,.215-Math.abs(x)*.25,z-.015).applyMatrix4(head); if (this.fresh||L[0].p.distanceTo(root)>1.6) L.forEach((q,j) => { q.p.copy(root); q.p.y-=j*LINK; q.o.copy(q.p); });
-      for (let n=0;n<steps;n++) { L.forEach((q,j) => { if (!j) { q.p.copy(root); return; } v.copy(q.p).sub(q.o).multiplyScalar(Math.pow(.004,h)); q.o.copy(q.p); q.p.add(v); q.p.y-=15*h*h; });
-        for (let r=0;r<3;r++) for (let j=1;j<LINKS;j++) { const a=L[j-1].p, b=L[j].p; v.copy(b).sub(a); const d=v.length()||1; if (j===1) b.copy(a).addScaledVector(v,LINK/d); else { a.addScaledVector(v,(d-LINK)/d*.5*(j>1)); b.addScaledVector(v,-(d-LINK)/d*.5); }
-          // out of her back, which is a round post along her chest, and not into the floor
-          v.copy(b).sub(c); const along=Math.max(-.75,Math.min(.35,v.dot(up))); v.addScaledVector(up,-along); const out=v.length()||.001, thick=.215+.05*(along<-.3); if (out<thick) b.addScaledVector(v,(thick-out)/out); if (b.y<floor+.03) b.y=floor+.03; } } });
-    this.fresh=false; const P=this.g.attributes.position.array, O=this.h.attributes.position.array, inv=R.matrixWorld.clone().invert(), side=new T.Vector3(1,0,0).transformDirection(chest), back=new T.Vector3(0,0,-1).transformDirection(chest); let n=0;
-    LOCKS.forEach((_,i) => { const L=this.P[i], a=(i-3)/3*.9, wide=side.clone().multiplyScalar(-Math.cos(a)).addScaledVector(back,Math.sin(a)), deep=wide.clone().cross(up).normalize(), ring=(j,fat) => { const w=[.060,.062,.062,.060,.054,.044,.008][j]*SCALE+fat, d=[.030,.028,.026,.024,.022,.018,.004][j]*SCALE+fat; return [[1,0],[0,1],[-1,0],[0,-1]].map(([x,z]) => v.copy(L[j].p).addScaledVector(wide,x*w).addScaledVector(deep,z*d).applyMatrix4(inv).toArray()); };
-      for (const [A,fat] of [[P,0],[O,.018]]) { let m=n; let was=ring(0,fat); for (let j=1;j<LINKS;j++) { const now=ring(j,fat); for (let k=0;k<4;k++) { const q=(k+1)%4; for (const p of [was[k],now[q],was[q],was[k],now[k],now[q]]) { A[m++]=p[0]; A[m++]=p[1]; A[m++]=p[2]; } } was=now; } if (A===O) n=m; } });
-    this.g.attributes.position.needsUpdate=this.h.attributes.position.needsUpdate=true; this.g.computeVertexNormals(); }
+    this.giant = giant;
+    this.fresh = true;
+    const count = LOCKS.length * (LINKS - 1) * 4 * 6,
+      col = [];
+    LOCKS.forEach((unused, i) => {
+      for (let row = 0; row < (LINKS - 1) * 4; row++) {
+        const colour = new THREE.Color((i + (row >> 2)) % 3 === 0 ? PAINT.hair2 : PAINT.hair);
+        for (let index = 0; index < 6; index++) col.push(colour.r, colour.g, colour.b);
+      }
+    });
+    this.g = buffer(count, col);
+    this.h = buffer(count);
+    const mesh = new THREE.Mesh(this.g, view.toon({ vertexColors: true, side: THREE.DoubleSide }, giant.hit)),
+      ink = new THREE.Mesh(this.h, view.ink);
+    mesh.castShadow = true;
+    mesh.frustumCulled = ink.frustumCulled = false;
+    this.both = [mesh, ink];
+    giant.root.add(mesh, ink);
+    this.P = LOCKS.map(() => Array.from({ length: LINKS }, () => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })));
+    this.v = new THREE.Vector3();
+  }
+  draw(fighter, dt, on) {
+    for (const mesh of this.both) mesh.visible = on;
+    if (!on) {
+      this.fresh = true;
+      return;
+    }
+    const bones = this.giant.bones,
+      root = this.giant.root,
+      head = bones.head.matrixWorld,
+      chest = bones.chest.matrixWorld,
+      entry = this.v,
+      colour = new THREE.Vector3(0, 0.16, 0).applyMatrix4(chest),
+      up = new THREE.Vector3(0, 1, 0).transformDirection(chest),
+      steps = Math.min(4, Math.max(1, Math.ceil(dt / 0.012))),
+      height = Math.min(dt, 0.05) / steps,
+      floor = root.position.y;
+    LOCKS.forEach(([x, z], i) => {
+      const frames = this.P[i],
+        root = new THREE.Vector3(-x, 0.215 - Math.abs(x) * 0.25, z - 0.015).applyMatrix4(head);
+      if (this.fresh || frames[0].p.distanceTo(root) > 1.6)
+        frames.forEach((frame, index) => {
+          frame.p.copy(root);
+          frame.p.y -= index * LINK;
+          frame.o.copy(frame.p);
+        });
+      for (let index = 0; index < steps; index++) {
+        frames.forEach((frame, index) => {
+          if (!index) {
+            frame.p.copy(root);
+            return;
+          }
+          entry.copy(frame.p).sub(frame.o).multiplyScalar(Math.pow(0.004, height));
+          frame.o.copy(frame.p);
+          frame.p.add(entry);
+          frame.p.y -= 15 * height * height;
+        });
+        for (let index = 0; index < 3; index++)
+          for (let row = 1; row < LINKS; row++) {
+            const item = frames[row - 1].p,
+              bones = frames[row].p;
+            entry.copy(bones).sub(item);
+            const distance = entry.length() || 1;
+            if (row === 1) bones.copy(item).addScaledVector(entry, LINK / distance);
+            else {
+              item.addScaledVector(entry, ((distance - LINK) / distance) * 0.5 * (row > 1));
+              bones.addScaledVector(entry, (-(distance - LINK) / distance) * 0.5);
+            }
+            // out of her back, which is a round post along her chest, and not into the floor
+            entry.copy(bones).sub(colour);
+            const along = Math.max(-0.75, Math.min(0.35, entry.dot(up)));
+            entry.addScaledVector(up, -along);
+            const out = entry.length() || 0.001,
+              thick = 0.215 + 0.05 * (along < -0.3);
+            if (out < thick) bones.addScaledVector(entry, (thick - out) / out);
+            if (bones.y < floor + 0.03) bones.y = floor + 0.03;
+          }
+      }
+    });
+    this.fresh = false;
+    const array = this.g.attributes.position.array,
+      nextArray = this.h.attributes.position.array,
+      inv = root.matrixWorld.clone().invert(),
+      side = new THREE.Vector3(1, 0, 0).transformDirection(chest),
+      back = new THREE.Vector3(0, 0, -1).transformDirection(chest);
+    let count = 0;
+    LOCKS.forEach((unused, i) => {
+      const frames = this.P[i],
+        angle = ((i - 3) / 3) * 0.9,
+        wide = side.clone().multiplyScalar(-Math.cos(angle)).addScaledVector(back, Math.sin(angle)),
+        deep = wide.clone().cross(up).normalize(),
+        ring = (axis, fat) => {
+          const width = [0.06, 0.062, 0.062, 0.06, 0.054, 0.044, 0.008][axis] * SCALE + fat,
+            distance = [0.03, 0.028, 0.026, 0.024, 0.022, 0.018, 0.004][axis] * SCALE + fat;
+          return [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
+          ].map(([x, z]) =>
+            entry
+              .copy(frames[axis].p)
+              .addScaledVector(wide, x * width)
+              .addScaledVector(deep, z * distance)
+              .applyMatrix4(inv)
+              .toArray(),
+          );
+        };
+      for (const [starts, fat] of [
+        [array, 0],
+        [nextArray, 0.018],
+      ]) {
+        let mesh = count;
+        let was = ring(0, fat);
+        for (let row = 1; row < LINKS; row++) {
+          const now = ring(row, fat);
+          for (let index = 0; index < 4; index++) {
+            const next = (index + 1) % 4;
+            for (const point of [was[index], now[next], was[next], was[index], now[index], now[next]]) {
+              starts[mesh++] = point[0];
+              starts[mesh++] = point[1];
+              starts[mesh++] = point[2];
+            }
+          }
+          was = now;
+        }
+        if (starts === nextArray) count = mesh;
+      }
+    });
+    this.g.attributes.position.needsUpdate = this.h.attributes.position.needsUpdate = true;
+    this.g.computeVertexNormals();
+  }
 }
 
-const BLADE=turned([[0,-.19],[.020,-.17],[.022,-.03],[.034,-.02],[.034,0],[.026,.01],[.018,.16],[0,.24]],4);
-const FLASKS=() => { const g=new T.Group(), add=(R,m,n=9) => g.add(new T.Mesh(turned(R,n),m)); add([[0,-.13],[.085,-.12],[.125,-.04],[.115,.04],[.050,.095],[.042,.10]],plain(GREEN)); add([[.044,.085],[.046,.155],[.060,.165],[.058,.185],[.030,.185]],plain('#cfe6c8')); add([[0,.225],[.034,.22],[.038,.18]],plain('#8a5a3a'),6); add([[.138,-.055],[.140,-.035],[.134,-.01]],plain('#4f9a2c')); const s=new T.Mesh(turned([[0,-.150],[.100,-.142],[.146,-.045],[.134,.052],[.066,.10],[.066,.20],[.046,.245],[0,.25]],9),plain('#1b2a14',1,{ side:T.BackSide })); g.add(s); return g; };
+const BLADE = turned(
+  [
+    [0, -0.19],
+    [0.02, -0.17],
+    [0.022, -0.03],
+    [0.034, -0.02],
+    [0.034, 0],
+    [0.026, 0.01],
+    [0.018, 0.16],
+    [0, 0.24],
+  ],
+  4,
+);
+const FLASKS = () => {
+  const group = new THREE.Group(),
+    add = (rings, mesh, count = 9) => group.add(new THREE.Mesh(turned(rings, count), mesh));
+  add(
+    [
+      [0, -0.13],
+      [0.085, -0.12],
+      [0.125, -0.04],
+      [0.115, 0.04],
+      [0.05, 0.095],
+      [0.042, 0.1],
+    ],
+    plain(GREEN),
+  );
+  add(
+    [
+      [0.044, 0.085],
+      [0.046, 0.155],
+      [0.06, 0.165],
+      [0.058, 0.185],
+      [0.03, 0.185],
+    ],
+    plain('#cfe6c8'),
+  );
+  add(
+    [
+      [0, 0.225],
+      [0.034, 0.22],
+      [0.038, 0.18],
+    ],
+    plain('#8a5a3a'),
+    6,
+  );
+  add(
+    [
+      [0.138, -0.055],
+      [0.14, -0.035],
+      [0.134, -0.01],
+    ],
+    plain('#4f9a2c'),
+  );
+  const mesh = new THREE.Mesh(
+    turned(
+      [
+        [0, -0.15],
+        [0.1, -0.142],
+        [0.146, -0.045],
+        [0.134, 0.052],
+        [0.066, 0.1],
+        [0.066, 0.2],
+        [0.046, 0.245],
+        [0, 0.25],
+      ],
+      9,
+    ),
+    plain('#1b2a14', 1, { side: THREE.BackSide }),
+  );
+  group.add(mesh);
+  return group;
+};
 
 export class WitchThings {
-  static absolute=true;
+  static absolute = true;
   constructor(scene, view, giant) {
-    this.giant=giant; this.view=view; this.young=new Skirt(giant,view,false); this.old=new Skirt(giant,view,true); this.hair=new Hair(giant,view); this.look=new T.Vector3(); this.up=new T.Vector3(0,1,0); this.sway=[0,0,0]; const add=m => { m.visible=false; scene.add(m); return m; };
-    const steel=plain('#EDF1F7'), dark=plain('#2b2636',1,{ side:T.BackSide }), poisoned=plain(GREEN); this.steel=steel;
-    this.knives=Array.from({ length:18 },() => { const g=new T.Group(), a=new T.Mesh(BLADE,steel), b=new T.Mesh(BLADE,dark); b.scale.set(1.7,1.08,1.7); g.add(a,b); g.streak=new T.Mesh(turned([[0,-1.1],[.022,-.2],[0,0]],4),plain('#ffffff',.35)); g.add(g.streak); return add(g); });
-    this.flask=add(FLASKS()); this.inhand=FLASKS(); this.inhand.scale.setScalar(.82/SCALE*1.15); this.inhand.visible=false; giant.bones.hand_r.add(this.inhand); this.inhand.position.set(0,.10,.035);
-    this.drops=Array.from({ length:10 },(_,i) => ({ m:add(new T.Mesh(new T.OctahedronGeometry(.045),poisoned)), i }));
-    const puff=new T.SphereGeometry(1,9,6), PUFFS=[plain('#8fd65a',.34),plain('#5fae38',.34),plain('#c4ee8a',.30)], flat=turned([[0,0],[1,0]],40), rim=turned([[.955,0],[1,0]],56);
-    this.clouds=Array.from({ length:FLASK.cloud.most },() => { const g=new T.Group(); g.fill=new T.Mesh(flat,plain('#6cc23a',.30,{ side:T.DoubleSide })); g.rim=new T.Mesh(rim,plain('#e9ffc0',.95,{ side:T.DoubleSide })); g.ink=new T.Mesh(rim,plain('#21401a',.9,{ side:T.DoubleSide })); g.ink.scale.setScalar(1.035); g.fill.position.y=.030; g.ink.position.y=.034; g.rim.position.y=.040; g.add(g.fill,g.ink,g.rim); g.puffs=Array.from({ length:18 },(_,i) => { const m=new T.Mesh(puff,PUFFS[i%3]); m.renderOrder=3; g.add(m); return m; }); g.bubbles=Array.from({ length:8 },() => { const m=new T.Mesh(new T.SphereGeometry(.05,7,5),plain('#d8ff9a',.85)); g.add(m); return m; }); return add(g); });
-    this.smoke=Array.from({ length:36 },(_,i) => ({ m:add(new T.Mesh(puff,plain(['#2a2233','#43305f','#5b4a72','#1d1826'][i%4],.92))), i }));
-    this.drips=Array.from({ length:8 },(_,i) => ({ m:add(new T.Mesh(new T.SphereGeometry(.022,6,4),poisoned)), i }));
-    this.all=[...this.knives,this.flask,...this.clouds,...[...this.drops,...this.smoke,...this.drips].map(o => o.m)]; }
-  hide() { for (const m of this.all) m.visible=false; }
-  draw(f, at, t, dt) {
-    this.hide(); const now=this.view.time, old=aged(f,t), G=this.giant.groups, floor=(x,z) => this.view.floor(x,z), cast=f.state==='attack'?f.move:'';
-    for (const [k,on] of [['young',!old],['old',old],['nails',old],['knife',!old&&(cast==='cut'&&t<.80||cast==='sleeveup'||cast==='sleeveturn'||cast==='knives'&&t>.22&&t<THROWS.knives.out)]]) for (const m of G[k]||[]) m.visible=on;
-    this.young.draw(f,dt,!old); this.old.draw(f,dt,old); this.hair.draw(f,dt,!old);
+    this.giant = giant;
+    this.view = view;
+    this.young = new Skirt(giant, view, false);
+    this.old = new Skirt(giant, view, true);
+    this.hair = new Hair(giant, view);
+    this.look = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
+    this.sway = [0, 0, 0];
+    const add = mesh => {
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
+    };
+    const steel = plain('#EDF1F7'),
+      dark = plain('#2b2636', 1, { side: THREE.BackSide }),
+      poisoned = plain(GREEN);
+    this.steel = steel;
+    this.knives = Array.from({ length: 18 }, () => {
+      const group = new THREE.Group(),
+        mesh = new THREE.Mesh(BLADE, steel),
+        shape = new THREE.Mesh(BLADE, dark);
+      shape.scale.set(1.7, 1.08, 1.7);
+      group.add(mesh, shape);
+      group.streak = new THREE.Mesh(
+        turned(
+          [
+            [0, -1.1],
+            [0.022, -0.2],
+            [0, 0],
+          ],
+          4,
+        ),
+        plain('#ffffff', 0.35),
+      );
+      group.add(group.streak);
+      return add(group);
+    });
+    this.flask = add(FLASKS());
+    this.inhand = FLASKS();
+    this.inhand.scale.setScalar((0.82 / SCALE) * 1.15);
+    this.inhand.visible = false;
+    giant.bones.hand_r.add(this.inhand);
+    this.inhand.position.set(0, 0.1, 0.035);
+    this.drops = Array.from({ length: 10 }, (unused, i) => ({ m: add(new THREE.Mesh(new THREE.OctahedronGeometry(0.045), poisoned)), i }));
+    const puff = new THREE.SphereGeometry(1, 9, 6),
+      PUFFS = [plain('#8fd65a', 0.34), plain('#5fae38', 0.34), plain('#c4ee8a', 0.3)],
+      flat = turned(
+        [
+          [0, 0],
+          [1, 0],
+        ],
+        40,
+      ),
+      rim = turned(
+        [
+          [0.955, 0],
+          [1, 0],
+        ],
+        56,
+      );
+    this.clouds = Array.from({ length: FLASK.cloud.most }, () => {
+      const group = new THREE.Group();
+      group.fill = new THREE.Mesh(flat, plain('#6cc23a', 0.3, { side: THREE.DoubleSide }));
+      group.rim = new THREE.Mesh(rim, plain('#e9ffc0', 0.95, { side: THREE.DoubleSide }));
+      group.ink = new THREE.Mesh(rim, plain('#21401a', 0.9, { side: THREE.DoubleSide }));
+      group.ink.scale.setScalar(1.035);
+      group.fill.position.y = 0.03;
+      group.ink.position.y = 0.034;
+      group.rim.position.y = 0.04;
+      group.add(group.fill, group.ink, group.rim);
+      group.puffs = Array.from({ length: 18 }, (unused, i) => {
+        const mesh = new THREE.Mesh(puff, PUFFS[i % 3]);
+        mesh.renderOrder = 3;
+        group.add(mesh);
+        return mesh;
+      });
+      group.bubbles = Array.from({ length: 8 }, () => {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 7, 5), plain('#d8ff9a', 0.85));
+        group.add(mesh);
+        return mesh;
+      });
+      return add(group);
+    });
+    this.smoke = Array.from({ length: 36 }, (unused, i) => ({
+      m: add(new THREE.Mesh(puff, plain(['#2a2233', '#43305f', '#5b4a72', '#1d1826'][i % 4], 0.92))),
+      i,
+    }));
+    this.drips = Array.from({ length: 8 }, (unused, i) => ({ m: add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), poisoned)), i }));
+    this.all = [...this.knives, this.flask, ...this.clouds, ...[...this.drops, ...this.smoke, ...this.drips].map(options => options.m)];
+  }
+  hide() {
+    for (const mesh of this.all) mesh.visible = false;
+  }
+  draw(fighter, at, time, dt) {
+    this.hide();
+    const now = this.view.time,
+      old = aged(fighter, time),
+      groups = this.giant.groups,
+      floor = (x, z) => this.view.floor(x, z),
+      cast = fighter.state === 'attack' ? fighter.move : '';
+    for (const [name, on] of [
+      ['young', !old],
+      ['old', old],
+      ['nails', old],
+      [
+        'knife',
+        !old &&
+          ((cast === 'cut' && time < 0.8) ||
+            cast === 'sleeveup' ||
+            cast === 'sleeveturn' ||
+            (cast === 'knives' && time > 0.22 && time < THROWS.knives.out)),
+      ],
+    ])
+      for (const mesh of groups[name] || []) mesh.visible = on;
+    this.young.draw(fighter, dt, !old);
+    this.old.draw(fighter, dt, old);
+    this.hair.draw(fighter, dt, !old);
     // her white hair shakes after every move of her head
-    if (old) { const q=this.giant.shown, k=1-Math.exp(-dt/.10); this.sway=[q.c[0]+q.look,q.c[1],q.tilt].map((v,i) => this.sway[i]+(v-this.sway[i])*k); const d=[q.c[0]+q.look-this.sway[0],q.c[1]-this.sway[1],q.tilt-this.sway[2]].map(v => Math.max(-22,Math.min(22,v))*Math.PI/180), grow=f.state==='ignite'?ease((t-BURST)/.22)*(1+.22*Math.exp(-(t-BURST)*5)*Math.sin((t-BURST)*26)):1; const bite=MAUL.at.at(-1), bare=f.state==='attack'&&f.move==='maul'?ease((t-bite+.24)/.18)*(1-ease((t-MAUL.until)/.25)):0; /* her hair falls back while she bites, so that both faces are seen */ for (const m of G.old) if (m.parent===this.giant.bones.mane) { m.position.set(0,0,-.02*bare); m.rotation.set(-d[0]*.55*(1-bare)-.42*bare+.02*Math.sin(now*7),d[1]*.55,d[2]*.55+.02*Math.sin(now*5.3)); m.scale.set(Math.max(.05,grow)*(1+.012*Math.sin(now*9)),Math.max(.05,grow),Math.max(.05,grow)*(1+.012*Math.cos(now*8))); } }
-    this.changes(f,at,t); this.flies(f,t,floor,cast); this.fumes(f,now); this.oozes(f,t,old,now); }
+    if (old) {
+      const pose = this.giant.shown,
+        scale = 1 - Math.exp(-dt / 0.1);
+      this.sway = [pose.c[0] + pose.look, pose.c[1], pose.tilt].map((value, i) => this.sway[i] + (value - this.sway[i]) * scale);
+      const point = [pose.c[0] + pose.look - this.sway[0], pose.c[1] - this.sway[1], pose.tilt - this.sway[2]].map(
+          value => (Math.max(-22, Math.min(22, value)) * Math.PI) / 180,
+        ),
+        grow =
+          fighter.state === 'ignite'
+            ? ease((time - BURST) / 0.22) * (1 + 0.22 * Math.exp(-(time - BURST) * 5) * Math.sin((time - BURST) * 26))
+            : 1;
+      const bite = MAUL.at.at(-1),
+        bare =
+          fighter.state === 'attack' && fighter.move === 'maul'
+            ? ease((time - bite + 0.24) / 0.18) * (1 - ease((time - MAUL.until) / 0.25))
+            : 0;
+      /* her hair falls back while she bites, so that both faces are seen */ for (const mesh of groups.old)
+        if (mesh.parent === this.giant.bones.mane) {
+          mesh.position.set(0, 0, -0.02 * bare);
+          mesh.rotation.set(
+            -point[0] * 0.55 * (1 - bare) - 0.42 * bare + 0.02 * Math.sin(now * 7),
+            point[1] * 0.55,
+            point[2] * 0.55 + 0.02 * Math.sin(now * 5.3),
+          );
+          mesh.scale.set(
+            Math.max(0.05, grow) * (1 + 0.012 * Math.sin(now * 9)),
+            Math.max(0.05, grow),
+            Math.max(0.05, grow) * (1 + 0.012 * Math.cos(now * 8)),
+          );
+        }
+    }
+    this.changes(fighter, at, time);
+    this.flies(fighter, time, floor, cast);
+    this.fumes(fighter, now);
+    this.oozes(fighter, time, old, now);
+  }
   // Smoke wells up from the hem, closes over her, and is blown apart when she shrieks.
-  changes(f, at, t) {
-    if (f.state!=='ignite'||t<.35) return; const gather=ease((t-.40)/.75), gone=clamp((t-BURST-.04)/.85); if (gone>=1) return; const y=at.y||0, lean=.55*gather*(1-gone); // she bends forward in it
-   
-    for (const { m, i } of this.smoke) { const a=i*2.39996+t*(3.2-1.5*gone), h=(i%12)/12, r=(.95-.35*gather)*(1-.35*h)+gone*(1.6+.5*(i%3)), size=(.18+.32*gather*(.7+.3*Math.sin(i*4.1)))*(1-ease(gone)); if (size<.02) continue; m.visible=true; m.position.set(at.x+Math.sin(a)*r+Math.sin(f.face)*lean,y+.2+h*(2.1*gather)+gone*(.5+.7*h),at.z+Math.cos(a)*r+Math.cos(f.face)*lean); m.scale.setScalar(size); m.rotation.set(a,i,t*2); } }
-  flies(f, t, floor, cast) {
-    const more=f.state==='attack'?Math.max(0,Math.min(1/60,t-f.t)):0, K=f.knives||[]; for (let i=0;i*9<K.length&&i<this.knives.length;i++) { const j=i*9, g=this.knives[i], end=K[j+7], since=end>=0?K[j+6]-end:-1, p=knifeAt(K,j,end>=0?end:K[j+6]+more), sn=Math.sin(K[j+4]), cs=Math.cos(K[j+4]); g.visible=true; g.streak.visible=since<0&&K[j+6]>.05; g.scale.setScalar(1.25);
-      if (since<0) { g.position.set(p.x,p.y,p.z); this.look.set(sn,-K[j+5],cs).normalize(); g.quaternion.setFromUnitVectors(this.up,this.look); }
-      else if (K[j+8]===HOW.ground||K[j+8]===HOW.edge) { g.position.set(p.x,Math.max(p.y,floor(p.x,p.z)+.06),p.z); this.look.set(sn,-.9,cs).normalize(); g.quaternion.setFromUnitVectors(this.up,this.look); g.scale.setScalar(1.25*(1-ease((since-.8)/.4))); }
-      else if (K[j+8]===HOW.struck) g.visible=false; else { const u=since/.45, side=i%3-1; g.position.set(p.x-sn*2.2*u+cs*side*1.1*u,Math.max(floor(p.x,p.z)+.05,p.y+2.6*u-4.6*u*u),p.z-cs*2.2*u-sn*side*1.1*u); g.rotation.set(since*31,K[j+4],since*17); g.scale.setScalar(1.25*(1-ease((u-.7)/.3))); } } // knocked away by a guard
-    this.inhand.visible=cast==='potion'&&t>.22&&t<THROWS.potion.out;
-    if (!(f.flT>=0)) return; const since=f.flEnd>=0?f.flT-f.flEnd:-1, p=flaskAt(f,f.flEnd>=0?f.flEnd:f.flT+more);
-    if (since<0) { this.flask.visible=true; this.flask.position.set(p.x,p.y,p.z); this.flask.rotation.set(Math.cos(f.flA)*f.flT*9,0,-Math.sin(f.flA)*f.flT*9); this.flask.scale.setScalar(1.15); for (const { m, i } of this.drops) { const u=((f.flT*3+i/10)%1), then=f.flT-u*.35; if (then<0) continue; const o=flaskAt(f,then); m.visible=true; m.position.set(o.x+Math.sin(i*2.4)*.07,o.y-.25*u*u,o.z+Math.cos(i*2.4)*.07); m.scale.setScalar(1.1*(1-u)); } }
-    else { const u=since/FLASK.stays, y=floor(p.x,p.z); for (const { m, i } of this.drops) { if (u>=1) break; const a=i*2.4, v=1.4+(i*7%5)*.4; m.visible=true; m.position.set(p.x+Math.sin(a)*v*since,Math.max(y+.03,p.y+(1.6+(i%3)*.6)*since-5*since*since),p.z+Math.cos(a)*v*since); m.scale.setScalar(1.7*(1-u)); } } }
+  changes(fighter, at, time) {
+    if (fighter.state !== 'ignite' || time < 0.35) return;
+    const gather = ease((time - 0.4) / 0.75),
+      gone = clamp((time - BURST - 0.04) / 0.85);
+    if (gone >= 1) return;
+    const y = at.y || 0,
+      lean = 0.55 * gather * (1 - gone); // she bends forward in it
+
+    for (const { m: mesh, i } of this.smoke) {
+      const angle = i * 2.39996 + time * (3.2 - 1.5 * gone),
+        height = (i % 12) / 12,
+        radius = (0.95 - 0.35 * gather) * (1 - 0.35 * height) + gone * (1.6 + 0.5 * (i % 3)),
+        size = (0.18 + 0.32 * gather * (0.7 + 0.3 * Math.sin(i * 4.1))) * (1 - ease(gone));
+      if (size < 0.02) continue;
+      mesh.visible = true;
+      mesh.position.set(
+        at.x + Math.sin(angle) * radius + Math.sin(fighter.face) * lean,
+        y + 0.2 + height * (2.1 * gather) + gone * (0.5 + 0.7 * height),
+        at.z + Math.cos(angle) * radius + Math.cos(fighter.face) * lean,
+      );
+      mesh.scale.setScalar(size);
+      mesh.rotation.set(angle, i, time * 2);
+    }
+  }
+  flies(fighter, time, floor, cast) {
+    const more = fighter.state === 'attack' ? Math.max(0, Math.min(1 / 60, time - fighter.t)) : 0,
+      keys = fighter.knives || [];
+    for (let i = 0; i * 9 < keys.length && i < this.knives.length; i++) {
+      const axis = i * 9,
+        group = this.knives[i],
+        end = keys[axis + 7],
+        since = end >= 0 ? keys[axis + 6] - end : -1,
+        knife = knifeAt(keys, axis, end >= 0 ? end : keys[axis + 6] + more),
+        sin = Math.sin(keys[axis + 4]),
+        cos = Math.cos(keys[axis + 4]);
+      group.visible = true;
+      group.streak.visible = since < 0 && keys[axis + 6] > 0.05;
+      group.scale.setScalar(1.25);
+      if (since < 0) {
+        group.position.set(knife.x, knife.y, knife.z);
+        this.look.set(sin, -keys[axis + 5], cos).normalize();
+        group.quaternion.setFromUnitVectors(this.up, this.look);
+      } else if (keys[axis + 8] === HOW.ground || keys[axis + 8] === HOW.edge) {
+        group.position.set(knife.x, Math.max(knife.y, floor(knife.x, knife.z) + 0.06), knife.z);
+        this.look.set(sin, -0.9, cos).normalize();
+        group.quaternion.setFromUnitVectors(this.up, this.look);
+        group.scale.setScalar(1.25 * (1 - ease((since - 0.8) / 0.4)));
+      } else if (keys[axis + 8] === HOW.struck) group.visible = false;
+      else {
+        const share = since / 0.45,
+          side = (i % 3) - 1;
+        group.position.set(
+          knife.x - sin * 2.2 * share + cos * side * 1.1 * share,
+          Math.max(floor(knife.x, knife.z) + 0.05, knife.y + 2.6 * share - 4.6 * share * share),
+          knife.z - cos * 2.2 * share - sin * side * 1.1 * share,
+        );
+        group.rotation.set(since * 31, keys[axis + 4], since * 17);
+        group.scale.setScalar(1.25 * (1 - ease((share - 0.7) / 0.3)));
+      }
+    } // knocked away by a guard
+    this.inhand.visible = cast === 'potion' && time > 0.22 && time < THROWS.potion.out;
+    if (!(fighter.flT >= 0)) return;
+    const since = fighter.flEnd >= 0 ? fighter.flT - fighter.flEnd : -1,
+      flask = flaskAt(fighter, fighter.flEnd >= 0 ? fighter.flEnd : fighter.flT + more);
+    if (since < 0) {
+      this.flask.visible = true;
+      this.flask.position.set(flask.x, flask.y, flask.z);
+      this.flask.rotation.set(Math.cos(fighter.flA) * fighter.flT * 9, 0, -Math.sin(fighter.flA) * fighter.flT * 9);
+      this.flask.scale.setScalar(1.15);
+      for (const { m: drop, i } of this.drops) {
+        const share = (fighter.flT * 3 + i / 10) % 1,
+          then = fighter.flT - share * 0.35;
+        if (then < 0) continue;
+        const flask = flaskAt(fighter, then);
+        drop.visible = true;
+        drop.position.set(flask.x + Math.sin(i * 2.4) * 0.07, flask.y - 0.25 * share * share, flask.z + Math.cos(i * 2.4) * 0.07);
+        drop.scale.setScalar(1.1 * (1 - share));
+      }
+    } else {
+      const share = since / FLASK.stays,
+        y = floor(flask.x, flask.z);
+      for (const { m: drop, i } of this.drops) {
+        if (share >= 1) break;
+        const angle = i * 2.4,
+          value = 1.4 + ((i * 7) % 5) * 0.4;
+        drop.visible = true;
+        drop.position.set(
+          flask.x + Math.sin(angle) * value * since,
+          Math.max(y + 0.03, flask.y + (1.6 + (i % 3) * 0.6) * since - 5 * since * since),
+          flask.z + Math.cos(angle) * value * since,
+        );
+        drop.scale.setScalar(1.7 * (1 - share));
+      }
+    }
+  }
   // The edge on the ground is exactly as far as it reaches.
-  fumes(f, now) { const C=f.clouds||[]; this.clouds.forEach((g,i) => { if (i*4>=C.length) return; const [x,z,y,age]=C.slice(i*4,i*4+4), r=spreads(age), last=FLASK.cloud.lasts-age, k=ease(age/.18)*ease(last/.5); g.visible=true; g.position.set(x,y,z); for (const m of [g.fill,g.rim]) m.scale.set(r,1,r); g.ink.scale.set(r*1.03,1,r*1.03); g.fill.material.opacity=.32*k; g.rim.material.opacity=.95*k*(last<1&&Math.sin(age*26)<0?.35:1); g.ink.material.opacity=.8*k;
-      g.puffs.forEach((m,j) => { const a=j*2.39996+age*.35*(j%2?1:-1), d=r*.90*Math.sqrt((j+.5)/18), s=(.42+.20*Math.sin(j*5.1))*k*(.92+.10*Math.sin(now*2+j)); m.position.set(Math.sin(a)*d,.22+.30*(1-d/r)+.10*Math.sin(now*1.6+j*1.7),Math.cos(a)*d); m.scale.set(s*1.15,s*.72,s*1.15); m.rotation.y=j; });
-      g.bubbles.forEach((m,j) => { const u=((now*.7+j*.137)%1), a=j*2.1+Math.floor(now*.7+j*.137)*1.7, d=r*(.2+.65*((j*.37)%1)); m.position.set(Math.sin(a)*d,.15+1.15*u,Math.cos(a)*d); m.scale.setScalar(k*(1-u*u)*(.7+.6*((j*.61)%1))+.001); }); }); }
+  fumes(fighter, now) {
+    const colours = fighter.clouds || [];
+    this.clouds.forEach((cloud, i) => {
+      if (i * 4 >= colours.length) return;
+      const [x, z, y, age] = colours.slice(i * 4, i * 4 + 4),
+        radius = spreads(age),
+        last = FLASK.cloud.lasts - age,
+        scale = ease(age / 0.18) * ease(last / 0.5);
+      cloud.visible = true;
+      cloud.position.set(x, y, z);
+      for (const mesh of [cloud.fill, cloud.rim]) mesh.scale.set(radius, 1, radius);
+      cloud.ink.scale.set(radius * 1.03, 1, radius * 1.03);
+      cloud.fill.material.opacity = 0.32 * scale;
+      cloud.rim.material.opacity = 0.95 * scale * (last < 1 && Math.sin(age * 26) < 0 ? 0.35 : 1);
+      cloud.ink.material.opacity = 0.8 * scale;
+      cloud.puffs.forEach((puff, index) => {
+        const angle = index * 2.39996 + age * 0.35 * (index % 2 ? 1 : -1),
+          distance = radius * 0.9 * Math.sqrt((index + 0.5) / 18),
+          sin = (0.42 + 0.2 * Math.sin(index * 5.1)) * scale * (0.92 + 0.1 * Math.sin(now * 2 + index));
+        puff.position.set(
+          Math.sin(angle) * distance,
+          0.22 + 0.3 * (1 - distance / radius) + 0.1 * Math.sin(now * 1.6 + index * 1.7),
+          Math.cos(angle) * distance,
+        );
+        puff.scale.set(sin * 1.15, sin * 0.72, sin * 1.15);
+        puff.rotation.y = index;
+      });
+      cloud.bubbles.forEach((bubble, index) => {
+        const share = (now * 0.7 + index * 0.137) % 1,
+          angle = index * 2.1 + Math.floor(now * 0.7 + index * 0.137) * 1.7,
+          distance = radius * (0.2 + 0.65 * ((index * 0.37) % 1));
+        bubble.position.set(Math.sin(angle) * distance, 0.15 + 1.15 * share, Math.cos(angle) * distance);
+        bubble.scale.setScalar(scale * (1 - share * share) * (0.7 + 0.6 * ((index * 0.61) % 1)) + 0.001);
+      });
+    });
+  }
   // Poison drips from the old one's nails.
-  oozes(f, t, old, now) { if (!old||f.state==='dead') return; for (const { m, i } of this.drips) { const s=i%2?'l':'r', u=((now*(.8+.07*i)+i*.31)%1); this.look.set((i%2?1:-1)*.02,BODY.hand+.16,(((i>>1)%4)-1.5)*.035).applyMatrix4(this.giant.bones['hand_'+s].matrixWorld); m.visible=true; m.position.copy(this.look); m.position.y-=.9*u*u; m.scale.setScalar(1.5*(1-u*.7)); if (m.position.y<this.view.floor(m.position.x,m.position.z)+.02) m.visible=false; } }
+  oozes(fighter, time, old, now) {
+    if (!old || fighter.state === 'dead') return;
+    for (const { m: drip, i } of this.drips) {
+      const sin = i % 2 ? 'l' : 'r',
+        share = (now * (0.8 + 0.07 * i) + i * 0.31) % 1;
+      this.look
+        .set((i % 2 ? 1 : -1) * 0.02, BODY.hand + 0.16, (((i >> 1) % 4) - 1.5) * 0.035)
+        .applyMatrix4(this.giant.bones['hand_' + sin].matrixWorld);
+      drip.visible = true;
+      drip.position.copy(this.look);
+      drip.position.y -= 0.9 * share * share;
+      drip.scale.setScalar(1.5 * (1 - share * 0.7));
+      if (drip.position.y < this.view.floor(drip.position.x, drip.position.z) + 0.02) drip.visible = false;
+    }
+  }
 }

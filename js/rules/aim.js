@@ -4,7 +4,8 @@
 // The buttons carry the answer to the rules, see LOFT in sim.js. The dotted line and its ring are drawn from lands, so they show the flight
 // itself and not the wish.
 import { ARMS, THROW, LOFT, STEP, TICK, RULES, PLUNGE, tipOf, height } from './sim.js';
-import { curve, flight, flightTime } from '../definitions/moves.js';
+import { curve } from '../definitions/moves.js';
+import { flight, flightTime } from '../definitions/throw-rules.js';
 
 // far, step: how far the line through the reticle is followed, and how finely, in metres. near: nothing is aimed at from closer than this.
 // sky: with nothing under the reticle the throw crosses it at this share of its range. arc: a throw never goes more than this much steeper

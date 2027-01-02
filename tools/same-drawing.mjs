@@ -30,6 +30,8 @@ const readerOf = root => {
   return { arena, figures };
 };
 
+// Where a shader's lines are broken makes no difference to what it draws.
+const unspaced=code => code?.replace(/\s+/g,'');
 // The places in three.js's own shaders where the game puts code of its own in.
 const EMPTY_SHADER = { vertexShader:'#include <begin_vertex>\n#include <project_vertex>', fragmentShader:'#include <opaque_fragment>' };
 // Everything that decides how an object looks, as one short text for each mesh. Sorted, because the order of the meshes changes nothing.
@@ -44,9 +46,10 @@ function looksOf(group) {
     material.onBeforeCompile(shader);
     const look = {
       shape:Object.entries(geometry.attributes).map(([name, { array }]) => [name, digest(array)]).sort(),
-      place:object.matrixWorld.elements, visible:object.visible, shadow:[object.castShadow, object.receiveShadow], order:object.renderOrder, data:object.userData,
+      place:object.matrixWorld.elements, visible:object.visible, shadow:[object.castShadow, object.receiveShadow], order:object.renderOrder, data:Object.entries(object.userData).map(([name, value]) => value === true ? [name, true] : value), // what a remembered number is called makes no difference
+     
       kind:material.type, colour:material.color, picture:material.map, side:material.side, clear:[material.transparent, material.opacity],
-      own:material.uniforms, ownCode:[material.vertexShader, material.fragmentShader], uniforms:shader.uniforms, code:[shader.vertexShader, shader.fragmentShader],
+      own:material.uniforms, ownCode:[material.vertexShader, material.fragmentShader].map(unspaced), uniforms:shader.uniforms, code:[shader.vertexShader, shader.fragmentShader].map(unspaced),
     };
     meshes.push(digest(JSON.stringify(look, plain)));
   });

@@ -1,9 +1,10 @@
-// Move data for every weapon: poses, timings, walking and running. Joined from the game's animation files
-// (moves.js, moves-axe.js, moves-spear.js, weapon-moves.js) by hand; edit those first if a move changes.
-import { each } from './weapons.js';
-import { YELLOW } from './attack-types.js';
+// The poses and the timing of every move: attacks, defence, reactions, walking and running, for every weapon. The rules that go with them have files
+// of their own: throw-rules.js for thrown weapons, special-attacks.js for jump attacks, critical strikes and the lock after a parry, and blow-feel.js
+// for how heavy a blow feels.
 import { CLASSES, timed } from './weapon-classes.js';
 import { ledAt, lowOf } from './handling.js';
+import { PUNCH } from './throw-rules.js';
+import { SPECIAL, diveGravity } from './special-attacks.js';
 // Attack animation data. Units: metres, seconds, degrees. Axes: [right, up, forward].
 // Pelvis, chest, grip and off-hand positions are relative to the moving root; feet are relative to where the move starts.
 // Channels: root forward travel | p pelvis offset | c chest [pitch, yaw, roll] (yaw + = right shoulder forward)
@@ -260,15 +261,6 @@ const SPRINT = { cycle:.36, planted:.17, speed:9, hips:-.095, lean:30, twist:14,
   sprintForward:[0,9], sprintForwardRight:[6.364,6.364], sprintRight:[7.5,0], sprintBackRight:[5.303,-5.303],
   sprintBack:[0,-7.5], sprintBackLeft:[-5.303,-5.303], sprintLeft:[-7.5,0], sprintForwardLeft:[-6.364,6.364] } };
 const sprintPose = (phase, vr, vf) => stride(SPRINT, phase, vr, vf);
-// A parry guarantees a hit. The parried fighter can do nothing until the winner's first attack has had time to land, even
-// if it starts window seconds after the parry freeze. An attack started within the lock also steps up to step metres
-// further than usual, just enough to reach. reach = how far apart two fighters can stand for the first attack to land.
-const RIPOSTE = { window:.40, step:.70, spare:.05, reach:each(w => w.riposte) };
-const lockAfterParry = firstHit => firstHit+RIPOSTE.window; // firstHit = the winner's first attack, press to hit, at its own speed
-const riposteStep = (weapon, gap) => Math.min(RIPOSTE.step, Math.max(0, gap-RIPOSTE.reach[weapon]+RIPOSTE.spare));
-const RECOIL_SIDE = { slash1:'recoilR', slash2:'recoilL', slash3:'recoilR', thrust:'recoilR', charge2:'recoilR', charge3:'recoilR' };
-const HIT_SIDE = { slash1:'hitL', slash2:'hitR', slash3:'hitH', thrust:'hitH', charge2:'hitH', charge3:'hitH' };
-const PARRY_SIDE = { slash1:'parryL', slash2:'parryR', slash3:'parryL', thrust:'parryL', charge2:'parryL', charge3:'parryL' };
 
 // Smooth interpolation that never overshoots a key, so held poses stay held (monotone cubic).
 function curve(ks, t) {
@@ -543,48 +535,6 @@ return { name:'Spear', fits:['longbill'],
 //   jumpAttack: the clip's clock is the jump's, and the attack fades in when pressed, between press[0] and press[1]. Up to
 //   dive.from the fighter still rises as in any jump, then dives. A press after dive.from starts the clip at dive.from.
 //   The weapon's speed doesn't apply.
-// Fade every one in over blend seconds from whatever pose the fighter is in, with an even start and end (smoothstep).
-// From guard on, walking, running or any other move fades in over leave seconds in the same way.
-const SPECIAL = { blend:.10, leave:.18, from:{ dash:.20, roll:.46 }, carry:{ dash:.12, roll:.16, away:.5 }, sprintSpeed:5.5, press:[.10,.40],
-  // The dive: time seconds after it starts, the feet are height metres up and the blow lands. See diveGravity.
-  dive:{ from:.36, time:.22, height:.466 },
-  // The jump attack can't be interrupted: from the moment it starts until this time on its clip, a hit costs health and pauses
-  // both fighters for pause seconds, but the attack goes on. Only losing the last health stops it.
-  steady:{ jumpAttack:{ until:.67, pause:.10 } },
-  // These flash red and can't be blocked or parried, whatever the weapon: a guard does nothing against them.
-  // flash: the attacker's whole weapon turns red as a warning, the body keeps its colour. On a charged attack it starts before seconds ahead of the hit, on a
-  // jump attack with the attack itself. It is full after rise, starts to fade at hold and is gone at time, or when the blow lands.
-  // Being hit ends it for good: only the body flashes then. glint is the flash at the weapon's tip, charged attacks only: it starts
-  // at the clip's glint time. size is against the old one. moves: a player's attacks that flash red, besides the spin attack. 
-  // yellow: the same for a charged attack, which a parry stops, see YELLOW in attack-types.js.
-  unparryable:{ moves:['jumpAttack'], yellow:YELLOW, flash:{ color:'#ff1026', before:.40, rise:.05, hold:.18, time:.32 },
-    glint:{ color:'#ff1026', size:1.5, time:.20 } } };
-// How heavy the jump attack and the critical strike feel. None of it changes when or how far an attack hits.
-const IMPACT = {
-  // Every other attack: seconds both fighters freeze on a clean hit, by the attacker's weapon. strong is added for heavy ones
-  // (third, charged and sprint attacks). block is the pause when it is blocked. push: metres the one who was hit slides back, [normal, heavy].
-  weight:{ hit:{ ...each(w => w.weight.hit), bare:.08 }, strong:.02, block:{ ...each(w => w.weight.block), bare:0 },
-    push:{ ...each(w => w.weight.push), bare:[.20,.20] } },
-  // jumpAttack: seconds both fighters freeze when it hits. The slam is when the weapon meets the floor.
-  // One that hits nobody holds its landing pose: the clip stands still at missed.at for missed.time seconds, then goes on.
-  jumpAttack:{ pause:each(w => w.jump.pause), slam:.70, hurt:'hitS', missed:{ at:.90, time:.20 } },
-  critical:{ pause:.25, hurt:each(w => w.critical.hurt) },
-  // Camera. shake is the strength both games already use; dip is a single nod downwards in degrees that is over after about
-  // 0.35 s: dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
-  shake:{ jumpHit:[2.4,2.0], slam:[.9,.5], critical:[2.8,2.4], pull:[.8,.8] },
-  dip:{ jumpHit:[1.2,1.6], slam:[.5,.25], critical:[1.4,1.8], pull:[0,0] }, slamRange:5,
-  // Dust: chunks thrown out from the floor, and a flat ring. out and up are metres, life seconds.
-  dust:{ chunks:10, size:[.05,.11], out:[.45,1.05], up:.42, life:.50, ring:[.15,1.15], ringLife:.28, scale:each(w => w.dust) } };
-// Attack pressed on the ground near an enemy on one knee. The strike's own steps are travel; the rest of the way to the
-// contact distance is added or taken off, spread from .03 s after the start to .05 s before the hit.
-const CRITICAL = { from:each(w => w.critical.from), until:1.30, contact:each(w => w.critical.contact), push:1.0, angle:60,
-  // The pale streak behind the blade: this long before the hit it starts (the axe is already fast by then), and in the hit pause it runs out in fade seconds.
-  streak:{ from:each(w => w.critical.streak), fade:.09 } };
-// weapon: its name, or bare. heavy as in the attack's data. A thrown weapon counts as a normal hit.
-const hitPause = (weapon, heavy) => +(IMPACT.weight.hit[weapon]+(heavy ? IMPACT.weight.strong : 0)).toFixed(3);
-const criticalStep = (weapon, gap, travel) => gap-CRITICAL.contact[weapon]-travel;
-// The gravity (m/s², downwards) that brings a fighter at height h with upward speed v to the blow in time. It holds until landing.
-const diveGravity = (h, v) => { const { time, height } = SPECIAL.dive; return Math.max(19.6, 2*(h+v*time-height)/(time*time)); };
 const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
   const free = { lw:1, l:[-.1,1.1,.42] }, hs = guard.hs ?? .18, sword = type==='sword', spear = type==='spear';
   const ready = (t, root) => ({ t, root, ...guard, ...free, hs, fr:[.13,0,.20+root], fl:[-.15,0,-.20+root] });
@@ -801,36 +751,6 @@ const specialMoves = (type, { guard, jump, chainPose, L, R }) => {
 //   throw, pickup (axe_ and spear_ in front for those types) and the unarmed set with bare_ in front.
 // The weapon leaves the hand at throw.release and is back in it at pickup.grab. In bare_ clips the weapon is not shown;
 // g and the left hand (hs behind g along d) are simply where the two fists are.
-const THROW = {
-  held:.15,        // block must have been held this long before the attack press
-  quiet:.60,       // and no hit blocked or parried for this long; otherwise the press is the normal first attack
-  height:1.60, ahead:.60, // where the flight begins, metres above the floor and in front of the thrower: the hand lets go at the top of its swing, see LETGO
-  join:.15,        // seconds in which the weapon comes from the hand onto that line
-  // Holding the attack button keeps the weapon drawn back from at seconds on the clip: full after full seconds, let go by itself after most. Fully drawn it leaves speed faster and flies range further (shares of the weapon's own).
-  draw:{ at:.45, full:.8, most:3, speed:.35, range:.5 },
-  head:1.5, headFrom:.70, chest:.56, // a hit on the head does this many times the damage; the head begins this far up a body, and a throw that isn't aimed higher goes for the chest, this far up
-  back:5,          // seconds on the floor after which the weapon is back in its owner's hand
-  size:.20,        // radius of the flying weapon for the hit test
-  pick:1.20,       // the owner picks it up from this far away
-  inside:1.0,      // it always comes to rest at least this far inside the edge a fighter can reach
-  pull:20,         // how fast a weapon thrown upwards comes down once it is past its range, m/s2
-  skid:0, fall:.40, // how far a miss slides on: not at all, it sticks where it comes down; after a hit, block or parry it takes this long to reach the floor
-  // How it sticks in the floor: tilt, how steeply it points down, in degrees; deep, how far its tip is in, in metres; in, seconds from touching the floor until it stands; and how it trembles then, in radians.
-  stick:{ tilt:{ sword:62, axe:50, spear:52 }, deep:.14, in:.10, shakes:.11 },
-  rest:{ hit:-.90, block:-1.10, parry:2.50, lie:.06 }, // where it lies then, metres beyond the defender as seen from the thrower
-  ...each(w => w.throw) }; // how each weapon flies
-// How long the flight takes to cover some metres, counted from the release, and the whole flight without them.
-// power: how far it was drawn back, 0 to 1.
-const thrown = (weapon, power=0) => { const w=THROW[weapon], D=THROW.draw, k=1+D.range*power; return power>0 ? { ...w, speed:w.speed*(1+D.speed*power), fast:w.fast*k, range:w.range*k } : w; };
-const flightTime = (weapon, metres, power=0) => { const w=thrown(weapon,power), d=Math.min(metres ?? w.range, w.range), brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast));
-  return d<=w.fast ? Math.max(0,d)/w.speed : w.fast/w.speed+(w.speed-Math.sqrt(Math.max(0,w.speed**2-2*brake*(d-w.fast))))/brake; };
-// Where the thrown weapon is, s seconds after release: distance along the floor, height, turns, tilt and speed. lift: how far up it was aimed, in radians.
-// y: the height without the floor in its way, for ground that is lower than where it was thrown; up and done are for level ground.
-// It goes straight where it was aimed and sinks more and more: thrown level it reaches the floor at range. Thrown upwards it is still in the air then, goes on at its last speed and comes down with THROW.pull.
-const flight = (weapon, s, lift=0, power=0) => { const w=thrown(weapon,power), T=flightTime(weapon,undefined,power), t=Math.max(0,s), on=Math.min(t,T), over=t-on, h=THROW.height-.06, brake=(w.speed**2-w.slow**2)/(2*(w.range-w.fast)), late=Math.max(0,on-w.fast/w.speed), far=w.speed*on-brake*late*late/2+w.slow*over, speed=w.speed-brake*late;
-  const sunk=h*(on/T)**2+2*h/T*over+THROW.pull*over*over/2, sinks=2*h*on/(T*T)+THROW.pull*over, up=THROW.height+far*Math.sin(lift)-sunk;
-  return { along:THROW.ahead+far*Math.cos(lift), up:Math.max(.06,up), y:up, turn:w.spin/w.speed*360*far, fall:Math.atan2(sinks-speed*Math.sin(lift), speed*Math.cos(lift))*180/Math.PI, speed, done:up<=.06+1e-9 }; };
-const PUNCH = { damage:3, posture:4 };
 const BARE = { p:[0,-.08,0], c:[6,8,0], g:[.14,1.12,.40], d:[1,-.04,-.12], e:[0,-1,0], hs:.27 };
 
 const throwMoves = (type, { G, guard, hold }) => {
@@ -1313,4 +1233,4 @@ return WEAPONS;
 };
 const WEAPONS = weaponMoves({ G, HOLD, EXTRA, prepare, MOVES, DEFENCE, REACT, FINISH, walkPose, runPose, sprintPose, mobility, MOBILITY, curve });
 
-export { G, HOLD, EXTRA, BASICS, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, RIPOSTE, lockAfterParry, riposteStep, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, SPECIAL, IMPACT, hitPause, CRITICAL, criticalStep, diveGravity, jumpArc, THROW, PUNCH, flight, flightTime, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum, mobility, TUCK };
+export { G, HOLD, EXTRA, BASICS, MOVES, DEFENCE, REACT, FINISH, WALK, RUN, SPRINT, walkPose, runPose, sprintPose, samplePose, curve, HEADINGS, PIVOT, DASH, ROLL, JUMP, jumpArc, hurtBy, bounceSpan, bounceBack, HAUL, carryOn, speedOf, roundTo, WEAPONS as MOVE_SETS, prepare, hurt, addMomentum, mobility, TUCK };

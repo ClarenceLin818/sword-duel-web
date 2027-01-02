@@ -2,31 +2,10 @@
 // copied, sent to the other player, and wound back and replayed when a late button press arrives.
 // Each tick is 1/60 s and takes one packed number per player: buttons, direction, weapon and map choice.
 // Units: metres and seconds. Fighter 0 is Rooster (the host), fighter 1 is Heron.
-import {
-  MOVES,
-  EXTRA,
-  MOVE_SETS,
-  REACT,
-  DASH,
-  ROLL,
-  JUMP,
-  SPRINT,
-  SPECIAL,
-  THROW as TOSS,
-  PUNCH,
-  RIPOSTE,
-  IMPACT,
-  CRITICAL,
-  criticalStep,
-  diveGravity,
-  jumpArc,
-  hitPause,
-  lockAfterParry,
-  riposteStep,
-  HEADINGS,
-  curve,
-  flight,
-} from '../definitions/moves.js';
+import { MOVES, EXTRA, MOVE_SETS, REACT, DASH, ROLL, JUMP, SPRINT, jumpArc, HEADINGS, curve } from '../definitions/moves.js';
+import { THROW as TOSS, PUNCH, flight } from '../definitions/throw-rules.js';
+import { SPECIAL, RIPOSTE, CRITICAL, criticalStep, diveGravity, lockAfterParry, riposteStep } from '../definitions/special-attacks.js';
+import { IMPACT, hitPause } from '../definitions/blow-feel.js';
 import { BLADES, STRIKES } from '../definitions/blades.js';
 import { classOf } from '../definitions/weapon-classes.js';
 import { BACKSTAB } from './backstab.js';
@@ -34,52 +13,13 @@ import { mark, sorted, UNPARRYABLE } from '../definitions/attack-types.js';
 import { EFFECTS, dose, wears, cure, touched } from './effects.js';
 import { WEAPON, each } from '../definitions/weapons.js';
 import { ARENAS, WEAPONS } from '../definitions/catalog.js';
-export { UNPARRYABLE };
+import { RULES } from '../definitions/fight-rules.js';
+export { UNPARRYABLE, RULES };
 export { DASH, ROLL, JUMP, SPRINT, SPECIAL, RIPOSTE, IMPACT, CRITICAL, BACKSTAB };
 
 export const TICK = 1 / 60,
   SUB = 2,
   STEP = TICK / SUB;
-export const RULES = {
-  health: 100,
-  posture: 100,
-  recoverDelay: 1.5,
-  recover: 10,
-  recoverHurt: 4,
-  hurtBelow: 25,
-  parryWindow: 0.2,
-  mashedWindow: 0.07,
-  mashGap: 0.5,
-  tapHold: 0.15,
-  buffer: 0.2,
-  hitPause: 0.1,
-  parryPause: 0.06,
-  stagger: 1.5,
-  light: [0.3, 0.2],
-  heavy: [0.45, 0.3],
-  parryMove: 0.34,
-  jolt: 0.3,
-  blockCost: 2,
-  hitCost: 1,
-  missHold: 0.2,
-  // a blocked hit costs twice the posture in weapons.js, a clean one once; how much longer a jump attack that hit nobody stays down; wait
-  // between one dash or roll and the next
-  coolDown: 0.5,
-  aimArc: Math.PI / 12,
-  aimLine: 0.5,
-  guardArc: Math.PI / 2,
-  turn: 12,
-  // without the lock, an attack turns to an enemy this close to the direction of the reticle, or this close to its line in metres; how far
-  // to either side a guard covers; how fast someone not locked on turns while running, and while attacking or blocking
-  face: 4 * Math.PI,
-  run: 5,
-  walk: 1.3,
-  accel: 24,
-  radius: 0.42,
-  count: 2.4,
-  roundEnd: 3.6,
-  wins: 3,
-};
 
 export const WEAPON_IDS = WEAPONS.map(weapon => weapon.id),
   MAP_IDS = ARENAS.map(arena => arena.id);

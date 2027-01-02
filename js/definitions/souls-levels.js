@@ -2,7 +2,7 @@
 // Falling costs nothing: Souls and levels stay until the game starts again (Clarence). Every number of it is here.
 // Everything a player has is plain numbers on their own fighter, so it is copied, sent and wound back with the rest of the state. Duels,
 // practice and the boss fights know nothing of it.
-import { RULES } from '../rules/sim.js';
+import { RULES } from './fight-rules.js';
 
 export const LEVELS = {
   // What a new level costs, the same on every map, because Souls and levels go along from map to map in a Run (run.js). What an enemy is

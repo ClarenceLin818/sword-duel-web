@@ -1,4 +1,5 @@
-// The Scout, an opponent for practice: a small enemy with a stick, who has nothing but what all of them have (small-enemy.js): a combo of three blows, a block and a parry.
+// The Scout, an opponent for practice: a small enemy with a stick, who has nothing but what all of them have (small-enemy.js): a combo of
+// three blows, a block and a parry.
 // Asked for by Clarence: he dies from three basic hits, and one parry breaks his posture.
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { joins } from '../../../definitions/registry.js';

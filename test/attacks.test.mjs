@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
-import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, lead, LOFT, loft } from '../js/rules/sim.js'; import { flight, flightTime, samplePose, curve, EXTRA } from '../js/definitions/moves.js';
+import { Sim, loadWeapons, ARMS, pack, NEUTRAL, copyState, TICK, WEAPON_IDS, RULES, SPECIALS, SPECIAL, SPECIAL_CLEARS, dives, THROW, PICKUP, CRITICAL, warning, lead, LOFT, loft } from '../js/rules/sim.js'; import { samplePose, curve, EXTRA } from '../js/definitions/moves.js';
+import { flight, flightTime } from '../js/definitions/throw-rules.js';
 import { Session } from '../js/online/session.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

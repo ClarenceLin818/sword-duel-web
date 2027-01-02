@@ -1,42 +1,238 @@
-// Draws the land of a map in the kingdom's look (town-land.js), with everything that stands there: the ground, the walls along the ways, the tower, and what an area moves by itself. What only one map has it adds itself, see kingdom-world.js.
-import * as T from 'three';
+// Draws the land of a map in the kingdom's look (town-land.js), with everything that stands there: the ground, the walls along the ways,
+// the tower, and what an area moves by itself. What only one map has it adds itself, see kingdom-world.js.
+import * as THREE from 'three';
 import { buildArena } from '../../drawing/arena.js';
 import { noise } from '../../engines/areas/area-land.js';
 import { props, inside, chance, seedOf } from '../../engines/areas/area-props.js';
 import { walls, tower } from './town-walls.js';
-const D=Math.PI/180;
-const C={ road:'#B79B6C', meadow:'#86AE52', cobble:['#A39B89','#99907F','#A89F8C'], sand:['#D3B87F','#CDB178'], slab:'#8B8C92', dirt:'#A58C62', grass:['#6F9A45','#79A54B','#668F3F'], stone:['#7D7B78','#6E6D70','#8A8680','#64636A'], low:'#6E9C48', low2:'#7DAA50', street:'#6F6A63', water:'#3F8FBF' };
-export function flat(tris, mat) { // tris: [a, b, c, colour, how much lighter]
-  const pos=[], col=[], k=new T.Color(), cache={}; for (const [a,b,c,h,j=0] of tris) { pos.push(...a,...b,...c); k.copy(cache[h]??=new T.Color(h)).multiplyScalar(1+j); for (let i=0;i<3;i++) col.push(k.r,k.g,k.b); }
-  const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('color',new T.Float32BufferAttribute(col,3)); g.computeVertexNormals(); const m=new T.Mesh(g,mat); m.receiveShadow=true; return m; }
+const DEGREE = Math.PI / 180;
+const COLOURS = {
+  road: '#B79B6C',
+  meadow: '#86AE52',
+  cobble: ['#A39B89', '#99907F', '#A89F8C'],
+  sand: ['#D3B87F', '#CDB178'],
+  slab: '#8B8C92',
+  dirt: '#A58C62',
+  grass: ['#6F9A45', '#79A54B', '#668F3F'],
+  stone: ['#7D7B78', '#6E6D70', '#8A8680', '#64636A'],
+  low: '#6E9C48',
+  low2: '#7DAA50',
+  street: '#6F6A63',
+  water: '#3F8FBF',
+};
+export function flat(tris, mat) {
+  // tris: [a, b, c, colour, how much lighter]
+  const pos = [],
+    col = [],
+    colour = new THREE.Color(),
+    cache = {};
+  for (const [first, second, third, height, variation = 0] of tris) {
+    pos.push(...first, ...second, ...third);
+    colour.copy((cache[height] ??= new THREE.Color(height))).multiplyScalar(1 + variation);
+    for (let i = 0; i < 3; i++) col.push(colour.r, colour.g, colour.b);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
 // Everything of an arena file but its sky, which stays round the camera.
-export const bodies=(J, ramp, over) => buildArena({ ...J, fog:{ ...J.fog, fogDensity:0 } },ramp,over).children.filter(m => m.renderOrder!==-1);
+export const bodies = (sky, ramp, over) =>
+  buildArena({ ...sky, fog: { ...sky.fog, fogDensity: 0 } }, ramp, over).children.filter(mesh => mesh.renderOrder !== -1);
 
-// map: from mapOf. sky: the model whose sky and materials it uses. What comes back: group, t: the things to build with, toon: a material for flat(), moving(at, fn): a group of its own of the pieces that fn adds, on(x, z, up): a place on the ground, draw(pieces), and frame(dt, cam, fired, now), as in area-world.js.
+// map: from mapOf. sky: the model whose sky and materials it uses. What comes back: group, t: the things to build with, toon: a material
+// for flat(), moving(at, fn): a group of its own of the pieces that fn adds, on(x, z, up): a place on the ground, draw(pieces), and
+// frame(dt, cam, fired, now), as in area-world.js.
 export function drawTown(map, sky, ramp) {
-  const { land:L, look }=map, { R, pick }=chance(seedOf(map.seed+':ground')), G=new T.Group(), toon=o => new T.MeshToonMaterial({ gradientMap:ramp, vertexColors:true, ...o }), stone=sky.materials.stone; L.survey();
-  const J={ ...sky, materials:{ ...sky.materials, ...look.paint, cobbles:{ hex:stone.hex, texture:{ ...stone.texture, world:false } } } }, draw=list => bodies({ ...J, pieces:list },ramp), sides=() => toon({ side:T.DoubleSide }); // cobbles: the arena's stone, but its texture runs along a wall
+  const { land, look } = map,
+    { R: random, pick } = chance(seedOf(map.seed + ':ground')),
+    group = new THREE.Group(),
+    toon = options => new THREE.MeshToonMaterial({ gradientMap: ramp, vertexColors: true, ...options }),
+    stone = sky.materials.stone;
+  land.survey();
+  const pieces = {
+      ...sky,
+      materials: { ...sky.materials, ...look.paint, cobbles: { hex: stone.hex, texture: { ...stone.texture, world: false } } },
+    },
+    draw = list => bodies({ ...pieces, pieces: list }, ramp),
+    sides = () => toon({ side: THREE.DoubleSide }); // cobbles: the arena's stone, but its texture runs along a wall
   // ---------- the ground ----------
-  const all=[], strata=y => C.stone[(((Math.floor(y/1.5)%4)+4)%4)], B=L.BOSS, bx=B?.at[0], bz=B?.at[1];
-  for (const t of L.TRI) { const [a,b,c]=t.map(i => L.V[i]); if (Math.max(a[1],b[1],c[1])<=L.LOW+.01) continue; const x=(a[0]+b[0]+c[0])/3, z=(a[2]+b[2]+c[2])/3, y=(a[1]+b[1]+c[1])/3; if (B&&Math.hypot(x-bx,z-bz)<B.r-1.8) continue;
-    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2], nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, up=Math.abs(ny)/Math.hypot(nx,ny,nz), n=noise(x/3.3,z/3.3), F=x<L.FAR?L.floorAt(x,z):{ d:9 }; let col;
-    if (F.d<L.LIP) { const is=L.paving(x,z,F,n); col=is==='cobble'?pick(C.cobble):is==='sand'?pick(C.sand):C[is]; }
-    else if (x>L.FAR) col=up<.8?strata(y):Math.hypot(x-bx,z-bz)<36&&x>bx-34?C.street:pick(C.grass); else if (L.ravine(x,z)<2.4&&y<L.water+1.6) col=C.stone[1];
-    else col=up<.74?strata(y+(noise(x/11,z/11)-.5)*2):C.grass[n>.62?1:n>.3?0:2];
-    all.push([a,b,c,col,(R()-.5)*.055]); }
-  { const m=flat(all,toon({})); m.castShadow=true; G.add(m); }
-  { const p=[], [x0,,x1]=map.box, X=(x0+Math.min(x1,L.FAR+96))/2, Z=0; for (let i=0;i<48;i++) for (const [r0,r1] of [[0,260],[260,520],[520,1150]]) { const q=(k, r) => [X+Math.cos(k*Math.PI/24)*r,L.LOW,Z+Math.sin(k*Math.PI/24)*r], c=noise(i*1.7,r0/90)>.5?C.low:C.low2; p.push([q(i,r0),q(i+1,r1),q(i,r1),c]); if (r0) p.push([q(i,r0),q(i+1,r0),q(i+1,r1),c]); }
-    const river=look.river||[]; for (let i=1;i<river.length;i++) { const [a,b]=[river[i-1],river[i]], w=k => { const [u,v]=[river[Math.max(0,k-1)],river[Math.min(river.length-1,k+1)]], l=Math.hypot(v[0]-u[0],v[1]-u[1]); return [-(v[1]-u[1])/l*9,(v[0]-u[0])/l*9]; }, [m,n]=[w(i-1),w(i)], y=L.LOW+.12, P=[[a[0]-m[0],y,a[1]-m[1]],[a[0]+m[0],y,a[1]+m[1]],[b[0]+n[0],y,b[1]+n[1]],[b[0]-n[0],y,b[1]-n[1]]]; p.push([P[0],P[1],P[2],C.water],[P[0],P[2],P[3],C.water]); }
-    G.add(flat(p,sides())); }
-  for (const b of L.BROOKS) { const p=[], w=2.1, q=(u, v) => { const [x,z]=b.put(1.5*Math.sin(v/8)+u,v); return [x,b.water,z]; }; for (let v=-34;v<34;v+=2) p.push([q(-w,v),q(w,v+2),q(w,v),C.water],[q(-w,v),q(-w,v+2),q(w,v+2),C.water]); G.add(flat(p,sides())); }
+  const all = [],
+    strata = y => COLOURS.stone[((Math.floor(y / 1.5) % 4) + 4) % 4],
+    boss = land.BOSS,
+    endX = boss?.at[0],
+    endZ = boss?.at[1];
+  for (const triangle of land.TRI) {
+    const [first, second, third] = triangle.map(i => land.V[i]);
+    if (Math.max(first[1], second[1], third[1]) <= land.LOW + 0.01) continue;
+    const x = (first[0] + second[0] + third[0]) / 3,
+      z = (first[2] + second[2] + third[2]) / 3,
+      y = (first[1] + second[1] + third[1]) / 3;
+    if (boss && Math.hypot(x - endX, z - endZ) < boss.r - 1.8) continue;
+    const alongX = second[0] - first[0],
+      alongY = second[1] - first[1],
+      alongZ = second[2] - first[2],
+      acrossX = third[0] - first[0],
+      acrossY = third[1] - first[1],
+      acrossZ = third[2] - first[2],
+      normalX = alongY * acrossZ - alongZ * acrossY,
+      normalY = alongZ * acrossX - alongX * acrossZ,
+      normalZ = alongX * acrossY - alongY * acrossX,
+      up = Math.abs(normalY) / Math.hypot(normalX, normalY, normalZ),
+      noisy = noise(x / 3.3, z / 3.3),
+      floor = x < land.FAR ? land.floorAt(x, z) : { d: 9 };
+    let col;
+    if (floor.d < land.LIP) {
+      const is = land.paving(x, z, floor, noisy);
+      col = is === 'cobble' ? pick(COLOURS.cobble) : is === 'sand' ? pick(COLOURS.sand) : COLOURS[is];
+    } else if (x > land.FAR)
+      col = up < 0.8 ? strata(y) : Math.hypot(x - endX, z - endZ) < 36 && x > endX - 34 ? COLOURS.street : pick(COLOURS.grass);
+    else if (land.ravine(x, z) < 2.4 && y < land.water + 1.6) col = COLOURS.stone[1];
+    else col = up < 0.74 ? strata(y + (noise(x / 11, z / 11) - 0.5) * 2) : COLOURS.grass[noisy > 0.62 ? 1 : noisy > 0.3 ? 0 : 2];
+    all.push([first, second, third, col, (random() - 0.5) * 0.055]);
+  }
+  {
+    const mesh = flat(all, toon({}));
+    mesh.castShadow = true;
+    group.add(mesh);
+  }
+  {
+    const places = [],
+      [fromX, , toX] = map.box,
+      middleX = (fromX + Math.min(toX, land.FAR + 96)) / 2,
+      middleZ = 0;
+    for (let i = 0; i < 48; i++)
+      for (const [innerRadius, outerRadius] of [
+        [0, 260],
+        [260, 520],
+        [520, 1150],
+      ]) {
+        const pointAt = (scale, radius) => [
+            middleX + Math.cos((scale * Math.PI) / 24) * radius,
+            land.LOW,
+            middleZ + Math.sin((scale * Math.PI) / 24) * radius,
+          ],
+          foamy = noise(i * 1.7, innerRadius / 90) > 0.5 ? COLOURS.low : COLOURS.low2;
+        places.push([pointAt(i, innerRadius), pointAt(i + 1, outerRadius), pointAt(i, outerRadius), foamy]);
+        if (innerRadius) places.push([pointAt(i, innerRadius), pointAt(i + 1, innerRadius), pointAt(i + 1, outerRadius), foamy]);
+      }
+    const river = look.river || [];
+    for (let i = 1; i < river.length; i++) {
+      const [start, end] = [river[i - 1], river[i]],
+        sideOf = index => {
+          const [point, value] = [river[Math.max(0, index - 1)], river[Math.min(river.length - 1, index + 1)]],
+            distance = Math.hypot(value[0] - point[0], value[1] - point[1]);
+          return [(-(value[1] - point[1]) / distance) * 9, ((value[0] - point[0]) / distance) * 9];
+        },
+        [fromSide, toSide] = [sideOf(i - 1), sideOf(i)],
+        y = land.LOW + 0.12,
+        outline = [
+          [start[0] - fromSide[0], y, start[1] - fromSide[1]],
+          [start[0] + fromSide[0], y, start[1] + fromSide[1]],
+          [end[0] + toSide[0], y, end[1] + toSide[1]],
+          [end[0] - toSide[0], y, end[1] - toSide[1]],
+        ];
+      places.push([outline[0], outline[1], outline[2], COLOURS.water], [outline[0], outline[2], outline[3], COLOURS.water]);
+    }
+    group.add(flat(places, sides()));
+  }
+  for (const brook of land.BROOKS) {
+    const places = [],
+      world = 2.1,
+      pointAt = (share, value) => {
+        const [x, z] = brook.put(1.5 * Math.sin(value / 8) + share, value);
+        return [x, brook.water, z];
+      };
+    for (let value = -34; value < 34; value += 2)
+      places.push(
+        [pointAt(-world, value), pointAt(world, value + 2), pointAt(world, value), COLOURS.water],
+        [pointAt(-world, value), pointAt(-world, value + 2), pointAt(world, value + 2), COLOURS.water],
+      );
+    group.add(flat(places, sides()));
+  }
 
   // ---------- what stands there ----------
-  const use=word => props(L,seedOf(`${map.seed}:${word}`),...look.things), t=use('walls'), all_=[...map.pieces]; walls(t,L,true); if (L.TOWER) { const w=use('tower'), { decks, rim }=tower(w,L,true); all_.push(...w.pieces.filter(p => p.own)); /* the rest of it is in map.pieces */ for (const list of [decks,rim]) { const m=flat(list,sides()); m.castShadow=true; G.add(m); } } all_.push(...t.pieces);
-  { const f=use('far'); look.far?.(f,map); all_.push(...f.pieces); } G.add(...draw(all_.filter(p => !p.floor)),...draw(all_.filter(p => p.floor)));
-  const T_=use('moves'), moving=(at, fn) => { const g=new T.Group(); g.add(...draw(T_.apart(fn))); for (const m of g.children) { m.position.set(0,0,0); m.matrixAutoUpdate=true; } g.position.set(...at); g.userData.moves=true; G.add(g); return g; }, on=(x, z, up=0) => [x,L.ground(x,z)+up,z]; // userData.moves: the camera asks where it is now; userData.air: the camera goes through it
-  const more=map.areas.flatMap(({ F, P }) => { const own=inside(T_,F); return (P.moves?.(own,P.v)||[]).map(({ at:[x,up,z], parts, frame }) => { const [X,Z]=F.put(x,z), g=moving([X,F.up(up),Z],parts); g.rotation.order='YXZ'; g.rotation.y=-F.yaw(0)*D; return { g, frame }; }); });
-  const dust=L.SHOT?[...Array(14)].map(() => { const m=new T.Mesh(new T.OctahedronGeometry(1,1),new T.MeshBasicMaterial({ color:look.dust[0], transparent:true, opacity:.85 })); m.visible=false; m.userData.air=true; G.add(m); return m; }):[];
-  const dome=buildArena({ ...sky, pieces:[] },ramp).children[0]; dome.scale.setScalar(3); dome.userData.air=true; G.add(dome); let time=20;
-  const frame=(dt, cam, fired, now) => { time+=dt; dome.position.copy(cam); for (const m of more) m.frame?.(m.g,now,dt,fired,time);
-    const u=!dust.length||now.ride<L.SHOT.load?1:(now.ride-L.SHOT.load)/1.4; dust.forEach((m,i) => { m.visible=u<1; if (u>=1) return; const [dx,dy,dz]=L.SHOT.mouth, q=i*2.4, l=(1+i%5)*(1-(1-u)**3), w=.5+(i%3)*.5; m.position.set(dx-1.5+l,dy-3+l*.7+Math.cos(q)*w,dz+Math.sin(q)*w); m.scale.setScalar((.22+(i%4)*.1)*(1-u)*(1+l*.4)); }); };
-  return { group:G, frame, haze:look.haze, floor:look.floor, t:T_, use, toon, moving, on, draw }; }
+  const use = word => props(land, seedOf(`${map.seed}:${word}`), ...look.things),
+    wallTools = use('walls'),
+    all_ = [...map.pieces];
+  walls(wallTools, land, true);
+  if (land.TOWER) {
+    const world = use('tower'),
+      { decks, rim } = tower(world, land, true);
+    all_.push(...world.pieces.filter(piece => piece.own));
+    /* the rest of it is in map.pieces */ for (const list of [decks, rim]) {
+      const mesh = flat(list, sides());
+      mesh.castShadow = true;
+      group.add(mesh);
+    }
+  }
+  all_.push(...wallTools.pieces);
+  {
+    const farAway = use('far');
+    look.far?.(farAway, map);
+    all_.push(...farAway.pieces);
+  }
+  group.add(...draw(all_.filter(piece => !piece.floor)), ...draw(all_.filter(piece => piece.floor)));
+  const moveTools = use('moves'),
+    moving = (at, action) => {
+      const nextGroup = new THREE.Group();
+      nextGroup.add(...draw(moveTools.apart(action)));
+      for (const mesh of nextGroup.children) {
+        mesh.position.set(0, 0, 0);
+        mesh.matrixAutoUpdate = true;
+      }
+      nextGroup.position.set(...at);
+      nextGroup.userData.moves = true;
+      group.add(nextGroup);
+      return nextGroup;
+    },
+    // userData.moves: the camera asks where it is now; userData.air: the camera goes through it
+    on = (x, z, up = 0) => [x, land.ground(x, z) + up, z];
+  const more = map.areas.flatMap(({ F: floor, P: part }) => {
+    const own = inside(moveTools, floor);
+    return (part.moves?.(own, part.v) || []).map(({ at: [x, up, z], parts, frame }) => {
+      const [placeX, placeZ] = floor.put(x, z),
+        group = moving([placeX, floor.up(up), placeZ], parts);
+      group.rotation.order = 'YXZ';
+      group.rotation.y = -floor.yaw(0) * DEGREE;
+      return { g: group, frame };
+    });
+  });
+  const dust = land.SHOT
+    ? [...Array(14)].map(() => {
+        const mesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1, 1),
+          new THREE.MeshBasicMaterial({ color: look.dust[0], transparent: true, opacity: 0.85 }),
+        );
+        mesh.visible = false;
+        mesh.userData.air = true;
+        group.add(mesh);
+        return mesh;
+      })
+    : [];
+  const dome = buildArena({ ...sky, pieces: [] }, ramp).children[0];
+  dome.scale.setScalar(3);
+  dome.userData.air = true;
+  group.add(dome);
+  let time = 20;
+  const frame = (dt, cam, fired, now) => {
+    time += dt;
+    dome.position.copy(cam);
+    for (const mover of more) mover.frame?.(mover.g, now, dt, fired, time);
+    const idle = !dust.length || now.ride < land.SHOT.load ? 1 : (now.ride - land.SHOT.load) / 1.4;
+    dust.forEach((mesh, i) => {
+      mesh.visible = idle < 1;
+      if (idle >= 1) return;
+      const [offX, offY, offZ] = land.SHOT.mouth,
+        pointAt = i * 2.4,
+        length = (1 + (i % 5)) * (1 - (1 - idle) ** 3),
+        world = 0.5 + (i % 3) * 0.5;
+      mesh.position.set(offX - 1.5 + length, offY - 3 + length * 0.7 + Math.cos(pointAt) * world, offZ + Math.sin(pointAt) * world);
+      mesh.scale.setScalar((0.22 + (i % 4) * 0.1) * (1 - idle) * (1 + length * 0.4));
+    });
+  };
+  return { group, frame, haze: look.haze, floor: look.floor, t: moveTools, use, toon, moving, on, draw };
+}
