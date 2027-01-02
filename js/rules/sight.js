@@ -1,6 +1,6 @@
 // Where every mob on the way to a boss sees, place by place, for the cones that God mode draws on the ground (sight-view.js). Asked for by Clarence. It only looks at the fight and never changes it.
-// The rules say what is seen: spots in island.js. So hills, rocks and shut gates cut the cone short here as they do there, and for a player who crouches it is smaller.
-import { ISLAND } from '../engines/island.js';
+// The rules say what is seen: spots in level-rules.js. So hills, rocks and shut gates cut the cone short here as they do there, and for a player who crouches it is smaller.
+import { ISLAND } from '../engines/level-rules.js';
 
 export const RAYS=23, RINGS=14; // how finely it is looked at: rays to each side, and places along each
 // How far out place j along a ray is, and how far to the side ray i goes. The last ones are a hair inside, so that rounding doesn't lose the edge.

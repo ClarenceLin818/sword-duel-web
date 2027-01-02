@@ -3,7 +3,7 @@
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase.
 import { ARMS } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
-import { MobSim, Charges, RUNNING, charging } from '../../../engines/blocks.js';
+import { MobSim, Charges, RUNNING, charging } from '../../../engines/mob-abilities.js';
 import { SUMO_MOVES as M, SUMO_CLIPS, STRIDE, HOLD, BODY, SCALE, bossPose, bossSticks, carried } from './sumo-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
@@ -17,7 +17,7 @@ export const SUMO={ ...built('sumo'), name:'Sumo',
   waits:{ leapAt:2.8, rushAt:9 }, firsts:{ ...BOSS.firsts, leapAt:1.2, rushAt:3 }, // leapAt: seconds between two hugs, and none sooner than this in a round. rushAt: the same for a charge that doesn't follow a hug
   front:.62 };
 
-// The charge, see Charges in blocks.js. near, far: from how far away a charge that doesn't follow a hug can start.
+// The charge, see Charges in mob-abilities.js. near, far: from how far away a charge that doesn't follow a hug can start.
 export const CHARGE={ speed:9.5, gain:34, brake:20, steer:.9, blind:2.4, side:.92, ahead:1.15, past:.9, most:13, throws:9, slows:19, after:4.5, stun:[.80,.65], near:3.4, far:8, room:.35 };
 // Whoever he drops lies on the ground for this long before they can do anything. There is time to get out of the way of the charge.
 export const FLOORED=1.15;

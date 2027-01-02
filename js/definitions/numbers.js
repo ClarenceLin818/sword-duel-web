@@ -1,5 +1,5 @@
 // Every number that decides how hard an enemy is, side by side: this is the one file to open for a balance pass. Nothing but numbers, so that an engine can take it over as it stands.
-// After a change run: npm run roster (prints the same as a table) and npm run balance (scripted fights against everybody). The players' weapons are in weapons.js, their health and the parry in RULES in sim.js, the prices of the level-ups in levels.js.
+// After a change run: npm run roster (prints the same as a table) and npm run balance (scripted fights against everybody). The players' weapons are in weapons.js, their health and the parry in RULES in sim.js, the prices of the level-ups in souls-levels.js.
 //
 // How much health and posture an enemy has, and how many Souls he gives, follows from what TYPE of enemy he is and from the TIER of the map he stands on, asked for by Clarence (29 Dec 2026). Those two tables come first.
 // health, posture: what he has. A player has 100 of each. size: the same for a boss, as [health, posture] against one, two, three and four players.
@@ -9,7 +9,7 @@
 // damage, cost: for those built like the Scout, the damage of each blow of the combo, and the posture it takes (twice that from whoever blocks). charge, grab: the same for those two.
 // blows: for those built like a boss, [damage, posture] of every attack. drum_2 is a later hit of drum that does something else, and with one number its posture is the first hit's.
 // pause: how long he rests between two strings of attacks, at least and at most, in seconds, before and after his second phase. first: the same before his very first.
-// wards: how often a boss blocks or parries a blow, see wards.js.
+// wards: how often a boss blocks or parries a blow, see boss-blocking.js.
 // waits: seconds from one attack that waits on this to the next, before and after his second phase or always. firsts: none of them sooner than this in a fight. The enemy's own file says which attack each name is for.
 // pace: how much faster or slower than others he swings his weapon, see speedOf in weapon-classes.js. 1 if not given.
 // CHARGED: a charged attack costs at least this many times the posture of the hardest basic blow of whoever does it. Clarence, 30 Dec 2026: "charged attacks should do more posture damage than basic attacks". How much more is ours.

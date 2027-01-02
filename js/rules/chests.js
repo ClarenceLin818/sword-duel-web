@@ -10,7 +10,7 @@ import { roll } from './run.js';
 import { STEP } from './sim.js';
 import { ITEM, full, gives } from '../definitions/items.js';
 import { LEVELS } from '../definitions/catalog.js';
-import { TOOL, given } from './tools.js';
+import { TOOL, given } from './player-tools.js';
 
 // near: how close the player has to stand. shows: how many seconds after it opens its treasure has come up. gives: how long that takes to reach whoever picks it up. button: the number for the map that means the button for both.
 export const BOX={ near:1.75, shows:.57, gives:.3, button:6 };

@@ -2,8 +2,8 @@
 import * as T from 'three';
 import { crowdData, CROWD_HEAD, CROWD_BODY } from './crowd.js';
 import { motionData, MOTION_HEAD, MOTION_BODY } from './motion.js';
-import { worldPolys } from './geom.js';
-import { LENS, thinPiece } from './lens.js';
+import { worldPolys } from './arena-geometry.js';
+import { LENS, thinPiece } from './camera-walls.js';
 const S=.01, D=Math.PI/180;
 // The arena files are in cm, left-handed with z up; three.js is in metres, right-handed with y up: swap y and z.
 const v3=([x,y,z]) => new T.Vector3(x*S,z*S,y*S), d3=([x,y,z]) => new T.Vector3(x,z,y);
@@ -37,7 +37,7 @@ function pattern(t) {
 // uErupt 0 to 1 turns Ember Isle's campfires into pillars of flame, uSince is the seconds since that began.
 export const crowd={ uTime:{value:0}, uCheer:{value:0}, uErupt:{value:0}, uSince:{value:99} };
 const MOVES={ crowd:['aCrowd',3,crowdData,CROWD_HEAD,CROWD_BODY], motion:['aMotion',2,motionData,MOTION_HEAD,MOTION_BODY] };
-// over: uniforms of its own in place of the shared ones. uEye: where the camera is, for an arena that isn't in the middle of the world. Every mesh says what it is for the camera, see lens.js.
+// over: uniforms of its own in place of the shared ones. uEye: where the camera is, for an arena that isn't in the middle of the world. Every mesh says what it is for the camera, see camera-walls.js.
 export function buildArena(J, ramp, over={}) {
   const group=new T.Group(), F=J.fog, bins={};
   const fog={ fCol:{value:new T.Color(F.color)}, fD:{value:F.fogDensity/1000}, fH:{value:F.fogHeightFalloff/1000}, fZ:{value:F.location.z}, fS:{value:F.startDistance}, fM:{value:F.fogMaxOpacity} };

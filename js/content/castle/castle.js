@@ -1,17 +1,17 @@
 // Road to the Shogun: one player, or up to four friends, on the way from a village through a castle town and up to the Shogun, past Peasants, Samurai, Archers, two Hatamoto, two Sumo and the Mountain Witch.
-// The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
+// The rules are Scout Island's (level-rules.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: one walks into the boss's arena on foot, through a great gate that is pushed open by hand and falls shut again behind whoever fights him,
 // the witch, who counts as a boss of her own and whose poison stays with the players, the gate behind her hut that opens once she is beaten, and two chests.
 import { STEP } from '../../rules/sim.js';
-import { ISLAND, trail, sidesOf } from '../../engines/island.js';
+import { ISLAND, trail, sidesOf } from '../../engines/level-rules.js';
 import { SHOGUN } from './shogun/shogun.js';
 import { healthy, cure } from '../../rules/effects.js';
-import { OBJECTS } from './samurai-objects.js';
-import * as LAND from './samurai-map.js';
+import { OBJECTS } from './castle-objects.js';
+import * as LAND from './castle-map.js';
 import { opens } from '../../definitions/registry.js';
 // Whoever stands here, besides the boss.
 import './peasant/peasant.js'; import './samurai/samurai.js'; import './hatamoto/hatamoto.js'; import './archer/archer.js'; import './sumo/sumo.js'; import './witch/witch.js';
 import { arenaNo } from '../../definitions/catalog.js';
-import { PUSH } from '../../rules/push.js';
+import { PUSH } from '../../rules/gate-pushing.js';
 const { MOBS, BOSS, GATES, GATE, DOOR, ground }=LAND, TOP=MOBS.length, HAG=MOBS.findIndex(m => m.kind==='witch')+1; // TOP: the Shogun's number. HAG: the witch's
 
 export const CASTLE={
@@ -99,7 +99,7 @@ export class CastleSim extends ROAD.Sim {
     if (s.known&&!inside&&s.doors<0&&!up.some(i => this.rides(F[i]))) s.doors=OPEN; }
   revives(j) { super.revives(j); cure(this.s.f[j]); }
   round(i) { super.round(i); const s=this.s; if (s.known&&s.phase==='fight') { s.doors=OPEN; s.shuts=-1; } }
-  // What the view draws: the gates, see samurai-world.js.
+  // What the view draws: the gates, see castle-world.js.
   get shows() { const { hag, doors, shuts }=this.s; return { witch:hag, doors, shuts:shuts<0?0:shuts/CASTLE.doors.shuts }; }
   // What a state that comes over the network has to hold besides Scout Island's.
   sound(s, us) { return super.sound(s,us)&&[s.hag,s.doors,s.shuts].every(Number.isFinite)&&typeof s.known==='boolean'&&Array.isArray(s.f[HAG]?.knives)&&Array.isArray(s.f[HAG].clouds)&&Array.isArray(s.f[TOP]?.waves)&&us.every(p => ['heave','hx','hy','hz'].every(k => Number.isFinite(p[k]))); }

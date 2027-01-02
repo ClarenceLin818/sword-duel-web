@@ -2,9 +2,9 @@
 // What the Troll does he does harder: the combo of three, and three spears one after the other instead of one. What only he does: he leaps on somebody far away, which flashes red. At half health he roars himself into a frenzy, unless his posture is broken before the roar is over; from then on his combo has five blows, and he leaps away and throws three spears at the player before he lands.
 import { arenaNo } from '../../../definitions/catalog.js';
 import { BOSS, BossSim, built, enlist } from '../../../engines/boss.js';
-import { MobSim, Brawls, Throws, Spaced, FLYING } from '../../../engines/blocks.js';
+import { MobSim, Brawls, Throws, Spaced, FLYING } from '../../../engines/mob-abilities.js';
 import { CHIEFTAIN_MOVES as M, CHIEFTAIN_CLIPS, FLINGS, RAIN, CRY, STRIDE, BODY, SCALE, BLOWS, bossPose, bossBones, bossSticks } from './chieftain-moves.js';
-import { BLADE } from '../troll/hunter-moves.js';
+import { BLADE } from '../troll/troll-shared-moves.js';
 import { joins } from '../../../definitions/registry.js';
 import { STEP } from '../../../rules/sim.js';
 
@@ -17,7 +17,7 @@ export const CHIEFTAIN={ ...built('chieftain'), name:'Troll Chieftain', map:aren
   frenzy:.5, // from this share of his health on he wants to roar
   waits:{ leapAt:4.5, diveAt:8, cryAt:5, rainAt:9 }, firsts:{ ...BOSS.firsts, leapAt:1.5, diveAt:4, cryAt:0, rainAt:0 } }; // leapAt: between two volleys. diveAt: between two leaps. cryAt: until he tries to roar again, once he is on his feet. rainAt: between two leaps with three spears
 
-// The flight of a spear, see Throws in blocks.js. Only one flies at a time: the one before is down when the next leaves his hand.
+// The flight of a spear, see Throws in mob-abilities.js. Only one flies at a time: the one before is down when the next leaves his hand.
 export const FLIGHT={ speed:19, size:.15, high:1.10, lead:.85, odds:.5, stays:1.1, drop:.06, bend:.035, edge:.10, over:2.2 };
 // FALLING: that of the three out of the leap. They have further to go and still have to be down before the next one leaves his hand, so they are faster. f.spBig: whether the one in the air, or the last one, is one of these.
 export const FALLING={ ...FLIGHT, speed:27 }, flightOf=f => f.spBig?FALLING:FLIGHT;

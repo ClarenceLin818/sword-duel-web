@@ -8,12 +8,12 @@ import { erupted, kitOf, pace, seat } from '../engines/boss.js';
 import { BOSSES, bossNo } from '../engines/bosses.js';
 import { drill } from '../rules/drills.js';
 import { BrawlSim } from '../rules/brawl.js';
-import { ISLAND } from '../engines/island.js';
-import { GIFT, died, nearGift } from '../engines/gift.js';
-import { LANDS, landOf, tripOf, stageOf, runOf, singleOf, gotten } from '../engines/lands.js';
+import { ISLAND } from '../engines/level-rules.js';
+import { GIFT, died, nearGift } from '../engines/helping-hand.js';
+import { LANDS, landOf, tripOf, stageOf, runOf, singleOf, gotten } from '../engines/boss-levels.js';
 import { RUN, TELEPORT, handOver, runCard, drawn as drawMaps } from '../rules/run.js';
 import { ARENAS, poolOf } from '../definitions/catalog.js';
-import { ready, bring, ahead, Outdated } from './stock.js';
+import { ready, bring, ahead, Outdated } from './file-loader.js';
 import { SPOTS, place } from '../definitions/jump-spots.js';
 import { Bot } from '../rules/bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
@@ -21,8 +21,8 @@ import { View } from '../drawing/view.js';
 import { Input, aimed, LEVEL, MOUSE, nice as nameOf } from './input.js';
 import { CHEER } from '../drawing/crowd.js';
 import { UI, MAPS, restore, defaults, botSettings } from './ui.js';
-import { Net, newCode, codeIn, kindOf, split, uneven, VERSION } from '../online/net.js';
-import { Recorder, logOnline, write } from '../online/log.js';
+import { Net, newCode, codeIn, kindOf, split, uneven, VERSION } from '../online/connection.js';
+import { Recorder, logOnline, write } from '../online/fight-log.js';
 import { mobOf, mobCalled } from '../engines/mobs.js';
 import { Session } from '../online/session.js';
 import * as sound from '../sound/audio.js';
@@ -49,11 +49,11 @@ async function start() {
   // me: this player's fighter. In a duel that is 0 or 1. In the boss fight he is 1, the host is 0 and the friends are 2 to 4, and pair is on when there was more than one player at the start.
   // who: which boss it is, by his number in bosses.js, or the last one there was. hostWho: the one the host of the waiting room has chosen.
   // brawl is on in a free-for-all or team fight, where fighters have their player's number. team: the side this player wants there, or -1.
-  // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from lands.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on as soon as the boss is after the player.
+  // island: on in Scout Island and in Orc Canyon; land says which of the two it is, from boss-levels.js, or was. There the host is 0, everyone else on the way has a number of their own, and friends come after them. crew: there were several players at the start. mates: the friends who are still there. relock: lock on as soon as the boss is after the player.
   // mob: the opponent of the last practice fight, from mobs.js. rival: the one chosen in the menu.
   // names: of everyone in an online fight, by player number. room: who is in the waiting room of a boss fight, the host first.
   // ---------- what isn't here yet ----------
-  // Does go as soon as everything that what needs has been fetched (see stock.js), at once if nothing is missing. Meanwhile the game stands still behind the word that it is loading, and nothing can be pressed.
+  // Does go as soon as everything that what needs has been fetched (see file-loader.js), at once if nothing is missing. Meanwhile the game stands still behind the word that it is loading, and nothing can be pressed.
   // name: what the player waits for. failed: what to do if it doesn't work out, besides telling the player.
   let turn=0, warm=new Set();
   const wait=(on, text='', more='') => { G.loading=on; const e=$('#load'); if (!on) { e.hidden=true; return; } e.replaceChildren(text); const s=document.createElement('small'); s.textContent=more; e.append(s); e.hidden=false; };
@@ -64,7 +64,7 @@ async function start() {
       if (e instanceof Outdated) { const b=document.createElement('button'); b.textContent='Reload the page'; b.onclick=() => location.reload(); wait(true,'A new version is out','This page is older than the game is now.'); $('#load').append(b); b.focus(); return; }
       wait(false); failed?.(); ui.toast(`${name[0].toUpperCase()+name.slice(1)} didn’t load. Check your internet and try again.`); }); };
   const G={ S, sound:sound.play, loading:false,
-    // Fetches ahead of time what the player will probably want next, each thing once: see ahead in stock.js. 'failed' if it can't be had.
+    // Fetches ahead of time what the player will probably want next, each thing once: see ahead in file-loader.js. 'failed' if it can't be had.
     soon(what) { const id=JSON.stringify(what); if (warm.has(id)) return ready(what)?'':G.missed?.has(id)?'failed':''; warm.add(id); ahead(what).then(ok => { if (!ok) { (G.missed??=new Set()).add(id); setTimeout(() => { warm.delete(id); G.missed.delete(id); },8000); } if (ui?.open&&ui.path.at(-1)==='drill') ui.draw(); }); return ''; },
     mode:'title', me:0, tutor:null, trial:null, boss:false, who:0, mob:mobOf(''), pair:false, brawl:false, island:false, land:LANDS[0], team:-1,
     hostKind:'', rules:'ffa', why:'', sim:null, session:null, net:null, foeName:'', names:[], room:[], busy:false, run:null, hosting:false, joining:false, link:'', problem:'',
@@ -79,7 +79,7 @@ async function start() {
       if (!G.trial) return then?.(); const back=G.trial.game.land; once({ level:back.id },back.name,() => { ({ sim:G.sim, land:G.land }=G.trial.game); G.trial=null; prev=null; acc=0; view.snap=true; G.orders=[]; G.gap=false; input.clear();
       input.foe=G.gripped=-1; G.front(); G.apply(); if (text) { ui.close(); ui.toast(text); } then?.(); }); },
     vow(n) { G.answered=performance.now(); G.orders.push(n===1?G.sim.vows.take:G.sim.vows.kneel); ui.close(); }, // the answer to the question on the throne, through the buttons as well
-    // The Gods' offer, see gift.js. offer: the boss it is about, by name, while the question waits. killer: the boss who has just killed this player in a level. given: what became of it in the boss fights since the page was loaded, 'laid' or 'taken', until that boss is beaten.
+    // The Gods' offer, see helping-hand.js. offer: the boss it is about, by name, while the question waits. killer: the boss who has just killed this player in a level. given: what became of it in the boss fights since the page was loaded, 'laid' or 'taken', until that boss is beaten.
     offer:'', killer:'', given:{}, askedAt:0,
     fell(name) { const p=G.sim.s.f[G.me]; if (G.tutor||G.trial||has(p,'gun')||p.boon||G.boss&&G.given[name]) return; if (died(S.fell,name)) G.offer=name; G.save(); },
     beat(name) { G.offer=''; delete S.fell[name]; if (G.boss) delete G.given[name]; G.save(); },
@@ -161,7 +161,7 @@ async function start() {
       G.tutor.begin(G.sim,[wid(),0],S.map); cues=[]; input.locked=held; G.front(); }, // the lesson from its start. The lock stays as the player left it, unless the lesson needs it on or off
     skip() { if (G.tutor.done||++G.tutor.at>=LESSONS.length) return ui.root('taught'); G.lesson(G.tutor); },
     practice() { once({ enemy:G.rival.id, arena:S.map },G.rival.name,() => { G.run=G.tutor=null; G.mob=G.rival; G.boss=G.pair=G.brawl=G.island=false; G.mode='ai'; G.me=0; G.session=null; G.restart(''); }); },
-    explore(land, run=null, failed) { once({ level:land.id },land.name,() => { G.run=run; G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },failed); }, // one of the levels in lands.js, from its start
+    explore(land, run=null, failed) { once({ level:land.id },land.name,() => { G.run=run; G.land=land; G.tutor=null; G.boss=G.pair=G.brawl=false; G.island=true; G.mode='ai'; G.me=0; G.session=null; G.restart(''); },failed); }, // one of the levels in boss-levels.js, from its start
     // A Run (run.js). G.run: which of its maps this is, counted from 0, and what everybody brought to it, or null.
     get trip() { return G.run?RUN:G.land; }, // what the menus call where the player is
     get passing() { return !!G.run&&G.mode!=='title'&&!G.left&&G.sim.s.phase==='over'&&!G.sim.s.last&&!!G.sim.opts.run?.next; }, // this map is done, and the next one is about to begin

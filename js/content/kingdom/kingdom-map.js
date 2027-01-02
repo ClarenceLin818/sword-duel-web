@@ -1,5 +1,5 @@
 // Kingsbell Road, the way to Sir Brightmane, put together from its areas (kingdom-places.js): the land, what stands there, and what can hide a player. No drawing here.
-// Metres: x from the west edge, z across (minus is north), y up. What comes out has the names that the rules know from every level; those of the drawbridge and the castle are in kingdom-castle.js.
+// Metres: x from the west edge, z across (minus is north), y up. What comes out has the names that the rules know from every level; those of the drawbridge and the castle are in kingdom-endzone.js.
 import { mapOf } from '../../engines/areas/area.js';
 import { AREAS, ROADS, FAR } from './kingdom-places.js';
 import { LOOK } from './kingdom-look.js';

@@ -3,7 +3,7 @@ import * as T from 'three';
 import { buildArena } from '../../drawing/arena.js';
 import { noise } from '../../engines/areas/area-land.js';
 import { props, inside, chance, seedOf } from '../../engines/areas/area-props.js';
-import { walls, tower } from './town-build.js';
+import { walls, tower } from './town-walls.js';
 const D=Math.PI/180;
 const C={ road:'#B79B6C', meadow:'#86AE52', cobble:['#A39B89','#99907F','#A89F8C'], sand:['#D3B87F','#CDB178'], slab:'#8B8C92', dirt:'#A58C62', grass:['#6F9A45','#79A54B','#668F3F'], stone:['#7D7B78','#6E6D70','#8A8680','#64636A'], low:'#6E9C48', low2:'#7DAA50', street:'#6F6A63', water:'#3F8FBF' };
 export function flat(tris, mat) { // tris: [a, b, c, colour, how much lighter]

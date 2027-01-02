@@ -2,14 +2,14 @@
 // Clarence: more health, damage and posture, the same block, parry and combo of three, and two things of his own: a charged attack, which flashes yellow, and a grab, which flashes red and ends in a throw over his shoulder.
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { SCOUT, armWith, carrying, ScoutSim } from '../../isle/scout/scout.js';
-import { Tosses } from '../../../engines/blocks.js';
+import { Tosses } from '../../../engines/mob-abilities.js';
 import { TOSS, DOWN, tossed, turned } from './hatamoto-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
 export const HATAMOTO=carrying('longsword',{ ...SCOUT, ...NUMBERS.hatamoto, id:'hatamoto', arm:'hatamoto', look:'hatamoto',
   lunge:1.10, // as in scout.js
   charge:{ ...NUMBERS.hatamoto.charge, reach:1.85, clears:[.22,.44] }, // holding attack, see scout.js
-  // His grab, see Tosses in blocks.js.
+  // His grab, see Tosses in mob-abilities.js.
   grab:{ ...NUMBERS.hatamoto.grab, near:2.15, reach:1.22, lunge:1.05, often:.35, guarded:.80, tossed, turned, near2:TOSS.near, lies:TOSS.lies, up:TOSS.up, down:DOWN } });
 armWith(HATAMOTO);
 export class HatamotoSim extends Tosses(ScoutSim) { get spec() { return HATAMOTO; } }

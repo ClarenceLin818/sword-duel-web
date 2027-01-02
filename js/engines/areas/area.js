@@ -94,7 +94,7 @@ export function mapOf(M) {
   const near=v => Math.round(v*100)/100+0, tenth=v => Math.round(v*10)/10+0, big=p => Math.max(p.size.x,p.size.y,p.size.z), thin=new Set(look.thin||[]);
   if (land.WILD) { land.SOLID.push(...solid.map(s => s.map(v => v===null?null:near(v)))); land.WILD.push(...wilds.filter(([x,z]) => x<far-8&&land.shore(x,z)>0).map(w => w.map(near))); } // town-land.js: square things and storeys too, and what stands on the hill
   else land.SOLID.push(...solid.filter(([x,z,w]) => land.floorAt(x,z).d<w+3).map(([x,z,w]) => [near(x),near(z),near(w)]));
-  // What a mob can't look through, as in island-objects.js.
+  // What a mob can't look through, as in isle-objects.js.
   const objects=pieces.filter(p => p.motion?.kind!=='flame'&&!p.trim&&!p.over&&!thin.has(p.material)&&big(p)>50&&p.location.x/100<far&&land.floorAt(p.location.x/100,p.location.y/100).d<Math.max(3,big(p)/200)).map(p => [p.shape==='box'?0:p.shape==='cone'?-p.sides:p.sides,p.top??1,near(p.location.x/100),near(p.location.z/100),near(p.location.y/100),tenth(p.rotation.pitch),tenth(p.rotation.yaw),tenth(p.rotation.roll),near(p.size.x/100),near(p.size.y/100),near(p.size.z/100)]);
 
   // ---------- by the names that the rules of a level know ----------

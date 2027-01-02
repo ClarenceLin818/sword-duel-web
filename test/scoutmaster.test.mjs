@@ -5,7 +5,7 @@ import { MOBS, mobOf } from '../js/engines/mobs.js';
 import { SCOUT } from '../js/content/isle/scout/scout.js';
 import { ScoutmasterSim, LONGARMS } from '../js/content/isle/scoutmaster/scoutmaster.js';
 import { SCOUTMASTER_MOVES as M, SCOUTMASTER_CLIPS, HOLD, SCALE, bossPose, bossStretch, bossSticks, carried } from '../js/content/isle/scoutmaster/scoutmaster-moves.js';
- import { BOSSES } from '../js/engines/bosses.js'; import { drills } from '../js/rules/drills.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { Session } from '../js/online/session.js'; import { IslandSim } from '../js/engines/island.js';
+ import { BOSSES } from '../js/engines/bosses.js'; import { drills } from '../js/rules/drills.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { Session } from '../js/online/session.js'; import { IslandSim } from '../js/engines/level-rules.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const g=new ScoutmasterSim({ seed:5, ...opts }); g.begin([0,0],opts.map||0); while (g.s.phase==='count') g.tick(pack({ map:opts.map||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; g.events.length=0; return g; };

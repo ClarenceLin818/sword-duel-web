@@ -1,7 +1,7 @@
 // The Sumo: a wrestler half as tall again as a player and three times as wide, who fights with his bare hands. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Laid out like scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/body.js';
+import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, mixed, sub, dot, len, unit, arm, elbow } from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { blows, NUMBERS } from '../../../definitions/numbers.js';
@@ -72,7 +72,7 @@ export function squashed(q, t, T) {
   return { ...q, lw:0, g:[.33,.72+.05*hurt,.02], d:[.16,-.97,-.18], e:[0,-.18,.98], l:[-.31,.72+.05*hurt,.02], p:[0,-.02+.03*hurt,0], c:[-4-20*hurt+10*faint*(1-hurt),6*w*kick,5*u*kick], look:-22*hurt+16*faint*(1-hurt), fr:to(q.fr,[.10,-.04+.10*Math.max(0,w)*kick+.05*hurt,.02+.22*w*kick+.10*hurt]), fl:to(q.fl,[-.10,-.04+.10*Math.max(0,u)*kick+.05*hurt,.02+.22*u*kick+.06*hurt]) }; }
 
 // ---------- attacks ----------
-// hits, go, aim, chain, front, tall: as in boss-moves.js. An arm: out, up, far, bend inwards, elbow, wrist back, fist.
+// hits, go, aim, chain, front, tall: as in big-toast-moves.js. An arm: out, up, far, bend inwards, elbow, wrist back, fist.
 const palm = { name:'Palm strike', side:'parryL', total:1.20, aim:.40, chain:.70, ...HURT.palm, hits:[{ at:.48, end:.60, by:'r', front:2.0 }], go:[[.26,0],[.54,.75]], tracks:{
   r:[[.16,44,-40,.36,0,.45,80,0],[.32,50,-34,.34,0,.5,95,0],[.40,34,-20,.42,0,.45,95,0],[.48,4,6,.60,0,.35,92,0],[.56,-2,9,.615,0,.3,90,0],[.70,4,-2,.54,0,.35,75,0],[.92,20,-26,.44,0,.4,60,0]],
   l:[[.30,16,-16,.46,0,.4,70,0],[.50,46,-38,.36,0,.5,80,0],[.72,46,-36,.36,0,.5,80,0],[.95,30,-32,.40,0,.4,60,0]],

@@ -1,7 +1,7 @@
 // The Troll: an opponent for practice, a quarter taller than a fighter, with spears. He has a combo of three blows and throws his spears, now and then a charged one that flashes yellow, and he never blocks or parries.
 // He fights by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. A thrown spear is gone: nobody can pick it up, and he always has another.
 import { built, enlist } from '../../../engines/boss.js';
-import { MobSim, Shots, Spaced, FLYING } from '../../../engines/blocks.js';
+import { MobSim, Shots, Spaced, FLYING } from '../../../engines/mob-abilities.js';
 import { TROLL_MOVES as M, TROLL_CLIPS, THROWN, HEAVED, STRIDE, BODY, SCALE, BLOWS, bossPose, bossBones, bossSticks } from './troll-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
@@ -16,7 +16,7 @@ export const TROLL={ ...built('troll'), name:'Troll',
   front:.50,
   backs:1.3, stretch:.4 };    // the furthest he steps back from someone too close, and how much further than drawn he steps to someone far, so that the point meets them
 
-// The flight of a spear, see Throws in blocks.js. stays: seconds it stands in the ground before it crumbles. FAST: that of the charged one. still: so long before it leaves he no longer turns, so that a late dodge gets out of the way.
+// The flight of a spear, see Throws in mob-abilities.js. stays: seconds it stands in the ground before it crumbles. FAST: that of the charged one. still: so long before it leaves he no longer turns, so that a late dodge gets out of the way.
 export const FLIGHT={ speed:17, size:.14, high:1.10, lead:.85, odds:.5, stays:1.1, drop:.06, bend:.035, edge:.10, over:2.2 };
 export const FAST={ ...FLIGHT, speed:25, lead:.90, odds:.75, drop:.04, bend:.018 };
 export const flightOf=f => f.spBig?FAST:FLIGHT; // of the one in the air, or the last one

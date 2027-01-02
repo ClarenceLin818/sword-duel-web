@@ -1,6 +1,6 @@
 // The land of a map that is put together from areas (area.js): from a list of level places, ways, caves, platforms and fences to how high the ground is, where one can walk and what stops a player in the air. No drawing here.
 // It is the way Orc Canyon's ground was worked out, but for any list, so nothing in here knows a map. Metres: x from the west, z across (minus is north), y up.
-// What comes back has the names that the rules of a level ask for (island.js, edges.js, level-map.js), as if it were a <level>-map.js file.
+// What comes back has the names that the rules of a level ask for (level-rules.js, ledges.js, level-map.js), as if it were a <level>-map.js file.
 const D=Math.PI/180, clamp=(x,a,b) => Math.min(b,Math.max(a,x)), lerp=(a,b,k) => a+(b-a)*k, step=(a,b,x) => { x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
 const hash=(x, y) => { const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); };
 export const noise=(x, y) => { const i=Math.floor(x), j=Math.floor(y), u=step(0,1,x-i), v=step(0,1,y-j); return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v); };
@@ -79,7 +79,7 @@ export function landFrom({ pads, ways=[], caves=[], decks=[], rims=[], ropes=[],
     for (const [a,b,r,w] of [...pads,...flats]) if (fits(Math.hypot(x-a,z-b)-r,w)) return true;
     for (const W of ways) for (let i=1;i<W.p.length;i++) { const [e,w]=seg(x,z,W.p[i-1],W.p[i]); if (fits(e-W.w,w)) return true; }
     return d<ROCK.far&&good(h); }
-  // For someone in the air, with their feet this high, as in island-map.js. Nobody jumps over a palisade, a rope or a shut gate.
+  // For someone in the air, with their feet this high, as in isle-map.js. Nobody jumps over a palisade, a rope or a shut gate.
   const DEEP=Math.max(low,-3), TALL=4, gated=(x, z) => gates.some(({ at:[a,b], dir:[u,w] }) => Math.abs((x-a)*u+(z-b)*w)<.65&&Math.abs((x-a)*w-(z-b)*u)<4.5);
   function bars(x, z, y, through) {
     if (x>far) return false; if (beside(x,z)&&floorAt(x,z).d>-BODY) return true; const d=under(x,z,.4); if (d&&y<d.top) { const c=d.at(x,z); if (c.r<c.edge+.4&&c.r>c.edge-d.wall-BODY&&Math.abs(turn(c.a,d.door.a))>d.door.half*.8) return true; }

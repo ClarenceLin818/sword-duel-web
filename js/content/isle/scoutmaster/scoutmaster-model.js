@@ -1,4 +1,4 @@
-// The Scoutmaster's body, long dead and mostly bone, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like boss-model.js.
+// The Scoutmaster's body, long dead and mostly bone, as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like big-toast-model.js.
 import { BODY as S } from './scoutmaster-moves.js';
 export const PAINT={ skin:'#A9B59C', skin2:'#75846F', hollow:'#39413F', rot:'#5E6B52', bone:'#E6DFC4', bone2:'#BFB491', nail:'#3B3A34', white:'#F6F1D2', ink:'#231F2B', throat:'#6E1F2B', shirt:'#8A8558', shirt2:'#646038', shorts:'#45412F', belt:'#33261F', scarf:'#A83A32', scarf2:'#C9A23C', hat:'#5F4735', hat2:'#443226', band:'#8E3029', sock:'#CFC6A8', sock2:'#A83A32', boot:'#40302B', sole:'#282024', badge:'#2F7F73' };
 export const FURY={};

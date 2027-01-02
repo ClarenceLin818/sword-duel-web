@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { SHOGUN_MOVES as M, LANCE, TIDES, OATH, THROW, BODY, SCALE } from './shogun-moves.js';
 import { bloody, wave } from './shogun.js';
-import { Cracks } from '../../../drawing/crack.js';
+import { Cracks } from '../../../drawing/ground-cracks.js';
 const clamp=x => Math.max(0,Math.min(1,x)), ease=x => { x=clamp(x); return x*x*(3-2*x); }, rnd=i => { const v=Math.sin(i*127.1+11.7)*43758.5453; return v-Math.floor(v); };
 
 // Turns the world of a view red, as far as k says, and back again at 0. It works in any arena made by arena.js and in the levels with a haze of their own.

@@ -12,7 +12,7 @@ const row=(id,m,t) => {
 const { STICK }=await import(here('js/content/isle/scout/scout-model.js')), { SCOUT }=await import(here('js/content/isle/scout/scout.js')); shapes[SCOUT.arm]=STICK;
 const { SPLINTER }=await import(here('js/content/isle/depraved/depraved-model.js')), { DEPRAVED }=await import(here('js/content/isle/depraved/depraved.js')); shapes[DEPRAVED.arm]=SPLINTER;
 const { STICKS }=await import(here('js/content/isle/sergeant/sergeant-model.js')), { SERGEANT }=await import(here('js/content/isle/sergeant/sergeant.js')); shapes[SERGEANT.arm]=STICKS;
-const { WEAPONS:GEAR }=await import(here('js/content/canyon/orcs/orcmob-model.js')), { ORCS }=await import(here('js/content/canyon/orcs/orcmob.js')); Object.assign(shapes,GEAR);
+const { WEAPONS:GEAR }=await import(here('js/content/canyon/orcs/small-orc-model.js')), { ORCS }=await import(here('js/content/canyon/orcs/small-orc.js')); Object.assign(shapes,GEAR);
 const { SWORD }=await import(here('js/content/kingdom/knight/knight-model.js')), { KNIGHT }=await import(here('js/content/kingdom/knight/knight.js')); shapes[KNIGHT.arm]=SWORD;
 const { SWORD:TACHI }=await import(here('js/content/castle/hatamoto/hatamoto-model.js')), { HATAMOTO }=await import(here('js/content/castle/hatamoto/hatamoto.js')); shapes[HATAMOTO.arm]=TACHI;
 const { KATANA }=await import(here('js/content/castle/samurai/samurai-model.js')), { SAMURAI }=await import(here('js/content/castle/samurai/samurai.js')); shapes[SAMURAI.arm]=KATANA;

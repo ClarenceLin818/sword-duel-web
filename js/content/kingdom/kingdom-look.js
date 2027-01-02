@@ -2,8 +2,8 @@
 // areas: for a kind of area: parts(v, P): what this look adds to its parts, or puts in their place, such as houses, the ground (meadow, cobble, sand) and what stands along the edge (field, cobble, parapet, town, yard, castle), see area.js. dress(t, v, P): what stands there. Everything in the area's own metres; most of these areas are flipped on the map, so z is the other way round there.
 import { townFrom } from '../../engines/areas/town-land.js';
 import { town, PAINT, TRIM } from './town-props.js';
-import { walls, tower } from './town-build.js';
-import { castle } from './castle-build.js';
+import { walls, tower } from './town-walls.js';
+import { castle } from './kingdom-endzone-look.js';
 import { along } from '../../engines/areas/area-props.js';
 const D=Math.PI/180, SMALL=['crate','barrel','hay'], small=(t, v, list) => { for (const [what,x,z,...more] of list) { const k=SMALL.indexOf(what), w=k>=0?SMALL[(k+v.props-1)%3]:what; if (w==='hay') t.hay(x,z,20,false); else t[w](x,z,...(w===what?more:[])); } }; // the small things of a place, by the value of props
 const MEADOW={ singles:[{ files:['lark1','lark2'], every:[8,20], loud:.24 },{ files:['sheep1','sheep2'], every:[14,32], loud:.26 }] }; // what one hears in the fields

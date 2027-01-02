@@ -3,7 +3,7 @@ import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, ARMS, warning } from '../js/
 import { mobOf } from '../js/engines/mobs.js';
 
 import { SCOUT } from '../js/content/isle/scout/scout.js';
-import { HOW } from '../js/engines/blocks.js';
+import { HOW } from '../js/engines/mob-abilities.js';
 import { ArcherSim, ARCHER, YUMI, ARROWS, SHOTS } from '../js/content/castle/archer/archer.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, SCALE, BODY, BOW, bossPose, bossBones, bossWalk, bossStretch, bent, arrowOf } from '../js/content/castle/archer/archer-moves.js';
 import { PARTS, PAINT } from '../js/content/castle/archer/archer-model.js';

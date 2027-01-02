@@ -17,7 +17,7 @@ export const SCOUT={
   lunge:1.10 };
 // Makes a weapon that has only a combo out of a spec like the one above: slash1, slash2 and so on, as many as the spec has damages for. Its clips are called after it, as in stick_slash1.
 // blow: the kind of weapon whose reactions it causes. as: for a clip that isn't one of the usual three blows, the one of them it hurts like.
-// charge: { damage, cost, reach, clears } if holding attack charges it, with a clip for each of CHARGES. grab: see Tosses in blocks.js, with the clips grab and hold; lunge: how far he steps for it.
+// charge: { damage, cost, reach, clears } if holding attack charges it, with a clip for each of CHARGES. grab: see Tosses in mob-abilities.js, with the clips grab and hold; lunge: how far he steps for it.
 // Somebody like the Scout with a weapon of a class, see weapon-classes.js: its weight, sound and how it hurts come from there. How far each blow reaches, which jumps clear it and from how far his answer to a parry lands are worked out from his clips and the length of his weapon (tools/blades.mjs), not written down.
 const BODY=.35, ARRIVES=.05; // metres from the middle of whoever is hit to where the weapon meets them; how much nearer than its full reach a blow after a parry has to bring him
 export const carrying=(variant, spec) => { const V=VARIANTS[variant], C={ ...classOf(variant), ...V }, of=BLADES[spec.arm]||{}, reach=spec.damage.map((_,i) => +(Math.max(0,...(of['slash'+(i+1)]||[]).map(r => r[3]))/100+BODY).toFixed(2));

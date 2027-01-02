@@ -1,6 +1,6 @@
-// The rules of a level whose map is put together from areas (area.js): those of every level (island.js), with a round arena that one is thrown into, and what lies behind it once the boss is beaten. A level of its own kind adds its rules on top.
+// The rules of a level whose map is put together from areas (area.js): those of every level (level-rules.js), with a round arena that one is thrown into, and what lies behind it once the boss is beaten. A level of its own kind adds its rules on top.
 import { STEP } from '../../rules/sim.js';
-import { trail } from '../island.js';
+import { trail } from '../level-rules.js';
 import { opens } from '../../definitions/registry.js';
 import { arenaNo } from '../../definitions/catalog.js';
 export const PIT=12; // how far one can go from the middle of the boss's ground

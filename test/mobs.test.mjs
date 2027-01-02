@@ -3,7 +3,7 @@
 // The attacks themselves (flashes, blocks, grabs) are in types.test.mjs, who may block and parry in roles.test.mjs, the kits of the big ones in kits.test.mjs, and with which part of a weapon they hit in fair.test.mjs and weapon-classes.test.mjs.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, FLOORS, WEAPON_IDS, CHARGES } from '../js/rules/sim.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { MOBS, mobOf } from '../js/engines/mobs.js';
-import { Bot, PRESETS } from '../js/rules/bot.js'; import { Recorder, replay, write, read } from '../js/online/log.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js'; import { BOSSES } from '../js/engines/bosses.js';
+import { Bot, PRESETS } from '../js/rules/bot.js'; import { Recorder, replay, write, read } from '../js/online/fight-log.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js'; import { BOSSES } from '../js/engines/bosses.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 

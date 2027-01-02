@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { BOX, lookOf } from '../rules/chests.js';
 import { MODEL } from './item-view.js';
-import { piece, round } from './shotgun.js';
+import { piece, round } from './shotgun-view.js';
 const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); };
 
 // ---------- the shapes ----------

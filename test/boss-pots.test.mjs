@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL } from '../js/rules/sim.js';
 import { BOSSES } from '../js/engines/bosses.js';
-import { ISLAND } from '../js/engines/island.js';
+import { ISLAND } from '../js/engines/level-rules.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 import { count } from '../js/definitions/items.js';
 loadWeapons();

@@ -1,10 +1,10 @@
 // A Run, asked for by Clarence (29 Dec 2026): the maps of tier 1, 2 and 3 one after the other, with everything a player has learnt and earned. Scout Island is the tutorial and not part of it.
 // Which maps: for each tier in tiers one is drawn from all levels of that tier (their cards say it, see poolOf in catalog.js), when the Run starts. A seed decides, so the same one always gives the same maps. So far there is one level per tier. The host draws, and the list goes to the friends with everything else, see runCard.
-// What a fall costs is decided in island.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
-// What a Run is for the menus reads like one of the levels in lands.js. No rules of a fight here.
+// What a fall costs is decided in level-rules.js (falling in a Run): on tier 1 friends are back at the start soon, later on only a friend who throws a weapon at them brings them back, and the Run is over once everybody has fallen.
+// What a Run is for the menus reads like one of the levels in boss-levels.js. No rules of a fight here.
 import { LEVELS as ROADS, poolOf } from '../definitions/catalog.js';
 import { along, tidyBag } from '../definitions/items.js';
-import { STATS, bought, buy, refuses, LEVELS } from '../definitions/levels.js';
+import { STATS, bought, buy, refuses, LEVELS } from '../definitions/souls-levels.js';
 
 const TIERS=[1,2,3]; export const roll=(seed, n) => { let s=Math.imul((seed|0)+n*0x9E3779B1|0,0x6D2B79F5); s=Math.imul(s^s>>>15,1|s); return ((s^s>>>14)>>>0)/4294967296; };
 export const drawn=seed => TIERS.map((t,n) => { const pool=poolOf(t); return pool[Math.floor(roll(seed,n)*pool.length)]; });

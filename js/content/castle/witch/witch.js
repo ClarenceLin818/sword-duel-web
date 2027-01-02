@@ -4,7 +4,7 @@ import { RULES, STEP, ARMS, height } from '../../../rules/sim.js';
 import { BossSim, BOSS, built, enlist } from '../../../engines/boss.js';
 import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, THROWS, FLIT, SCUTTLE, RUN, HOLDS, FEED, MAUL, STRIDE, BODY, SCALE, bossPose, bossBones, bossSticks, along, carried } from './witch-moves.js';
 import { healthy, cure } from '../../../rules/effects.js';
-import { Wards } from '../../../rules/wards.js';
+import { Wards } from '../../../rules/boss-blocking.js';
 import { joins, lord } from '../../../definitions/registry.js';
 import { arenaNo } from '../../../definitions/catalog.js';
 

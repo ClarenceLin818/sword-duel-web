@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/rules/sim.js'; import { BrawlSim } from '../js/rules/brawl.js'; import { BOSSES } from '../js/engines/bosses.js'; import { ScoutmasterSim } from '../js/content/isle/scoutmaster/scoutmaster.js'; import { IslandSim } from '../js/engines/island.js';
+import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS } from '../js/rules/sim.js'; import { BrawlSim } from '../js/rules/brawl.js'; import { BOSSES } from '../js/engines/bosses.js'; import { ScoutmasterSim } from '../js/content/isle/scoutmaster/scoutmaster.js'; import { IslandSim } from '../js/engines/level-rules.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const N=NEUTRAL, same=(p, was, x) => { for (const k of ['health','state','move','slide']) assert.equal(p[k],was[k],x+' '+k); assert.ok(p.posture<=was.posture,x+' posture'); };

@@ -1,7 +1,7 @@
 // The Troll Chieftain, the mini-boss of Orc Canyon. What every boss has to have is in kits.test.mjs; here is what only he does.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { pack, loadWeapons, ARMS, warning, NEUTRAL, UNPARRYABLE, RULES } from '../js/rules/sim.js'; import { needAll } from '../js/definitions/catalog.js'; await needAll(); loadWeapons();
-import { BOSSES } from '../js/engines/bosses.js'; import { MOBS, mobOf } from '../js/engines/mobs.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { CLASSES } from '../js/definitions/weapon-classes.js'; import { HOW } from '../js/engines/blocks.js';
+import { BOSSES } from '../js/engines/bosses.js'; import { MOBS, mobOf } from '../js/engines/mobs.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { CLASSES } from '../js/definitions/weapon-classes.js'; import { HOW } from '../js/engines/mob-abilities.js';
 import { ChieftainSim, CHIEFTAIN, WARSPEAR, armed } from '../js/content/canyon/chieftain/chieftain.js'; import { CHIEFTAIN_MOVES as M, CHIEFTAIN_CLIPS, FLINGS, CRY, RAIN, SCALE, bossPose, bossBones, bossStretch, bossSticks } from '../js/content/canyon/chieftain/chieftain-moves.js';
 const face=(d, opts={}) => { const g=new ChieftainSim({ seed:5, ...opts }); g.begin([0,0],0); while (g.s.phase==='count') g.tick(NEUTRAL,NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({}), rest='') => { const [a,b]=g.s.f; g.begins(b,a,k); b.moves=rest; b.spLead=0; for (let i=0;i<700&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b,a)),NEUTRAL); return g; };

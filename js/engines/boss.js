@@ -1,13 +1,13 @@
 // The boss fight: one player, or up to four friends, against a boss: Big Toast on Ember Isle, unless a class that extends this one brings
-// another kit (paladin.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
+// another kit (brightmane.js; the list of all bosses is in bosses.js). The players keep every rule of a duel; the boss, always fighter 1, has his own. The other players are fighters 2, 3 and 4. He decides for himself from a seed kept in the state, so a fight still plays back exactly from the player's buttons.
 import { NUMBERS, harms } from '../definitions/numbers.js';
 import { Sim, ARMS, tempo, RULES, STEP, SPECIAL, IMPACT, MOBILE, RIPOSTE, WEAPON_IDS, NEUTRAL, fighter, waits, height } from '../rules/sim.js';
 import { drill } from '../rules/drills.js';
 import { mark, sorted, seen } from '../definitions/attack-types.js';
 import { Grabs } from '../rules/grabs.js';
-import { goes } from '../definitions/body.js';
+import { goes } from '../definitions/large-body.js';
 import { weightOf } from '../definitions/weapon-classes.js';
-import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from '../content/isle/big-toast/boss-moves.js';
+import { BOSS_MOVES, BOSS_CLIPS, BLOWS, STRIDE, bossPose, bossSticks, along, BODY, SCALE } from '../content/isle/big-toast/big-toast-moves.js';
 import { joins, lord } from '../definitions/registry.js';
 import { arenaNo } from '../definitions/catalog.js';
 
@@ -67,7 +67,7 @@ export const STRINGS=[
 // own: what else his state holds and what it is at first: numbers, or lists of numbers, which are never changed but replaced, because copies of the state share them. The numbers are checked online by themselves, a list needs a check.
 // wakes: in a level, how many seconds after he has noticed somebody he may do what waits on these fields, and fresh: what is set back then.
 // attacks: of which type each of his moves is, see attack-types.js. red: which of them flash red, where the type doesn't say. body: in which of them he hits with his whole body: those always flash red. enlist makes the list unparryable of all that do.
-// grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see wards.js. music: his piece in music.js.
+// grabs, holds: his grabs and what he does to somebody he has caught, see grabs.js. wards: how he blocks or parries, see boss-blocking.js. music: his piece in music.js.
 // Optional. parts: more of his weapon that hits, such as the edge of an axe: a function of a pose that gives [from, to, radius] for each. clips2: clips that take the place of the others once he is furious. states: other states a player can be in. blows: how far each move reaches, for a boss who steps so that the head of his weapon meets the player.
 // steady: moves that never run faster. Those leave no trail in the air, except streaks. numbers: more fields of his state to check online. sounds: more sounds for a move, as [name, seconds into it], and one for his rage. mute: moves without the common sound of a swing, because their own sounds say it all. solo: from when to when in a move its own sound is the only one: no common swing or hit.
 export const enlist=k => { KITS[k.arms]=k; k.paths={}; if (k.grabs) k.own={ caught:1, ...k.own }; if (k.wards) { const { first }=k.spec.wards; k.own={ guardAt:first, ...k.own }; k.wakes={ ...k.wakes, guardAt:first }; }
@@ -135,7 +135,7 @@ class Boss extends Sim {
 
   // ---------- the player's side ----------
   steady(f) { return f.giant?f.state!=='stagger'&&f.state!=='dead':this.god&&f.state!=='stagger'&&f.state!=='dead'||super.steady(f); } // hits don't stop him, nor a player in God mode
-  covered() { return false; } // whether what he is doing now protects his back, see Brawls in blocks.js
+  covered() { return false; } // whether what he is doing now protects his back, see Brawls in mob-abilities.js
   guarding(f) { return !f.giant&&super.guarding(f); }
   exposed(foe) { return !foe.giant&&super.exposed(foe); } // a boss has no weak back
   aims(f, foe, yaw) { const a=this.toward(f,foe)-yaw, front=Math.cos(a); return front>=Math.cos(RULES.aimArc)||front>0&&Math.abs(Math.sin(a))*this.span()<=RULES.aimLine+this.edge; }

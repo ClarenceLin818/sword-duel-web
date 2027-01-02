@@ -1,9 +1,9 @@
 // The Archer: an opponent for practice and for the samurai level, a player's size, in samurai armor. Asked for by Clarence: arrows without end, by turns the usual aimed shot, the bow itself when a player comes close, and now and then a charged arrow that does extra damage.
-// He shoots the way the Troll throws his spear, see Throws in blocks.js. He never blocks or parries, and a clean hit while he draws the bow stops the shot.
+// He shoots the way the Troll throws his spear, see Throws in mob-abilities.js. He never blocks or parries, and a clean hit while he draws the bow stops the shot.
 import { ARMS } from '../../../rules/sim.js';
 import { built, enlist } from '../../../engines/boss.js';
 import { SCOUT } from '../../isle/scout/scout.js';
-import { MobSim, Shots, FLYING } from '../../../engines/blocks.js';
+import { MobSim, Shots, FLYING } from '../../../engines/mob-abilities.js';
 import { ARCHER_MOVES as M, ARCHER_CLIPS, THROWN, HEAVY, STRIDE, BODY, bossPose, bossBones, bossSticks } from './archer-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
@@ -14,7 +14,7 @@ export const ARCHER={ ...built('archer'), name:'Archer',
   keep:[11,5.5], follow:30, quiet:true, flinch:.40, front:.42,
   waits:{ leapAt:2.2, spinAt:8 }, firsts:{ leapAt:1, spinAt:4 } }; // leapAt: seconds between two shots at least, and before the first one in a round. spinAt: the same for the charged arrow
 
-// The flight of his two arrows, see Throws in blocks.js. stays: seconds until the next step of the rules forgets it. still: this long before it leaves he no longer turns, so that a late dodge gets out of the way.
+// The flight of his two arrows, see Throws in mob-abilities.js. stays: seconds until the next step of the rules forgets it. still: this long before it leaves he no longer turns, so that a late dodge gets out of the way.
 const FLIGHT={ size:.10, high:1.12, drop:.02, edge:.05, over:2.2, stays:.45 };
 export const ARROWS=[{ ...FLIGHT, speed:22, lead:.85, odds:.5, bend:.010 },{ ...FLIGHT, speed:30, lead:.90, odds:.75, bend:.006 }];
 const STRINGS=[ { id:'swing', moves:['bowswipe'], near:0, far:2.6, w:2.5 }, { id:'swings', moves:['bowswipe','bowreturn'], near:0, far:2.6, w:3.5 }, { id:'spring', moves:['hopback'], near:0, far:3.6, w:2.5, wait:'leapAt' },

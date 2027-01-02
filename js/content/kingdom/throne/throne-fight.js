@@ -1,10 +1,10 @@
 // The fight for the throne of Kingsbell: those of the friends who want it fight each other in the middle of the king's hall until one is left. When it begins and what follows is in kingdom.js.
 // The rules are a free-for-all's, see brawl.js. Everyone has their player number here, while in the level they have the one of their place in its list, so who is up against whom is put into the one before each step and back into the other after it.
-import { busy } from '../../../rules/tools.js';
+import { busy } from '../../../rules/player-tools.js';
 import { Sim, RULES } from '../../../rules/sim.js';
 import { BrawlSim } from '../../../rules/brawl.js';
-import { ISLAND } from '../../../engines/island.js';
-import { harder } from '../../../definitions/levels.js';
+import { ISLAND } from '../../../engines/level-rules.js';
+import { harder } from '../../../definitions/souls-levels.js';
 import { RING, place } from './throne.js';
 
 const [FAR]=place(RING.to), [NEAR]=place(RING.from), WHO=['foe','mark','prey','hitBy'];
@@ -22,7 +22,7 @@ export class ThroneFight extends BrawlSim {
   finish() {} // the level decides what happens then
   guarding(f) { return !this.blasting&&super.guarding(f); } // nobody blocks a shotgun
   poised(f) { return !busy(f)&&super.poised(f); }
-  // Secondary weapons count too, but no healing pots. The shotgun is the level's own (tools.js, and blast in island.js); here is what happens to somebody it hits. a, b: their places in the level's list.
+  // Secondary weapons count too, but no healing pots. The shotgun is the level's own (player-tools.js, and blast in level-rules.js); here is what happens to somebody it hits. a, b: their places in the level's list.
   shot(a, b) {
     const r=this.road, i=r.playerAt(a), j=r.playerAt(b), q=r.s.f[b]; this.events=[]; this.blasting=true; try { this.duel(i,j,() => this.resolve(0,'shotgun')); } finally { this.blasting=false; } if (q.state!=='dead') q.slide=ISLAND.gun.throws; q.hitBy=a; this.tells(); }
   tells() { const r=this.road; for (const e of this.events) r.events.push({ ...e, by:r.seat(e.by), vs:r.seat(e.vs??e.by), tick:r.s.tick }); }

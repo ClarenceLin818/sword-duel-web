@@ -2,7 +2,7 @@
 // From half her health on an old one, bent double, who runs on hands and feet and slashes with her long nails. Her size, moves, skeleton and the shape of her kimono.
 // No drawing and no rules here, only numbers, so that both games can use it. Same layout as scoutmaster-moves.js.
 // Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, sub, dot, len, unit, arm, elbow } from '../../../definitions/body.js';
+import { R, add, cross, aimed, frame, put, pointing, trunkOf, shoulderOf, legs, ease, track, along, sub, dot, len, unit, arm, elbow } from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { blows } from '../../../definitions/numbers.js';
@@ -75,7 +75,7 @@ export const HOLDS={ feed:FEED, maul:MAUL };
 export function carried(t, from, H=FEED) { const k=ease((t-H.up[0])/(H.up[1]-H.up[0]))*(1-ease((t-H.until)/(H.release-H.until))); return [from+(H.ahead-from)*ease(t/H.near)+.25*ease((t-H.until)/(H.release-H.until)),H.lift*k]; }
 
 // ---------- attacks: young ----------
-// hits, go, aim, chain, front, tall: as in boss-moves.js. steady times: everything is at speed 1. leap: how far go is, at least and at most; she covers exactly the distance to the player.
+// hits, go, aim, chain, front, tall: as in big-toast-moves.js. steady times: everything is at speed 1. leap: how far go is, at least and at most; she covers exactly the distance to the player.
 // A fan of three small knives out of her sleeve, while she glides backwards.
 export const THROWS={ knives:{ out:.50, hand:'r' }, knives2:{ out:.36, hand:'l' }, potion:{ out:.86, hand:'r' } };
 const thrown=k => [{ at:THROWS[k].out, end:THROWS[k].out+.02, by:'none' }];
@@ -119,7 +119,7 @@ const feed = { name:'Bite', side:'parryL', heavy:true, calls:true, total:2.60, a
   head:[[.22,-4,6,.3],[.42,-22,20,1],[.54,16,26,.6],[.62,18,26,.25],[.92,14,24,.5],[.98,20,27,.2],[1.32,14,24,.5],[1.40,20,27,.2],[1.62,-6,10,.3],[1.84,-4,0,.2],[2.10,-10,-8,.12],[2.34,2,-6,0]],
   left:[[1.94,2.18,-.065,-.03]], right:[[2.20,2.44,.065,.03]] } };
 
-// Parrying, see wards.js. up: the knife across in front of her, her other sleeve under it, for as long as wards says. turn: she strikes the other's weapon aside.
+// Parrying, see boss-blocking.js. up: the knife across in front of her, her other sleeve under it, for as long as wards says. turn: she strikes the other's weapon aside.
 const sleeveup = { name:'Knife across', side:'parryL', calls:true, slides:true, total:.96, aim:.68, chain:.40, wards:[.08,.70], ...HURT.sleeveup, hits:[{ at:.70, end:.71, by:'none' }], go:[[0,0],[1,0]], tracks:{
   r:[[.10,-22,4,.50,-46,.7],[.70,-24,5,.50,-48,.7]], l:[[.10,-6,-20,.48,24,.4],[.70,-6,-22,.48,24,.4]], body:[[.10,4,-14,2],[.70,5,-16,2]], hips:[[.10,0,-.08,-.03],[.70,0,-.08,-.03]], head:[[.10,3,6,0],[.70,3,8,0]] } };
 const sleeveturn = { name:'Parried', side:'parryL', calls:true, slides:true, warded:true, total:.84, aim:.30, chain:.46, ...HURT.sleeveturn, hits:[{ at:.38, end:.39, by:'none' }], go:[[0,0],[1,0]], tracks:{

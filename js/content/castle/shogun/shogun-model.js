@@ -1,4 +1,4 @@
-// The Shogun's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like boss-model.js.
+// The Shogun's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like big-toast-model.js.
 import { BODY as S } from './shogun-moves.js';
 export const PAINT={ skin:'#D9A47C', white:'#FFFDF6', ink:'#1B1720', plate:'#262029', plate2:'#15121A', edge:'#3A3240', lace:'#A3161A', lace2:'#7C1015', mask:'#6E1219', mask2:'#4C0C12', hair:'#EFEAE0', gold:'#D9A93B', gold2:'#9A7222', coat:'#E6DCC6', coat2:'#CDBF9F', mark:'#A3161A', cloth:'#2B2731', cloth2:'#201C26', cord:'#A3161A', saya:'#1C1820', steel:'#E3E8EE', steel2:'#AEB7C2', hilt:'#201C24', wound:'#262029', wound2:'#E6DCC6', blood:'#C4121C', blood2:'#8E0A14', blood3:'#F0444A' };
 // What changes on him once he has given his oath: his eyes burn, and the wound he gave himself bleeds through his armour.

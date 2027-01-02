@@ -1,10 +1,10 @@
 // The tutorial: one lesson per control, against a dummy that does only what the lesson needs. No drawing and no sound here.
 // After each success both fighters go back to their places at full health and the next lesson starts.
-// Lessons with isle are about what only the levels have. They take place on Scout Island (island.js), with everybody out of the way whom the lesson doesn't need.
+// Lessons with isle are about what only the levels have. They take place on Scout Island (level-rules.js), with everybody out of the way whom the lesson doesn't need.
 import { ARMS, CHARGES, TICK, STEP, RULES } from '../rules/sim.js';
-import { ISLAND } from '../engines/island.js';
+import { ISLAND } from '../engines/level-rules.js';
 import { gives } from '../definitions/items.js';
-import { CHESTS, at } from '../content/isle/island-map.js';
+import { CHESTS, at } from '../content/isle/isle-map.js';
 
 const mine=e => e.by===0, onDummy=e => e.by===1; // hit, block, parry and break events name the fighter they happen to
 // ---------- setting up the island ----------

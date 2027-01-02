@@ -2,7 +2,7 @@
 // Horse and rider are one body with one health bar. They fight by the bosses' rules (boss.js), but in rounds like a duelist, on any map and without a second phase. What a rider does differently is here: his body is long instead of round, he only ever goes the way he faces, and he looks where he is going.
 import { RULES, STEP, Sim } from '../../../rules/sim.js';
 import { BOSS, built, enlist } from '../../../engines/boss.js';
-import { MobSim } from '../../../engines/blocks.js';
+import { MobSim } from '../../../engines/mob-abilities.js';
 import { MOUNTED_MOVES as M, MOUNTED_CLIPS, STRIDE, BODY, SCALE, bossPose, bossSticks } from './mounted-moves.js';
 import { joins } from '../../../definitions/registry.js';
 
@@ -58,7 +58,7 @@ export class MountedSim extends MobSim {
   get margin() { return Math.min(.75,this.edge*2); }
 
   // ---------- where he can ride ----------
-  // Can he go straight from here to there? A level answers this itself, see bind in island.js.
+  // Can he go straight from here to there? A level answers this itself, see bind in level-rules.js.
   path(from, x, z) { return this.open(x,z)>=this.margin-1e-6; }
   // Where he has to go to get to x, z: straight there, unless a level knows a way round.
   guide(f, x, z) { return [x,z]; }

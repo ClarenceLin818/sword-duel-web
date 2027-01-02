@@ -1,7 +1,7 @@
 // Weapon classes and variants (weapon-classes.js), asked for by Clarence, 30 Dec 2026. Goes over everybody in the game, also whoever is added later: a basic blow comes at the time of its class, and a weapon can only be faster or slower as a whole.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { ARMS, WEAPON_IDS, IMPACT, NEUTRAL, pack, loadWeapons } from '../js/rules/sim.js'; import { needAll } from '../js/definitions/catalog.js'; import { CLASSES, VARIANTS, TEMPO, beat, blowsWith, weightOf, classOf, timed } from '../js/definitions/weapon-classes.js'; import { NUMBERS } from '../js/definitions/numbers.js'; import { ATTACK_TYPES } from '../js/definitions/attack-types.js';
-import { SPACING } from '../js/content/isle/scout/scout.js'; import { MOBS } from '../js/engines/mobs.js'; import { BOSSES } from '../js/engines/bosses.js'; import { LANDS } from '../js/engines/lands.js'; import { EXTRA, MOVE_SETS, samplePose } from '../js/definitions/moves.js';
+import { SPACING } from '../js/content/isle/scout/scout.js'; import { MOBS } from '../js/engines/mobs.js'; import { BOSSES } from '../js/engines/bosses.js'; import { LANDS } from '../js/engines/boss-levels.js'; import { EXTRA, MOVE_SETS, samplePose } from '../js/definitions/moves.js';
 loadWeapons(); await needAll();
 const near=(a, b, what) => assert.ok(a==null&&b==null||Math.abs(a-b)<2e-3,`${what}: ${a}, and the class says ${b}`), BASIC=['slash1','slash2','slash3'];
 const WHO=[...MOBS.slice(1),...BOSSES].map(m => { const S=m.kit?null:new m.Sim({ practice:true, mob:m.id }).spec; return { name:m.name, who:m.kit?.by||NUMBERS[m.kit?.id||m.id], kit:m.kit, spec:S, variant:(m.kit||S).variant }; }).filter(w => w.variant);

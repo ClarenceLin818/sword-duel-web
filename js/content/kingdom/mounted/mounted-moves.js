@@ -1,6 +1,6 @@
 // The Mounted Knight: a rider on an armoured horse. Their size, moves, gaits and skeleton. No drawing and no rules here, only numbers.
 // Horse and rider are one body. Metres, seconds, degrees; [right, up, forward], from the middle of the horse on the floor. The rider's hands count from the saddle, so that they go along when the horse rears.
-import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit, arm, fitted } from '../../../definitions/body.js';
+import { R, add, cross, turned, frame, put, pointing, bend, elbow, ease, smooth, track, along, sharing, facing, mixedTurn, sub, dot, len, unit, arm, fitted } from '../../../definitions/large-body.js';
 import { ledAt, lowOf } from '../../../definitions/handling.js';
 export { along };
 import { NUMBERS, blows } from '../../../definitions/numbers.js';

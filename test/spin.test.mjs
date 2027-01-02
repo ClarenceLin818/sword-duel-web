@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
 import { loadWeapons, pack, ARMS, SPIN, UNPARRYABLE, warning, WEAPON_IDS } from '../js/rules/sim.js';
-import { IslandSim, ISLAND } from '../js/engines/island.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim, KINGDOM } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { place } from '../js/content/kingdom/throne/throne.js';
-import { MOBS, SPAWN, at } from '../js/content/isle/island-map.js'; import { Session } from '../js/online/session.js';
+import { IslandSim, ISLAND } from '../js/engines/level-rules.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim, KINGDOM } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { place } from '../js/content/kingdom/throne/throne.js';
+import { MOBS, SPAWN, at } from '../js/content/isle/isle-map.js'; import { Session } from '../js/online/session.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 import { has, gives, takes, ITEM } from '../js/definitions/items.js';
 loadWeapons();

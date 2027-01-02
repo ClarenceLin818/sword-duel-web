@@ -1,9 +1,9 @@
-// covers: js/rules/edges.js
+// covers: js/rules/ledges.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { loadWeapons } from '../js/rules/sim.js';
-import { IslandSim } from '../js/engines/island.js';
+import { IslandSim } from '../js/engines/level-rules.js';
 import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
-import { LINES as BARRIERS } from '../js/definitions/registry.js'; for (const id of ['island','canyon','kingdom','samurai']) await import(urlOf(id+'-barriers'));
+import { LINES as BARRIERS } from '../js/definitions/registry.js'; for (const id of ['isle','canyon','kingdom','castle']) await import(urlOf(id+'-barriers'));
 import { found } from '../tools/barriers.mjs';
 import { urlOf } from '../tools/scripts.mjs'; import { needAll, LEVELS } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();

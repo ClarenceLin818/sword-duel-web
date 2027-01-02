@@ -1,6 +1,6 @@
 // Draws where every mob on the way to a boss sees, as a cone of light on the ground. Only in God mode. What he sees comes from sight.js.
 import * as T from 'three';
-import { ISLAND } from '../engines/island.js';
+import { ISLAND } from '../engines/level-rules.js';
 import { RAYS, RINGS, along, watches } from '../rules/sight.js';
 
 const SHOWN=45, LIFT=.13, MOST=1.5, CELL=.5; // how near a mob has to be for his cone to be drawn and how far it lies above the ground, in metres. MOST: how long a frame may take over looking, in milliseconds. CELL: the ground's height is remembered every so many metres

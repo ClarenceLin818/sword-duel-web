@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { KINGDOM_MAP, LAND as L } from './kingdom-map.js';
 import { drawTown, bodies, flat } from './town-world.js';
-import { castle } from './castle-build.js';
+import { castle } from './kingdom-endzone-look.js';
 import { TRIM } from './town-props.js';
 import { FORGET, WORLDS } from '../../definitions/registry.js';
 import './kingdom-barriers.js';
@@ -30,7 +30,7 @@ export function buildKingdom(square, ramp) {
   // The castle's front makes room for its great doors, and the keep and its tower for the hall.
   const fit=p => { if (p.group!=='castle') return p; const x=bx+p.location.y/100, z=p.location.x/100, q={ ...p, location:{ ...p.location }, size:{ ...p.size } }, lift=to => { const top=p.location.z+p.size.z/2; q.size.z=top-to; q.location.z=(top+to)/2; }; if (x<370.6&&x>367&&Math.abs(Math.abs(z)-4.6)<.1) q.location.x=Math.sign(z)*690; else if (x<370&&Math.abs(z)<6&&/Merlon/.test(p.name)) q.location.z+=250; else if (/Keep_/.test(p.name)||/CastleTower/.test(p.name)&&x>376&&Math.abs(z)<12) lift(1300); else if (/_Slit_/.test(p.name)&&x>374&&p.location.z<1400||/_Banner_|_Badge_/.test(p.name)) q.location.z+=x>374?260:0; return q; };
   const town=new T.Group(); town.add(...bodies({ ...square, pieces:square.pieces.filter(stays).map(fit) },ramp,{ uMid:{ value:new T.Vector3(bx,L.BOSS.up,bz) } })); town.position.set(bx,L.BOSS.up,bz); town.rotation.y=Math.PI/2; G.add(town);
-  // dt, cam, fired, now: see drawTown. now.after: how far what lies behind the boss is open, see kingdom-castle.js, or nothing.
+  // dt, cam, fired, now: see drawTown. now.after: how far what lies behind the boss is open, see kingdom-endzone.js, or nothing.
   let sunk=0; const frame=(dt, cam, fired, now) => { W.frame(dt,cam,fired,now);
     const af=now.after, k=af?L.bridgeNow(af):0, a=lerp(-Math.PI/2+.05,low,k); leaf.rotation.z=a; lever2.rotation.x=.6-1.2*(af&&af.lift>=0?1-ease(af.lift/.4):af&&af.bridge>=0?ease(af.bridge/.4):0); mouth.position.y=22+3.3*ease((k-.6)/.4); mouth.visible=k<1; sunk+=((af?1:0)-sunk)*(1-Math.exp(-dt*2.5)); wickets.forEach(g => { g.position.y=17-sunk*1.75; g.visible=sunk<.98; });
     chains.forEach((g,i) => { const r=long-.4, tx=B.hinge[0]-Math.cos(a)*r, ty=B.hinge[1]-Math.sin(a)*r, dx=tx-g.position.x, dy=ty-g.position.y; g.rotation.z=Math.atan2(dy,dx); g.children.forEach(m => m.scale.set(Math.hypot(dx,dy),1,1)); });

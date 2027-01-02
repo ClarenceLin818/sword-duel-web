@@ -13,7 +13,7 @@ export class Gait {
     this.x=at.x; this.z=at.z; this.phase=(this.phase+dt*paceOf(this.v,this.w))%1; }
   // How he rides and stands while he does nothing else. ready: on his guard, because he has seen an enemy or a dead ally. bends: he is looking at one.
   rides(f, dt) {
-    const ready=f.mood===undefined||f.mood==='after'||f.mood==='alert', bends=f.mood==='alert'&&f.task===3; // mood: only in a level (island.js)
+    const ready=f.mood===undefined||f.mood==='after'||f.mood==='alert', bends=f.mood==='alert'&&f.task===3; // mood: only in a level (level-rules.js)
     this.ease+=((ready?0:1)-this.ease)*(1-Math.exp(-dt/.16)); this.sniff+=((bends?1:0)-this.sniff)*(1-Math.exp(-dt/.28)); let q=mixPose(G,EASE,ease(this.ease)); if (this.sniff>.002) q=mixPose(q,SNIFF,ease(this.sniff));
     const v=Math.abs(this.v), fast=ease((v-3.6)/2.4), t=this.view.time, still=1-clamp(v/1.2,0,1), calm=still*(1-this.sniff); q.c[0]+=16*fast; q.n[0]-=16*fast; q.n[1]-=8*fast; q.tl[0]+=34*fast+8*clamp(v/3,0,1); q.look-=5*fast;
     q.n[0]+=calm*(2*Math.sin(t*1.1)+(1+2*this.ease)*Math.sin(t*.43)); q.n[2]+=calm*5*Math.sin(t*.37); q.tl[1]+=still*(9*Math.sin(t*1.7)+7*Math.sin(t*.9)); q.r[1]+=.006*Math.sin(t*2.2); q.l[1]+=.006*Math.sin(t*2.2+.4); q.c[0]+=.8*Math.sin(t*2.2);

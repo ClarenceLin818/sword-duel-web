@@ -1,9 +1,9 @@
 // Draws a boss: his body, his face, the trails of his weapon and what burns or shines on him. It only reads the state.
-import { deathOf, struckDead, dying } from '../definitions/ends.js';
+import { deathOf, struckDead, dying } from '../definitions/death-clips.js';
 import { tinted, tints } from './effects-view.js';
 import { RED, YELLOW, warner, tones, painted, around, Gleam } from './flash-view.js';
 import * as T from 'three';
-import { Shock } from './shock.js';
+import { Shock } from './shockwave.js';
 import { KITS, kitOf, pace, flares } from '../engines/boss.js';
 import { warning, gleam, yellows, typeOf, ARMS } from '../rules/sim.js';
 import { HAUL } from '../definitions/moves.js';

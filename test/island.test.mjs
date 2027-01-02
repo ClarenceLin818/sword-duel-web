@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, RULES, STEP } from '../js/rules/sim.js';
-import { IslandSim, ISLAND, clear } from '../js/engines/island.js';
-import { OBJECTS } from '../js/content/isle/island-objects.js';
-import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/content/isle/island-map.js';
+import { IslandSim, ISLAND, clear } from '../js/engines/level-rules.js';
+import { OBJECTS } from '../js/content/isle/isle-objects.js';
+import { MOBS, FIRES, TREES, CANNON, SHOT, SPAWN, BOSS, PATHS, at, open, ground } from '../js/content/isle/isle-map.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 import { count } from '../js/definitions/items.js';
 loadWeapons();
@@ -31,7 +31,7 @@ test('island: every object hides the player from a mob, but only what covers the
   for (const t of TREES) { const [x,z]=at(...t.at); let hid=0, all=0; for (let a=0;a<6.28;a+=.4) { const fx=x+Math.sin(a)*3, fz=z+Math.cos(a)*3, bx=x-Math.sin(a)*1.1, bz=z-Math.cos(a)*1.1; if (Math.abs(ground(fx,fz)-ground(bx,bz))>.8) continue; all++; if (!look(x,z,a,3,1.1)) hid++; } assert.ok(all>3&&hid>all*.7,`${hid} of ${all} behind the tree at ${t.at}`); }
   const [x,z]=at(...TREES[0].at); let open_=0; for (let a=0;a<6.28;a+=.4) { look(x,z,a,3,1.1); g.p.x+=Math.cos(a)*1.6; g.p.z-=Math.sin(a)*1.6; if (g.spots(m)) open_++; } assert.ok(open_>10,`only ${open_} of 16 beside the tree`);
   const [fx,fz]=at(...FIRES[0].at); for (let a=0;a<6.28;a+=.7) assert.ok(clear([fx+Math.sin(a)*2,ground(fx,fz)+1.6,fz+Math.cos(a)*2],[fx-Math.sin(a)*2,ground(fx,fz)+1.6,fz-Math.cos(a)*2]),'a campfire is too low to hide anyone'); });
-test('island: the objects that block sight are the ones that are drawn', async () => { const { objects }=await import('../tools/island-objects.mjs'); assert.deepEqual(OBJECTS,await objects(),'run node tools/island-objects.mjs'); });
+test('island: the objects that block sight are the ones that are drawn', async () => { const { objects }=await import('../tools/isle-objects.mjs'); assert.deepEqual(OBJECTS,await objects(),'run node tools/isle-objects.mjs'); });
 test('island: a mob who has not noticed the player can be locked on to, and learns nothing from it', () => {
   const g=game(), m=g.s.f[5], a=m.face+Math.PI, others=n => { const f=g.s.f[n]; f.eyes=f.face=Math.atan2(f.x-g.p.x,f.z-g.p.z); }; put(g,m.x+Math.sin(a)*5,m.z+Math.cos(a)*5); others(4); others(6);
   run(g,60,() => pack({ foe:5 })); assert.ok(!g.chased); assert.equal(g.p.foe,5); assert.ok(g.targets().includes(5)); assert.ok(Math.cos(g.toward(g.p,m)-g.p.face)>.99); assert.ok(g.inView(5));

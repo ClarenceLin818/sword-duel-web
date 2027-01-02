@@ -5,7 +5,7 @@
 // body: how deep a fist, a forearm or the weapon goes into the trunk or the head of whoever holds it, and for how long; the trunk is a capsule from the hips to the neck and the head a ball, in the sizes of the rule `body` in js/definitions/handling.js, a little less, so that touching doesn't count. swing: how fast an elbow goes round the line from shoulder to hand, degrees a second, and when.
 // past: how far the weapon points on beyond the arms at the end of a chop, degrees (0: one line, below 0 it is still held back).
 // wrist: the smallest angle between forearm and weapon (180 = in line, 90 = square, under 60 = folded back). free: a hand that is on no weapon; only neck and elbow of hands on a weapon count.
-import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { forNode, urlOf } from './scripts.mjs';
+import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { forNode, filesOf, urlOf } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url);
 const { solve, J }=await import(forNode('pose','\nexport { J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
 const { BODY_SMALL, bodyOf }=await import(here('js/definitions/handling.js')), { needAll }=await import(here('js/definitions/catalog.js')); S.loadWeapons(); await needAll(); const { ARMS, WEAPON_IDS }=S;
@@ -50,7 +50,7 @@ function small(who, id, rows) {
 
 // The big enemies: each places his own bones in his <id>-moves.js.
 async function giant(B, rows) {
-  const K=B.kit, M=await import(urlOf(`${K.id==='toast'?'boss':K.id}-moves`)), B0=M.BODY, S1=M.SCALE||1, arm=(B0.upper?.length?B0.arm:B0.upper??B0.arm)+B0.fore;
+  const K=B.kit, M=await import(urlOf(`${filesOf(K.id)}-moves`)), B0=M.BODY, S1=M.SCALE||1, arm=(B0.upper?.length?B0.arm:B0.upper??B0.arm)+B0.fore;
   const frame=(t, q) => { const L=M.bossBones(q), hand=k => add(L['fore_'+k].at,L['fore_'+k].y,B0.fore), H={ r:hand('r'), l:hand('l') };
     const sticks=Object.entries(K.sticks(q)).filter(([k]) => k!=='hoof').map(([,[a,b]]) => [a.map(v => v/S1),b.map(v => v/S1)]), on={}, dir={};
     for (const s of ['r','l']) { let best=ON; on[s]=false; dir[s]=null; for (const [a,b] of sticks) { const d=unit(sub(b,a)), from=add(a,d,-(B0.butt||0)), ab=sub(b,from), u=Math.max(0,Math.min(1,dot(sub(H[s],from),ab)/(dot(ab,ab)||1))), off=len(sub(H[s],add(from,ab,u))); if (off<=best) { best=off; on[s]=true; dir[s]=d; } } }

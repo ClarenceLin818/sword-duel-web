@@ -5,13 +5,13 @@ import { ARMS, tempo, RULES, FLOORS, WEAPON_IDS, MOBILE, WAYS, JUMP, DASH, THROW
 import { kitOf, erupted } from '../engines/boss.js';
 import { solve, stowed, FINGER, mix } from '../definitions/pose.js';
 import { lights, buildArena, crowd } from './arena.js';
-import { pushPose } from '../rules/push.js';
-import { FLASK, raised, sipping } from './flask.js';
-import { Lens, LENS } from './lens.js';
+import { pushPose } from '../rules/gate-pushing.js';
+import { FLASK, raised, sipping } from './flask-view.js';
+import { Lens, LENS } from './camera-walls.js';
 import { aimThrow, aimLeap, lands } from '../rules/aim.js';
-import { ISLAND } from '../engines/island.js';
+import { ISLAND } from '../engines/level-rules.js';
 import { LANDING } from '../rules/landing.js';
-import { Shotgun, Boon, levelling } from './shotgun.js';
+import { Shotgun, Boon, levelling } from './shotgun-view.js';
 import { ChestView } from './chest-view.js';
 import { has } from '../definitions/items.js';
 import { Portal, Beams } from './portal.js';
@@ -23,10 +23,10 @@ import { Giant } from './boss-view.js';
 import { ailing } from '../rules/effects.js';
 import { tinted, tints, Bubbles } from './effects-view.js';
 import { RED, YELLOW, warner, tones, painted, solid, Gleam } from './flash-view.js';
-import { deathOf, strikeOn } from '../definitions/ends.js';
+import { deathOf, strikeOn } from '../definitions/death-clips.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from '../definitions/registry.js';
 import { ARENAS } from '../definitions/catalog.js';
-import { MODELS, modelsOf, ready, bring, drawn } from '../app/stock.js';
+import { MODELS, modelsOf, ready, bring, drawn } from '../app/file-loader.js';
 // The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the other in the second. gone, all: metres so far, and when he is there.
 const stepped=(q, gone, all) => { const u=clamp(gone/all,0,1), foot=(at, k) => { const e=ease(clamp(u*2-k,0,1)), on=e>0&&e<1; return [at[0],at[1]+(on?Math.min(.10,Math.abs(all)*.35)*Math.sin(e*Math.PI):0),at[2]+all*e-gone]; }; return { ...q, fr:foot(q.fr,all<0?1:0), fl:foot(q.fl,all<0?0:1) }; };
 const CINE=.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css
@@ -259,13 +259,13 @@ export class View {
       else if (!g.armed&&g.restAt>s.now&&best===9) id=hurtBy(type,'throw')||id; });
     if (!id&&s.f.length===2&&!s.f[1].giant) { const g=s.f[1-i], w=this.F[1-i].swing; id=w&&w.type&&hurtBy(g.armed?w.blow:'bare',EXTRA[w.clip]?.as||w.clip.replace(/^[a-z]+_/,'')); } // both hit at once
     return id||''; }
-  // The clip for fighter i, who is dead, see ends.js. '' for the one everybody has.
+  // The clip for fighter i, who is dead, see death-clips.js. '' for the one everybody has.
   fatal(sim, i, pre) {
     const s=sim.s, f=s.f[i], v=this.F[i]; if (v.end&&v.end.since<=f.t+.02) { v.end.since=f.t; return v.end.id; }
     const g=s.f.find((g,k) => k!==i&&!g.gone&&sim.executes(g)&&g.landed&&Math.hypot(g.x-f.x,g.z-f.z)<3), by=blowOf(g?g.w:'quillblade'),
       id=deathOf({ behind:f.backed, by:f.backed||g?by:'', cause:f.cause },id => !!EXTRA[pre+id]);
     v.end={ since:f.t, id:id==='defeat'?'':id }; return v.end.id; }
-  // The clip of a critical strike on this one, see ends.js.
+  // The clip of a critical strike on this one, see death-clips.js.
   strike(clip, foe) { return strikeOn(clip,{ giant:foe.giant, id:foe.giant?kitOf(foe).id:'' },id => !!EXTRA[id]); }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, dt, extra, real=dt) {

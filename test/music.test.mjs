@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { PIECES, scene, follower } from '../js/sound/music.js';
 import { BOSSES } from '../js/engines/bosses.js';
 import { NEUTRAL, loadWeapons } from '../js/rules/sim.js';
-import { IslandSim } from '../js/engines/island.js';
-import { CanyonSim } from '../js/content/canyon/canyon.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { MOBS } from '../js/content/castle/samurai-map.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js';
+import { IslandSim } from '../js/engines/level-rules.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { MOBS } from '../js/content/castle/castle-map.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js';
 import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 
