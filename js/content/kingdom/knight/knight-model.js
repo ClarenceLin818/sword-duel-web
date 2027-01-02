@@ -3,11 +3,11 @@
 // his steel, gold and blue and his rising sun, under a helmet with cheek plates and a plume that sweeps back. Our own design. Real
 // centimetres in the resting pose: x to his
 // left, y backwards, z up, as in small-body-kit.js. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
-import { PAINT as ARMY } from '../brightmane/brightmane-model.js';
-const { part, parts, loft, ring, blob, box, limb, disc, drawn } = kit;
-export const PAINT = {
+import { PAINT_COLORS as ARMY } from '../brightmane/brightmane-model.js';
+const { part, parts, loft, ring, blob, box, limb, disc, drawn } = modelKit;
+export const PAINT_COLORS = {
   skin: ARMY.skin,
   cheek: ARMY.cheek,
   white: ARMY.white,
@@ -645,14 +645,14 @@ for (const part of body) {
   part.c = part.c.filter((unused, i) => !gone.has(i));
 }
 // His head is the Scout's ball with its rosy cheeks, up to where the cap begins, and so are his eyes and his mouth.
-export const PARTS = [...roundHead(), ...body];
+export const MODEL_PARTS = [...roundHead(), ...body];
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express).
-export const MOODS = { focus: [0.85, 1, 0.35, 0], shout: [1, 1, 1.8, 0], strain: [0.62, 1, 0, 1], smirk: [0.8, 1, 0.8, 0] };
+export const FACE_EXPRESSIONS = { focus: [0.85, 1, 0.35, 0], shout: [1, 1, 1.8, 0], strain: [0.62, 1, 0, 1], smirk: [0.8, 1, 0.8, 0] };
 
 // ---------- the sword and the shield ----------
 // y runs from the right hand to the tip, x towards the leading side, in centimetres. hit: from, to and how far to the side the part that
 // strikes is.
-export const STEEL = { ...PAINT, steel: '#C9D1DF', edge: '#F3F6FB', wrap: ARMY.cloth2 };
+export const SWORD_PAINT = { ...PAINT_COLORS, steel: '#C9D1DF', edge: '#F3F6FB', wrap: ARMY.cloth2 };
 const around = (y, width, depth = width, count = 6) =>
   Array.from({ length: count }, (unused, i) => {
     const angle = ((i + 0.5) / count) * 2 * Math.PI;
@@ -793,4 +793,4 @@ const [sword, shield] = drawn(() => {
     );
   }
 });
-export const SWORD = { name: 'Sword and shield', base: 12, hit: [12, 80, 0], tip: 80, butt: -17, part: sword, left: shield };
+export const SWORD_AND_SHIELD = { name: 'Sword and shield', base: 12, hit: [12, 80, 0], tip: 80, butt: -17, part: sword, left: shield };

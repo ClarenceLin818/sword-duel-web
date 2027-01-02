@@ -1,7 +1,7 @@
 // How the items look (items.js) when they come up out of a chest: one entry for each that can be in one, under its name. Our own designs.
 import * as THREE from 'three';
-import { FLASK } from './flask-view.js';
-import { make, piece } from './shotgun-view.js';
+import { FLASK_MODEL } from './flask-view.js';
+import { makeShotgun, roundPiece } from './shotgun-view.js';
 
 // What stands for the spin attack: three curved blades round a golden core. It turns flat, a little tilted, the way the attack goes.
 const PINWHEEL = view => {
@@ -28,7 +28,7 @@ const PINWHEEL = view => {
           [radius, -halfHeight],
         ].map(([across, y]) => [x * across, y, z * across]);
       });
-    const mesh = new THREE.Mesh(piece(rings), mats[blade ? 0 : 2]);
+    const mesh = new THREE.Mesh(roundPiece(rings), mats[blade ? 0 : 2]);
     mesh.castShadow = true;
     arm.add(mesh);
     arm.rotation.y = (blade * 2 * Math.PI) / 3;
@@ -39,12 +39,12 @@ const PINWHEEL = view => {
 
 // make: the model, in metres, its middle at the origin. While it hovers it turns about the upright. tilt: how far it leans, in radians.
 // turns: how fast it goes round, radians a second. lies: it lies on its side.
-export const MODEL = {
+export const ITEM_MODELS = {
   spin: { make: PINWHEEL, tilt: 0.55, turns: 4 },
   gun: {
     lies: true,
     make: view => {
-      const group = make(view);
+      const group = makeShotgun(view);
       group.scale.setScalar(0.0135);
       group.position.y = -0.2;
       return group;
@@ -52,7 +52,7 @@ export const MODEL = {
   },
   morepots: {
     make: view => {
-      const mesh = view.mesh(FLASK.tris, FLASK.cols, null, view.toon({ vertexColors: true }));
+      const mesh = view.mesh(FLASK_MODEL.tris, FLASK_MODEL.cols, null, view.toon({ vertexColors: true }));
       mesh.scale.setScalar(0.022);
       mesh.rotation.x = -Math.PI / 2;
       return mesh;

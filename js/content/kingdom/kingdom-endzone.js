@@ -3,8 +3,8 @@
 // what it looks like: kingdom-world.js, the rules: kingdom.js. No drawing here.
 // Its places are in the metres of the whole map, because this area never moves (Clarence, 31 Dec 2026). The names of its parts go on to the
 // map's land, see END.
-import { made } from '../../engines/areas/area.js';
-import { seg } from '../../engines/areas/area-land.js';
+import { defineAreaKind } from '../../engines/areas/area.js';
+import { distanceToSegment } from '../../engines/areas/area-land.js';
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   lerp = (from, to, share) => from + (to - from) * share,
   step = (start, end, x) => {
@@ -91,7 +91,7 @@ function floor(x, z) {
   let way = 9,
     height = 17;
   for (let i = 1; i < ROAD.length; i++) {
-    const [distance, y] = seg(x, z, ROAD[i - 1], ROAD[i]);
+    const [distance, y] = distanceToSegment(x, z, ROAD[i - 1], ROAD[i]);
     if (distance - BRIDGE.w < way) {
       way = distance - BRIDGE.w;
       height = y;
@@ -156,7 +156,7 @@ const END = {
 
 // ---------- the two areas ----------
 // Kingsbell Square: the boss's ground. Nothing in it may change.
-made('square', {
+defineAreaKind('square', {
   name: 'Kingsbell Square',
   of: 'kingdom',
   free: {},
@@ -169,7 +169,7 @@ made('square', {
 // The Endzone. The chest of tier 2 stands between the columns on the right-hand side of the hall, asked for by Clarence, and looks at the
 // carpet.
 export const TREASURE = [391.9, 6.1];
-made('castle', {
+defineAreaKind('castle', {
   name: 'Endzone: the castle',
   of: 'kingdom',
   free: {},

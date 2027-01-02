@@ -2,34 +2,34 @@
 // shape of his robe. No drawing and no rules here, only numbers, so that both games can use it.
 // Laid out like troll-moves.js. Metres, seconds, degrees; [right, up, forward].
 import {
-  add,
-  cross,
-  aimed,
-  flat,
-  frame,
-  put,
-  pointing,
-  trunkOf,
-  shoulderOf,
-  legs,
-  shafted,
-  ease,
-  track,
-  along,
-  mixed,
+  addVectors,
+  crossProduct,
+  directionTo,
+  edgeDirection,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  holdShaft,
+  easeInOut,
+  trackAt,
+  valueAlong,
+  mixBodyPoses,
   sub,
   dot,
   len,
   unit,
-  arm,
-  elbow,
+  placeArm,
+  elbowPole,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-export { along };
-import { blows } from '../../../definitions/numbers.js';
-const HURT = blows('wizard'); // damage and posture of every attack
-export const SCALE = 1;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+export { valueAlong };
+import { attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('wizard'); // damage and posture of every attack
+export const BODY_SCALE = 1;
+export const BODY_SIZES = {
   hip: 0.86,
   spine: 0.97,
   shoulder: [0.185, 1.27, 0],
@@ -53,53 +53,53 @@ export const BODY = {
 // ---------- skeleton ----------
 // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
 // x points right, y up along the part (for arms, legs and the staff: from the joint outwards), z forwards.
-const trunk = pose => trunkOf(BODY, pose, 0.3);
-const shoulder = (chest, sign) => shoulderOf(BODY, chest, sign);
+const trunk = pose => trunkBones(BODY_SIZES, pose, 0.3);
+const shoulder = (chest, sign) => shoulderPoint(BODY_SIZES, chest, sign);
 // Where the staff and both fists really are. A pose that asks for more than his arms can reach moves the whole staff closer, so that a fist
 // never leaves it.
 // hand: his right fist, on his chest. rd: where the staff points; wd: which way its two prongs are. hold: [how far up the shaft from its
 // usual place the right fist is, how far in front of it the left one is, how much the left one holds on, 0 to 1]. off: the left fist when
 // it is free. r, l: how far each fist is moved from there, for his breathing.
 export function bossBones(pose) {
-  const body = BODY,
+  const body = BODY_SIZES,
     [pitch, yaw, roll] = pose.c,
     frames = trunk(pose);
-  frames.head = frame(
-    put(frames.chest, [0, body.neck - body.spine, body.headZ]),
+  frames.head = boneFrame(
+    pointOnBone(frames.chest, [0, body.neck - body.spine, body.headZ]),
     pitch * 0.25 + pose.look,
     yaw * 0.25,
     roll * 0.5 + pose.tilt,
   );
-  const grips = shafted(body, pose, frames),
+  const grips = holdShaft(body, pose, frames),
     wide = unit(
       sub(
         pose.wd,
         grips.dir.map(value => value * dot(pose.wd, grips.dir)),
       ),
     );
-  frames.staff = { at: grips.at, y: grips.dir, x: wide, z: cross(wide, grips.dir) };
+  frames.staff = { at: grips.at, y: grips.dir, x: wide, z: crossProduct(wide, grips.dir) };
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    const { hand, y } = arm(
+    const { hand, y } = placeArm(
       frames,
       side,
       shoulder(frames.chest, sign),
       grips[side],
       body.upper,
       body.fore,
-      elbow(frames.chest, sign, 0),
+      elbowPole(frames.chest, sign, 0),
       true,
     );
     // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
     const on = side === 'r' ? 1 : pose.hold[2],
-      along = unit(add(y, grips.dir, -dot(y, grips.dir) * on * 0.9));
-    frames['hand_' + side] = pointing(hand, along, on > 0.5 ? grips.dir : frames.chest.z);
+      along = unit(addVectors(y, grips.dir, -dot(y, grips.dir) * on * 0.9));
+    frames['hand_' + side] = frameAlong(hand, along, on > 0.5 ? grips.dir : frames.chest.z);
   }
-  legs(frames, body, pose, 0.3, -12);
-  frames.crest = frame(
-    put(frames.head, [0, 0.33, -0.16]),
+  placeLegs(frames, body, pose, 0.3, -12);
+  frames.crest = boneFrame(
+    pointOnBone(frames.head, [0, 0.33, -0.16]),
     pitch * 0.25 + pose.look - 2.2 * (pose.late || 0),
     yaw * 0.25,
     roll * 0.5 + pose.tilt,
@@ -107,15 +107,15 @@ export function bossBones(pose) {
   return frames;
 }
 // The staff in real metres: [fist, point]. This is what hits.
-export function bossSticks(pose, size = SCALE) {
+export function weaponLines(pose, size = BODY_SCALE) {
   const frame = bossBones(pose).staff;
-  return { staff: [frame.at, add(frame.at, frame.y, BODY.tip)].map(list => list.map(x => x * size)) };
+  return { staff: [frame.at, addVectors(frame.at, frame.y, BODY_SIZES.tip)].map(list => list.map(x => x * size)) };
 }
 // How far each fist is from the place on the shaft it should hold.
-export const bossStretch = pose => {
+export const attackStretch = pose => {
   const bones = bossBones(pose),
-    at = side => add(bones['fore_' + side].at, bones['fore_' + side].y, BODY.fore),
-    on = x => add(bones.staff.at, bones.staff.y, pose.hold[0] + x);
+    at = side => addVectors(bones['fore_' + side].at, bones['fore_' + side].y, BODY_SIZES.fore),
+    on = x => addVectors(bones.staff.at, bones.staff.y, pose.hold[0] + x);
   return Math.max(len(sub(at('r'), on(0))), pose.hold[2] > 0.99 ? len(sub(at('l'), on(pose.hold[1]))) : 0);
 };
 
@@ -143,10 +143,10 @@ const REST = {
   LEAD = 0.08,
   LINES = ['hand', 'staff', 'hold', 'off', 'body', 'hips', 'head'];
 // size: how many times a fighter's size he is, for a bigger mage with the same skeleton (grand-wizard-moves.js).
-export function drawn(move, size = SCALE) {
+export function finishMove(move, size = BODY_SCALE) {
   const tracks = move.tracks || {},
     end = move.stays ? null : move.total,
-    start = move.after && (name => track(move.after.lines[name], move.after.chain)),
+    start = move.after && (name => trackAt(move.after.lines[name], move.after.chain)),
     lines = {};
   for (const name of LINES)
     lines[name] = [
@@ -154,7 +154,7 @@ export function drawn(move, size = SCALE) {
       ...(tracks[name] || []),
       ...(end ? [[end, ...REST[name]]] : []),
     ];
-  const go = time => (move.go ? along(move.go, time) / size : 0),
+  const go = time => (move.go ? valueAlong(move.go, time) / size : 0),
     feet = ['right', 'left'].map((name, i) => {
       const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
         steps = (tracks[name] || []).map(([start, end, x, z, hit = 0.08, y = 0]) => ({
@@ -172,7 +172,7 @@ export function drawn(move, size = SCALE) {
           }
           if (time > step.a) {
             const share = (time - step.a) / (step.b - step.a),
-              eased = ease((share - 0.12) / 0.76);
+              eased = easeInOut((share - 0.12) / 0.76);
             at = at.map((value, axis) => value + (step.to[axis] - value) * eased);
             at[1] += step.h * Math.sin(share * Math.PI);
           }
@@ -186,47 +186,47 @@ export function drawn(move, size = SCALE) {
 // The end of the shaft stands on the floor: it slides up through his fist.
 const stands = pose => {
   const staff = bossBones(pose).staff,
-    low = staff.at[1] - staff.y[1] * BODY.butt - 0.01;
+    low = staff.at[1] - staff.y[1] * BODY_SIZES.butt - 0.01;
   if (low < 0 && staff.y[1] > 0.2) pose.hold[0] += low / staff.y[1];
 };
 export function bossPose(clip, time) {
   time = Math.max(0, Math.min(clip.total, time));
   const lines = clip.lines,
-    hands = track(lines.head, time),
-    value = track(lines.staff, time),
-    was = track(lines.head, Math.max(0, time - 0.09))[0] + track(lines.body, Math.max(0, time - 0.09))[0] * 0.25;
+    hands = trackAt(lines.head, time),
+    value = trackAt(lines.staff, time),
+    was = trackAt(lines.head, Math.max(0, time - 0.09))[0] + trackAt(lines.body, Math.max(0, time - 0.09))[0] * 0.25;
   const pose = {
-    led: ledAt(clip, time),
-    low: lowOf(clip),
-    p: track(lines.hips, time),
-    c: track(lines.body, time),
-    turn: track(lines.body, time + LEAD)[1] * 0.55,
+    led: ruleShareAt(clip, time),
+    low: levelRuleCounts(clip),
+    p: trackAt(lines.hips, time),
+    c: trackAt(lines.body, time),
+    turn: trackAt(lines.body, time + LEAD)[1] * 0.55,
     look: hands[0],
     tilt: hands[1],
     jaw: hands[2],
-    late: 1.2 * (hands[0] + track(lines.body, time)[0] * 0.25 - was),
+    late: 1.2 * (hands[0] + trackAt(lines.body, time)[0] * 0.25 - was),
     spin: 0,
     up: 0,
     r: [0, 0, 0],
     l: [0, 0, 0],
-    hand: track(lines.hand, time),
-    rd: aimed(value[0], value[1]),
-    wd: flat(...value),
-    hold: track(lines.hold, time),
-    off: track(lines.off, time),
+    hand: trackAt(lines.hand, time),
+    rd: directionTo(value[0], value[1]),
+    wd: edgeDirection(...value),
+    hold: trackAt(lines.hold, time),
+    off: trackAt(lines.off, time),
     fr: clip.footing[0](time),
     fl: clip.footing[1](time),
   };
   if (clip.props) stands(pose);
   return pose;
 }
-export const mixPose = mixed;
+export const mixBossPoses = mixBodyPoses;
 
 // ---------- attacks ----------
 // hits, go, aim, chain, front, near, tall: as in big-toast-moves.js.
 // He lifts the staff over his shoulder, the crystal flares up, and he whips it forward: the fire leaves it at out. gather: when it begins
 // to flare up.
-export const THROWN = { out: 0.94, gather: 0.14 };
+export const THROW_TIMES = { out: 0.94, gather: 0.14 };
 const bolt = {
   name: 'Fire bolt',
   side: 'parryL',
@@ -235,7 +235,7 @@ const bolt = {
   aim: 0,
   chain: 1.4,
   ...HURT.bolt,
-  hits: [{ at: THROWN.out, end: THROWN.out + 0.02, by: 'none' }],
+  hits: [{ at: THROW_TIMES.out, end: THROW_TIMES.out + 0.02, by: 'none' }],
   go: [
     [0.76, 0],
     [0.95, 0.22],
@@ -435,12 +435,12 @@ const retreat = {
   },
 };
 
-export const PLAIN = { bolt, crook, retreat }; // as written above
-export const finished = (moves, size = SCALE) =>
+export const MOVES_AS_DRAWN = { bolt, crook, retreat }; // as written above
+export const finishMoves = (moves, size = BODY_SCALE) =>
   Object.fromEntries(
     Object.entries(moves).map(([name, move]) => [
       name,
-      drawn(
+      finishMove(
         {
           ...move,
           id: name,
@@ -458,7 +458,7 @@ export const finished = (moves, size = SCALE) =>
       ),
     ]),
   );
-export const WIZARD_MOVES = finished(PLAIN);
+export const WIZARD_MOVES = finishMoves(MOVES_AS_DRAWN);
 
 const KNEEL = { body: [30, -6, 0], hips: [0, -0.45, 0.02], hand: [0.2, 0.16, 0.32], staff: [4, 85, 0], hold: [0.04, 0.24, 1] },
   DOWN = { ...KNEEL, right: [0.14, 0.03, -0.36], left: [-0.14, 0, 0.22], head: [14, 0, 0.4] };
@@ -1005,15 +1005,15 @@ const REACTIONS = {
     },
   },
 };
-export const reactions = (size = SCALE) =>
-  Object.fromEntries(Object.entries(REACTIONS).map(([name, reaction]) => [name, drawn(reaction, size)]));
-export const WIZARD_CLIPS = reactions();
+export const reactionClips = (size = BODY_SCALE) =>
+  Object.fromEntries(Object.entries(REACTIONS).map(([name, reaction]) => [name, finishMove(reaction, size)]));
+export const WIZARD_CLIPS = reactionClips();
 
 // Short calm steps under a long robe, the staff held ready. phase 0..1 is one step with each foot; f and s are -1..1, how much of it goes
 // forwards and to the right; k how fast.
 // calm, 0 to 1: how much he holds it like a walking stick instead, upright beside him, because he suspects nothing. stoop, 0 to 1: how far
 // he bends down to a dead ally.
-export const STRIDE = { cycle: 0.7, speed: 2.7 };
+export const STRIDE_LENGTH = { cycle: 0.7, speed: 2.7 };
 const CALM = { hand: [0.29, -0.13, 0.19], staff: [8, 87], hold: [0.15, 0.3, 0], off: [-0.21, -0.25, 0.15], c: [4, -3, 0], look: -2 };
 export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0) {
   const pose = bossPose(WIZARD_CLIPS.guard, 0),
@@ -1059,7 +1059,7 @@ export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0) {
     pose.turn = mix(pose.turn, 5 * sway * strength * ahead, calm);
     pose.look = mix(pose.look, CALM.look, calm);
     pose.hand = mix(pose.hand, [CALM.hand[0], CALM.hand[1] + 0.03 * strength * Math.max(0, -step), CALM.hand[2] + 0.05 * swing], calm);
-    pose.rd = mix(pose.rd, aimed(CALM.staff[0], CALM.staff[1] + 7 * swing), calm);
+    pose.rd = mix(pose.rd, directionTo(CALM.staff[0], CALM.staff[1] + 7 * swing), calm);
     pose.hold = mix(pose.hold, CALM.hold, calm);
     pose.off = mix(pose.off, [CALM.off[0], CALM.off[1], CALM.off[2] + 0.09 * sway * strength * ahead], calm);
   }
@@ -1069,7 +1069,7 @@ export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0) {
     pose.look = mix(pose.look, 10, stoop);
     pose.off = mix(pose.off, [-0.16, -0.06, 0.44], stoop);
     pose.hand = mix(pose.hand, [0.27, 0.13, 0.24], stoop);
-    pose.rd = mix(pose.rd, aimed(4, 87), stoop);
+    pose.rd = mix(pose.rd, directionTo(4, 87), stoop);
   }
   if (calm > 0 || stoop > 0) {
     pose.hold = [...pose.hold];
@@ -1084,7 +1084,7 @@ export function bossWalk(phase, ahead, aside, strength, calm = 0, stoop = 0) {
 // turn being straight ahead.
 // lag: how far the hem trails behind [right, forward]. fold: how deep its folds are.
 const FRONT = [-0.46, -0.35, 0, 0.35, 0.46];
-export const ROBE = {
+export const ROBE_SHAPE = {
   round: 16,
   ways: Array.from(
     { length: 16 },
@@ -1101,38 +1101,38 @@ export const ROBE = {
     [1, 0.96, 0.196, 0.196],
   ],
 }; // [on the thigh or the shin, how far down it, half its width and depth there besides the distance between the legs]
-export function robe(bones, lag = [0, 0]) {
-  const round = ROBE.round,
+export function robePoints(bones, lag = [0, 0]) {
+  const round = ROBE_SHAPE.round,
     movedX = bones.pelvis.x;
-  return ROBE.rows.map(([low, ahead, wide, deep], i) => {
+  return ROBE_SHAPE.rows.map(([low, ahead, wide, deep], i) => {
     const on = legAt => {
         const frame = bones[(low ? 'shin_' : 'thigh_') + legAt];
-        return add(frame.at, frame.y, ahead * (low ? BODY.shin : BODY.thigh));
+        return addVectors(frame.at, frame.y, ahead * (low ? BODY_SIZES.shin : BODY_SIZES.thigh));
       },
       spot = on('r'),
       nextSpot = on('l'),
-      middle = add(
-        add(spot, nextSpot).map(value => value / 2),
+      middle = addVectors(
+        addVectors(spot, nextSpot).map(value => value / 2),
         [lag[0], 0, lag[1]],
-        ((i - 1) / (ROBE.rows.length - 2)) ** 2 * (i > 1),
+        ((i - 1) / (ROBE_SHAPE.rows.length - 2)) ** 2 * (i > 1),
       ),
       leg = low ? 'shin_' : 'thigh_';
-    let y = unit(add(bones[leg + 'r'].y, bones[leg + 'l'].y));
-    if (dot(y, bones.pelvis.y) > -0.05) y = unit(add(y, bones.pelvis.y, -0.6));
-    const up = ease((-y[1] - 0.45) / 0.4);
+    let y = unit(addVectors(bones[leg + 'r'].y, bones[leg + 'l'].y));
+    if (dot(y, bones.pelvis.y) > -0.05) y = unit(addVectors(y, bones.pelvis.y, -0.6));
+    const up = easeInOut((-y[1] - 0.45) / 0.4);
     y = unit(
-      add(
+      addVectors(
         y.map(value => value * (1 - up)),
         [0, -1, 0],
         up,
       ),
     );
-    const x = unit(add(movedX, y, -dot(movedX, y))),
-      z = cross(y, x),
+    const x = unit(addVectors(movedX, y, -dot(movedX, y))),
+      z = crossProduct(y, x),
       half = sub(spot, nextSpot).map(value => value / 2);
     return Array.from({ length: round }, (unused, legAt) => {
-      const angle = ROBE.ways[legAt],
-        outwards = add(
+      const angle = ROBE_SHAPE.ways[legAt],
+        outwards = addVectors(
           x.map(value => value * Math.cos(angle)),
           z,
           Math.sin(angle),
@@ -1140,8 +1140,8 @@ export function robe(bones, lag = [0, 0]) {
         far =
           Math.abs(dot(half, outwards)) +
           1 / Math.hypot(Math.cos(angle) / wide, Math.sin(angle) / deep) +
-          (i > 1 && legAt > 4 ? ROBE.fold * (legAt % 2 ? 1 : -1) : 0),
-        point = add(middle, outwards, far);
+          (i > 1 && legAt > 4 ? ROBE_SHAPE.fold * (legAt % 2 ? 1 : -1) : 0),
+        point = addVectors(middle, outwards, far);
       return [point[0], Math.max(0.012, point[1]), point[2]];
     });
   });

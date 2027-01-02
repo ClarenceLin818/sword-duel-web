@@ -1,5 +1,5 @@
 // The rules of fighting in words.
-import { ISLAND } from '../../engines/level-rules.js';
+import { LEVEL_ENGINE_RULES } from '../../engines/level-rules.js';
 
 export function howToPlayPage({ note, ui, settings, act, back }) {
   return () => ({
@@ -34,14 +34,14 @@ export function howToPlayPage({ note, ui, settings, act, back }) {
       ),
       note(
         'Crouch, on Scout Island and in Orc Canyon: you’re slower, but your footsteps make no sound. Enemies hear any other step within ' +
-          ISLAND.ears.near +
+          LEVEL_ENGINE_RULES.ears.near +
           ' metres, even behind them, and turn round a moment later. Attacking, blocking, dodging, jumping or sprinting makes ' +
           'you stand up.',
       ),
       note(
         'Dead allies, on Scout Island and in Orc Canyon: an enemy who sees a dead ally shows a !, goes to look at the body and then ' +
           'searches the ground around it. An enemy who sees an ally chasing you watches him, walks after him once he is ' +
-          ISLAND.follow.from +
+          LEVEL_ENGINE_RULES.follow.from +
           ' metres away, and attacks once he sees you himself. Whoever spots you is startled for a moment before he comes for you. ' +
           'Enemies only take up their fighting stance once they have noticed one of these.',
       ),

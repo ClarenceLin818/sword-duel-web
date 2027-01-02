@@ -1,7 +1,7 @@
 // How a status effect looks on whoever has it, player, mob or boss: its colour comes over them and bubbles rise from them, so that friends
 // see it too. What each looks like is written with the effect itself, in effects.js.
 import * as THREE from 'three';
-import { ailing } from '../rules/effects.js';
+import { currentEffect } from '../rules/effects.js';
 const easeInOut = share => {
     share = Math.max(0, Math.min(1, share));
     return share * share * (3 - 2 * share);
@@ -9,15 +9,15 @@ const easeInOut = share => {
   BUBBLES = 7;
 
 // For the toon paint of a body (see toon in view.js): how strongly, 0 to 1, and in which colour.
-export const tinted = () => ({ value: 0, tint: { value: new THREE.Color() } });
-export function tints(ill, fighter, now, deltaSeconds) {
-  const effect = fighter.state !== 'dead' && ailing(fighter);
+export const newTint = () => ({ value: 0, tint: { value: new THREE.Color() } });
+export function updateTint(ill, fighter, now, deltaSeconds) {
+  const effect = fighter.state !== 'dead' && currentEffect(fighter);
   if (effect) ill.tint.value.setRGB(...effect.look.tint, THREE.LinearSRGBColorSpace);
   ill.value += ((effect ? 0.5 + 0.1 * Math.sin(now * 5) : 0) - ill.value) * (1 - Math.exp(-deltaSeconds / 0.15));
 }
 
 // The bubbles. They are only made once somebody needs them.
-export class Bubbles {
+export class PoisonBubbles {
   constructor(scene) {
     this.S = scene;
     this.sets = [];
@@ -40,7 +40,7 @@ export class Bubbles {
   frame(fighters, body, now) {
     let setNumber = 0;
     fighters.forEach((fighter, i) => {
-      const effect = !fighter.gone && fighter.state !== 'dead' && ailing(fighter),
+      const effect = !fighter.hasLeft && fighter.state !== 'dead' && currentEffect(fighter),
         figure = effect && body(i);
       if (!figure) return;
       const set = this.sets[setNumber++] || this.more(),

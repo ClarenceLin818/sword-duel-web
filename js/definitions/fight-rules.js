@@ -1,6 +1,6 @@
 // The numbers of a fight that hold for every weapon and everybody: health, posture, how long a parry counts, how fast one runs. sim.js
 // plays by them. What belongs to one weapon is in weapons.js, and to one enemy in numbers.js. Times in seconds, lengths in metres.
-export const RULES = {
+export const FIGHT_RULES = {
   health: 100,
   posture: 100,
   recoverDelay: 1.5,

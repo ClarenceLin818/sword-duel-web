@@ -1,7 +1,7 @@
 // The round head that most small enemies have: a ball with cheeks, big eyes and a mouth. Each of them paints it and puts his own hat on it.
 // The eyes and the mouth are groups of their own, so that the view can close, squash and swap them.
-import { kit } from './small-body-kit.js';
-const { part, loft, ring, box, disc, drawn } = kit;
+import { modelKit } from './small-body-kit.js';
+const { part, loft, ring, box, disc, drawn } = modelKit;
 
 // Centimetres, as in small-body-kit.js. z: the middle of the ball. r: its radius. eyes, pupils, mouth: how high they are.
 export const HEAD = { z: 152.6, r: 22.4, eyes: 154.5, pupils: 154, mouth: 142.4 };

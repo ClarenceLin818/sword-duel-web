@@ -1,9 +1,9 @@
 // Orc Canyon, the way to Big Chop, put together from its areas (canyon-places.js): the land, what stands there, and what can hide a player.
 // No drawing here.
 // Metres: x from the west edge, z across (minus is north), y up. What comes out has the names that the rules know from every level.
-import { mapOf } from '../../engines/areas/area.js';
-import { AREAS, ROADS, FAR } from './canyon-places.js';
-import { LOOK } from './canyon-look.js';
+import { buildMap } from '../../engines/areas/area.js';
+import { AREA_LIST, ROAD_LIST, ARENA_STARTS_AT } from './canyon-places.js';
+import { LEVEL_LOOK } from './canyon-look.js';
 const clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   lerp = (from, to, share) => from + (to - from) * share;
 // How high the walls are over the floor, along the canyon.
@@ -75,19 +75,19 @@ const coast = (x, z) => {
   }
   return inside ? best : -best;
 };
-export const RECIPE = {
+export const MAP_RECIPE = {
   id: 'canyon',
   seed: 11,
-  look: LOOK,
-  far: FAR,
+  look: LEVEL_LOOK,
+  far: ARENA_STARTS_AT,
   wall,
   cap,
   coast,
   low: -12,
   box: [-26, -62, 396, 48],
-  areas: AREAS,
-  roads: ROADS,
+  areas: AREA_LIST,
+  roads: ROAD_LIST,
 };
-export const CANYON = mapOf(RECIPE);
+export const CANYON = buildMap(MAP_RECIPE);
 export const LAND = CANYON.land,
   OBJECTS = CANYON.objects;

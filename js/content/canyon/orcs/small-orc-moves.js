@@ -2,12 +2,12 @@
 // format, bones and tools as the
 // other small enemies' (small-enemy-moves.js); the clips get orcclub_ or orcaxe_ in front. The club is swung with both hands, the small axe
 // with one.
-import { CLASSES } from '../../../definitions/weapon-classes.js';
-import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing } from '../../../engines/small-enemies/key-poses.js';
-import { at, defence } from '../../../engines/small-enemies/defence-clips.js';
-import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { WEAPON_CLASSES } from '../../../definitions/weapon-classes.js';
+import { GUARD_POSE, MOVE_SETS, walkPose, runPose, curveAt, prepareClip, addMomentum } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { at, defenceClips } from '../../../engines/small-enemies/defence-clips.js';
+import { registerClips, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const two = { lw: 1, l: [-0.1, 1.1, 0.42] },
   RIGHT_FOOT = [0.14, 0, 0.2],
@@ -36,8 +36,8 @@ const gait = (type, name, guard, hold, attacks, carry, dash) => {
     const pose = walkPose(phase, speedRight, speedAhead, relax),
       swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1)),
       sway = [0, 0.012 * swing, carry.swing * swing];
-    pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
-    pose.c = pose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+    pose.p[1] += (guard.p[1] - GUARD_POSE.p[1]) * (1 - relax);
+    pose.c = pose.c.map((value, i) => value + (guard.c[i] - GUARD_POSE.c[i]) * (1 - relax));
     pose.g = mix(
       guard.g,
       carry.g.map((value, i) => value + sway[i]),
@@ -63,7 +63,7 @@ const gait = (type, name, guard, hold, attacks, carry, dash) => {
   };
   MOVE_SETS[type] = { name, fits: [type], guard, hold, attacks, walkPose: walk, runPose: run, sprintPose: run };
 };
-export const joined = (type, attacks) => {
+export const joinCombo = (type, attacks) => {
   attacks.slash1.next = type + '_slash2';
   attacks.slash2.next = type + '_slash3';
   return attacks;
@@ -71,7 +71,7 @@ export const joined = (type, attacks) => {
 
 // ---------- the wooden club: slow and heavy, thrown round with the whole body ----------
 {
-  const { guard, block: hold } = CLASSES.club.rest;
+  const { guard, block: hold } = WEAPON_CLASSES.club.rest;
   // He jumps, with the club far behind his head, and both land together.
   const flatten = [
     {},
@@ -164,17 +164,19 @@ export const joined = (type, attacks) => {
     at(guard, 1.52, 0.66),
   ];
   // The first two blows are those of every club, with his hands further apart on the shaft.
-  const attacks = wield('orcclub', 'orcclub', NUMBERS.orcclub, {
+  const attacks = attacksWith('orcclub', 'orcclub', ENEMY_NUMBERS.orcclub, {
     guard,
     own: {
-      slash3: swing('Flatten', 'He jumps and brings it straight down', [0.64, 0.74, null, 1.18, 1.52], flatten, 'parryL', { heavy: true }),
+      slash3: swingClip('Flatten', 'He jumps and brings it straight down', [0.64, 0.74, null, 1.18, 1.52], flatten, 'parryL', {
+        heavy: true,
+      }),
     },
     hand: key => (key.hs ? { ...key, hs: key.g?.[0] < -0.28 ? 0.17 : Math.max(key.hs, 0.2) } : key),
     fr: RIGHT_FOOT,
     fl: LEFT_FOOT,
   }); // but closer together where they go back over his left side, or the left one comes too near his neck
-  addMomentum('axe', attacks, { curve, prepare });
-  enlist('orcclub', { ...defence(guard, hold), ...attacks }, { guard, hold, patch: moods(0.84, 1.02) });
+  addMomentum('axe', attacks, { curve: curveAt, prepare: prepareClip });
+  registerClips('orcclub', { ...defenceClips(guard, hold), ...attacks }, { guard, hold, patch: moods(0.84, 1.02) });
   gait(
     'orcclub',
     'Wooden club',
@@ -322,17 +324,17 @@ export const joined = (type, attacks) => {
         l: right.map((value, i) => key.p[i] + (i === 1 ? 0.7 : 0) - 0.36 * value + 0.34 * point[i] + 0.28 * fighter[i]),
       };
     };
-  const attacks = wield('orcaxe', 'smallaxe', NUMBERS.orcaxe, {
+  const attacks = attacksWith('orcaxe', 'smallaxe', ENEMY_NUMBERS.orcaxe, {
     guard,
     own: {
-      slash3: swing('Leaping chop', 'He leaps and chops straight down', [0.52, 0.62, null, 1.04, 1.4], leap, 'parryL', { heavy: true }),
+      slash3: swingClip('Leaping chop', 'He leaps and chops straight down', [0.52, 0.62, null, 1.04, 1.4], leap, 'parryL', { heavy: true }),
     },
     hand: key => (key.lw === 0 ? key : fist(key)),
     fr: RIGHT_FOOT,
     fl: LEFT_FOOT,
   });
-  for (const id in attacks) prepare(attacks[id]);
-  enlist('orcaxe', { ...defence(guard, hold), ...attacks }, { guard, hold, patch: moods(0.64, 1.04) });
+  for (const id in attacks) prepareClip(attacks[id]);
+  registerClips('orcaxe', { ...defenceClips(guard, hold), ...attacks }, { guard, hold, patch: moods(0.64, 1.04) });
   gait(
     'orcaxe',
     'Small axe',

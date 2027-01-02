@@ -1,8 +1,9 @@
 // The players' weapons: everything about each one that is a number or a word, in one place. A new weapon is one more entry here, its clips
-// in moves.js and its model in data/weapons/models.json. How many the buttons have room for: MOST in sim.js.
+// in moves.js and its model in data/weapons/models.json. How many the buttons have room for: INPUT_LIMITS in sim.js.
 // After a change: npm run roster (prints the same as a table). After a change of timing, reach or hitLine also: node tools/blades.mjs.
 // What all weapons have in common stays where it is used: SPECIAL, CRITICAL and RIPOSTE in special-attacks.js, IMPACT in blow-feel.js,
-// THROW in throw-rules.js, RULES in sim.js, BACKSTAB in backstab.js. They read their numbers per weapon from here, with each.
+// THROW_NUMBERS in throw-rules.js, FIGHT_RULES in sim.js, BACKSTAB in backstab.js. They read their numbers per weapon from here, with
+// forEachWeapon.
 //
 // line: what the menu says. Its class, its speed and its weight are those of the variant of the same name in weapon-classes.js: set (whose
 // clips it uses), speed and weight are put in from there.
@@ -15,7 +16,8 @@
 // sprint, dash, roll, jump: the attacks out of these, with the same things. jump: pause: how long both freeze when it hits. tip: how far in
 // front the weapon comes down, in metres.
 // critical: from: how near a critical strike can start. contact: how far apart the two are when it lands. hurt: how the other one takes it
-// (REACT in moves.js). streak: this long before the hit the pale streak behind the blade starts. slams: it goes on into the floor. A
+// (REACTION_CLIPS in moves.js). streak: this long before the hit the pale streak behind the blade starts. slams: it goes on into the floor.
+// A
 // critical strike costs no posture: it ends the stagger.
 // backstab: how near a strike from behind can start. A little less than for someone on one knee.
 // riposte: how far apart two fighters can stand for the first attack after a parry to land.
@@ -24,8 +26,8 @@
 // dust: how large the cloud is where it meets the floor.
 // throw: it leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor. spin:
 // turns per second at the start, slowing down with it (0 flies point first).
-import { VARIANTS, weightOf } from './weapon-classes.js';
-export const WEAPON = {
+import { WEAPON_VARIANTS, weaponWeightOf } from './weapon-classes.js';
+export const PLAYER_WEAPONS = {
   quillblade: {
     line: 'Fast and even. The best one to start with.',
     slashes: {
@@ -102,10 +104,10 @@ export const WEAPON = {
   },
 };
 
-for (const [id, weapon] of Object.entries(WEAPON)) {
-  const variant = VARIANTS[id];
-  Object.assign(weapon, { set: variant.of, speed: variant.speed, weight: weightOf(id) });
+for (const [id, weapon] of Object.entries(PLAYER_WEAPONS)) {
+  const variant = WEAPON_VARIANTS[id];
+  Object.assign(weapon, { set: variant.of, speed: variant.speed, weight: weaponWeightOf(id) });
 }
 
 // One thing of every weapon, as { id:… }.
-export const each = pick => Object.fromEntries(Object.entries(WEAPON).map(([id, weapon]) => [id, pick(weapon)]));
+export const forEachWeapon = pick => Object.fromEntries(Object.entries(PLAYER_WEAPONS).map(([id, weapon]) => [id, pick(weapon)]));

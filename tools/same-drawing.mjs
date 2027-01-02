@@ -62,19 +62,20 @@ async function drawn(root, words) {
   const threeUrl = pathToFileURL(path.join(root, 'vendor/three.min.js')).href;
   register('data:text/javascript,' + encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(threeUrl)}, shortCircuit:true }:next(name,context);`));
   const THREE = await import('three'), { arena, figures } = readerOf(root), wanted = name => !words.length || words.some(word => name.includes(word)), result = {};
-  const { buildArena, lights } = await load('arena'), { ramp } = lights();
+  // Names that were different in older copies of the game.
+  const arenaScript = await load('arena'), { buildArena } = arenaScript, { ramp } = (arenaScript.createLights || arenaScript.lights)();
   for (const id of ARENAS.filter(id => wanted(`arena ${id}`))) {
     const model = arena(id), floor = model.materials[model.floor] || Object.values(model.materials)[0];
     result[`arena ${id}`] = [...looksOf(buildArena(model, ramp)), floor.hex];
   }
-  const { WORLDS } = await load('registry'), models = Object.fromEntries(ARENAS.map(id => [id, arena(id)]));
+  const registry = await load('registry'), WORLDS = registry.LEVEL_WORLDS || registry.WORLDS, models = Object.fromEntries(ARENAS.map(id => [id, arena(id)]));
   for (const id of LEVELS.filter(id => wanted(`level ${id}`))) {
     await load(id + '-world');
     const world = WORLDS[id](models, ramp);
     result[`level ${id}`] = [...looksOf(world.group), JSON.stringify([world.haze, world.floor])];
   }
   if (wanted('fighters')) {
-    const { View, LOOKS } = await load('view'), { loadWeapons } = await load('sim');
+    const viewScript = await load('view'), View = viewScript.FightView || viewScript.View, LOOKS = viewScript.ENEMY_LOOKS || viewScript.LOOKS, { loadWeapons } = await load('sim');
     loadWeapons();
     const view = Object.create(View.prototype);
     Object.assign(view, { ramp, S:new THREE.Scene(), ink:new THREE.MeshBasicMaterial(), faces:new THREE.DataTexture(new Uint8Array(4), 1, 1) });

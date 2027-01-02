@@ -6,7 +6,7 @@ One job: say what exists and how strong, fast or long it is. Nothing here plays 
 No other folder. The one exception is the catalog, which imports the map cards.
 
 ## Open first
-- Health, damage, rests of an enemy: `numbers.js`. Health and posture follow from his type (`TYPES`) and the map's tier
+- Health, damage, rests of an enemy: `numbers.js`. Health and posture follow from his type (`ENEMY_TYPES`) and the map's tier
 - A player's weapon: `weapons.js`. Its speed and the timing of its blows: `weapon-classes.js`
 - What holds for every fighter, such as health or the parry window: `fight-rules.js`
 - Poses and clips of the players: `moves.js`. Attacks out of a sprint, roll or jump: `special-attacks.js`. Throws: `throw-rules.js`

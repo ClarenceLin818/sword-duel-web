@@ -21,7 +21,7 @@ export class BrawlMode extends FightMode {
 
   get others() {
     const { game } = this;
-    return game.names.map((unused, player) => player).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
+    return game.names.map((unused, player) => player).filter(i => i !== game.me && !this.sim.state.fighters[i]?.hasLeft);
   }
   get pals() {
     return this.others.filter(i => i !== this.foe);
@@ -71,7 +71,7 @@ export class BrawlMode extends FightMode {
     return this.nameOf(this.foe);
   }
   get isWatching() {
-    return this.you.health <= 0 && this.sim.s.phase === 'fight' && !this.game.left;
+    return this.you.health <= 0 && this.sim.state.phase === 'fight' && !this.game.left;
   }
   // Who fights whom, in words.
   matchUp() {
@@ -83,9 +83,9 @@ export class BrawlMode extends FightMode {
   // Round wins: [name, wins, a fighter whose colour it has, has left] for everyone, or for both teams.
   score() {
     const { sim, game } = this,
-      { wins } = sim.s;
+      { roundsWon: wins } = sim.state;
     if (sim.opts.team) return wins.map((count, team) => [SIDES[team], count, sim.sides.indexOf(team), false]);
-    return wins.map((count, i) => [i === game.me ? 'You' : this.nameOf(i), count, i, sim.s.f[i].gone]);
+    return wins.map((count, i) => [i === game.me ? 'You' : this.nameOf(i), count, i, sim.state.fighters[i].hasLeft]);
   }
   get scoreWords() {
     return this.score()

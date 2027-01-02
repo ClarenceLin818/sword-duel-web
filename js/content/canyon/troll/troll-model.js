@@ -1,8 +1,8 @@
 // The Troll's body, his spear and the bundle of them on his back, as flat triangles, one group per bone, at a fighter's size (grow it by
-// SCALE). Built like scoutmaster-model.js.
+// BODY_SCALE). Built like scoutmaster-model.js.
 // Our own design: a lanky, stooping hunter of the marsh with a tall crest of hair, long ears, a drooping nose and two tusks.
-import { BODY } from './troll-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './troll-moves.js';
+export const PAINT_COLORS = {
   skin: '#3FA79A',
   skin2: '#2C7F7C',
   pale: '#8FD3BE',
@@ -34,7 +34,7 @@ export const PAINT = {
   stone2: '#93A3B0',
   feather: '#F6C445',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
 // The model of one of the hunters: the Troll, or the Chieftain with parts of his own (chieftain-model.js). S: his measures. own: functions
 // that draw a part of him in place of the Troll's, each with the tools below: pelvis, trunk, crest, spear, and more for what comes on top.
@@ -834,4 +834,4 @@ export function modelOf(body, own = {}) {
   own.more?.(TOOLS);
   return parts;
 }
-export const PARTS = modelOf(BODY);
+export const MODEL_PARTS = modelOf(BODY_SIZES);

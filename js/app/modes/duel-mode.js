@@ -1,9 +1,9 @@
 // Two against each other: in practice against the opponent chosen in the menu, or online against a friend.
 // It is also what stands behind the title, and where most lessons of the tutorial take place.
-import { Sim, TICK, WEAPON_IDS, pack, thought } from '../../rules/sim.js';
+import { Sim, TICK_SECONDS, WEAPON_IDS, packInput, packBotInput } from '../../rules/sim.js';
 import { Bot } from '../../rules/bot.js';
-import { mobOf } from '../../engines/mobs.js';
-import { Recorder } from '../../online/fight-log.js';
+import { mobById } from '../../engines/mobs.js';
+import { FightRecorder } from '../../online/fight-log.js';
 import { botSettings } from '../settings.js';
 import { FightMode } from './fight-mode.js';
 
@@ -12,7 +12,7 @@ export class DuelMode extends FightMode {
   bot = null; // the AI, unless the opponent decides for himself
 
   createSim(options) {
-    return new (options.mob ? mobOf(options.mob).Sim : Sim)(options);
+    return new (options.mob ? mobById(options.mob).Sim : Sim)(options);
   }
   get opponentWeapon() {
     return this.settings.botw === 'Same as yours' ? this.getWeapon() : WEAPON_IDS.indexOf(this.settings.botw.toLowerCase());
@@ -42,7 +42,7 @@ export class DuelMode extends FightMode {
         settings.map,
       );
       this.bot = game.mob.bot ? new Bot(this.botSettings) : null;
-      game.enterFight(new Recorder(game.sim, weapons, settings.map, seed), text);
+      game.enterFight(new FightRecorder(game.sim, weapons, settings.map, seed), text);
     });
   }
   get opponentRecord() {
@@ -50,20 +50,20 @@ export class DuelMode extends FightMode {
   }
 
   lessonInputs(own) {
-    return [own, pack({ weapon: 0 })];
+    return [own, packInput({ weapon: 0 })];
   }
   tick(own) {
     const { bot, sim } = this;
     if (!bot) return super.tick(own);
-    const foe = pack({ weapon: this.opponentWeapon }),
+    const foe = packInput({ weapon: this.opponentWeapon }),
       said = [];
     sim.tick([own, foe], null, () => {
-      const input = pack(bot.step(sim, sim.s.f[1]));
+      const input = packInput(bot.step(sim, sim.state.fighters[1]));
       said.push(input);
-      return thought(input);
+      return packBotInput(input);
     });
     this.game.log.tick(own, foe, said);
-    if (sim.s.phase === 'count' && sim.s.t < TICK) bot.reset();
+    if (sim.state.phase === 'count' && sim.state.phaseTime < TICK_SECONDS) bot.reset();
   }
   afterTicks() {
     if (this.bot) this.bot.logAt = 0;

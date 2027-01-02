@@ -1,57 +1,57 @@
 // The hunters with a spear: how the Troll and the Troll Chieftain stand, walk and fight. No drawing and no rules here, only numbers.
-// Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up,
+// Laid out like scoutmaster-moves.js. Poses are drawn at a fighter's size and grown by BODY_SCALE. Metres, seconds, degrees; [right, up,
 // forward].
 import {
-  add,
-  cross,
-  aimed,
-  flat,
-  frame,
-  put,
-  pointing,
-  trunkOf,
-  shoulderOf,
-  legs,
-  shafted,
-  ease,
-  track,
-  along,
-  mixed,
+  addVectors,
+  crossProduct,
+  directionTo,
+  edgeDirection,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  trunkBones,
+  shoulderPoint,
+  placeLegs,
+  holdShaft,
+  easeInOut,
+  trackAt,
+  valueAlong,
+  mixBodyPoses,
   sub,
   dot,
   len,
   unit,
-  sharing,
-  blowsOf,
-  feetOf,
-  arm,
-  elbow,
+  playAtClassTimes,
+  hitsOfMoves,
+  placeFeet,
+  placeArm,
+  elbowPole,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf } from '../../../definitions/handling.js';
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
+import { ruleShareAt, levelRuleCounts } from '../../../definitions/handling.js';
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
 // When a thrown spear leaves his hand, and when he has the new one.
-export const THROWN = { out: 0.8, next: 1.26 };
+export const THROW_TIMES = { out: 0.8, next: 1.26 };
 // One of them. id: whose numbers. SCALE: how much bigger than a fighter. BODY: his measures, see troll-moves.js. stoop: how many degrees
 // straighter he keeps his back than the Troll.
 // variant: which spear he has, see weapon-classes.js. His basic blows are drawn for his own body and come at the times of that spear.
 // names: what his moves are called, if not like the Troll's, because no two enemies have a move of the same name. more: a function that
 // gets the Troll's moves and his own damage, and gives back further moves, or others in their place; after: the move that one goes on from.
 // backs: when he may give way in a blow, in seconds, so that his point comes down on somebody who stands close and not his shaft; see
-// blowsOf in large-body.js.
-export const BLADE = 0.17; // the middle of the blade is this far behind the point, at a fighter's size
-export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs = {}, more = () => ({}) }) {
+// hitsOfMoves in large-body.js.
+export const BLADE_MIDDLE = 0.17; // the middle of the blade is this far behind the point, at a fighter's size
+export function trollMoves({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs = {}, more = () => ({}) }) {
   const old = Object.fromEntries(Object.entries(names).map(([key, name]) => [name, key])),
     named = key => names[key] || key,
     // damage and posture of every attack
-    HURT = Object.fromEntries(Object.entries(blows(id)).map(([key, name]) => [old[key] || key, name]));
+    HURT = Object.fromEntries(Object.entries(attackNumbersOf(id)).map(([key, name]) => [old[key] || key, name]));
 
-  const shared = sharing(variant, NUMBERS[id]);
+  const shared = playAtClassTimes(variant, ENEMY_NUMBERS[id]);
 
   // ---------- skeleton ----------
   // Bones as [right, up, forward] columns: { at, x, y, z }, at a fighter's size and from his own middle on the floor.
   // x points right, y up along the part (for arms, legs and the spear: from the joint outwards), z forwards.
-  const trunk = pose => trunkOf(BODY, pose, 0.3);
-  const shoulder = (chest, key) => shoulderOf(BODY, chest, key);
+  const trunk = pose => trunkBones(BODY, pose, 0.3);
+  const shoulder = (chest, key) => shoulderPoint(BODY, chest, key);
   // Where the spear and both fists really are. A pose that asks for more than his arms can reach moves the whole spear closer, so that a
   // fist never leaves it.
   // hand: his right fist, on his chest. rd: where the spear points; wd: which way the flat of its blade is wide. hold: [how far up the
@@ -61,53 +61,58 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
     const body = BODY,
       [pitch, yaw, roll] = pose.c,
       frames = trunk(pose);
-    frames.head = frame(
-      put(frames.chest, [0, body.neck - body.spine, body.headZ]),
+    frames.head = boneFrame(
+      pointOnBone(frames.chest, [0, body.neck - body.spine, body.headZ]),
       pitch * 0.25 + pose.look,
       yaw * 0.25,
       roll * 0.5 + pose.tilt,
     );
-    const grips = shafted(body, pose, frames),
+    const grips = holdShaft(body, pose, frames),
       wide = unit(
         sub(
           pose.wd,
           grips.dir.map(name => name * dot(pose.wd, grips.dir)),
         ),
       );
-    frames.spear = { at: grips.at, y: grips.dir, x: wide, z: cross(wide, grips.dir) };
+    frames.spear = { at: grips.at, y: grips.dir, x: wide, z: crossProduct(wide, grips.dir) };
     for (const [side, sign] of [
       ['r', 1],
       ['l', -1],
     ]) {
-      const { hand, y } = arm(
+      const { hand, y } = placeArm(
         frames,
         side,
         shoulder(frames.chest, sign),
         grips[side],
         body.upper,
         body.fore,
-        elbow(frames.chest, sign, 0),
+        elbowPole(frames.chest, sign, 0),
         true,
       );
       // a fist round the shaft: the fingers close across it; a free hand hangs on from the forearm
       const on = side === 'r' ? 1 : pose.hold[2],
-        along = unit(add(y, grips.dir, -dot(y, grips.dir) * on * 0.9));
-      frames['hand_' + side] = pointing(hand, along, on > 0.5 ? grips.dir : frames.chest.z);
+        along = unit(addVectors(y, grips.dir, -dot(y, grips.dir) * on * 0.9));
+      frames['hand_' + side] = frameAlong(hand, along, on > 0.5 ? grips.dir : frames.chest.z);
     }
-    legs(frames, body, pose, 0.45, -12);
-    frames.crest = frame(put(frames.head, [0, 0.3, 0.02]), pitch * 0.25 + pose.look - (pose.late || 0), yaw * 0.25, roll * 0.5 + pose.tilt);
+    placeLegs(frames, body, pose, 0.45, -12);
+    frames.crest = boneFrame(
+      pointOnBone(frames.head, [0, 0.3, 0.02]),
+      pitch * 0.25 + pose.look - (pose.late || 0),
+      yaw * 0.25,
+      roll * 0.5 + pose.tilt,
+    );
     return frames;
   }
   // The spear in real metres: [fist, point]. This is what hits.
   function bossSticks(pose) {
     const spear = bossBones(pose).spear;
-    return { spear: [spear.at, add(spear.at, spear.y, BODY.tip)].map(name => name.map(x => x * SCALE)) };
+    return { spear: [spear.at, addVectors(spear.at, spear.y, BODY.tip)].map(name => name.map(x => x * SCALE)) };
   }
   // How far each fist is from the place on the shaft it should hold.
   const bossStretch = pose => {
     const bones = bossBones(pose),
-      at = key => add(bones['fore_' + key].at, bones['fore_' + key].y, BODY.fore),
-      on = x => add(bones.spear.at, bones.spear.y, pose.hold[0] + x);
+      at = key => addVectors(bones['fore_' + key].at, bones['fore_' + key].y, BODY.fore),
+      on = x => addVectors(bones.spear.at, bones.spear.y, pose.hold[0] + x);
     return Math.max(len(sub(at('r'), on(0))), pose.hold[2] > 0.99 ? len(sub(at('l'), on(pose.hold[1]))) : 0);
   };
 
@@ -137,7 +142,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
   function drawn(move) {
     const tracks = move.tracks || {},
       end = move.stays ? null : move.total,
-      start = move.after && (name => track(move.after.lines[name], move.after.chain)),
+      start = move.after && (name => trackAt(move.after.lines[name], move.after.chain)),
       lines = {};
     for (const name of LINES)
       lines[name] = [
@@ -145,7 +150,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
         ...(tracks[name] || []),
         ...(end ? [[end, ...REST[name]]] : []),
       ];
-    const go = time => (move.go ? along(move.go, time) / SCALE : 0),
+    const go = time => (move.go ? valueAlong(move.go, time) / SCALE : 0),
       feet = ['right', 'left'].map((name, i) => {
         const rest = (move.after ? move.after.feet[i] : move.from?.[name]) || (i ? REST.fl : REST.fr),
           steps = (tracks[name] || []).map(([start, end, x, z, hit = 0.08, y = 0]) => ({
@@ -163,7 +168,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
             }
             if (time > step.a) {
               const share = (time - step.a) / (step.b - step.a),
-                eased = ease((share - 0.12) / 0.76);
+                eased = easeInOut((share - 0.12) / 0.76);
               at = at.map((name, axis) => name + (step.to[axis] - name) * eased);
               at[1] += step.h * Math.sin(share * Math.PI);
             }
@@ -174,7 +179,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
       });
     const treads =
       move.backs &&
-      feetOf({
+      placeFeet({
         m: move,
         steps: [tracks.right || [], tracks.left || []],
         rest: [REST.fr, REST.fl],
@@ -186,7 +191,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
     return { ...move, lines, footing: feet, ...(treads && { treads }) };
   }
   const feet = new WeakMap(); // the last way of his feet in each attack, for the view
-  // far: how much further he goes in this attack than drawn, for one with backs; his feet go by it, see feetOf in large-body.js.
+  // far: how much further he goes in this attack than drawn, for one with backs; his feet go by it, see placeFeet in large-body.js.
   function bossPose(clip, time, far = 1) {
     const pose = posed(clip, time);
     if (far === 1 || !clip.backs) return pose;
@@ -199,28 +204,28 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
   function posed(clip, time) {
     time = Math.max(0, Math.min(clip.total, time));
     const lines = clip.lines,
-      hands = track(lines.head, time),
-      value = track(lines.spear, time),
-      was = track(lines.head, Math.max(0, time - 0.09))[0] + track(lines.body, Math.max(0, time - 0.09))[0] * 0.25;
+      hands = trackAt(lines.head, time),
+      value = trackAt(lines.spear, time),
+      was = trackAt(lines.head, Math.max(0, time - 0.09))[0] + trackAt(lines.body, Math.max(0, time - 0.09))[0] * 0.25;
     const pose = {
-      led: ledAt(clip, time),
-      low: lowOf(clip),
-      p: track(lines.hips, time),
-      c: track(lines.body, time),
-      turn: track(lines.body, time + LEAD)[1] * 0.55,
+      led: ruleShareAt(clip, time),
+      low: levelRuleCounts(clip),
+      p: trackAt(lines.hips, time),
+      c: trackAt(lines.body, time),
+      turn: trackAt(lines.body, time + LEAD)[1] * 0.55,
       look: hands[0],
       tilt: hands[1],
       jaw: hands[2],
-      late: 0.8 * (hands[0] + track(lines.body, time)[0] * 0.25 - was),
+      late: 0.8 * (hands[0] + trackAt(lines.body, time)[0] * 0.25 - was),
       spin: 0,
       up: 0,
       r: [0, 0, 0],
       l: [0, 0, 0],
-      hand: track(lines.hand, time),
-      rd: aimed(value[0], value[1]),
-      wd: flat(...value),
-      hold: track(lines.hold, time),
-      off: track(lines.off, time),
+      hand: trackAt(lines.hand, time),
+      rd: directionTo(value[0], value[1]),
+      wd: edgeDirection(...value),
+      hold: trackAt(lines.hold, time),
+      off: trackAt(lines.off, time),
       fr: clip.footing[0](time),
       fl: clip.footing[1](time),
     };
@@ -515,7 +520,7 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
     total: 1.95,
     aim: 0,
     ...HURT.javelin,
-    hits: [{ at: THROWN.out, end: THROWN.out + 0.02, by: 'none' }],
+    hits: [{ at: THROW_TIMES.out, end: THROW_TIMES.out + 0.02, by: 'none' }],
     go: [
       [0.46, 0],
       [0.8, 0.4],
@@ -677,11 +682,11 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
   }
 
   // Where the middle of his blade comes past in each of these blows.
-  const BLOWS = blowsOf(
+  const BLOWS = hitsOfMoves(
     Object.entries(MOVES).filter(([, move]) => move.backs),
     (move, time) => {
       const { at, y } = bossBones(bossPose(move, time)).spear;
-      return add(at, y, BODY.tip - BLADE).map(name => name * SCALE);
+      return addVectors(at, y, BODY.tip - BLADE_MIDDLE).map(name => name * SCALE);
     },
   );
   for (const name in BLOWS) MOVES[name].backs[2] = BLOWS[name].share;
@@ -1253,5 +1258,5 @@ export function hunter({ id, variant, SCALE, BODY, stoop = 0, names = {}, backs 
     pose.hand = [pose.hand[0], pose.hand[1] + 0.02 * strength * beat, pose.hand[2] + 0.03 * sin * strength * ahead];
     return pose;
   }
-  return { SCALE, BODY, STRIDE, MOVES, CLIPS, BLOWS, bossPose, bossBones, bossSticks, bossStretch, bossWalk, mixPose: mixed };
+  return { SCALE, BODY, STRIDE, MOVES, CLIPS, BLOWS, bossPose, bossBones, bossSticks, bossStretch, bossWalk, mixPose: mixBodyPoses };
 }

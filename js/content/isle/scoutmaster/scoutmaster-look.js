@@ -2,13 +2,13 @@
 // catalog.js.
 import * as lanky from './scoutmaster-moves.js';
 import * as LANKY from './scoutmaster-model.js';
-import { appears, GRIPS } from '../../../definitions/registry.js';
+import { registerLargeLook, GRAB_VIEWS } from '../../../definitions/registry.js';
 
-appears('longarms', {
+registerLargeLook('longarms', {
   moves: lanky,
-  parts: LANKY.PARTS,
-  paint: LANKY.PAINT,
-  fury: LANKY.FURY,
+  parts: LANKY.MODEL_PARTS,
+  paint: LANKY.PAINT_COLORS,
+  fury: LANKY.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
   eyes: 0.3,
   pupils: 0.296,
@@ -24,17 +24,18 @@ appears('longarms', {
 const lerp = (from, to, share) => from + (to - from) * share,
   clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   ease = x => x * x * (3 - 2 * x);
-// In his hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream. What is in a hold: GRIPS in registry.js.
-GRIPS.longarms = {
-  lift: (grab, time) => lanky.carried(time, grab.caught)[1],
-  hurts: lanky.HOLD.scream[0],
+// In his hands: arms pressed to the sides, legs hanging and kicking, and blown back by his scream. What is in a hold: GRAB_VIEWS in
+// registry.js.
+GRAB_VIEWS.longarms = {
+  lift: (grab, time) => lanky.carriedAt(time, grab.caughtDistance)[1],
+  hurts: lanky.SCREAM_GRAB_TIMES.scream[0],
   pose({ clip, g: gap, time }) {
-    const share = gap.t,
+    const share = gap.stateTime,
       pose = clip('stagger', 0.48);
     const soft = x => ease(clamp(x, 0, 1)),
       lerp3 = (from, to, share) => from.map((x, index) => lerp(x, to[index], share)),
-      up = soft((share - lanky.HOLD.up[0]) / 0.4),
-      blown = soft((share - lanky.HOLD.scream[0]) / 0.12) * (1 - soft((share - lanky.HOLD.scream[1]) / 0.15)),
+      up = soft((share - lanky.SCREAM_GRAB_TIMES.up[0]) / 0.4),
+      blown = soft((share - lanky.SCREAM_GRAB_TIMES.scream[0]) / 0.12) * (1 - soft((share - lanky.SCREAM_GRAB_TIMES.scream[1]) / 0.15)),
       kick = (1 - 0.6 * blown) * up,
       sin = Math.sin(time * 13),
       sinTurn = Math.sin(time * 13 + 2.4),

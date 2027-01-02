@@ -7,9 +7,9 @@
 | big, or built differently | `js/content/canyon/bullhorn/` | `js/engines/mob-abilities.js`, which also has throwing, charging and vanishing |
 
 ## Steps
-1. `js/definitions/numbers.js`: his entry in `NUMBERS`, with his type and the tier he is at home in.
-2. `js/definitions/weapon-classes.js`: his weapon in `VARIANTS`, unless he uses one that is there.
-3. In his map's folder, a folder with his four files: rules, moves, model, look. Rules end with `joins`. Looks end with `wears` for a player's size, or `appears` for a body of his own.
+1. `js/definitions/numbers.js`: his entry in `ENEMY_NUMBERS`, with his type and the tier he is at home in.
+2. `js/definitions/weapon-classes.js`: his weapon in `WEAPON_VARIANTS`, unless he uses one that is there.
+3. In his map's folder, a folder with his four files: rules, moves, model, look. Rules end with `registerEnemy`. Looks end with `registerLook` for a player's size, or `registerLargeLook` for a body of his own.
 4. The map's card: his entry in `enemies`, with `rules` and `look`.
 5. For a player's size only: add his weapon's model to `tools/blades.mjs` and `tools/edge.mjs`, then run the first.
 6. His own fall after a backstab, if he is a player's size: `js/rules/backstab.js`.

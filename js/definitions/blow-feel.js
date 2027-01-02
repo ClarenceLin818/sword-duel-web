@@ -1,21 +1,21 @@
 // How heavy a blow feels: the pause when it lands, the push, the shake of the camera and the dust. None of it changes when or how far
 // an attack hits.
-import { each } from './weapons.js';
+import { forEachWeapon } from './weapons.js';
 
 export const IMPACT = {
   // Every attack but the two below: seconds both fighters freeze on a clean hit, by the attacker's weapon. strong is added for heavy ones
   // (third, charged and sprint attacks). block is the pause when it is blocked. push: metres the one who was hit slides back, [normal,
   // heavy].
   weight: {
-    hit: { ...each(weapon => weapon.weight.hit), bare: 0.08 },
+    hit: { ...forEachWeapon(weapon => weapon.weight.hit), bare: 0.08 },
     strong: 0.02,
-    block: { ...each(weapon => weapon.weight.block), bare: 0 },
-    push: { ...each(weapon => weapon.weight.push), bare: [0.2, 0.2] },
+    block: { ...forEachWeapon(weapon => weapon.weight.block), bare: 0 },
+    push: { ...forEachWeapon(weapon => weapon.weight.push), bare: [0.2, 0.2] },
   },
   // jumpAttack: seconds both fighters freeze when it hits. The slam is when the weapon meets the floor.
   // One that hits nobody holds its landing pose: the clip stands still at missed.at for missed.time seconds, then goes on.
-  jumpAttack: { pause: each(weapon => weapon.jump.pause), slam: 0.7, hurt: 'hitS', missed: { at: 0.9, time: 0.2 } },
-  critical: { pause: 0.25, hurt: each(weapon => weapon.critical.hurt) },
+  jumpAttack: { pause: forEachWeapon(weapon => weapon.jump.pause), slam: 0.7, hurt: 'hitS', missed: { at: 0.9, time: 0.2 } },
+  critical: { pause: 0.25, hurt: forEachWeapon(weapon => weapon.critical.hurt) },
   // Camera. shake is the strength; dip is a single nod downwards in degrees that is over after about 0.35 s:
   // dip * (s/.05) * exp(1-s/.05), s seconds after the blow. [own blow, opponent's blow on you].
   shake: { jumpHit: [2.4, 2], slam: [0.9, 0.5], critical: [2.8, 2.4], pull: [0.8, 0.8] },
@@ -30,7 +30,7 @@ export const IMPACT = {
     life: 0.5,
     ring: [0.15, 1.15],
     ringLife: 0.28,
-    scale: each(weapon => weapon.dust),
+    scale: forEachWeapon(weapon => weapon.dust),
   },
 };
 

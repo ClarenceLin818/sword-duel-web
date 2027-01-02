@@ -1,27 +1,27 @@
 // What the pages of the menu are made of: the kinds of rows, and the rows and words that several pages share.
 // A row is a plain object, and row() in ui.js turns it into a button, a slider or a line of text.
-import { wname, MAPS, offers } from '../settings.js';
+import { weaponLabel, ARENA_CHOICES, offers } from '../settings.js';
 import { BOSSES } from '../../engines/bosses.js';
-import { drill } from '../../rules/drills.js';
+import { drillCalled } from '../../rules/drills.js';
 import { MOBS } from '../../engines/mobs.js';
-import { LOOKS } from '../../drawing/view.js';
+import { ENEMY_LOOKS } from '../../drawing/view.js';
 import { WEAPON_IDS } from '../../rules/sim.js';
-import { LANDS } from '../../engines/boss-levels.js';
-import { RUN } from '../../rules/run.js';
-import { ISLAND } from '../../engines/level-rules.js';
+import { PLAYABLE_LEVELS } from '../../engines/boss-levels.js';
+import { RUN_RULES } from '../../rules/run.js';
+import { LEVEL_ENGINE_RULES } from '../../engines/level-rules.js';
 
 export const SIDES = ['Red team', 'Teal team'];
 // What falling costs in a Run with friends, for the menus.
 export const BACK =
   `Whoever falls can be brought back: throw your weapon at them where they lie, and they get up with ` +
-  `${ISLAND.revive.health * 100}% of their health. On the first map they are also back at the start by themselves after a few ` +
-  `seconds, on the later ones not before the next map. The Run is over when all of you are down at once.`;
+  `${LEVEL_ENGINE_RULES.revive.health * 100}% of their health. On the first map they are also back at the start by themselves after a ` +
+  `few seconds, on the later ones not before the next map. The Run is over when all of you are down at once.`;
 // The same with friends on a single map, and what one starts there with.
 export const comeback = level =>
-  level === RUN
+  level === RUN_RULES
     ? BACK
     : `Whoever falls can be brought back: throw your weapon at them where they lie, and they get up with ` +
-      `${ISLAND.revive.health * 100}% of their health. ` +
+      `${LEVEL_ENGINE_RULES.revive.health * 100}% of their health. ` +
       `${level.tier === 1 ? `They are also back ${level.at} by themselves after a few seconds. ` : ''}It is over when all of you ` +
       `are down at once.`;
 
@@ -38,14 +38,16 @@ export function createMenuParts(ui) {
   const writePercent = value => Math.round(value) + '%';
   const back = () => ui.back();
   const ask = (heading, sub, noText, yesText, run) => ({ h: heading, sub, big: 1, rows: [act(noText, back), act(yesText, run)] });
-  const inHand = () => (game.mode === 'title' ? settings().wep : game.sim.s.f[game.me].w);
+  const inHand = () => (game.mode === 'title' ? settings().wep : game.sim.state.fighters[game.me].weapon);
   const weapon = () =>
     go(
       'Weapon',
       'wpn',
-      settings().wep === inHand() ? wname(settings().wep) : `${wname(settings().wep)}, ${game.fight.changesAtOnce ? 'next' : ui.when()}`,
+      settings().wep === inHand()
+        ? weaponLabel(settings().wep)
+        : `${weaponLabel(settings().wep)}, ${game.fight.changesAtOnce ? 'next' : ui.when()}`,
     );
-  const map = () => go('Map', 'map', MAPS[game.mode === 'title' ? settings().map : game.sim.s.map][0]);
+  const map = () => go('Map', 'map', ARENA_CHOICES[game.mode === 'title' ? settings().map : game.sim.state.map][0]);
   const name = { t: 'Your name', text: 'name' };
   const list = items => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] || 'your friend');
   const foe = () => {
@@ -71,7 +73,7 @@ export function createMenuParts(ui) {
   // The one attack he repeats: of the boss being fought, or of the one chosen on the page for the next fight.
   const whose = () => (game.mode === 'title' || ui.path.includes('boss') ? next() : he());
   const short = attack => (attack ? (attack.moves.length > 1 ? `Combo of ${attack.moves.length}` : attack.name) : 'All attacks');
-  const only = () => go('Boss’s attack', 'drill', short(drill(whose().kit, game.drills[whose().name])));
+  const only = () => go('Boss’s attack', 'drill', short(drillCalled(whose().kit, game.drills[whose().name])));
 
   // The opponent in practice, and his rows of settings without those that mean nothing for him.
   const who = () =>
@@ -84,7 +86,8 @@ export function createMenuParts(ui) {
   const can = (key, all) => all.filter(x => offers(game.rival, key, x));
 
   // Who still has to agree to fight again.
-  const unsure = () => list((game.fight.company ?? game.others).filter(i => !game.sim.s.again[game.playerOf(i)]).map(game.nameOf));
+  const unsure = () =>
+    list((game.fight.company ?? game.others).filter(i => !game.sim.state.wantsRematch[game.playerOf(i)]).map(game.nameOf));
 
   // The waiting room of a fight between friends. Everyone can change sides there, the host also the mode.
   const teams = () => (game.net?.me ? game.rules === 'team' : settings().pvp === 'Teams');
@@ -103,21 +106,25 @@ export function createMenuParts(ui) {
   const brawlers = () => {
     const looksNow = looks(),
       sides = game.teams;
-    return room().map((row, i) => ({ ...row, dot: LOOKS[looksNow[i]].colour, has: (teams() ? SIDES[sides[i]] + ', ' : '') + row.has }));
+    return room().map((row, i) => ({
+      ...row,
+      dot: ENEMY_LOOKS[looksNow[i]].colour,
+      has: (teams() ? SIDES[sides[i]] + ', ' : '') + row.has,
+    }));
   };
   const mine = () => game.teams[game.net?.me ? game.seat : 0] || 0;
   const swap = () => (teams() && game.room.length > 1 ? [act('Change your team', () => game.swap(), SIDES[mine()])] : []);
   const room = () =>
     game.room.map((player, i) => ({
       who: (player.name || (i ? 'Friend' : 'Host')) + (i === (game.net?.me ? game.seat : 0) ? ' (you)' : ''),
-      has: wname(WEAPON_IDS[player.weapon]),
+      has: weaponLabel(WEAPON_IDS[player.weapon]),
     }));
   const late = () => (game.net?.me === 0 && game.net.waiting) || [];
   const nameInvite = () => {
     if (game.hostKind === '') return 'a duel';
     if (game.hostKind === 'boss') return 'the boss fight';
     if (game.hostKind === 'pvp') return 'a fight with friends';
-    return [...LANDS, RUN].find(level => level.id === game.hostKind)?.name;
+    return [...PLAYABLE_LEVELS, RUN_RULES].find(level => level.id === game.hostKind)?.name;
   };
   const open = () => `Your invite to ${nameInvite()} is still open. Cancel it to make a new one.`;
 

@@ -1,9 +1,9 @@
 // The things of the orcs' look: Orc Canyon and whatever map looks like it. What the words mean: area-props.js. Made for one area or a whole
-// map, by whoever calls props().
-import { RIM } from '../../engines/areas/area-land.js';
+// map, by whoever calls placeProps().
+import { PALISADE_SIZES } from '../../engines/areas/area-land.js';
 const DEGREE = Math.PI / 180;
 // Their colours, on top of those of The Bonepit (data/arenas/orcpit/).
-export const PAINT = {
+export const PAINT_COLORS = {
   brass: { hex: '#E9B44C' },
   rockA: { hex: '#8A4835' },
   rockB: { hex: '#753E30' },
@@ -23,7 +23,7 @@ export const PAINT = {
   dark: { hex: '#33222A' },
 };
 // Its things that are placed by x and z, and which of their words is a turn in degrees, or -1. An area that is turned turns them along, see
-// inside() in area-props.js.
+// insideArea() in area-props.js.
 const PLACED = {
   campfire: -1,
   torch: -1,
@@ -54,7 +54,7 @@ const PLACED = {
   heap: -1,
 };
 
-export const orcs = ({ add, on, thing, block, beam, beside, ground, floorAt, R: random, rr: randomIn, pick }) => {
+export const orcProps = ({ add, on, thing, block, beam, beside, ground, floorAt, R: random, rr: randomIn, pick }) => {
   const flames = ([x, y, z], scale) => {
     const place = random(),
       moving = options => ({ sides: 5, castShadow: false, motion: { kind: 'flame', phase: (place + options) % 1, base: y * 100 } });
@@ -354,18 +354,18 @@ export const orcs = ({ add, on, thing, block, beam, beside, ground, floorAt, R: 
   // The fence of a camp: a palisade behind it, on an arc of a level place, and knee-high logs along its edge.
   const rim = (pad, from, to, height) => {
     const [x, z, right] = pad,
-      options = right + RIM.off;
+      options = right + PALISADE_SIZES.off;
     for (let angle = from, i = 0; angle < to; angle += 0.82 / right / DEGREE, i++) {
       const movedX = x + Math.cos(angle * DEGREE) * options,
         movedZ = z + Math.sin(angle * DEGREE) * options;
-      if (floorAt(movedX, movedZ).d < RIM.clear) continue;
+      if (floorAt(movedX, movedZ).d < PALISADE_SIZES.clear) continue;
       const length = height * randomIn(0.86, 1.12),
         y = pad[3];
       add(
         'cylinder',
         [movedX, y + length / 2 - 0.4, movedZ],
         [randomIn(-3, 3), angle, randomIn(-3, 3)],
-        [RIM.thick, RIM.thick, length + 0.8],
+        [PALISADE_SIZES.thick, PALISADE_SIZES.thick, length + 0.8],
         i % 3 ? 'log' : 'logDark',
         { sides: 6 },
       );
@@ -626,7 +626,7 @@ export const orcs = ({ add, on, thing, block, beam, beside, ground, floorAt, R: 
     });
     block(x, z, right * 0.85, right * 0.6);
   };
-  // For an area that is turned these work with places in the world; their short forms below are what an area uses, see inside() in
+  // For an area that is turned these work with places in the world; their short forms below are what an area uses, see insideArea() in
   // area-props.js.
   const rope = list =>
     list.forEach(([x, z], i) => {

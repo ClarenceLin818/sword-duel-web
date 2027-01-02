@@ -5,16 +5,18 @@
 // whose state holds only him and the player he is up against at that moment.
 // What a duel doesn't know is here: hills and coasts instead of a round floor, several mobs at once, who notices the player, the healing
 // pots, the shotgun and the cannon.
-// The player, or the host, is fighter 0, mob k of MOBS (isle-map.js) is fighter k+1, and the friends come after the mobs, see seat. A fight
+// The player, or the host, is fighter 0, mob k of MOBS (isle-map.js) is fighter k+1, and the friends come after the mobs, see
+// fighterIndexOf. A fight
 // plays back exactly from the players' buttons and opts.seed.
 // Most rules here are about one player: this.p, who is fighter me. as(i, fn) asks something as player i, and between two steps me is the
 // one this screen belongs to (eye).
-// Whatever a player has or does is a plain field of their fighter. sim.s holds everything that matters, so that it can be copied, sent and
+// Whatever a player has or does is a plain field of their fighter. sim.state holds everything that matters, so that it can be copied, sent
+// and
 // wound back (session.js).
-import { using } from '../rules/player-tools.js';
-import { cure, touched } from '../rules/effects.js';
-import { Sim, STEP, WEAPON_IDS, ARMS, NEUTRAL, waits } from '../rules/sim.js';
-import { SHOTGUN, potsAndShotgun } from './pots-and-shotgun.js';
+import { toolActions } from '../rules/player-tools.js';
+import { cureEffects, hasEffects } from '../rules/effects.js';
+import { Sim, STEP_SECONDS, WEAPON_IDS, WEAPON_STATS, NO_INPUT, postponeMarks } from '../rules/sim.js';
+import { SHOTGUN_ATTACK, potsAndShotgun } from './pots-and-shotgun.js';
 import { withArrivals } from './level/level-arrivals.js';
 import { withLink } from './level/enemy-link.js';
 import { withFalls } from './level/level-falls.js';
@@ -28,18 +30,18 @@ import { withFinds } from './level/level-finds.js';
 import { withEnds } from './level/level-ends.js';
 import { withCannon } from './level/level-cannon.js';
 import { lineOfSight } from './level/line-of-sight.js';
-import { ISLAND } from './level/level-numbers.js';
+import { LEVEL_ENGINE_RULES } from './level/level-numbers.js';
 import { far, wrap } from './level/level-distances.js';
-import { CAST } from '../definitions/registry.js';
-import { ranked } from '../definitions/numbers.js';
-import { untouched, shut, lidsOn, sound as shipshape } from '../rules/chests.js';
-import { mostOf } from '../definitions/items.js';
-import { LEVELS, STATS, buy } from '../definitions/souls-levels.js';
-import { PLAIN } from './helping-hand.js';
+import { ENEMY_ROLES } from '../definitions/registry.js';
+import { enemyNumbers } from '../definitions/numbers.js';
+import { untouchedChests, shut, openLids, isValidChestState as shipshape } from '../rules/chests.js';
+import { mostAllowed } from '../definitions/items.js';
+import { LEVELING_RULES, PLAYER_STATS, buyLevel } from '../definitions/souls-levels.js';
+import { NO_GIFT } from './helping-hand.js';
 
 // The parts of the engine that others use, too.
-export { ISLAND } from './level/level-numbers.js';
-export { sidesOf } from './level/line-of-sight.js';
+export { LEVEL_ENGINE_RULES } from './level/level-numbers.js';
+export { objectSides } from './level/line-of-sight.js';
 
 const STILL = {
   attack: false,
@@ -72,25 +74,25 @@ const APART = ['set', 'rnd', 'out', 'thought'],
 
 // Makes the rules for a level like Scout Island: { Sim, seat, playerAt, clear }. The orc level uses it too, see canyon.js.
 // land: where everything stands and how high the ground is, see isle-map.js. objects: what hides a player, see isle-objects.js. kinds: mobs
-// who aren't in CAST (registry.js), or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
+// who aren't in ENEMY_ROLES (registry.js), or are different here. map: whose floor the boss's arena has. far: his arena begins past this x.
 // boss: his numbers. keeps: what else stays with a player who falls, and what it is at first.
 // What stands in the level comes with the land: its chests (CHESTS, see chests.js), the lever and gates of a shortcut (LEVER, GATES), and
 // the mobs (MOBS), see isle-places.js.
 // tier: how strong everybody in it is and what they are worth, see numbers.js.
-export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, keeps = {} }) => {
+export const makeTrailLevel = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, keeps = {} }) => {
   const { MOBS, SPAWN, CANNON, BOSS: ARENA, SHOT, at, ground, flight, bars, DEEP } = land,
     TOP = MOBS.length - 1; // TOP: the boss
   // Which fighter a player is, and which player a fighter is, or -1 for a mob.
   const seat = playerNo => (playerNo ? TOP + 1 + playerNo : 0),
     playerAt = i => (i ? (i > TOP + 1 ? i - TOP - 1 : -1) : 0);
   // What stays with a player who falls, and what it is at first.
-  const HEATS = ['heat0', 'heat1', 'heat2', 'heat3'],
-    KINDS = { ...CAST, ...kinds },
+  const HEATS = ['recentDamageFrom0', 'recentDamageFrom1', 'recentDamageFrom2', 'recentDamageFrom3'],
+    KINDS = { ...ENEMY_ROLES, ...kinds },
     PAIR = boss.pair,
     kindOf = mobNo => KINDS[MOBS[mobNo].kind],
-    RANKS = [1, 2, 3, 4].map(count => MOBS.map(mob => ranked(mob.kind, tier, count))); // RANKS: by how many players are in the game
+    RANKS = [1, 2, 3, 4].map(count => MOBS.map(mob => enemyNumbers(mob.kind, tier, count))); // RANKS: by how many players are in the game
   const BOXES = land.CHESTS; // where the chests stand. What is in them is drawn for every game, see stock and chests.js
-  const FIRST = { bag: {}, falls: 0, ...PLAIN, ...untouched(BOXES.length), ...keeps };
+  const FIRST = { bag: {}, fallCount: 0, ...NO_GIFT, ...untouchedChests(BOXES.length), ...keeps };
   // A level can have floors above each other: then its land says how high the ground is for a fighter (stand) and which storey a place is
   // on for someone who comes from another (storey), and fighters have a number up. See kingdom-map.js.
   const stand = land.stand || ((fighter, x = fighter.x, z = fighter.z) => ground(x, z)),
@@ -152,7 +154,7 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       return playerAt(i);
     }
     get through() {
-      return !!land.LEVER && this.s.lever >= ISLAND.lever.opens;
+      return !!land.LEVER && this.state.leverTime >= LEVEL_ENGINE_RULES.lever.opens;
     } // is the shortcut open?
     get shut() {
       return !land.GATES || this.through ? [] : gates();
@@ -161,7 +163,7 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       return null;
     } // what only this level draws, see scene in view.js
     fills(player) {
-      return mostOf(player, 'pot');
+      return mostAllowed(player, 'pot');
     } // how many healing pots a player has when they are all full
     // opts.seed: any whole number. opts.level: easy, normal or hard, for everyone who fights with buttons. opts.players: how many, up to 4.
     // opts.eye: the fighter whose screen this is.
@@ -175,12 +177,12 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
     }
     // The judges and the mobs' heads (this.B) are kept beside the state, so they follow it when it is replaced by an earlier one or by the
     // host's.
-    get s() {
-      return this.state;
+    get state() {
+      return this.latestState;
     }
-    set s(state) {
-      this.state = state;
-      if (state && this.J && state.f.length > TOP + 1) this.link();
+    set state(state) {
+      this.latestState = state;
+      if (state && this.J && state.fighters.length > TOP + 1) this.link();
     }
     get god() {
       return !!this.opts.god && !this.many;
@@ -191,14 +193,22 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       this.J = null;
       this.me = 0;
       super.begin([weapons[0] || 0], map);
-      const state = this.s;
+      const state = this.state;
       state.phase = 'fight';
-      state.again = this.none();
-      Object.assign(state, { falls: 0, portal: -1, through: 0, lids: shut(BOXES.length), minds: {}, heard: {} });
-      // falls: how often anybody fell. lids: see chests.js. lever: seconds since somebody pulled it, or -1. minds: what the mobs who are
-      // after someone have in mind. heard: what they haven't answered yet
-      if (land.LEVER) state.lever = -1;
-      for (const id of WEAPON_IDS) ARMS[id].M.shotgun = SHOTGUN;
+      state.wantsRematch = this.none();
+      Object.assign(state, {
+        fallCount: 0,
+        portalTime: -1,
+        enteredPortal: 0,
+        chestTimes: shut(BOXES.length),
+        enemyThoughts: {},
+        unheardEvents: {},
+      });
+      // fallCount: how often anybody fell. chestTimes: see chests.js. leverTime: seconds since somebody pulled it, or -1. enemyThoughts:
+      // what the mobs who are
+      // after someone have in mind. unheardEvents: what they haven't answered yet
+      if (land.LEVER) state.leverTime = -1;
+      for (const id of WEAPON_IDS) WEAPON_STATS[id].M.shotgun = SHOTGUN_ATTACK;
       this.J = [];
       this.B = [];
       this.bound = -1;
@@ -212,18 +222,18 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       this.be(this.opts.eye);
     }
     link() {
-      const state = this.s;
+      const state = this.state;
       this.J.forEach((judge, mobNo) => {
-        judge.s.f = [state.f[this.me] || state.f[0], state.f[mobNo + 1]];
-        judge.s.now = state.now;
-        judge.s.phase = state.phase;
-        judge.s.freeze = 0;
+        judge.state.fighters = [state.fighters[this.me] || state.fighters[0], state.fighters[mobNo + 1]];
+        judge.state.fightTime = state.fightTime;
+        judge.state.phase = state.phase;
+        judge.state.pauseLeft = 0;
         judge.events.length = 0;
-        for (const event of state.heard[mobNo] || []) judge.events.push({ ...event });
+        for (const event of state.unheardEvents[mobNo] || []) judge.events.push({ ...event });
         const bot = this.B[mobNo];
-        if (bot && state.minds[mobNo]) {
+        if (bot && state.enemyThoughts[mobNo]) {
           for (const field of Object.keys(bot)) if (!APART.includes(field)) bot[field] = undefined;
-          Object.assign(bot, copy(state.minds[mobNo]));
+          Object.assign(bot, copy(state.enemyThoughts[mobNo]));
         }
       });
       this.be(this.opts.eye);
@@ -231,12 +241,12 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
     }
     // Notes down what the mobs have in mind. Always new objects, because earlier copies of the state still hold the last ones.
     jot() {
-      const state = this.s;
-      state.minds = {};
-      state.heard = {};
+      const state = this.state;
+      state.enemyThoughts = {};
+      state.unheardEvents = {};
       this.J.forEach((judge, mobNo) => {
-        if (judge.events.length) state.heard[mobNo] = judge.events.map(event => ({ ...event }));
-        if (this.B[mobNo] && this.after(mobNo + 1)) state.minds[mobNo] = mind(this.B[mobNo]);
+        if (judge.events.length) state.unheardEvents[mobNo] = judge.events.map(event => ({ ...event }));
+        if (this.B[mobNo] && this.after(mobNo + 1)) state.enemyThoughts[mobNo] = mind(this.B[mobNo]);
       });
     }
 
@@ -248,15 +258,15 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       return Array.from({ length: this.opts.players || 1 }, (_, playerNo) => seat(playerNo));
     }
     get crew() {
-      return this.seats.filter(i => !this.s.f[i].gone);
+      return this.seats.filter(i => !this.state.fighters[i].hasLeft);
     } // who is still in the game, standing or not
     get p() {
-      return this.s.f[this.me];
+      return this.state.fighters[this.me];
     }
     be(i) {
       this.me = i;
-      const player = this.s.f[i];
-      for (const judge of this.J) judge.s.f[0] = player;
+      const player = this.state.fighters[i];
+      for (const judge of this.J) judge.state.fighters[0] = player;
     }
     as(i, action) {
       const was = this.me;
@@ -275,10 +285,10 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       return 1;
     }
     get left() {
-      return this.s.f.slice(1, TOP + 1).filter(fighter => fighter.state !== 'dead' && fighter.side).length;
+      return this.state.fighters.slice(1, TOP + 1).filter(fighter => fighter.state !== 'dead' && fighter.side).length;
     } // mobs still standing, without Big Toast
     get atTop() {
-      return this.p.top;
+      return this.p.onBossIsland;
     } // on Big Toast's island
     name(i) {
       return playerAt(i) < 0 ? kindOf(i - 1).name : i === this.opts.eye ? 'You' : 'Friend';
@@ -287,27 +297,27 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       return this.J[i - 1];
     }
     get giant() {
-      return this.p.shot >= 0 || this.atTop ? TOP + 1 : TOP;
+      return this.p.cannonTime >= 0 || this.atTop ? TOP + 1 : TOP;
     } // the one of the two giants whom the player could be fighting
     // ---------- Souls and levels, see souls-levels.js ----------
     // Levels can only be bought while nobody is after the player. That goes through the buttons like everything else: from 2 on, the number
     // for the map is the stat to buy a point in.
     get costs() {
-      return LEVELS.costs;
+      return LEVELING_RULES.costs;
     }
     get calm() {
-      return this.s.phase === 'fight' && this.p.shot < 0 && this.p.state !== 'dead' && !this.chased;
+      return this.state.phase === 'fight' && this.p.cannonTime < 0 && this.p.state !== 'dead' && !this.chased;
     }
     shop(i) {
       const player = this.p,
         no = i.map > 1 ? i.map : 0,
-        fresh = no && no !== player.buys,
-        stat = STATS[no - 2];
-      player.buys = no;
-      if (fresh && stat && this.calm && buy(player, stat, this.costs)) {
-        if (player.sip >= 0 && !player.healed) {
-          player.sip = -1;
-          player.thirst = -9;
+        fresh = no && no !== player.levelButtonHeld,
+        stat = PLAYER_STATS[no - 2];
+      player.levelButtonHeld = no;
+      if (fresh && stat && this.calm && buyLevel(player, stat, this.costs)) {
+        if (player.drinkTime >= 0 && !player.hasHealed) {
+          player.drinkTime = -1;
+          player.potPressedAt = -9;
           this.say('spare');
         }
         this.say('level', { stat: stat.id });
@@ -318,76 +328,76 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
     // A null in place of someone's buttons takes them out of the game for good.
     tick(inputs) {
       const all = Array.isArray(inputs) ? inputs : [inputs];
-      if (this.god && this.s.phase === 'fight') this.helped = true;
+      if (this.god && this.state.phase === 'fight') this.helped = true;
       this.be(0);
       super.tick(
         all.map((x, playerNo) => {
           if (x === null) this.quit(seat(playerNo));
-          return x ?? NEUTRAL;
+          return x ?? NO_INPUT;
         }),
       );
       this.be(this.opts.eye);
       if (this.many) this.jot();
     }
     quit(i) {
-      const player = this.s.f[i];
-      if (player.gone) return;
+      const player = this.state.fighters[i];
+      if (player.hasLeft) return;
       Object.assign(player, {
-        gone: true,
-        top: false,
-        fresh: false,
-        shot: -1,
-        sip: -1,
-        trig: -1,
+        hasLeft: true,
+        onBossIsland: false,
+        justLanded: false,
+        cannonTime: -1,
+        drinkTime: -1,
+        armTime: -1,
         health: 0,
-        pause: 0,
+        pauseLeft: 0,
         armed: true,
-        flyFor: -1,
+        flyTime: -1,
         restAt: -1,
-        air: -1,
-        vx: 0,
-        vz: 0,
-        slide: 0,
+        airTime: -1,
+        velocityX: 0,
+        velocityZ: 0,
+        slideLeft: 0,
       });
-      this.set(player, 'dead', { block: false });
+      this.set(player, 'dead', { blockHeld: false });
       if (this.crew.length) this.resize();
     }
     nearby() {
-      const state = this.s,
-        up = this.crew.map(i => state.f[i]);
+      const state = this.state,
+        up = this.crew.map(i => state.fighters[i]);
       return MOBS.map((_, mobNo) => mobNo).filter(mobNo => {
-        const mob = state.f[mobNo + 1];
+        const mob = state.fighters[mobNo + 1];
         return mob.state === 'dead'
-          ? mob.t < 5
-          : mob.mood !== 'home' || !!MOBS[mobNo].patrol || up.some(player => far(player, mob) < ISLAND.lock);
+          ? mob.stateTime < 5
+          : mob.mood !== 'home' || !!MOBS[mobNo].patrol || up.some(player => far(player, mob) < LEVEL_ENGINE_RULES.lock);
       });
     }
     step(input) {
-      const state = this.s,
+      const state = this.state,
         over = state.phase !== 'fight',
         crew = this.crew;
-      state.now += STEP;
-      for (const fighter of state.f) fighter.flash += STEP;
-      for (const i of crew) if (input[playerAt(i)].map === ISLAND.spawn.button) this.as(i, () => this.respawn());
+      state.fightTime += STEP_SECONDS;
+      for (const fighter of state.fighters) fighter.sinceHit += STEP_SECONDS;
+      for (const i of crew) if (input[playerAt(i)].map === LEVEL_ENGINE_RULES.spawn.button) this.as(i, () => this.respawn());
       this.watch();
       this.close = this.nearby();
       this.J.forEach((judge, mobNo) => {
-        judge.s.now = state.now;
-        judge.s.phase = state.phase;
-        judge.s.freeze = 0;
+        judge.state.fightTime = state.fightTime;
+        judge.state.phase = state.phase;
+        judge.state.pauseLeft = 0;
         if (!this.close.includes(mobNo)) judge.events.length = 0;
       });
-      for (const fighter of [...crew.map(i => state.f[i]), ...this.close.map(mobNo => state.f[mobNo + 1])]) {
-        fighter.held_ = fighter.pause > 0;
-        if (fighter.held_) {
-          fighter.pause -= STEP;
-          waits(fighter);
+      for (const fighter of [...crew.map(i => state.fighters[i]), ...this.close.map(mobNo => state.fighters[mobNo + 1])]) {
+        fighter.isPaused = fighter.pauseLeft > 0;
+        if (fighter.isPaused) {
+          fighter.pauseLeft -= STEP_SECONDS;
+          postponeMarks(fighter);
         }
       }
       const each = action => {
           for (const i of crew) {
             this.be(i);
-            action(state.f[i], playerAt(i));
+            action(state.fighters[i], playerAt(i));
           }
         },
         own = [];
@@ -401,17 +411,17 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
           this.reach(i);
           i = this.wields(this.drink(this.stoop(i)));
         }
-        if (!i.loose && !this.targets().length) i = { ...i, loose: true, straight: true, yaw: player.face };
+        if (!i.loose && !this.targets().length) i = { ...i, loose: true, straight: true, yaw: player.facing };
         own[playerNo] = i;
-        this.judge(player.mark).buttons(player, i, idle);
+        this.judge(player.sureTarget).buttons(player, i, idle);
         this.choose(i);
         this.rise(input[playerNo]);
-        if (!player.held_) {
+        if (!player.isPaused) {
           this.bound = -1;
-          const mob = state.f[player.mark];
+          const mob = state.fighters[player.sureTarget];
           this.minds(player);
-          player.onward = !idle && !!(i.forward || i.side);
-          this.judge(player.mark).advance(player, mob, i, idle);
+          player.holdsDirection = !idle && !!(i.forward || i.side);
+          this.judge(player.sureTarget).advance(player, mob, i, idle);
         }
       });
       for (const mobNo of this.close) {
@@ -427,7 +437,7 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
         if (player.state === 'dead' || this.rides(player)) return;
         for (const mobNo of this.close) {
           const judge = this.J[mobNo],
-            mob = state.f[mobNo + 1];
+            mob = state.fighters[mobNo + 1];
           if (mob.state === 'dead') continue;
           if (judge.lands(player)) due.push([mobNo, 0, player.move, this.me]);
           if (judge.lands(mob)) due.push([mobNo, 1, judge.deals(mob), this.me]);
@@ -435,19 +445,19 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       });
       for (const [mobNo, by, move, i] of due) {
         this.be(i);
-        if ((by ? this.p : state.f[mobNo + 1]).state !== 'dead') this.J[mobNo].resolve(by, move);
+        if ((by ? this.p : state.fighters[mobNo + 1]).state !== 'dead') this.J[mobNo].resolve(by, move);
       }
       each(player => {
-        if (!this.rides(player)) this.judge(player.mark).missed(player, 0);
+        if (!this.rides(player)) this.judge(player.sureTarget).missed(player, 0);
       });
       for (const mobNo of this.close) {
-        this.be(state.f[mobNo + 1].hunts);
-        this.J[mobNo].missed(state.f[mobNo + 1], 1);
+        this.be(state.fighters[mobNo + 1].huntedPlayer);
+        this.J[mobNo].missed(state.fighters[mobNo + 1], 1);
       }
       each((player, playerNo) => {
         if (this.rides(player)) return;
         this.fires(own[playerNo]);
-        if (!this.bonks()) this.judge(player.mark).fly(0);
+        if (!this.bonks()) this.judge(player.sureTarget).fly(0);
       });
       this.missiles();
       this.finish();
@@ -455,10 +465,10 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       each(player => {
         this.lid();
         if (!this.rides(player)) this.board();
-        if (this.many && this.returns && player.state === 'dead' && player.t >= ISLAND.again) this.back(player.w);
+        if (this.many && this.returns && player.state === 'dead' && player.stateTime >= LEVEL_ENGINE_RULES.again) this.back(player.weapon);
       });
-      lidsOn(state);
-      if (state.portal >= 0 && state.portal < 99) state.portal += STEP;
+      openLids(state);
+      if (state.portalTime >= 0 && state.portalTime < 99) state.portalTime += STEP_SECONDS;
     }
     carried() {
       this.shoot();
@@ -468,13 +478,13 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
     missiles() {
       this.clocks();
       this.sickness();
-      const fighters = this.s.f;
+      const fighters = this.state.fighters;
       this.J.forEach((judge, mobNo) => {
         const mob = fighters[mobNo + 1];
-        if (!(mob.spT >= 0)) return;
+        if (!(mob.spearTime >= 0)) return;
         const flown = judge.glide();
         if (!flown) return;
-        const at = i => (fighters[i].x - mob.spX) * Math.sin(mob.spA) + (fighters[i].z - mob.spZ) * Math.cos(mob.spA);
+        const at = i => (fighters[i].x - mob.spearX) * Math.sin(mob.spearAngle) + (fighters[i].z - mob.spearZ) * Math.cos(mob.spearAngle);
         if (
           !this.crew
             .filter(i => this.fair(i) && this.shares(fighters[i], mob))
@@ -489,72 +499,74 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
     ails() {}
     sickness() {
       for (const i of this.crew)
-        if (touched(this.s.f[i]))
+        if (hasEffects(this.state.fighters[i]))
           this.as(i, () => {
-            if (this.god) return cure(this.p);
-            this.J[Math.max(0, this.p.hitBy - 1)].sickens(0);
+            if (this.god) return cureEffects(this.p);
+            this.J[Math.max(0, this.p.lastHitBy - 1)].sickens(0);
           });
       this.J.forEach((judge, mobNo) => {
-        const mob = this.s.f[mobNo + 1];
-        if (mob.state !== 'dead' && touched(mob)) {
+        const mob = this.state.fighters[mobNo + 1];
+        if (mob.state !== 'dead' && hasEffects(mob)) {
           judge.sickens(1);
           if (mob.state === 'dead') this.beaten(mobNo);
         }
       });
     }
     clocks() {
-      const state = this.s;
-      if (state.lever >= 0 && state.lever < 9) state.lever += STEP;
+      const state = this.state;
+      if (state.leverTime >= 0 && state.leverTime < 9) state.leverTime += STEP_SECONDS;
     } // what else goes on by itself in the level
     sound(state, players) {
       return (
-        Number.isFinite(state.portal) &&
-        Number.isInteger(state.through) &&
-        state.through >= 0 &&
-        state.through <= state.f.length &&
-        (!land.LEVER || Number.isFinite(state.lever)) &&
+        Number.isFinite(state.portalTime) &&
+        Number.isInteger(state.enteredPortal) &&
+        state.enteredPortal >= 0 &&
+        state.enteredPortal <= state.fighters.length &&
+        (!land.LEVER || Number.isFinite(state.leverTime)) &&
         shipshape(state, players, BOXES.length)
       );
     } // whether a state that comes over the network holds what only this level has, see session.js
     // Whom a mob has to do with now: whoever is landing a critical strike on him, or else the one he is after.
     whom(mobNo) {
       const by = this.finisher(mobNo + 1);
-      return by < 0 ? this.s.f[mobNo + 1].hunts : by;
+      return by < 0 ? this.state.fighters[mobNo + 1].huntedPlayer : by;
     }
     // Whom the player is up against now, by the lock or by where the camera looks.
     choose(i) {
-      const state = this.s,
+      const state = this.state,
         player = this.p,
         all = this.mobs.filter(foeNo => this.stands(foeNo) && this.hostile(this.me, foeNo)),
-        near = all.filter(foeNo => far(player, state.f[foeNo]) < ISLAND.near && this.shares(player, state.f[foeNo])),
+        near = all.filter(
+          foeNo => far(player, state.fighters[foeNo]) < LEVEL_ENGINE_RULES.near && this.shares(player, state.fighters[foeNo]),
+        ),
         can = this.targets();
       if (!i.loose) {
-        if (can.includes(i.foe)) player.foe = i.foe;
-        else if (!can.includes(player.foe)) {
+        if (can.includes(i.foe)) player.lockedOnTo = i.foe;
+        else if (!can.includes(player.lockedOnTo)) {
           const hot = can.filter(foeNo => this.after(foeNo));
-          player.foe = this.closest(hot.length ? hot : can);
+          player.lockedOnTo = this.closest(hot.length ? hot : can);
         }
       } else if (near.length) {
         let best = 1e9;
         for (const foeNo of near) {
-          const mob = state.f[foeNo],
+          const mob = state.fighters[foeNo],
             to = this.judge(foeNo).heads(player, mob, i),
             score = this.judge(foeNo).aims(player, mob, to) ? far(player, mob) : 100 + Math.abs(wrap(this.toward(player, mob) - to));
           if (score < best) {
             best = score;
-            player.foe = foeNo;
+            player.lockedOnTo = foeNo;
           }
         }
-      } else if (all.length) player.foe = this.closest(all);
-      if (!(player.state === 'attack' && player.homing && player.mark > 0)) player.mark = player.foe;
+      } else if (all.length) player.lockedOnTo = this.closest(all);
+      if (!(player.state === 'attack' && player.homing && player.sureTarget > 0)) player.sureTarget = player.lockedOnTo;
     }
     // One mob for one step: he fights, walks home, looks into a dead ally, or does what he did before the player came.
     mob(mobNo, idle) {
-      const state = this.s,
-        mob = state.f[mobNo + 1],
+      const state = this.state,
+        mob = state.fighters[mobNo + 1],
         judge = this.J[mobNo],
         bot = this.B[mobNo];
-      if (mob.held_) {
+      if (mob.isPaused) {
         if (!bot) judge.events.length = 0;
         return;
       }
@@ -569,15 +581,15 @@ export const trail = ({ land, objects, kinds, map, tier = 0, far: FAR, boss, kee
       let orders = STILL;
       if (!idle && mob.mood === 'after' && mob.state !== 'dead' && bot) {
         orders = { ...STILL, ...bot.step(judge, mob) };
-        mob.asked = false;
+        mob.sprintHeld = false;
         this.spread(mob, orders);
       }
       judge.events.length = 0;
       bot && (bot.logAt = 0);
-      if (!mob.giant) judge.buttons(mob, orders, idle);
+      if (!mob.isBoss) judge.buttons(mob, orders, idle);
       judge.advance(mob, this.p, orders, idle);
     }
   }
-  Object.assign(Trail.prototype, using, potsAndShotgun);
+  Object.assign(Trail.prototype, toolActions, potsAndShotgun);
   return { Sim: Trail, seat, playerAt, clear };
 };

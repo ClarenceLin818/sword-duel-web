@@ -1,7 +1,7 @@
 // What the Sumo stirs up besides his own body: dust under his feet when he stamps and runs, and round whoever he drops. It only reads the
 // state.
 import { FootDust } from '../../../drawing/foot-dust.js';
-import { SUMO_MOVES, DASHING } from './sumo-moves.js';
+import { SUMO_MOVES, RUN_STEPS } from './sumo-moves.js';
 const STAMPS = [
   ['victory', 1.1],
   ['tackle', 0.66],
@@ -26,20 +26,20 @@ export class Stamps extends FootDust {
           view.bump?.(index === 'victory' ? 0.9 : 0.35);
         }
       if (id === 'tackle' && time > SUMO_MOVES.tackle.run) {
-        const beat = Math.floor(((time - SUMO_MOVES.tackle.run) / DASHING.cycle) * 2);
+        const beat = Math.floor(((time - SUMO_MOVES.tackle.run) / RUN_STEPS.cycle) * 2);
         if (beat !== this.beat) {
           this.beat = beat;
           const [x, z] = this.foot(at, fighter, beat % 2 ? 'l' : 'r');
-          for (let i = 0; i < 3; i++) this.puff(x, z, -Math.sin(fighter.face) * 1.6, -Math.cos(fighter.face) * 1.6, 1.25);
+          for (let i = 0; i < 3; i++) this.puff(x, z, -Math.sin(fighter.facing) * 1.6, -Math.cos(fighter.facing) * 1.6, 1.25);
           giant.onStep?.(1);
         }
       }
-      if (id === 'skid' && fighter.gait > 1)
+      if (id === 'skid' && fighter.runSpeed > 1)
         for (const side of ['r', 'l']) {
           const [x, z] = this.foot(at, fighter, side);
-          this.puff(x, z, Math.sin(fighter.face) * 1.8, Math.cos(fighter.face) * 1.8, 1.3);
+          this.puff(x, z, Math.sin(fighter.facing) * 1.8, Math.cos(fighter.facing) * 1.8, 1.3);
         }
-      if (this.fell) this.ring(at.x + Math.sin(fighter.face) * 1.2, at.z + Math.cos(fighter.face) * 1.2, 8, 1.3, 1);
+      if (this.fell) this.ring(at.x + Math.sin(fighter.facing) * 1.2, at.z + Math.cos(fighter.facing) * 1.2, 8, 1.3, 1);
     }
     this.fell = false;
     this.id = id;

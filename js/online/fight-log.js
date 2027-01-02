@@ -1,17 +1,17 @@
 // The fight log. A duel is decided completely by its buttons, so it is enough to keep those: playing them again gives every
 // hit, block and miss exactly as it happened. It keeps no names, invite codes or internet addresses.
-import { told } from '../rules/effects.js';
-import { seat } from '../engines/boss.js';
-import { BOSSES, bossNo } from '../engines/bosses.js';
+import { effectText } from '../rules/effects.js';
+import { fighterIndexOf } from '../engines/boss.js';
+import { BOSSES, bossIndexOf } from '../engines/bosses.js';
 import { BrawlSim } from '../rules/brawl.js';
-import { MOBS, mobOf } from '../engines/mobs.js';
-import { Sim, TICK, WEAPON_IDS, MAP_IDS, thought, roundNumber } from '../rules/sim.js';
+import { MOBS, mobById } from '../engines/mobs.js';
+import { Sim, TICK_SECONDS, WEAPON_IDS, MAP_IDS, packBotInput, currentRound } from '../rules/sim.js';
 
 // A practice fight, or one against a boss: bossSeed is his seed and who his id. In practice the opponent is kept as mob, his id in mobs.js,
 // with a seed too if he decides for himself.
 // The log: a and b hold both fighters' buttons. t holds what the AI pressed, once for each half tick it was asked. only is the one attack a
 // boss repeats, kept as god is, with its id.
-export class Recorder {
+export class FightRecorder {
   constructor(sim, weapons, map, bossSeed, who = 'toast') {
     this.sim = sim;
     const mob = sim.opts.mob;
@@ -52,10 +52,10 @@ export class Recorder {
 }
 
 // An online duel, up to the last tick both players' buttons are known for.
-export function logOnline(session, start) {
+export function logOnlineFight(session, start) {
   if (!session) return null;
   const known = session.known ?? session.theirs.length;
-  const tickCount = Math.min(known, session.inputs[session.me].length, session.sim.s.tick);
+  const tickCount = Math.min(known, session.inputs[session.me].length, session.sim.state.tick);
   const [first, second, ...more] = session.inputs.map(inputs => inputs.slice(0, tickCount)); // null where someone had left
   return {
     mode: 'online',
@@ -78,9 +78,10 @@ export function logOnline(session, start) {
 }
 
 function createSim(start) {
-  if (start.boss != null) return new BOSSES[bossNo(start.who)].Sim({ seed: start.boss, players: start.players || (start.pair ? 2 : 1) });
+  if (start.boss != null)
+    return new BOSSES[bossIndexOf(start.who)].Sim({ seed: start.boss, players: start.players || (start.pair ? 2 : 1) });
   if (start.sides) return new BrawlSim({ sides: start.sides, team: start.team });
-  return new (start.mob ? mobOf(start.mob).Sim : Sim)({
+  return new (start.mob ? mobById(start.mob).Sim : Sim)({
     practice: start.practice,
     ...(start.mob ? { mob: start.mob } : {}),
     ...(start.seed != null ? { seed: start.seed } : {}),
@@ -88,7 +89,7 @@ function createSim(start) {
 }
 
 // Plays a log again. onTick(sim, events) is called after every tick.
-export function replay(log, onTick) {
+export function replayFight(log, onTick) {
   const start = log.start;
   const sim = createSim(start);
   sim.begin(start.weapons, start.map);
@@ -101,7 +102,7 @@ export function replay(log, onTick) {
     }
     const thoughts = log.t ? [...log.t[tick]] : null;
     const inputs = [log.a[tick], log.b[tick], ...(log.more || []).map(list => list[tick])];
-    sim.tick(inputs, null, thoughts ? () => thought(thoughts.shift()) : undefined);
+    sim.tick(inputs, null, thoughts ? () => packBotInput(thoughts.shift()) : undefined);
     onTick(sim, sim.events.splice(0));
   }
   return sim;
@@ -146,7 +147,7 @@ export const attackName = move => {
 };
 
 // One event in words, or '' for those not worth a line. nameOf(i) names a fighter.
-export function describe(event, nameOf) {
+export function describeEvent(event, nameOf) {
   const doer = nameOf(event.by);
   const other = nameOf(event.vs ?? (event.who == null ? 1 - event.by : event.by === 1 ? event.who : 1));
   const attack = attackName(event.move);
@@ -208,7 +209,7 @@ export function describe(event, nameOf) {
     case 'map':
       return 'The map changes.';
     default:
-      return told(event, doer);
+      return effectText(event, doer);
   }
 }
 
@@ -243,7 +244,7 @@ const pairs = inputs => {
   return runs;
 };
 
-export const unpairs = runs => runs.flatMap(([input, count]) => Array(count).fill(input));
+export const expandRuns = runs => runs.flatMap(([input, count]) => Array(count).fill(input));
 const roundToHundredths = number => Math.round(number * 100) / 100;
 
 const CREW = ['Rooster', 'Heron', 'Yellow', 'Purple'];
@@ -251,11 +252,11 @@ const SAMPLE_FIELDS = ['doing', 'for seconds', 'health', 'posture', 'x', 'z'];
 const TICKS_BETWEEN_SAMPLES = 6;
 
 function sampleFighter(sim, fighter) {
-  const isSprinting = fighter.sprint && fighter.state === 'free';
+  const isSprinting = fighter.sprinting && fighter.state === 'free';
   const doing = fighter.state === 'attack' ? fighter.move : sim.guarding(fighter) ? 'guard' : isSprinting ? 'sprint' : fighter.state;
   return [
     doing,
-    roundToHundredths(fighter.t),
+    roundToHundredths(fighter.stateTime),
     fighter.health,
     roundToHundredths(fighter.posture),
     roundToHundredths(fighter.x),
@@ -264,16 +265,16 @@ function sampleFighter(sim, fighter) {
 }
 
 // The file: readable lines first, then positions ten times a second, then the buttons to play it again from.
-export function write(log, version) {
+export function writeLog(log, version) {
   const { start } = log;
   const fight = [];
   const samples = [];
-  const boss = BOSSES[bossNo(start.who)];
-  const mob = start.mob && start.mob !== 'duelist' ? mobOf(start.mob) : null;
+  const boss = BOSSES[bossIndexOf(start.who)];
+  const mob = start.mob && start.mob !== 'duelist' ? mobById(start.mob) : null;
   const sides = start.sides;
   const playerCount = sides?.length || start.players || (start.pair ? 2 : 1);
   const isTeamAgainstBoss = !sides && playerCount > 1;
-  const me = isTeamAgainstBoss ? seat(log.you) : log.you;
+  const me = isTeamAgainstBoss ? fighterIndexOf(log.you) : log.you;
   const crew = CREW.slice(0, playerCount);
 
   const nameOf = i => {
@@ -284,17 +285,17 @@ export function write(log, version) {
     return playerCount > 2 ? crew[i && i - 1] : 'Friend';
   };
   const describeStart = fighters => {
-    if (sides) return `Fight. ${fighters.map((fighter, i) => `${nameOf(i)}: ${fighter.w}, side ${sides[i] + 1}`).join('; ')}.`;
+    if (sides) return `Fight. ${fighters.map((fighter, i) => `${nameOf(i)}: ${fighter.weapon}, side ${sides[i] + 1}`).join('; ')}.`;
     const others = isTeamAgainstBoss
       ? crew
           .slice(1)
-          .map((name, i) => `${name} the ${fighters[i + 2].w}`)
+          .map((name, i) => `${name} the ${fighters[i + 2].weapon}`)
           .join(', ')
-      : `${mob ? mob.name : 'Heron'} the ${fighters[1].w}`;
-    return `Fight. Rooster has the ${fighters[0].w}, ${others}.`;
+      : `${mob ? mob.name : 'Heron'} the ${fighters[1].weapon}`;
+    return `Fight. Rooster has the ${fighters[0].weapon}, ${others}.`;
   };
   const describeForFile = (event, state) => {
-    const text = event.kind === 'go' ? describeStart(state.f) : describe(event, nameOf);
+    const text = event.kind === 'go' ? describeStart(state.fighters) : describeEvent(event, nameOf);
     if (text) return text;
     const doer = nameOf(event.by);
     if (event.kind === 'swing') return `${doer} ${conjugate(doer, 'start')} ${attackName(event.move)}.`;
@@ -303,20 +304,20 @@ export function write(log, version) {
   };
 
   let tickCount = 0;
-  replay(log, (sim, events) => {
-    const state = sim.s;
-    const round = roundNumber(state);
+  replayFight(log, (sim, events) => {
+    const state = sim.state;
+    const round = currentRound(state);
     for (const event of events) {
       const text = describeForFile(event, state);
-      if (text) fight.push(`Round ${round}, ${formatSeconds(state.now)}: ${text}`);
+      if (text) fight.push(`Round ${round}, ${formatSeconds(state.fightTime)}: ${text}`);
     }
     if (tickCount++ % TICKS_BETWEEN_SAMPLES === 0) {
       samples.push([
-        roundToHundredths(tickCount * TICK),
+        roundToHundredths(tickCount * TICK_SECONDS),
         round,
         state.phase,
         roundToHundredths(sim.dist()),
-        ...state.f.flatMap(fighter => sampleFighter(sim, fighter)),
+        ...state.fighters.flatMap(fighter => sampleFighter(sim, fighter)),
       ]);
     }
   });
@@ -355,7 +356,7 @@ export function write(log, version) {
   });
 }
 
-export const read = text => {
+export const readLog = text => {
   const file = JSON.parse(text);
   const saved = file.replay;
   return {
@@ -364,9 +365,9 @@ export const read = text => {
     endless: saved.endless,
     ...(saved.god ? { god: saved.god } : {}),
     ...(saved.only ? { only: saved.only } : {}),
-    a: unpairs(saved.a),
-    b: unpairs(saved.b),
-    ...(saved.more ? { more: saved.more.map(unpairs) } : {}),
-    t: saved.t && unpairs(saved.t).map(thoughts => (thoughts ? thoughts.split(',').map(Number) : [])),
+    a: expandRuns(saved.a),
+    b: expandRuns(saved.b),
+    ...(saved.more ? { more: saved.more.map(expandRuns) } : {}),
+    t: saved.t && expandRuns(saved.t).map(thoughts => (thoughts ? thoughts.split(',').map(Number) : [])),
   };
 };

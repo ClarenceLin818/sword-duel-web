@@ -1,14 +1,14 @@
 // Connects two browsers directly (WebRTC). PeerJS's free public service only introduces them to each other;
 // after that the duel runs between the two browsers, or through PeerJS's relay when a network blocks direct links.
-import { FLOORS, WEAPON_IDS } from '../rules/sim.js';
-import { bossOf } from '../engines/bosses.js';
+import { ARENA_FLOORS, WEAPON_IDS } from '../rules/sim.js';
+import { validBossId } from '../engines/bosses.js';
 import { runCard } from '../rules/run.js';
 import { LEVELS } from '../definitions/catalog.js';
 import { VERSION } from '../definitions/version.js';
 export { VERSION };
 
 const readWeapon = weapon => (WEAPON_IDS[weapon] ? +weapon : 0);
-const readMap = message => (FLOORS[message.map] ? +message.map : 0);
+const readMap = message => (ARENA_FLOORS[message.map] ? +message.map : 0);
 
 const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const PEER_PREFIX = 'qbd-';
@@ -16,13 +16,13 @@ const PEER_PREFIX = 'qbd-';
 // An invite to fight the boss together starts with boss-, one to a free-for-all or team fight with pvp-,
 // one to a level with its id (catalog.js), like isle-, and one to a Run through several of them with run-,
 // so that whoever opens it knows what they are joining.
-export const newCode = kind =>
+export const newInviteCode = kind =>
   (kind ? kind + '-' : '') + [...crypto.getRandomValues(new Uint8Array(8))].map(byte => CODE_LETTERS[byte % CODE_LETTERS.length]).join('');
 const INVITE_KINDS = ['boss', 'pvp', 'run', ...LEVELS.map(level => level.id)].join('|');
 const KIND_PATTERN = new RegExp(`^(${INVITE_KINDS})-`);
 const CODE_PATTERN = new RegExp(`^#((?:(?:${INVITE_KINDS})-)?[a-z2-9]{8})$`);
-export const kindOf = code => (KIND_PATTERN.exec(code) || [])[1] || '';
-export const codeIn = hash => (CODE_PATTERN.exec(hash) || [])[1];
+export const inviteKindOf = code => (KIND_PATTERN.exec(code) || [])[1] || '';
+export const inviteCodeIn = hash => (CODE_PATTERN.exec(hash) || [])[1];
 
 // For testing on one computer: ?broker=9000 uses a PeerServer on that port. Ignored anywhere but localhost.
 const readLocalBroker = () => {
@@ -42,11 +42,11 @@ const FAILURE_TEXTS = {
 };
 
 // The most players in the boss fight, in a fight between friends and in the levels, the host included.
-export const ROOM = 4;
+export const MAX_PLAYERS = 4;
 
 // Who is on which side of a team fight: those who chose stay there,
 // the others fill up the smaller side in the order they joined.
-export const split = cards => {
+export const splitIntoTeams = cards => {
   const sizes = [0, 1].map(side => cards.filter(card => card.side === side).length);
   return cards.map(card => {
     if (card.side === 0 || card.side === 1) return card.side;
@@ -56,11 +56,11 @@ export const split = cards => {
   });
 };
 
-export const uneven = sides => new Set(sides).size < 2; // nobody to fight
+export const hasEmptyTeam = sides => new Set(sides).size < 2; // nobody to fight
 
 // The host is connected to everyone else, and the others only to the host. In a duel the fight starts as soon as the
 // friend is connected. Any other invite has a waiting room instead, and the host starts the fight for everyone in it.
-export class Net {
+export class Connection {
   // on: { open(), room(list, busy, me, mode, boss, level), start(info), message(message, player), left(player),
   //       gone(), fail(text) }
   // info: { n, me, rtt, names, weapons, map, seed, id, mode, sides, boss, level, run }.
@@ -86,7 +86,7 @@ export class Net {
     this.describeSelf = describeSelf;
   }
   get kind() {
-    return kindOf(this.code);
+    return inviteKindOf(this.code);
   }
   get hasRoom() {
     return !!this.kind;
@@ -139,7 +139,7 @@ export class Net {
   // One connection. them: what the other side said about itself. ready: measured and in the waiting room.
   // player: the number in the fight that is on, or 0 for none.
   adopt(channel) {
-    if (this.links.length >= (this.me === 1 || !this.hasRoom ? 1 : ROOM - 1)) {
+    if (this.links.length >= (this.me === 1 || !this.hasRoom ? 1 : MAX_PLAYERS - 1)) {
       channel.on('open', () => {
         channel.send({ t: 'no', why: 'full' });
         setTimeout(() => channel.close(), 500);
@@ -191,16 +191,23 @@ export class Net {
         this.roomCount = message.k;
         clearTimeout(this.joinTimer);
         this.isInRoom = true;
-        this.players = message.list.slice(0, ROOM).map(readCard);
-        this.on.room(this.players, !!message.busy, message.you | 0, readMode(message), bossOf(message.boss), readLevel(message));
+        this.players = message.list.slice(0, MAX_PLAYERS).map(readCard);
+        this.on.room(this.players, !!message.busy, message.you | 0, readMode(message), validBossId(message.boss), readLevel(message));
       } else if (message.t === 'go' && link.them && Array.isArray(message.names) && Array.isArray(message.weapons)) {
         const count = message.names.length;
         const me = message.me | 0;
-        if (count < 2 || count > ROOM || me < 1 || me >= count || message.weapons.length !== count || !(message.id > this.fightCount))
+        if (
+          count < 2 ||
+          count > MAX_PLAYERS ||
+          me < 1 ||
+          me >= count ||
+          message.weapons.length !== count ||
+          !(message.id > this.fightCount)
+        )
           return;
         const mode = readMode(message);
         const sides = mode === 'team' && Array.isArray(message.sides) ? message.sides.map(side => side & 1) : [];
-        if (mode === 'team' && (sides.length !== count || uneven(sides))) return;
+        if (mode === 'team' && (sides.length !== count || hasEmptyTeam(sides))) return;
         this.fightCount = message.id;
         clearTimeout(this.joinTimer);
         this.isInRoom = this.live = true;
@@ -215,7 +222,7 @@ export class Net {
           id: message.id | 0,
           mode,
           sides,
-          boss: bossOf(message.boss),
+          boss: validBossId(message.boss),
           level: readLevel(message),
           ...(this.kind === 'run' && { run: runCard(message.run, count) }),
         });
@@ -240,7 +247,7 @@ export class Net {
     const roomCount = ++this.roomCount;
     const { mode, boss, level } = this.describeSelf();
     this.players = [this.createCard(), ...readyLinks.map(link => link.them)].map(readCard);
-    const sides = split(this.players);
+    const sides = splitIntoTeams(this.players);
     this.players.forEach((card, i) => {
       card.side = sides[i];
     });
@@ -257,7 +264,7 @@ export class Net {
         level,
       }),
     );
-    this.on.room(this.players, this.live, 0, readMode({ mode }), bossOf(boss), readLevel({ level }));
+    this.on.room(this.players, this.live, 0, readMode({ mode }), validBossId(boss), readLevel({ level }));
   }
 
   // This player has another name or weapon now.
@@ -274,8 +281,8 @@ export class Net {
     if (this.me !== 0 || !readyLinks.length) return;
     const cards = [this.createCard(), ...readyLinks.map(link => link.them)];
     const mode = readMode(host);
-    const sides = mode === 'team' ? split(cards.map(readCard)) : [];
-    if (this.kind === 'pvp' && mode === 'team' && uneven(sides)) return;
+    const sides = mode === 'team' ? splitIntoTeams(cards.map(readCard)) : [];
+    if (this.kind === 'pvp' && mode === 'team' && hasEmptyTeam(sides)) return;
     this.live = true;
     const id = ++this.fightCount;
     const info = {
@@ -287,7 +294,7 @@ export class Net {
       id,
       mode,
       sides,
-      boss: bossOf(host.boss),
+      boss: validBossId(host.boss),
       level: readLevel(host),
       ...(this.kind === 'run' && {
         run: runCard(host.run([0, ...readyLinks.map(link => link.player || -1)]), cards.length),

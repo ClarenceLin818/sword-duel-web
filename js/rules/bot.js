@@ -1,32 +1,32 @@
 // The AI opponent. It looks at the other fighter the way a person does (late, by its reaction time) and answers by
 // holding and releasing the same buttons a person has. It never reads the other player's buttons.
-import { ASIDE } from '../definitions/numbers.js';
+import { SIDESTEP_DISTANCE } from '../definitions/numbers.js';
 import {
-  ARMS,
-  rate,
-  tempo,
-  ATTACKS,
-  RULES,
+  WEAPON_STATS,
+  attackSpeedOf,
+  currentAttackSpeed,
+  COMBO_ATTACKS,
+  FIGHT_RULES,
   RIPOSTE,
   SPRINT,
   SPECIAL,
-  THROW,
+  THROW_RULES,
   DASH,
   ROLL,
   JUMP,
-  MOBILE,
+  DODGE_MOVES,
   JUMP_CLEARS,
-  SPIN,
-  dives,
-  tipOf,
+  SPIN_ATTACK,
+  diveDistanceLeft,
+  diveTipDistance,
 } from './sim.js';
 import { flightTime } from '../definitions/throw-rules.js';
 import { CRITICAL } from '../definitions/special-attacks.js';
-const arm = fighter => ARMS[fighter.w];
+const arm = fighter => WEAPON_STATS[fighter.weapon];
 // When an attack reaches someone straight ahead. A wide sweep starts to hit at the side first, and gives this as ahead.
 const contact = moveData => moveData.ahead ?? moveData.hit;
-// The thrown weapon is still in the air. flyFor keeps its last value while the weapon lies on the floor.
-const flying = fighter => fighter.flyFor >= 0 && fighter.restAt < 0;
+// The thrown weapon is still in the air. flyTime keeps its last value while the weapon lies on the floor.
+const flying = fighter => fighter.flyTime >= 0 && fighter.restAt < 0;
 const STRIKE = CRITICAL; // from how far away a critical strike can start, in metres, and how far into the stagger, in seconds
 // No block helps against an attack that flashes, so part of its skill at blocking goes into getting out of the way. So does all of its
 // skill at parrying if the flash is red; a yellow one it parries as often as any other blow.
@@ -36,7 +36,7 @@ const AGAIN = 0.15,
   WARIEST = 0.75; // see aside
 const HOP = 20; // seconds it remembers that someone jumped over its slash
 const JAB = 0.6; // how much of its counter chance it strikes into the wind-up of a charged attack
-const PRESETS = {
+const BOT_PRESETS = {
   easy: {
     reaction: 0.35,
     parry: 0.1,
@@ -127,7 +127,7 @@ const PRESETS = {
 // attackChoice: any | 1 | 2 | 3 | thrust
 class Bot {
   constructor(set = {}, random = Math.random) {
-    this.set = { mode: 'full', attackChoice: 'any', hold: false, ...PRESETS.normal, ...set };
+    this.set = { mode: 'full', attackChoice: 'any', hold: false, ...BOT_PRESETS.normal, ...set };
     this.rnd = random;
     this.reset();
   }
@@ -171,10 +171,10 @@ class Bot {
 
   step(duel, me) {
     const settings = this.set,
-      foe = duel.s.f[0],
-      now = duel.s.now,
+      foe = duel.state.fighters[0],
+      now = duel.state.fightTime,
       buttons = (this.out = { attack: false, block: false, dash: false, roll: false, jump: false, sprint: false, forward: 0, side: 0 });
-    if (duel.s.phase !== 'fight') return buttons;
+    if (duel.state.phase !== 'fight') return buttons;
     this.watch(foe, now);
     for (; this.logAt < duel.events.length; this.logAt++) this.notice(duel.events[this.logAt], me, foe, now);
     if (settings.mode === 'idle') {
@@ -201,7 +201,7 @@ class Bot {
   sprint(buttons, duel, me, foe, now) {
     const settings = this.set,
       distance = duel.dist(),
-      brake = (SPRINT.forward ** 2 - RULES.run ** 2) / (2 * RULES.accel),
+      brake = (SPRINT.forward ** 2 - FIGHT_RULES.run ** 2) / (2 * FIGHT_RULES.accel),
       edge = arm(foe).M.slash1.reach + 1.6 + brake; // so that it is down to a run where the fight happens
     if (
       settings.mode !== 'full' ||
@@ -239,7 +239,10 @@ class Bot {
     const x = last ? (foe.x - last.x) / elapsed : 0,
       z = last ? (foe.z - last.z) / elapsed : 0;
     this.last = { x: foe.x, z: foe.z, now };
-    this.going = last && Math.hypot(x, z) < 0.7 * Math.hypot(foe.vx, foe.vz) ? { vx: x, vz: z } : { vx: foe.vx, vz: foe.vz };
+    this.going =
+      last && Math.hypot(x, z) < 0.7 * Math.hypot(foe.velocityX, foe.velocityZ)
+        ? { vx: x, vz: z }
+        : { vx: foe.velocityX, vz: foe.velocityZ };
   }
   // How close it must be for a slash to land on someone running away, or null if they are not, or can't be caught that way.
   // The speed it has when it swings carries it on for a moment. The fighters can't get closer than two radii.
@@ -248,8 +251,8 @@ class Bot {
       along = fighter => ((foe.x - me.x) * fighter.vx + (foe.z - me.z) * fighter.vz) / (distance || 1),
       away = along(this.going),
       mine = speed ?? Math.max(0, along(me));
-    const reach = moveData.travel - 0.15 + (mine * mine) / (2 * RULES.accel) - away * moveData.hit;
-    return away > 2 && reach >= 2 * RULES.radius ? reach : null;
+    const reach = moveData.travel - 0.15 + (mine * mine) / (2 * FIGHT_RULES.accel) - away * moveData.hit;
+    return away > 2 && reach >= 2 * FIGHT_RULES.radius ? reach : null;
   }
   // What happened since the last step. These are all things a player can see on screen.
   notice(event, me, foe, now) {
@@ -267,7 +270,7 @@ class Bot {
       if (event.move === 'sprintAttack') this.rushed = now;
       if (event.move === 'dashAttack') this.dashes = [now, ...this.dashes].slice(0, 2);
       this.seen = {
-        start: event.move === 'jumpAttack' ? event.t - foe.t : event.t, // the jump attack runs on the jump's own clock
+        start: event.move === 'jumpAttack' ? event.t - foe.stateTime : event.t, // the jump attack runs on the jump's own clock
         move: event.move,
         at: event.t + delay,
         full,
@@ -314,7 +317,7 @@ class Bot {
       settings.mode === 'full' &&
       me.state === 'attack' &&
       me.move.startsWith('slash') &&
-      me.t < arm(me).M[me.move].hit
+      me.stateTime < arm(me).M[me.move].hit
     )
       this.hopped = now;
     // Nobody can block between landing from a jump and JUMP.block, so a jump can be answered with a slash timed for the landing. A mob
@@ -323,7 +326,7 @@ class Bot {
       event.kind === 'jump' &&
       event.by === foe &&
       settings.mode === 'full' &&
-      !(me.mob && settings.aside) &&
+      !(me.enemyKind && settings.aside) &&
       !this.jumps.length &&
       me.armed &&
       this.rnd() < settings.counter
@@ -359,21 +362,25 @@ class Bot {
   // When a thrown weapon gets here, with the gap closing as fast as it does now.
   arrival(duel, me, foe, now, seen) {
     const distance = duel.dist(),
-      touch = THROW.size + THROW.body,
-      close = -((foe.x - me.x) * (foe.vx - me.vx) + (foe.z - me.z) * (foe.vz - me.vz)) / (distance || 1);
-    const own = ((foe.x - me.x) * me.vx + (foe.z - me.z) * me.vz) / (distance || 1); // how fast this fighter walks into it
+      touch = THROW_RULES.size + THROW_RULES.body,
+      close = -((foe.x - me.x) * (foe.velocityX - me.velocityX) + (foe.z - me.z) * (foe.velocityZ - me.velocityZ)) / (distance || 1);
+    const own = ((foe.x - me.x) * me.velocityX + (foe.z - me.z) * me.velocityZ) / (distance || 1); // how fast this fighter walks into it
     if (flying(foe))
       return (
         now +
         Math.max(
           0,
-          this.flies(foe.w, Math.hypot(me.x - foe.flyX, me.z - foe.flyZ) - THROW.ahead - touch + own * foe.flyFor, own, foe.flyK) -
-            foe.flyFor,
+          this.flies(
+            foe.weapon,
+            Math.hypot(me.x - foe.flyX, me.z - foe.flyZ) - THROW_RULES.ahead - touch + own * foe.flyTime,
+            own,
+            foe.flyPower,
+          ) - foe.flyTime,
         )
       );
-    const wait = Math.max(0, THROW.release - foe.t);
-    // while they hold it drawn back, foe.t stands still and it could come any moment
-    return now + wait + this.flies(foe.w, distance - close * wait - THROW.ahead - touch, own, foe.draw);
+    const wait = Math.max(0, THROW_RULES.release - foe.stateTime);
+    // while they hold it drawn back, foe.stateTime stands still and it could come any moment
+    return now + wait + this.flies(foe.weapon, distance - close * wait - THROW_RULES.ahead - touch, own, foe.drawPower);
   }
   // Seconds a thrown weapon needs for this gap when its target walks towards it. It slows down on the way, so the walk is worked in step by
   // step.
@@ -385,23 +392,23 @@ class Bot {
   // Decide how and when to dodge the attack that lands at hit, or return null when it is too late.
   planDodge(duel, me, foe, now, hit, move) {
     if (move === 'throw')
-      return hit - now < 0.1 || me.coolAt > hit - 0.15
+      return hit - now < 0.1 || me.dodgeReadyAt > hit - 0.15
         ? null
         : { key: 'roll', at: Math.max(now, hit - 0.15), forward: 0, side: this.rnd() < 0.5 ? -1 : 1, reply: false, thrown: true };
     const settings = this.set,
-      clear = JUMP_CLEARS[foe.w][ATTACKS.indexOf(move)],
+      clear = JUMP_CLEARS[foe.weapon][COMBO_ATTACKS.indexOf(move)],
       late = Math.max(now, this.lockedTill) + 0.02;
     // From far enough away it walks out of reach of a charged attack.
     if (
       move === 'thrust' &&
       me.state === 'free' &&
-      duel.dist() + RULES.run * Math.max(0, hit - late - 0.15) >= arm(foe).M.thrust.travel + 0.25 &&
-      this.room(duel, me, foe, Math.PI, Math.max(0.3, RULES.run * (hit - late)))
+      duel.dist() + FIGHT_RULES.run * Math.max(0, hit - late - 0.15) >= arm(foe).M.thrust.travel + 0.25 &&
+      this.room(duel, me, foe, Math.PI, Math.max(0.3, FIGHT_RULES.run * (hit - late)))
     )
       return { key: 'walk' };
     if (clear && this.rnd() < settings.jump && late <= hit - clear[0] - 0.02)
       return { key: 'jump', at: Math.max(late, hit - this.between(clear[0] + 0.02, clear[1] - 0.02)), forward: 0, side: 0 };
-    if (me.coolAt > hit - 0.12) return null; // still waiting from the last dash or roll
+    if (me.dodgeReadyAt > hit - 0.12) return null; // still waiting from the last dash or roll
     // The hit has to fall inside the safe time for as long as the weapon can hit, 0.10 s. That leaves 0.05 to 0.25 s before
     // the hit for the roll, and 0.04 to 0.10 s for the dash, so a dash straight through is a last resort or a flourish.
     if (late > hit - 0.07 || this.rnd() < settings.through * (move === 'jumpAttack' ? 3 : 1))
@@ -421,7 +428,7 @@ class Bot {
   stepAside(buttons, duel, me, foe, now) {
     if (!duel.canMove(me, 'dash')) return;
     const first = this.rnd() < 0.5 ? -1 : 1,
-      side = [first, -first].find(way => this.room(duel, me, foe, (-way * Math.PI) / 2, ASIDE));
+      side = [first, -first].find(way => this.room(duel, me, foe, (-way * Math.PI) / 2, SIDESTEP_DISTANCE));
     if (!side) return;
     buttons.dash = true;
     buttons.side = side;
@@ -476,13 +483,13 @@ class Bot {
     const noticed = this.seen,
       thrown = noticed?.move === 'throw',
       far = thrown && flying(foe);
-    const swinging = far || (foe.state === 'attack' && foe.t < arm(foe).M[foe.move].end + 0.05);
+    const swinging = far || (foe.state === 'attack' && foe.stateTime < arm(foe).M[foe.move].end + 0.05);
     if (!seen || !swinging) {
       if (seen && (seen.roll || seen.dodge)) this.seen = null;
       return;
     }
     const lands = move =>
-      move === 'throw' ? this.arrival(duel, me, foe, now, seen) : seen.start + contact(arm(foe).M[move]) / rate(foe, move);
+      move === 'throw' ? this.arrival(duel, me, foe, now, seen) : seen.start + contact(arm(foe).M[move]) / attackSpeedOf(foe, move);
     if (now < seen.at) return;
     if (this.string) {
       if (me.state !== 'attack' || !duel.free(me)) return;
@@ -490,7 +497,7 @@ class Bot {
       this.wait(now);
     } // from here its own attack can be left for a block
     const leap = seen.move === 'jumpAttack',
-      spin = seen.move === SPIN.move,
+      spin = seen.move === SPIN_ATTACK.move,
       heavy = leap || spin || (seen.thrustAt && now >= seen.thrustAt),
       known = thrown || heavy,
       only = settings.mode === 'dodge',
@@ -521,7 +528,7 @@ class Bot {
         return;
       }
     }
-    if (leap && me.mob && !seen.asked) {
+    if (leap && me.enemyKind && !seen.asked) {
       seen.asked = true;
       if (settings.mode === 'full' && this.rnd() < Math.min(WARIEST, settings.aside + AGAIN * this.habit(this.jumps, now)))
         this.stepAside(buttons, duel, me, foe, now);
@@ -555,9 +562,9 @@ class Bot {
     }
     // A throw drawn far back comes faster. It sees the arm go back, and then rather gets out of the way, with the same chance as from a red
     // attack. It can only react to the letting go once it has seen that.
-    if (thrown && !far && foe.t <= THROW.draw.at + 1e-6) seen.loose = now + settings.reaction * 0.5;
-    const eyes = foe.draw > 0 ? (seen.loose ?? now) : now;
-    if (thrown && !far && foe.draw >= 0.5 && !seen.drawn) {
+    if (thrown && !far && foe.stateTime <= THROW_RULES.draw.at + 1e-6) seen.loose = now + settings.reaction * 0.5;
+    const eyes = foe.drawPower > 0 ? (seen.loose ?? now) : now;
+    if (thrown && !far && foe.drawPower >= 0.5 && !seen.drawn) {
       seen.drawn = true;
       if (!seen.dodge && settings.mode === 'full' && settings.dodge > 0 && this.rnd() < this.evades(me, false, now))
         seen.dodge = this.planDodge(duel, me, foe, now, lands('throw'), 'throw');
@@ -596,13 +603,13 @@ class Bot {
     // Parry: press so the hit lands inside the window. The bot knows the timing of each attack, not its outcome.
     if (seen.pressAt == null) {
       const hit = lands(move);
-      const mashed = now - me.lastBlockAt < RULES.mashGap && hit - me.lastBlockAt < RULES.mashGap + 0.1,
-        window = mashed ? RULES.mashedWindow : RULES.parryWindow;
+      const mashed = now - me.lastBlockAt < FIGHT_RULES.mashGap && hit - me.lastBlockAt < FIGHT_RULES.mashGap + 0.1,
+        window = mashed ? FIGHT_RULES.mashedWindow : FIGHT_RULES.parryWindow;
       seen.pressAt = hit - window * (0.2 + 0.6 * seen.lead);
     }
     if (thrown && now < seen.pressAt) {
       const hit = lands('throw');
-      seen.pressAt = Math.max(eyes, hit - RULES.parryWindow * (0.2 + 0.6 * seen.lead));
+      seen.pressAt = Math.max(eyes, hit - FIGHT_RULES.parryWindow * (0.2 + 0.6 * seen.lead));
     } // the gap may have changed
     buttons.block = now >= seen.pressAt;
   }
@@ -627,7 +634,7 @@ class Bot {
     if (settings.mode !== 'full' || settings.hold || settings.throws <= 0) return false;
     // Drawing it back: until it has had enough, or they come too near to wait any longer.
     if (toss?.draw && me.state === 'attack' && me.move === 'throw' && me.armed) {
-      buttons.attack = me.drawFor < toss.draw && duel.dist() > 2.5;
+      buttons.attack = me.drawTime < toss.draw && duel.dist() > 2.5;
       this.thought = 'Drawing back its throw';
       if (buttons.attack) return true;
     }
@@ -643,26 +650,26 @@ class Bot {
       return true;
     }
     const distance = duel.dist(),
-      away = ((foe.x - me.x) * foe.vx + (foe.z - me.z) * foe.vz) / (distance || 1),
+      away = ((foe.x - me.x) * foe.velocityX + (foe.z - me.z) * foe.velocityZ) / (distance || 1),
       open =
         foe.armed &&
         !this.reds(now) &&
         distance >= 3.5 &&
         distance <= 7 &&
-        !(foe.state === 'attack' && foe.t <= arm(foe).M[foe.move].end) &&
-        !MOBILE[foe.state];
+        !(foe.state === 'attack' && foe.stateTime <= arm(foe).M[foe.move].end) &&
+        !DODGE_MOVES[foe.state];
     if (!open) {
       this.chance = false;
       return false;
     }
-    if (this.chance || me.thrown || me.state !== 'free' || buttons.block || this.string) return false;
+    if (this.chance || me.hasThrown || me.state !== 'free' || buttons.block || this.string) return false;
     // Twice as likely when they can't answer at once, or are running away.
     this.chance = true;
     // one decision each time such a moment starts
     if (this.rnd() >= settings.throws * (away > 2 || foe.state !== 'free' ? 1 : 0.5)) return false;
     this.toss = {
-      at: now + THROW.held + 0.03,
-      draw: settings.draws > 0 && distance >= 4 && this.rnd() < settings.draws ? this.between(0.5, 1.1) * THROW.draw.full : 0,
+      at: now + THROW_RULES.held + 0.03,
+      draw: settings.draws > 0 && distance >= 4 && this.rnd() < settings.draws ? this.between(0.5, 1.1) * THROW_RULES.draw.full : 0,
     };
     buttons.block = buttons.soft = true;
     return true;
@@ -687,7 +694,7 @@ class Bot {
       dz = toZ / far;
     const along = (foe.x - me.x) * dx + (foe.z - me.z) * dz,
       off = (foe.x - me.x) * dz - (foe.z - me.z) * dx,
-      between = along > 0 && along < far - 0.3 && Math.abs(off) < 1.2 && far > THROW.pick;
+      between = along > 0 && along < far - 0.3 && Math.abs(off) < 1.2 && far > THROW_RULES.pick;
     if (between && distance < 3) {
       const turn = (off > 0 ? -1 : 1) * Math.min(1.3, 1.6 / Math.max(0.9, distance)),
         cos = Math.cos(turn),
@@ -751,12 +758,12 @@ class Bot {
   }
   // Someone who keeps jumping or dashing can't do it again before a slash started now has landed.
   grounded(foe, moves, now) {
-    if (foe.state === 'recoil' || now < foe.lockUntil || !foe.armed) return true;
+    if (foe.state === 'recoil' || now < foe.lockedUntil || !foe.armed) return true;
     if (foe.state !== 'attack') return false;
     const moveData = arm(foe).M[foe.move];
     return (
-      foe.t > moveData.hit + (foe.move === 'jumpAttack' ? 0.04 : 0) &&
-      foe.t + moves.slash1.hit * tempo(foe) <
+      foe.stateTime > moveData.hit + (foe.move === 'jumpAttack' ? 0.04 : 0) &&
+      foe.stateTime + moves.slash1.hit * currentAttackSpeed(foe) <
         (foe.move === 'dashAttack' ? moveData.guard + 0.04 : foe.move === 'jumpAttack' ? moveData.total + 0.02 : moveData.total + 0.1)
     );
   }
@@ -768,7 +775,7 @@ class Bot {
     if (foe.state !== 'stagger') this.staggerAt = null;
     if (now < this.lockedTill) return; // just parried
     if (now < this.pounce) {
-      if (buttons.dash || (me.state === 'dash' && me.t < DASH.act) || (me.state !== 'dash' && me.state !== 'free')) return;
+      if (buttons.dash || (me.state === 'dash' && me.stateTime < DASH.act) || (me.state !== 'dash' && me.state !== 'free')) return;
       this.pounce = -9;
       if (distance <= moves.slash1.travel) {
         this.string = { slashes: settings.combo, begun: false, until: now + 0.1 };
@@ -791,7 +798,7 @@ class Bot {
         /^(thrust|charge)/.test(me.move) ||
         me.move === 'slash' + string.slashes ||
         (string.move && string.move !== 'rollAttack');
-      if (me.state === 'attack' && last && me.t >= moves[me.move].guard && string.back == null) {
+      if (me.state === 'attack' && last && me.stateTime >= moves[me.move].guard && string.back == null) {
         string.back =
           settings.mode === 'full' &&
           !settings.hold &&
@@ -813,14 +820,14 @@ class Bot {
       }
       if (string.move && me.state !== 'attack') return; // already pressed
       if (string.thrust) {
-        buttons.attack = me.state !== 'attack' || me.t < 0.2;
+        buttons.attack = me.state !== 'attack' || me.stateTime < 0.2;
         return;
       }
       if (me.state !== 'attack') {
         buttons.attack = true;
         return;
       }
-      if (string.charge && me.move === 'slash' + string.slashes && me.t < 0.2 && foe.state !== 'stagger') {
+      if (string.charge && me.move === 'slash' + string.slashes && me.stateTime < 0.2 && foe.state !== 'stagger') {
         buttons.attack = true;
         return;
       } // still held, so it becomes the charged attack
@@ -830,13 +837,13 @@ class Bot {
       if (
         (count === 2 && now - this.rushed < 6 && foe.state !== 'stagger') ||
         (foe.state === 'stagger' && !this.strikes) ||
-        ((foe.state === 'jump' || foe.move === 'jumpAttack') && foe.t >= settings.reaction * 0.5) ||
+        ((foe.state === 'jump' || foe.move === 'jumpAttack') && foe.stateTime >= settings.reaction * 0.5) ||
         (this.evasive(now) && foe.state !== 'stagger') ||
-        (foe.state === 'roll' && this.rolls > 0 && foe.t >= settings.reaction * 0.5) ||
-        (foe.move === 'throw' && foe.t >= settings.reaction * 0.5 && distance > moves.slash1.travel)
+        (foe.state === 'roll' && this.rolls > 0 && foe.stateTime >= settings.reaction * 0.5) ||
+        (foe.move === 'throw' && foe.stateTime >= settings.reaction * 0.5 && distance > moves.slash1.travel)
       )
         string.slashes = count; // the rest would miss, or be a strike it doesn't go for
-      buttons.attack = count < string.slashes && moveData.next && me.t > moveData.chain - 0.06;
+      buttons.attack = count < string.slashes && moveData.next && me.stateTime > moveData.chain - 0.06;
       return;
     }
     const press = this.press;
@@ -846,7 +853,12 @@ class Bot {
         if (now >= press.at) {
           this.press = null;
           if (
-            distance <= (press.from === 'jump' ? dives(me) + tipOf(me) + 0.25 : press.from === 'roll' ? moves.rollAttack.travel - 0.3 : 9)
+            distance <=
+            (press.from === 'jump'
+              ? diveDistanceLeft(me) + diveTipDistance(me) + 0.25
+              : press.from === 'roll'
+                ? moves.rollAttack.travel - 0.3
+                : 9)
           ) {
             // a roll past them may end too far away
             this.string = { slashes: press.from === 'roll' ? 3 : 1, move: press.from + 'Attack', begun: false, until: now + 0.6 };
@@ -858,7 +870,7 @@ class Bot {
       }
       if (now > press.at + 0.3) this.press = null;
     }
-    if (MOBILE[me.state] && me.t < MOBILE[me.state].block) return;
+    if (DODGE_MOVES[me.state] && me.stateTime < DODGE_MOVES[me.state].block) return;
     const landing = this.landing;
     if (landing) {
       if (now > landing.last || distance > moves.slash1.reach + 1.5) this.landing = null;
@@ -881,7 +893,7 @@ class Bot {
         (((foe.state === 'jump' || foe.move === 'jumpAttack') && this.jumps.length > 0) ||
           ((foe.state === 'roll' || foe.move === 'rollAttack') && this.rolls > 0) ||
           ((foe.state === 'dash' || foe.move === 'dashAttack') && this.evasive(now))) &&
-        (foe.state === 'attack' ? foe.t <= arm(foe).M[foe.move].end : foe.t >= settings.reaction * 0.5),
+        (foe.state === 'attack' ? foe.stateTime <= arm(foe).M[foe.move].end : foe.stateTime >= settings.reaction * 0.5),
       threatened = settings.mode === 'full' && (above || flying(foe) || (this.seen && now >= this.seen.at && foe.state === 'attack'));
     if (
       !threatened &&
@@ -895,16 +907,16 @@ class Bot {
       // A staggered opponent can be struck down: run in and press attack as soon as the strike can start.
       if (
         foe.state === 'stagger' &&
-        STRIKE.from[me.w] &&
+        STRIKE.from[me.weapon] &&
         settings.attackChoice === 'any' &&
-        foe.t <= STRIKE.until + (this.strikes ? -0.05 : 0.05)
+        foe.stateTime <= STRIKE.until + (this.strikes ? -0.05 : 0.05)
       ) {
         if (!down) return; // hasn't noticed yet, and any attack now would be a strike
         if (!this.strikes) {
           this.thought = 'Letting you get up';
           return;
         }
-        if (distance <= STRIKE.from[me.w] - 0.05) {
+        if (distance <= STRIKE.from[me.weapon] - 0.05) {
           this.next = null;
           this.string = { slashes: 1, begun: false, until: now + 0.1 };
           this.thought = 'Critical strike';
@@ -936,7 +948,7 @@ class Bot {
         this.slips(me, foe, distance, now)
       ) {
         const sprint = moves.sprintAttack,
-          speed = ((foe.x - me.x) * me.vx + (foe.z - me.z) * me.vz) / (distance || 1),
+          speed = ((foe.x - me.x) * me.velocityX + (foe.z - me.z) * me.velocityZ) / (distance || 1),
           rolls = foe.state === 'roll',
           away = rolls ? ROLL.distance / ROLL.total : ((foe.x - me.x) * this.going.vx + (foe.z - me.z) * this.going.vz) / (distance || 1);
         buttons.forward = 1;
@@ -946,8 +958,8 @@ class Bot {
         this.thought = 'Chasing';
         if (
           speed > SPECIAL.sprintSpeed &&
-          (!rolls || foe.t + sprint.hit > ROLL.safe[1] + 0.02) &&
-          now + sprint.hit + 0.05 <= this.rolled[0] + ROLL.total + RULES.coolDown &&
+          (!rolls || foe.stateTime + sprint.hit > ROLL.safe[1] + 0.02) &&
+          now + sprint.hit + 0.05 <= this.rolled[0] + ROLL.total + FIGHT_RULES.coolDown &&
           distance - sprint.travel + Math.max(0, away) * sprint.hit <= -0.1
         ) {
           this.next = null;
@@ -974,9 +986,9 @@ class Bot {
         next.run =
           flee > 2 &&
           this.chaseReach(me, foe, distance, SPRINT.forward) == null &&
-          sprint.travel - 0.2 - flee * sprint.hit >= 2 * RULES.radius;
+          sprint.travel - 0.2 - flee * sprint.hit >= 2 * FIGHT_RULES.radius;
         if (next.run) next.moving = 'sprint';
-        const speed = ((foe.x - me.x) * me.vx + (foe.z - me.z) * me.vz) / (distance || 1),
+        const speed = ((foe.x - me.x) * me.velocityX + (foe.z - me.z) * me.velocityZ) / (distance || 1),
           moveData = moves[next.moving + 'Attack'];
         if (next.run) {
           buttons.forward = 1;
@@ -1109,4 +1121,4 @@ class Bot {
   }
 }
 
-export { Bot, PRESETS };
+export { Bot, BOT_PRESETS };

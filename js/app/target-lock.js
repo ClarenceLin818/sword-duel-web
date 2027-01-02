@@ -1,5 +1,5 @@
 // Whom the player is locked on to: when the lock begins and ends, and how it moves from one enemy to the next.
-import { aimed } from './input.js';
+import { chooseTarget } from './input.js';
 
 export function createTargetLock({ G: game, input }) {
   const settings = game.S;
@@ -10,10 +10,10 @@ export function createTargetLock({ G: game, input }) {
   };
   // The one of these the player looks at most nearly. Whoever is after somebody comes first unless he is far off to the side.
   const ahead = list => {
-    const state = game.sim.s,
-      me = state.f[game.me],
+    const state = game.sim.state,
+      me = state.fighters[game.me],
       costOf = i => {
-        const target = state.f[i],
+        const target = state.fighters[i],
           angle = Math.atan2(target.x - me.x, target.z - me.z) - game.sim.sight(me, target, game.yaw());
         return (
           Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) +
@@ -57,11 +57,11 @@ export function createTargetLock({ G: game, input }) {
   };
   // The lock in a free-for-all or a team fight: it ends when the one it holds falls, instead of moving on to the next one.
   const holds = () => {
-    const state = game.sim.s,
+    const state = game.sim.state,
       now = game.gripped;
     game.gripped = -1;
-    if (!input.locked || state.f[game.me].state === 'dead') return;
-    if (state.f[now]?.state === 'dead' && game.sim.targets(game.me).length) {
+    if (!input.locked || state.fighters[game.me].state === 'dead') return;
+    if (state.fighters[now]?.state === 'dead' && game.sim.targets(game.me).length) {
       input.locked = false;
       input.foe = -1;
     } else game.gripped = game.foe;
@@ -69,17 +69,17 @@ export function createTargetLock({ G: game, input }) {
   // Locks on to the enemy the mouse is aimed at, if it has turned far enough towards one.
   const sway = () => {
     if (!input.off) return;
-    const state = game.sim.s,
-      me = state.f[game.me],
+    const state = game.sim.state,
+      me = state.fighters[game.me],
       reachable = inReach(),
       now = reachable.includes(input.foe) ? input.foe : game.foe,
-      directionTo = i => Math.atan2(state.f[i].x - me.x, state.f[i].z - me.z),
+      directionTo = i => Math.atan2(state.fighters[i].x - me.x, state.fighters[i].z - me.z),
       rest = reachable.filter(i => i !== now);
     if (!rest.length) {
       input.off = 0;
       return;
     }
-    const change = aimed(
+    const change = chooseTarget(
       input.off,
       rest.map(i => {
         const angle = directionTo(now) - directionTo(i);
@@ -93,11 +93,11 @@ export function createTargetLock({ G: game, input }) {
   };
   // Locks on to the next enemy to the right (1) or left (-1) on the screen.
   const hop = direction => {
-    const state = game.sim.s,
-      me = state.f[game.me],
+    const state = game.sim.state,
+      me = state.fighters[game.me],
       reachable = inReach(),
       now = reachable.includes(input.foe) ? input.foe : game.foe,
-      directionTo = i => Math.atan2(state.f[i].x - me.x, state.f[i].z - me.z),
+      directionTo = i => Math.atan2(state.fighters[i].x - me.x, state.fighters[i].z - me.z),
       turn = i => ((((directionTo(now) - directionTo(i)) * direction) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     const next = reachable.filter(i => i !== now).sort((one, other) => turn(one) - turn(other))[0];
     if (next != null) input.foe = next;

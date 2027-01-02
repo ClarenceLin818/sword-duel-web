@@ -1,10 +1,10 @@
 // Asks before the map changes, because the duel starts again.
-import { MAPS } from '../settings.js';
+import { ARENA_CHOICES } from '../settings.js';
 
 export function arenaChangePage({ ask, ui, game, settings }) {
   return () =>
     ask(
-      `Change to ${MAPS[ui.want][0]}?`,
+      `Change to ${ARENA_CHOICES[ui.want][0]}?`,
       game.mode === 'net'
         ? game.fight.mapChange
         : 'The duel starts again from round 1.',
@@ -13,7 +13,7 @@ export function arenaChangePage({ ask, ui, game, settings }) {
       () => {
         settings().map = ui.want;
         game.save();
-        if (game.mode === 'ai') game.restart(`Now on ${MAPS[ui.want][0]}.`);
+        if (game.mode === 'ai') game.restart(`Now on ${ARENA_CHOICES[ui.want][0]}.`);
         else ui.close();
       },
     );

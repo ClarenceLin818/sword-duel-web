@@ -1,10 +1,10 @@
 // What bends, burns and flies about the Wizard: his robe, the crystal of his staff, and the bolt of fire on its way.
 // Only for show: where the bolt is comes from the rules (WizardSim in wizard.js), the shape of the robe from wizard-moves.js.
 import * as THREE from 'three';
-import { BODY, THROWN, ROBE, robe, bossBones } from './wizard-moves.js';
-import { FIRE } from './wizard.js';
-import { HOW, pointAt } from '../../../engines/mob-abilities.js';
-import { PAINT } from './wizard-model.js';
+import { BODY_SIZES, THROW_TIMES, ROBE_SHAPE, robePoints, bossBones } from './wizard-moves.js';
+import { BOLT_FLIGHT } from './wizard.js';
+import { FLIGHT_ENDINGS, spearPointAt } from '../../../engines/mob-abilities.js';
+import { PAINT_COLORS } from './wizard-model.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   ease = x => {
     x = clamp(x);
@@ -17,14 +17,14 @@ export class Robe {
   constructor(scene, view, giant) {
     this.giant = giant;
     this.lag = [0, 0];
-    const round = ROBE.round,
-      rings = ROBE.rows.length - 1,
+    const round = ROBE_SHAPE.round,
+      rings = ROBE_SHAPE.rows.length - 1,
       count = round * rings * 6,
       col = [];
     for (let i = 0; i < rings; i++)
       for (let size = 0; size < round; size++) {
         const colour = new THREE.Color(
-          (giant.is.paint || PAINT)[
+          (giant.is.paint || PAINT_COLORS)[
             i === rings - 1 ? 'gold' : size === 1 || size === 2 ? 'cream' : size === 0 || size === 3 ? 'gold' : size % 2 ? 'deep' : 'deep2'
           ],
         );
@@ -43,14 +43,14 @@ export class Robe {
   }
   hide() {}
   draw(fighter, at, time, dt) {
-    const sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+    const sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       size = 1 - Math.exp(-dt / 0.09),
-      to = [-0.03 * (fighter.vz * sin - fighter.vx * cos), -0.03 * (fighter.vx * sin + fighter.vz * cos)];
+      to = [-0.03 * (fighter.velocityZ * sin - fighter.velocityX * cos), -0.03 * (fighter.velocityX * sin + fighter.velocityZ * cos)];
     this.lag = this.lag.map((value, i) => value + (to[i] - value) * size);
-    const scale = this.giant.is.moves.SCALE,
-      rows = robe(bossBones(this.giant.shown), this.lag),
-      round = ROBE.round,
+    const scale = this.giant.is.moves.BODY_SCALE,
+      rows = robePoints(bossBones(this.giant.shown), this.lag),
+      round = ROBE_SHAPE.round,
       array = this.g.attributes.position.array,
       outlinePositions = this.h.attributes.position.array;
     let count = 0;
@@ -155,7 +155,7 @@ export class WizardFire {
       return mesh;
     };
     this.crystal = new THREE.Group();
-    this.crystal.position.set(0, BODY.mallow, 0);
+    this.crystal.position.set(0, BODY_SIZES.mallow, 0);
     giant.bones.staff.add(this.crystal); // sits on his staff
     this.flame = blaze();
     this.flame.halo.visible = true;
@@ -210,8 +210,8 @@ export class WizardFire {
     this.hide();
     const now = this.view.time,
       casts = fighter.state === 'attack' && fighter.move === 'bolt',
-      rise = casts ? (time < THROWN.out ? ease((time - THROWN.gather) / (THROWN.out - 0.12 - THROWN.gather)) : 0) : 0,
-      spent = casts && time >= THROWN.out ? 1 - ease((time - THROWN.out - 0.15) / 0.6) : 0,
+      rise = casts ? (time < THROW_TIMES.out ? ease((time - THROW_TIMES.gather) / (THROW_TIMES.out - 0.12 - THROW_TIMES.gather)) : 0) : 0,
+      spent = casts && time >= THROW_TIMES.out ? 1 - ease((time - THROW_TIMES.out - 0.15) / 0.6) : 0,
       out = fighter.state === 'dead' ? 1 - ease((time - 0.35) / 0.7) : 1;
     // the crystal: a small flame that grows until he lets it go. When he dies it goes out, and so it does for a moment after every bolt
     const size = out * (0.34 * (1 - spent) + 1.05 * rise);
@@ -224,13 +224,13 @@ export class WizardFire {
     const matrixWorld = this.giant.bones.staff.matrixWorld,
       elements = matrixWorld.elements;
     this.flame.quaternion.setFromUnitVectors(this.up, this.to.set(-elements[1], -elements[5], -elements[9]).normalize());
-    if (casts && time < THROWN.out) {
-      const third = new THREE.Vector3(0, BODY.mallow, 0).applyMatrix4(matrixWorld);
+    if (casts && time < THROW_TIMES.out) {
+      const third = new THREE.Vector3(0, BODY_SIZES.mallow, 0).applyMatrix4(matrixWorld);
       for (const { m: mesh, i } of this.gathering) {
         const share = (time * 1.9 + i / 7) % 1,
           radius = 0.62 * (1 - share),
           first = i * 2.4 + time * 5;
-        if (time < THROWN.gather || (rise >= 1 && share < 0.3)) continue;
+        if (time < THROW_TIMES.gather || (rise >= 1 && share < 0.3)) continue;
         mesh.visible = true;
         mesh.position.set(
           third.x + Math.cos(first) * radius,
@@ -241,12 +241,12 @@ export class WizardFire {
         mesh.rotation.set(first, share * 9, 0);
       }
     }
-    if (fighter.spT < 0) return;
-    const fly = fighter.spT + (fighter.spEnd < 0 ? Math.max(0, time - fighter.t) * (fighter.state === 'attack') : 0),
-      since = fighter.spEnd < 0 ? -1 : fighter.spT - fighter.spEnd,
-      point = pointAt(fighter, fighter.spEnd >= 0 ? fighter.spEnd : fly, FIRE),
+    if (fighter.spearTime < 0) return;
+    const fly = fighter.spearTime + (fighter.spearEndTime < 0 ? Math.max(0, time - fighter.stateTime) * (fighter.state === 'attack') : 0),
+      since = fighter.spearEndTime < 0 ? -1 : fighter.spearTime - fighter.spearEndTime,
+      point = spearPointAt(fighter, fighter.spearEndTime >= 0 ? fighter.spearEndTime : fly, BOLT_FLIGHT),
       low = Math.cos(point.fall),
-      dir = this.to.set(Math.sin(fighter.spA) * low, -Math.sin(point.fall), Math.cos(fighter.spA) * low).normalize();
+      dir = this.to.set(Math.sin(fighter.spearAngle) * low, -Math.sin(point.fall), Math.cos(fighter.spearAngle) * low).normalize();
     if (since < 0) {
       this.bolt.visible = true;
       this.bolt.position.set(point.x, point.y, point.z);
@@ -261,7 +261,7 @@ export class WizardFire {
         const share = (fly * 3.2 + i / 9) % 1,
           then = fly - share * 0.32;
         if (then < 0) continue;
-        const point = pointAt(fighter, then, FIRE),
+        const point = spearPointAt(fighter, then, BOLT_FLIGHT),
           first = i * 2.4;
         mesh.visible = true;
         mesh.position.set(
@@ -275,10 +275,15 @@ export class WizardFire {
     } else {
       // it bursts. Off a parry the sparks fly up and back to where they came from
       const y = this.view.floor(point.x, point.z),
-        away = fighter.spHow === HOW.parried ? -2.6 : fighter.spHow === HOW.ground || fighter.spHow === HOW.edge ? -0.7 : 0.6,
-        lift = fighter.spHow === HOW.parried ? 1.9 : 1,
-        share = since / FIRE.stays,
-        big = fighter.spHow === HOW.parried ? 0.7 : 1;
+        away =
+          fighter.spearEnding === FLIGHT_ENDINGS.parried
+            ? -2.6
+            : fighter.spearEnding === FLIGHT_ENDINGS.ground || fighter.spearEnding === FLIGHT_ENDINGS.edge
+              ? -0.7
+              : 0.6,
+        lift = fighter.spearEnding === FLIGHT_ENDINGS.parried ? 1.9 : 1,
+        share = since / BOLT_FLIGHT.stays,
+        big = fighter.spearEnding === FLIGHT_ENDINGS.parried ? 0.7 : 1;
       this.flash.visible = since < 0.09;
       this.flash.position.set(point.x, point.y, point.z);
       this.flash.scale.setScalar(0.2 + 0.22 * big * clamp(since / 0.05));
@@ -300,7 +305,7 @@ export class WizardFire {
         spark.m.rotation.set(spark.spin * since, spark.a, spark.spin * since * 0.7);
       }
       for (const puff of this.puffs) {
-        const share = clamp((since - 0.08) / (FIRE.stays - 0.08));
+        const share = clamp((since - 0.08) / (BOLT_FLIGHT.stays - 0.08));
         if (share <= 0 || share >= 1) continue;
         puff.m.visible = true;
         puff.m.position.set(
@@ -310,7 +315,7 @@ export class WizardFire {
         );
         puff.m.scale.setScalar((0.6 + 1.1 * share) * (1 - ease((share - 0.5) / 0.5)));
       }
-      this.mark.visible = fighter.spHow === HOW.ground;
+      this.mark.visible = fighter.spearEnding === FLIGHT_ENDINGS.ground;
       this.mark.position.set(point.x, y + 0.02, point.z);
       this.mark.material.opacity = 0.5 * (1 - ease((share - 0.5) / 0.5));
     }

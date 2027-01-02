@@ -1,6 +1,6 @@
 // What alarms an enemy of a level, and how he then searches: a dead ally, or one who is after a player. See alarm and follow in senses.js.
-import { ISLAND } from './level-numbers.js';
-import { STEP, RULES } from '../../rules/sim.js';
+import { LEVEL_ENGINE_RULES } from './level-numbers.js';
+import { STEP_SECONDS, FIGHT_RULES } from '../../rules/sim.js';
 import { far } from './level-distances.js';
 
 export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
@@ -8,62 +8,68 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     // He looks out for allies: first for one who is after a player, then for a body. While he follows somebody nothing else matters to
     // him.
     notices(mobNo) {
-      const mob = this.s.f[mobNo + 1];
+      const mob = this.state.fighters[mobNo + 1];
       if (!mob.side) return;
-      for (const i of this.mobs) if (mob.heed & (1 << (i - 1)) && !this.after(i)) mob.heed &= ~(1 << (i - 1));
-      if (mob.state !== 'free' || mob.lead) return;
+      for (const i of this.mobs) if (mob.alertedBy & (1 << (i - 1)) && !this.after(i)) mob.alertedBy &= ~(1 << (i - 1));
+      if (mob.state !== 'free' || mob.followedAlly) return;
       if (!this.joins(mobNo)) this.discover(mobNo);
     }
     // Does he see an ally who is after a player? The nearest one makes him follow, once for each time that one gets angry.
     joins(mobNo) {
-      const fighters = this.s.f,
+      const fighters = this.state.fighters,
         mob = fighters[mobNo + 1],
-        now = this.s.now,
-        [soonest, latest] = ISLAND.follow.takes;
-      if (mob.eyed && (!this.after(mob.eyed) || !this.within(mob, fighters[mob.eyed]))) mob.eyed = 0;
-      if (mob.eyed && now < mob.dawns - 1e-6) return false;
-      let lead = mob.eyed;
+        now = this.state.fightTime,
+        [soonest, latest] = LEVEL_ENGINE_RULES.follow.takes;
+      if (mob.watchedAlly && (!this.after(mob.watchedAlly) || !this.within(mob, fighters[mob.watchedAlly]))) mob.watchedAlly = 0;
+      if (mob.watchedAlly && now < mob.understandsAt - 1e-6) return false;
+      let lead = mob.watchedAlly;
       if (!lead)
         for (const i of this.mobs)
           if (
             i !== mobNo + 1 &&
             i !== TOP + 1 &&
             this.after(i) &&
-            !(mob.heed & (1 << (i - 1))) &&
+            !(mob.alertedBy & (1 << (i - 1))) &&
             (!lead || far(fighters[i], mob) < far(fighters[lead], mob)) &&
             this.within(mob, fighters[i]) &&
             this.views(mob, fighters[i])
           )
             lead = i;
       if (!lead) return false;
-      if (!mob.eyed && mob.mood !== 'alert') {
-        mob.eyed = lead;
-        mob.dawns = now + soonest + (latest - soonest) * this.chance(mobNo);
+      if (!mob.watchedAlly && mob.mood !== 'alert') {
+        mob.watchedAlly = lead;
+        mob.understandsAt = now + soonest + (latest - soonest) * this.chance(mobNo);
         return false;
       }
-      mob.eyed = 0;
-      mob.heed |= 1 << (lead - 1);
-      Object.assign(mob, { mood: 'alert', lead, bx: fighters[lead].x, bz: fighters[lead].z, left: ISLAND.alarm.places });
+      mob.watchedAlly = 0;
+      mob.alertedBy |= 1 << (lead - 1);
+      Object.assign(mob, {
+        mood: 'alert',
+        followedAlly: lead,
+        bodyX: fighters[lead].x,
+        bodyZ: fighters[lead].z,
+        placesToSearch: LEVEL_ENGINE_RULES.alarm.places,
+      });
       this.turnsTo(mob, 1);
-      this.events.push({ kind: 'alarm', by: mobNo + 1, vs: lead, tick: this.s.tick });
+      this.events.push({ kind: 'alarm', by: mobNo + 1, vs: lead, tick: this.state.tick });
       return true;
     }
     // He looks at the ally from where he stands, and walks after him when he gets too far away. bx, bz is where he was last. If he fell,
     // that is
     // where to look, see discover.
     trails(mob) {
-      const ally = this.s.f[mob.lead],
-        follow = ISLAND.follow,
+      const ally = this.state.fighters[mob.followedAlly],
+        follow = LEVEL_ENGINE_RULES.follow,
         look = Math.atan2(ally.x - mob.x, ally.z - mob.z);
-      if (!this.after(mob.lead) || !this.within(mob, ally)) {
-        mob.lead = 0;
+      if (!this.after(mob.followedAlly) || !this.within(mob, ally)) {
+        mob.followedAlly = 0;
         if (ally.state === 'dead') this.turnsTo(mob, 2);
         else this.seeks(mob);
-        return [null, 0, mob.face];
+        return [null, 0, mob.facing];
       }
-      mob.bx = ally.x;
-      mob.bz = ally.z;
-      if (far(ally, mob) < (Math.hypot(mob.vx, mob.vz) > 0.3 ? follow.until : follow.from)) {
+      mob.bodyX = ally.x;
+      mob.bodyZ = ally.z;
+      if (far(ally, mob) < (Math.hypot(mob.velocityX, mob.velocityZ) > 0.3 ? follow.until : follow.from)) {
         this.sets(mob);
         return [null, 0, look];
       }
@@ -72,8 +78,8 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     }
     // Does this mob see a body he doesn't know yet? The nearest one alarms him.
     discover(mobNo) {
-      const alarm = ISLAND.alarm,
-        fighters = this.s.f,
+      const alarm = LEVEL_ENGINE_RULES.alarm,
+        fighters = this.state.fighters,
         mob = fighters[mobNo + 1];
       if (mob.state !== 'free') return;
       let best = -1;
@@ -82,9 +88,9 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
         if (
           otherNo === mobNo ||
           otherNo === TOP ||
-          mob.known & (1 << otherNo) ||
+          mob.knownBodies & (1 << otherNo) ||
           body.state !== 'dead' ||
-          body.t < alarm.fallen ||
+          body.stateTime < alarm.fallen ||
           (best >= 0 && far(body, mob) >= far(fighters[best + 1], mob))
         )
           return;
@@ -92,36 +98,36 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
       });
       if (best < 0) return;
       const body = fighters[best + 1];
-      mob.known |= 1 << best;
-      Object.assign(mob, { mood: 'alert', bx: body.x, bz: body.z, left: alarm.places });
+      mob.knownBodies |= 1 << best;
+      Object.assign(mob, { mood: 'alert', bodyX: body.x, bodyZ: body.z, placesToSearch: alarm.places });
       this.turnsTo(mob, 1);
-      this.events.push({ kind: 'alarm', by: mobNo + 1, vs: best + 1, tick: this.s.tick });
+      this.events.push({ kind: 'alarm', by: mobNo + 1, vs: best + 1, tick: this.state.tick });
     }
     // His next task: 1 he stops and stares at the body, 2 he goes to it, 3 he looks at it closely, 4 he goes to a place near it, 5 he looks
     // round there, 6 he goes back past the body, because there is no straight way home, 7 he follows an ally.
-    turnsTo(mob, task, x = mob.bx, z = mob.bz) {
-      mob.task = task;
-      mob.clock = 0;
-      mob.eyesOn = -1;
-      mob.gx = x;
-      mob.gz = z;
-      mob.ahead = mob.face;
+    turnsTo(mob, task, x = mob.bodyX, z = mob.bodyZ) {
+      mob.alertTask = task;
+      mob.taskTime = 0;
+      mob.watchedPlayer = -1;
+      mob.goalX = x;
+      mob.goalZ = z;
+      mob.searchAngle = mob.facing;
       this.sets(mob);
     }
     sets(mob) {
-      mob.best = 1e6;
-      mob.idle = 0;
-      mob.bends = 0;
-      mob.round = false;
+      mob.closestToGoal = 1e6;
+      mob.stuckTime = 0;
+      mob.detourCount = 0;
+      mob.goingRound = false;
     } // he sets out for somewhere else
     // Can he walk straight from here to there?
     // y: how high it has to be there, if that matters.
     path(start, x, z, want) {
-      const walker = { up: start.up || 0 },
+      const walker = { storey: start.storey || 0 },
         steps = Math.ceil(Math.hypot(x - start.x, z - start.z) / 0.2),
         way = Math.atan2(x - start.x, z - start.z);
       let y = stand(walker, start.x, start.z);
-      if (start.tied) walker.tied = true;
+      if (start.staysOnRoof) walker.staysOnRoof = true;
       for (let i = 1; i <= steps; i++) {
         const nextX = start.x + ((x - start.x) * i) / steps,
           nextZ = start.z + ((z - start.z) * i) / steps,
@@ -134,23 +140,23 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     }
     // Where a mob who wants to get to x, z walks now: straight there, or first to a bend if he got stuck. null: he can't get any nearer.
     goes(mob, x, z) {
-      let distance = mob.round ? Math.hypot(mob.wx - mob.x, mob.wz - mob.z) : 0;
-      if (mob.round && distance < 0.3) {
-        mob.round = false;
-        mob.best = 1e6;
-        mob.idle = 0;
+      let distance = mob.goingRound ? Math.hypot(mob.detourX - mob.x, mob.detourZ - mob.z) : 0;
+      if (mob.goingRound && distance < 0.3) {
+        mob.goingRound = false;
+        mob.closestToGoal = 1e6;
+        mob.stuckTime = 0;
       }
-      if (!mob.round) distance = Math.hypot(x - mob.x, z - mob.z);
-      if (distance < mob.best - 0.1) {
-        mob.best = distance;
-        mob.idle = 0;
-      } else mob.idle += STEP;
-      if (mob.idle > ISLAND.alarm.stuck) {
-        mob.best = 1e6;
-        mob.idle = 0;
-        mob.round = false;
+      if (!mob.goingRound) distance = Math.hypot(x - mob.x, z - mob.z);
+      if (distance < mob.closestToGoal - 0.1) {
+        mob.closestToGoal = distance;
+        mob.stuckTime = 0;
+      } else mob.stuckTime += STEP_SECONDS;
+      if (mob.stuckTime > LEVEL_ENGINE_RULES.alarm.stuck) {
+        mob.closestToGoal = 1e6;
+        mob.stuckTime = 0;
+        mob.goingRound = false;
         const by = [];
-        if (mob.bends++ < 2)
+        if (mob.detourCount++ < 2)
           for (let i = 0; i < 24; i++) {
             // as far as he can walk each way, up to six metres, with a bend after every half metre
             const sin = Math.sin((i * Math.PI) / 12),
@@ -160,81 +166,83 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
               const nextX = mob.x + sin * distance,
                 nextZ = mob.z + cos * distance;
               if (!this.path(bend, nextX, nextZ)) break;
-              bend = { x: nextX, z: nextZ, up: storey(nextX, nextZ, bend.up || 0), tied: mob.tied };
+              bend = { x: nextX, z: nextZ, storey: storey(nextX, nextZ, bend.storey || 0), staysOnRoof: mob.staysOnRoof };
               if (distance >= 1) by.push([distance + Math.hypot(x - nextX, z - nextZ), bend]);
             }
           }
         const to = by.sort((one, other) => one[0] - other[0]).find(([, bend]) => this.path(bend, x, z));
         if (to) {
-          mob.round = true;
-          mob.wx = to[1].x;
-          mob.wz = to[1].z;
+          mob.goingRound = true;
+          mob.detourX = to[1].x;
+          mob.detourZ = to[1].z;
         }
-        if (!mob.round) return null;
+        if (!mob.goingRound) return null;
       }
-      return mob.round ? [mob.wx, mob.wz] : [x, z];
+      return mob.goingRound ? [mob.detourX, mob.detourZ] : [x, z];
     }
     // On to the next place near the body, drawn at random, or home when he has searched enough.
     seeks(mob) {
-      const alarm = ISLAND.alarm,
-        mobNo = this.s.f.indexOf(mob) - 1;
-      if (mob.left-- > 0) {
+      const alarm = LEVEL_ENGINE_RULES.alarm,
+        mobNo = this.state.fighters.indexOf(mob) - 1;
+      if (mob.placesToSearch-- > 0) {
         for (let i = 0; i < 16; i++) {
           const angle = this.chance(mobNo) * 2 * Math.PI,
             distance = alarm.from + (alarm.to - alarm.from) * this.chance(mobNo),
-            x = mob.bx + Math.sin(angle) * distance,
-            z = mob.bz + Math.cos(angle) * distance;
+            x = mob.bodyX + Math.sin(angle) * distance,
+            z = mob.bodyZ + Math.cos(angle) * distance;
           if (Math.hypot(x - mob.x, z - mob.z) > alarm.from && this.within(mob, { x, z }) && this.path(mob, x, z))
             return this.turnsTo(mob, 4, x, z);
         }
-        mob.left = 0;
+        mob.placesToSearch = 0;
         return this.turnsTo(mob, 5);
       } // nowhere to go: he looks round where he stands
-      if (mob.task !== 6 && !this.path(mob, ...mob.home) && this.path(mob, mob.bx, mob.bz)) return this.turnsTo(mob, 6);
-      mob.task = 0;
+      if (mob.alertTask !== 6 && !this.path(mob, ...mob.homePlace) && this.path(mob, mob.bodyX, mob.bodyZ)) return this.turnsTo(mob, 6);
+      mob.alertTask = 0;
       mob.mood = 'back';
       this.sets(mob);
     }
     // One step of a mob who is alarmed: [where he walks, or null, how fast, which way he faces when he stands]. He still notices players
     // only by seeing them, and turns round for footsteps as always.
     inquire(mob) {
-      const alarm = ISLAND.alarm,
-        stare = Math.atan2(mob.bx - mob.x, mob.bz - mob.z);
-      mob.clock += STEP;
-      if (mob.task === 1) {
-        if (mob.clock >= alarm.starts) this.turnsTo(mob, mob.lead ? 7 : 2);
+      const alarm = LEVEL_ENGINE_RULES.alarm,
+        stare = Math.atan2(mob.bodyX - mob.x, mob.bodyZ - mob.z);
+      mob.taskTime += STEP_SECONDS;
+      if (mob.alertTask === 1) {
+        if (mob.taskTime >= alarm.starts) this.turnsTo(mob, mob.followedAlly ? 7 : 2);
         return [null, 0, stare];
       }
-      if (mob.task === 7) return this.trails(mob);
-      if (mob.task === 3) {
-        if (mob.clock >= alarm.looks) this.seeks(mob);
+      if (mob.alertTask === 7) return this.trails(mob);
+      if (mob.alertTask === 3) {
+        if (mob.taskTime >= alarm.looks) this.seeks(mob);
         return [null, 0, stare];
       }
-      if (mob.task === 5) {
-        if (mob.clock >= alarm.scans) this.seeks(mob);
-        return [null, 0, mob.ahead + Math.sin((mob.clock / alarm.scans) * 2 * Math.PI) * alarm.turn];
+      if (mob.alertTask === 5) {
+        if (mob.taskTime >= alarm.scans) this.seeks(mob);
+        return [null, 0, mob.searchAngle + Math.sin((mob.taskTime / alarm.scans) * 2 * Math.PI) * alarm.turn];
       }
-      const distance = Math.hypot(mob.gx - mob.x, mob.gz - mob.z),
-        room = mob.task === 2 ? alarm.near + (kindOf(this.s.f.indexOf(mob) - 1).wide || RULES.radius) : 0.4,
-        to = distance > room ? this.goes(mob, mob.gx, mob.gz) : null;
+      const distance = Math.hypot(mob.goalX - mob.x, mob.goalZ - mob.z),
+        room = mob.alertTask === 2 ? alarm.near + (kindOf(this.state.fighters.indexOf(mob) - 1).wide || FIGHT_RULES.radius) : 0.4,
+        to = distance > room ? this.goes(mob, mob.goalX, mob.goalZ) : null;
       if (!to) {
-        if (mob.task === 6) this.seeks(mob);
-        else this.turnsTo(mob, mob.task + 1, mob.bx, mob.bz);
-        return [null, 0, mob.face];
+        if (mob.alertTask === 6) this.seeks(mob);
+        else this.turnsTo(mob, mob.alertTask + 1, mob.bodyX, mob.bodyZ);
+        return [null, 0, mob.facing];
       }
-      return [to, mob.task === 4 ? alarm.seek : alarm.walk, mob.face];
+      return [to, mob.alertTask === 4 ? alarm.seek : alarm.walk, mob.facing];
     }
     // The nearest player whom he sees, or -1.
     sights(mob, up) {
-      const fighters = this.s.f;
+      const fighters = this.state.fighters;
       if (
-        mob.bar >= 0 &&
-        (!up.includes(mob.bar) || (!fighters[mob.bar].aloft && Math.abs(feet(fighters[mob.bar]) - feet(mob)) <= ISLAND.cut.over))
+        mob.unreachablePlayer >= 0 &&
+        (!up.includes(mob.unreachablePlayer) ||
+          (!fighters[mob.unreachablePlayer].overLedges &&
+            Math.abs(feet(fighters[mob.unreachablePlayer]) - feet(mob)) <= LEVEL_ENGINE_RULES.cut.over))
       )
-        mob.bar = -1;
+        mob.unreachablePlayer = -1;
       return (
         up
-          .filter(i => i !== mob.bar && far(fighters[i], mob) <= ISLAND.sees && this.within(mob, fighters[i]))
+          .filter(i => i !== mob.unreachablePlayer && far(fighters[i], mob) <= LEVEL_ENGINE_RULES.sees && this.within(mob, fighters[i]))
           .sort((one, other) => far(fighters[one], mob) - far(fighters[other], mob))
           .find(i => this.spots(mob, fighters[i])) ?? -1
       );
@@ -242,11 +250,11 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
     // Big Toast waits until everyone is on his island, up again after the landing and moving, asked for by Clarence, or until somebody who
     // is comes near, but never while someone is still getting up. A hit wakes him at once. When nobody is left there he is as good as new.
     guard(mob, up) {
-      const fighters = this.s.f,
-        on = up.filter(i => fighters[i].top && !fighters[i].fresh),
+      const fighters = this.state.fighters,
+        on = up.filter(i => fighters[i].onBossIsland && !fighters[i].justLanded),
         next = () => on.reduce((nearest, i) => (far(fighters[i], mob) < far(fighters[nearest], mob) ? i : nearest));
       if (mob.mood === 'after') {
-        if (on.includes(mob.hunts)) return;
+        if (on.includes(mob.huntedPlayer)) return;
         if (!on.length) mob.mood = 'back';
         else if (mob.state === 'free') this.turnTo(TOP, next());
         return;
@@ -255,8 +263,8 @@ export const withSearch = (Base, { TOP, MOBS, stand, storey, kindOf, feet }) =>
         on.length &&
         !this.crew.some(i => fighters[i].state === 'rise') &&
         (mob.mood === 'back' ||
-          this.crew.every(i => fighters[i].top && !fighters[i].fresh) ||
-          on.some(i => far(fighters[i], mob) < ISLAND.wary))
+          this.crew.every(i => fighters[i].onBossIsland && !fighters[i].justLanded) ||
+          on.some(i => far(fighters[i], mob) < LEVEL_ENGINE_RULES.wary))
       )
         this.wake(TOP, next());
     }

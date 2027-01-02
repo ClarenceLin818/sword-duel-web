@@ -2,18 +2,18 @@
 // catalog.js.
 import * as horse from './mounted-moves.js';
 import * as HORSE from './mounted-model.js';
-import { reddens } from './mounted.js';
+import { swordRedness } from './mounted.js';
 import { Gait, Dust } from './mounted-view.js';
-import { appears } from '../../../definitions/registry.js';
+import { registerLargeLook } from '../../../definitions/registry.js';
 
-appears('cavalry', {
+registerLargeLook('cavalry', {
   moves: horse,
-  parts: HORSE.PARTS,
-  paint: HORSE.PAINT,
-  fury: HORSE.FURY,
+  parts: HORSE.MODEL_PARTS,
+  paint: HORSE.PAINT_COLORS,
+  fury: HORSE.ENRAGED_PAINT,
   trail: ['#fff1d6', '#fff1d6'],
-  eyes: HORSE.EYES,
-  pupils: HORSE.EYES,
+  eyes: HORSE.EYE_HEIGHT,
+  pupils: HORSE.EYE_HEIGHT,
   mouth: 0.143,
   hands: ['sword'],
   chest: 1.45,
@@ -22,6 +22,6 @@ appears('cavalry', {
   frame: { long: 1.42, from: 1.7, near: 0.8, tilt: -7 },
   gait: Gait,
   lands: ['hoof_fr', 'hoof_fl'],
-  reddens,
+  reddens:swordRedness,
   extras: () => [Dust],
 });

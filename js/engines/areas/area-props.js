@@ -1,11 +1,12 @@
 // What stands in the areas of a map, as pieces: boxes, cylinders and cones with a place, a size and a material's name, in the arenas' own
 // format (centimetres, z up), so that an engine can get them the same way as the other maps. No drawing here, so the rules can use it too:
 // what stands in the way comes out of the same words that draw it.
-// props() has the tools every look needs. The things themselves, huts and gates and so on, belong to a look: a file such as orc-props.js.
+// placeProps() has the tools every look needs. The things themselves, huts and gates and so on, belong to a look: a file such as
+// orc-props.js.
 const DEGREE = Math.PI / 180;
 // A stream of chance that is the same everywhere. seed: a whole number. Every area has its own, so that what one of them needs changes
 // nothing in the others.
-export const chance = seed => {
+export const seededRandom = seed => {
   let state = seed | 0;
   const random = () => {
     state = (Math.imul(state ^ (state >>> 15), 1 | state) + 0x6d2b79f5) | 0;
@@ -14,19 +15,19 @@ export const chance = seed => {
   return { R: random, rr: (low, high) => low + (high - low) * random(), pick: list => list[(random() * list.length) | 0] };
 };
 
-export const seedOf = word => {
+export const seedFromWord = word => {
   let hash = 2166136261;
   for (const letter of String(word)) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
   return hash | 0;
 };
 
-// land: from area-land.js, or a <level>-map.js. looks: functions such as orcs in orc-props.js; each gets the tools and gives back its
+// land: from area-land.js, or a <level>-map.js. looks: functions such as orcProps in orc-props.js; each gets the tools and gives back its
 // things by name. Everything made with one of these lands in pieces and solid ([x, z, radius, height] of what stands in the way).
-export function props(land, seed, ...looks) {
+export function placeProps(land, seed, ...looks) {
   const { ground, floorAt } = land,
     pieces = [],
     solid = [],
-    random = chance(seed),
+    random = seededRandom(seed),
     tools = { ...random, land, ground, floorAt, pieces, solid };
   tools.add = (shape, [x, y, z], [pitch, yaw, roll], [sizeX, sizeY, sizeZ], material, options = {}) => {
     const piece = {
@@ -90,7 +91,7 @@ export function props(land, seed, ...looks) {
 }
 
 // A place on the line, this share of its length from its start, from 0 to 1: [x, z, and which way is across it].
-export const along = (line, share) => {
+export const placeAlongLine = (line, share) => {
   const lengths = line.map((point, i) => (i ? Math.hypot(point[0] - line[i - 1][0], point[1] - line[i - 1][1]) : 0));
   let rest = share * lengths.reduce((sum, length) => sum + length, 0),
     i = 1;
@@ -102,9 +103,9 @@ export const along = (line, share) => {
 };
 
 // The things of a look for somebody who works inside one area: places and turns as if the area stood at 0, 0 and looked along x. frame: see
-// frameOf in area.js. placed: which things are placed by x and z, and which of their words is a turn, or -1.
+// areaFrame in area.js. placed: which things are placed by x and z, and which of their words is a turn, or -1.
 // world: the same things, by the places of the whole map.
-export function inside(tools, frame) {
+export function insideArea(tools, frame) {
   const own = { ...tools, frame, world: tools };
   for (const [name, turnAt] of Object.entries(tools.placed || {}))
     own[name] = (x, z, ...rest) => {

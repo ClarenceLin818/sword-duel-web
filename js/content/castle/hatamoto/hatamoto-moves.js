@@ -3,13 +3,23 @@
 // fighters' own reactions with his stance put in. Same format, bones and tools as the other small enemies' (small-enemy-moves.js); the
 // clips get hatamoto_ in front.
 // At the end: how somebody he throws goes over his shoulder, and how they get up again.
-import { EXTRA, MOVE_SETS, samplePose, G, walkPose, runPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
-import { CLASSES } from '../../../definitions/weapon-classes.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { free, from } from '../../../engines/small-enemies/key-poses.js';
-import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
-import { rise } from '../samurai/samurai-moves.js';
-import { ENDS } from '../../../rules/backstab.js';
+import {
+  EXTRA_CLIPS,
+  MOVE_SETS,
+  samplePose,
+  GUARD_POSE,
+  walkPose,
+  runPose,
+  curveAt,
+  prepareClip,
+  addMomentum,
+} from '../../../definitions/moves.js';
+import { WEAPON_CLASSES } from '../../../definitions/weapon-classes.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { FREE_LEFT_HAND, startFrom } from '../../../engines/small-enemies/key-poses.js';
+import { registerClips, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { risingCut } from '../samurai/samurai-moves.js';
+import { BACKSTAB_ENDS } from '../../../rules/backstab.js';
 
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)),
   RIGHT_FOOT = [0.13, 0, 0.2],
@@ -19,7 +29,7 @@ const at = (pose, time, root, more) => ({
   t: time,
   root,
   ...pose,
-  ...free,
+  ...FREE_LEFT_HAND,
   fr: [RIGHT_FOOT[0], 0, RIGHT_FOOT[2] + root],
   fl: [LEFT_FOOT[0], 0, LEFT_FOOT[2] + root],
   ...more,
@@ -28,8 +38,8 @@ const at = (pose, time, root, more) => ({
 const one = (grip, direction, elbow, hold) => ({ g: grip, d: direction, e: elbow, lw: 0, l: hold });
 
 // Ready like everybody with a sword: on long arms in front of his thighs, the point up and ahead. The block brings it up in front of him.
-export const guard = { ...CLASSES.sword.rest.guard, p: [0, -0.09, 0], c: [4, -4, 0], hs: handSpread };
-export const hold = {
+export const guardPose = { ...WEAPON_CLASSES.sword.rest.guard, p: [0, -0.09, 0], c: [4, -4, 0], hs: handSpread };
+export const blockPose = {
   p: [0, -0.13, -0.03],
   c: [3, -6, 0],
   g: [0.12, 0.9, 0.46],
@@ -39,8 +49,8 @@ export const hold = {
 };
 
 // ---------- the combo: the cuts of every sword, with the Samurai's rising cut in the middle ----------
-const attacks = wield('hatamoto', 'longsword', NUMBERS.hatamoto, { guard, own: { slash2: rise } }),
-  left = moveId => from(attacks[moveId].keys, attacks[moveId].chain); // left: the pose in which the next one begins
+const attacks = attacksWith('hatamoto', 'longsword', ENEMY_NUMBERS.hatamoto, { guard: guardPose, own: { slash2: risingCut } }),
+  left = moveId => startFrom(attacks[moveId].keys, attacks[moveId].chain); // left: the pose in which the next one begins
 
 // ---------- the charged sweep ----------
 // He sinks down with the sword drawn back over his left hip, as if out of its scabbard, waits, and goes through the enemy with one long
@@ -54,7 +64,7 @@ const coil = (time, scale = 0, more) => ({
   g: [-0.3, 0.86 - 0.02 * scale, 0.12 - 0.04 * scale],
   d: [-0.82, -0.08, -0.56],
   e: [-0.56, 0.1, 0.82],
-  ...free,
+  ...FREE_LEFT_HAND,
   hs: handSpread,
   look: -8,
   ...more,
@@ -119,7 +129,7 @@ const sweep = [
     e: [-0.42, 0, -0.9],
     fr: [0.14, 0, 1.78],
     fl: [-0.17, 0, 1.3],
-    ...free,
+    ...FREE_LEFT_HAND,
     hs: handSpread,
   },
   {
@@ -134,7 +144,7 @@ const sweep = [
     fl: [-0.17, 0, 1.3],
   },
   { t: 1.72, root: 1.67, c: [7, -28, 1], g: [0.36, 1.11, 0.22], d: [0.34, 0.92, -0.18], e: [-0.1, 0.2, 0.97], look: 0 },
-  at(guard, CHARGE.total, 1.67, { look: 0 }),
+  at(guardPose, CHARGE.total, 1.67, { look: 0 }),
 ];
 const charged = (name, keys) => ({
   name,
@@ -166,7 +176,7 @@ const across = {
   fl: [-0.16, 0, -0.1],
 };
 const others = {
-  thrust: charged('Charged sweep', [at(guard, 0, 0, { look: 0 }), across]),
+  thrust: charged('Charged sweep', [at(guardPose, 0, 0, { look: 0 }), across]),
   charge2: charged('Charged sweep, out of the shoulder cut', [{ ...left('slash1'), look: 0 }]),
   charge3: charged('Charged sweep, out of the rising cut', [{ ...left('slash2'), look: 0 }, across]),
 };
@@ -194,7 +204,7 @@ const grab = {
   heavy: true,
   next: null,
   keys: [
-    at(guard, 0, 0, { look: 0 }),
+    at(guardPose, 0, 0, { look: 0 }),
     {
       t: 0.14,
       root: 0,
@@ -252,7 +262,7 @@ const grab = {
       fl: [-0.16, 0, 1.1],
       look: -4,
     }),
-    at(guard, 2.0, 1.18, { look: 0 }),
+    at(guardPose, 2.0, 1.18, { look: 0 }),
   ],
 };
 
@@ -260,17 +270,27 @@ const grab = {
 // Seconds into the clip hold: near: until he has pulled them against him. turn: from when to when he turns his back to them. free: they
 // leave his hand. slam: they hit the ground, and it hurts.
 // lies: until when they stay down. up: they stand again and can act.
-export const TOSS = { near: 0.2, turn: [0.1, 0.42], free: 0.72, slam: 1.05, lies: 1.4, up: 2.1, reach: 2.9, slides: 0.45, aside: 0.34 };
+export const TOSS_TIMES = {
+  near: 0.2,
+  turn: [0.1, 0.42],
+  free: 0.72,
+  slam: 1.05,
+  lies: 1.4,
+  up: 2.1,
+  reach: 2.9,
+  slides: 0.45,
+  aside: 0.34,
+};
 // Where the one he throws is, t seconds in: along: metres from him the way they are thrown, less than 0 before they go over his shoulder.
 // aside: metres to his left once he has turned. lift: metres up.
 // flip: degrees that they have tumbled forwards. from: how far away they were when he caught them.
 const line = (rows, time) => {
   if (time <= rows[0][0]) return rows[0][1];
-  for (let i = 1; i < rows.length; i++) if (time <= rows[i][0]) return curve(rows, time);
+  for (let i = 1; i < rows.length; i++) if (time <= rows[i][0]) return curveAt(rows, time);
   return rows.at(-1)[1];
 };
-export function tossed(time, from = 1) {
-  const toss = TOSS,
+export function tossedPlayerAt(time, from = 1) {
+  const toss = TOSS_TIMES,
     along =
       time < toss.slam
         ? line(
@@ -316,14 +336,15 @@ export function tossed(time, from = 1) {
     ),
   };
 }
-export const turned = time => ease((time - TOSS.turn[0]) / (TOSS.turn[1] - TOSS.turn[0])); // how far he has turned round, 0 to 1
+// how far he has turned round, 0 to 1
+export const turnShare = time => ease((time - TOSS_TIMES.turn[0]) / (TOSS_TIMES.turn[1] - TOSS_TIMES.turn[0]));
 const back = [-0.34, 1.26, -0.02],
   blade = { hs: handSpread };
 const heave = {
   name: 'Throw',
   cut: 'Over his left shoulder',
-  hit: TOSS.slam,
-  end: TOSS.slam + 0.05,
+  hit: TOSS_TIMES.slam,
+  end: TOSS_TIMES.slam + 0.05,
   chain: null,
   guard: 2.12,
   total: 2.4,
@@ -432,15 +453,15 @@ const heave = {
       fl: [-0.17, 0, 0.4],
     },
     { t: 2.12, fr: [0.14, 0.04, 0.36], fl: [-0.17, 0, 0.2] },
-    at(guard, 2.4, 0.26, { look: 0 }),
+    at(guardPose, 2.4, 0.26, { look: 0 }),
   ],
 };
 
 // ---------- block and parry ----------
-const held = (time, root, more) => at(hold, time, root, more);
+const held = (time, root, more) => at(blockPose, time, root, more);
 const clips = {
-  block: { name: 'Block, raise', total: 0.08, keys: [at(guard, 0, 0), held(0.08, 0)] },
-  lower: { name: 'Block, lower', total: 0.15, keys: [held(0, 0), at(guard, 0.15, 0)] },
+  block: { name: 'Block, raise', total: 0.08, keys: [at(guardPose, 0, 0), held(0.08, 0)] },
+  lower: { name: 'Block, lower', total: 0.15, keys: [held(0, 0), at(guardPose, 0.15, 0)] },
   jolt: {
     name: 'Block, take a hit',
     total: 0.3,
@@ -523,7 +544,7 @@ const clips = {
     ],
   },
 };
-addMomentum('sword', attacks, { curve, prepare });
+addMomentum('sword', attacks, { curve: curveAt, prepare: prepareClip });
 const lean = time => [time, { g: [0.31, 0.92, 0.42], d: [0.06, -0.98, 0.18], e: [0, 0.18, 0.98] }];
 const patch = {
   stagger: Object.fromEntries([
@@ -574,7 +595,7 @@ const defeat = {
     { t: 1.1, root: 0.14, ...flat() },
   ],
 };
-ENDS.hatamoto = {
+BACKSTAB_ENDS.hatamoto = {
   felled: [
     { t: 0.5, root: 0.1, p: [0, -0.24, 0.05], c: [18, 4, 0], ...loose, look: -14, fr: [0.15, 0.02, 0.1], fl: [-0.17, 0.03, -0.16] },
     { t: 0.68, root: 0.12, ...knees, c: [22, 2, 0], ...prop, look: -18 },
@@ -590,19 +611,19 @@ ENDS.hatamoto = {
     ...falls(1.42, -0.02, -6),
   ],
 };
-enlist('hatamoto', { ...clips, defeat, ...attacks, ...others, grab, hold: heave }, { guard, hold, patch });
+registerClips('hatamoto', { ...clips, defeat, ...attacks, ...others, grab, hold: heave }, { guard: guardPose, hold: blockPose, patch });
 // The first 0.15 s of a charge are the attack's that it comes out of, because nobody knows yet which of the two it will be.
 for (const [from, to] of [
   ['slash1', 'thrust'],
   ['slash2', 'charge2'],
   ['slash3', 'charge3'],
 ]) {
-  const clip = EXTRA['hatamoto_' + to];
+  const clip = EXTRA_CLIPS['hatamoto_' + to];
   clip.keys = [
     ...[0, 0.05, 0.1, 0.15].map(time => ({ look: 0, ...samplePose('hatamoto_' + from, time), t: time })),
     ...clip.keys.filter(key => key.t > 0.2),
   ];
-  prepare(clip);
+  prepareClip(clip);
 }
 
 // Between fights he walks slowly upright, the sword low at his right side, his left hand on the scabbard. relax goes from 0 (guard) to 1.
@@ -611,10 +632,10 @@ const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) 
 const walk = (phase, speedRight, speedAhead, relax = 1) => {
   const pose = walkPose(phase, speedRight, speedAhead, relax),
     swing = Math.cos(2 * Math.PI * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1));
-  pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax);
-  pose.c = pose.c.map((value, i) => value + (guard.c[i] - G.c[i]) * (1 - relax));
+  pose.p[1] += (guardPose.p[1] - GUARD_POSE.p[1]) * (1 - relax);
+  pose.c = pose.c.map((value, i) => value + (guardPose.c[i] - GUARD_POSE.c[i]) * (1 - relax));
   const to = { ...LOW, g: [LOW.g[0], LOW.g[1] + 0.012 * Math.abs(swing), LOW.g[2] - 0.05 * swing] };
-  for (const name in to) pose[name] = mix(guard[name], to[name], relax);
+  for (const name in to) pose[name] = mix(guardPose[name], to[name], relax);
   pose.l = [-0.27, 0.9 + 0.01 * swing, 0.2];
   pose.lw = 1 - relax;
   pose.hs = handSpread;
@@ -625,7 +646,16 @@ const run = (phase, speedRight, speedAhead) => {
     swing = Math.cos(2 * Math.PI * phase) * Math.max(-1, Math.min(1, speedAhead / 5));
   return Object.assign(pose, { g: [0.4, 0.9, 0.02 - 0.05 * swing], d: [0.34, 0.08, -0.94], e: [0.3, -0.95, 0], hs: handSpread });
 };
-MOVE_SETS.hatamoto = { name: 'Long sword', fits: ['hatamoto'], guard, hold, attacks, walkPose: walk, runPose: run, sprintPose: run };
+MOVE_SETS.hatamoto = {
+  name: 'Long sword',
+  fits: ['hatamoto'],
+  guard: guardPose,
+  hold: blockPose,
+  attacks,
+  walkPose: walk,
+  runPose: run,
+  sprintPose: run,
+};
 
 // ---------- whoever he throws ----------
 // On the way over his shoulder they are limp and upside down (thrownPose). From the slam on there is a clip: flat on their back, then up
@@ -633,7 +663,7 @@ MOVE_SETS.hatamoto = { name: 'Long sword', fits: ['hatamoto'], guard, hold, atta
 const arms = (grip, direction, elbow, hold) => ({ g: grip, d: direction, e: elbow, lw: 0, hs: 0.18, l: hold }),
   wide = arms([0.66, 0.15, -0.42], [0.74, 0, 0.67], [0.67, 0, -0.74], [-0.64, 0.15, -0.5]),
   knee = arms([0.4, 0.56, 0.36], [0.55, -0.1, 0.83], [0, -0.99, -0.12], [-0.2, 0.5, 0.36]);
-export const DOWN = 0.66; // where in the fighters' clip of defeat they lie like this, for someone the throw has killed
+export const LYING_CLIP_TIME = 0.66; // where in the fighters' clip of defeat they lie like this, for someone the throw has killed
 const RISING = [
   { t: 0, p: [0, -0.45, -0.12], c: [-86, -4, 0], ...wide, look: 0, fr: [0.24, 0.06, 0.12], fl: [-0.26, 0.06, 0.08] },
   {
@@ -647,7 +677,15 @@ const RISING = [
     fl: [-0.26, 0.16, 0.06],
   },
   { t: 0.2, p: [0, -0.45, -0.12], c: [-86, -4, 0], ...wide, look: 0, fr: [0.24, 0.06, 0.1], fl: [-0.27, 0.06, 0.05] },
-  { t: TOSS.lies - TOSS.slam, p: [0, -0.445, -0.12], c: [-84, -4, 0], ...wide, look: 8, fr: [0.22, 0.03, 0.1], fl: [-0.24, 0.03, 0.05] },
+  {
+    t: TOSS_TIMES.lies - TOSS_TIMES.slam,
+    p: [0, -0.445, -0.12],
+    c: [-84, -4, 0],
+    ...wide,
+    look: 8,
+    fr: [0.22, 0.03, 0.1],
+    fl: [-0.24, 0.03, 0.05],
+  },
   {
     t: 0.55,
     p: [0, -0.44, -0.12],
@@ -679,7 +717,7 @@ const RISING = [
     fl: [-0.16, 0.03, -0.24],
   },
   {
-    t: TOSS.up - TOSS.slam,
+    t: TOSS_TIMES.up - TOSS_TIMES.slam,
     p: [0, -0.08, 0],
     c: [5, 6, 0],
     ...arms([0.12, 0.94, 0.42], [0.08, 0.4, 0.91], [0, -0.91, 0.4], [-0.12, 0.92, 0.34]),
@@ -689,13 +727,17 @@ const RISING = [
   },
 ];
 for (const pre of ['', 'axe_', 'spear_', 'bare_']) {
-  const clip = { name: 'Getting up after the throw', total: TOSS.up - TOSS.slam, keys: RISING.map(key => ({ root: 0, ...key })) };
-  prepare(clip);
-  EXTRA[pre + 'tossed'] = clip;
+  const clip = {
+    name: 'Getting up after the throw',
+    total: TOSS_TIMES.up - TOSS_TIMES.slam,
+    keys: RISING.map(key => ({ root: 0, ...key })),
+  };
+  prepareClip(clip);
+  EXTRA_CLIPS[pre + 'tossed'] = clip;
 }
 // q: a pose of theirs to take the rest from. t: seconds into his clip.
 export function thrownPose(pose, time, from) {
-  const { flip } = tossed(time, from),
+  const { flip } = tossedPlayerAt(time, from),
     eased = ease(time / 0.2),
     over = ease((time - 0.3) / 0.3),
     land = ease((time - 0.82) / 0.2),

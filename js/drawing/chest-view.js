@@ -2,9 +2,9 @@
 // goes to the player.
 // It faces its front to z, in metres. The lid turns about its back edge.
 import * as THREE from 'three';
-import { BOX, lookOf } from '../rules/chests.js';
-import { MODEL } from './item-view.js';
-import { piece, round } from './shotgun-view.js';
+import { CHEST_RULES, chestLookOf } from '../rules/chests.js';
+import { ITEM_MODELS } from './item-view.js';
+import { roundPiece, ringOfPoints } from './shotgun-view.js';
 const easeInOut = share => {
   share = Math.min(1, Math.max(0, share));
   return share * share * (3 - 2 * share);
@@ -42,7 +42,7 @@ const SHAPE = {
     root.add(lid);
     const addArch = (bandWidth, radius, colour, x = 0) => {
       const mesh = new THREE.Mesh(
-        piece(
+        roundPiece(
           [-bandWidth / 2, bandWidth / 2].map(x =>
             [0, 1, 2, 3, 4].map(i => [x, Math.sin((i * Math.PI) / 4) * radius * 0.86, -Math.cos((i * Math.PI) / 4) * radius]),
           ),
@@ -66,13 +66,13 @@ export class ChestView {
   // land: where it stands. spot: its line in the map's CHESTS. road: the map's id.
   constructor(view, group, land, spot, road) {
     this.view = view;
-    const look = (this.look = lookOf(spot, road)),
+    const look = (this.look = chestLookOf(spot, road)),
       root = (this.root = new THREE.Group()),
       mats = {},
       { wide, lid } = SHAPE[look.shape](root, hex => (mats[hex] ??= view.toon({ color: hex })), look.paint);
     this.lid = lid;
     const gold = (this.gold = new THREE.Mesh(
-      piece([round(0.18, -0.55, 8), round(0.42, 0.55, 8)]),
+      roundPiece([ringOfPoints(0.18, -0.55, 8), ringOfPoints(0.42, 0.55, 8)]),
       new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
     ));
     gold.position.set(0, 1.0, 0);
@@ -99,7 +99,7 @@ export class ChestView {
     this.root.visible = isNear;
     if (!isNear) return;
     const { glow, opens } = this.look,
-      model = MODEL[holds];
+      model = ITEM_MODELS[holds];
     if (!this.things[holds]) this.holder.add((this.things[holds] = model.make(this.view)));
     for (const key in this.things) this.things[key].visible = key === holds;
     for (const material of this.mats)
@@ -110,8 +110,8 @@ export class ChestView {
       overshoot = time < 0 ? 0 : Math.sin(Math.min(1, Math.max(0, (time - 0.35) / 0.35)) * Math.PI) * opens.over;
     this.lid.rotation.x = -(opens.far * openShare - overshoot);
     // It comes up out of the chest and hovers there in a faint light until it is picked up. Then it goes to whoever did that.
-    const rise = time < 0 ? 0 : easeInOut((time - 0.12) / (BOX.shows - 0.12)),
-      isShown = time > 0.12 && (isWaiting || takenFor >= 0) && takenFor < BOX.gives;
+    const rise = time < 0 ? 0 : easeInOut((time - 0.12) / (CHEST_RULES.shows - 0.12)),
+      isShown = time > 0.12 && (isWaiting || takenFor >= 0) && takenFor < CHEST_RULES.gives;
     this.gold.material.opacity = Math.max(
       time < 0 || time > 1.6 ? 0 : 0.3 * easeInOut((time - 0.1) / 0.3) * (1 - easeInOut((time - 1.0) / 0.6)),
       isShown && takenFor < 0 ? 0.11 * rise : 0,
@@ -120,7 +120,7 @@ export class ChestView {
     const group = this.holder;
     group.visible = isShown;
     if (!isShown) return;
-    const toPlayer = takenFor < 0 ? 0 : easeInOut(takenFor / BOX.gives),
+    const toPlayer = takenFor < 0 ? 0 : easeInOut(takenFor / CHEST_RULES.gives),
       playerPlace = this.root.worldToLocal(new THREE.Vector3(you.x, you.y + 1.1, you.z));
     group.position.set(
       playerPlace.x * toPlayer,

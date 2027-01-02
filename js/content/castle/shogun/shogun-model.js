@@ -1,6 +1,6 @@
-// The Shogun's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Built like big-toast-model.js.
-import { BODY } from './shogun-moves.js';
-export const PAINT = {
+// The Shogun's body as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Built like big-toast-model.js.
+import { BODY_SIZES } from './shogun-moves.js';
+export const PAINT_COLORS = {
   skin: '#D9A47C',
   white: '#FFFDF6',
   ink: '#1B1720',
@@ -31,7 +31,7 @@ export const PAINT = {
   blood3: '#F0444A',
 };
 // What changes on him once he has given his oath: his eyes burn, and the wound he gave himself bleeds through his armour.
-export const FURY = {
+export const ENRAGED_PAINT = {
   white: '#FF3B30',
   ink: '#FFF1C2',
   wound: '#C4121C',
@@ -658,7 +658,7 @@ for (const [side, sign] of [
       [0.075, 0.08, -0.05],
       [0.095, 0.1, 0],
       [0.092, 0.095, 0.16],
-      [0.08, 0.082, BODY.upper + 0.02],
+      [0.08, 0.082, BODY_SIZES.upper + 0.02],
     ],
     'cloth',
   );
@@ -700,7 +700,7 @@ for (const [side, sign] of [
       [0.105, 0.115, -0.05],
       [0.135, 0.145, 0.06],
       [0.15, 0.158, 0.2],
-      [0.135, 0.14, BODY.thigh + 0.03],
+      [0.135, 0.14, BODY_SIZES.thigh + 0.03],
     ],
     (i, corner) => (corner % 2 ? 'cloth' : 'cloth2'),
   );
@@ -717,7 +717,7 @@ for (const [side, sign] of [
     [
       [0.082, 0.088, 0.04],
       [0.086, 0.094, 0.1],
-      [0.068, 0.072, BODY.shin],
+      [0.068, 0.072, BODY_SIZES.shin],
     ],
     'plate',
   );
@@ -772,7 +772,7 @@ const blade = (across, back, wide, thick, curve, tip, cols) => {
   loft(rings, (i, corner) => (corner === 0 || corner === 4 ? cols[0] : cols[1]));
 };
 part('katana', 'spear');
-blade(0.075, BODY.stick, 0.066, 0.011, -0.035, 0.1, ['steel', 'steel2']);
+blade(0.075, BODY_SIZES.stick, 0.066, 0.011, -0.035, 0.1, ['steel', 'steel2']);
 part('katana');
 blob(
   [
@@ -857,7 +857,7 @@ loft(
   'cord',
 );
 part('wakizashi', 'staff');
-blade(0.055, BODY.short, 0.074, 0.017, -0.022, 0.16, ['blood3', 'blood']);
+blade(0.055, BODY_SIZES.short, 0.074, 0.017, -0.022, 0.16, ['blood3', 'blood']);
 blob(
   [
     [0.018, 0.024, -0.14],
@@ -885,4 +885,4 @@ for (const [x, y, z, radius] of [
   [0.0, 0.11, 0.05, 0.015],
 ])
   cone(x, y, z, radius, 0.05, 'blood', 4);
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import {
   MOVES,
-  EXTRA,
-  DEFENCE,
-  REACT,
-  FINISH,
+  EXTRA_CLIPS,
+  DEFENCE_CLIPS,
+  REACTION_CLIPS,
+  ROUND_END_CLIPS,
   MOVE_SETS,
   WALK,
   RUN,
@@ -14,67 +14,67 @@ import {
   runPose,
   sprintPose,
   samplePose,
-  hurtBy,
+  hurtClipFor,
   bounceSpan,
   bounceBack,
-  carryOn,
-  speedOf,
-  roundTo,
+  carryPoseOn,
+  poseSpeed,
+  swingRound,
 } from '../definitions/moves.js';
 import { flight as spun } from '../definitions/throw-rules.js';
 import {
-  ARMS,
-  tempo,
-  RULES,
-  FLOORS,
+  WEAPON_STATS,
+  currentAttackSpeed,
+  FIGHT_RULES,
+  ARENA_FLOORS,
   WEAPON_IDS,
-  MOBILE,
+  DODGE_MOVES,
   WAYS,
   JUMP,
   DASH,
-  THROW,
-  PLAIN,
+  THROW_RULES,
+  OTHER_ATTACKS,
   IMPACT,
-  STRUCK,
+  STRUCK_MOVES,
   SPECIAL,
-  SPECIALS,
+  SPECIAL_ATTACKS,
   CHARGES,
   CRITICAL,
-  height,
-  SIGHT,
-  dives,
-  soar,
-  stands,
-  warns,
-  warning,
-  gleam,
+  heightOf,
+  RETICLE_RULES,
+  diveDistanceLeft,
+  heightAfterJump,
+  clipStandsStill,
+  flashesWarning,
+  warningStrength,
+  flashStrength,
 } from '../rules/sim.js';
-import { kitOf, erupted } from '../engines/boss.js';
-import { solve, stowed, FINGER, mix } from '../definitions/pose.js';
-import { lights, buildArena, crowd } from './arena.js';
+import { kitOf, eruptionAt } from '../engines/boss.js';
+import { solvePose, stowedWeapon, VICTORY_FINGER, mixPoses } from '../definitions/pose.js';
+import { createLights, buildArena, crowdUniforms } from './arena.js';
 import { pushPose } from '../rules/gate-pushing.js';
-import { FLASK, raised, sipping } from './flask-view.js';
-import { Lens, LENS } from './camera-walls.js';
-import { aimThrow, aimLeap, lands } from '../rules/aim.js';
-import { ISLAND } from '../engines/level-rules.js';
-import { LANDING } from '../rules/landing.js';
-import { Shotgun, Boon, levelling } from './shotgun-view.js';
+import { FLASK_MODEL, flaskRaised, drinkingPose } from './flask-view.js';
+import { CameraWalls, CAMERA_RULES } from './camera-walls.js';
+import { aimThrow, aimLeap, landingPlace } from '../rules/aim.js';
+import { LEVEL_ENGINE_RULES } from '../engines/level-rules.js';
+import { DEEP_LANDING } from '../rules/landing.js';
+import { ShotgunView, GiftView, shootingPose } from './shotgun-view.js';
 import { ChestView } from './chest-view.js';
-import { has } from '../definitions/items.js';
-import { Portal, Beams } from './portal.js';
-import { Bonk, BONK, burst } from './bonk.js';
-import { Cones } from './sight-view.js';
-import { Barriers } from './barrier-view.js';
-import { Mood } from './crowd.js';
-import { Giant } from './boss-view.js';
-import { ailing } from '../rules/effects.js';
-import { tinted, tints, Bubbles } from './effects-view.js';
-import { RED, YELLOW, warner, tones, painted, solid, Gleam } from './flash-view.js';
-import { deathOf, strikeOn } from '../definitions/death-clips.js';
-import { LOOKS, GRIPS, WORLDS, FORGET } from '../definitions/registry.js';
+import { hasItem } from '../definitions/items.js';
+import { PortalView, TeleportBeams } from './portal.js';
+import { BonkView, BONK_TIMES, burstSize } from './bonk.js';
+import { SightCones } from './sight-view.js';
+import { BarrierView } from './barrier-view.js';
+import { CrowdMood } from './crowd.js';
+import { LargeEnemyView } from './boss-view.js';
+import { currentEffect } from '../rules/effects.js';
+import { newTint, updateTint, PoisonBubbles } from './effects-view.js';
+import { RED_FLASH, YELLOW_FLASH_COLOR, newWarning, chooseWarningTone, flashPaint, markSolid, WeaponGleam } from './flash-view.js';
+import { deathClipFor, criticalClipFor } from '../definitions/death-clips.js';
+import { ENEMY_LOOKS, GRAB_VIEWS, LEVEL_WORLDS, LAND_FORGETTERS } from '../definitions/registry.js';
 import { ARENAS } from '../definitions/catalog.js';
-import { WEAPON } from '../definitions/weapons.js';
-import { MODELS, modelsOf, ready, bring, drawn } from './file-loader.js';
+import { PLAYER_WEAPONS } from '../definitions/weapons.js';
+import { ARENA_MODELS, modelsNeededBy, isReady, loadFor, drawnArena } from './file-loader.js';
 // The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the
 // other in the second. gone, all: metres so far, and when he is there.
 const stepped = (pose, gone, all) => {
@@ -93,17 +93,17 @@ const stepped = (pose, gone, all) => {
 
 const CINE = 0.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css
 
-export { LOOKS };
+export { ENEMY_LOOKS };
 const MOST = 26,
   FACE = { focus: 0, shout: 1, grit: 2, strain: 3, smirk: 4, dizzy: 5, happy: 6, sad: 7, ouch: 8, out: 9, roar: 10 };
 // The inspect mode's colours, the same on the floor and in its panel.
 const WARN = SPECIAL.unparryable;
-export const INK = { wind: '#ffc93c', hit: '#ff4a4a', safe: '#4db8ff', guard: '#58d68d', parry: '#ffffff', busy: '#a89bb8' };
+export const RANGE_COLORS = { wind: '#ffc93c', hit: '#ff4a4a', safe: '#4db8ff', guard: '#58d68d', parry: '#ffffff', busy: '#a89bb8' };
 // the glow under a lying weapon; the point a thrown one spins about, metres along the shaft from the right hand
 const PIVOT = { sword: 0.4, axe: 0.35, spear: 0.35 };
 // clips that start in the struck pose, so they fade in at once, also while the blow stops the fight
-const SUDDEN = ['felled', 'hitS', ...STRUCK];
-const blowOf = id => ARMS[id].blow || ARMS[id].type; // whose reactions a weapon causes
+const SUDDEN = ['felled', 'hitS', ...STRUCK_MOVES];
+const blowOf = id => WEAPON_STATS[id].blow || WEAPON_STATS[id].type; // whose reactions a weapon causes
 const lerp = (from, to, share) => from + (to - from) * share,
   easeInOut = share => share * share * (3 - 2 * share),
   clamp = (value, lowest, highest) => Math.min(highest, Math.max(lowest, value));
@@ -135,8 +135,8 @@ const crouching = (pose, share) => {
 // there and get up, in much less time.
 const floored = share => (share < 0.45 ? 0.02 + (share / 0.45) * 1.08 : 1.1 + ((share - 0.45) / 0.55) * 2.5);
 // The numbers of a hold that says so in the kit (holds in boss.js), such as a place of its own for the camera.
-const gripOf = giant => (giant?.giant && giant.state === 'attack' ? kitOf(giant).holds?.[giant.move] : undefined);
-export class View {
+const gripOf = giant => (giant?.isBoss && giant.state === 'attack' ? kitOf(giant).holds?.[giant.move] : undefined);
+export class FightView {
   constructor(canvas, figures, faces) {
     this.take(figures);
     this.map = '';
@@ -146,13 +146,13 @@ export class View {
     this.sparks = [];
     this.time = 0;
     this.snap = true;
-    this.mood = new Mood();
+    this.mood = new CrowdMood();
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     const renderer = (this.R = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.BasicShadowMap;
     const scene = (this.S = new THREE.Scene()),
-      lightSetup = lights();
+      lightSetup = createLights();
     this.ramp = lightSetup.ramp;
     this.sun = lightSetup.sun;
     scene.add(lightSetup.sun, lightSetup.ambient);
@@ -178,7 +178,7 @@ export class View {
     this.bones = skeleton.bones;
     this.body = body;
     this.palette = palette;
-    this.weapons = Object.fromEntries(WEAPON_IDS.map(id => [id, { ...models.weapons[id], hit: WEAPON[id].hitLine }]));
+    this.weapons = Object.fromEntries(WEAPON_IDS.map(id => [id, { ...models.weapons[id], hit: PLAYER_WEAPONS[id].hitLine }]));
   }
   // red: a uniform from 0 to 1 that turns it red. The body has one for being hit, the weapon one for the warning before an attack that
   // can't be blocked or parried.
@@ -260,14 +260,14 @@ export class View {
   }
   // The figure for one look. Each is made once and worn by one fighter at a time. copyNumber: how many others wear the same one.
   wear(look, copyNumber = 0) {
-    return (this.worn[look + '/' + copyNumber] ??= this.fighter(LOOKS[look]));
+    return (this.worn[look + '/' + copyNumber] ??= this.fighter(ENEMY_LOOKS[look]));
   }
   fighter({ team, coat, body }) {
     if (body) return this.stranger(team, body);
     const palette = this.palette,
       parts = { ...this.body.shared, ...this.body.teams[team] },
-      hit = { value: 0, ill: tinted() },
-      warn = warner(),
+      hit = { value: 0, ill: newTint() },
+      warn = newWarning(),
       faceTexture = this.faces.clone(),
       colours = { ...palette.shared, ...palette.team[team], ...coat },
       swatchColours = palette.swatches.map(swatch => new THREE.Color('#' + colours[swatch]));
@@ -301,9 +301,9 @@ export class View {
       if (flesh.length) bone.add(this.mesh(flesh, boneColours, null, paint));
       if (skin.length) bone.add(this.mesh(skin, null, part.uv, face));
     });
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(...FINGER.size), this.toon({ color: '#' + colours.light }, hit));
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(...VICTORY_FINGER.size), this.toon({ color: '#' + colours.light }, hit));
     finger.matrixAutoUpdate = false;
-    finger.matrix.copy(FINGER.m);
+    finger.matrix.copy(VICTORY_FINGER.m);
     bones.hand_l.add(finger);
     const hand = new THREE.Group(),
       loose = new THREE.Group(),
@@ -325,7 +325,7 @@ export class View {
       hand.add(held[id]);
       const looseModel = (out[id] = held[id].clone());
       looseModel.scale.setScalar(0.01);
-      looseModel.position.y = -PIVOT[ARMS[id].type];
+      looseModel.position.y = -PIVOT[WEAPON_STATS[id].type];
       loose.add(looseModel);
     }
     return {
@@ -360,8 +360,8 @@ export class View {
   // swapped.
   stranger(team, { parts, paint, held: things, wood, moods, pair, top, reds, draws, flag }) {
     Object.assign(this.weapons, things);
-    const hit = { value: 0, ill: tinted() },
-      warn = warner(),
+    const hit = { value: 0, ill: newTint() },
+      warn = newWarning(),
       skin = this.toon({ vertexColors: true }, hit),
       steel = this.toon({ vertexColors: true }, warn),
       root = new THREE.Group(),
@@ -543,12 +543,15 @@ export class View {
     this.giantOf = [];
     const each = [...Array(MOST).keys()];
     this.glint = each.map(() => {
-      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.13 * WARN.glint.size, 0), new THREE.MeshBasicMaterial({ color: RED }));
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.13 * WARN.glint.size, 0),
+        new THREE.MeshBasicMaterial({ color: RED_FLASH }),
+      );
       mesh.visible = false;
       scene.add(mesh);
       return mesh;
     });
-    this.gleams = each.map(() => new Gleam(scene));
+    this.gleams = each.map(() => new WeaponGleam(scene));
     this.trails = each.map(() => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 18), 3));
@@ -613,53 +616,53 @@ export class View {
       return mesh;
     };
     this.rings ??= [...Array(MOST)].map(() => [ring(0.4, 0.56), ring(0.975, 1), ring(0.965, 1)]);
-    sim.s.f.forEach((fighter, i) => {
+    sim.state.fighters.forEach((fighter, i) => {
       const [body, reach, near] = this.rings[i],
         move =
-          !fighter.giant && fighter.state === 'attack' && fighter.move !== 'throw' && fighter.move !== 'critical'
-            ? ARMS[fighter.w].M[fighter.move]
+          !fighter.isBoss && fighter.state === 'attack' && fighter.move !== 'throw' && fighter.move !== 'critical'
+            ? WEAPON_STATS[fighter.weapon].M[fighter.move]
             : null,
-        safe = MOBILE[fighter.state]?.safe,
-        isHitting = move && fighter.t >= (move.ahead ?? move.hit) - 1e-6 && fighter.t <= move.end + 1e-6 && !fighter.landed;
+        safe = DODGE_MOVES[fighter.state]?.safe,
+        isHitting = move && fighter.stateTime >= (move.ahead ?? move.hit) - 1e-6 && fighter.stateTime <= move.end + 1e-6 && !fighter.hasHit;
       for (const ring of [body, reach, near]) {
         ring.position.set(places[i].x, places[i].y + 0.03 + i * 0.004, places[i].z);
         ring.visible = false;
       }
-      if (fighter.gone) return;
+      if (fighter.hasLeft) return;
       body.visible = true;
       const arc = (ring, low, high) => {
-        ring.rotation.y = fighter.face + low;
+        ring.rotation.y = fighter.facing + low;
         ring.geometry.setDrawRange(0, Math.round(((high - low) * 32) / Math.PI) * 6);
       }; // only as wide as the attack or the guard is
       body.material.color.set(
-        safe && fighter.t >= safe[0] && fighter.t <= safe[1]
-          ? INK.safe
+        safe && fighter.stateTime >= safe[0] && fighter.stateTime <= safe[1]
+          ? RANGE_COLORS.safe
           : sim.guarding(fighter)
-            ? sim.s.now - fighter.blockAt <= fighter.window
-              ? INK.parry
-              : INK.guard
+            ? sim.state.fightTime - fighter.blockPressedAt <= fighter.parryWindow
+              ? RANGE_COLORS.parry
+              : RANGE_COLORS.guard
             : isHitting
-              ? INK.hit
+              ? RANGE_COLORS.hit
               : sim.free(fighter)
                 ? '#fff6e0'
-                : INK.busy,
+                : RANGE_COLORS.busy,
       );
-      if (move && fighter.t <= move.end) {
+      if (move && fighter.stateTime <= move.end) {
         reach.visible = true;
         arc(reach, ...move.arc);
         reach.scale.setScalar(move.reach);
-        reach.material.color.set(isHitting ? INK.hit : INK.wind);
+        reach.material.color.set(isHitting ? RANGE_COLORS.hit : RANGE_COLORS.wind);
         if (move.near > 1) {
           near.visible = true;
           arc(near, ...move.arc);
           near.scale.setScalar(move.near);
-          near.material.color.set(INK.busy);
+          near.material.color.set(RANGE_COLORS.busy);
         }
       } else if (sim.guarding(fighter)) {
         near.visible = true;
-        arc(near, -RULES.guardArc, RULES.guardArc);
+        arc(near, -FIGHT_RULES.guardArc, FIGHT_RULES.guardArc);
         near.scale.setScalar(0.8);
-        near.material.color.set(INK.guard);
+        near.material.color.set(RANGE_COLORS.guard);
       }
     });
   }
@@ -680,28 +683,30 @@ export class View {
     const key = sim ? sim.road : ARENAS[mapIndex].id,
       what = sim ? { level: key } : { arena: mapIndex };
     if (this.map === key) return;
-    if (!ready(what)) {
+    if (!isReady(what)) {
       if (this.wants !== key) {
         this.wants = key;
         const again = () => {
           this.wants = '';
         };
-        bring(what).then(again, () => setTimeout(again, 3000));
+        loadFor(what).then(again, () => setTimeout(again, 3000));
       }
       if (this.map && !!this.world === !!sim) return;
     }
     this.leave();
-    if (!ready(what)) return;
-    this.map = drawn.map = key;
+    if (!isReady(what)) return;
+    this.map = drawnArena.map = key;
     this.land = sim ? sim.land : null;
     const isle = !!sim;
-    if (isle) for (const id in FORGET) if (id !== sim.road) FORGET[id](); // the last level stays, it is often played again
-    const model = MODELS[key],
+    // the last level stays, it is often played again
+    if (isle) for (const id in LAND_FORGETTERS) if (id !== sim.road) LAND_FORGETTERS[id]();
+    const model = ARENA_MODELS[key],
       world = isle ? (this.world = this.inland(sim)) : null;
     this.play = world?.play || null;
     this.arena = world ? world.group : buildArena(model, this.ramp);
     this.soil = world ? world.floor : model.materials[model.floor].hex;
-    for (const id of modelsOf(what)) delete MODELS[id]; // they are fetched again from the browser's store when somebody comes back
+    // they are fetched again from the browser's store when somebody comes back
+    for (const id of modelsNeededBy(what)) delete ARENA_MODELS[id];
     // These levels have a haze and a time of day of their own, and the sun goes along with the player.
     const [hue, near, far] = isle ? world.haze : [];
     this.S.fog = isle ? { isFog: true, isFogExp2: false, name: '', color: new THREE.Color(hue), near, far } : null;
@@ -713,14 +718,14 @@ export class View {
       this.sun.target.updateMatrixWorld();
     }
     this.fired = -1;
-    this.lens = new Lens(this.arena);
+    this.lens = new CameraWalls(this.arena);
     this.lens.reset();
     this.S.add(this.arena);
     this.snap = true;
   }
   // Lets go of the place and of everybody who isn't a player, so that the graphics card has its memory back.
   leave() {
-    this.map = drawn.map = '';
+    this.map = drawnArena.map = '';
     if (this.arena) this.scrap(this.arena);
     this.play?.free();
     this.barriers?.free();
@@ -732,7 +737,7 @@ export class View {
     this.giantOf = [];
     this.giant = null;
     for (const id in this.worn)
-      if (LOOKS[id.split('/')[0]].body) {
+      if (ENEMY_LOOKS[id.split('/')[0]].body) {
         const figure = this.worn[id];
         this.scrap(figure.root, figure.loose);
         delete this.worn[id];
@@ -759,13 +764,13 @@ export class View {
   }
   // A whole level: { group, haze, floor, frame, chests }.
   inland(sim) {
-    const world = WORLDS[sim.road](MODELS, this.ramp);
+    const world = LEVEL_WORLDS[sim.road](ARENA_MODELS, this.ramp);
     world.play &&= new world.play(this);
     world.chests = sim.stock.map(chest => new ChestView(this, world.group, sim.land, chest.spot, sim.road));
     return world;
   }
   blast(i, fighter, cone) {
-    this.F[i]?.gun?.fire(fighter.face, cone);
+    this.F[i]?.gun?.fire(fighter.facing, cone);
   }
   // big: 1 for a jump attack, 2 for a critical strike
   spark(kind, from, to, big = 0) {
@@ -906,90 +911,104 @@ export class View {
   // whose
   // weapon has just stopped flying. '' for a boss and a jump attack, which have reactions of their own.
   struckBy(sim, i) {
-    const state = sim.s,
-      fighter = state.f[i];
-    if (STRUCK.includes(fighter.from)) {
-      const attacker = state.f.find(
+    const state = sim.state,
+      fighter = state.fighters[i];
+    if (STRUCK_MOVES.includes(fighter.hitClip)) {
+      const attacker = state.fighters.find(
         (other, k) =>
-          k !== i && !other.gone && sim.executes(other) && other.landed && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
+          k !== i && !other.hasLeft && sim.executes(other) && other.hasHit && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
       );
-      return attacker ? (fighter.backed ? 'back_' : 'struck_') + blowOf(attacker.w) : fighter.backed ? 'back_sword' : '';
+      return attacker
+        ? (fighter.struckFromBehind ? 'back_' : 'struck_') + blowOf(attacker.weapon)
+        : fighter.struckFromBehind
+          ? 'back_sword'
+          : '';
     }
-    if (!/^hit[LRH]$/.test(fighter.from)) return '';
+    if (!/^hit[LRH]$/.test(fighter.hitClip)) return '';
     let best = 9,
       id = '';
     const own = sim.opts.island ? sim.side(i) : -1;
-    state.f.forEach((other, k) => {
-      if (k === i || other.gone || other.giant || (own >= 0 && sim.side(k) === own)) return;
+    state.fighters.forEach((other, k) => {
+      if (k === i || other.hasLeft || other.isBoss || (own >= 0 && sim.side(k) === own)) return;
       const distance = Math.hypot(other.x - fighter.x, other.z - fighter.z),
-        type = blowOf(other.w);
-      if (other.state === 'attack' && other.landed && other.move !== 'throw') {
+        type = blowOf(other.weapon);
+      if (other.state === 'attack' && other.hasHit && other.move !== 'throw') {
         if (distance < best) {
           best = distance;
-          id = hurtBy(ARMS[other.w].M[other.move].punch ? 'bare' : type, ARMS[other.w].M[other.move].as || other.move);
+          id = hurtClipFor(
+            WEAPON_STATS[other.weapon].M[other.move].punch ? 'bare' : type,
+            WEAPON_STATS[other.weapon].M[other.move].as || other.move,
+          );
         }
-      } else if (!other.armed && other.restAt > state.now && best === 9) id = hurtBy(type, 'throw') || id;
+      } else if (!other.armed && other.restAt > state.fightTime && best === 9) id = hurtClipFor(type, 'throw') || id;
     });
-    if (!id && state.f.length === 2 && !state.f[1].giant) {
-      const other = state.f[1 - i],
+    if (!id && state.fighters.length === 2 && !state.fighters[1].isBoss) {
+      const other = state.fighters[1 - i],
         swing = this.F[1 - i].swing;
-      id = swing && swing.type && hurtBy(other.armed ? swing.blow : 'bare', EXTRA[swing.clip]?.as || swing.clip.replace(/^[a-z]+_/, ''));
+      id =
+        swing &&
+        swing.type &&
+        hurtClipFor(other.armed ? swing.blow : 'bare', EXTRA_CLIPS[swing.clip]?.as || swing.clip.replace(/^[a-z]+_/, ''));
     } // both hit at once
     return id || '';
   }
   // The clip for fighter i, who is dead, see death-clips.js. '' for the one everybody has.
   fatal(sim, i, pre) {
-    const state = sim.s,
-      fighter = state.f[i],
+    const state = sim.state,
+      fighter = state.fighters[i],
       figure = this.F[i];
-    if (figure.end && figure.end.since <= fighter.t + 0.02) {
-      figure.end.since = fighter.t;
+    if (figure.end && figure.end.since <= fighter.stateTime + 0.02) {
+      figure.end.since = fighter.stateTime;
       return figure.end.id;
     }
-    const attacker = state.f.find(
+    const attacker = state.fighters.find(
         (other, k) =>
-          k !== i && !other.gone && sim.executes(other) && other.landed && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
+          k !== i && !other.hasLeft && sim.executes(other) && other.hasHit && Math.hypot(other.x - fighter.x, other.z - fighter.z) < 3,
       ),
-      blowKind = blowOf(attacker ? attacker.w : 'quillblade'),
-      id = deathOf(
-        { behind: fighter.backed, by: fighter.backed || attacker ? blowKind : '', cause: fighter.cause },
-        id => !!EXTRA[pre + id],
+      blowKind = blowOf(attacker ? attacker.weapon : 'quillblade'),
+      id = deathClipFor(
+        { behind: fighter.struckFromBehind, by: fighter.struckFromBehind || attacker ? blowKind : '', cause: fighter.hurtBy },
+        id => !!EXTRA_CLIPS[pre + id],
       );
-    figure.end = { since: fighter.t, id: id === 'defeat' ? '' : id };
+    figure.end = { since: fighter.stateTime, id: id === 'defeat' ? '' : id };
     return figure.end.id;
   }
   // The clip of a critical strike on this one, see death-clips.js.
   strike(clip, foe) {
-    return strikeOn(clip, { giant: foe.giant, id: foe.giant ? kitOf(foe).id : '' }, id => !!EXTRA[id]);
+    return criticalClipFor(clip, { giant: foe.isBoss, id: foe.isBoss ? kitOf(foe).id : '' }, id => !!EXTRA_CLIPS[id]);
   }
   // real is the time that passed for the player, which goes on while a blow stops the fight.
   pose(sim, i, deltaSeconds, extra, real = deltaSeconds) {
-    const state = sim.s,
-      fighter = state.f[i],
+    const state = sim.state,
+      fighter = state.fighters[i],
       figure = this.F[i],
-      type = fighter.armed || fighter.state === 'pickup' ? ARMS[fighter.w].type : 'bare',
+      type = fighter.armed || fighter.state === 'pickup' ? WEAPON_STATS[fighter.weapon].type : 'bare',
       prefix = type === 'sword' ? '' : type + '_',
       clip = (id, time) => samplePose(prefix + id, time),
       moveSet = type === 'sword' ? { walkPose, runPose, sprintPose } : MOVE_SETS[type];
     const mob = !!sim.opts.island && sim.playerAt(i) < 0,
-      bends = mob && fighter.mood === 'alert' && fighter.task === 3 && fighter.ear < 0;
+      bends = mob && fighter.mood === 'alert' && fighter.alertTask === 3 && fighter.heardTime < 0;
     // a mob bends down to a dead ally
-    figure.low = clamp((figure.low || 0) + (fighter.low ? deltaSeconds / 0.16 : bends ? deltaSeconds / 0.4 : -deltaSeconds / 0.16), 0, 1);
-    const sinFace = Math.sin(fighter.face),
-      cosFace = Math.cos(fighter.face),
+    figure.low = clamp(
+      (figure.low || 0) + (fighter.crouching ? deltaSeconds / 0.16 : bends ? deltaSeconds / 0.4 : -deltaSeconds / 0.16),
+      0,
+      1,
+    );
+    const sinFace = Math.sin(fighter.facing),
+      cosFace = Math.cos(fighter.facing),
       share = 1 - Math.exp(-deltaSeconds / 0.06);
-    figure.vf += (fighter.vx * sinFace + fighter.vz * cosFace - figure.vf) * share;
-    figure.vr += (-fighter.vx * cosFace + fighter.vz * sinFace - figure.vr) * share;
+    figure.vf += (fighter.velocityX * sinFace + fighter.velocityZ * cosFace - figure.vf) * share;
+    figure.vr += (-fighter.velocityX * cosFace + fighter.velocityZ * sinFace - figure.vr) * share;
     const speed = Math.hypot(figure.vr, figure.vf),
       run = moveSet.walks ? 0 : easeInOut(clamp((speed - 1.3) / 2.2, 0, 1)) * (1 - figure.low),
       dart = easeInOut(clamp((speed - RUN.speed) / (SPRINT.full - RUN.speed), 0, 1)),
       guard = sim.guarding(fighter),
-      team = state.f[1].giant ? 0 : sim.side(i),
+      team = state.fighters[1].isBoss ? 0 : sim.side(i),
       won =
         !(sim.beams >= 0) &&
-        ((state.phase === 'end' && state.winner === team) || (state.phase === 'over' && state.last === team)) &&
+        ((state.phase === 'end' && state.winner === team) || (state.phase === 'over' && state.lastWinner === team)) &&
         !(sim.opts.island && sim.playerAt(i) < 0),
-      prey = state.f[fighter.mark > 0 ? fighter.mark : 1] || state.f[1];
+      prey = state.fighters[fighter.sureTarget > 0 ? fighter.sureTarget : 1] || state.fighters[1];
     const foot = Math.floor(figure.phase * 2);
     figure.phase =
       (figure.phase +
@@ -998,20 +1017,20 @@ export class View {
           lerp(1, Math.max(1, speed / 1.6), figure.low)) %
       1;
     figure.relax +=
-      ((((mob ? !sim.ready(i) : sim.dist(i) > 5) && fighter.state === 'free' && !fighter.block && state.phase !== 'count') ||
-      (figure.draws && state.phase === 'count' && state.t < RULES.count - figure.draws)
+      ((((mob ? !sim.ready(i) : sim.dist(i) > 5) && fighter.state === 'free' && !fighter.blockHeld && state.phase !== 'count') ||
+      (figure.draws && state.phase === 'count' && state.phaseTime < FIGHT_RULES.count - figure.draws)
         ? 1
         : 0) -
         figure.relax) *
       (1 - Math.exp(-deltaSeconds / 0.12));
-    if (Math.floor(figure.phase * 2) !== foot && speed > 0.6 && fighter.state === 'free' && fighter.air < 0) this.onStep?.(i);
+    if (Math.floor(figure.phase * 2) !== foot && speed > 0.6 && fighter.state === 'free' && fighter.airTime < 0) this.onStep?.(i);
     if (fighter.state !== 'dead') figure.end = null;
-    const time = stands(fighter) ? fighter.t : fighter.t + extra * tempo(fighter);
+    const time = clipStandsStill(fighter) ? fighter.stateTime : fighter.stateTime + extra * currentAttackSpeed(fighter);
     let pose,
       id = fighter.state,
       turns = {};
     if (won && fighter.state === 'free') {
-      const since = state.phase === 'over' ? 9 : state.t + extra - 0.5;
+      const since = state.phase === 'over' ? 9 : state.phaseTime + extra - 0.5;
       if (since > 0) {
         pose = clip('victory', Math.min(0.9, since));
         id = 'victory';
@@ -1021,32 +1040,38 @@ export class View {
     if (!pose) {
       figure.point = false;
       if (fighter.state === 'attack') {
-        const move = ARMS[fighter.w].M[fighter.move];
+        const move = WEAPON_STATS[fighter.weapon].M[fighter.move];
         pose = samplePose(fighter.move === 'critical' ? this.strike(move.clip, prey) : move.clip, time * move.speed);
         if (pose.go && !move.falls) pose.go = [0, 0, 0];
         id = fighter.move;
-        figure.swing = { clip: move.clip, at: time * move.speed, type: ARMS[fighter.w].type, blow: blowOf(fighter.w), span: -1 };
+        figure.swing = {
+          clip: move.clip,
+          at: time * move.speed,
+          type: WEAPON_STATS[fighter.weapon].type,
+          blow: blowOf(fighter.weapon),
+          span: -1,
+        };
       } else if (fighter.state === 'pickup') pose = clip('pickup', time);
-      else if (fighter.state === 'hit' && fighter.from === 'floored') {
+      else if (fighter.state === 'hit' && fighter.hitClip === 'floored') {
         id = 'floored';
-        pose = clip('landing', floored(time / fighter.hitFor));
+        pose = clip('landing', floored(time / fighter.hitDuration));
       } // dropped, and getting up again
       else if (fighter.state === 'hit') {
         // a reaction that fits the weapon and the way it was travelling
-        if (figure.id !== figure.hurt?.id || time < figure.hurt.t - 0.05 || fighter.from !== figure.hurt.from)
-          figure.hurt = { id: this.struckBy(sim, i) || fighter.from, from: fighter.from };
+        if (figure.id !== figure.hurt?.id || time < figure.hurt.t - 0.05 || fighter.hitClip !== figure.hurt.from)
+          figure.hurt = { id: this.struckBy(sim, i) || fighter.hitClip, from: fighter.hitClip };
         figure.hurt.t = time;
         id = figure.hurt.id;
-        pose = clip(id, id === fighter.from ? time : (time * EXTRA[id].total) / fighter.hitFor);
+        pose = clip(id, id === fighter.hitClip ? time : (time * EXTRA_CLIPS[id].total) / fighter.hitDuration);
       } else if (fighter.state === 'recoil' && !guard) {
-        pose = clip(fighter.from === 'parryL' ? 'recoilR' : 'recoilL', (time * REACT.recoilR.total) / fighter.lockFor);
+        pose = clip(fighter.hitClip === 'parryL' ? 'recoilR' : 'recoilL', (time * REACTION_CLIPS.recoilR.total) / fighter.lockDuration);
         const swing = figure.swing;
         if (swing && type === swing.type) {
           const swingPose = moment => samplePose(swing.clip, moment);
           if (swing.span < 0)
             swing.span = bounceSpan(
               swing.blow,
-              EXTRA[swing.clip]?.left
+              EXTRA_CLIPS[swing.clip]?.left
                 ? moment => {
                     const sampled = swingPose(moment);
                     return { ...sampled, g: sampled.l, d: sampled.ld };
@@ -1057,45 +1082,51 @@ export class View {
           pose = bounceBack(swing.blow, swingPose, swing.at, swing.span, time, pose);
         }
       } // as long as the lock, which depends on the winner's weapon
-      else if (fighter.state === 'stagger' && fighter.backed) {
+      else if (fighter.state === 'stagger' && fighter.struckFromBehind) {
         pose = clip('seized', Math.min(0.85, time));
         id = 'seized';
       } else if (fighter.state === 'stagger') pose = clip('stagger', time);
       else if (fighter.state === 'held') {
         const holder = this.holder(state, fighter),
-          heldPose = GRIPS[holder.w].pose({ clip, walk: moveSet.walkPose, g: holder, t: holder.t + extra, time: this.time });
+          heldPose = GRAB_VIEWS[holder.weapon].pose({
+            clip,
+            walk: moveSet.walkPose,
+            g: holder,
+            t: holder.stateTime + extra,
+            time: this.time,
+          });
         id = heldPose.id || 'held';
         pose = heldPose;
       } else if (fighter.state === 'rise') {
         pose = clip('landing', time);
-        const share = easeInOut(clamp((time - LANDING.total) / LANDING.easy + 1, 0, 1));
-        if (share > 0) pose = mix(pose, moveSet.walkPose(figure.phase, 0, 0, 1, this.time + i * 2.3), share);
+        const share = easeInOut(clamp((time - DEEP_LANDING.total) / DEEP_LANDING.easy + 1, 0, 1));
+        if (share > 0) pose = mixPoses(pose, moveSet.walkPose(figure.phase, 0, 0, 1, this.time + i * 2.3), share);
         figure.relax = 1;
       } // after the landing
       else if (fighter.state === 'push')
         // against the castle's doors
-        pose = pushPose(fighter.heave + extra, figure.phase, moveSet.walkPose(figure.phase, 0, Math.min(speed, 1.6), 1), this.land);
+        pose = pushPose(fighter.pushTime + extra, figure.phase, moveSet.walkPose(figure.phase, 0, Math.min(speed, 1.6), 1), this.land);
       else if (this.play && (pose = this.play.pose(sim, i, time, extra, moveSet.walkPose))); // what only this level has
       else if (fighter.state === 'shot') {
         pose = clip('jump', 0.3);
         pose.go = [0, 0, 0];
       } // on the way out of the cannon
       else if (fighter.state === 'dead' && !fighter.prone && (id = this.fatal(sim, i, prefix))) {
-        pose = clip(id, Math.min(EXTRA[prefix + id].total, time));
+        pose = clip(id, Math.min(EXTRA_CLIPS[prefix + id].total, time));
       } else if (fighter.state === 'dead') {
         id = 'dead';
         pose = clip(fighter.prone ? 'slump' : 'defeat', Math.min(1.1, time));
-        const bones = FINISH.defeat.bones[figure.team.toLowerCase()];
+        const bones = ROUND_END_CLIPS.defeat.bones[figure.team.toLowerCase()];
         for (const boneName in bones) turns[boneName.slice(0, -3)] = linear(bones[boneName], time);
-      } else if (MOBILE[fighter.state] && !(guard && fighter.t >= MOBILE[fighter.state].block)) {
-        pose = clip(fighter.state === 'jump' ? 'jump' : fighter.state + WAYS[fighter.way], time);
+      } else if (DODGE_MOVES[fighter.state] && !(guard && fighter.stateTime >= DODGE_MOVES[fighter.state].block)) {
+        pose = clip(fighter.state === 'jump' ? 'jump' : fighter.state + WAYS[fighter.dodgeDirection], time);
         pose.go = [0, 0, 0];
       } // the fighter itself is moved by the rules, not the clip
-      else if (fighter.armed && fighter.clip.startsWith('parry') && fighter.clipT < RULES.parryMove) {
-        pose = clip(fighter.clip, fighter.clipT + extra);
+      else if (fighter.armed && fighter.clip.startsWith('parry') && fighter.clipTime < FIGHT_RULES.parryMove) {
+        pose = clip(fighter.clip, fighter.clipTime + extra);
         id = fighter.clip;
-      } else if (fighter.clip.startsWith('jolt') && fighter.clipT < RULES.jolt && guard) {
-        pose = clip(fighter.clip, fighter.clipT + extra);
+      } else if (fighter.clip.startsWith('jolt') && fighter.clipTime < FIGHT_RULES.jolt && guard) {
+        pose = clip(fighter.clip, fighter.clipTime + extra);
         id = fighter.clip;
       } else if (guard && speed < 0.05) {
         pose = clip('block', 0.08);
@@ -1106,11 +1137,11 @@ export class View {
         if (run > 0) {
           const factor = RUN.speed / speed,
             fast = moveSet.runPose(figure.phase, figure.vr * Math.min(1, factor), figure.vf * Math.min(1, factor));
-          pose = mix({ ...fast, ...pose }, { ...pose, ...fast }, run);
+          pose = mixPoses({ ...fast, ...pose }, { ...pose, ...fast }, run);
         }
         if (dart > 0) {
           const factor = Math.min(1, SPRINT.speed / speed);
-          pose = mix(pose, moveSet.sprintPose(figure.phase, figure.vr * factor, figure.vf * factor), dart);
+          pose = mixPoses(pose, moveSet.sprintPose(figure.phase, figure.vr * factor, figure.vf * factor), dart);
         }
         if (guard) {
           const guardPose = clip('block', 0.08);
@@ -1125,8 +1156,8 @@ export class View {
       pose.bare = true;
     } // no rule about how a weapon is held for bare fists, which guard the chin
     if (figure.low > 0 && fighter.state === 'free') pose = crouching(pose, easeInOut(figure.low)); // so is this
-    if (fighter.sip >= 0) pose = sipping(pose, fighter.sip + extra); // only on Scout Island
-    if (fighter.trig >= 0 && fighter.state === 'free') pose = levelling(pose, fighter.trig + extra);
+    if (fighter.drinkTime >= 0) pose = drinkingPose(pose, fighter.drinkTime + extra); // only on Scout Island
+    if (fighter.armTime >= 0 && fighter.state === 'free') pose = shootingPose(pose, fighter.armTime + extra);
     const rootShift = pose.root || 0;
     if (rootShift)
       pose = { ...pose, fr: [pose.fr[0], pose.fr[1], pose.fr[2] - rootShift], fl: [pose.fl[0], pose.fl[1], pose.fl[2] - rootShift] };
@@ -1134,12 +1165,12 @@ export class View {
     if (fighter.state === 'attack' && fighter.strays) pose = stepped(pose, fighter.stray, fighter.strays);
     figure.down = fighter.state === 'rise' ? clamp(-pose.p[1] / 0.5, 0, 1) : 0;
     if (id === 'rise' && figure.id === 'shot') figure.from = figure.now = null; // nobody stands up on the way from the flight to the floor
-    const kit = fighter.armed ? fighter.w : 'bare',
+    const kit = fighter.armed ? fighter.weapon : 'bare',
       swap = figure.kit !== kit && fighter.state !== 'attack' && fighter.state !== 'pickup';
     if (figure.id !== id || swap) {
       const was = figure.id;
       figure.from = figure.now;
-      figure.speed = figure.now && figure.before && !figure.now.go ? speedOf(figure.now, figure.before, figure.took) : {};
+      figure.speed = figure.now && figure.before && !figure.now.go ? poseSpeed(figure.now, figure.before, figure.took) : {};
       figure.id = id;
       figure.blend = 0;
       figure.fade =
@@ -1149,9 +1180,9 @@ export class View {
             ? 0.12
             : SUDDEN.includes(id) || /^(hurt|struck|back|felled|slain)_/.test(id)
               ? 0.03
-              : SPECIALS.includes(id)
+              : SPECIAL_ATTACKS.includes(id)
                 ? SPECIAL.blend
-                : SPECIALS.includes(was) && fighter.state !== 'attack' && fighter.state !== 'hit' && fighter.state !== 'dead'
+                : SPECIAL_ATTACKS.includes(was) && fighter.state !== 'attack' && fighter.state !== 'hit' && fighter.state !== 'dead'
                   ? SPECIAL.leave
                   : 0.07;
     }
@@ -1167,9 +1198,11 @@ export class View {
         flip: Math.round(figure.from.flip / 360) * 360,
       }; // get up out of a dash or roll
     // Held, the throw is drawn back further, and trembles once it is as far as it goes.
-    if (pose && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && fighter.draw > 0) {
-      const share = easeInOut(fighter.draw) * clamp((THROW.release - fighter.t) / (THROW.release - THROW.draw.at), 0, 1),
-        shake = fighter.draw >= 1 ? Math.sin(this.time * 46) * 0.006 : 0;
+    if (pose && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && fighter.drawPower > 0) {
+      const share =
+          easeInOut(fighter.drawPower) *
+          clamp((THROW_RULES.release - fighter.stateTime) / (THROW_RULES.release - THROW_RULES.draw.at), 0, 1),
+        shake = fighter.drawPower >= 1 ? Math.sin(this.time * 46) * 0.006 : 0;
       pose = {
         ...pose,
         g: [pose.g[0] + 0.04 * share + shake, pose.g[1] - 0.06 * share, pose.g[2] - 0.2 * share],
@@ -1189,7 +1222,7 @@ export class View {
     } else if (figure.from && figure.blend < figure.fade && !(tumbled && Math.abs(figure.from.flip - pose.flip) > 60)) {
       const share = easeInOut(figure.blend / figure.fade),
         hips = figure.from.hy;
-      pose = mix(carryOn(figure.from, figure.speed, figure.blend), pose, share);
+      pose = mixPoses(carryPoseOn(figure.from, figure.speed, figure.blend), pose, share);
       if (hips && pose.hy === undefined) pose.hy = lerp(hips, 0, share);
     }
     // A weapon that hangs far behind the back comes round the side, and takes a little longer than the body.
@@ -1207,7 +1240,7 @@ export class View {
         side = figure.from.g[0] < 0 ? -1 : 1;
       pose = {
         ...pose,
-        d: roundTo(figure.from.d, end.d, side, share),
+        d: swingRound(figure.from.d, end.d, side, share),
         e: end.e.map((value, j) => lerp(figure.from.e[j], value, share)),
         g: end.g.map((value, j) => lerp(figure.from.g[j], value, share)),
       };
@@ -1224,29 +1257,29 @@ export class View {
         ? 'smirk'
         : {
             attack:
-              fighter.move === 'jumpAttack' && fighter.flash < 0.3
+              fighter.move === 'jumpAttack' && fighter.sinceHit < 0.3
                 ? 'ouch'
                 : CHARGES.includes(fighter.move) || fighter.move === 'throw'
                   ? 'grit'
                   : 'shout',
             hit: 'ouch',
             recoil: 'strain',
-            stagger: fighter.flash < 0.3 || fighter.backed ? 'ouch' : 'dizzy',
+            stagger: fighter.sinceHit < 0.3 || fighter.struckFromBehind ? 'ouch' : 'dizzy',
             held: fighter.state === 'held' ? this.suffers(fighter, this.holder(state, fighter)) : '',
             dead: 'out',
             dash: 'focus',
             roll: 'shout',
             jump: 'focus',
             shot: 'shout',
-            rise: fighter.t < 0.5 ? 'ouch' : fighter.t < 1.2 ? 'out' : fighter.t < 2.9 ? 'dizzy' : 'focus',
+            rise: fighter.stateTime < 0.5 ? 'ouch' : fighter.stateTime < 1.2 ? 'out' : fighter.stateTime < 2.9 ? 'dizzy' : 'focus',
           }[fighter.state] ||
-          (fighter.clip.startsWith('parry') && fighter.clipT < 0.5
+          (fighter.clip.startsWith('parry') && fighter.clipTime < 0.5
             ? 'smirk'
             : guard
               ? 'strain'
               : over
                 ? 'happy'
-                : ailing(fighter)
+                : currentEffect(fighter)
                   ? 'sad'
                   : figure.moods?.tired && figure.relax > 0.5 && fighter.state === 'free'
                     ? 'tired'
@@ -1270,21 +1303,21 @@ export class View {
     root.position.z -= 0.9 * Math.sin(tip) * Math.cos(angle);
   }
   holder(state, fighter) {
-    return state.f[this.land ? fighter.hitBy : this.gi];
+    return state.fighters[this.land ? fighter.lastHitBy : this.gi];
   } // whose hands the fighter is in
   // The face of somebody in the hands of the holder.
   suffers(fighter, holder) {
-    const grip = GRIPS[holder?.w];
+    const grip = GRAB_VIEWS[holder?.weapon];
     return grip?.face
       ? grip.face(fighter, holder)
-      : holder?.t > (typeof grip?.hurts === 'function' ? grip.hurts(holder) : grip?.hurts)
+      : holder?.stateTime > (typeof grip?.hurts === 'function' ? grip.hurts(holder) : grip?.hurts)
         ? 'ouch'
         : 'strain';
   }
   // ---------- one frame ----------
   // alpha is how far we are between the previous state and this one. me is the fighter the camera follows, or -1 for the title.
   draw(sim, prev, alpha, me, deltaSeconds, frozen) {
-    const state = sim.s,
+    const state = sim.state,
       held = i => frozen || sim.still(i),
       late = i => (held(i) ? 0 : (alpha - 1) / 60);
     this.time += deltaSeconds;
@@ -1292,33 +1325,39 @@ export class View {
     this.setMap(state.map, isle && sim);
     if (!this.map) return;
     this.gi = isle ? sim.giant : 1;
-    this.storey = (isle && sim.p.up) || 0;
+    this.storey = (isle && sim.p.storey) || 0;
     const you = isle ? (sim.kinged >= 0 ? sim.kinged : sim.me) : 0,
       seen = isle
         ? i =>
             i === you ||
-            Math.hypot(state.f[i].x - state.f[you].x, state.f[i].z - state.f[you].z) <
-              (state.f[i].giant && state.f[i].most >= 300 ? 400 : state.f[i].shot >= 0 ? 160 : state.f[i].giant ? 100 : 75)
+            Math.hypot(state.fighters[i].x - state.fighters[you].x, state.fighters[i].z - state.fighters[you].z) <
+              (state.fighters[i].isBoss && state.fighters[i].maxHealth >= 300
+                ? 400
+                : state.fighters[i].cannonTime >= 0
+                  ? 160
+                  : state.fighters[i].isBoss
+                    ? 100
+                    : 75)
         : () => true;
     const cheer = this.mood.tick(deltaSeconds);
     if (!this.calm.matches) {
-      crowd.uTime.value += deltaSeconds;
-      crowd.uCheer.value += (cheer - crowd.uCheer.value) * (1 - Math.exp(-deltaSeconds * 9));
+      crowdUniforms.uTime.value += deltaSeconds;
+      crowdUniforms.uCheer.value += (cheer - crowdUniforms.uCheer.value) * (1 - Math.exp(-deltaSeconds * 9));
     }
     const fit = 1 - Math.exp(-deltaSeconds / 0.08);
     const worn = {};
-    state.f.forEach((_, i) => {
+    state.fighters.forEach((_, i) => {
       const look = sim.look(i),
         copyNumber = (worn[look] = (worn[look] ?? -1) + 1),
         figure = this.wear(look, copyNumber);
       if (this.F[i] === figure) return;
       this.F[i] = figure;
-      this.glow[i].material.color.set(LOOKS[look].glow);
+      this.glow[i].material.color.set(ENEMY_LOOKS[look].glow);
     });
-    this.F.length = state.f.length;
+    this.F.length = state.fighters.length;
     for (const figure of Object.values(this.worn)) if (!this.F.includes(figure)) figure.root.visible = figure.loose.visible = false;
-    const places = state.f.map((fighter, i) => {
-      const previous = prev?.f[i] || fighter,
+    const places = state.fighters.map((fighter, i) => {
+      const previous = prev?.fighters[i] || fighter,
         far = Math.hypot(previous.x - fighter.x, previous.z - fighter.z) > 1,
         figure = this.F[i];
       figure.err.multiplyScalar(1 - fit);
@@ -1340,30 +1379,31 @@ export class View {
       }
     }
     // The campfires erupt when the boss does, and die down over a second when the fight ends. A new fight starts with small ones.
-    const [isErupting, since] = erupted(state.f[this.gi], late(this.gi)),
-      eruption = crowd.uErupt;
+    const [isErupting, since] = eruptionAt(state.fighters[this.gi], late(this.gi)),
+      eruption = crowdUniforms.uErupt;
     if (isErupting) {
       eruption.value = 1;
-      crowd.uSince.value = this.calm.matches ? 99 : since;
+      crowdUniforms.uSince.value = this.calm.matches ? 99 : since;
     } else {
-      eruption.value = state.phase === 'count' || !state.f[this.gi].giant || this.snap ? 0 : Math.max(0, eruption.value - deltaSeconds);
-      crowd.uSince.value = 99;
+      eruption.value =
+        state.phase === 'count' || !state.fighters[this.gi].isBoss || this.snap ? 0 : Math.max(0, eruption.value - deltaSeconds);
+      crowdUniforms.uSince.value = 99;
     }
     // Every giant has a body of his own, by his weapon and how many with the same one come before him.
     this.giants ??= {};
     this.giantOf = [];
     const count = {},
       used = new Set();
-    state.f.forEach((fighter, i) => {
-      if (!fighter.giant) return;
-      const copyNumber = (count[fighter.w] = (count[fighter.w] ?? -1) + 1),
-        giantId = copyNumber ? fighter.w + copyNumber : fighter.w,
+    state.fighters.forEach((fighter, i) => {
+      if (!fighter.isBoss) return;
+      const copyNumber = (count[fighter.weapon] = (count[fighter.weapon] ?? -1) + 1),
+        giantId = copyNumber ? fighter.weapon + copyNumber : fighter.weapon,
         there = seen(i);
       if (!there && !this.giants[giantId]) return;
       const giant = (this.giants[giantId] ??= (giant => {
         this.S.add(giant.root);
         return giant;
-      })(new Giant(this, fighter.w)));
+      })(new LargeEnemyView(this, fighter.weapon)));
       if (!there) return;
       used.add(giantId);
       giant.onStep = loud => this.onGiantStep?.(i, loud);
@@ -1373,36 +1413,40 @@ export class View {
     for (const giantId in this.giants) if (!used.has(giantId)) this.giants[giantId].hide();
     this.giant = this.giantOf[this.gi] || null;
     for (let i = 0; i < MOST; i++)
-      if (state.f[i]?.giant) this.F[i].root.visible = false;
-      else if (!(this.F[i] && (this.F[i].root.visible = !state.f[i].gone && seen(i)))) this.unseen(i);
-    if (this.rings) for (const ring of this.rings.slice(state.f.length).flat()) ring.visible = false;
-    state.f.forEach((fighter, i) => {
-      if (fighter.gone || !seen(i)) return;
+      if (state.fighters[i]?.isBoss) this.F[i].root.visible = false;
+      else if (!(this.F[i] && (this.F[i].root.visible = !state.fighters[i].hasLeft && seen(i)))) this.unseen(i);
+    if (this.rings) for (const ring of this.rings.slice(state.fighters.length).flat()) ring.visible = false;
+    state.fighters.forEach((fighter, i) => {
+      if (fighter.hasLeft || !seen(i)) return;
       const extra = late(i);
-      if (fighter.giant) return this.big(sim, fighter, i, places[i], held(i) ? 0 : deltaSeconds, extra);
+      if (fighter.isBoss) return this.big(sim, fighter, i, places[i], held(i) ? 0 : deltaSeconds, extra);
       const figure = this.F[i],
         { q: pose, turns } = this.pose(sim, i, held(i) ? 0 : deltaSeconds, extra, deltaSeconds),
-        bones = solve(pose, turns);
-      const deep = fighter.state === 'hit' && STRUCK.includes(fighter.from),
+        bones = solvePose(pose, turns);
+      const deep = fighter.state === 'hit' && STRUCK_MOVES.includes(fighter.hitClip),
         jolt =
-          sim.still(i) && fighter.flash < (deep ? 0.25 : 0.12)
-            ? Math.sin(this.time * 190) * (deep ? 0.02 * (1 - fighter.flash / 0.25) : 0.014)
+          sim.still(i) && fighter.sinceHit < (deep ? 0.25 : 0.12)
+            ? Math.sin(this.time * 190) * (deep ? 0.02 * (1 - fighter.sinceHit / 0.25) : 0.014)
             : 0;
       const holder = fighter.state === 'held' ? this.holder(state, fighter) : null,
-        grip = holder && GRIPS[holder.w],
-        flung = grip?.whole?.(holder, holder.t + extra);
+        grip = holder && GRAB_VIEWS[holder.weapon],
+        flung = grip?.whole?.(holder, holder.stateTime + extra);
       if (flung) figure.lift = 0;
-      else if (holder) figure.lift = grip.lift(holder, holder.t + extra);
+      else if (holder) figure.lift = grip.lift(holder, holder.stateTime + extra);
       else figure.lift = Math.max(0, (figure.lift || 0) - (this.snap ? 9 : 3.2 * deltaSeconds));
       const heightAbove =
         figure.lift +
-        (isle && figure.floats != null ? figure.floats : fighter.air >= 0 ? height(fighter, Math.max(0, fighter.air + extra)) : 0);
+        (isle && figure.floats != null
+          ? figure.floats
+          : fighter.airTime >= 0
+            ? heightOf(fighter, Math.max(0, fighter.airTime + extra))
+            : 0);
       figure.root.position.set(places[i].x + jolt, heightAbove + places[i].y, places[i].z);
       figure.yaw =
         this.snap || figure.yaw == null
-          ? fighter.face
+          ? fighter.facing
           : figure.yaw +
-            Math.atan2(Math.sin(fighter.face - figure.yaw), Math.cos(fighter.face - figure.yaw)) * (1 - Math.exp(-deltaSeconds * 32));
+            Math.atan2(Math.sin(fighter.facing - figure.yaw), Math.cos(fighter.facing - figure.yaw)) * (1 - Math.exp(-deltaSeconds * 32));
       figure.root.rotation.y = figure.yaw;
       if (flung || figure.flung) this.tips(figure, flung, places[i].y);
       if (isle && !flung && sim.playerAt(i) >= 0) {
@@ -1413,35 +1457,39 @@ export class View {
         if (tilt?.[2]) figure.root.visible = false;
       }
       for (const boneName in figure.bones) figure.bones[boneName].matrix.copy(bones[boneName]);
-      figure.hand.matrix.copy(fighter.state === 'haul' && sim.felled.length > 1 ? stowed(bones, fighter.w) : bones.w);
+      figure.hand.matrix.copy(fighter.state === 'haul' && sim.felled.length > 1 ? stowedWeapon(bones, fighter.weapon) : bones.w);
       if (figure.left && bones.w2) figure.left.matrix.copy(bones.w2);
-      for (const id in figure.held) figure.held[id].visible = fighter.armed && id === fighter.w && fighter.state !== 'push';
+      for (const id in figure.held) figure.held[id].visible = fighter.armed && id === fighter.weapon && fighter.state !== 'push';
       figure.finger.visible = figure.point;
-      if (fighter.sip !== undefined && !fighter.giant && (!isle || sim.playerAt(i) >= 0)) this.pot(figure, bones, fighter.sip + extra);
+      if (fighter.drinkTime !== undefined && !fighter.isBoss && (!isle || sim.playerAt(i) >= 0))
+        this.pot(figure, bones, fighter.drinkTime + extra);
       else if (figure.flask) figure.flask.visible = false;
-      if (has(fighter, 'gun') || figure.gun)
-        (figure.gun ??= new Shotgun(this)).hold(
+      if (hasItem(fighter, 'gun') || figure.gun)
+        (figure.gun ??= new ShotgunView(this)).hold(
           figure,
           bones,
-          fighter.trig >= 0 && fighter.state === 'free' ? fighter.trig + extra : -1,
-          has(fighter, 'gun'),
+          fighter.armTime >= 0 && fighter.state === 'free' ? fighter.armTime + extra : -1,
+          hasItem(fighter, 'gun'),
         );
       figure.root.updateMatrixWorld(true);
       figure.head.set(0, 0, 131.4).applyMatrix4(figure.bones.head.matrixWorld);
-      figure.hit.value = fighter.flash < 0.35 ? this.flashSize * clamp(1 - (fighter.flash - 0.1) / 0.25, 0, 1) : 0;
+      figure.hit.value = fighter.sinceHit < 0.35 ? this.flashSize * clamp(1 - (fighter.sinceHit - 0.1) / 0.25, 0, 1) : 0;
       if (fighter.state === 'held' && gripOf(this.holder(state, fighter))?.eye)
         figure.hit.value = clamp(
-          1 - (fighter.flash - 0.04) / 0.09,
+          1 - (fighter.sinceHit - 0.04) / 0.09,
           0,
           1,
         ); /* blow upon blow: red only for a blink, so that the one below stays visible */
-      if (figure.hit.ill) tints(figure.hit.ill, fighter, this.time, deltaSeconds);
-      figure.struck = warns(fighter) && (figure.struck || fighter.flash < 0.35);
-      tones(figure.warn, fighter);
+      if (figure.hit.ill) updateTint(figure.hit.ill, fighter, this.time, deltaSeconds);
+      figure.struck = flashesWarning(fighter) && (figure.struck || fighter.sinceHit < 0.35);
+      chooseWarningTone(figure.warn, fighter);
       figure.warn.value = figure.struck
         ? 0
         : // a hit ends the warning for the rest of the attack
-          painted(warning(fighter, fighter.t + extra * tempo(fighter)), gleam(fighter, fighter.t + extra * tempo(fighter)));
+          flashPaint(
+            warningStrength(fighter, fighter.stateTime + extra * currentAttackSpeed(fighter)),
+            flashStrength(fighter, fighter.stateTime + extra * currentAttackSpeed(fighter)),
+          );
       const faceIndex = FACE[figure.face];
       if (figure.parts) {
         this.express(figure);
@@ -1450,13 +1498,13 @@ export class View {
       this.trail(sim, i, extra, deltaSeconds);
       this.toss(state, i, extra);
     });
-    const gift = state.f[isle ? you : Math.max(0, me)];
-    if (gift.boon || this.boon)
-      (this.boon ??= new Boon(this)).frame(
-        gift.boon && !has(gift, 'gun'),
-        gift.boonX,
-        isle ? (this.land.stand ? this.land.stand({ up: 0 }, gift.boonX, gift.boonZ) : this.land.ground(gift.boonX, gift.boonZ)) : 0,
-        gift.boonZ,
+    const gift = state.fighters[isle ? you : Math.max(0, me)];
+    if (gift.giftWaiting || this.boon)
+      (this.boon ??= new GiftView(this)).frame(
+        gift.giftWaiting && !hasItem(gift, 'gun'),
+        gift.giftX,
+        isle ? (this.land.stand ? this.land.stand({ storey: 0 }, gift.giftX, gift.giftZ) : this.land.ground(gift.giftX, gift.giftZ)) : 0,
+        gift.giftZ,
         deltaSeconds,
       );
     for (const figure of Object.values(this.worn))
@@ -1465,9 +1513,9 @@ export class View {
       sim.stock.forEach((chest, k) => {
         const chestView = this.world.chests[k],
           chestPlace = chestView.root.position,
-          takingTime = i => (chest.owns(state.f[i]) ? -1 : chest.taking(state.f[i])),
+          takingTime = i => (chest.owns(state.fighters[i]) ? -1 : chest.taking(state.fighters[i])),
           open = chest.open(state),
-          mine = !chest.owns(state.f[you]),
+          mine = !chest.owns(state.fighters[you]),
           taker = mine ? you : sim.crew.find(i => takingTime(i) >= 0),
           take = taker === undefined ? -1 : takingTime(taker);
         chestView.frame(
@@ -1477,7 +1525,7 @@ export class View {
           take <= 0 ? take : take + late(taker),
           places[taker],
           deltaSeconds,
-          chest.gift(state.f[you]),
+          chest.gift(state.fighters[you]),
         );
       });
       this.scene(sim, places[you], deltaSeconds, late(you));
@@ -1487,10 +1535,14 @@ export class View {
       if (this.portal) this.portal.root.visible = false;
       this.beams?.frame(-1);
     }
-    (this.bubbles ??= new Bubbles(this.S)).frame(state.f, i => this.F[i] && { root: this.F[i].root, giant: this.giantOf[i] }, this.time);
+    (this.bubbles ??= new PoisonBubbles(this.S)).frame(
+      state.fighters,
+      i => this.F[i] && { root: this.F[i].root, giant: this.giantOf[i] },
+      this.time,
+    );
     this.marks(sim, places);
-    (this.cones ??= new Cones(this.S)).frame(sim, places, you, deltaSeconds);
-    (this.barriers ??= new Barriers(this.S)).frame(sim, places[you], this.trial, isle ? sim.road : '');
+    (this.cones ??= new SightCones(this.S)).frame(sim, places, you, deltaSeconds);
+    (this.barriers ??= new BarrierView(this.S)).frame(sim, places[you], this.trial, isle ? sim.road : '');
     for (const spark of this.sparks) {
       if (spark.t >= 1) {
         spark.g.visible = false;
@@ -1510,7 +1562,7 @@ export class View {
     this.star_(deltaSeconds);
     this.camera(sim, places, me, deltaSeconds);
     (this.bonked || []).forEach((bonk, i) => {
-      if (!this.F[i] || state.f[i]?.state === 'dead') bonk.t = BONK.circles;
+      if (!this.F[i] || state.fighters[i]?.state === 'dead') bonk.t = BONK_TIMES.circles;
       bonk.frame(this.F[i]?.head || this.cam.position, this.cam, deltaSeconds);
     });
     const canvas = this.R.domElement,
@@ -1523,11 +1575,11 @@ export class View {
       this.R.setSize(canvasWidth, canvasHeight, false);
     }
     this.time2 = (this.time2 || 0) + deltaSeconds;
-    const moved = state.f.map((fighter, i) => !fighter.giant && this.remember(this.F[i], fighter.state === 'dash'));
+    const moved = state.fighters.map((fighter, i) => !fighter.isBoss && this.remember(this.F[i], fighter.state === 'dash'));
     {
       const big = Object.values(this.giants),
         lit = this.gleams.some(gleam => gleam.mesh.visible) || big.some(giant => giant.gleams.some(gleam => gleam.mesh.visible));
-      if (lit) for (const figure of [...this.F, ...big]) solid(figure.root);
+      if (lit) for (const figure of [...this.F, ...big]) markSolid(figure.root);
     } // no yellow light over a figure
     if (moved.some(isMoved => isMoved)) {
       if (this.blurred && deltaSeconds > 0.04) this.shots = Math.max(5, Math.floor(this.shots * 0.7));
@@ -1549,27 +1601,27 @@ export class View {
   // The healing pot in the player's left hand. It is drawn beside the body and not in the hand's own frame, so that its neck always points
   // at the mouth.
   pot(figure, bones, time) {
-    if (time < 0.06 || time > ISLAND.pot.total - 0.04) {
+    if (time < 0.06 || time > LEVEL_ENGINE_RULES.pot.total - 0.04) {
       if (figure.flask) figure.flask.visible = false;
       return;
     }
     if (!figure.flask) {
-      figure.flask = this.mesh(FLASK.tris, FLASK.cols, null, this.toon({ vertexColors: true }, figure.hit));
+      figure.flask = this.mesh(FLASK_MODEL.tris, FLASK_MODEL.cols, null, this.toon({ vertexColors: true }, figure.hit));
       figure.up.add(figure.flask);
     }
     figure.flask.visible = true;
-    figure.flask.position.setFromMatrixPosition(FINGER.m).applyMatrix4(bones.hand_l);
-    figure.flask.rotation.x = -raised(time) * (1.8 + 0.12 * Math.sin(time * 19));
+    figure.flask.position.setFromMatrixPosition(VICTORY_FINGER.m).applyMatrix4(bones.hand_l);
+    figure.flask.rotation.x = -flaskRaised(time) * (1.8 + 0.12 * Math.sin(time * 19));
   }
   // How high everyone stands, and the players' flight out of the cannon or off the catapult, which can be seen throwing them. A step up or
   // down is taken smoothly.
   rise(sim, prev, alpha, places, deltaSeconds) {
-    const state = sim.s,
+    const state = sim.state,
       { ground, stand, flight, ride, SHOT } = this.land;
     this.soar = {};
     places.forEach((place, i) => {
       const figure = this.F[i],
-        height = stand ? stand(state.f[i], place.x, place.z) : ground(place.x, place.z);
+        height = stand ? stand(state.fighters[i], place.x, place.z) : ground(place.x, place.z);
       figure.stand =
         this.snap || figure.stand == null || Math.abs(figure.stand - height) > 2
           ? height
@@ -1577,35 +1629,39 @@ export class View {
       place.y = figure.stand;
       // In a jump the feet follow the rules exactly, and the camera only goes along where they fall below the ground they left. floats: how
       // far the feet are over a.y.
-      const fighter = state.f[i];
+      const fighter = state.fighters[i];
       figure.floats = null;
-      if (fighter.aloft && fighter.air >= 0) {
-        const jumpHeight = soar(fighter, Math.max(0, fighter.air + (sim.still(i) ? 0 : (alpha - 1) / 60))),
-          footHeight = fighter.base + jumpHeight;
-        place.y = fighter.hop >= 0 ? footHeight : Math.max(this.land.DEEP, Math.min(fighter.base, footHeight));
+      if (fighter.overLedges && fighter.airTime >= 0) {
+        const jumpHeight = heightAfterJump(fighter, Math.max(0, fighter.airTime + (sim.still(i) ? 0 : (alpha - 1) / 60))),
+          footHeight = fighter.jumpedFromHeight + jumpHeight;
+        place.y = fighter.climbTime >= 0 ? footHeight : Math.max(this.land.DEEP, Math.min(fighter.jumpedFromHeight, footHeight));
         figure.floats = footHeight - place.y;
         figure.stand = footHeight;
       }
     });
-    if (this.play && state.crown >= 0) for (const i of sim.crew) places[i].y += this.play.up(sim, state.f[i]);
+    if (this.play && state.crowningTime >= 0) for (const i of sim.crew) places[i].y += this.play.up(sim, state.fighters[i]);
     for (const i of sim.crew) {
-      const fighter = state.f[i],
-        shotBefore = prev?.f[i]?.shot;
-      if (fighter.shot < 0) continue;
-      const time = lerp(shotBefore >= 0 ? shotBefore : fighter.shot, fighter.shot, alpha),
+      const fighter = state.fighters[i],
+        shotBefore = prev?.fighters[i]?.cannonTime;
+      if (fighter.cannonTime < 0) continue;
+      const time = lerp(shotBefore >= 0 ? shotBefore : fighter.cannonTime, fighter.cannonTime, alpha),
         flightTime = time - SHOT.load,
         place = places[i];
       if (flightTime < 0 && ride) {
-        [place.x, place.y, place.z] = ride(time, [fighter.bx, ground(fighter.bx, fighter.bz), fighter.bz]);
+        [place.x, place.y, place.z] = ride(time, [
+          fighter.cannonFromX,
+          ground(fighter.cannonFromX, fighter.cannonFromZ),
+          fighter.cannonFromZ,
+        ]);
         this.soar[i] = [0, 0, false];
       } else if (flightTime < 0) {
         const share = easeInOut(clamp(time / 0.55, 0, 1));
-        place.y = lerp(ground(fighter.bx, fighter.bz), SHOT.mouth[1] - 0.6, share) + Math.sin(share * Math.PI) * 2.2;
+        place.y = lerp(ground(fighter.cannonFromX, fighter.cannonFromZ), SHOT.mouth[1] - 0.6, share) + Math.sin(share * Math.PI) * 2.2;
         this.soar[i] = [0, 0, time > 0.6];
       } else {
         const [x, y, z, speedX, speedY] = flight(flightTime);
         place.x = x;
-        place.z = z + ISLAND.rows[sim.playerAt(i)] * Math.min(1, flightTime / SHOT.fly);
+        place.z = z + LEVEL_ENGINE_RULES.rows[sim.playerAt(i)] * Math.min(1, flightTime / SHOT.fly);
         place.y = y - 0.9;
         const share = easeInOut(clamp((flightTime - SHOT.fly) / 0.4 + 1, 0, 1));
         place.x -= 0.7 * share;
@@ -1636,15 +1692,15 @@ export class View {
     );
     sun.position.copy(sun.target.position).addScaledVector(way, 75);
     sun.target.updateMatrixWorld();
-    const state = sim.s,
-      shot = Math.max(-1, ...sim.crew.map(i => state.f[i].shot));
+    const state = sim.state,
+      shot = Math.max(-1, ...sim.crew.map(i => state.fighters[i].cannonTime));
     if (this.land.swing) this.sprung = shot >= 0 ? shot + late : this.sprung >= 0 && this.sprung < 4 ? this.sprung + deltaSeconds : -1;
     this.world.frame(this.calm.matches ? 0 : deltaSeconds, this.cam.position, this.calm.matches ? -1 : this.fired, {
       x: place.x,
       y: place.y,
       z: place.z,
-      top: sim.p.top,
-      lever: state.lever,
+      top: sim.p.onBossIsland,
+      lever: state.leverTime,
       ride: this.sprung,
       after: sim.freed,
       now: sim.shows,
@@ -1654,10 +1710,10 @@ export class View {
   leaves(sim, places, you) {
     const portalSpot = this.land.PORTAL,
       time = sim.beams,
-      open = sim.s.portal;
+      open = sim.state.portalTime;
     if (portalSpot && (open >= 0 || this.portal)) {
       const [x, z] = this.land.at(...portalSpot.at);
-      (this.portal ??= new Portal(this)).frame(
+      (this.portal ??= new PortalView(this)).frame(
         open,
         x,
         this.land.ground(x, z),
@@ -1668,8 +1724,8 @@ export class View {
       );
     } else if (this.portal) this.portal.root.visible = false;
     if (!(time >= 0) && !this.beams) return;
-    const who = time >= 0 ? sim.crew.filter(i => this.F[i] && !sim.s.f[i].gone) : [];
-    (this.beams ??= new Beams(this)).frame(
+    const who = time >= 0 ? sim.crew.filter(i => this.F[i] && !sim.state.fighters[i].hasLeft) : [];
+    (this.beams ??= new TeleportBeams(this)).frame(
       time,
       who.map(i => this.F[i]),
       who.map(i => places[i].y),
@@ -1679,7 +1735,7 @@ export class View {
   }
   // A shot of a scene. at, look: [x, z, up], up over y.
   films({ at: [x, z, up], look: [lookX, lookZ, to], knees, high }, floorHeight, deltaSeconds) {
-    // knees, high: see haulShot in throne.js
+    // knees, high: see haulShotAt in throne.js
     const cam = this.cam,
       tall = cam.aspect < 1;
     this.shake *= Math.exp(-deltaSeconds * 11);
@@ -1804,7 +1860,7 @@ export class View {
   }
   edge(id, pose, hand = 'w') {
     const [low, high, x] = this.weapons[id].hit,
-      matrix = solve(pose)[hand];
+      matrix = solvePose(pose)[hand];
     return [
       [x, low],
       [x, high],
@@ -1813,27 +1869,27 @@ export class View {
       .map(point => new THREE.Vector3(point.x, point.z, -point.y));
   }
   trail(sim, i, extra, deltaSeconds = 0) {
-    const fighter = sim.s.f[i],
+    const fighter = sim.state.fighters[i],
       figure = this.F[i],
       streak = this.trails[i],
       star = this.glint[i],
-      arm = ARMS[fighter.w],
+      arm = WEAPON_STATS[fighter.weapon],
       move = fighter.state === 'attack' && arm.M[fighter.move],
-      time = fighter.t + extra * tempo(fighter);
+      time = fighter.stateTime + extra * currentAttackSpeed(fighter);
     // the star at the tip, once for red, with each flash for yellow
     const starSize =
       !move || figure.struck
         ? 0
         : move.yellow
-          ? warning(fighter, time)
+          ? warningStrength(fighter, time)
           : move.glint && time > move.glint && time < move.glint + WARN.glint.time
             ? Math.sin(((time - move.glint) / WARN.glint.time) * Math.PI)
             : 0;
     star.visible = starSize > 0.01;
-    if (star.visible) star.material.color.copy(move.yellow ? YELLOW : RED);
+    if (star.visible) star.material.color.copy(move.yellow ? YELLOW_FLASH_COLOR : RED_FLASH);
     {
-      const shine = figure.struck ? 0 : gleam(fighter, time),
-        model = this.weapons[fighter.w];
+      const shine = figure.struck ? 0 : flashStrength(fighter, time),
+        model = this.weapons[fighter.weapon];
       if (shine > 0)
         this.gleams[i].show(
           shine,
@@ -1844,12 +1900,13 @@ export class View {
       else this.gleams[i].hide();
     }
     if (star.visible) {
-      star.position.set(0, this.weapons[fighter.w].tip, 0).applyMatrix4(figure.hand.matrixWorld);
+      star.position.set(0, this.weapons[fighter.weapon].tip, 0).applyMatrix4(figure.hand.matrixWorld);
       star.scale.set(starSize * 0.6, starSize * 2.2, starSize * 0.6);
     }
     const deep = !!move && fighter.move === 'critical',
-      lead = deep ? CRITICAL.streak.from[fighter.w] : 0.06;
-    streak.visible = !!move && !PLAIN.includes(fighter.move) && !fighter.stopped && time > move.hit - lead && time < move.end + 0.05;
+      lead = deep ? CRITICAL.streak.from[fighter.weapon] : 0.06;
+    streak.visible =
+      !!move && !OTHER_ATTACKS.includes(fighter.move) && !fighter.attackStopped && time > move.hit - lead && time < move.end + 0.05;
     if (!streak.visible) {
       figure.halt = -1;
       return;
@@ -1875,12 +1932,14 @@ export class View {
       return;
     }
 
-    const clip = EXTRA[move.clip],
+    const clip = EXTRA_CLIPS[move.clip],
       hands = clip?.both ? ['w', 'w2'] : clip?.left ? ['w2'] : ['w'];
     streak.geometry.setDrawRange(0, hands.length * steps * 6); // the hands whose weapons strike
     const root = moment =>
         samplePose(
-          deep ? this.strike(move.clip, sim.s.f[fighter.mark > 0 ? fighter.mark : 1] || sim.s.f[1]) : move.clip,
+          deep
+            ? this.strike(move.clip, sim.state.fighters[fighter.sureTarget > 0 ? fighter.sureTarget : 1] || sim.state.fighters[1])
+            : move.clip,
           moment * move.speed,
         ),
       now = root(time),
@@ -1893,7 +1952,7 @@ export class View {
         pose.fr[2] -= pose.root || 0;
         pose.fl[2] -= pose.root || 0;
         if (pose.go) pose.go = [0, pose.go[1] - now.go[1], 0];
-        const edgePoints = this.edge(fighter.w, pose, hand).map(point => {
+        const edgePoints = this.edge(fighter.weapon, pose, hand).map(point => {
           point.z += shift;
           return point.applyMatrix4(figure.root.matrixWorld);
         });
@@ -1941,12 +2000,12 @@ export class View {
     star.visible = true;
   }
   bonking(i) {
-    const isShowing = bonk => !!bonk && bonk.t >= 0 && burst(bonk.t) > 0;
+    const isShowing = bonk => !!bonk && bonk.t >= 0 && burstSize(bonk.t) > 0;
     return i === undefined ? !!this.bonked?.some(isShowing) : isShowing(this.bonked?.[i]);
   } // nothing is drawn over the burst
-  // BONK! at the head of fighter i, whom a friend has brought back.
+  // BONK_TIMES! at the head of fighter i, whom a friend has brought back.
   bonk(i) {
-    const bonk = ((this.bonked ??= [])[i] ??= new Bonk(this));
+    const bonk = ((this.bonked ??= [])[i] ??= new BonkView(this));
     bonk.t = 0;
     bonk.at = null;
   }
@@ -1965,11 +2024,11 @@ export class View {
   }
   // Where a weapon is, this many seconds after it left the hand of the fighter, and how it is tilted.
   flies(fighter, time) {
-    const grip = this.grip(fighter.w),
-      flight = spun(fighter.w, time, fighter.flyP, fighter.flyK),
-      share = easeInOut(Math.min(1, time / THROW.join)),
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
+    const grip = this.grip(fighter.weapon),
+      flight = spun(fighter.weapon, time, fighter.flyLift, fighter.flyPower),
+      share = easeInOut(Math.min(1, time / THROW_RULES.join)),
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
       far = lerp(grip.p.z, flight.along, share),
       side = grip.p.x * (1 - share),
       x = fighter.flyX + sinAim * far + cosAim * side,
@@ -1977,7 +2036,7 @@ export class View {
     return {
       x,
       z,
-      y: Math.max(this.floor(fighter.flyX, fighter.flyZ) + lerp(grip.p.y, flight.y, share), this.floor(x, z) + THROW.rest.lie),
+      y: Math.max(this.floor(fighter.flyX, fighter.flyZ) + lerp(grip.p.y, flight.y, share), this.floor(x, z) + THROW_RULES.rest.lie),
       tilt: ((flight.turn + flight.fall) * Math.PI) / 180 + grip.tilt * (1 - share),
     };
   } // its height is counted from where it was thrown, not from the ground under it: off a bridge or a ledge it flies on level
@@ -1985,15 +2044,15 @@ export class View {
   // of its blade. until: how long after the release it ends, since: how long ago that was.
   wake(fighter, i, until, since = 0) {
     const streak = this.trails[i],
-      long = 0.15 * (1 + 0.5 * fighter.flyK),
+      long = 0.15 * (1 + 0.5 * fighter.flyPower),
       startTime = Math.max(0.02, until - long + since),
       steps = 8;
     if (until - startTime < 0.005) return;
     streak.visible = true;
     const positions = streak.geometry.attributes.position.array,
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
-      radius = this.weapons[fighter.w].tip / 100 - PIVOT[ARMS[fighter.w].type];
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
+      radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[WEAPON_STATS[fighter.weapon].type];
     let next = 0,
       last = null;
     const strip = edgePoints => {
@@ -2012,11 +2071,11 @@ export class View {
         centre = new THREE.Vector3(place.x, place.y, place.z),
         across = new THREE.Vector3(placeAfter.x - place.x, placeAfter.y - place.y, placeAfter.z - place.z)
           .cross(this.cam.position.clone().sub(centre))
-          .setLength(((0.03 + 0.03 * fighter.flyK) * j) / steps + 0.001);
+          .setLength(((0.03 + 0.03 * fighter.flyPower) * j) / steps + 0.001);
       strip([centre.clone().add(across), centre.sub(across)]);
     }
     last = null;
-    if (THROW[fighter.w].spin)
+    if (THROW_RULES[fighter.weapon].spin)
       for (let j = 0; j <= steps; j++) {
         const time = Math.max(startTime, until - 0.06) + ((until - Math.max(startTime, until - 0.06)) * j) / steps,
           place = this.flies(fighter, time),
@@ -2035,13 +2094,13 @@ export class View {
   // straight down.
   grip(weaponId) {
     if ((this.grips ??= {})[weaponId]) return this.grips[weaponId];
-    const arm = ARMS[weaponId],
-      pose = samplePose(arm.M.throw.clip, THROW.release),
+    const arm = WEAPON_STATS[weaponId],
+      pose = samplePose(arm.M.throw.clip, THROW_RULES.release),
       rootShift = pose.root || 0;
     pose.fr[2] -= rootShift;
     pose.fl[2] -= rootShift;
     pose.root = 0;
-    const matrix = solve(pose).w,
+    const matrix = solvePose(pose).w,
       pointAt = along => {
         const point = new THREE.Vector3(0, along, 0).applyMatrix4(matrix).multiplyScalar(0.01);
         return new THREE.Vector3(point.x, point.z, -point.y);
@@ -2063,8 +2122,8 @@ export class View {
         this.S.add(group);
         return group;
       })());
-    const state = sim.s,
-      fighter = state.f[me],
+    const state = sim.state,
+      fighter = state.fighters[me],
       isAiming = !!fighter && fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed && state.phase === 'fight',
       ring = (this.ring ??= this.hoop());
     dots.visible = ring.visible = isAiming;
@@ -2073,20 +2132,20 @@ export class View {
       this.drop(sim, me, ring);
       return;
     }
-    const foe = state.f[sim.facing(me)],
-      lift = fighter.loose || !foe ? fighter.lift : sim.chest({ ...fighter, flyX: fighter.x, flyZ: fighter.z }, foe),
-      sinFace = Math.sin(fighter.face),
-      cosFace = Math.cos(fighter.face),
+    const foe = state.fighters[sim.facing(me)],
+      lift = fighter.freeCamera || !foe ? fighter.throwLift : sim.chest({ ...fighter, flyX: fighter.x, flyZ: fighter.z }, foe),
+      sinFace = Math.sin(fighter.facing),
+      cosFace = Math.cos(fighter.facing),
       gap = 0.5,
-      end = (this.end = lands(sim, me, lift));
+      end = (this.end = landingPlace(sim, me, lift));
     let next = 0,
       time = 0;
-    dots.children[0].material.opacity = ring.material.opacity = fighter.loose && this.short ? 0.4 : 0.9;
-    for (let distance = THROW.ahead + 0.4 + ((this.time * 1.6) % 1) * gap; next < dotCount && distance < end.along;) {
-      let flight = spun(fighter.w, time, lift, fighter.draw);
+    dots.children[0].material.opacity = ring.material.opacity = fighter.freeCamera && this.short ? 0.4 : 0.9;
+    for (let distance = THROW_RULES.ahead + 0.4 + ((this.time * 1.6) % 1) * gap; next < dotCount && distance < end.along;) {
+      let flight = spun(fighter.weapon, time, lift, fighter.drawPower);
       while (flight.along < distance && time < 8) {
         time += 0.004;
-        flight = spun(fighter.w, time, lift, fighter.draw);
+        flight = spun(fighter.weapon, time, lift, fighter.drawPower);
       }
       const dot = dots.children[next++];
       dot.visible = true;
@@ -2100,7 +2159,7 @@ export class View {
     const flat = end.on === 'ground';
     ring.visible = end.on !== 'air';
     ring.position.set(end.x, end.y + (flat ? 0.05 : 0), end.z);
-    ring.rotation.set(flat ? -Math.PI / 2 : 0, flat ? 0 : fighter.face, 0, 'YXZ');
+    ring.rotation.set(flat ? -Math.PI / 2 : 0, flat ? 0 : fighter.facing, 0, 'YXZ');
     ring.scale.setScalar(Math.max(1, ring.position.distanceTo(this.cam.position) / 9));
   }
   // A flat ring, a quarter of a metre in radius. three.min.js here has no ready-made one. It is drawn over everything, or it would be
@@ -2141,22 +2200,22 @@ export class View {
   // In a jump the same ring shows where the weapon would come down if the player pressed attack now, limits and all. Without it nobody
   // could see how far a dive goes.
   drop(sim, me, ring) {
-    const state = sim.s,
-      fighter = state.f[me],
+    const state = sim.state,
+      fighter = state.fighters[me],
       press = SPECIAL.press;
     if (
       !fighter ||
       fighter.state !== 'jump' ||
-      fighter.air < 0 ||
-      !fighter.loose ||
+      fighter.airTime < 0 ||
+      !fighter.freeCamera ||
       !fighter.armed ||
-      fighter.t > press[1] ||
+      fighter.stateTime > press[1] ||
       state.phase !== 'fight'
     )
       return;
     const aim = this.diving(sim, me);
     if (!aim) return;
-    const distance = Math.min(aim.far, dives(fighter, Math.max(fighter.t, press[0]))) + aim.tip,
+    const distance = Math.min(aim.far, diveDistanceLeft(fighter, Math.max(fighter.stateTime, press[0]))) + aim.tip,
       x = fighter.x + Math.sin(aim.yaw) * distance,
       z = fighter.z + Math.cos(aim.yaw) * distance;
     ring.visible = true;
@@ -2178,27 +2237,27 @@ export class View {
     return aim;
   }
   toss(state, i, extra) {
-    const fighter = state.f[i],
+    const fighter = state.fighters[i],
       figure = this.F[i],
       weapon = figure.loose,
       glow = this.glow[i],
-      out = !fighter.armed && fighter.flyFor >= 0;
+      out = !fighter.armed && fighter.flyTime >= 0;
     weapon.visible = out;
     glow.visible = false;
     if (!out) return;
-    for (const id in figure.out) figure.out[id].visible = id === fighter.w;
-    if (fighter.stuck && this.lodged(state, fighter, weapon, extra)) {
+    for (const id in figure.out) figure.out[id].visible = id === fighter.weapon;
+    if (fighter.stuckIn && this.lodged(state, fighter, weapon, extra)) {
       glow.visible = true;
       glow.position.set(fighter.restX, 0.025 + i * 0.004 + this.floor(fighter.restX, fighter.restZ), fighter.restZ);
       glow.material.opacity = 0.6 + 0.2 * Math.sin(this.time * 4);
       return;
     }
     const down = fighter.restAt >= 0,
-      now = state.now + extra,
-      flownTime = Math.max(0, fighter.flyFor + (down ? 0 : extra)),
-      type = ARMS[fighter.w].type,
-      sinAim = Math.sin(fighter.flyA),
-      cosAim = Math.cos(fighter.flyA),
+      now = state.fightTime + extra,
+      flownTime = Math.max(0, fighter.flyTime + (down ? 0 : extra)),
+      type = WEAPON_STATS[fighter.weapon].type,
+      sinAim = Math.sin(fighter.flyAngle),
+      cosAim = Math.cos(fighter.flyAngle),
       place = this.flies(fighter, flownTime);
     let { tilt } = place;
     if (!down) {
@@ -2207,14 +2266,14 @@ export class View {
     } else {
       // it bounces off what it hit and tumbles down, or comes straight out of its flight, and sticks in the floor. Its tip is where the
       // owner has to go, its handle points back to where it came from
-      const stick = THROW.stick,
-        since = now - fighter.restAt + THROW.fall,
+      const stick = THROW_RULES.stick,
+        since = now - fighter.restAt + THROW_RULES.fall,
         floor = this.floor(fighter.restX, fighter.restZ),
-        struck = fighter.fallY + this.floor(fighter.flyX, fighter.flyZ) - this.floor(fighter.fallX, fighter.fallZ) > 0.2,
-        time = struck ? THROW.fall : stick.in,
+        struck = fighter.landingY + this.floor(fighter.flyX, fighter.flyZ) - this.floor(fighter.landingX, fighter.landingZ) > 0.2,
+        time = struck ? THROW_RULES.fall : stick.in,
         share = clamp(since / time, 0, 1),
         steep = (stick.tilt[type] * Math.PI) / 180,
-        radius = this.weapons[fighter.w].tip / 100 - PIVOT[type],
+        radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[type],
         back = radius * Math.cos(steep),
         full = 2 * Math.PI,
         turnsLeft = (tilt - steep) / full,
@@ -2234,38 +2293,38 @@ export class View {
         glow.material.opacity = 0.6 + 0.2 * Math.sin(this.time * 4);
       }
     }
-    weapon.rotation.set(Math.PI / 2 + tilt, fighter.flyA, 0, 'YXZ');
-    figure.out[fighter.w].rotation.y = -Math.PI / 2; // the edge leads while it spins
+    weapon.rotation.set(Math.PI / 2 + tilt, fighter.flyAngle, 0, 'YXZ');
+    figure.out[fighter.weapon].rotation.y = -Math.PI / 2; // the edge leads while it spins
   }
   // The weapon that killed somebody stays in their chest or head and goes wherever the falling body goes. False if that body
   // isn't drawn, and then it lies on the floor like any other.
   // It is placed on the body as it stands upright, and the bone it is in carries it from there.
   lodged(state, fighter, weapon, extra) {
-    const j = fighter.stuck - 1,
-      victim = state.f[j],
+    const j = fighter.stuckIn - 1,
+      victim = state.fighters[j],
       giant = this.giantOf[j],
       figure = this.F[j];
-    if (!victim || victim.state !== 'dead' || victim.gone || !(giant ? giant.root.visible : figure?.root.visible)) return false;
-    const stick = THROW.stick,
-      since = Math.max(0, state.now + extra - fighter.restAt),
-      radius = this.weapons[fighter.w].tip / 100 - PIVOT[ARMS[fighter.w].type],
-      way = fighter.flyA - victim.face,
-      fall = (clamp(spun(fighter.w, fighter.flyFor, fighter.flyP, fighter.flyK).fall, -30, 40) * Math.PI) / 180,
+    if (!victim || victim.state !== 'dead' || victim.hasLeft || !(giant ? giant.root.visible : figure?.root.visible)) return false;
+    const stick = THROW_RULES.stick,
+      since = Math.max(0, state.fightTime + extra - fighter.restAt),
+      radius = this.weapons[fighter.weapon].tip / 100 - PIVOT[WEAPON_STATS[fighter.weapon].type],
+      way = fighter.flyAngle - victim.facing,
+      fall = (clamp(spun(fighter.weapon, fighter.flyTime, fighter.flyLift, fighter.flyPower).fall, -30, 40) * Math.PI) / 180,
       tilt = fall + stick.shakes * Math.exp(-7 * since) * Math.sin(42 * since),
       long = [Math.sin(way) * Math.cos(tilt), -Math.sin(tilt), Math.cos(way) * Math.cos(tilt)];
     const matrix = new THREE.Matrix4(),
       size = new THREE.Vector3(),
-      body = giant?.is.moves.BODY,
-      scale = giant ? giant.is.moves.SCALE : 1,
-      head = giant ? fighter.stuckY >= body.neck * scale : fighter.stuckY >= THROW.headFrom * 1.9,
+      body = giant?.is.moves.BODY_SIZES,
+      scale = giant ? giant.is.moves.BODY_SCALE : 1,
+      head = giant ? fighter.stuckHeight >= body.neck * scale : fighter.stuckHeight >= THROW_RULES.headFrom * 1.9,
       thick = giant ? (head ? 0.16 : 0.2) * scale : head ? 0.13 : 0.15,
       heightOnBody = giant
         ? head
-          ? clamp(fighter.stuckY - body.neck * scale, 0.1 * scale, 0.32 * scale)
-          : clamp(fighter.stuckY - body.spine * scale, 0.05 * scale, 0.4 * scale)
+          ? clamp(fighter.stuckHeight - body.neck * scale, 0.1 * scale, 0.32 * scale)
+          : clamp(fighter.stuckHeight - body.spine * scale, 0.05 * scale, 0.4 * scale)
         : head
-          ? clamp(fighter.stuckY, 1.4, 1.62)
-          : clamp(fighter.stuckY, 0.95, 1.28);
+          ? clamp(fighter.stuckHeight, 1.4, 1.62)
+          : clamp(fighter.stuckHeight, 0.95, 1.28);
     if (giant) matrix.copy(giant.bones[head ? 'head' : 'chest'].matrixWorld).scale(size.setScalar(1 / scale));
     // a big one's parts are drawn round their own joints, a fighter's where they are when he stands
     else matrix.copy(figure.bones[head ? 'head' : 'spine_03'].matrixWorld).multiply(figure.up.matrix.clone().invert());
@@ -2274,13 +2333,13 @@ export class View {
     weapon.position.set(long[0] * far, heightOnBody + long[1] * far, long[2] * far);
     weapon.updateMatrix();
     matrix.multiply(weapon.matrix).decompose(weapon.position, weapon.quaternion, size);
-    this.F[state.f.indexOf(fighter)].out[fighter.w].rotation.y = -Math.PI / 2;
+    this.F[state.fighters.indexOf(fighter)].out[fighter.weapon].rotation.y = -Math.PI / 2;
     return true;
   }
   // How far the free camera stands to the right of the fighter.
   get shoulder() {
     const canvas = this.R.domElement;
-    return canvas.clientWidth < canvas.clientHeight ? 0.75 : SIGHT.side;
+    return canvas.clientWidth < canvas.clientHeight ? 0.75 : RETICLE_RULES.side;
   }
   // The camera for a fighter at from that has the enemy at to behind the reticle, or null if they are too close for that.
   facing(from, to) {
@@ -2298,7 +2357,7 @@ export class View {
     this.aim.yaw += this.slew;
   }
   camera(sim, places, me, deltaSeconds) {
-    const state = sim.s,
+    const state = sim.state,
       cam = this.cam,
       canvas = this.R.domElement,
       aspect = canvas.clientWidth / (canvas.clientHeight || 1);
@@ -2320,7 +2379,7 @@ export class View {
     const aim = this.aim,
       place = places[me],
       isle = !!sim.opts.island,
-      enemyPlace = places[!isle && state.f[1].giant ? 1 : sim.facing(me)],
+      enemyPlace = places[!isle && state.fighters[1].isBoss ? 1 : sim.facing(me)],
       want = aim.locked
         ? Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z)
         : aim.yaw - (this.slew || 0) * (this.snap ? 0 : (this.hold ?? 0)),
@@ -2331,14 +2390,14 @@ export class View {
     if (aim.locked) aim.yaw = this.dir;
     this.hold = this.snap ? +aim.locked : (this.hold ?? 1) + ((aim.locked ? 1 : 0) - (this.hold ?? 1)) * (1 - Math.exp(-deltaSeconds * 9));
     // Arena design's lock-on camera. Up close it swings further right and turns inward, so your own fighter doesn't cover the opponent.
-    const big = isle ? state.f[sim.facing(me)].giant && aim.locked : state.f[1].giant,
+    const big = isle ? state.fighters[sim.facing(me)].isBoss && aim.locked : state.fighters[1].isBoss,
       frame = big && (this.giantOf[isle ? sim.facing(me) : 1]?.is.frame || { long: 2.1, from: 1, near: 0.4, tilt: -2 }),
       near = (1 - clamp((distance - (big ? frame.from : 1.8)) / 3, 0, 1)) * this.hold * (big ? frame.near : 1),
       set =
         ((big ? frame.tilt : -14 - 3 * near) * Math.PI) / 180 +
         (isle ? 0.7 * Math.atan2(enemyPlace.y - place.y, Math.max(2, distance)) : 0);
     if (aim.locked) aim.pitch += (set - aim.pitch) * (this.snap ? 1 : 1 - Math.exp(-deltaSeconds * 10));
-    const drop = isle && state.f[me].aloft ? clamp((state.f[me].base - place.y - 1) / 3, 0, 1) : 0,
+    const drop = isle && state.fighters[me].overLedges ? clamp((state.fighters[me].jumpedFromHeight - place.y - 1) / 3, 0, 1) : 0,
       plunge = (this.plunge = this.snap
         ? 0
         : (this.plunge || 0) + (drop - (this.plunge || 0)) * (1 - Math.exp(-deltaSeconds * (drop ? 9 : 5)))),
@@ -2352,7 +2411,7 @@ export class View {
       aheadZ = Math.cos(this.dir),
       cosPitch = Math.cos(pitch);
     // plunge: in a fall the camera keeps up and looks down at where the player will land.
-    const share = this.snap ? 1 : 1 - Math.exp(-deltaSeconds * (state.f[me].shot >= 0 ? 40 : 14));
+    const share = this.snap ? 1 : 1 - Math.exp(-deltaSeconds * (state.fighters[me].cannonTime >= 0 ? 40 : 14));
     {
       const x = place.x - this.look.x,
         z = place.z - this.look.z,
@@ -2365,7 +2424,7 @@ export class View {
     }
     const fresh = this.snap;
     this.snap = false; // without the lock it never lags to the side, or the middle of the screen would point past where attacks go
-    const flies = state.f[me].shot >= 0,
+    const flies = state.fighters[me].cannonTime >= 0,
       who = this.bodies(state, places, me),
       eye = this.lens.place({
         chest: [place.x, place.y + 1.05, place.z],
@@ -2391,21 +2450,21 @@ export class View {
       tip = pitch;
     } // out of the cannon or off the catapult, which the player is still inside of
     // While he holds you, the camera comes round to the side, so that both faces are seen.
-    const caught = state.f[me].state === 'held',
+    const caught = state.fighters[me].state === 'held',
       clasp = (this.clasp = caught
         ? Math.min(1, (this.clasp || 0) + deltaSeconds / 0.45)
         : Math.max(0, (this.clasp || 0) - deltaSeconds / 0.55));
     if (caught) {
-      const holder = this.holder(state, state.f[me]),
-        over = GRIPS[holder.w]?.over,
+      const holder = this.holder(state, state.fighters[me]),
+        over = GRAB_VIEWS[holder.weapon]?.over,
         eye = gripOf(holder)?.eye,
-        holderPlace = eye && places[state.f.indexOf(holder)],
+        holderPlace = eye && places[state.fighters.indexOf(holder)],
         from = this.claspedAt;
       // eye: a hold with a place of its own for the camera, in front of the one who holds and to one side: the side where the camera
       // already is.
       if (eye) {
-        const aheadX = Math.sin(holder.face),
-          aheadZ = Math.cos(holder.face),
+        const aheadX = Math.sin(holder.facing),
+          aheadZ = Math.cos(holder.facing),
           left =
             clasp > deltaSeconds / 0.45 + 1e-6 && from?.eye === eye
               ? from.left
@@ -2416,25 +2475,25 @@ export class View {
           start: from?.eye === eye && clasp > deltaSeconds / 0.45 + 1e-6 ? from.start : this.seenFrom,
           x: holderPlace.x + aheadX * eye.mid,
           z: holderPlace.z + aheadZ * eye.mid,
-          dir: holder.face + (left * eye.turn * Math.PI) / 180 + Math.PI,
+          dir: holder.facing + (left * eye.turn * Math.PI) / 180 + Math.PI,
         };
         const then = eye.then;
         if (then) {
-          const share = easeInOut(clamp((holder.t - then.from) / then.over, 0, 1)),
+          const share = easeInOut(clamp((holder.stateTime - then.from) / then.over, 0, 1)),
             numbers = {};
           for (const name of ['turn', 'away', 'up', 'look', 'mid']) numbers[name] = lerp(eye[name], then[name], share);
           Object.assign(this.claspedAt, {
             now: numbers,
             x: holderPlace.x + aheadX * numbers.mid,
             z: holderPlace.z + aheadZ * numbers.mid,
-            dir: holder.face + (left * numbers.turn * Math.PI) / 180 + Math.PI,
+            dir: holder.facing + (left * numbers.turn * Math.PI) / 180 + Math.PI,
           });
         }
       } else
         this.claspedAt = {
           x: (place.x + enemyPlace.x) / 2,
           z: (place.z + enemyPlace.z) / 2,
-          dir: over ? holder.way + over(holder.t) : Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z),
+          dir: over ? holder.throwAngle + over(holder.stateTime) : Math.atan2(enemyPlace.x - place.x, enemyPlace.z - place.z),
           far: over ? 1 : 0,
         };
     } // over his shoulder: the camera keeps its side, and comes round behind the player as they get up
@@ -2462,7 +2521,7 @@ export class View {
     {
       const cameraPlace = cam.position,
         height = cameraPlace.y - place.y;
-      if (Math.hypot(cameraPlace.x - place.x, cameraPlace.z - place.z) < LENS.body && height > -0.2 && height < 2.05)
+      if (Math.hypot(cameraPlace.x - place.x, cameraPlace.z - place.z) < CAMERA_RULES.body && height > -0.2 && height < 2.05)
         this.F[me].root.visible = false;
     }
     // how far to the right of the fighter the middle of the screen is
@@ -2480,8 +2539,8 @@ export class View {
       dip += nod.by * (nod.t / 0.05) * Math.exp(1 - nod.t / 0.05);
     }
     {
-      const fighter = state.f[me],
-        pull = fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed ? fighter.draw : 0;
+      const fighter = state.fighters[me],
+        pull = fighter.state === 'attack' && fighter.move === 'throw' && fighter.armed ? fighter.drawPower : 0;
       this.zoom = fresh ? 0 : (this.zoom || 0) + (pull - (this.zoom || 0)) * (1 - Math.exp(-deltaSeconds * (pull ? 7 : 10)));
     } // drawing a throw back brings the camera in a little
     cam.fov = (tall ? 62 : (2 * Math.atan((Math.tan((40 * Math.PI) / 180) * 9) / 16) * 180) / Math.PI) * (1 - 0.14 * easeInOut(this.zoom));
@@ -2497,8 +2556,8 @@ export class View {
   // player.
   bodies(state, places, me) {
     const out = [];
-    state.f.forEach((fighter, i) => {
-      if (i === me || fighter.gone || fighter.state === 'dead' || fighter.state === 'held') return;
+    state.fighters.forEach((fighter, i) => {
+      if (i === me || fighter.hasLeft || fighter.state === 'dead' || fighter.state === 'held') return;
       const giant = this.giantOf[i];
       if (giant ? giant.root.visible : this.F[i]?.root.visible) {
         const tall = giant ? Math.max(1.9, (giant.head.y - places[i].y) * 1.15) : 1.9;
@@ -2516,8 +2575,8 @@ export class View {
   }
   // Half a metre above fighter i's weapon while it lies on the floor, else null. side: which way to turn to see it, -1 left or 1 right.
   lost(state, i) {
-    const fighter = state.f[i];
-    if (fighter.armed || fighter.restAt < 0 || state.now < fighter.restAt) return null;
+    const fighter = state.fighters[i];
+    if (fighter.armed || fighter.restAt < 0 || state.fightTime < fighter.restAt) return null;
     const point = new THREE.Vector3(fighter.restX, this.floor(fighter.restX, fighter.restZ), fighter.restZ),
       spot = this.onScreen(point.clone(), 0.5);
     spot.side = point.applyMatrix4(this.cam.matrixWorldInverse).x < 0 ? -1 : 1;

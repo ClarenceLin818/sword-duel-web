@@ -1,16 +1,16 @@
 // How the Shogun looks, for boss-view.js, which explains what is in a look. Fetched with the first fight that he is in, see catalog.js.
 import * as lord from './shogun-moves.js';
 import * as LORD from './shogun-model.js';
-import { Blood, Trampled } from './shogun-blood.js';
-import { mix } from '../../../definitions/pose.js';
+import { Blood, TrampledGrass } from './shogun-blood.js';
+import { mixPoses } from '../../../definitions/pose.js';
 import { JUMP } from '../../../rules/sim.js';
-import { appears, GRIPS } from '../../../definitions/registry.js';
+import { registerLargeLook, GRAB_VIEWS } from '../../../definitions/registry.js';
 
-appears('daisho', {
+registerLargeLook('daisho', {
   moves: lord,
-  parts: LORD.PARTS,
-  paint: LORD.PAINT,
-  fury: LORD.FURY,
+  parts: LORD.MODEL_PARTS,
+  paint: LORD.PAINT_COLORS,
+  fury: LORD.ENRAGED_PAINT,
   trail: ['#fff1d6', '#ff5a4a'],
   eyes: 0.2,
   pupils: 0.2,
@@ -21,26 +21,26 @@ appears('daisho', {
   brows: true,
   frame: { long: 1.45, from: 1.7, near: 0.8, tilt: -7 },
   clasp: 2.2,
-  extras: () => [Blood, Trampled],
+  extras: () => [Blood, TrampledGrass],
 });
 
 const lerp = (from, to, share) => from + (to - from) * share,
   clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   ease = x => x * x * (3 - 2 * x);
-const { THROW } = lord;
+const { GRAB_THROW_TIMES } = lord;
 // Thrown by him: limp over his head, flat on the floor under his foot, tumbling after the kick, and down on their feet again. What is in a
-// hold: GRIPS in registry.js.
-GRIPS.daisho = {
-  whole: (gap, share) => lord.thrown(share, gap.caught),
-  face: (ahead, gap) => (ahead.flash < 0.5 ? 'ouch' : gap.t > THROW.slam ? 'dizzy' : 'strain'),
+// hold: GRAB_VIEWS in registry.js.
+GRAB_VIEWS.daisho = {
+  whole: (gap, share) => lord.thrownPlayerAt(share, gap.caughtDistance),
+  face: (ahead, gap) => (ahead.sinceHit < 0.5 ? 'ouch' : gap.stateTime > GRAB_THROW_TIMES.slam ? 'dizzy' : 'strain'),
   pose({ clip, g: gap, t: clock, time }) {
     const soft = (start, end) => ease(clamp((clock - start) / (end - start), 0, 1)),
       lerp3 = (start, end, index) => start.map((x, number) => lerp(x, end[number], index)),
       nextClip = clip('stagger', 0.48),
       up = soft(0, 0.25),
-      flat = soft(THROW.up, THROW.slam) * (1 - soft(THROW.kick, THROW.kick + 0.12)),
-      ball = soft(THROW.kick, THROW.kick + 0.15),
-      hurt = Math.exp(-(((clock - THROW.stomp) / 0.1) ** 2)),
+      flat = soft(GRAB_THROW_TIMES.up, GRAB_THROW_TIMES.slam) * (1 - soft(GRAB_THROW_TIMES.kick, GRAB_THROW_TIMES.kick + 0.12)),
+      ball = soft(GRAB_THROW_TIMES.kick, GRAB_THROW_TIMES.kick + 0.15),
+      hurt = Math.exp(-(((clock - GRAB_THROW_TIMES.stomp) / 0.1) ** 2)),
       parts = time,
       width = Math.sin(parts * 15) * (1 - flat);
     const start = {
@@ -56,9 +56,13 @@ GRIPS.daisho = {
       fl: [-0.13, -0.02 + 0.12 * hurt + 0.26 * ball, -0.02 - 0.12 * width + 0.12 * hurt + 0.16 * ball],
     };
     for (const index of ['g', 'l', 'fr', 'fl']) start[index] = lerp3(nextClip[index], start[index], up);
-    if (clock < THROW.lands) return start;
-    const otherClip = clip('jump', JUMP.land + Math.min(1, (clock - THROW.lands) / (THROW.free - THROW.lands)) * (JUMP.total - JUMP.land));
+    if (clock < GRAB_THROW_TIMES.lands) return start;
+    const otherClip = clip(
+      'jump',
+      JUMP.land +
+        Math.min(1, (clock - GRAB_THROW_TIMES.lands) / (GRAB_THROW_TIMES.free - GRAB_THROW_TIMES.lands)) * (JUMP.total - JUMP.land),
+    );
     otherClip.go = undefined;
-    return mix(start, otherClip, soft(THROW.lands - 0.01, THROW.lands + 0.1));
+    return mixPoses(start, otherClip, soft(GRAB_THROW_TIMES.lands - 0.01, GRAB_THROW_TIMES.lands + 0.1));
   },
 };

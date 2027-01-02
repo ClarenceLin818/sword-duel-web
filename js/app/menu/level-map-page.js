@@ -1,5 +1,5 @@
 // The Map tab of the menu in a level.
-import { PICTURES, handle, whereIs } from '../../drawing/level-map.js';
+import { MAP_PICTURES, handleMapInput, placeOfFighter } from '../../drawing/level-map.js';
 import { el } from './page-elements.js';
 
 // The map, see level-map.js. It fills the page, and ui.frame draws it. Which way the player looks doesn't turn it.
@@ -7,7 +7,7 @@ export function levelMapPage(ui) {
   const game = ui.G;
   return {
     h: game.land.name,
-    sub: game.sim.freed ? game.land.after(game.sim.s) : game.sim.atTop ? `Beat ${game.land.boss}` : game.land.goal,
+    sub: game.sim.freed ? game.land.after(game.sim.state) : game.sim.atTop ? `Beat ${game.land.boss}` : game.land.goal,
     wide: 1,
     rows: [
       {
@@ -18,10 +18,10 @@ export function levelMapPage(ui) {
             'aria-label',
             `Map of ${game.land.name}` + (game.mates.length ? ', with you and your friends' : ', with you'),
           );
-          handle(
+          handleMapInput(
             canvas,
-            PICTURES[game.land.id],
-            () => whereIs(game.sim.land, game.sim.p),
+            MAP_PICTURES[game.land.id],
+            () => placeOfFighter(game.sim.land, game.sim.p),
             () => ui.look,
             to => {
               ui.look = to;

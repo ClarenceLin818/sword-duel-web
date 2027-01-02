@@ -3,7 +3,7 @@
 // Storeys: 0 is the ground floor, LAST the roof. An angle in here is in degrees from the door, seen from above; it grows the way the stairs
 // climb. For the wizards' tower of Kingsbell Road, and for any map that has one (area.js).
 const DEGREE = Math.PI / 180;
-export const TOWER = {
+export const TOWER_SIZES = {
   r: 14,
   wall: 1.5,
   storey: 5.5,
@@ -15,12 +15,13 @@ export const TOWER = {
   most: 5,
 }; // in metres and degrees. r: to its outer side. roof: how far from the middle one can walk up there without climbing on to the wall
 
-export const RIM = { in: 12.9, out: 14.4, high: 0.7 }; // the wall round the roof: low enough to jump on to, and wide enough to stand on
+// the wall round the roof: low enough to jump on to, and wide enough to stand on
+export const ROOF_WALL = { in: 12.9, out: 14.4, high: 0.7 };
 // The blocks on that wall: [degrees from the door], how wide each is in degrees, from where to the wall's outer side, and how high. One can
 // jump on to them too, and there is room to walk between them. Four turrets stand on it as well.
-export const TURRETS = [40, 130, 220, 310],
+export const TURRET_ANGLES = [40, 130, 220, 310],
   MERLON = {
-    at: Array.from({ length: 36 }, (_, i) => i * 10).filter(angle => !TURRETS.some(turret => Math.abs(turret - angle) < 9)),
+    at: Array.from({ length: 36 }, (_, i) => i * 10).filter(angle => !TURRET_ANGLES.some(turret => Math.abs(turret - angle) < 9)),
     wide: 4.2,
     in: 13.8,
     high: 0.5,
@@ -30,22 +31,22 @@ export const TURRETS = [40, 130, 220, 310],
 const FLIGHTS = [60, 230, 150, 345, 180];
 export const flightsOf = floors => FLIGHTS.slice(-floors);
 // How far round from the start of flight `from` an angle is, from 0 to 360.
-export const past = (angle, from) => (((angle - from) % 360) + 360) % 360;
+export const angleFrom = (angle, from) => (((angle - from) % 360) + 360) % 360;
 // Is this place along the wall of this storey free of stairs, for something so many degrees wide to each side? For what stands or hangs
 // there.
-export const freeAt = (floors, storey, angle, wide = 0) => {
+export const isWallFree = (floors, storey, angle, wide = 0) => {
   const flights = flightsOf(floors);
   return [storey, storey - 1].every(
-    flight => flight < 0 || flight >= floors || past(angle, flights[flight] - wide) > TOWER.stairs.arc + 2 * wide,
+    flight => flight < 0 || flight >= floors || angleFrom(angle, flights[flight] - wide) > TOWER_SIZES.stairs.arc + 2 * wide,
   );
 };
 
 // A place in a tower that stands at 0, 0 with its door towards `door` degrees.
-export const roundAt = (door, deg, radius) => [Math.cos((door + deg) * DEGREE) * radius, Math.sin((door + deg) * DEGREE) * radius];
+export const placeInTower = (door, deg, radius) => [Math.cos((door + deg) * DEGREE) * radius, Math.sin((door + deg) * DEGREE) * radius];
 
 // mid: [x, z], floor: the height of the ground floor, door: which way it looks, in degrees, floors: how many rooms are above each other.
-export function towerOf({ mid, floor, door, floors }) {
-  const SIZE = TOWER,
+export function buildTowerLand({ mid, floor, door, floors }) {
+  const SIZE = TOWER_SIZES,
     STOREY = SIZE.storey,
     LAST = floors,
     top = floor + LAST * STOREY,
@@ -65,7 +66,7 @@ export function towerOf({ mid, floor, door, floors }) {
     },
     STAIRS = { from: flightsOf(floors), ...SIZE.stairs },
     round = (deg, radius) => {
-      const [x, z] = roundAt(door, deg, radius);
+      const [x, z] = placeInTower(door, deg, radius);
       return [mid[0] + x, mid[1] + z];
     };
   const ROOF = {
@@ -79,14 +80,14 @@ export function towerOf({ mid, floor, door, floors }) {
   const flightAt = (flight, x, z) => {
     const distance = away(x, z);
     if (distance < STAIRS.r[0] || distance > STAIRS.r[1]) return -1;
-    const share = past(angle(x, z), STAIRS.from[flight]) / STAIRS.arc;
+    const share = angleFrom(angle(x, z), STAIRS.from[flight]) / STAIRS.arc;
     return share <= 1 ? share : -1;
   };
   // The storey somebody is on who was on storeyBefore and now stands at x, z: halfway up a flight it changes. For every place outside the
   // tower
   // it is 0.
   function storey(x, z, storeyBefore = 0) {
-    if (away(x, z) > (storeyBefore === LAST ? RIM.out : SIZE.r)) return 0;
+    if (away(x, z) > (storeyBefore === LAST ? ROOF_WALL.out : SIZE.r)) return 0;
     for (const flight of [storeyBefore, storeyBefore - 1])
       if (flight >= 0 && flight < LAST) {
         const share = flightAt(flight, x, z);
@@ -96,13 +97,13 @@ export function towerOf({ mid, floor, door, floors }) {
   }
   function merlon(x, z) {
     const distance = away(x, z);
-    if (distance < MERLON.in || distance > RIM.out) return false;
+    if (distance < MERLON.in || distance > ROOF_WALL.out) return false;
     const bearing = angle(x, z);
     return MERLON.at.some(middle => Math.abs(((((bearing - middle) % 360) + 540) % 360) - 180) < MERLON.wide / 2);
   }
   // The floor of this level: a flight that goes up from it, and the one that comes up to it, are both part of it.
   function deck(x, z, level) {
-    if (level === LAST && away(x, z) > RIM.in) return top + RIM.high + (merlon(x, z) ? MERLON.high : 0);
+    if (level === LAST && away(x, z) > ROOF_WALL.in) return top + ROOF_WALL.high + (merlon(x, z) ? MERLON.high : 0);
     for (const flight of [level, level - 1])
       if (flight >= 0 && flight < LAST) {
         const share = flightAt(flight, x, z);
@@ -115,11 +116,11 @@ export function towerOf({ mid, floor, door, floors }) {
   function within(x, z, level) {
     const distance = away(x, z),
       bearing = angle(x, z);
-    if (level === LAST && distance > RIM.in + 0.05 && distance < RIM.out - 0.35) return true;
+    if (level === LAST && distance > ROOF_WALL.in + 0.05 && distance < ROOF_WALL.out - 0.35) return true;
     if (distance > (level === LAST ? ROOF.r : STAIRS.r[1]) - 0.4) return false;
     for (const flight of [level, level - 1])
       if (flight >= 0 && flight < LAST) {
-        const turned = past(bearing, STAIRS.from[flight]),
+        const turned = angleFrom(bearing, STAIRS.from[flight]),
           on = turned <= STAIRS.arc,
           gap = 0.42 / Math.max(1, distance) / DEGREE;
         if (on && Math.abs(distance - STAIRS.r[0]) < 0.42) return false;
@@ -138,9 +139,9 @@ export function towerOf({ mid, floor, door, floors }) {
     const distance = away(x, z),
       height = y - floor,
       bearing = Math.atan2(z - mid[1], x - mid[0]);
-    if (distance > SIZE.r + 0.5 || height < 0 || y > top + (distance > RIM.in ? RIM.high : 0)) return false;
+    if (distance > SIZE.r + 0.5 || height < 0 || y > top + (distance > ROOF_WALL.in ? ROOF_WALL.high : 0)) return false;
     if (distance > SIZE.r - SIZE.wall - 0.15) {
-      if (height > LAST * STOREY) return distance > RIM.in;
+      if (height > LAST * STOREY) return distance > ROOF_WALL.in;
       const margin = 0.45 / distance;
       return height >= Math.min(lintel(bearing - margin), lintel(bearing + margin)) - 0.3;
     }
@@ -154,5 +155,5 @@ export function towerOf({ mid, floor, door, floors }) {
     }
     return false;
   }
-  return { CAVE, STAIRS, LAST, ROOF, RIM, MERLON, floors, door, round, away, angle, storey, deck, within, merlon, lintel, rock };
+  return { CAVE, STAIRS, LAST, ROOF, RIM: ROOF_WALL, MERLON, floors, door, round, away, angle, storey, deck, within, merlon, lintel, rock };
 }

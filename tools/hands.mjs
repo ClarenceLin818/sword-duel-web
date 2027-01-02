@@ -7,8 +7,8 @@
 // wrist: the smallest angle between forearm and weapon (180 = in line, 90 = square, under 60 = folded back). free: a hand that is on no weapon; only neck and elbow of hands on a weapon count.
 import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { forNode, filesOf, urlOf } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url);
-const { solve, J }=await import(forNode('pose','\nexport { JOINTS as J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
-const { BODY_SMALL, bodyOf }=await import(here('js/definitions/handling.js')), { needAll }=await import(here('js/definitions/catalog.js')); S.loadWeapons(); await needAll(); const { ARMS, WEAPON_IDS }=S;
+const { solvePose, J }=await import(forNode('pose','\nexport { JOINTS as J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA_CLIPS, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
+const { PLAYER_BODY_SIZE, bodySizeOf }=await import(here('js/definitions/handling.js')), { fetchAllScripts }=await import(here('js/definitions/catalog.js')); S.loadWeapons(); await fetchAllScripts(); const { WEAPON_STATS, WEAPON_IDS }=S;
 const { MOBS }=await import(here('js/engines/mobs.js')), { BOSSES }=await import(here('js/engines/bosses.js'));
 const add=(a,b,k=1) => a.map((v,i) => v+b[i]*k), sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.hypot(...a), unit=a => { const l=len(a)||1; return a.map(v => v/l); };
 const angle=(a,b) => Math.acos(Math.max(-1,Math.min(1,dot(unit(a),unit(b)))))*180/Math.PI;
@@ -34,12 +34,12 @@ function row(who, move, big, frames, hitAt, arm) {
 
 // The players and the enemies of their size: one skeleton, posed by js/definitions/pose.js.
 function small(who, id, rows) {
-  const arm=56*1.06, type=ARMS[id].type, W=type==='sword'?{ walkPose }:MOVE_SETS[type];
-  const frame=(t, q, clip) => { const r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; const B=solve(q), P=k => { const v=J[k].clone().multiplyScalar(1.06).applyMatrix4(B[k]); return [v.x,v.y,v.z]; };
+  const arm=56*1.06, type=WEAPON_STATS[id].type, W=type==='sword'?{ walkPose }:MOVE_SETS[type];
+  const frame=(t, q, clip) => { const r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; const B=solvePose(q), P=k => { const v=J[k].clone().multiplyScalar(1.06).applyMatrix4(B[k]); return [v.x,v.y,v.z]; };
     const on={ r:!clip?.left, l:(q.lw??1)>.5||!!q.ld }, along=m => { if (!m) return null; const a=new Vector3(0,0,0).applyMatrix4(m), b=new Vector3(0,1,0).applyMatrix4(m); return [b.x-a.x,b.y-a.y,b.z-a.z]; };
     const V3=(m,x,y) => { const a=new Vector3(x,y,0).applyMatrix4(m); return [a.x,a.y,a.z]; }, long=type==='spear'?150:95;
     return { t, up:2, ...PROXY.small(B), low:type==='spear', segs:[B.w,B.w2].filter(Boolean).map(m => [V3(m,0,-18),V3(m,0,long)]), edge:sub(V3(B.w,1,0),V3(B.w,0,0)), lw:q.lw??1, neck:P('neck_01'), sh:{ r:P('upperarm_r'), l:P('upperarm_l') }, el:{ r:P('lowerarm_r'), l:P('lowerarm_l') }, hand:{ r:P('hand_r'), l:P('hand_l') }, on, dir:{ r:along(B.w), l:along(B.w2||B.w) } }; };
-  for (const [mv,m] of Object.entries(ARMS[id].M)) { if (m.punch||['punch','punchR','punchL','grab','hold','throw'].includes(mv)) continue; const clip=EXTRA[m.clip], sp=m.speed||1, frames=[];
+  for (const [mv,m] of Object.entries(WEAPON_STATS[id].M)) { if (m.punch||['punch','punchR','punchL','grab','hold','throw'].includes(mv)) continue; const clip=EXTRA_CLIPS[m.clip], sp=m.speed||1, frames=[];
     for (let t=0;t<=m.end+1e-6;t+=STEP) frames.push(frame(t,samplePose(m.clip,t*sp),clip));
     rows.push(row(who,mv,false,frames,m.hit,arm)); }
   if (W?.walkPose) {
@@ -50,7 +50,7 @@ function small(who, id, rows) {
 
 // The big enemies: each places his own bones in his <id>-moves.js.
 async function giant(B, rows) {
-  const K=B.kit, M=await import(urlOf(`${filesOf(K.id)}-moves`)), B0=M.BODY, S1=M.SCALE||1, arm=(B0.upper?.length?B0.arm:B0.upper??B0.arm)+B0.fore;
+  const K=B.kit, M=await import(urlOf(`${filesOf(K.id)}-moves`)), B0=M.BODY_SIZES, S1=M.BODY_SCALE||1, arm=(B0.upper?.length?B0.arm:B0.upper??B0.arm)+B0.fore;
   const frame=(t, q) => { const L=M.bossBones(q), hand=k => add(L['fore_'+k].at,L['fore_'+k].y,B0.fore), H={ r:hand('r'), l:hand('l') };
     const sticks=Object.entries(K.sticks(q)).filter(([k]) => k!=='hoof').map(([,[a,b]]) => [a.map(v => v/S1),b.map(v => v/S1)]), on={}, dir={};
     for (const s of ['r','l']) { let best=ON; on[s]=false; dir[s]=null; for (const [a,b] of sticks) { const d=unit(sub(b,a)), from=add(a,d,-(B0.butt||0)), ab=sub(b,from), u=Math.max(0,Math.min(1,dot(sub(H[s],from),ab)/(dot(ab,ab)||1))), off=len(sub(H[s],add(from,ab,u))); if (off<=best) { best=off; on[s]=true; dir[s]=d; } } }
@@ -59,12 +59,12 @@ async function giant(B, rows) {
     for (let t=0;t<=end+1e-6;t+=STEP) frames.push(frame(t,M.bossPose(m,t)));
     rows.push(row(K.id,mv,true,frames,m.hits[0].at,arm)); }
   if (K.clips?.guard) rows.push(row(K.id,'rest',true,[frame(0,M.bossPose(K.clips.guard,0))],null,arm));
-  if (M.bossWalk) rows.push(row(K.id,'walk',true,Array.from({ length:PHASES },(_,i) => frame(i,M.bossWalk(i/PHASES,1,0,1,0,0,{ hot:false, vx:0, vz:0 }))),null,arm));
+  if (M.bossWalk) rows.push(row(K.id,'walk',true,Array.from({ length:PHASES },(_,i) => frame(i,M.bossWalk(i/PHASES,1,0,1,0,0,{ enraged:false, velocityX:0, velocityZ:0 }))),null,arm));
 }
 
 // What nobody's own weapon may go through: see `body` in js/definitions/handling.js.
-const PROXY={ small:B => { const at=(k, v) => v.clone().multiplyScalar(1.06).applyMatrix4(B[k]).toArray(); return { trunk:[at('pelvis',J.pelvis),at('neck_01',J.neck_01)], ball:at('head',new Vector3(0,-1,142)), thick:BODY_SMALL.trunk*1.06, round:BODY_SMALL.head*1.06 }; },
-  big:(S, L) => { const b=bodyOf(S,L); return b; } };
+const PROXY={ small:B => { const at=(k, v) => v.clone().multiplyScalar(1.06).applyMatrix4(B[k]).toArray(); return { trunk:[at('pelvis',J.pelvis),at('neck_01',J.neck_01)], ball:at('head',new Vector3(0,-1,142)), thick:PLAYER_BODY_SIZE.trunk*1.06, round:PLAYER_BODY_SIZE.head*1.06 }; },
+  big:(S, L) => { const b=bodySizeOf(S,L); return b; } };
 const segPt=(p, a, b) => { const ab=sub(b,a), u=Math.max(0,Math.min(1,dot(sub(p,a),ab)/(dot(ab,ab)||1))); return len(sub(p,add(a,ab,u))); }, segSeg=(a, b, c, d) => { let m=1e9; for (let i=0;i<=20;i++) m=Math.min(m,segPt(add(a,sub(b,a),i/20),c,d)); return m; };
 function bodily(frames, arm) { const o={ fist:0, fore:0, trunk:0, head:0, secs:0, swing:0, swingAt:0 }, was={};
   for (const f of frames) { let in_=0; const [a,b]=f.trunk, T=f.thick*.9, H=f.round*.9, deep=(k, v) => { v/=arm; if (v>o[k]) o[k]=v; if (v>.02) in_=1; };

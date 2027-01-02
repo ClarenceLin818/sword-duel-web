@@ -1,8 +1,8 @@
 // The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like brightmane-model.js, in the
 // colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
 import { build } from '../../../engines/large-body-kit.js';
-import { BODY } from './wizard-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './wizard-moves.js';
+export const PAINT_COLORS = {
   skin: '#F2B98A',
   shade: '#D9966B',
   cheek: '#E58F6E',
@@ -28,9 +28,9 @@ export const PAINT = {
   crystal2: '#FF6A2B',
   crystal3: '#FFD25E',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
-export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
+export const MODEL_PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
   // ---------- body ----------
   part('pelvis');
   blob(
@@ -264,7 +264,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [0.01, 0.086],
         [0.08, 0.084],
         [0.2, 0.07],
-        [BODY.upper + 0.03, 0.068],
+        [BODY_SIZES.upper + 0.03, 0.068],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 8)),
       (i, corner) => (corner % 2 ? 'robe' : 'robe2'),
     );
@@ -291,7 +291,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
     loft(
       [
         [0.16, 0.034],
-        [BODY.fore - 0.03, 0.031],
+        [BODY_SIZES.fore - 0.03, 0.031],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
       'skin',
     );
@@ -324,7 +324,7 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
       [
         [0, 0.07],
         [0.2, 0.066],
-        [BODY.thigh + 0.02, 0.05],
+        [BODY_SIZES.thigh + 0.02, 0.05],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
       'lining',
     );
@@ -334,14 +334,14 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [-0.02, 0.05],
         [0.2, 0.052],
         [0.23, 0.062],
-        [BODY.shin, 0.05],
+        [BODY_SIZES.shin, 0.05],
       ].map(([y, width]) => ring(width, width, y, 0, 0, 6)),
       i => (i < 1 ? 'lining' : 'leather'),
     );
     part('foot_' + side);
     loft(
       [
-        [-BODY.ankle, 0.052, 0.108, 0.04],
+        [-BODY_SIZES.ankle, 0.052, 0.108, 0.04],
         [-0.04, 0.054, 0.112, 0.04],
         [0.0, 0.046, 0.075, 0.02],
         [0.04, 0.046, 0.05, 0],
@@ -354,10 +354,10 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
         [0.175, 0.018, 0.03],
         [0.195, 0.004, 0.062],
       ].map(([z, width, y]) => [
-        [-width, -BODY.ankle + y * 0.3, z],
-        [-width, -BODY.ankle + y + 0.012, z],
-        [width, -BODY.ankle + y + 0.012, z],
-        [width, -BODY.ankle + y * 0.3, z],
+        [-width, -BODY_SIZES.ankle + y * 0.3, z],
+        [-width, -BODY_SIZES.ankle + y + 0.012, z],
+        [width, -BODY_SIZES.ankle + y + 0.012, z],
+        [width, -BODY_SIZES.ankle + y * 0.3, z],
       ]),
       'leather',
     );
@@ -366,10 +366,10 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
   // A crooked shaft with a gold foot. At its head two gold horns close round a crystal of fire: the kingdom's rising sun.
   part('staff', 'staff');
   {
-    const mallow = BODY.mallow;
+    const mallow = BODY_SIZES.mallow;
     tube(
       [
-        [0.004, -BODY.butt + 0.05, 0, 0.017],
+        [0.004, -BODY_SIZES.butt + 0.05, 0, 0.017],
         [-0.008, -0.45, 0.005, 0.018],
         [0.007, -0.15, -0.004, 0.019],
         [-0.004, 0.15, 0.004, 0.019],
@@ -381,9 +381,9 @@ export const PARTS = build(({ part, loft, ring, blob, box, disc, cone, tube, fac
     );
     tube(
       [
-        [0.004, -BODY.butt, 0, 0.014],
-        [0.004, -BODY.butt + 0.03, 0, 0.024],
-        [0.004, -BODY.butt + 0.08, 0, 0.021],
+        [0.004, -BODY_SIZES.butt, 0, 0.014],
+        [0.004, -BODY_SIZES.butt + 0.03, 0, 0.024],
+        [0.004, -BODY_SIZES.butt + 0.08, 0, 0.021],
       ],
       'gold',
       6,

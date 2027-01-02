@@ -57,8 +57,8 @@ export class FootDust {
   // Where his right or left foot ('r' or 'l') is in the arena: [x, z].
   foot(at, fighter, side) {
     const bone = this.giant.bones['foot_' + side].matrix.elements,
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       x = bone[12],
       z = bone[14];
     return [at.x + x * cos + z * sin, at.z - x * sin + z * cos];

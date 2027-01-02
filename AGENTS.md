@@ -22,7 +22,7 @@ This file only points the way. Find your task below, open that one guide, then t
 
 ## Always true
 
-- **Same buttons, same fight.** Online play and replays depend on it. Rules use no clock and no `Math.random`, and drawing never writes to `sim.s`.
+- **Same buttons, same fight.** Online play and replays depend on it. Rules use no clock and no `Math.random`, and drawing never writes to `sim.state`.
 - **Folders use each other one way only.** `tools/layers.mjs` says who may use whom, and a test holds the code to it. One map never uses another's files.
 - **Shared code names no enemy or map.** It looks them up in `js/definitions/registry.js`.
 - **Names are full words, lines are short.** `node tools/names.mjs` counts, and the count never goes up.

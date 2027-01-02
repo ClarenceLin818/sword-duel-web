@@ -3,10 +3,10 @@
 // he ducks away behind, two parries, and the fighters' own reactions with his stance put in. Same format, bones and tools as the other
 // small enemies' (small-enemy-moves.js); the clips get
 // peasant_ in front. Asked for by Clarence, who wants him like the Scout, so the blows come at the Scout's moments.
-import { G, MOVE_SETS, walkPose, curve, prepare, addMomentum } from '../../../definitions/moves.js';
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { swing } from '../../../engines/small-enemies/key-poses.js';
-import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
+import { GUARD_POSE, MOVE_SETS, walkPose, curveAt, prepareClip, addMomentum } from '../../../definitions/moves.js';
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { swingClip } from '../../../engines/small-enemies/key-poses.js';
+import { registerClips, attacksWith } from '../../../engines/small-enemies/small-enemy-moves.js';
 
 const two = { lw: 1, l: [-0.1, 1.1, 0.42] },
   RIGHT_FOOT = [0.13, 0, 0.2],
@@ -36,7 +36,7 @@ const mix = (from, to, share) => from.map((value, i) => value + (to[i] - value) 
 
 // Ready: bent over, the hoe held out in front of him to keep you away. The block holds the shaft across in front of his face, and he
 // shrinks behind it.
-export const guard = {
+export const guardPose = {
   p: [0, -0.1, -0.02],
   c: [15, -18, 0],
   g: [0.14, 0.62, 0.44],
@@ -45,7 +45,7 @@ export const guard = {
   hs: 0.3,
   look: -6,
 };
-export const hold = {
+export const blockPose = {
   p: [0, -0.17, -0.07],
   c: [10, -6, 0],
   g: [0.25, 1.02, 0.42],
@@ -156,28 +156,28 @@ const till = [
     ...two,
     hs: 0.28,
   },
-  at(guard, 1.42, 0.52),
+  at(guardPose, 1.42, 0.52),
 ];
 // The first two are the blows of every club, with his hands as far apart as he always has them.
-export const attacks = wield('peasant', 'hoe', NUMBERS.peasant, {
-  guard,
+export const attackClips = attacksWith('peasant', 'hoe', ENEMY_NUMBERS.peasant, {
+  guard: guardPose,
   own: {
-    slash3: swing('Break the ground', 'Straight down from overhead, and it sticks', [0.55, 0.65, null, 1.12, 1.42], till, 'parryL', {
+    slash3: swingClip('Break the ground', 'Straight down from overhead, and it sticks', [0.55, 0.65, null, 1.12, 1.42], till, 'parryL', {
       heavy: true,
     }),
   },
   hand: key => (key.hs ? { ...key, hs: 0.26 } : key),
 });
-addMomentum('sword', attacks, { curve, prepare });
+addMomentum('sword', attackClips, { curve: curveAt, prepare: prepareClip });
 
 // ---------- block and parry ----------
 const give = (time, root, offY, offZ, lean, more) =>
     at(
       {
-        ...hold,
-        p: [hold.p[0], hold.p[1] + offY, hold.p[2] + offZ],
-        c: [hold.c[0] + lean, hold.c[1], 0],
-        g: [hold.g[0], hold.g[1] + offY * 0.9, hold.g[2] + offZ],
+        ...blockPose,
+        p: [blockPose.p[0], blockPose.p[1] + offY, blockPose.p[2] + offZ],
+        c: [blockPose.c[0] + lean, blockPose.c[1], 0],
+        g: [blockPose.g[0], blockPose.g[1] + offY * 0.9, blockPose.g[2] + offZ],
       },
       time,
       root,
@@ -190,21 +190,21 @@ const shove = (name, before, after) => ({
   total: 0.34,
   act: 0.06,
   keys: [
-    at({ ...hold, ...before[0] }, 0, 0),
-    at({ ...hold, ...before[1] }, 0.06, 0),
-    at({ ...hold, p: [0, -0.18, 0.04], ...after[0] }, 0.12, 0.06, step),
-    at({ ...hold, p: [0, -0.18, 0.04], ...after[1] }, 0.2, 0.07, step),
-    at(hold, 0.34, 0.05),
+    at({ ...blockPose, ...before[0] }, 0, 0),
+    at({ ...blockPose, ...before[1] }, 0.06, 0),
+    at({ ...blockPose, p: [0, -0.18, 0.04], ...after[0] }, 0.12, 0.06, step),
+    at({ ...blockPose, p: [0, -0.18, 0.04], ...after[1] }, 0.2, 0.07, step),
+    at(blockPose, 0.34, 0.05),
   ],
 });
 const clips = {
-  ...attacks,
-  block: { name: 'Block, raise', total: 0.08, keys: [at(guard, 0, 0), at(hold, 0.08, 0)] },
-  lower: { name: 'Block, lower', total: 0.15, keys: [at(hold, 0, 0), at(guard, 0.15, 0)] },
+  ...attackClips,
+  block: { name: 'Block, raise', total: 0.08, keys: [at(guardPose, 0, 0), at(blockPose, 0.08, 0)] },
+  lower: { name: 'Block, lower', total: 0.15, keys: [at(blockPose, 0, 0), at(guardPose, 0.15, 0)] },
   jolt: {
     name: 'Block, take a hit',
     total: 0.3,
-    keys: [at(hold, 0, 0), give(0.03, -0.05, -0.05, -0.06, -9), give(0.13, -0.14, -0.08, -0.04, -4), at(hold, 0.3, -0.15)],
+    keys: [at(blockPose, 0, 0), give(0.03, -0.05, -0.05, -0.06, -9), give(0.13, -0.14, -0.08, -0.04, -4), at(blockPose, 0.3, -0.15)],
   },
   joltH: {
     name: 'Block, take a jump attack',
@@ -213,7 +213,7 @@ const clips = {
       give(0, -0.04, -0.12, -0.06, 6, { fl: [LEFT_FOOT[0], 0, -0.24] }),
       give(0.1, -0.12, -0.2, -0.04, 12, { fr: [RIGHT_FOOT[0], 0, 0.14], fl: [LEFT_FOOT[0], 0.02, -0.34] }),
       give(0.18, -0.15, -0.15, -0.03, 8, { fr: [RIGHT_FOOT[0], 0, 0.07], fl: [LEFT_FOOT[0], 0, -0.35] }),
-      at(hold, 0.3, -0.15),
+      at(blockPose, 0.3, -0.15),
     ],
   },
   parryL: shove(
@@ -257,7 +257,7 @@ const lean = { g: [0.3, 0.94, 0.34], d: [0.04, -0.99, 0.1], e: [0, 0.1, 0.99], h
       0.9: { ...lean, p: [0.04, -0.07, 0.02], c: [17, -8, -5], lw: 0, l: [-0.28, 0.84, 0.18], look: 6 },
     },
   };
-enlist('peasant', clips, { guard, hold, patch });
+registerClips('peasant', clips, { guard: guardPose, hold: blockPose, patch });
 
 // Between fights he trudges home from the field: bent forwards, the hoe over his shoulder, one arm hanging, feet hardly off the ground.
 // relax goes from 0 (guard) to 1.
@@ -268,16 +268,16 @@ const walk = (phase, speedRight, speedAhead, relax = 1, time = 0) => {
     go = Math.min(1, Math.hypot(speedRight, speedAhead) / 0.8),
     side = Math.cos(TAU * (phase - 0.05)) * Math.max(-1, Math.min(1, speedAhead / 1.1)),
     air = Math.sin(time * 1.5);
-  pose.p[1] += (guard.p[1] - G.p[1]) * (1 - relax) - 0.05 * relax;
-  const own = [guard.c[0] + (pose.c[0] - G.c[0]), guard.c[1] + (pose.c[1] - G.c[1]), pose.c[2]];
+  pose.p[1] += (guardPose.p[1] - GUARD_POSE.p[1]) * (1 - relax) - 0.05 * relax;
+  const own = [guardPose.c[0] + (pose.c[0] - GUARD_POSE.c[0]), guardPose.c[1] + (pose.c[1] - GUARD_POSE.c[1]), pose.c[2]];
   pose.c = mix(own, [19 - 1.4 * air + 1.5 * go, pose.c[1] * 0.7 - 4, pose.c[2] + 2.5 * Math.sin(TAU * phase) * go], relax);
-  pose.g = mix(guard.g, [CARRY.g[0], CARRY.g[1] + 0.012 * side + 0.004 * air, CARRY.g[2]], relax);
-  pose.d = mix(guard.d, CARRY.d, relax);
-  pose.e = mix(guard.e, CARRY.e, relax);
-  pose.hs = guard.hs;
-  pose.look = guard.look + (7 + 1.2 * air - guard.look) * relax;
+  pose.g = mix(guardPose.g, [CARRY.g[0], CARRY.g[1] + 0.012 * side + 0.004 * air, CARRY.g[2]], relax);
+  pose.d = mix(guardPose.d, CARRY.d, relax);
+  pose.e = mix(guardPose.e, CARRY.e, relax);
+  pose.hs = guardPose.hs;
+  pose.look = guardPose.look + (7 + 1.2 * air - guardPose.look) * relax;
   // his left hand lets go of the hoe once he is at ease
-  const grip = guard.g.map((value, i) => value - guard.d[i] * guard.hs);
+  const grip = guardPose.g.map((value, i) => value - guardPose.d[i] * guardPose.hs);
   pose.lw = relax > 0.02 ? 0 : 1;
   pose.l = mix(grip, [-0.33, 0.53, 0.18 - 0.1 * side], relax);
   pose.fr = drag(pose.fr, relax);
@@ -285,4 +285,14 @@ const walk = (phase, speedRight, speedAhead, relax = 1, time = 0) => {
   return pose;
 };
 // walks: he never runs, so the view never shows it
-MOVE_SETS.peasant = { name: 'Hoe', fits: ['peasant'], guard, hold, attacks, walkPose: walk, runPose: walk, sprintPose: walk, walks: true };
+MOVE_SETS.peasant = {
+  name: 'Hoe',
+  fits: ['peasant'],
+  guard: guardPose,
+  hold: blockPose,
+  attacks: attackClips,
+  walkPose: walk,
+  runPose: walk,
+  sprintPose: walk,
+  walks: true,
+};

@@ -1,10 +1,10 @@
 // The backstab: attack pressed close behind someone becomes the critical strike. Asked for by Clarence. The rule itself is backs() in
 // sim.js; here are its numbers and what it looks like for whoever is struck.
-import { each } from '../definitions/weapons.js';
-import { EXTRA, REACT, MOVE_SETS, G, HAUL, prepare, hurt } from '../definitions/moves.js';
+import { forEachWeapon } from '../definitions/weapons.js';
+import { EXTRA_CLIPS, REACTION_CLIPS, MOVE_SETS, GUARD_POSE, HAUL_CLIPS, prepareClip, HURT_TOOLS } from '../definitions/moves.js';
 
 export const BACKSTAB = {
-  from: each(weapon => weapon.backstab), // how near, in metres between the two
+  from: forEachWeapon(weapon => weapon.backstab), // how near, in metres between the two
   behind: Math.PI / 3, // how far to either side of straight behind them the attacker may stand
   turn: 12,
   back: 0.5,
@@ -113,7 +113,7 @@ const supine = more => ({
 
 const slack = arms([0.36, 0.5, 0.26], [0.4, -0.34, 0.85], [0, -0.93, -0.37], [-0.36, 0.5, 0.24]),
   hurtBelly = { l: [-0.04, 0.72, 0.34] };
-export const ENDS = {
+export const BACKSTAB_ENDS = {
   stick: {
     // the Scout drops to his knees with his arms hanging, and falls like a plank; from in front he feels for the hole and sinks over
     // backwards
@@ -564,9 +564,9 @@ export const ENDS = {
 // Adds the clips for one set of moves: seized, back_sword, back_axe, back_spear and felled, and for the small mobs felled_ and slain_ by
 // each weapon. type: the weapon type of whoever is struck.
 // A set of moves can have a rule of its own, off, for how he holds what is in his left hand.
-export function behind(type) {
+export function addBackstabClips(type) {
   const prefix = type === 'sword' ? '' : type + '_',
-    own = type === 'sword' ? G : MOVE_SETS[type].guard,
+    own = type === 'sword' ? GUARD_POSE : MOVE_SETS[type].guard,
     free = { hs: 0.18, lw: 1, l: [-0.1, 1.1, 0.42] },
     guard = { ...free, ...own },
     both = !!own.ld;
@@ -580,16 +580,16 @@ export function behind(type) {
         return pose;
       }),
     };
-    prepare(clip);
-    EXTRA[prefix + id] = clip;
+    prepareClip(clip);
+    EXTRA_CLIPS[prefix + id] = clip;
   };
   add('seized', 'Caught from behind', SEIZED(guard), 0.85);
   add('felled', 'Defeat, struck from behind', FELLED, 1.1);
   const end = { t: 1.15, root: 1.0, ...guard, look: 0, fr: [0.13, 0, 1.2], fl: [-0.15, 0, 0.8] };
   // While the weapon is in, the body goes where it goes, as in the critical strike from the front.
   for (const by of EACH) {
-    const joined = hurt.JOINED,
-      haul = HAUL[by],
+    const joined = HURT_TOOLS.JOINED,
+      haul = HAUL_CLIPS[by],
       soft = (value, limit) => limit * Math.tanh(value / limit),
       off = time => (time <= 0 ? 1 : time >= 1 ? 0 : 1 - time * time * (3 - 2 * time));
     add(
@@ -621,22 +621,22 @@ export function behind(type) {
           }
           return pose;
         }),
-      REACT.struck.total,
+      REACTION_CLIPS.struck.total,
     );
     for (const [id, way] of [
       ['felled', 'back_'],
       ['slain', 'struck_'],
     ]) {
-      const ending = ENDS[type]?.[id];
+      const ending = BACKSTAB_ENDS[type]?.[id];
       if (!ending) continue; // the weapon goes in and out as if they lived, and then they don't
       add(
         id + '_' + by,
         id === 'felled' ? 'Struck dead from behind' : 'Struck dead on one knee',
-        [...EXTRA[prefix + way + by].keys.filter(key => key.t <= joined.fade[0] + 1e-6), ...ending],
+        [...EXTRA_CLIPS[prefix + way + by].keys.filter(key => key.t <= joined.fade[0] + 1e-6), ...ending],
         ending.at(-1).t,
       );
     }
   }
 }
 
-for (const type of [...EACH, 'bare']) behind(type);
+for (const type of [...EACH, 'bare']) addBackstabClips(type);

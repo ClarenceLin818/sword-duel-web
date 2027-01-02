@@ -26,7 +26,7 @@ const FOLDERS = new Set(ALL_FILES.flatMap(file => file.split('/').slice(0, -1).m
 const GUIDES = ALL_FILES.filter(file => file === 'AGENTS.md' || file.endsWith('/CONTEXT.md') || /^docs\/.*\.md$/.test(file));
 const SCRIPTS = JSON.parse(read('package.json')).scripts;
 const CODE = [...ALL_FILES.filter(file => CODE_FOLDERS.includes(file.split('/')[0]) && /\.m?js$/.test(file) && !file.endsWith('guides.test.mjs')),
-  'index.html', 'tools/level-maps.html'].map(read).join('\n');
+  'index.html', 'tools/level-maps.html'].map(read).join('\n').replace(/(^|\s)\/\/.*$/gm, ''); // without comments, where old names and plain words stand
 
 const exists = name => ALL_FILES.includes(name) || FOLDERS.has(name);
 const asPattern = name => new RegExp('^' + name.replace(/[.+()]/g, '\\$&').replace(/<\w+>|\*/g, '[\\w-]+') + '$');

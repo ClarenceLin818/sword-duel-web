@@ -4,21 +4,22 @@
 // moments and stop when an enemy notices the player. Full music is only for bosses (music.js).
 // No loop is a long breath of noise: Clarence heard one as the waves of the sea. What has a sound of its own (a bell, a crow) is never in a
 // loop, but comes at odd times, so that nothing is heard to come round again.
-// The plan of a level is in <level>-sound.js, which puts it into PLANS when the level is fetched. loops: seconds: its length. at: places
+// The plan of a level is in <level>-sound.js, which puts it into SOUND_PLANS when the level is fetched. loops: seconds: its length. at:
+// places
 // [x, z, near, far]: full within near metres, silent from far on. single: any one of files, every [least, most] seconds, heard in parts, or
 // from: one place that it always comes from.
 // parts: the first whose test fits is where the player is. phrases: which part has which.
-import { PLANS } from '../definitions/registry.js';
-export { PLANS };
+import { SOUND_PLANS } from '../definitions/registry.js';
+export { SOUND_PLANS };
 
 // after: seconds in a new part before its phrase. rest: at least this long between any two phrases. again: before the same part has its
 // phrase once more.
-export const RULES = { after: [2, 5], rest: 20, again: [90, 180], fade: 0.35, loud: 1.15 };
+export const PHRASE_RULES = { after: [2, 5], rest: 20, again: [90, 180], fade: 0.35, loud: 1.15 };
 const LOOP_MARGIN = 0.5; // each loop's file has half a second of its other end on both sides
 const RETRY_SECONDS = 20;
 const LONG_AGO = -99;
 
-export const partAt = (plan, x, z) => plan.parts.find(([, isInside]) => isInside(x, z))[0];
+export const soundPartAt = (plan, x, z) => plan.parts.find(([, isInside]) => isInside(x, z))[0];
 
 // How loud a loop is at a point, 0 to 1: that of its loudest place.
 const getNearness = (loop, x, z) =>
@@ -31,8 +32,8 @@ const getNearness = (loop, x, z) =>
 const pickBetween = ([least, most]) => least + Math.random() * (most - least);
 const pickAny = list => list[Math.floor(Math.random() * list.length)];
 
-// noise and tune: where the sounds and the phrases go. folder: a URL. rest: see RULES; a listening page may be less patient.
-export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhrase } = {}) {
+// noise and tune: where the sounds and the phrases go. folder: a URL. rest: see PHRASE_RULES; a listening page may be less patient.
+export function createLevelSound(ctx, noise, tune, folder, { rest = PHRASE_RULES.rest, onPhrase } = {}) {
   const bank = {};
   const output = ctx.createGain();
   let plan = null;
@@ -84,7 +85,7 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
     return true;
   };
 
-  const stopPhrase = (fadeSeconds = RULES.fade) => {
+  const stopPhrase = (fadeSeconds = PHRASE_RULES.fade) => {
     if (!playing) return;
     const now = ctx.currentTime;
     const { source, gain } = playing;
@@ -102,7 +103,7 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
-    gain.gain.value = RULES.loud;
+    gain.gain.value = PHRASE_RULES.loud;
     source.connect(gain).connect(tune);
     source.start();
     const started = (playing = { source, gain, name });
@@ -186,7 +187,7 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
   const updatePhrase = (now, currentPart, noticed) => {
     if (currentPart !== part) {
       part = currentPart;
-      phraseDueAt = now + pickBetween(partsHeard.has(part) ? RULES.again : RULES.after);
+      phraseDueAt = now + pickBetween(partsHeard.has(part) ? PHRASE_RULES.again : PHRASE_RULES.after);
       if (plan.phrases[part]) getBuffer('phrase-' + plan.phrases[part]);
     }
     if (noticed) {
@@ -196,9 +197,9 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
     }
     if (!playing && plan.phrases[part] && now > phraseDueAt && now > lastPhraseAt + rest && phrase(plan.phrases[part])) {
       partsHeard.add(part);
-      phraseDueAt = now + pickBetween(RULES.again);
+      phraseDueAt = now + pickBetween(PHRASE_RULES.again);
     }
-    if (playing) phraseDueAt = Math.max(phraseDueAt, now + RULES.again[0]);
+    if (playing) phraseDueAt = Math.max(phraseDueAt, now + PHRASE_RULES.again[0]);
   };
 
   return {
@@ -214,14 +215,14 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
     // Called every frame. me: { x, z, yaw } the player, yaw as in the fight. noticed: an enemy is after one of the players. boss: a boss
     // fight is on, so all of this is silent. quiet: the menu is open.
     frame(id, me, { noticed = false, boss = false, quiet = false } = {}) {
-      if (!PLANS[id]) {
+      if (!SOUND_PLANS[id]) {
         if (plan) stop();
         return;
       }
       const now = ctx.currentTime;
-      if (plan !== PLANS[id]) {
+      if (plan !== SOUND_PLANS[id]) {
         stop();
-        plan = PLANS[id];
+        plan = SOUND_PLANS[id];
         partsHeard = new Set();
         lastPhraseAt = LONG_AGO;
         singlesDueAt = plan.singles.map(single => now + pickBetween(single.every) * Math.random());
@@ -232,7 +233,7 @@ export function levelSound(ctx, noise, tune, folder, { rest = RULES.rest, onPhra
         return;
       }
       updateLoops(me, now);
-      const currentPart = partAt(plan, me.x, me.z);
+      const currentPart = soundPartAt(plan, me.x, me.z);
       updateSingles(me, now, currentPart);
       updatePhrase(now, currentPart, noticed);
     },

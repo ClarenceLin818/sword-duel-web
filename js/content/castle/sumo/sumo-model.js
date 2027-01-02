@@ -1,8 +1,8 @@
-// The Sumo's body as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward] from the
+// The Sumo's body as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Metres, [right, up, forward] from the
 // bone, as in sumo-moves.js.
 // The same chunky pieces as the other opponents. Our own design. No drawing here.
-import { BODY } from './sumo-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './sumo-moves.js';
+export const PAINT_COLORS = {
   skin: '#EDB388',
   skin2: '#D9976C',
   skin3: '#F5C49C',
@@ -20,7 +20,7 @@ export const PAINT = {
   tape: '#F3EBDA',
   nail: '#F9D9BC',
 };
-export const FURY = {};
+export const ENRAGED_PAINT = {};
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -407,8 +407,8 @@ for (const [side, sign] of [
       [0.118, 0.12, -0.02],
       [0.122, 0.122, 0.06],
       [0.11, 0.112, 0.17],
-      [0.096, 0.098, BODY.upper - 0.02],
-      [0.075, 0.078, BODY.upper + 0.03],
+      [0.096, 0.098, BODY_SIZES.upper - 0.02],
+      [0.075, 0.078, BODY_SIZES.upper + 0.03],
     ],
     i => (i === 0 ? 'skin2' : 'skin'),
   );
@@ -419,17 +419,17 @@ for (const [side, sign] of [
       [0.098, 0.1, 0.02],
       [0.098, 0.1, 0.09],
       [0.076, 0.078, 0.2],
-      [0.068, 0.066, BODY.fore - 0.02],
+      [0.068, 0.066, BODY_SIZES.fore - 0.02],
     ],
     'skin',
   );
   if (sign > 0)
     blob(
       [
-        [0.074, 0.072, BODY.fore - 0.115],
-        [0.08, 0.078, BODY.fore - 0.105],
-        [0.076, 0.074, BODY.fore - 0.045],
-        [0.07, 0.068, BODY.fore - 0.038],
+        [0.074, 0.072, BODY_SIZES.fore - 0.115],
+        [0.08, 0.078, BODY_SIZES.fore - 0.105],
+        [0.076, 0.074, BODY_SIZES.fore - 0.045],
+        [0.07, 0.068, BODY_SIZES.fore - 0.038],
       ],
       'tape',
     ); // one wrist is taped
@@ -477,7 +477,7 @@ for (const [side, sign] of [
       [0.176, 0.186, -0.02],
       [0.176, 0.182, 0.08],
       [0.146, 0.152, 0.19],
-      [0.118, 0.122, BODY.thigh],
+      [0.118, 0.122, BODY_SIZES.thigh],
     ],
     i => (i === 0 ? 'skin2' : 'skin'),
   );
@@ -488,7 +488,7 @@ for (const [side, sign] of [
       [0.118, 0.124, 0.01],
       [0.126, 0.13, 0.08],
       [0.092, 0.094, 0.17],
-      [0.08, 0.084, BODY.shin + 0.01],
+      [0.08, 0.084, BODY_SIZES.shin + 0.01],
     ],
     'skin',
   );
@@ -522,4 +522,4 @@ for (const [side, sign] of [
     box(x, -0.04, 0.172 - 0.01 * Math.abs(i - (sign > 0 ? 0.5 : 3.5)), 0.0165 * big, 0.017 * big, 0.024, 'skin3', 0.35);
   }
 }
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

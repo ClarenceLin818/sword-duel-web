@@ -1,9 +1,9 @@
 // Draws an arena from its layout file, with the toon light, fog and sky the arena design asks for.
 import * as THREE from 'three';
-import { crowdData, CROWD_HEAD, CROWD_BODY } from './crowd.js';
-import { motionData, MOTION_HEAD, MOTION_BODY } from './motion.js';
-import { worldPolys } from '../definitions/arena-geometry.js';
-import { LENS, thinPiece } from './camera-walls.js';
+import { crowdVertexData, CROWD_SHADER_HEAD, CROWD_SHADER_BODY } from './crowd.js';
+import { motionVertexData, MOTION_SHADER_HEAD, MOTION_SHADER_BODY } from './motion.js';
+import { worldPolygons } from '../definitions/arena-geometry.js';
+import { CAMERA_RULES, isThinPiece } from './camera-walls.js';
 const SCALE = 0.01,
   DEGREE = Math.PI / 180;
 // The arena files are in cm, left-handed with z up; three.js is in metres, right-handed with y up: swap y and z.
@@ -16,7 +16,7 @@ const randomFrom = state => () => (
 
 // The light is the same everywhere, that of The Saltworks: above which N dot L a surface is lit, half lit or in the shade, how bright that
 // is, and which way the sun shines, in degrees.
-export const LIGHT = {
+export const ARENA_LIGHT = {
   toon: {
     bandsByNdotL: [
       { above: 0.35, linearBrightness: 1 },
@@ -28,7 +28,7 @@ export const LIGHT = {
   sun: { rotation: { pitch: -52, yaw: 90 } },
 };
 
-export function lights(numbers = LIGHT) {
+export function createLights(numbers = ARENA_LIGHT) {
   const [lit, half, dark] = numbers.toon.bandsByNdotL,
     shade = dark.linearBrightness,
     halfLit = (half.linearBrightness - shade) / (1 - shade),
@@ -110,8 +110,11 @@ function pattern(texture) {
 
 // The crowd's clock and mood, shared by every arena; flames, leaves and water use the clock too. The view moves them on each frame.
 // uErupt 0 to 1 turns Ember Isle's campfires into pillars of flame, uSince is the seconds since that began.
-export const crowd = { uTime: { value: 0 }, uCheer: { value: 0 }, uErupt: { value: 0 }, uSince: { value: 99 } };
-const MOVES = { crowd: ['aCrowd', 3, crowdData, CROWD_HEAD, CROWD_BODY], motion: ['aMotion', 2, motionData, MOTION_HEAD, MOTION_BODY] };
+export const crowdUniforms = { uTime: { value: 0 }, uCheer: { value: 0 }, uErupt: { value: 0 }, uSince: { value: 99 } };
+const MOVES = {
+  crowd: ['aCrowd', 3, crowdVertexData, CROWD_SHADER_HEAD, CROWD_SHADER_BODY],
+  motion: ['aMotion', 2, motionVertexData, MOTION_SHADER_HEAD, MOTION_SHADER_BODY],
+};
 // over: uniforms of its own in place of the shared ones. uEye: where the camera is, for an arena that isn't in the middle of the world.
 // Every mesh says what it is for the camera, see camera-walls.js.
 export function buildArena(model, ramp, over = {}) {
@@ -135,7 +138,7 @@ export function buildArena(model, ramp, over = {}) {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, fog);
       if (moves) {
-        Object.assign(shader.uniforms, crowd, over);
+        Object.assign(shader.uniforms, crowdUniforms, over);
         const move = MOVES[moves][4];
         shader.vertexShader =
           (over.uEye ? 'uniform vec3 uEye;\n' : '') +
@@ -165,7 +168,7 @@ export function buildArena(model, ramp, over = {}) {
       mat = model.materials[pieces[0].material],
       tile = mat.texture?.cmPerTile || 100;
     for (const piece of pieces)
-      for (let isThin = +thinPiece(piece), faces = worldPolys(piece), i = 0; i < faces.length; i++) {
+      for (let isThin = +isThinPiece(piece), faces = worldPolygons(piece), i = 0; i < faces.length; i++) {
         const face = faces[i],
           normal = direction(face.normal),
           corners = face.verts.map(point),
@@ -202,7 +205,7 @@ export function buildArena(model, ramp, over = {}) {
     Object.assign(mesh.userData, {
       thin: Uint8Array.from(thin),
       air: !!motionKind && motionKind !== 'sway' && motionKind !== 'cloth',
-      hops: pieces[0].crowd ? LENS.crowd : 0,
+      hops: pieces[0].crowd ? CAMERA_RULES.crowd : 0,
     });
     group.add(mesh);
   }
@@ -223,9 +226,9 @@ export function buildArena(model, ramp, over = {}) {
         vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:
           'varying vec3 p;uniform vec3 a,b,m;uniform vec4 e;void main(){float d=degrees(asin(normalize(p).y));' +
-            'float t=d<e.y?.5*clamp((d-e.x)/(e.y-e.x),0.,1.):.5+.5*clamp((d-e.y)/(e.z-e.y),0.,1.);' +
-            't=floor(t*(e.w-1.)+.5)/(e.w-1.);gl_FragColor=vec4(t<.5?mix(a,m,t*2.):mix(m,b,t*2.-1.),1.);' +
-            '\n#include <colorspace_fragment>\n}',
+          'float t=d<e.y?.5*clamp((d-e.x)/(e.y-e.x),0.,1.):.5+.5*clamp((d-e.y)/(e.z-e.y),0.,1.);' +
+          't=floor(t*(e.w-1.)+.5)/(e.w-1.);gl_FragColor=vec4(t<.5?mix(a,m,t*2.):mix(m,b,t*2.-1.),1.);' +
+          '\n#include <colorspace_fragment>\n}',
       }),
     );
   sky.renderOrder = -1;

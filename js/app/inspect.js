@@ -1,60 +1,74 @@
 // The inspect mode's panel: what each fighter is doing, which windows are open, why hits landed or missed, and the online delay.
-import { ARMS, MOBILE, PICKUP, RULES, TICK } from '../rules/sim.js';
+import { WEAPON_STATS, DODGE_MOVES, PICKUP_TIMES, FIGHT_RULES, TICK_SECONDS } from '../rules/sim.js';
 import { kitOf } from '../engines/boss.js';
-import { INK } from '../drawing/view.js';
-import { describe, attackName } from '../online/fight-log.js';
+import { RANGE_COLORS } from '../drawing/view.js';
+import { describeEvent, attackName } from '../online/fight-log.js';
 const sec = x => x.toFixed(2),
   SPEEDS = [1, 0.5, 0.25, 0.1];
 
 // What a fighter is doing, as a bar: how long it lasts, where it is now, and the stretches that matter.
-export function doing(sim, fighter) {
-  const state = sim.s,
-    held = state.now - fighter.blockAt;
+export function currentAction(sim, fighter) {
+  const state = sim.state,
+    held = state.fightTime - fighter.blockPressedAt;
   if (fighter.state === 'attack') {
-    const attack = ARMS[fighter.w].M[fighter.move],
+    const attack = WEAPON_STATS[fighter.weapon].M[fighter.move],
       hit = attack.ahead ?? attack.hit,
       name = attackName(fighter.move).replace(/^(the|a) /, ''),
       empty = fighter.move === 'throw' || attack.punch;
     return {
       name: name[0].toUpperCase() + name.slice(1),
-      t: fighter.t,
+      t: fighter.stateTime,
       total: attack.total,
-      parts: [[0, hit, INK.wind], [hit, attack.end, INK.hit], ...(empty ? [] : [[attack.guard, attack.total, INK.guard]])],
+      parts: [
+        [0, hit, RANGE_COLORS.wind],
+        [hit, attack.end, RANGE_COLORS.hit],
+        ...(empty ? [] : [[attack.guard, attack.total, RANGE_COLORS.guard]]),
+      ],
     };
   } // nobody can block without a weapon
-  if (MOBILE[fighter.state]) {
-    const dash = MOBILE[fighter.state];
+  if (DODGE_MOVES[fighter.state]) {
+    const dash = DODGE_MOVES[fighter.state];
     return {
       name: { dash: 'Dash', roll: 'Roll', jump: 'Jump' }[fighter.state],
-      t: fighter.t,
+      t: fighter.stateTime,
       total: dash.total,
-      parts: [...(dash.safe ? [[...dash.safe, INK.safe]] : []), [dash.block, dash.total, INK.guard]],
+      parts: [...(dash.safe ? [[...dash.safe, RANGE_COLORS.safe]] : []), [dash.block, dash.total, RANGE_COLORS.guard]],
     };
   }
   if (fighter.state === 'pickup')
-    return { name: 'Picking up the weapon', t: fighter.t, total: PICKUP.total, parts: [[PICKUP.block, PICKUP.total, INK.guard]] };
+    return {
+      name: 'Picking up the weapon',
+      t: fighter.stateTime,
+      total: PICKUP_TIMES.total,
+      parts: [[PICKUP_TIMES.block, PICKUP_TIMES.total, RANGE_COLORS.guard]],
+    };
   if (fighter.state === 'hit')
-    return { name: 'Hit', t: fighter.t, total: fighter.hitFor, parts: [[fighter.hitGuard, fighter.hitFor, INK.guard]] };
-  if (fighter.state === 'recoil') return { name: 'Thrown back by a parry', t: fighter.t, total: fighter.lockFor, parts: [] };
+    return {
+      name: 'Hit',
+      t: fighter.stateTime,
+      total: fighter.hitDuration,
+      parts: [[fighter.hitGuardAfter, fighter.hitDuration, RANGE_COLORS.guard]],
+    };
+  if (fighter.state === 'recoil') return { name: 'Thrown back by a parry', t: fighter.stateTime, total: fighter.lockDuration, parts: [] };
   if (fighter.state === 'stagger')
-    return { name: 'Staggered', t: fighter.t, total: fighter.giant ? kitOf(fighter).spec.kneel : RULES.stagger, parts: [] };
+    return { name: 'Staggered', t: fighter.stateTime, total: fighter.isBoss ? kitOf(fighter).spec.kneel : FIGHT_RULES.stagger, parts: [] };
   if (fighter.state === 'dead') return { name: 'Down', t: 0, total: 1, parts: [] };
   if (sim.guarding(fighter)) {
-    const window = Math.max(0, fighter.window),
+    const window = Math.max(0, fighter.parryWindow),
       total = 0.6;
     return {
       name: held <= window ? 'Block, can parry' : 'Block',
       t: Math.min(held, total),
       total,
       parts: [
-        [0, window, INK.parry],
-        [window, total, INK.guard],
+        [0, window, RANGE_COLORS.parry],
+        [window, total, RANGE_COLORS.guard],
       ],
     };
   }
-  return { name: fighter.sprint ? 'Sprint' : fighter.armed ? 'Free' : 'Unarmed', t: 0, total: 1, parts: [] };
+  return { name: fighter.sprinting ? 'Sprint' : fighter.armed ? 'Free' : 'Unarmed', t: 0, total: 1, parts: [] };
 }
-export class Inspector {
+export class FightInspector {
   constructor(ui) {
     this.ui = ui;
     this.lines = [];
@@ -66,12 +80,13 @@ export class Inspector {
         ['parry', 'Can parry'],
         ['safe', 'Can’t be hit'],
       ];
+    const legend = ([kind, title]) => `<span><i style="background:${RANGE_COLORS[kind]}"></i>${title}</span>`;
     box.innerHTML =
       '<div class="ctl"><button type="button"></button><button type="button">Step</button><button type="button"></button></div>' +
       '<div><div class="who2"><b></b><span></span></div><div class="line"><div></div><u></u></div><div class="nums"></div></div>'.repeat(
         2,
       ) +
-      `<div class="key">${key.map(([kind, title]) => `<span><i style="background:${INK[kind]}"></i>${title}</span>`).join('')}</div>` +
+      `<div class="key">${key.map(legend).join('')}</div>` +
       `<div class="nums net"></div><ol></ol>`;
     this.ctl = [...box.querySelectorAll('.ctl button')];
     this.rows = [...box.children].slice(1, 3);
@@ -119,11 +134,11 @@ export class Inspector {
     return this.ui.G.fight.labelOf(i);
   }
   add(event) {
-    const state = this.ui.G.sim.s;
+    const state = this.ui.G.sim.state;
     if (event.kind === 'round' || event.kind === 'map') this.lines = [];
-    const text = describe(event, i => this.who(i));
+    const text = describeEvent(event, i => this.who(i));
     if (!text) return;
-    this.lines.unshift([sec(state.now), text]);
+    this.lines.unshift([sec(state.fightTime), text]);
     this.lines.length = Math.min(this.lines.length, 5);
     this.fresh = true;
   }
@@ -136,7 +151,7 @@ export class Inspector {
     });
     if (!this.on || ui.open) return;
     const sim = game.sim,
-      state = sim.s,
+      state = sim.state,
       ai = game.mode === 'ai',
       distance = sim.dist(game.me);
     ui.put('ictl', ai + '/' + game.held + '/' + game.speed, () => {
@@ -146,12 +161,12 @@ export class Inspector {
       this.ctl[2].textContent = `Speed ${game.speed * 100}%`;
     });
     [game.me, game.foe].forEach((i, number) => {
-      const fighter = state.f[i],
+      const fighter = state.fighters[i],
         row = this.rows[number],
-        now = doing(sim, fighter),
+        now = currentAction(sim, fighter),
         pc = value => ((100 * value) / now.total).toFixed(1) + '%',
         part = selector => row.querySelector(selector),
-        attack = fighter.state === 'attack' && ARMS[fighter.w].M[fighter.move];
+        attack = fighter.state === 'attack' && WEAPON_STATS[fighter.weapon].M[fighter.move];
       ui.put('iw' + number, this.who(i), text => {
         part('b').textContent = text;
       });
@@ -162,14 +177,14 @@ export class Inspector {
           part('span').textContent = text;
         },
       );
-      ui.put('ib' + number, now.name + fighter.w + now.parts.map(part => part[1]).join(), () => {
+      ui.put('ib' + number, now.name + fighter.weapon + now.parts.map(part => part[1]).join(), () => {
         part('.line div').innerHTML = now.parts
           .map(([from, to, kind]) => `<i style="left:${pc(from)};width:${pc(to - from)};background:${kind}"></i>`)
           .join('');
       });
       part('.line u').style.left = pc(Math.min(now.t, now.total));
-      const lock = Math.max(0, fighter.lockUntil - state.now),
-        wait = Math.max(0, fighter.coolAt - state.now);
+      const lock = Math.max(0, fighter.lockedUntil - state.fightTime),
+        wait = Math.max(0, fighter.dodgeReadyAt - state.fightTime);
       ui.put(
         'ix' + number,
         `Health ${fighter.health}, posture ${Math.round(fighter.posture)} of ${sim.full(fighter)}` +
@@ -181,7 +196,7 @@ export class Inspector {
                 : `, reach ${attack.reach.toFixed(2)} m`
             : lock > 0 && fighter.state !== 'stagger'
               ? `, can act in ${sec(lock)} s`
-              : wait > 0 && !MOBILE[fighter.state]
+              : wait > 0 && !DODGE_MOVES[fighter.state]
                 ? `, next dash in ${sec(wait)} s`
                 : ''),
         text => {
@@ -197,8 +212,8 @@ export class Inspector {
         (ai || !session
           ? ''
           : `. Ping ${Math.round(session.rtt)} ms, ` +
-          `your buttons act after ${Math.round(session.delay * TICK * 1000)} ms. ` +
-          `Corrected for late buttons ${stats.rollbacks} times, by up to ${Math.round(stats.deepest * TICK * 1000)} ms.`),
+            `your buttons act after ${Math.round(session.delay * TICK_SECONDS * 1000)} ms. ` +
+            `Corrected for late buttons ${stats.rollbacks} times, by up to ${Math.round(stats.deepest * TICK_SECONDS * 1000)} ms.`),
       text => {
         this.net.textContent = text;
       },

@@ -2,13 +2,13 @@
 // and what moves in its Endzone: the drawbridge, the wickets and the doors of the castle.
 import * as THREE from 'three';
 import { KINGDOM_MAP, LAND } from './kingdom-map.js';
-import { drawTown, bodies, flat } from './town-world.js';
-import { castle } from './kingdom-endzone-look.js';
-import { TRIM } from './town-props.js';
-import { FORGET, WORLDS } from '../../definitions/registry.js';
+import { drawTown, arenaMeshes, flatMesh } from './town-world.js';
+import { drawEndzone } from './kingdom-endzone-look.js';
+import { TRIM_MATERIAL } from './town-props.js';
+import { LAND_FORGETTERS, LEVEL_WORLDS } from '../../definitions/registry.js';
 import './kingdom-barriers.js';
 import './kingdom-sound.js';
-import { Court } from './throne/throne-view.js';
+import { ThroneRoom } from './throne/throne-view.js';
 const { ground } = LAND,
   DEGREE = Math.PI / 180,
   lerp = (from, to, share) => from + (to - from) * share,
@@ -24,7 +24,7 @@ export function buildKingdom(square, ramp) {
     { add, thing, bell } = width.t,
     [endX, endZ] = LAND.BOSS.at;
   {
-    const mesh = flat(castle(width.use('castle'), LAND), toon({ side: THREE.DoubleSide }));
+    const mesh = flatMesh(drawEndzone(width.use('castle'), LAND), toon({ side: THREE.DoubleSide }));
     mesh.castShadow = true;
     group.add(mesh);
   }
@@ -43,12 +43,19 @@ export function buildKingdom(square, ramp) {
         );
       for (const side of [-1, 1]) {
         add('box', [-long / 2, -0.36, side * 1.4], [0, 0, 0], [long, 0.4, 0.3], 'plank2');
-        add('box', [-long / 2, 0.95, side * (bridge.w + 0.12)], [0, 0, 0], [long, 0.14, 0.16], 'plank2', TRIM);
+        add('box', [-long / 2, 0.95, side * (bridge.w + 0.12)], [0, 0, 0], [long, 0.14, 0.16], 'plank2', TRIM_MATERIAL);
         for (let i = 0; i < 7; i++)
-          add('box', [-0.3 - (i * (long - 0.6)) / 6, 0.45, side * (bridge.w + 0.12)], [0, 0, 0], [0.18, 0.18, 1.1], 'plank2', TRIM);
+          add(
+            'box',
+            [-0.3 - (i * (long - 0.6)) / 6, 0.45, side * (bridge.w + 0.12)],
+            [0, 0, 0],
+            [0.18, 0.18, 1.1],
+            'plank2',
+            TRIM_MATERIAL,
+          );
         add('cylinder', [-long + 0.4, 0.05, side * (bridge.w + 0.12)], [0, 0, 0], [0.5, 0.5, 0.4], 'iron', { sides: 8, trim: true });
       }
-      for (const x of [0.12, 0.88]) add('box', [-long * x, 0.01, 0], [0, 0, 0], [0.3, 2 * bridge.w + 0.32, 0.06], 'iron', TRIM);
+      for (const x of [0.12, 0.88]) add('box', [-long * x, 0.01, 0], [0, 0, 0], [0.3, 2 * bridge.w + 0.32, 0.06], 'iron', TRIM_MATERIAL);
     });
   const chains = [-1, 1].map(side => {
     const movedGroup = moving([276.4, 26, bridge.z + side * (bridge.w + 0.3)], () =>
@@ -93,18 +100,19 @@ export function buildKingdom(square, ramp) {
         if (side < 0) tools('box', [-0.36, door.high / 2, z(door.half)], [0, 0, 0], [0.12, 0.36, door.high], 'iron');
         for (const side of [-1, 1]) {
           for (const share of [0.8, 3, 5.6, 7.9]) {
-            tools('box', [side * 0.32, share, z(long / 2)], [0, 0, 0], [0.12, long - 0.06, 0.42], 'iron', TRIM);
-            for (let i = 0; i < 5; i++) tools('box', [side * 0.4, share, z(0.4 + i * 0.85)], [45, 0, 0], [0.12, 0.2, 0.2], 'gold', TRIM);
+            tools('box', [side * 0.32, share, z(long / 2)], [0, 0, 0], [0.12, long - 0.06, 0.42], 'iron', TRIM_MATERIAL);
+            for (let i = 0; i < 5; i++)
+              tools('box', [side * 0.4, share, z(0.4 + i * 0.85)], [45, 0, 0], [0.12, 0.2, 0.2], 'gold', TRIM_MATERIAL);
           }
-          tools('box', [side * 0.3, door.high / 2, z(long - 0.12)], [0, 0, 0], [0.14, 0.24, door.high - 0.1], 'iron', TRIM);
-          tools('box', [side * 0.3, door.high / 2, z(0.12)], [0, 0, 0], [0.14, 0.24, door.high - 0.1], 'iron', TRIM);
+          tools('box', [side * 0.3, door.high / 2, z(long - 0.12)], [0, 0, 0], [0.14, 0.24, door.high - 0.1], 'iron', TRIM_MATERIAL);
+          tools('box', [side * 0.3, door.high / 2, z(0.12)], [0, 0, 0], [0.14, 0.24, door.high - 0.1], 'iron', TRIM_MATERIAL);
         }
         const piece = thing([0, 0, 0], 180);
         piece('cylinder', [0.36, 4.3, side * (long / 2)], [90, 0, 0], [2.1, 2.1, 0.1], 'gold', { sides: 12, trim: true });
         piece('cylinder', [0.4, 4.3, side * (long / 2)], [90, 0, 0], [1.8, 1.8, 0.1], 'banner', { sides: 12, trim: true });
         bell(piece, [0.47, 4.3, side * (long / 2)], 1);
-        piece('box', [0.42, 1.95, side * (long - 0.75)], [45, 0, 0], [0.12, 0.62, 0.62], 'gold', TRIM);
-        piece('box', [0.45, 1.95, side * (long - 0.75)], [45, 0, 0], [0.12, 0.38, 0.38], 'dark', TRIM);
+        piece('box', [0.42, 1.95, side * (long - 0.75)], [45, 0, 0], [0.12, 0.62, 0.62], 'gold', TRIM_MATERIAL);
+        piece('box', [0.45, 1.95, side * (long - 0.75)], [45, 0, 0], [0.12, 0.38, 0.38], 'dark', TRIM_MATERIAL);
       }),
     );
   const glow = new THREE.Mesh(
@@ -159,7 +167,7 @@ export function buildKingdom(square, ramp) {
   const stays = piece => !piece.tags?.includes('arena-only');
   const town = new THREE.Group();
   town.add(
-    ...bodies({ ...square, pieces: square.pieces.filter(stays).map(fit) }, ramp, {
+    ...arenaMeshes({ ...square, pieces: square.pieces.filter(stays).map(fit) }, ramp, {
       uMid: { value: new THREE.Vector3(endX, LAND.BOSS.up, endZ) },
     }),
   );
@@ -233,5 +241,5 @@ export function buildKingdom(square, ramp) {
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come
 // along with it. play: what is drawn of the scenes that only this level has, see throne-view.js.
-FORGET.kingdom = LAND.forget;
-WORLDS.kingdom = (materials, ramp) => ({ ...buildKingdom(materials.kingdom, ramp), play: Court });
+LAND_FORGETTERS.kingdom = LAND.forget;
+LEVEL_WORLDS.kingdom = (materials, ramp) => ({ ...buildKingdom(materials.kingdom, ramp), play: ThroneRoom });

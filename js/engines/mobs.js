@@ -5,9 +5,9 @@
 // bot: what the settings for the AI turn into for him, or false if he decides for himself. full: what Full duel means for him. lacks: rows
 // and choices of the menu that mean nothing for him. adds: choices that only he has.
 import { ENEMIES } from '../definitions/catalog.js';
-import { CAST, joins } from '../definitions/registry.js';
+import { ENEMY_ROLES, registerEnemy } from '../definitions/registry.js';
 import { Sim } from '../rules/sim.js';
-joins('duelist', { name: 'Duelist', Sim, bot: set => set });
+registerEnemy('duelist', { name: 'Duelist', Sim, bot: set => set });
 const THREE = {
   full: 'Attacks, blocks and parries.',
   lacks: { rows: ['botw', 'combo', 'thrust', 'dodge', 'dash'], beh: ['Dodge only'], atk: ['Charged attack'] },
@@ -16,12 +16,12 @@ export const MOBS = ENEMIES.map(enemy => ({
   ...(enemy.basic && THREE),
   ...enemy,
   get Sim() {
-    return CAST[enemy.id].Sim;
+    return ENEMY_ROLES[enemy.id].Sim;
   },
   get kit() {
-    return CAST[enemy.id]?.kit;
+    return ENEMY_ROLES[enemy.id]?.kit;
   },
-  bot: !!enemy.bot && (set => CAST[enemy.id].bot(set)),
+  bot: !!enemy.bot && (set => ENEMY_ROLES[enemy.id].bot(set)),
 }));
-export const mobOf = id => MOBS.find(mob => mob.id === id) || MOBS[0],
-  mobCalled = name => MOBS.find(mob => mob.name === name) || MOBS[0];
+export const mobById = id => MOBS.find(mob => mob.id === id) || MOBS[0],
+  mobByName = name => MOBS.find(mob => mob.name === name) || MOBS[0];

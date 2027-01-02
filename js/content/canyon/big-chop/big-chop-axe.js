@@ -3,8 +3,8 @@
 // and splinters where it bounces off. Only for show: where it is comes from the rules (OrcSim in big-chop.js).
 import * as THREE from 'three';
 import { FootDust } from '../../../drawing/foot-dust.js';
-import { HURL, RAMS, BODY, SCALE, bossPose, bossBones, BOSS_MOVES } from './big-chop-moves.js';
-import { THROWN, flies, ramming } from './big-chop.js';
+import { AXE_THROW_TIMES, RAM_TIMES, BODY_SIZES, BODY_SCALE, bossPose, bossBones, BOSS_MOVES } from './big-chop-moves.js';
+import { THROWN_AXE, thrownAxeSpeed, isRamming } from './big-chop.js';
 const clamp = x => Math.max(0, Math.min(1, x)),
   wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle)),
   PARTS = 32,
@@ -14,14 +14,14 @@ const clamp = x => Math.max(0, Math.min(1, x)),
 // How far the haft leans forwards from upright, and how high the point it spins about is, when it leaves his hands and when he catches it.
 const held = (time, moveId = 'hurl') => {
     const { at, y } = bossBones(bossPose(BOSS_MOVES[moveId], time)).axe;
-    return [Math.atan2(y[2], y[1]), (at[1] + y[1] * HURL.pivot) * SCALE];
+    return [Math.atan2(y[2], y[1]), (at[1] + y[1] * AXE_THROW_TIMES.pivot) * BODY_SCALE];
   },
-  [LEAVES, UP] = held(HURL.out),
-  [LANDS, DOWN] = held(HURL.back),
-  LOW = held(HURL.out, 'skim')[1],
+  [LEAVES, UP] = held(AXE_THROW_TIMES.out),
+  [LANDS, DOWN] = held(AXE_THROW_TIMES.back),
+  LOW = held(AXE_THROW_TIMES.out, 'skim')[1],
   FLAT = 0.8,
   SLOPE = (7 * Math.PI) / 180,
-  CATCH = bossBones(bossPose(BOSS_MOVES.hurl, HURL.back)).axe;
+  CATCH = bossBones(bossPose(BOSS_MOVES.hurl, AXE_THROW_TIMES.back)).axe;
 const throwing = fighter => fighter.state === 'attack' && (fighter.move === 'hurl' || fighter.move === 'skim');
 export class FlyingAxe {
   constructor(scene, view, giant) {
@@ -47,7 +47,7 @@ export class FlyingAxe {
     });
     // the blur round the spinning axe
     const positions = [],
-      radius = BODY.blade + BODY.half - HURL.pivot,
+      radius = BODY_SIZES.blade + BODY_SIZES.half - AXE_THROW_TIMES.pivot,
       sides = 36;
     for (let i = 0; i < sides; i++) {
       const pointAt = (scale, distance) => [
@@ -67,7 +67,7 @@ export class FlyingAxe {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     this.blur = new THREE.Mesh(geometry, see('#ffd9cf', 0.22));
-    this.blur.position.y = HURL.pivot;
+    this.blur.position.y = AXE_THROW_TIMES.pivot;
     this.axe.add(this.blur);
     const wood = ['#6E4632', '#96603F', '#B9774C'].map(colour => view.toon({ color: colour }));
     this.chips = Array.from({ length: 16 }, (unused, i) => {
@@ -91,9 +91,9 @@ export class FlyingAxe {
   draw(fighter, at, time, dt) {
     const giant = this.giant,
       sim = giant.sim,
-      out = fighter.axeT >= 0;
+      out = fighter.axeTime >= 0;
     giant.bones.axe.visible = !out;
-    if (throwing(fighter) && fighter.hitN < 0 && time > HURL.out - 0.36 && time < HURL.out + 0.1)
+    if (throwing(fighter) && fighter.lastHitIndex < 0 && time > AXE_THROW_TIMES.out - 0.36 && time < AXE_THROW_TIMES.out + 0.1)
       giant.warn.value = Math.max(giant.warn.value, 0.75);
     this.axe.visible = out;
     this.since += dt;
@@ -104,7 +104,7 @@ export class FlyingAxe {
       return;
     }
     const course = sim.course(fighter),
-      now = Math.max(0, Math.min(course.total, fighter.axeT + (time - fighter.t) * flies(fighter))),
+      now = Math.max(0, Math.min(course.total, fighter.axeTime + (time - fighter.stateTime) * thrownAxeSpeed(fighter))),
       angle = sim.axeAt(fighter, now, course),
       live = throwing(fighter);
     if (live) giant.warn.value = 0.55 + 0.15 * Math.sin(now * 22);
@@ -113,15 +113,15 @@ export class FlyingAxe {
       this.since = 0;
       this.from = [course.x, course.z, Math.atan2(course.mx - course.x, course.mz - course.z)];
     }
-    this.wide = fighter.axeFlat ? THROWN.flat.wide : LANE;
-    if (fighter.axeFlat) this.disc(fighter, angle, now, course);
+    this.wide = fighter.axeFromSide ? THROWN_AXE.flat.wide : LANE;
+    if (fighter.axeFromSide) this.disc(fighter, angle, now, course);
     else {
       // It keeps spinning the same way when it bounces off, so on the way back it is seen from its other side.
-      const front = fighter.axeA,
+      const front = fighter.axeAngle,
         back = Math.atan2(-angle.dx, -angle.dz),
         scale = angle.leg ? clamp((now - course.out) / 0.18) : 0,
         turn = front + wrap(back - front) * scale,
-        count = Math.max(1, Math.round(course.total / THROWN.turn - (LANDS - LEAVES) / (2 * Math.PI))),
+        count = Math.max(1, Math.round(course.total / THROWN_AXE.turn - (LANDS - LEAVES) / (2 * Math.PI))),
         lean = LEAVES + ((LANDS - LEAVES + count * 2 * Math.PI) * now) / course.total;
       const ends = Math.min(1, now / 0.25),
         near = clamp((course.total - now) / 0.25),
@@ -132,10 +132,10 @@ export class FlyingAxe {
         axeUp = upright.clone().multiplyScalar(Math.cos(lean)).addScaledVector(forwards, Math.sin(lean)),
         axeAhead = forwards.clone().multiplyScalar(Math.cos(lean)).addScaledVector(upright, -Math.sin(lean)),
         axeRight = axeUp.clone().cross(axeAhead),
-        pivot = HURL.pivot * SCALE;
+        pivot = AXE_THROW_TIMES.pivot * BODY_SCALE;
       this.axe.matrix
         .makeBasis(axeRight, axeUp, axeAhead)
-        .scale(new THREE.Vector3(SCALE, SCALE, SCALE))
+        .scale(new THREE.Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE))
         .setPosition(angle.x - axeUp.x * pivot, high - axeUp.y * pivot, angle.z - axeUp.z * pivot);
       this.blur.visible = ends >= 1 && near >= 1;
     }
@@ -164,24 +164,28 @@ export class FlyingAxe {
       },
       ends = clamp(now / 0.2),
       near = clamp((course.total - now) / 0.32),
-      count = Math.max(1, Math.round(course.total / THROWN.turn)),
-      turn = (count * 2 * Math.PI * now) / course.total + wrap(fighter.axeA - fighter.face) * (-now / course.total),
+      count = Math.max(1, Math.round(course.total / THROWN_AXE.turn)),
+      turn = (count * 2 * Math.PI * now) / course.total + wrap(fighter.axeAngle - fighter.facing) * (-now / course.total),
       tilt = SLOPE * Math.min(ends, near);
-    const axeUp = pointOf(-Math.sin(turn), 0, Math.cos(turn), fighter.axeA),
-      axeAhead = pointOf(-Math.cos(turn), 0, -Math.sin(turn), fighter.axeA),
-      lean = pointOf(0, 0, 1, fighter.axeA);
+    const axeUp = pointOf(-Math.sin(turn), 0, Math.cos(turn), fighter.axeAngle),
+      axeAhead = pointOf(-Math.cos(turn), 0, -Math.sin(turn), fighter.axeAngle),
+      lean = pointOf(0, 0, 1, fighter.axeAngle);
     for (const elements of [axeUp, axeAhead]) elements.applyAxisAngle(lean, tilt);
     const axeRight = axeUp.clone().cross(axeAhead),
       mesh = new THREE.Matrix4().makeBasis(axeRight, axeUp, axeAhead),
       turned = this.turned.quaternion.setFromRotationMatrix(mesh);
     if (near < 1) {
-      const y = pointOf(...CATCH.y, fighter.face),
-        z = pointOf(...CATCH.z, fighter.face);
+      const y = pointOf(...CATCH.y, fighter.facing),
+        z = pointOf(...CATCH.z, fighter.facing);
       turned.slerp(this.aim.quaternion.setFromRotationMatrix(mesh.makeBasis(y.clone().cross(z), y, z)), 1 - near * near * (3 - 2 * near));
     }
     const high = (LOW + (FLAT - LOW) * ends) * near + DOWN * (1 - near),
-      up = new THREE.Vector3(0, HURL.pivot * SCALE, 0).applyQuaternion(turned);
-    this.axe.matrix.compose(new THREE.Vector3(angle.x - up.x, high - up.y, angle.z - up.z), turned, new THREE.Vector3(SCALE, SCALE, SCALE));
+      up = new THREE.Vector3(0, AXE_THROW_TIMES.pivot * BODY_SCALE, 0).applyQuaternion(turned);
+    this.axe.matrix.compose(
+      new THREE.Vector3(angle.x - up.x, high - up.y, angle.z - up.z),
+      turned,
+      new THREE.Vector3(BODY_SCALE, BODY_SCALE, BODY_SCALE),
+    );
     this.blur.visible = ends >= 1 && near >= 1;
   }
   // A strip on the floor along the way the axe takes between two moments.
@@ -228,20 +232,20 @@ export class Trample extends FootDust {
     this.tint();
     this.time += dt;
     const giant = this.giant,
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       kick = (footId, count, value, size) => {
         const [x, z] = this.foot(at, fighter, footId);
         for (let i = 0; i < count; i++) this.puff(x, z, sin * value, cos * value, size);
       };
-    if (ramming(fighter) || (fighter.move === 'shoulder' && fighter.state === 'attack' && time > RAMS.run - 0.15))
+    if (isRamming(fighter) || (fighter.move === 'shoulder' && fighter.state === 'attack' && time > RAM_TIMES.run - 0.15))
       giant.warn.value = Math.max(giant.warn.value, 0.8 + 0.2 * Math.cos(time * 16));
-    if (fighter.state === 'attack' && (fighter.move === 'shoulder' || ramming(fighter)))
+    if (fighter.state === 'attack' && (fighter.move === 'shoulder' || isRamming(fighter)))
       giant.hit.value = Math.max(giant.hit.value, giant.warn.value); // all of him hurts, so all of him turns red, asked for by Clarence
     if (dt > 0 && fighter.state === 'attack') {
       if (fighter.move === 'shoulder' && time > 0.68 && time < 0.88) kick('r', 1, -3, 1.6);
-      if (fighter.move === 'shoulder' && time >= RAMS.run) {
-        const beat = Math.floor(((time - RAMS.run) / RAMS.cycle) * 2);
+      if (fighter.move === 'shoulder' && time >= RAM_TIMES.run) {
+        const beat = Math.floor(((time - RAM_TIMES.run) / RAM_TIMES.cycle) * 2);
         if (beat !== this.beat) {
           this.beat = beat;
           kick(beat % 2 ? 'r' : 'l', 6, -2.2, 2.6);
@@ -249,7 +253,7 @@ export class Trample extends FootDust {
           this.view.bump?.(0.45);
         }
       }
-      if (fighter.move === 'halt' && fighter.gait > 1.5) for (const footId of ['r', 'l']) kick(footId, 1, 2.4, 2.4);
+      if (fighter.move === 'halt' && fighter.runSpeed > 1.5) for (const footId of ['r', 'l']) kick(footId, 1, 2.4, 2.4);
     }
     this.fly(dt);
   }

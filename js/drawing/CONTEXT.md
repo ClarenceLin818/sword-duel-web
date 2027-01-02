@@ -16,7 +16,7 @@ One job: show one moment of the fight. It reads the state and never changes it.
 - Which files a fight needs, and fetching them: `file-loader.js`
 
 ## Keep true
-- Never write to `sim.s`. `Math.random` and clocks are fine only for what the fight doesn't know
+- Never write to `sim.state`. `Math.random` and clocks are fine only for what the fight doesn't know
 - What is made for a fight is given back when the next place is built, in `free()`
 - Flashes are a warning to the player. Their time comes from the rules, never from here
 

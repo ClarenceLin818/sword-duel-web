@@ -1,16 +1,18 @@
 // Every number that decides how hard an enemy is, side by side: this is the one file to open for a balance pass. Nothing but numbers, so
 // that an engine can take it over as it stands.
 // After a change run: npm run roster (prints the same as a table) and npm run balance (scripted fights against everybody). The players'
-// weapons are in weapons.js, their health and the parry in RULES in sim.js, the prices of the level-ups in souls-levels.js.
+// weapons are in weapons.js, their health and the parry in FIGHT_RULES in sim.js, the prices of the level-ups in souls-levels.js.
 //
-// How much health and posture an enemy has, and how many Souls he gives, follows from what TYPE of enemy he is and from the TIER of the map
+// How much health and posture an enemy has, and how many Souls he gives, follows from what TYPE of enemy he is and from the CHEST_TIERS of
+// the map
 // he stands on, asked for by Clarence (29 Dec 2026). Those two tables come first.
 // health, posture: what he has. A player has 100 of each. size: the same for a boss, as [health, posture] against one, two, three and four
 // players.
 // parried: the posture he loses when an attack of his is parried.
 // basic: for a mob, what every basic hit of a player takes from him, whatever the weapon. dent: the most posture such a hit takes.
-// type: which row of TYPES he belongs to. home: the tier his numbers are for outside a map, in practice and in Fight the Boss, where nobody
-// has upgrades: 0 for the Scouts, 1 for all others. A map asks ranked() for the numbers of its own tier.
+// type: which row of ENEMY_TYPES he belongs to. home: the tier his numbers are for outside a map, in practice and in Fight the Boss, where
+// nobody
+// has upgrades: 0 for the Scouts, 1 for all others. A map asks enemyNumbers() for the numbers of its own tier.
 // damage, cost: for those built like the Scout, the damage of each blow of the combo, and the posture it takes (twice that from whoever
 // blocks). charge, grab: the same for those two.
 // blows: for those built like a boss, [damage, posture] of every attack. drum_2 is a later hit of drum that does something else, and with
@@ -20,10 +22,11 @@
 // wards: how often a boss blocks or parries a blow, see boss-blocking.js.
 // waits: seconds from one attack that waits on this to the next, before and after his second phase or always. firsts: none of them sooner
 // than this in a fight. The enemy's own file says which attack each name is for.
-// pace: how much faster or slower than others he swings his weapon, see speedOf in weapon-classes.js. 1 if not given.
-// CHARGED: a charged attack costs at least this many times the posture of the hardest basic blow of whoever does it. Clarence, 30 Dec 2026:
+// pace: how much faster or slower than others he swings his weapon, see weaponSpeedOf in weapon-classes.js. 1 if not given.
+// CHARGED_POSTURE_FACTOR: a charged attack costs at least this many times the posture of the hardest basic blow of whoever does it.
+// Clarence, 30 Dec 2026:
 // "charged attacks should do more posture damage than basic attacks". How much more is ours.
-export const CHARGED = 1.5;
+export const CHARGED_POSTURE_FACTOR = 1.5;
 const HIT = 8,
   HEAVY = 29 / 3,
   PARRY = 40,
@@ -37,7 +40,7 @@ const HIT = 8,
 // him there. parries: how many break his posture, on every tier the same, so that a parry stays as strong to the end (Clarence).
 // From tier 1 on, health and Souls grow by one and a half per tier. Tier 0 is Scout Island, the tutorial, and has its own, easier numbers.
 // 0: no enemy of this type there yet.
-export const TYPES = {
+export const ENEMY_TYPES = {
   weak: { hits: [0, 3, 4, 5], parries: 1, souls: [0, 5, 8, 12] }, // the Peasant: weaker than the Samurai, asked for by Clarence
   basic: { hits: [3, 4, 6, 9], parries: 1, souls: [5, 10, 15, 22] }, // melee
   // less health than those who come close, asked for by Clarence (30 Dec 2026)
@@ -50,14 +53,14 @@ export const TYPES = {
 
 // How much harder every blow of an enemy is on a map of each tier, asked for by Clarence: 1.3 times as hard per tier. Tiers 0 and 1 have
 // the numbers below as they stand.
-export const TIERS = { damage: [1, 1, 1.3, 1.69] };
+export const TIER_FACTORS = { damage: [1, 1, 1.3, 1.69] };
 // How much stronger every enemy is against two, three and four players, asked for by Clarence (29 Dec 2026): so many times the health, and
 // every blow 1.25 times as hard for each further player. It goes by how many are in the game, not by how many still stand. Poison takes the
 // same share of a player's health as always.
 // parries: how many more it takes to break a boss or a mini-boss for each further player, asked for by Clarence. Mobs break from as many as
 // ever.
-export const COMPANY = { health: [1, 2, 3, 4], damage: 1.25, parries: 1 };
-export const harms = players => COMPANY.damage ** (players - 1);
+export const EXTRA_PLAYER_FACTORS = { health: [1, 2, 3, 4], damage: 1.25, parries: 1 };
+export const damageFactorFor = players => EXTRA_PLAYER_FACTORS.damage ** (players - 1);
 
 // The health for so many hits.
 const mobHealth = hits => hits * HIT,
@@ -68,10 +71,11 @@ const mobHealth = hits => hits * HIT,
 const mostDent = (hits, posture) =>
   Math.min(19, Math.max(1, Math.floor((posture - 1) / (hits - 1))), posture > PARRY ? Math.floor((posture - 1) / 4) : 19);
 // The posture of a boss or a mini-boss against one, two, three and four players.
-const posturesFor = (parries, slack = 0) => COMPANY.health.map((_, index) => (parries + index * COMPANY.parries) * PARRY - slack);
+const posturesFor = (parries, slack = 0) =>
+  EXTRA_PLAYER_FACTORS.health.map((_, index) => (parries + index * EXTRA_PLAYER_FACTORS.parries) * PARRY - slack);
 // A mob of this type. more: what is different about him.
 const makeMob = (type, home, more = {}) => {
-  const typeInfo = TYPES[type],
+  const typeInfo = ENEMY_TYPES[type],
     parries = more.parries || typeInfo.parries,
     posture = parries * PARRY - (parries > 1 ? SLACK : 0);
   return {
@@ -87,25 +91,28 @@ const makeMob = (type, home, more = {}) => {
 };
 
 // A boss, or a mini-boss who is one in Fight the Boss too.
-const makeBoss = (type, home, { parries = TYPES[type].parries, parried = 42 } = {}) => ({
+const makeBoss = (type, home, { parries = ENEMY_TYPES[type].parries, parried = 42 } = {}) => ({
   type,
   home,
   parried,
   brims: posturesFor(parries),
-  size: COMPANY.health.map((healthFactor, index) => [bossHealth(TYPES[type].hits[home]) * healthFactor, posturesFor(parries)[index]]),
+  size: EXTRA_PLAYER_FACTORS.health.map((healthFactor, index) => [
+    bossHealth(ENEMY_TYPES[type].hits[home]) * healthFactor,
+    posturesFor(parries)[index],
+  ]),
 });
 
 // What enemy id has on a map of this tier against so many players. health, dent: his numbers times that, or in its place. damage: how many
 // times
 // as hard he hits.
-export function ranked(id, tier, players = 1) {
-  const numbers = NUMBERS[id],
-    typeInfo = TYPES[numbers.type],
-    hits = (typeInfo.hits[tier] || typeInfo.hits[numbers.home]) * COMPANY.health[players - 1];
+export function enemyNumbers(id, tier, players = 1) {
+  const numbers = ENEMY_NUMBERS[id],
+    typeInfo = ENEMY_TYPES[numbers.type],
+    hits = (typeInfo.hits[tier] || typeInfo.hits[numbers.home]) * EXTRA_PLAYER_FACTORS.health[players - 1];
   return {
     health: numbers.basic ? mobHealth(hits) / numbers.health : hits / typeInfo.hits[numbers.home],
     dent: numbers.basic ? mostDent(hits, numbers.posture) : undefined,
-    damage: TIERS.damage[tier] * harms(players),
+    damage: TIER_FACTORS.damage[tier] * damageFactorFor(players),
     souls: typeInfo.souls[tier] || typeInfo.souls[numbers.home],
   };
 }
@@ -116,7 +123,7 @@ const scout = { ...makeMob('basic', 0), damage: [8, 8, 12], cost: [10, 10, 12] }
 // or Big Toast's marshmallows most: 16, in their lists below. Sorted by Clarence, 31 Dec 2026.
 const medium = { damage: [11, 11, 16], cost: [13, 13, 16] };
 
-export const NUMBERS = {
+export const ENEMY_NUMBERS = {
   // ---------- mobs built like the Scout ----------
   scout, // a parry fills his posture bar, whatever it held; two blocked hits do too, but clean hits don't before the third
   depraved: { ...scout, pace: 1.4, damage: [6, 6, 6, 6, 12], cost: [6, 6, 6, 6, 10] },
@@ -145,9 +152,9 @@ export const NUMBERS = {
       [0.45, 0.95],
     ],
     first: 0.5,
-    waits: { leapAt: 2.6, spinAt: 9 },
-    firsts: { spinAt: 5, leapAt: 1 },
-  }, // spinAt: the charged throw
+    waits: { nextLeapAt: 2.6, nextSpinAt: 9 },
+    firsts: { nextSpinAt: 5, nextLeapAt: 1 },
+  }, // nextSpinAt: the charged throw
   chieftain: {
     // a mini-boss: the Troll's blows, half as hard again, and what he alone has. In his frenzy his combo has five blows, the last three
     // reaper, gore2 and crash2, and he can throw three spears out of one leap (rain)
@@ -172,8 +179,8 @@ export const NUMBERS = {
       [0.35, 0.8],
     ],
     first: 0.6,
-    waits: { leapAt: 4.5, diveAt: 8, cryAt: 5, rainAt: 9 },
-    firsts: { spinAt: 0, leapAt: 1.5, diveAt: 4, cryAt: 0, rainAt: 0 },
+    waits: { nextLeapAt: 4.5, nextDiveAt: 8, nextCryAt: 5, nextRainAt: 9 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1.5, nextDiveAt: 4, nextCryAt: 0, nextRainAt: 0 },
   },
   bullhorn: {
     ...makeMob('tank', 1), // twice an orc's damage
@@ -183,8 +190,8 @@ export const NUMBERS = {
       [0.15, 0.5],
     ],
     first: 0.3,
-    waits: { leapAt: 5 },
-    firsts: { spinAt: 0, leapAt: 2 },
+    waits: { nextLeapAt: 5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 2 },
   },
   wizard: {
     ...makeMob('ranged', 1), // one and a half times the Knight's damage
@@ -194,8 +201,8 @@ export const NUMBERS = {
       [0.45, 1.0],
     ],
     first: 0.6,
-    waits: { leapAt: 2.3 },
-    firsts: { spinAt: 0, leapAt: 1 },
+    waits: { nextLeapAt: 2.3 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1 },
   },
   grandwizard: {
     ...makeMob('mini', 1), // one and a half times the Wizard's damage. stream: every time it hurts, and it does so ten times
@@ -205,8 +212,8 @@ export const NUMBERS = {
       [0.35, 0.8],
     ],
     first: 0.6,
-    waits: { leapAt: 2, stormAt: 9, streamAt: 11 },
-    firsts: { spinAt: 0, leapAt: 1, stormAt: 4, streamAt: 7 },
+    waits: { nextLeapAt: 2, nextStormAt: 9, nextStreamAt: 11 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1, nextStormAt: 4, nextStreamAt: 7 },
   },
   archer: {
     ...makeMob('ranged', 1),
@@ -216,8 +223,8 @@ export const NUMBERS = {
       [0.35, 0.95],
     ],
     first: 0.6,
-    waits: { leapAt: 2.2, spinAt: 8 },
-    firsts: { leapAt: 1, spinAt: 4 },
+    waits: { nextLeapAt: 2.2, nextSpinAt: 8 },
+    firsts: { nextLeapAt: 1, nextSpinAt: 4 },
   },
   mounted: {
     ...makeMob('tank', 1), // one and a half times the Knight's damage
@@ -227,8 +234,8 @@ export const NUMBERS = {
       [0.35, 0.85],
     ],
     first: 0.6,
-    waits: { leapAt: 5.5 },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextLeapAt: 5.5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   },
   sumo: {
     ...makeMob('tank', 1),
@@ -239,8 +246,8 @@ export const NUMBERS = {
       [0.2, 0.6],
     ],
     first: 0.5,
-    waits: { leapAt: 2.8, rushAt: 9 },
-    firsts: { spinAt: 0, leapAt: 1.2, rushAt: 3 },
+    waits: { nextLeapAt: 2.8, nextRushAt: 9 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 1.2, nextRushAt: 3 },
   },
   scoutmaster: {
     ...makeBoss('mini', 0, { parries: 3, parried: PARRY }), // a mini-boss
@@ -250,8 +257,8 @@ export const NUMBERS = {
       [0.1, 0.45],
     ],
     first: 0.4,
-    waits: { leapAt: 5 },
-    firsts: { spinAt: 0, leapAt: 2 },
+    waits: { nextLeapAt: 5 },
+    firsts: { nextSpinAt: 0, nextLeapAt: 2 },
   },
 
   // ---------- bosses ----------
@@ -274,8 +281,8 @@ export const NUMBERS = {
       [0.45, 0.75],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [9, 9] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [9, 9] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   }, // longer since 31 Dec 2026: he steps back to hit with his marshmallows, and whoever has blocked needs the time to get to him
   bright: {
     ...makeBoss('boss', 1),
@@ -301,8 +308,8 @@ export const NUMBERS = {
       [0.15, 0.35],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [9, 9] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [9, 9] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   }, // shorter rests than Big Toast's, because his blows take longer
   chop: {
     ...makeBoss('boss', 1), // more health and shorter rests than Big Toast's, asked for by Clarence
@@ -327,8 +334,8 @@ export const NUMBERS = {
       [0.2, 0.45],
     ],
     first: 1.2,
-    waits: { spinAt: [9, 6.3], leapAt: [7, 7] },
-    firsts: { spinAt: 0, leapAt: 3 },
+    waits: { nextSpinAt: [9, 6.3], nextLeapAt: [7, 7] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3 },
   },
   shogun: {
     ...makeBoss('boss', 1),
@@ -373,8 +380,8 @@ export const NUMBERS = {
       [0.35, 0.7],
     ],
     first: 0.9,
-    waits: { spinAt: [13, 13 * 0.7], leapAt: [8, 8], grabAt: [18, 14], lanceAt: [6, 6 * 0.8], tidesAt: [11, 11 * 0.8] },
-    firsts: { spinAt: 0, leapAt: 3, grabAt: 5, lanceAt: 0, tidesAt: 0 },
+    waits: { nextSpinAt: [13, 13 * 0.7], nextLeapAt: [8, 8], nextGrabAt: [18, 14], nextLanceAt: [6, 6 * 0.8], nextWavesAt: [11, 11 * 0.8] },
+    firsts: { nextSpinAt: 0, nextLeapAt: 3, nextGrabAt: 5, nextLanceAt: 0, nextWavesAt: 0 },
   },
   witch: {
     ...makeBoss('mini', 1),
@@ -403,19 +410,22 @@ export const NUMBERS = {
       [0.45, 0.9],
     ],
     first: 1.0,
-    waits: { leapAt: [6.5, 5.0], spinAt: [4.6, 3.6], flitAt: [4.5, 3.0] },
-    firsts: { leapAt: 5, spinAt: 1.5, flitAt: 1.5 },
+    waits: { nextLeapAt: [6.5, 5.0], nextSpinAt: [4.6, 3.6], nextFlitAt: [4.5, 3.0] },
+    firsts: { nextLeapAt: 5, nextSpinAt: 1.5, nextFlitAt: 1.5 },
   },
 };
 
 // The attacks of one enemy, for the file his moves are drawn in: { swat:{ damage, posture }, ... }
-export const blows = id =>
+export const attackNumbersOf = id =>
   Object.fromEntries(
-    Object.entries(NUMBERS[id].blows).map(([name, [damage, posture]]) => [name, posture === undefined ? { damage } : { damage, posture }]),
+    Object.entries(ENEMY_NUMBERS[id].blows).map(([name, [damage, posture]]) => [
+      name,
+      posture === undefined ? { damage } : { damage, posture },
+    ]),
   );
 
 // How far a small enemy goes when he steps aside from a jump attack, in metres. His only dash.
-export const ASIDE = 1.6;
+export const SIDESTEP_DISTANCE = 1.6;
 
 // What the shockwave takes that every boss sends out at half health.
 export const SHOCK = { damage: 20, posture: 20 };

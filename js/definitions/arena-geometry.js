@@ -1,6 +1,6 @@
 // Geometry of the arena files in data/arenas/. Units cm, X forward, Y right, Z up (left-handed).
 const DEGREE = Math.PI / 180;
-export function axes(rotation) {
+export function axesOfAngles(rotation) {
   // pitch, yaw and roll in degrees -> the three directions of a turned piece
   const sinPitch = Math.sin(rotation.pitch * DEGREE),
     cosPitch = Math.cos(rotation.pitch * DEGREE),
@@ -15,7 +15,7 @@ export function axes(rotation) {
   ];
 }
 
-export function polys(piece) {
+export function localPolygons(piece) {
   // local convex polygons
   const [halfX, halfY, halfZ] = [piece.size.x / 2, piece.size.y / 2, piece.size.z / 2];
   if (piece.shape === 'box') {
@@ -65,12 +65,12 @@ const normalized = vector => {
   return vector.map(x => x / length);
 };
 
-export function worldPolys(piece) {
+export function worldPolygons(piece) {
   if (piece.own) return piece.own; // a shape of its own, already in its place: [{ verts, normal, uv }]
-  const turned = axes(piece.rotation),
+  const turned = axesOfAngles(piece.rotation),
     origin = [piece.location.x, piece.location.y, piece.location.z];
   const rot = vector => [0, 1, 2].map(i => vector[0] * turned[0][i] + vector[1] * turned[1][i] + vector[2] * turned[2][i]);
-  return polys(piece).map(poly => {
+  return localPolygons(piece).map(poly => {
     let normal = normalized(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])));
     if (dot(normal, poly[0]) < 0) normal = normal.map(x => -x); // outward (every primitive is convex about its origin)
     const horiz = Math.abs(normal[2]) > 0.9;

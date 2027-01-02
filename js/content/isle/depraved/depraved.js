@@ -2,15 +2,21 @@
 // at the end of his combo, and he
 // never blocks or parries. His health and posture are the Scout's. Once he starts swinging he can't stop until all five blows are done, and
 // then he lies on the floor.
-import { NUMBERS } from '../../../definitions/numbers.js';
-import { Sim, ARMS, IMPACT } from '../../../rules/sim.js';
-import { SmallEnemySim, armWith, carrying } from '../../../engines/small-enemies/small-enemy.js';
-import { FALL } from './depraved-moves.js';
-import { joins } from '../../../definitions/registry.js';
-export const DEPRAVED = carrying('splinter', { ...NUMBERS.depraved, id: 'depraved', aside: false, arm: 'splinter', look: 'depraved' });
-export const LAST = 'slash' + DEPRAVED.damage.length;
-armWith(DEPRAVED);
-ARMS[DEPRAVED.arm].M[LAST].falls = true;
+import { ENEMY_NUMBERS } from '../../../definitions/numbers.js';
+import { Sim, WEAPON_STATS, IMPACT } from '../../../rules/sim.js';
+import { SmallEnemySim, registerWeaponOf, withWeapon } from '../../../engines/small-enemies/small-enemy.js';
+import { LAST_FALL_TIMES } from './depraved-moves.js';
+import { registerEnemy } from '../../../definitions/registry.js';
+export const DEPRAVED = withWeapon('splinter', {
+  ...ENEMY_NUMBERS.depraved,
+  id: 'depraved',
+  aside: false,
+  arm: 'splinter',
+  look: 'depraved',
+});
+export const LAST_ATTACK = 'slash' + DEPRAVED.damage.length;
+registerWeaponOf(DEPRAVED);
+WEAPON_STATS[DEPRAVED.arm].M[LAST_ATTACK].falls = true;
 IMPACT.dust.scale[DEPRAVED.arm] = 1.2;
 
 export class DepravedSim extends SmallEnemySim {
@@ -19,35 +25,35 @@ export class DepravedSim extends SmallEnemySim {
   }
   // The block button is dead, and every blow brings the next one. Unlike the Scout he may sprint, to get to you.
   buttons(fighter, i, idle) {
-    if (!fighter.mob) return super.buttons(fighter, i, idle);
+    if (!fighter.enemyKind) return super.buttons(fighter, i, idle);
     Sim.prototype.buttons.call(this, fighter, { ...i, block: false, dash: false, roll: false, jump: false }, idle);
-    fighter.opening = false;
-    if (!idle && fighter.state === 'attack' && this.move(fighter).next) fighter.queued = this.s.now;
+    fighter.mayCharge = false;
+    if (!idle && fighter.state === 'attack' && this.move(fighter).next) fighter.attackPressedAt = this.state.fightTime;
   }
   // From the end of his last blow until he is up on his feet again he can't do anything, and being hit neither stops the fall nor gets him
   // up sooner.
   falling(fighter) {
-    return !!fighter.mob && fighter.state === 'attack' && fighter.move === LAST && fighter.t >= FALL.from;
+    return !!fighter.enemyKind && fighter.state === 'attack' && fighter.move === LAST_ATTACK && fighter.stateTime >= LAST_FALL_TIMES.from;
   }
   exposed(foe) {
     return !this.falling(foe) && super.exposed(foe);
   }
   resolve(i, move) {
-    const foe = this.s.f[1 - i];
+    const foe = this.state.fighters[1 - i];
     if (!this.falling(foe)) return super.resolve(i, move);
     foe.state = 'stagger';
     const how = super.resolve(i, move);
     if (foe.state === 'stagger') foe.state = 'attack';
-    else foe.prone = foe.fell;
+    else foe.prone = foe.lastHitFalls;
     return how;
   }
   advance(fighter, foe, i, idle) {
     super.advance(fighter, foe, i, idle);
-    if (!fighter.mob) return;
+    if (!fighter.enemyKind) return;
     const on = this.falling(fighter),
-      was = fighter.fell;
-    fighter.fell = on && fighter.t >= FALL.slam && fighter.t < FALL.up;
-    if (fighter.fell && !was) this.emit('slam', 1, { move: LAST });
+      was = fighter.lastHitFalls;
+    fighter.lastHitFalls = on && fighter.stateTime >= LAST_FALL_TIMES.slam && fighter.stateTime < LAST_FALL_TIMES.up;
+    if (fighter.lastHitFalls && !was) this.emit('slam', 1, { move: LAST_ATTACK });
   }
 }
 // What the player set for the AI, for someone who only attacks: the difficulty makes him wait longer or shorter between two rushes.
@@ -72,4 +78,4 @@ export const depravedBot = set => ({
   strike: 1,
   aside: 0,
 });
-joins('depraved', { name: 'Depraved Scout', Sim: DepravedSim, bot: depravedBot, taste: { hold: 2, stays: 0.4, luck: 2 } });
+registerEnemy('depraved', { name: 'Depraved Scout', Sim: DepravedSim, bot: depravedBot, taste: { hold: 2, stays: 0.4, luck: 2 } });

@@ -3,13 +3,13 @@
 // Everything is timed on the audio clock, so a busy picture can't make it stumble. Only for the ears: it never touches the fight.
 // The music is our own. How it was made is in the project's files (music/source); it is played on CC0 recordings of single notes by
 // Versilian Studios (VSCO 2 CE, VCSL).
-import { KITS } from '../definitions/registry.js';
+import { KITS_BY_WEAPON } from '../definitions/registry.js';
 
 // A boss's kit says which piece is his (music, see boss.js). One without has none.
 // loops: length of phase 1 and 2 in seconds, as beats * 60 / beats per minute. rage: how long the boss's rage takes. lead: when phase 1
 // begins after the intro. again: where phase 1 may begin on another try, in seconds. loud: how loud it is played, if not 1. crowd: how loud
 // the arena's crowd is in his fight, if not 1.
-export const PIECES = {
+export const MUSIC_PIECES = {
   toast: { loops: [(24 * 240) / 112, (32 * 240) / 132], lead: (8 * 60) / 112, rage: 2.4, again: [0, (16 * 240) / 112] },
   brightmane: { loops: [(20 * 240) / 96, (24 * 240) / 108], lead: (8 * 60) / 96, rage: 2.4, again: [0, (4 * 240) / 96] },
   chop: {
@@ -28,7 +28,7 @@ const FILES = ['intro', 'p1', 'rise', 'p2', 'win', 'lose'];
 const LOOP_MARGIN = 0.5; // each loop file has half a second of its other end on both sides
 const OPEN_FILTER = 20000; // hertz: everything can be heard
 
-export function bossMusic(ctx, out, folder) {
+export function createBossMusic(ctx, out, folder) {
   const bank = {};
   let current = null; // what is on: { phase, playing, main, buffers }. phase: 0 while it loads, 1, 2, and 3 for the last chord
   let pieceName = '';
@@ -90,7 +90,7 @@ export function bossMusic(ctx, out, folder) {
       const buffers = await load(name);
       if (current !== started) return;
       const now = ctx.currentTime + 0.05;
-      const piece = PIECES[name];
+      const piece = MUSIC_PIECES[name];
       filter.frequency.cancelScheduledValues(now);
       filter.frequency.setValueAtTime(OPEN_FILTER, now);
       let from = 0;
@@ -108,7 +108,7 @@ export function bossMusic(ctx, out, folder) {
     rage(since = 0) {
       if (current?.phase !== 1) return;
       const now = ctx.currentTime + 0.02;
-      const piece = PIECES[pieceName];
+      const piece = MUSIC_PIECES[pieceName];
       const { buffers } = current;
       fadeOutAll(now, 0.12);
       current.playing = [];
@@ -141,7 +141,7 @@ export function bossMusic(ctx, out, folder) {
       current = null;
     },
     quiet(on) {
-      calm.gain.setTargetAtTime((on ? 0.5 : 1) * (PIECES[pieceName]?.loud ?? 1), ctx.currentTime, 0.1);
+      calm.gain.setTargetAtTime((on ? 0.5 : 1) * (MUSIC_PIECES[pieceName]?.loud ?? 1), ctx.currentTime, 0.1);
     },
     get ending() {
       return current?.phase === 3;
@@ -152,17 +152,17 @@ export function bossMusic(ctx, out, folder) {
 // What should be heard now, from the state of the fight. null: nothing.
 // hot: he is in his second phase, since when in seconds (99: long ago). over: '', 'won' or 'lost'. waits: he hasn't started yet. count: the
 // countdown runs.
-export function scene(sim, island) {
-  const state = sim.s;
+export function musicSceneOf(sim, island) {
+  const state = sim.state;
   // tune: a level with more than one boss says itself whose music it is
   const bossNumber = island ? (sim.tune ?? (sim.atTop ? sim.giant : 0)) : 1;
-  const boss = state.f[bossNumber];
-  const piece = bossNumber && boss?.giant && KITS[boss.w].music;
+  const boss = state.fighters[bossNumber];
+  const piece = bossNumber && boss?.isBoss && KITS_BY_WEAPON[boss.weapon].music;
   if (!piece) return null;
   return {
     piece,
-    hot: !!boss.hot,
-    since: boss.state === 'ignite' ? boss.t : 99,
+    hot: !!boss.enraged,
+    since: boss.state === 'ignite' ? boss.stateTime : 99,
     over: island ? getLevelResult(sim, boss) : getFightResult(state),
     waits: !!island && !sim.after(bossNumber),
     count: state.phase === 'count',
@@ -179,9 +179,10 @@ function getFightResult(state) {
   return state.winner === 0 ? 'won' : 'lost';
 }
 
-// Keeps a player (bossMusic) in step with scene(), called every frame. Online a fight can be wound back a little, so only a countdown takes
+// Keeps a player (createBossMusic) in step with musicSceneOf(), called every frame. Online a fight can be wound back a little, so only a
+// countdown takes
 // phase 2 back to phase 1.
-export function follower(player) {
+export function createMusicFollower(player) {
   let status = 'off'; // 'off', 'on' or 'over'
   let piece = '';
   let isHot = false;

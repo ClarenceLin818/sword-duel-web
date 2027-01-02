@@ -2,8 +2,8 @@
 // and what it says. The game keeps the one that is on as game.fight, and the rest of the app asks it instead of asking
 // which one it is. What is said here is true of a duel; the other modes change what differs.
 import { ARENAS } from '../../definitions/catalog.js';
-import { MAP_IDS, NEUTRAL } from '../../rules/sim.js';
-import { wname } from '../settings.js';
+import { MAP_IDS, NO_INPUT } from '../../rules/sim.js';
+import { weaponLabel } from '../settings.js';
 import { createDuelPages } from '../menu/duel-mode-pages.js';
 
 export const joinNames = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
@@ -21,7 +21,7 @@ export class FightMode {
     return this.game.S;
   }
   get you() {
-    return this.sim.s.f[this.game.me];
+    return this.sim.state.fighters[this.game.me];
   }
 
   // ---------- what this mode has ----------
@@ -152,11 +152,11 @@ export class FightMode {
   // ---------- one tick ----------
   // Every fight takes its buttons in the same form: a list with one packed input for each player, and null for who isn't there.
   inputs(own) {
-    return [own, NEUTRAL];
+    return [own, NO_INPUT];
   }
   tick(own) {
     this.sim.tick(this.inputs(own));
-    this.game.log.tick(own, NEUTRAL, []);
+    this.game.log.tick(own, NO_INPUT, []);
   }
   afterTicks() {}
   noteKiller() {}
@@ -202,7 +202,7 @@ export class FightMode {
   }
   metresTo(fighter) {
     const { you } = this,
-      from = this.sim.s.f[fighter];
+      from = this.sim.state.fighters[fighter];
     return Math.hypot(from.x - you.x, from.z - you.z);
   }
   isWonBy(event) {
@@ -223,7 +223,7 @@ export class FightMode {
     return null;
   }
   get crowdPlace() {
-    return MAP_IDS[this.sim.s.map];
+    return MAP_IDS[this.sim.state.map];
   }
   get surroundings() {
     return null;
@@ -279,23 +279,23 @@ export class FightMode {
   }
   // The big letters in the middle, 'what|and what about it'.
   announcement() {
-    const state = this.sim.s;
+    const state = this.sim.state;
     if (state.phase === 'count') return this.getUi().countdown(this.matchUp());
-    if (state.phase !== 'end' || state.t <= 0.7) return '';
+    if (state.phase !== 'end' || state.phaseTime <= 0.7) return '';
     if (state.winner < 0) return 'Both down|This round is played again';
     return this.roundResult(state.winner === this.side);
   }
   matchUp() {
     const { pals } = this,
-      fighters = this.sim.s.f,
-      friends = pals.length > 1 ? ` and ${pals.length} friends` : pals.length ? ` and ${wname(fighters[pals[0]].w)}` : '';
-    return `${wname(this.you.w)}${friends} against ${this.foeWords}`;
+      fighters = this.sim.state.fighters,
+      friends = pals.length > 1 ? ` and ${pals.length} friends` : pals.length ? ` and ${weaponLabel(fighters[pals[0]].weapon)}` : '';
+    return `${weaponLabel(this.you.weapon)}${friends} against ${this.foeWords}`;
   }
   get foeWords() {
-    return wname(this.sim.s.f[this.foe].w);
+    return weaponLabel(this.sim.state.fighters[this.foe].weapon);
   }
   roundResult(hasWon) {
-    const { wins } = this.sim.s;
+    const { roundsWon: wins } = this.sim.state;
     return `Round ${hasWon ? 'won' : 'lost'}|${wins[this.side]} – ${wins[1 - this.side]}`;
   }
 

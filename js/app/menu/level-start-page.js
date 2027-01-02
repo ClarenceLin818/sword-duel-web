@@ -1,15 +1,15 @@
 // A level alone.
-import { geared } from '../../rules/run.js';
+import { packForTier } from '../../rules/run.js';
 
 // The levels that somebody starts a later map with, in words.
 const kit = level => {
-  const player = geared(level.tier);
+  const player = packForTier(level.tier);
   return (
     [
-      `${player.upDamage} in weapon damage`,
-      `${player.upHealth} in health`,
-      `${player.upPosture} in posture`,
-      ...(player.upSpeed ? [`${player.upSpeed} in attack speed`] : []),
+      `${player.damagePoints} in weapon damage`,
+      `${player.healthPoints} in health`,
+      `${player.posturePoints} in posture`,
+      ...(player.speedPoints ? [`${player.speedPoints} in attack speed`] : []),
     ].join(', ') + ` and ${player.souls} Souls to spend`
   );
 };

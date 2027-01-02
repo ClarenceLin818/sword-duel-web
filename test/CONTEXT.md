@@ -14,6 +14,6 @@
 
 ## Keep true
 - Never skip a test or raise a limit to get it green. Limits only go down
-- A test that needs enemies or maps begins with `await needAll()`
+- A test that needs enemies or maps begins with `await fetchAllScripts()`
 - A slow test of one map takes `due` from `due.js`
-- If a test reaches a file only through others, name it in a line `// covers:`, or the quick run misses it
+- If a test reaches a file only through others, name it in a comment that begins with `covers:`, or the quick run misses it

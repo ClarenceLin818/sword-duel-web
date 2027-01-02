@@ -1,7 +1,18 @@
 // What a rider needs besides his poses: the horse's legs, how he stands at ease and on his guard, and the dust under the hooves. It only
 // reads the state.
 import * as THREE from 'three';
-import { G, EASE, SNIFF, HOOVES, MOUNTED_MOVES, MOUNTED_CLIPS, bossPose, mixPose, tread, paceOf } from './mounted-moves.js';
+import {
+  RIDING_POSE,
+  RESTING_POSE,
+  SNIFFING_POSE,
+  HOOF_NAMES,
+  MOUNTED_MOVES,
+  MOUNTED_CLIPS,
+  bossPose,
+  mixBossPoses,
+  hoovesAt,
+  stepsPerSecond,
+} from './mounted-moves.js';
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)),
   clamp = (x, low, high) => Math.min(high, Math.max(low, x)),
   wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle)),
@@ -29,29 +40,29 @@ export class Gait {
     this.f = fighter;
     if (dt <= 0) return;
     if (this.face === null || Math.hypot(at.x - this.x, at.z - this.z) > 2) {
-      this.face = fighter.face;
+      this.face = fighter.facing;
       this.hoof = null;
     } else {
-      const width = wrap(fighter.face - this.face) / dt,
-        value = ((at.x - this.x) * Math.sin(fighter.face) + (at.z - this.z) * Math.cos(fighter.face)) / dt,
+      const width = wrap(fighter.facing - this.face) / dt,
+        value = ((at.x - this.x) * Math.sin(fighter.facing) + (at.z - this.z) * Math.cos(fighter.facing)) / dt,
         loudness = 1 - Math.exp(-dt / 0.05);
       this.w += (clamp(width, -5, 5) - this.w) * loudness;
       this.v += (clamp(value, -14, 14) - this.v) * loudness;
-      this.face = fighter.face;
+      this.face = fighter.facing;
     }
     this.x = at.x;
     this.z = at.z;
-    this.phase = (this.phase + dt * paceOf(this.v, this.w)) % 1;
+    this.phase = (this.phase + dt * stepsPerSecond(this.v, this.w)) % 1;
   }
   // How he rides and stands while he does nothing else. ready: on his guard, because he has seen an enemy or a dead ally. bends: he is
   // looking at one.
   rides(fighter, dt) {
     const ready = fighter.mood === undefined || fighter.mood === 'after' || fighter.mood === 'alert',
-      bends = fighter.mood === 'alert' && fighter.task === 3; // mood: only in a level (level-rules.js)
+      bends = fighter.mood === 'alert' && fighter.alertTask === 3; // mood: only in a level (level-rules.js)
     this.ease += ((ready ? 0 : 1) - this.ease) * (1 - Math.exp(-dt / 0.16));
     this.sniff += ((bends ? 1 : 0) - this.sniff) * (1 - Math.exp(-dt / 0.28));
-    let pose = mixPose(G, EASE, ease(this.ease));
-    if (this.sniff > 0.002) pose = mixPose(pose, SNIFF, ease(this.sniff));
+    let pose = mixBossPoses(RIDING_POSE, RESTING_POSE, ease(this.ease));
+    if (this.sniff > 0.002) pose = mixBossPoses(pose, SNIFFING_POSE, ease(this.sniff));
     const value = Math.abs(this.v),
       fast = ease((value - 3.6) / 2.4),
       time = this.view.time,
@@ -78,17 +89,17 @@ export class Gait {
     if (fighter.move !== 'ridedown') return null;
     const ridedown = MOUNTED_MOVES.ridedown,
       pose = bossPose(ridedown, Math.min(time, 1.1));
-    if (fighter.stopAt < 0) return pose;
-    const share = time - fighter.stopAt,
+    if (fighter.brakedAt < 0) return pose;
+    const share = time - fighter.brakedAt,
       halt = MOUNTED_CLIPS.halt;
-    return mixPose(pose, bossPose(halt, Math.min(halt.total, share)), ease(share / 0.16));
+    return mixBossPoses(pose, bossPose(halt, Math.min(halt.total, share)), ease(share / 0.16));
   }
   // Puts the hooves on the floor, and lets the body go up and down with them. q is his pose without them.
   treads(pose, dt) {
     const fighter = this.f,
       at = this.at,
-      sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+      sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       place = (x, z) => [at.x + sin * z - cos * x, at.z + cos * z + sin * x],
       local = (placeX, placeZ) => {
         const x = placeX - at.x,
@@ -97,17 +108,17 @@ export class Gait {
       },
       value = Math.abs(this.v),
       down = fighter.state === 'dead',
-      slides = fighter.stopAt >= 0;
+      slides = fighter.brakedAt >= 0;
     const go = down || slides ? 0 : ease((value - 0.35) / 0.7),
-      treadNow = tread(this.phase, this.v, this.w),
-      hooves = (this.hoof ??= HOOVES.map(hoof => {
-        const [placeX, placeZ] = place(G[hoof][0], G[hoof][2]);
+      treadNow = hoovesAt(this.phase, this.v, this.w),
+      hooves = (this.hoof ??= HOOF_NAMES.map(hoof => {
+        const [placeX, placeZ] = place(RIDING_POSE[hoof][0], RIDING_POSE[hoof][2]);
         return { x: placeX, z: placeZ, t: -1, fx: placeX, fz: placeZ, on: true };
       })),
       feet = [];
-    HOOVES.forEach((hoof, loudness) => {
+    HOOF_NAMES.forEach((hoof, loudness) => {
       const height = hooves[loudness],
-        home = G[hoof],
+        home = RIDING_POSE[hoof],
         [handX, handZ] = place(home[0] + clamp(this.w * home[2] * 0.1, -0.14, 0.14), home[2] + clamp(this.v * 0.1, -0.2, 0.2));
       if (go > 0.98 || slides) {
         const point = slides ? [pose[hoof][0], 0, pose[hoof][2]] : treadNow.feet[loudness];
@@ -153,7 +164,7 @@ export class Gait {
       feet.push(lifted);
     });
     const lifted = { ...pose, p: [...pose.p], n: [...pose.n], c: [...pose.c] };
-    HOOVES.forEach((hoof, loudness) => {
+    HOOF_NAMES.forEach((hoof, loudness) => {
       lifted[hoof] = feet[loudness];
     });
     lifted.p[1] += treadNow.up * go;
@@ -202,8 +213,8 @@ export class Dust {
     this.next = 0;
   }
   kick(foot, speed, fighter, at, count = Math.abs(speed) > 9 ? 3 : Math.abs(speed) > 4.6 ? 1 : 0) {
-    const sin = Math.sin(fighter.face),
-      cos = Math.cos(fighter.face),
+    const sin = Math.sin(fighter.facing),
+      cos = Math.cos(fighter.facing),
       z = foot > 1 ? -0.6 : 0.4,
       x = foot % 2 ? -0.19 : 0.19;
     for (let i = 0; i < count; i++)
@@ -232,8 +243,8 @@ export class Dust {
     }
     this.t += dt;
     this.root.position.y = 0;
-    if (dt > 0 && fighter.move === 'ridedown' && fighter.stopAt >= 0 && fighter.gait > 1.5)
-      this.kick(Math.floor(this.t * 60) % 4, -fighter.gait, fighter, at, 1); // it slides to a stop
+    if (dt > 0 && fighter.move === 'ridedown' && fighter.brakedAt >= 0 && fighter.runSpeed > 1.5)
+      this.kick(Math.floor(this.t * 60) % 4, -fighter.runSpeed, fighter, at, 1); // it slides to a stop
     for (const bit of this.bits) {
       const userData = bit.userData;
       if (userData.t > userData.life) {
@@ -253,7 +264,7 @@ export class Dust {
     }
     // the horse shuts its eyes when the two are down, and when it is struck
     const shut =
-      fighter.state === 'dead' ? 0.12 : fighter.flash < 0.18 || fighter.state === 'hit' ? 0.35 : this.view.time % 4.3 < 0.12 ? 0.1 : 1;
+      fighter.state === 'dead' ? 0.12 : fighter.sinceHit < 0.18 || fighter.state === 'hit' ? 0.35 : this.view.time % 4.3 < 0.12 ? 0.1 : 1;
     for (const heye of this.giant.groups.heyes || []) {
       heye.scale.y = shut;
       heye.position.y = 0.012 * (1 - shut);

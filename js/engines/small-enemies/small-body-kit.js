@@ -143,4 +143,4 @@ const drawn = make => {
   return parts.splice(before);
 };
 
-export const kit = { part, parts, loft, ring, blob, box, limb, disc, drawn };
+export const modelKit = { part, parts, loft, ring, blob, box, limb, disc, drawn };

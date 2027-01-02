@@ -1,6 +1,6 @@
 // The Inventory tab of the menu in a level.
-import { ITEM, IDS, KIND, count, has, mostOf, keyOf } from '../../definitions/items.js';
-import { TOOL } from '../../rules/player-tools.js';
+import { ITEMS_BY_ID, ITEM_IDS, ITEM_KINDS, countOf, hasItem, mostAllowed, keyOfItem } from '../../definitions/items.js';
+import { TOOL_RULES } from '../../rules/player-tools.js';
 import { el, drawn } from './page-elements.js';
 
 const POT =
@@ -15,7 +15,7 @@ export function inventoryPage(ui, pics) {
   const game = ui.G,
     sim = game.sim,
     player = sim.p,
-    weaponId = player.w,
+    weaponId = player.weapon,
     say = text => {
       document.querySelector('#info').innerHTML = '';
       document.querySelector('#info').append(el('p', '', text));
@@ -36,30 +36,30 @@ export function inventoryPage(ui, pics) {
   });
   // The words of an item, from its record.
   const words = id => {
-    const entry = TOOL[id] || ITEM[id],
+    const entry = TOOL_RULES[id] || ITEMS_BY_ID[id],
       facts = {
         N: entry,
         god: sim.god,
         sim,
-        key: keyOf(id, action => ui.key(action)),
-        n: count(player, id),
-        most: mostOf(player, id),
-        heals: Math.round(player.most * (entry.heals || 0)),
+        key: keyOfItem(id, action => ui.key(action)),
+        n: countOf(player, id),
+        most: mostAllowed(player, id),
+        heals: Math.round(player.maxHealth * (entry.heals || 0)),
         at: game.land.at,
       };
-    return { ...facts, sub: ITEM[id].sub(facts), about: ITEM[id].about(facts) };
+    return { ...facts, sub: ITEMS_BY_ID[id].sub(facts), about: ITEMS_BY_ID[id].about(facts) };
   };
   const listed = ROWS.flatMap(kind => {
-    const mine = IDS.filter(id => ITEM[id].kind === kind && ITEM[id].no),
+    const mine = ITEM_IDS.filter(id => ITEMS_BY_ID[id].kind === kind && ITEMS_BY_ID[id].no),
       rows = mine
-        .filter(id => has(player, id) || ITEM[id].begins)
+        .filter(id => hasItem(player, id) || ITEMS_BY_ID[id].begins)
         .map(id => {
           const wording = words(id);
-          return row(drawn('pic', all[id]), ITEM[id].name, wording.sub, wording.key, wording.about, !wording.n);
+          return row(drawn('pic', all[id]), ITEMS_BY_ID[id].name, wording.sub, wording.key, wording.about, !wording.n);
         }); // what one starts with is listed even when it is used up
-    if (!rows.length && KIND[kind].empty && game.land.empty)
-      rows.push(row(drawn('pic', all[mine[0]]), 'Empty', KIND[kind].empty, '', game.land.empty, true));
-    return rows.length ? [{ head: KIND[kind].head }, ...rows] : [];
+    if (!rows.length && ITEM_KINDS[kind].empty && game.land.empty)
+      rows.push(row(drawn('pic', all[mine[0]]), 'Empty', ITEM_KINDS[kind].empty, '', game.land.empty, true));
+    return rows.length ? [{ head: ITEM_KINDS[kind].head }, ...rows] : [];
   });
   const img = el('span', 'pic wide'),
     i = el('img');

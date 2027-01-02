@@ -1,5 +1,5 @@
 // The buttons, and changing them.
-import { defaults } from '../settings.js';
+import { defaultSettings } from '../settings.js';
 
 export function controlsPage({ note, ui, act, settings, game }) {
   return () => ({
@@ -72,7 +72,7 @@ export function controlsPage({ note, ui, act, settings, game }) {
             ),
           ]),
       act('Reset controls', () => {
-        settings().keys = defaults().keys;
+        settings().keys = defaultSettings().keys;
         game.save();
         ui.draw();
         ui.toast('Controls are back to their defaults.');

@@ -1,10 +1,10 @@
 // A boss fight, alone or together with up to three friends. The boss is fighter 1, the host 0 and the friends 2 to 4.
-import { seat } from '../../engines/boss.js';
-import { BOSSES, bossNo } from '../../engines/bosses.js';
-import { GIFT } from '../../engines/helping-hand.js';
-import { ISLAND } from '../../engines/level-rules.js';
-import { Recorder } from '../../online/fight-log.js';
-import { scene } from '../../sound/music.js';
+import { fighterIndexOf } from '../../engines/boss.js';
+import { BOSSES, bossIndexOf } from '../../engines/bosses.js';
+import { GIFT_RULES } from '../../engines/helping-hand.js';
+import { LEVEL_ENGINE_RULES } from '../../engines/level-rules.js';
+import { FightRecorder } from '../../online/fight-log.js';
+import { musicSceneOf } from '../../sound/music.js';
 import { botSettings } from '../settings.js';
 import { createBossPages } from '../menu/boss-mode-pages.js';
 import { FightMode, joinNames } from './fight-mode.js';
@@ -52,7 +52,7 @@ export class BossMode extends FightMode {
       seed = Math.floor(Math.random() * 1e9),
       weapons = [this.getWeapon(), 0];
     game.fresh({ seed, god: game.god, only: game.only }, weapons, boss.map);
-    game.enterFight(new Recorder(game.sim, weapons, boss.map, seed, boss.id), [text, game.repeats()].filter(Boolean).join(' '));
+    game.enterFight(new FightRecorder(game.sim, weapons, boss.map, seed, boss.id), [text, game.repeats()].filter(Boolean).join(' '));
   }
   get opponentRecord() {
     return botSettings(this.settings);
@@ -71,7 +71,7 @@ export class BossMode extends FightMode {
   giveAgain() {
     const { game } = this,
       given = game.given[this.boss.name];
-    if (given) game.orders.push(given === 'taken' ? GIFT.has : GIFT.gives);
+    if (given) game.orders.push(given === 'taken' ? GIFT_RULES.has : GIFT_RULES.gives);
   }
   tookGift() {
     this.game.given[this.boss.name] = 'taken';
@@ -99,7 +99,7 @@ export class BossMode extends FightMode {
   }
 
   get tune() {
-    return scene(this.sim, false);
+    return musicSceneOf(this.sim, false);
   }
   get side() {
     return 0;
@@ -111,7 +111,7 @@ export class BossMode extends FightMode {
     return false;
   }
   showTools() {
-    this.as(() => this.getUi().flasks(this.sim.p, ISLAND.pot.most));
+    this.as(() => this.getUi().flasks(this.sim.p, LEVEL_ENGINE_RULES.pot.most));
   }
   tag() {
     const { game } = this;
@@ -144,18 +144,18 @@ export class SharedBossMode extends BossMode {
   }
   get others() {
     const { game } = this;
-    return game.names.map((name, player) => seat(player)).filter(i => i !== game.me && !this.sim.s.f[i]?.gone);
+    return game.names.map((name, player) => fighterIndexOf(player)).filter(i => i !== game.me && !this.sim.state.fighters[i]?.hasLeft);
   }
 
   needs(info) {
-    const boss = BOSSES[bossNo(info.boss)];
+    const boss = BOSSES[bossIndexOf(info.boss)];
     return [{ boss: boss.id }, boss.name];
   }
   prepare(info) {
-    this.game.who = bossNo(info.boss);
+    this.game.who = bossIndexOf(info.boss);
   }
   seatOf(player) {
-    return seat(player);
+    return fighterIndexOf(player);
   }
   mapFor() {
     return this.boss.map;
@@ -182,7 +182,7 @@ export class SharedBossMode extends BossMode {
 
   inputs(own) {
     const { game } = this;
-    return game.names.map((name, player) => (seat(player) === game.me ? own : null));
+    return game.names.map((name, player) => (fighterIndexOf(player) === game.me ? own : null));
   }
   distanceTo(fighter) {
     return this.metresTo(fighter);

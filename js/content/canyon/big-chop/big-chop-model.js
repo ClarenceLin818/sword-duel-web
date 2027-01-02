@@ -1,7 +1,8 @@
-// The orc boss's body and axe as flat triangles, one group per bone, at a fighter's size (grow it by SCALE). Metres, [right, up, forward]
+// The orc boss's body and axe as flat triangles, one group per bone, at a fighter's size (grow it by BODY_SCALE). Metres, [right, up,
+// forward]
 // from the bone, as in big-chop-moves.js. The same chunky pieces as Big Toast and the duelists. Our own design. No drawing here.
-import { BODY } from './big-chop-moves.js';
-export const PAINT = {
+import { BODY_SIZES } from './big-chop-moves.js';
+export const PAINT_COLORS = {
   skin: '#6FA84A',
   skin2: '#588A3B',
   lip: '#4C7833',
@@ -25,7 +26,7 @@ export const PAINT = {
   tongue: '#E5533D',
 };
 // What changes on his body once he is furious.
-export const FURY = { skin: '#D9472B', skin2: '#A92E20', lip: '#8E211A' };
+export const ENRAGED_PAINT = { skin: '#D9472B', skin2: '#A92E20', lip: '#8E211A' };
 
 // Turns every triangle of one convex piece outwards.
 const outward =
@@ -378,8 +379,8 @@ for (const [side, sign] of [
       [0.1, 0.1, -0.09],
       [0.155, 0.155, -0.03],
       [0.15, 0.15, 0.12],
-      [0.105, 0.105, BODY.upper - 0.02],
-      [0.09, 0.09, BODY.upper + 0.03],
+      [0.105, 0.105, BODY_SIZES.upper - 0.02],
+      [0.09, 0.09, BODY_SIZES.upper + 0.03],
     ],
     'skin',
   );
@@ -431,7 +432,7 @@ for (const [side, sign] of [
       [0.13, 0.14, -0.05],
       [0.165, 0.17, 0.03],
       [0.155, 0.155, 0.15],
-      [0.12, 0.12, BODY.thigh + 0.02],
+      [0.12, 0.12, BODY_SIZES.thigh + 0.02],
     ],
     'leather2',
   );
@@ -440,8 +441,8 @@ for (const [side, sign] of [
     [
       [0.1, 0.1, -0.03],
       [0.115, 0.115, 0.03],
-      [0.11, 0.11, BODY.shin - 0.04],
-      [0.1, 0.1, BODY.shin],
+      [0.11, 0.11, BODY_SIZES.shin - 0.04],
+      [0.1, 0.1, BODY_SIZES.shin],
     ],
     'leather2',
   );
@@ -484,10 +485,10 @@ for (const [side, sign] of [
 part('axe', 'axe');
 blob(
   [
-    [0.03, 0.03, -BODY.butt],
-    [0.036, 0.036, -BODY.butt + 0.03],
+    [0.03, 0.03, -BODY_SIZES.butt],
+    [0.036, 0.036, -BODY_SIZES.butt + 0.03],
     [0.032, 0.032, 0.3],
-    [0.034, 0.034, BODY.axe],
+    [0.034, 0.034, BODY_SIZES.axe],
   ],
   'wood',
   0,
@@ -495,10 +496,10 @@ blob(
 );
 blob(
   [
-    [0.034, 0.034, -BODY.butt - 0.07],
-    [0.055, 0.055, -BODY.butt - 0.05],
-    [0.055, 0.055, -BODY.butt + 0.02],
-    [0.04, 0.04, -BODY.butt + 0.04],
+    [0.034, 0.034, -BODY_SIZES.butt - 0.07],
+    [0.055, 0.055, -BODY_SIZES.butt - 0.05],
+    [0.055, 0.055, -BODY_SIZES.butt + 0.02],
+    [0.04, 0.04, -BODY_SIZES.butt + 0.04],
   ],
   'iron2',
   0,
@@ -527,9 +528,9 @@ blob(
   6,
 );
 {
-  const blade = BODY.blade,
-    half = BODY.half,
-    edgeAt = BODY.edge;
+  const blade = BODY_SIZES.blade,
+    half = BODY_SIZES.half,
+    edgeAt = BODY_SIZES.edge;
   blob(
     [
       [0.055, 0.075, blade - 0.19],
@@ -543,9 +544,9 @@ blob(
   );
   blob(
     [
-      [0.036, 0.036, BODY.axe - 0.01],
-      [0.05, 0.05, BODY.axe + 0.02],
-      [0.015, 0.015, BODY.axe + 0.12],
+      [0.036, 0.036, BODY_SIZES.axe - 0.01],
+      [0.05, 0.05, BODY_SIZES.axe + 0.02],
+      [0.015, 0.015, BODY_SIZES.axe + 0.12],
     ],
     'iron',
     0,
@@ -587,4 +588,4 @@ blob(
   ); // a blunt hammer lump behind: only one side cuts
   for (const y of [-0.09, 0.09]) for (const side of [-1, 1]) box(side * 0.078, blade + y, 0, 0.012, 0.025, 0.025, 'gold', 0.3);
 }
-export const PARTS = parts;
+export const MODEL_PARTS = parts;

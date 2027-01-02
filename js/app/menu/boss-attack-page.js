@@ -1,5 +1,5 @@
 // The one attack that a boss repeats, for practice.
-import { drills } from '../../rules/drills.js';
+import { drillsOf } from '../../rules/drills.js';
 
 export function bossAttackPage({ whose, note, game, head, act, back, ui }) {
   return () => {
@@ -18,7 +18,7 @@ export function bossAttackPage({ whose, note, game, head, act, back, ui }) {
         ],
       };
     const now = game.drills[boss.name] || '',
-      all = drills(boss.kit),
+      all = drillsOf(boss.kit),
       take = attack =>
         act(
           attack.name,

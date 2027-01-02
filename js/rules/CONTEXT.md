@@ -15,9 +15,9 @@ One job: turn the players' buttons into the next moment of a fight.
 - Bosses who block or parry: `boss-blocking.js`
 
 ## Keep true
-- All that matters is in `sim.s`, as plain values, so it can be copied, sent and replayed
-- Anything new a player can do goes through the packed buttons, see `pack` in `sim.js`
-- Time runs in steps of `STEP`. No clock, no `Math.random`
+- All that matters is in `sim.state`, as plain values, so it can be copied, sent and replayed
+- Anything new a player can do goes through the packed buttons, see `packInput` in `sim.js`
+- Time runs in steps of `STEP_SECONDS`. No clock, no `Math.random`
 
 ## Check
 - Nothing should play differently: `node tools/same.mjs ../before`, where `../before` is a worktree of `main`

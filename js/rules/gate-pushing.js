@@ -1,7 +1,7 @@
 // How a player pushes the great doors of the castle on Kingsbell Road and the great gate of the Shogun: they walk up, lay both hands on the
 // leaves and strain, then drive them open step by step and give them a last shove. The rules are in kingdom.js and castle.js.
 // comes: seconds until the hands are on the doors. reach: how far in front of them the player stands then, in metres
-export const PUSH = { comes: 0.9, reach: 0.6 };
+export const GATE_PUSH = { comes: 0.9, reach: 0.6 };
 
 const clamp = (x, least, most) => Math.min(most, Math.max(least, x)),
   ease = x => {
@@ -44,7 +44,7 @@ function lean(phase, strain, { y, z, wide }, leaning) {
 // time: seconds since they began. walk: how they look while they still walk up to the doors.
 // land: whose doors they are, see DOOR in kingdom-endzone.js and castle-map.js.
 export function pushPose(time, phase, walk, { DOOR, doorAt, handAt }) {
-  time -= PUSH.comes;
+  time -= GATE_PUSH.comes;
   if (time <= 0) return walk;
   const { strain: first, push, slip } = DOOR,
     strain = 1 - ease((time - first + 0.1) / 0.5),
@@ -55,7 +55,7 @@ export function pushPose(time, phase, walk, { DOOR, doorAt, handAt }) {
     strain,
     {
       y: lerp(1.12, 1.2, strain) + 0.012 * Math.sin(time * 31) * strain,
-      z: PUSH.reach - 0.03 + 0.12 * out,
+      z: GATE_PUSH.reach - 0.03 + 0.12 * out,
       wide: Math.min(handAt(Math.min(doorAt(time), slip))[1], 0.62),
     },
     ease(time / 0.7) * (1 - 0.25 * out),

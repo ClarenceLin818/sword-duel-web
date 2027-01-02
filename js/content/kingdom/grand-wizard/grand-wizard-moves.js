@@ -1,20 +1,20 @@
 // The Grand Wizard's own moves. He has the Wizard's skeleton, robe and way of walking (wizard-moves.js), a little bigger, and in place of
 // the fire he calls lightning and moves from one place to another in a flash.
 // Metres, seconds, degrees, laid out like the moves there.
-import { PLAIN, finished, reactions, bossSticks as sticks } from '../wizard/wizard-moves.js';
-import { blows } from '../../../definitions/numbers.js';
-const HURT = blows('grandwizard'); // damage and posture of every attack
+import { MOVES_AS_DRAWN, finishMoves, reactionClips, weaponLines as sticks } from '../wizard/wizard-moves.js';
+import { attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('grandwizard'); // damage and posture of every attack
 export * from '../wizard/wizard-moves.js';
-export const SCALE = 1.15; // a head taller than a player
-export const bossSticks = pose => sticks(pose, SCALE);
-export { THROWN as CAST } from '../wizard/wizard-moves.js';
+export const BODY_SCALE = 1.15; // a head taller than a player
+export const weaponLines = pose => sticks(pose, BODY_SCALE);
+export { THROW_TIMES as BOLT_TIMES } from '../wizard/wizard-moves.js';
 
 // The storm: he holds the staff up, and one after the other lightning strikes where the player stands. calls: when each spot is marked.
 // falls: how much later it strikes there. ring: how close to the spot it hurts.
-export const STORM = { calls: [0.8, 1.35, 1.9], falls: 0.9, ring: 1.3 };
+export const STORM_TIMES = { calls: [0.8, 1.35, 1.9], falls: 0.9, ring: 1.3 };
 // The flash. out: he is gone from here on. moves: he changes place, unseen. back: he is there again.
-export const BLINK = { out: 0.36, moves: 0.48, back: 0.62 };
-const { bolt, crook } = PLAIN,
+export const TELEPORT_MOVE_TIMES = { out: 0.36, moves: 0.48, back: 0.62 };
+const { bolt, crook } = MOVES_AS_DRAWN,
   UP = {
     hand: [0.27, 0.44, 0.14],
     staff: [5, 86, 0],
@@ -23,21 +23,21 @@ const { bolt, crook } = PLAIN,
     hips: [0, -0.03, -0.03],
     head: [-16, 0, 0.5],
   };
-const pump = STORM.calls.map(call => call + 0.02); // with every call he thrusts the staff up once more
+const pump = STORM_TIMES.calls.map(call => call + 0.02); // with every call he thrusts the staff up once more
 const storm = {
   name: 'Lightning storm',
   side: 'parryL',
-  calls: STORM.calls,
-  falls: STORM.falls,
+  calls: STORM_TIMES.calls,
+  falls: STORM_TIMES.falls,
   total: 3.45,
   aim: 0.7,
   alarm: 0.75,
   ...HURT.storm,
-  hits: STORM.calls.map(call => ({
-    at: +(call + STORM.falls).toFixed(3),
-    end: +(call + STORM.falls + 0.08).toFixed(3),
+  hits: STORM_TIMES.calls.map(call => ({
+    at: +(call + STORM_TIMES.falls).toFixed(3),
+    end: +(call + STORM_TIMES.falls + 0.08).toFixed(3),
     by: 'none',
-    ring: STORM.ring,
+    ring: STORM_TIMES.ring,
   })),
   go: [
     [0, 0],
@@ -118,7 +118,7 @@ const storm = {
 };
 // The stream: he levels the staff with both hands and lightning pours out of it without a break. from, to: how long it flows. every:
 // seconds between two times that it hurts whoever stands in it.
-export const STREAM = { from: 1.1, to: 4.1, every: 0.3, damage: HURT.stream.damage };
+export const STREAM_TIMES = { from: 1.1, to: 4.1, every: 0.3, damage: HURT.stream.damage };
 const HELD = {
     hand: [0.18, 0.05, 0.33],
     staff: [0, 3, 0],
@@ -127,7 +127,7 @@ const HELD = {
     hips: [0, -0.13, -0.02],
     head: [-14, 0, 0.4],
   },
-  shudder = Array.from({ length: 12 }, (unused, i) => STREAM.from + 0.12 + i * 0.24); // it kicks in his hands as long as it flows
+  shudder = Array.from({ length: 12 }, (unused, i) => STREAM_TIMES.from + 0.12 + i * 0.24); // it kicks in his hands as long as it flows
 const stream = {
   name: 'Lightning stream',
   side: 'parryL',
@@ -135,11 +135,11 @@ const stream = {
   total: 5.1,
   aim: 0.8,
   alarm: 1.05,
-  damage: STREAM.damage,
+  damage: STREAM_TIMES.damage,
   posture: 0,
-  hits: Array.from({ length: Math.round((STREAM.to - STREAM.from) / STREAM.every) }, (unused, i) => ({
-    at: +(STREAM.from + i * STREAM.every).toFixed(3),
-    end: +(STREAM.from + (i + 1) * STREAM.every).toFixed(3),
+  hits: Array.from({ length: Math.round((STREAM_TIMES.to - STREAM_TIMES.from) / STREAM_TIMES.every) }, (unused, i) => ({
+    at: +(STREAM_TIMES.from + i * STREAM_TIMES.every).toFixed(3),
+    end: +(STREAM_TIMES.from + (i + 1) * STREAM_TIMES.every).toFixed(3),
     by: 'none',
   })),
   go: [
@@ -262,7 +262,7 @@ const blink = {
   },
 };
 // One and a half times the Wizard's damage.
-export const GRAND_MOVES = finished(
+export const GRAND_MOVES = finishMoves(
   {
     zap: { ...bolt, name: 'Lightning bolt', ...HURT.zap },
     scepter: { ...crook, name: 'Staff blow', ...HURT.scepter },
@@ -270,6 +270,6 @@ export const GRAND_MOVES = finished(
     stream,
     blink,
   },
-  SCALE,
+  BODY_SCALE,
 );
-export const GRAND_CLIPS = reactions(SCALE);
+export const GRAND_CLIPS = reactionClips(BODY_SCALE);

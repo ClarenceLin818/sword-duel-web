@@ -1,9 +1,9 @@
 // The king of Kingsbell, whom the player finds on his throne at the end of the road: a round old man with a white beard, a red robe, a
 // collar of white fur and a crown. Flat triangles on the fighters' own skeleton, as in small-body-kit.js. Our own design.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
-const { part, loft, ring, blob, box, limb, disc, drawn } = kit;
-export const PAINT = {
+const { part, loft, ring, blob, box, limb, disc, drawn } = modelKit;
+export const PAINT_COLORS = {
   skin: '#F2B98A',
   cheek: '#E58F6E',
   nose: '#E9A57A',
@@ -404,8 +404,8 @@ const body = drawn(() => {
       6,
     );
 });
-export const PARTS = [...roundHead(), ...body];
-export const MOODS = { focus: [0.72, 1, 0.35, 0], shout: [1, 1.05, 1.9, 0], strain: [0.4, 1, 0, 1] };
+export const MODEL_PARTS = [...roundHead(), ...body];
+export const FACE_EXPRESSIONS = { focus: [0.72, 1, 0.35, 0], shout: [1, 1.05, 1.9, 0], strain: [0.4, 1, 0, 1] };
 // The crown is a thing of its own, because it comes off. In the head's own place.
 const [crown, sceptre] = drawn(() => {
   part('head');
@@ -462,5 +462,5 @@ const [crown, sceptre] = drawn(() => {
   loft([round(33, 2), round(37, 4.6), round(41, 5.4), round(45, 4.4), round(48, 1.4)], ['gold', 'gem2', 'gem2', 'gold']);
   loft([round(47, 1.2), round(52, 1.9), round(54, 0.6)], 'gold');
 });
-export const CROWN = crown,
+export const CROWN_PARTS = crown,
   SCEPTRE = { name: 'Sceptre', base: 0, hit: [0, 50, 0], tip: 54, butt: -24, part: sceptre };

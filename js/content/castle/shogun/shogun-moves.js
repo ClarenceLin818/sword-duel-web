@@ -1,37 +1,38 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in
 // the other hand. His size, moves and skeleton.
-// No drawing and no rules here, only numbers. Same layout as brightmane-moves.js. Poses are drawn at a fighter's size and grown by SCALE.
+// No drawing and no rules here, only numbers. Same layout as brightmane-moves.js. Poses are drawn at a fighter's size and grown by
+// BODY_SCALE.
 // Metres, seconds, degrees; [right, up, forward].
 import {
-  R,
-  add,
-  cross,
-  across,
-  aimed,
-  frame,
-  put,
-  pointing,
-  shoulderOf,
-  legs,
-  arm,
-  ease,
-  smooth,
-  along,
-  sharing,
+  RADIANS_PER_DEGREE,
+  addVectors,
+  crossProduct,
+  perpendicularTo,
+  directionTo,
+  boneFrame,
+  pointOnBone,
+  frameAlong,
+  shoulderPoint,
+  placeLegs,
+  placeArm,
+  easeInOut,
+  smoothBetween,
+  valueAlong,
+  playAtClassTimes,
   sub,
   dot,
   len,
   unit,
-  elbow,
-  hilted,
+  elbowPole,
+  holdHilt,
 } from '../../../definitions/large-body.js';
-import { ledAt, lowOf, restsOf } from '../../../definitions/handling.js';
-import { VARIANTS } from '../../../definitions/weapon-classes.js';
-export { along };
-import { NUMBERS, blows } from '../../../definitions/numbers.js';
-const HURT = blows('shogun'); // damage and posture of every attack
-export const SCALE = 1.5;
-export const BODY = {
+import { ruleShareAt, levelRuleCounts, rightHandRests } from '../../../definitions/handling.js';
+import { WEAPON_VARIANTS } from '../../../definitions/weapon-classes.js';
+export { valueAlong };
+import { ENEMY_NUMBERS, attackNumbersOf } from '../../../definitions/numbers.js';
+const HURT = attackNumbersOf('shogun'); // damage and posture of every attack
+export const BODY_SCALE = 1.5;
+export const BODY_SIZES = {
   hip: 0.57,
   spine: 0.67,
   shoulder: [0.27, 1.05, 0],
@@ -47,7 +48,7 @@ export const BODY = {
   thick: 0.07,
   short: 0.6,
 };
-export const GRIP = VARIANTS.katana.grip; // the left hand is this far below the right one on the hilt
+export const GRIP_POINTS = WEAPON_VARIANTS.katana.grip; // the left hand is this far below the right one on the hilt
 // the scabbard at his left hip, from his hips: where its mouth is, which way the hilt points when the sword is in it, and how far he can
 // pull it back
 const SAYA = { mouth: [-0.205, 0.055, 0.13], way: [0.26, 0.3, 0.92], guard: 0.085, pull: 0.17 };
@@ -337,7 +338,7 @@ const EIGHT = [
   [[14, 14, 0.46], [38, 78], [-20, -32, 0.5], [-62, -34], -1],
   [[-34, -24, 0.5], [-104, -5], [34, -14, 0.56], [80, 4], 1],
 ];
-export const FLURRY = { toll: 12 };
+export const FLURRY_RULES = { toll: 12 };
 const GALE = [0.8, 0.98, 1.16, 1.34, 1.52, 1.76];
 const eight = (more = () => ({})) =>
   EIGHT.flatMap(([fromHeight, fromWidth, toHeight, toWidth, way], i) => {
@@ -478,9 +479,10 @@ const seize = {
     { t: 3.13, ...GUARD },
   ],
 };
-// With someone in his hands: over his head and down, a foot on them, and a kick. The times are also in THROW. Clarence asked for long
+// With someone in his hands: over his head and down, a foot on them, and a kick. The times are also in GRAB_THROW_TIMES. Clarence asked for
+// long
 // pauses before the stomp and before the kick.
-export const THROW = { up: 0.4, slam: 0.62, stomp: 1.74, kick: 2.86, lands: 3.34, free: 4.1, mid: 1.05, far: 6.0 };
+export const GRAB_THROW_TIMES = { up: 0.4, slam: 0.62, stomp: 1.74, kick: 2.86, lands: 3.34, free: 4.1, mid: 1.05, far: 6.0 };
 const cast = {
   name: 'throw',
   side: 'parryL',
@@ -491,9 +493,9 @@ const cast = {
   holds: true,
   sheathed: [0, 3.6],
   hits: [
-    { at: THROW.slam, end: THROW.slam + 0.06, by: 'r', ...HURT.cast_2 },
-    { at: THROW.stomp, end: THROW.stomp + 0.06, by: 'r', ...HURT.cast_3 },
-    { at: THROW.kick, end: THROW.kick + 0.06, by: 'r', ...HURT.cast_4 },
+    { at: GRAB_THROW_TIMES.slam, end: GRAB_THROW_TIMES.slam + 0.06, by: 'r', ...HURT.cast_2 },
+    { at: GRAB_THROW_TIMES.stomp, end: GRAB_THROW_TIMES.stomp + 0.06, by: 'r', ...HURT.cast_3 },
+    { at: GRAB_THROW_TIMES.kick, end: GRAB_THROW_TIMES.kick + 0.06, by: 'r', ...HURT.cast_4 },
   ],
   go: [
     [0, 0],
@@ -852,16 +854,16 @@ const bladeturn = {
 
 // ---------- blood from afar ----------
 // out: when the streak leaves the point. It reaches everything on its line at once and stays `lasts` seconds.
-export const LANCE = { out: 0.62, lasts: 0.16, aimed: 0.46, long: 15, wide: 0.22 };
+export const LANCE_TIMES = { out: 0.62, lasts: 0.16, aimed: 0.46, long: 15, wide: 0.22 };
 const lance = two({
   name: 'Blood lance',
   side: 'parryR',
   ranged: true,
   heavy: true,
   total: 1.42,
-  aim: LANCE.aimed,
+  aim: LANCE_TIMES.aimed,
   ...HURT.lance,
-  hits: [{ at: LANCE.out, end: LANCE.out + LANCE.lasts, by: 'l', parried: 24 }],
+  hits: [{ at: LANCE_TIMES.out, end: LANCE_TIMES.out + LANCE_TIMES.lasts, by: 'l', parried: 24 }],
   go: [
     [0.04, 0],
     [0.38, -1.9],
@@ -886,7 +888,15 @@ const lance = two({
   ],
 });
 // calls: when each wave leaves the blade. tilt: how it leans, degrees. A wave runs straight on, as fast as speed.
-export const TIDES = { calls: [0.58, 0.82, 1.06, 1.3], tilt: [-38, 38, -38, 38], speed: 13.5, far: 15, wide: 1.05, deep: 0.3, from: 0.9 };
+export const WAVE_TIMES = {
+  calls: [0.58, 0.82, 1.06, 1.3],
+  tilt: [-38, 38, -38, 38],
+  speed: 13.5,
+  far: 15,
+  wide: 1.05,
+  deep: 0.3,
+  from: 0.9,
+};
 const CUTS = [
     [
       [22, -40, 0.46],
@@ -921,7 +931,7 @@ const tides = two({
   total: 2.75,
   aim: 0.5,
   ...HURT.tides,
-  hits: TIDES.calls.map(call => ({ at: call, end: call + 0.05, by: 'l', parried: 14 })),
+  hits: WAVE_TIMES.calls.map(call => ({ at: call, end: call + 0.05, by: 'l', parried: 14 })),
   go: [
     [0.03, 0],
     [0.36, -2.2],
@@ -945,7 +955,7 @@ const tides = two({
     { t: 0.3, c: [6, -26, 2], ...OVER, k: [24, -42, 0.44], b: [76, -34], p: [0, -0.11, -0.04], look: 0 },
     { t: 0.48, c: [7, -30, 2], ...OVER, k: [26, -42, 0.43], b: [82, -34], p: [0, -0.12, -0.05] },
     ...CUTS.flatMap(([fromIndex, fromBack, toIndex, toBack], i) => {
-      const time = TIDES.calls[i],
+      const time = WAVE_TIMES.calls[i],
         y = i % 2 ? 1 : -1;
       return [
         { t: time - 0.055, c: [7, y * 14 - 8, 0], ...OVER, k: fromIndex, b: fromBack, p: [0, -0.11, 0.02] },
@@ -986,7 +996,7 @@ const LAST = { k: 1, b: 1 },
   };
 // His basic blows come at the times of every weapon of the class (weapon-classes.js); all his other attacks are his own and keep theirs.
 // Clarence, 31 Dec 2026.
-const share = sharing('katana', NUMBERS.shogun);
+const share = playAtClassTimes('katana', ENEMY_NUMBERS.shogun);
 const ALL = {
   kesa: share(kesa, 'slash1'),
   kesa2: share(kesa2, 'slash1'),
@@ -1138,11 +1148,11 @@ const clips = (grip, bones, fighters) => {
 // The oath at half health. stab: the sword goes in, the sky begins to turn red and the ground shakes. out: it comes out, and the blood
 // follows it into his left hand, where it is a short sword from hard on. burst: he throws his arms wide and the ground shakes again.
 // Clarence wants a sound of its own here later.
-export const OATH = { stab: 0.92, red: 1.3, out: 1.72, hand: 2.05, hard: 2.9, burst: 3.1 };
+export const OATH_TIMES = { stab: 0.92, red: 1.3, out: 1.72, hand: 2.05, hard: 2.9, burst: 3.1 };
 const SELF = { c: [4, -4, 0], h: [24, -34, 0.58], w: [-156, 2], g: 1 };
 const oath = {
   total: 3.9,
-  burst: OATH.burst,
+  burst: OATH_TIMES.burst,
   feet: FEET,
   steps: [
     step('r', 0.1, 0.34, 0.16, 0.1),
@@ -1204,7 +1214,7 @@ function bake(clip) {
         if (time >= keys.at(-1).t) return get(keys.at(-1));
         let i = 1;
         while (keys[i].t < time) i++;
-        return smooth(time, keys[i - 2], keys[i - 1], keys[i], keys[i + 1], get);
+        return smoothBetween(time, keys[i - 2], keys[i - 1], keys[i], keys[i + 1], get);
       };
     const one = axis => {
       const raw = new Float64Array(count + 1),
@@ -1248,7 +1258,7 @@ function bake(clip) {
   ];
   return { n: count, out };
 }
-const gone = (clip, time, far) => (clip.go ? (along(clip.go, time) * far) / SCALE : 0);
+const gone = (clip, time, far) => (clip.go ? (valueAlong(clip.go, time) * far) / BODY_SCALE : 0);
 // On the floor a foot stays on its spot while the body moves over it. He slides his feet: they are hardly lifted unless a step says so.
 function foot(clip, time, key, far) {
   const fighters = (clip.feet || FEET)[key];
@@ -1282,9 +1292,9 @@ function posed(clip, time, far = 1) {
     },
     pose = {};
   for (const name in bones.out) pose[name] = Array.isArray(bones.out[name]) ? bones.out[name].map(read) : read(bones.out[name]);
-  pose.led = ledAt(clip, time);
-  pose.low = lowOf(clip);
-  pose.rests = restsOf(clip);
+  pose.led = ruleShareAt(clip, time);
+  pose.low = levelRuleCounts(clip);
+  pose.rests = rightHandRests(clip);
   pose.fr = foot(clip, time, 'r', far);
   pose.fl = foot(clip, time, 'l', far);
   pose.stay = within(clip.sheathed, time);
@@ -1293,8 +1303,8 @@ function posed(clip, time, far = 1) {
 // The scabbard hangs from his hips.
 function saya(pose, pelvis) {
   const y = unit(
-      add(
-        add(
+      addVectors(
+        addVectors(
           pelvis.x.map(value => value * (SAYA.way[0] - 0.35 * pose.y)),
           pelvis.y,
           SAYA.way[1],
@@ -1303,28 +1313,32 @@ function saya(pose, pelvis) {
         SAYA.way[2],
       ),
     ),
-    at = add(put(pelvis, SAYA.mouth), y, -SAYA.pull * pose.y);
+    at = addVectors(pointOnBone(pelvis, SAYA.mouth), y, -SAYA.pull * pose.y);
   return { at, y };
 }
 // From angles to places: r and l, the hands, and rd and ld, where what they hold points.
 function hands(result) {
   const { pelvis, chest } = trunk(result),
-    from = put(chest, [0, BODY.shoulder[1] - BODY.spine - 0.04, 0]),
+    from = pointOnBone(chest, [0, BODY_SIZES.shoulder[1] - BODY_SIZES.spine - 0.04, 0]),
     polar = ([angle, edge, way]) =>
-      add(
-        add(add(from, chest.x, Math.sin(angle * R) * Math.cos(edge * R) * way), chest.y, Math.sin(edge * R) * way),
+      addVectors(
+        addVectors(
+          addVectors(from, chest.x, Math.sin(angle * RADIANS_PER_DEGREE) * Math.cos(edge * RADIANS_PER_DEGREE) * way),
+          chest.y,
+          Math.sin(edge * RADIANS_PER_DEGREE) * way,
+        ),
         chest.z,
-        Math.cos(angle * R) * Math.cos(edge * R) * way,
+        Math.cos(angle * RADIANS_PER_DEGREE) * Math.cos(edge * RADIANS_PER_DEGREE) * way,
       ),
     body = saya(result, pelvis);
   result.r = polar(result.h);
-  result.rd = aimed(...result.w);
+  result.rd = directionTo(...result.w);
   result.l = polar(result.k);
-  result.ld = aimed(...result.b);
+  result.ld = directionTo(...result.b);
   if (result.m > 0) {
-    const eased = ease(result.m),
-      on = add(body.at, body.y, SAYA.guard + (1 - result.n) * (BODY.stick - SAYA.guard) * 0.9);
-    result.r = add(result.r, sub(on, result.r), eased);
+    const eased = easeInOut(result.m),
+      on = addVectors(body.at, body.y, SAYA.guard + (1 - result.n) * (BODY_SIZES.stick - SAYA.guard) * 0.9);
+    result.r = addVectors(result.r, sub(on, result.r), eased);
     result.rd = swung(
       result.rd,
       body.y.map(value => -value),
@@ -1332,8 +1346,8 @@ function hands(result) {
     );
   }
   if (result.s > 0) {
-    const eased = ease(result.s);
-    result.l = add(result.l, sub(add(add(body.at, body.y, -0.05), pelvis.x, -0.035), result.l), eased);
+    const eased = easeInOut(result.s);
+    result.l = addVectors(result.l, sub(addVectors(addVectors(body.at, body.y, -0.05), pelvis.x, -0.035), result.l), eased);
     result.ld = swung(result.ld, body.y, eased);
   }
   return result;
@@ -1350,14 +1364,14 @@ function edges(clip) {
     ['r', 'rd'],
     ['l', 'ld'],
   ]) {
-    const points = list.map(item => add(item[hand], item[dir], 0.6)),
+    const points = list.map(item => addVectors(item[hand], item[dir], 0.6)),
       base = [],
       colours = [],
       body = [],
       width = [];
-    let after = across(REST, list[0][dir]);
+    let after = perpendicularTo(REST, list[0][dir]);
     list.forEach((item, i) => {
-      if (i) after = across(after, item[dir]);
+      if (i) after = perpendicularTo(after, item[dir]);
       base.push(after);
       const value = sub(points[Math.min(count, i + 1)], points[Math.max(0, i - 1)]).map(x => x / (2 * TURN)),
         side = sub(
@@ -1365,9 +1379,9 @@ function edges(clip) {
           item[dir].map(x => x * dot(value, item[dir])),
         ),
         length = len(side),
-        x = cross(item[dir], after),
+        x = crossProduct(item[dir], after),
         on = (z, swing) => {
-          const fighter = across(z, item[dir]);
+          const fighter = perpendicularTo(z, item[dir]);
           colours[i] = (colours[i] || 0) + swing * dot(fighter, after);
           body[i] = (body[i] || 0) + swing * dot(fighter, x);
         };
@@ -1397,9 +1411,9 @@ function edges(clip) {
       for (let i = count - 1; i >= 0; i--) starts[i] = starts[i + 1] + Math.max(-most, Math.min(most, starts[i] - starts[i + 1]));
     }
     out[hand] = starts.map((start, i) =>
-      add(
+      addVectors(
         base[i].map(value => value * Math.cos(start)),
-        cross(list[i][dir], base[i]),
+        crossProduct(list[i][dir], base[i]),
         Math.sin(start),
       ),
     );
@@ -1413,8 +1427,8 @@ export function bossPose(clip, time, far = 1) {
   const share = Math.max(0, Math.min(nextEdges.r.length - 1, time / TURN)),
     i = Math.floor(share),
     axis = Math.min(nextEdges.r.length - 1, i + 1);
-  pose.er = across(add(nextEdges.r[i], sub(nextEdges.r[axis], nextEdges.r[i]), share - i), pose.rd);
-  pose.el = across(add(nextEdges.l[i], sub(nextEdges.l[axis], nextEdges.l[i]), share - i), pose.ld);
+  pose.er = perpendicularTo(addVectors(nextEdges.r[i], sub(nextEdges.r[axis], nextEdges.r[i]), share - i), pose.rd);
+  pose.el = perpendicularTo(addVectors(nextEdges.l[i], sub(nextEdges.l[axis], nextEdges.l[i]), share - i), pose.ld);
   return pose;
 }
 // From one direction to another the way a swing goes, not straight through his body.
@@ -1422,32 +1436,32 @@ function swung(before, after, scale) {
   before = unit(before);
   after = unit(after);
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(before, after))));
-  if (angle < 0.01) return unit(add(before, sub(after, before), scale));
-  let count = cross(before, after);
+  if (angle < 0.01) return unit(addVectors(before, sub(after, before), scale));
+  let count = crossProduct(before, after);
   count = len(count) < 0.02 ? [0, 1, 0] : unit(count);
   return unit(
-    add(
+    addVectors(
       before.map(value => value * Math.cos(angle * scale)),
-      cross(count, before),
+      crossProduct(count, before),
       Math.sin(angle * scale),
     ),
   );
 }
-export const mixPose = (from, to, share) => {
+export const mixBossPoses = (from, to, share) => {
   const pose = {};
   for (const name in to) {
     const x = from[name] ?? to[name];
     pose[name] = Array.isArray(to[name]) ? to[name].map((value, axis) => x[axis] + (value - x[axis]) * share) : x + (to[name] - x) * share;
   }
   for (const name of ['rd', 'ld']) pose[name] = swung(from[name], to[name], share);
-  pose.er = across(swung(from.er, to.er, share), pose.rd);
-  pose.el = across(swung(from.el, to.el, share), pose.ld);
+  pose.er = perpendicularTo(swung(from.er, to.er, share), pose.rd);
+  pose.el = perpendicularTo(swung(from.el, to.el, share), pose.ld);
   pose.stay = share < 0.5 ? from.stay : to.stay;
   return pose;
 };
 // Walking: sliding steps, hips level, feet never crossing. phase 0..1 is one step with each foot. fast: 0 to 1, from the walk to a run with
 // the sword trailing. hot: he has two swords.
-export const STRIDE = { cycle: 0.72, speed: 3.0 };
+export const STRIDE_LENGTH = { cycle: 0.72, speed: 3.0 };
 const still_ = {},
   stand = (hot, fast) =>
     (still_[hot + fast] ??= (chest => bossPose(fill({ total: 1, two: !!hot, keys: [{ t: 0, ...chest }] }), 0))(
@@ -1460,13 +1474,13 @@ const still_ = {},
           : GUARD,
     ));
 export function bossWalk(phase, ahead, aside, strength, calm, stoop, me) {
-  const hot = +!!me?.hot,
-    fast = me ? ease((Math.hypot(me.vx, me.vz) - 3.9) / 1.6) : 0,
+  const hot = +!!me?.enraged,
+    fast = me ? easeInOut((Math.hypot(me.velocityX, me.velocityZ) - 3.9) / 1.6) : 0,
     fighters = hot ? FEET2 : FEET,
     right = stand(hot, 0);
   let pose =
     fast > 0
-      ? mixPose(right, stand(hot, 1), fast)
+      ? mixBossPoses(right, stand(hot, 1), fast)
       : { ...right, p: [...right.p], c: [...right.c], r: [...right.r], l: [...right.l], trail: [...right.trail] };
   const step = share => {
       share = ((share % 1) + 1) % 1;
@@ -1500,60 +1514,64 @@ export function bossWalk(phase, ahead, aside, strength, calm, stoop, me) {
 // along the part, z forwards. For the swords y is the blade and z the edge.
 function trunk(pose) {
   const [pitch, yaw, roll] = pose.c,
-    pelvis = frame([pose.p[0], BODY.hip + pose.p[1], pose.p[2]], ...pose.hips, roll * 0.4);
-  return { pelvis, chest: frame(put(pelvis, [0, BODY.spine - BODY.hip, 0]), pitch, yaw, roll) };
+    pelvis = boneFrame([pose.p[0], BODY_SIZES.hip + pose.p[1], pose.p[2]], ...pose.hips, roll * 0.4);
+  return { pelvis, chest: boneFrame(pointOnBone(pelvis, [0, BODY_SIZES.spine - BODY_SIZES.hip, 0]), pitch, yaw, roll) };
 }
 // Both hands within reach, and on the hilt together as far as g says.
 function hold(pose, frames) {
-  const body = BODY,
-    hilt = hilted(body, pose, frames, GRIP, 0.12, 16);
+  const body = BODY_SIZES,
+    hilt = holdHilt(body, pose, frames, GRIP_POINTS, 0.12, 16);
   return { ...hilt, ld: pose.g > 0 ? swung(pose.ld, hilt.rd, pose.g) : unit(pose.ld) };
 }
 export function bossBones(pose) {
   const result = {},
     [pitch, yaw, roll] = pose.c,
-    body = BODY,
-    whole = frame([0, 0, 0], 0, pose.spin, 0),
-    toWorld = point => put(whole, point),
-    turnToWorld = point => sub(put(whole, point), whole.at),
+    body = BODY_SIZES,
+    whole = boneFrame([0, 0, 0], 0, pose.spin, 0),
+    toWorld = point => pointOnBone(whole, point),
+    turnToWorld = point => sub(pointOnBone(whole, point), whole.at),
     frames = trunk(pose),
     [tailPitch, tailYaw, tailRoll] = pose.trail || [0, 0, 0];
-  frames.head = frame(put(frames.chest, [0, body.neck - body.spine, 0]), pitch * 0.3 + pose.look, yaw * 0.22, roll * 0.4);
+  frames.head = boneFrame(pointOnBone(frames.chest, [0, body.neck - body.spine, 0]), pitch * 0.3 + pose.look, yaw * 0.22, roll * 0.4);
   const point = hold(pose, frames),
     scabbard = saya(pose, frames.pelvis);
   for (const [side, sign] of [
     ['r', 1],
     ['l', -1],
   ]) {
-    const shoulder = shoulderOf(body, frames.chest, sign),
-      { el: elbowAt, hand } = arm(frames, side, shoulder, point[side], body.upper, body.fore, elbow(frames.chest, sign, 0), true);
-    frames['stick_' + side] = pointing(hand, point[side + 'd'], Math.abs(point[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
+    const shoulder = shoulderPoint(body, frames.chest, sign),
+      { el: elbowAt, hand } = placeArm(frames, side, shoulder, point[side], body.upper, body.fore, elbowPole(frames.chest, sign, 0), true);
+    frames['stick_' + side] = frameAlong(hand, point[side + 'd'], Math.abs(point[side + 'd'][1]) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
     // The shoulder plate hangs from the shoulder: it goes along with the arm only half the way, and never inwards.
     {
       const arm = unit(sub(elbowAt, shoulder)),
         out = Math.max(0, dot(arm, frames.chest.x) * sign),
         ahead = dot(arm, frames.chest.z),
         y = unit(
-          add(add(frames.chest.y, frames.chest.x, sign * (0.2 + 0.55 * out) * -1), frames.chest.z, -0.45 * ahead - tailPitch * 0.006),
+          addVectors(
+            addVectors(frames.chest.y, frames.chest.x, sign * (0.2 + 0.55 * out) * -1),
+            frames.chest.z,
+            -0.45 * ahead - tailPitch * 0.006,
+          ),
         );
-      frames['sode_' + side] = pointing(add(shoulder, frames.chest.x, sign * 0.045), y, frames.chest.z);
+      frames['sode_' + side] = frameAlong(addVectors(shoulder, frames.chest.x, sign * 0.045), y, frames.chest.z);
     }
   }
-  legs(frames, body, pose, 0.28, -8);
-  frames.coat = frame(
-    put(frames.chest, [0, 0.02, -0.235]),
+  placeLegs(frames, body, pose, 0.28, -8);
+  frames.coat = boneFrame(
+    pointOnBone(frames.chest, [0, 0.02, -0.235]),
     pitch * 0.35 + Math.max(-6, tailPitch) * 0.9 - Math.abs(tailYaw) * 0.3,
     yaw * 0.8 + tailYaw * 0.7,
     roll * 0.5 - tailYaw * 0.3 + tailRoll,
   ); // the coat's tails
   const blade = (at, y, edge) => {
-    const z = across(edge, y);
-    return { at, y, z, x: cross(y, z) };
+    const z = perpendicularTo(edge, y);
+    return { at, y, z, x: crossProduct(y, z) };
   };
   frames.scabbard = blade(scabbard.at, scabbard.y, [0, 1, 0]);
   frames.katana = pose.stay
     ? blade(
-        add(scabbard.at, scabbard.y, SAYA.guard),
+        addVectors(scabbard.at, scabbard.y, SAYA.guard),
         scabbard.y.map(value => -value),
         [0, 1, 0],
       )
@@ -1576,19 +1594,19 @@ export function bossBones(pose) {
   return result;
 }
 // Where the swords are, in real metres: [fist, point] for each hand. This is what hits.
-export function bossSticks(pose) {
+export function weaponLines(pose) {
   const bones = bossBones(pose),
-    on = (frame, left) => [frame.at, add(frame.at, frame.y, left)].map(list => list.map(x => x * SCALE));
-  return { r: on(bones.katana, BODY.stick), l: on(bones.wakizashi, BODY.short) };
+    on = (frame, left) => [frame.at, addVectors(frame.at, frame.y, left)].map(list => list.map(x => x * BODY_SCALE));
+  return { r: on(bones.katana, BODY_SIZES.stick), l: on(bones.wakizashi, BODY_SIZES.short) };
 }
 
 // Someone he throws, t seconds after he caught them from metres in front of him: how far ahead of him their middle is, how high, how far
 // their body is tipped over (degrees, 0 is upright, -90 is on their back) and turned aside.
-export function thrown(time, from = THROW.mid) {
-  const easeAt = (before, after) => ease((time - before) / (after - before)),
-    parts = THROW,
+export function thrownPlayerAt(time, from = GRAB_THROW_TIMES.mid) {
+  const easeAt = (before, after) => easeInOut((time - before) / (after - before)),
+    parts = GRAB_THROW_TIMES,
     up = easeAt(0.1, parts.up),
-    down = ease(((time - parts.up) / (parts.slam - parts.up)) ** 1.6 || 0) * (time > parts.up ? 1 : 0),
+    down = easeInOut(((time - parts.up) / (parts.slam - parts.up)) ** 1.6 || 0) * (time > parts.up ? 1 : 0),
     fly = Math.max(0, Math.min(1, (time - parts.kick) / (parts.lands - parts.kick))),
     slide = easeAt(parts.lands, parts.lands + 0.35);
   const press = Math.exp(-(((time - parts.stomp) / 0.07) ** 2)),

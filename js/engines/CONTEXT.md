@@ -6,7 +6,7 @@ One job: the rules a new enemy or map gets without writing them.
 `js/definitions/` and `js/rules/`. Never one enemy or map by name.
 
 ## Open first
-- Bosses: `boss.js`. `BossSim` is their class, and the comment above `enlist` explains every field of a kit
+- Bosses: `boss.js`. `BossSim` is their class, and the comment above `registerKit` explains every field of a kit
 - Big mobs and ready-made abilities (charge, throw, vanish): `mob-abilities.js`
 - Mobs of a player's size: `small-enemies/small-enemy.js`. Their clips and body parts are beside it
 - Levels: `level-rules.js` has the steps, `level/` one file per part: senses, searching, patrol, falling, chests, cannon

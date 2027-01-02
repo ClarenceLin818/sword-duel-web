@@ -4,12 +4,12 @@
 // crest, or only parts of it.
 // Our own design, in the style of the Shogun's (shogun-model.js). Real centimetres in the resting pose: x to his left, y backwards, z up,
 // as in small-body-kit.js. No drawing here.
-import { kit } from '../../../engines/small-enemies/small-body-kit.js';
+import { modelKit } from '../../../engines/small-enemies/small-body-kit.js';
 import { HEAD, roundHead } from '../../../engines/small-enemies/round-head.js';
-const { part, parts, loft, ring, blob, box, limb, disc, drawn } = kit;
+const { part, parts, loft, ring, blob, box, limb, disc, drawn } = modelKit;
 export { HEAD };
 // Every colour the armour uses. For another soldier: { ...PAINT, plate:'…', lace:'…' }.
-export const PAINT = {
+export const PAINT_COLORS = {
   skin: '#DDAA80',
   cheek: '#D3906C',
   white: '#FFFDF6',
@@ -139,16 +139,16 @@ const unit = list => {
     return unit([0, 0, 1].map((value, i) => value - along[i] * depth));
   })();
 // hilt: how far the hand is from the mouth when the sword is all the way in
-export const SAYA = { mouth: [15.5, -20.5, 85.5], along, up, hilt: 9.6 };
+export const SCABBARD = { mouth: [15.5, -20.5, 85.5], along, up, hilt: 9.6 };
 // the blade's curve: how far it bends back from its edge, y centimetres from the hand
-export const sori = y => -6.2 * Math.max(0, (y - 6) / 76) ** 1.7;
+export const bladeCurve = y => -6.2 * Math.max(0, (y - 6) / 76) ** 1.7;
 const scabbard = () => {
-  const offset = SAYA.mouth.map((value, i) => value - along[i] * SAYA.hilt),
+  const offset = SCABBARD.mouth.map((value, i) => value - along[i] * SCABBARD.hilt),
     side = [along[1] * up[2] - along[2] * up[1], along[2] * up[0] - along[0] * up[2], along[0] * up[1] - along[1] * up[0]];
   const cut = (y, width, depth) =>
     Array.from({ length: 8 }, (unused, i) => {
       const angle = ((i + 0.5) / 8) * 2 * Math.PI,
-        x = sori(y) + 0.2 + Math.cos(angle) * width,
+        x = bladeCurve(y) + 0.2 + Math.cos(angle) * width,
         z = Math.sin(angle) * depth;
       return offset.map((value, axis) => value + along[axis] * y + up[axis] * x + side[axis] * z);
     });
@@ -160,7 +160,7 @@ const scabbard = () => {
 };
 
 // ---------- the pieces ----------
-export const LEGS = () => {
+export const drawLegs = () => {
   both((side, sign) => {
     part('thigh_' + side);
     limb(
@@ -283,7 +283,7 @@ export const LEGS = () => {
       );
   });
 };
-export const SKIRT = () => {
+export const drawSkirt = () => {
   part('pelvis');
   blob(
     [
@@ -318,7 +318,7 @@ export const SKIRT = () => {
     );
   }
 };
-export const SASH = () => {
+export const drawSash = () => {
   part('spine_01');
   blob(
     [
@@ -359,7 +359,7 @@ export const SASH = () => {
       0.45,
     );
 };
-export const CUIRASS = ({ mark = true } = {}) => {
+export const drawCuirass = ({ mark = true } = {}) => {
   part('spine_03');
   hoops([
     [122, 17, 14.4, 113.6],
@@ -415,7 +415,7 @@ export const CUIRASS = ({ mark = true } = {}) => {
     8,
   );
 };
-export const SLEEVES = ({ boards = true } = {}) =>
+export const drawSleeves = ({ boards = true } = {}) =>
   both((side, sign) => {
     const shoulder = shoulderAt(sign),
       elbow = elbowAt(sign),
@@ -548,14 +548,14 @@ export const SLEEVES = ({ boards = true } = {}) =>
   });
 
 // A place on his head: a degrees round it from his left (90 is straight ahead), h degrees up from its middle, r centimetres off the skin.
-export const on = (across, height, radius) => {
+export const pointOnHead = (across, height, radius) => {
   const up = (across * Math.PI) / 180,
     value = (height * Math.PI) / 180,
     scale = HEAD.r + radius;
   return [scale * Math.cos(value) * Math.cos(up), -scale * Math.cos(value) * Math.sin(up), HEAD.z + 1 + scale * Math.sin(value)];
 };
 // Crests for the front of the helmet. o: degrees up at which they stand.
-export const CRESTS = {
+export const HELMET_CRESTS = {
   blades: () => {
     for (const side of [-1, 1]) {
       const antler = [
@@ -586,7 +586,7 @@ export const CRESTS = {
     drop(0, 23.6, 176, 4.4, 'trim');
   },
 };
-export const HELMET = ({ crest = CRESTS.blades, turned = true } = {}) => {
+export const drawHelmet = ({ crest = HELMET_CRESTS.blades, turned = true } = {}) => {
   part('head');
   const sides = 24,
     off = across => Math.abs(((across - 90 + 540) % 360) - 180),
@@ -603,7 +603,7 @@ export const HELMET = ({ crest = CRESTS.blades, turned = true } = {}) => {
       Array.from({ length: sides }, (unused, i) => {
         const across = ((i + 0.5) / sides) * 360,
           length = low(across);
-        return on(across, length + (87 - length) * up, radius);
+        return pointOnHead(across, length + (87 - length) * up, radius);
       }),
     ),
     ['plate2', 'plate2', 'plate', 'plate', 'plate'],
@@ -618,8 +618,8 @@ export const HELMET = ({ crest = CRESTS.blades, turned = true } = {}) => {
       [0.68, 1],
     ])
       limb(
-        on(across, heightAt(x), 4),
-        on(across, heightAt(y), x === 0.68 ? 3.6 : 4),
+        pointOnHead(across, heightAt(x), 4),
+        pointOnHead(across, heightAt(y), x === 0.68 ? 3.6 : 4),
         [
           [-0.03, 1.25],
           [1.03, 1.05],
@@ -639,7 +639,7 @@ export const HELMET = ({ crest = CRESTS.blades, turned = true } = {}) => {
     10,
   );
   {
-    const at = (offset, radius, heightAt) => on(90 - offset, heightAt, radius),
+    const at = (offset, radius, heightAt) => pointOnHead(90 - offset, heightAt, radius),
       angles = [-66, -50, -34, -17, 0, 17, 34, 50, 66],
       slab = offset => {
         const scale = 1 - Math.abs(offset) / 80;
@@ -754,7 +754,7 @@ export const HELMET = ({ crest = CRESTS.blades, turned = true } = {}) => {
   crest?.();
 };
 // His head is the Scout's ball up to where the cap begins, with the Scout's eyes and mouth; brows and beard come on top.
-export const FACE = roundHead();
+export const FACE_PARTS = roundHead();
 const STERN = () => {
   part('head');
   for (const side of [-1, 1]) {
@@ -804,7 +804,7 @@ const STERN = () => {
     );
 };
 // Where two pieces of a strip meet, both have a lid in the same place. Without those the dark outline runs on from one to the next.
-export const clean = part => {
+export const removeHiddenSides = part => {
   const seen = new Map(),
     count = part.c.length,
     key = i =>
@@ -829,24 +829,24 @@ export const clean = part => {
   }
   return { ...part, v: part.v.filter((unused, i) => !gone.has(Math.floor(i / 9))), c: part.c.filter((unused, i) => !gone.has(i)) };
 };
-// A whole soldier. crest: one of CRESTS, a function that draws another, or null. saya: with a scabbard at his left hip. boards: with
+// A whole soldier. crest: one of HELMET_CRESTS, a function that draws another, or null. saya: with a scabbard at his left hip. boards: with
 // shoulder boards. face: draws his brows and beard. more: draws whatever else he wears.
-export const soldier = ({ crest, saya = true, boards = true, helmet = true, face = STERN, more } = {}) => [
-  ...FACE,
+export const soldierParts = ({ crest, saya = true, boards = true, helmet = true, face = STERN, more } = {}) => [
+  ...FACE_PARTS,
   ...drawn(() => {
-    LEGS();
-    SKIRT();
+    drawLegs();
+    drawSkirt();
     if (saya) scabbard();
-    SASH();
-    CUIRASS();
-    SLEEVES({ boards });
-    if (helmet) HELMET({ crest });
+    drawSash();
+    drawCuirass();
+    drawSleeves({ boards });
+    if (helmet) drawHelmet({ crest });
     face?.();
     more?.();
-  }).map(clean),
+  }).map(removeHiddenSides),
 ];
 // How open the eyes, how wide, how open the mouth, and gritted teeth instead, for each face (view.js, express).
-export const MOODS = {
+export const FACE_EXPRESSIONS = {
   focus: [0.66, 1, 0.3, 0],
   shout: [0.95, 1, 1.7, 0],
   strain: [0.5, 1, 0, 1],
@@ -857,7 +857,7 @@ export const MOODS = {
 // ---------- the katana ----------
 // y runs from the right hand to the tip, x towards the edge, in centimetres. hit: from, to and how far to the side the part that strikes
 // is.
-export const STEEL = { ...PAINT, steel: '#B4BECC', edge: '#F1F5FA', wrap: '#2A3150', wrap2: '#EADFC4' };
+export const SWORD_PAINT = { ...PAINT_COLORS, steel: '#B4BECC', edge: '#F1F5FA', wrap: '#2A3150', wrap2: '#EADFC4' };
 const [katana] = drawn(() => {
   part('samurai');
   const around = (y, width, depth, count = 8) =>
@@ -874,7 +874,7 @@ const [katana] = drawn(() => {
     toWorld = y => (y < 74 ? 1 : Math.max(0.04, 1 - ((y - 74) / 7.6) ** 1.5)),
     scaleAt = y => 1.05 * (1 - (0.25 * y) / 80) * (y > 78 ? 0.35 : 1),
     at = y => {
-      const side = sori(y),
+      const side = bladeCurve(y),
         edge = side + 3 * (y < 74 ? 1 : toWorld(y) * 1.6 - 0.6),
         back = side - 2.4,
         middle = Math.max(back + 0.05, Math.min(edge - 0.02, side + 0.7));
@@ -900,4 +900,4 @@ const [katana] = drawn(() => {
     loft([cut(heights[i - 1], 0), cut(heights[i], 0)], 'steel');
   }
 });
-export const KATANA = { name: 'Katana', base: 12, hit: [12, 81, 0], tip: 81, butt: -25, part: clean(katana) };
+export const KATANA_MODEL = { name: 'Katana', base: 12, hit: [12, 81, 0], tip: 81, butt: -25, part: removeHiddenSides(katana) };
