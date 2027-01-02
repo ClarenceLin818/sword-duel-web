@@ -756,8 +756,9 @@ export class UI {
   // A boss's bars don't float over him: his name and health are at the bottom centre, above the player's own, and his stagger bar is at the
   // top.
   // The number at the right of his name is the damage of the last hits together. It goes when he hasn't been hit for 1.5 s.
-  boss({ fighter, name, isOn }) {
-    const foe = this.G.sim.s.f[fighter],
+  // foe: the boss himself, whose bar the mode that is on asks for.
+  boss(foe, name) {
+    const { fighter, isOn } = this.G.fight.bossBar,
       shown = isOn ? fighter : 0;
     this.put('boss', shown, value => {
       find('#boss').hidden = !value;
@@ -893,7 +894,7 @@ export class UI {
     this.poison(you);
     const bar = game.fight.bossBar;
     if (game.fight.canShowFoe) this.bars('#foe', foe);
-    this.boss(bar);
+    this.boss(state.f[bar.fighter], bar.name);
     const tools = game.fight.hasTools;
     this.put('isle', game.fight.isWide, isIt => ui.classList.toggle('isle', isIt));
     this.put('potted', tools, isIt => {
