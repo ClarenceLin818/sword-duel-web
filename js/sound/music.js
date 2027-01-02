@@ -1,7 +1,7 @@
 // Boss fight music: phase 1 loops until the boss loses half his health; then a build-up that fits after any moment of it, and phase 2 loops until the end.
 // Everything is timed on the audio clock, so a busy picture can't make it stumble. Only for the ears: it never touches the fight.
 // The music is our own. How it was made is in the project's files (music/source); it is played on CC0 recordings of single notes by Versilian Studios (VSCO 2 CE, VCSL).
-import { KITS } from '../engines/boss.js';
+import { KITS } from '../definitions/registry.js';
 // A boss's kit says which piece is his (music, see boss.js). One without has none.
 export const PIECES={ // loops: length of phase 1 and 2 in seconds. rage: how long the boss's rage takes. lead: when phase 1 begins after the intro. again: where phase 1 may begin on another try, in seconds. loud: how loud it is played, if not 1. crowd: how loud the arena's crowd is in his fight, if not 1
   toast:{ loops:[24*240/112,32*240/132], lead:8*60/112, rage:2.4, again:[0,16*240/112] },

@@ -2,7 +2,7 @@
 // Before anything new is fetched it looks whether the game has been updated meanwhile. Files of two versions must never run together, so then the page has to be loaded again.
 import { ARENAS, LEVELS, CHIEFS, has, need } from '../definitions/catalog.js';
 import { VERSION } from '../definitions/version.js';
-import { arenaFiles, joinArena } from '../drawing/arena-files.js';
+import { arenaFiles, joinArena } from './arena-files.js';
 
 export const MODELS={}; // by the arena's name, as long as they are needed
 export const drawn={ map:'' }; // the level or arena that the view has built. It needs no models any more

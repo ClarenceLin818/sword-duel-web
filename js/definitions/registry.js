@@ -15,6 +15,9 @@ export const CAST = {},
   joins = (id, line) => {
     CAST[id] = line;
   };
+// KITS: everything the rules need to know about each boss, by the name of his weapon. What is in a kit: see enlist in boss.js, which puts
+// it here.
+export const KITS = {};
 // The start of the line for a boss: everything from his numbers.
 export const lord = (kit, Sim, more) => ({ name: kit.spec.name, Sim, kit, wide: kit.spec.radius, ...more });
 

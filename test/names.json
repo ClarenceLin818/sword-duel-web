@@ -1,8 +1,8 @@
 {
-  "app": { "oneLetter": 4436, "longLines": 556 },
+  "app": { "oneLetter": 4410, "longLines": 547 },
   "content": { "oneLetter": 119, "longLines": 50 },
   "definitions": { "oneLetter": 27, "longLines": 4 },
-  "drawing": { "oneLetter": 7434, "longLines": 608 },
+  "drawing": { "oneLetter": 7290, "longLines": 608 },
   "engines": { "oneLetter": 11, "longLines": 0 },
   "online": { "oneLetter": 923, "longLines": 103 },
   "rules": { "oneLetter": 4, "longLines": 0 },

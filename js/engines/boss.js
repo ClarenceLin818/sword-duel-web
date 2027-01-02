@@ -24,6 +24,7 @@ import { drill } from '../rules/drills.js';
 import { mark, sorted, seen } from '../definitions/attack-types.js';
 import { Grabs } from '../rules/grabs.js';
 import { along, goes } from '../definitions/large-body.js';
+import { KITS } from '../definitions/registry.js';
 import { weightOf } from '../definitions/weapon-classes.js';
 
 // What every boss has unless his own file says otherwise. What is his alone isn't here: name, map (the arena), ignite (how long his rage at
@@ -78,8 +79,7 @@ export const built = (id, from = BOSS) => {
 };
 
 // Everything the rules need to know about each boss, by the name of his weapon. What is in a kit: see enlist.
-export const KITS = {},
-  kitOf = fighter => KITS[fighter.w];
+export const kitOf = fighter => KITS[fighter.w];
 // How fast his clock runs during an attack. Every time in his moves is at speed 1.
 export const pace = fighter =>
   fighter.giant && fighter.hot && fighter.state === 'attack' && !kitOf(fighter).steady?.includes(fighter.move)

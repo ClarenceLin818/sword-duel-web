@@ -27,7 +27,7 @@ import { deathOf, strikeOn } from '../definitions/death-clips.js';
 import { LOOKS, GRIPS, WORLDS, FORGET } from '../definitions/registry.js';
 import { ARENAS } from '../definitions/catalog.js';
 import { WEAPON } from '../definitions/weapons.js';
-import { MODELS, modelsOf, ready, bring, drawn } from '../app/file-loader.js';
+import { MODELS, modelsOf, ready, bring, drawn } from './file-loader.js';
 // The feet of somebody who goes further, less far or backwards than his attack is drawn: one takes its step in the first half of that, the other in the second. gone, all: metres so far, and when he is there.
 const stepped=(q, gone, all) => { const u=clamp(gone/all,0,1), foot=(at, k) => { const e=ease(clamp(u*2-k,0,1)), on=e>0&&e<1; return [at[0],at[1]+(on?Math.min(.10,Math.abs(all)*.35)*Math.sin(e*Math.PI):0),at[2]+all*e-gone]; }; return { ...q, fr:foot(q.fr,all<0?1:0), fl:foot(q.fl,all<0?0:1) }; };
 const CINE=.1; // the black bars of a cutscene, each this much of the screen, see #ui.cine in style.css

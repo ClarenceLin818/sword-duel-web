@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { crowdData, CROWD_HEAD, CROWD_BODY } from './crowd.js';
 import { motionData, MOTION_HEAD, MOTION_BODY } from './motion.js';
-import { worldPolys } from './arena-geometry.js';
+import { worldPolys } from '../definitions/arena-geometry.js';
 import { LENS, thinPiece } from './camera-walls.js';
 const S=.01, D=Math.PI/180;
 // The arena files are in cm, left-handed with z up; three.js is in metres, right-handed with y up: swap y and z.
