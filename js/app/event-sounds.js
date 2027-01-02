@@ -8,10 +8,10 @@ import { BOSSES } from '../engines/bosses.js';
 import { gotten } from '../engines/boss-levels.js';
 import { TELEPORT } from '../rules/run.js';
 import { CHEER } from '../drawing/crowd.js';
-import { MAPS } from './ui.js';
+import { MAPS } from './settings.js';
 import * as sound from '../sound/audio.js';
 import { PIECES, scene } from '../sound/music.js';
-import { gained } from './level-menu.js';
+import { gained } from './souls-bar.js';
 
 export function createEventSounds({ G, view, input, getUi }) {
   const settings=G.S;
