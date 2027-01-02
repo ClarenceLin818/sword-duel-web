@@ -1,4 +1,4 @@
-// Geometry of the arena files in data/. Units cm, X forward, Y right, Z up (left-handed).
+// Geometry of the arena files in data/arenas/. Units cm, X forward, Y right, Z up (left-handed).
 const D=Math.PI/180;
 export function axes(r){ // pitch, yaw and roll in degrees -> the three directions of a turned piece
   const sp=Math.sin(r.pitch*D),cp=Math.cos(r.pitch*D),sy=Math.sin(r.yaw*D),cy=Math.cos(r.yaw*D),sr=Math.sin(r.roll*D),cr=Math.cos(r.roll*D);

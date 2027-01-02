@@ -181,7 +181,7 @@ export class View {
     const key=sim?sim.road:ARENAS[i].id, what=sim?{ level:key }:{ arena:i }; if (this.map===key) return;
     if (!ready(what)) { if (this.wants!==key) { this.wants=key; const again=() => { this.wants=''; }; bring(what).then(again,() => setTimeout(again,3000)); } if (this.map&&!!this.world===!!sim) return; }
     this.leave(); if (!ready(what)) return; this.map=drawn.map=key; this.land=sim?sim.land:null; const isle=!!sim; if (isle) for (const id in FORGET) if (id!==sim.road) FORGET[id](); // the last level stays, it is often played again
-    const J=MODELS[key], W=isle?this.world=this.inland(sim):null; this.play=W?.play||null; this.arena=W?W.group:buildArena(J,this.ramp); this.soil=W?W.floor:Object.values(J.materials)[0].hex;
+    const J=MODELS[key], W=isle?this.world=this.inland(sim):null; this.play=W?.play||null; this.arena=W?W.group:buildArena(J,this.ramp); this.soil=W?W.floor:J.materials[J.floor].hex;
     for (const id of modelsOf(what)) delete MODELS[id]; // they are fetched again from the browser's store when somebody comes back
     // These levels have a haze and a time of day of their own, and the sun goes along with the player.
     const [hue,near,far]=isle?W.haze:[]; this.S.fog=isle?{ isFog:true, isFogExp2:false, name:'', color:new T.Color(hue), near, far }:null; this.cam.far=isle?1300:900;

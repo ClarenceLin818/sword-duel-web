@@ -1,10 +1,10 @@
 // The camera: it is never inside anything that is drawn, and nothing solid is between it and the player, in every arena and level.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js'; import fs from 'node:fs'; import { register } from 'node:module';
-import { urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { readArena } from '../tools/arenas.mjs'; import { urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/definitions/catalog.js'; await needAll();
 // The page finds three.js through the import map in index.html. Node has none, so point it to the same file.
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
 const T=await import('three'), { Lens, LENS, thinPiece }=await import('../js/drawing/camera-walls.js'), { buildArena, lights }=await import('../js/drawing/arena.js');
-const get=n => JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`,import.meta.url))), ramp=lights(get('saltworks')).ramp, CORNER=.139; // the corners of the near plane are this far from the camera on a wide screen
+const get=readArena, ramp=lights().ramp, CORNER=.139; // the corners of the near plane are this far from the camera on a wide screen
 const dice=seed => () => { seed=Math.imul(seed^seed>>>15,1|seed)+0x6D2B79F5|0; return ((seed^seed>>>14)>>>0)/4294967296; };
 const box=(x,y,z,w,h,d) => { const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial()); m.position.set(x,y,z); return m; }, room=(...m) => new T.Group().add(box(0,-.5,0,40,1,40),...m);
 const from=(L, x=0, z=0, o={}) => L.place({ chest:[x,1.05,z], head:[x,1.65,z], knees:[x,.45,z], look:[x,1.65,z], dir:0, pitch:-.2, long:4, side:.75, snap:true, ...o });

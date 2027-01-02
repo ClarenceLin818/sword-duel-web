@@ -1,5 +1,6 @@
 // What has to be true of every map, whichever it is: a new one is checked by this as soon as its card is in catalog.js. And of the list itself: names, numbers, files, and that each level works without the others.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { textOf, importsOf, fetchesOf } from '../tools/scripts.mjs';
+import { arenaFiles } from '../js/drawing/arena-files.js';
 import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/definitions/catalog.js';
 import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
 import { CAST, ROADS } from '../js/definitions/registry.js'; import { RUN, drawn, runCard } from '../js/rules/run.js'; import { stageOf, runOf } from '../js/engines/boss-levels.js'; import { DEFAULT_KEYS } from '../js/app/input.js';
@@ -14,7 +15,7 @@ test('maps: every name in the list is there once, and points to something that e
   assert.equal(early,0,'nothing is fetched before it is asked for'); once([...LEVELS,...CHIEFS].map(x => x.id),'ids'); once(ENEMIES.map(e => e.id),'ids of enemies'); // the Scoutmaster is both a mob and a boss, with one id
   once(ARENAS.map(a => a.id),'arenas'); once(CHIEFS.map(b => b.name),'bosses'); once(ENEMIES.map(e => e.name),'enemies'); once(LEVELS.map(l => l.name),'levels'); once(ARENAS.map(a => a.name),'arenas');
   for (const list of [ARENAS,CHIEFS]) assert.deepEqual(list.map(x => x.place),list.map((_,i) => i+1),'the places in the menu are 1, 2, 3 and so on');
-  for (const a of ARENAS) { assert.ok(fs.existsSync(file('img/'+a.picture)),a.picture); assert.ok(fs.existsSync(file(`data/${a.id}.json`)),a.id); assert.ok(a.floor.spawn<a.floor.arena); }
+  for (const a of ARENAS) { assert.ok(fs.existsSync(file('img/'+a.picture)),a.picture); for (const f of arenaFiles(a.id)) assert.ok(fs.existsSync(file(f)),f); assert.equal(fs.existsSync(file(`data/arenas/${a.id}/crowd.json`)),!!a.crowd?.people,a.id); assert.ok(a.floor.spawn<a.floor.arena); }
   const all=new Set([...ENEMIES,...CHIEFS].map(x => x.id)), floors=new Set(ARENAS.map(a => a.id)); for (const l of LEVELS) { assert.ok(floors.has(l.arena),l.id); for (const d of l.data) assert.ok(floors.has(d),d); for (const c of l.cast) assert.ok(all.has(c),c); once(l.cast,l.id); assert.ok(l.tier in TIERS.damage,`${l.id}: tier ${l.tier}`); } for (const b of CHIEFS) assert.ok(floors.has(b.arena),b.id); });
 test('maps: what the cards say is what the files bring', () => {
   for (const e of ENEMIES) assert.ok(CAST[e.id]?.Sim,e.id); for (const b of CHIEFS) { const c=CAST[b.id]; assert.equal(c.kit.spec.name,b.name); assert.equal(ARENAS[c.kit.spec.map].id,b.arena,b.id); assert.equal(!c.kit.spec.hot,!!b.calm,b.id); }
