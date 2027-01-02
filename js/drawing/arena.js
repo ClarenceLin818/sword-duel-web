@@ -9,7 +9,7 @@ const S=.01, D=Math.PI/180;
 const v3=([x,y,z]) => new T.Vector3(x*S,z*S,y*S), d3=([x,y,z]) => new T.Vector3(x,z,y);
 const noise=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296));
 
-// The light is the same everywhere, that of The Saltworks: above which N dot L a surface is lit, half lit or in the shade, how bright that is, and which way the sun shines, in degrees. test/files.test.mjs compares it with data/saltworks.json.
+// The light is the same everywhere, that of The Saltworks: above which N dot L a surface is lit, half lit or in the shade, how bright that is, and which way the sun shines, in degrees.
 export const LIGHT={ toon:{ bandsByNdotL:[{ above:.35, linearBrightness:1 },{ above:-.05, linearBrightness:.8 },{ above:-1, linearBrightness:.58 }], shadeTint:'#E3E6FF' }, sun:{ rotation:{ pitch:-52, yaw:90 } } };
 export function lights(J=LIGHT) {
   const [lit,half,dark]=J.toon.bandsByNdotL, shade=dark.linearBrightness, mid=(half.linearBrightness-shade)/(1-shade), n=200, g=new Uint8Array(n*4);
@@ -45,7 +45,7 @@ export function buildArena(J, ramp, over={}) {
     if (moves) m.customProgramCacheKey=() => moves+(over.uEye?'eye':'');
     m.onBeforeCompile=s => { Object.assign(s.uniforms,fog); if (moves) { Object.assign(s.uniforms,crowd,over); const move=MOVES[moves][4]; s.vertexShader=(over.uEye?'uniform vec3 uEye;\n':'')+MOVES[moves][3]+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(over.uEye?move.replaceAll('cameraPosition','uEye'):move)); } s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;'); s.fragmentShader=HEAD+s.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+BODY); }; return m; };
   const kind=p => p.crowd?'crowd':p.motion?'motion':'';
-  for (const p of J.pieces) if (p.visible) (bins[p.material+'|'+p.castShadow+'|'+kind(p)]??=[]).push(p);
+  for (const p of J.pieces) if (p.visible!==false) (bins[p.material+'|'+p.castShadow+'|'+kind(p)]??=[]).push(p);
   for (const ps of Object.values(bins)) { const pos=[], nor=[], uv=[], mv=[], thin=[], moves=kind(ps[0]), mat=J.materials[ps[0].material], tile=mat.texture?.cmPerTile||100;
     for (const p of ps) for (let slim=+thinPiece(p), F=worldPolys(p), i=0;i<F.length;i++) { const f=F[i], n=d3(f.normal), v=f.verts.map(v3), w=f.normal;
       for (let i=1;i<v.length-1;i++) { const c=v[i].clone().sub(v[0]).cross(v[i+1].clone().sub(v[0]));

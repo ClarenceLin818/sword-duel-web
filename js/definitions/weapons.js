@@ -1,6 +1,6 @@
 // The players' weapons: everything about each one that is a number or a word, in one place. A new weapon is one more entry here, its clips
-// in moves.js and its model in data/weapons.json. How many the buttons have room for: MOST in sim.js.
-// After a change: npm run roster (prints the same as a table). After a change of timing or reach also: node tools/blades.mjs.
+// in moves.js and its model in data/weapons/models.json. How many the buttons have room for: MOST in sim.js.
+// After a change: npm run roster (prints the same as a table). After a change of timing, reach or hitLine also: node tools/blades.mjs.
 // What all weapons have in common stays where it is used: SPECIAL, IMPACT, CRITICAL, RIPOSTE and THROW in moves.js, RULES in sim.js,
 // BACKSTAB in backstab.js. They read their numbers per weapon from here, with each.
 //
@@ -19,6 +19,8 @@
 // critical strike costs no posture: it ends the stagger.
 // backstab: how near a strike from behind can start. A little less than for someone on one knee.
 // riposte: how far apart two fighters can stand for the first attack after a parry to land.
+// hitLine: the part that strikes, as [from, tip, out] in centimetres: along the shaft from the right hand,
+// and how far out of it an axe's edge is. The view draws the streak along it.
 // dust: how large the cloud is where it meets the floor.
 // throw: it leaves at speed m/s, keeps that for fast metres, then slows down evenly to slow m/s at range, metres along the floor. spin:
 // turns per second at the start, slowing down with it (0 flies point first).
@@ -41,6 +43,7 @@ export const WEAPON = {
     critical: { damage: 45, from: 2.4, contact: 1.3, hurt: 'struck', streak: 0.06 },
     backstab: 1.9,
     riposte: 2.28,
+    hitLine: [14.8, 108.25, 0],
     dust: 1,
     throw: { speed: 22, fast: 6, slow: 6, range: 15, spin: 3.9, damage: 20, posture: 20 },
   },
@@ -66,6 +69,7 @@ export const WEAPON = {
     critical: { damage: 54, from: 2.5, contact: 1.4, hurt: 'struckDown', streak: 0.15, slams: true },
     backstab: 2.0,
     riposte: 2.46,
+    hitLine: [54, 104, 30],
     dust: 1.35,
     throw: { speed: 18, fast: 4.5, slow: 5, range: 12, spin: 3, damage: 30, posture: 33 },
   },
@@ -92,6 +96,7 @@ export const WEAPON = {
     critical: { damage: 40, from: 3.0, contact: 1.85, hurt: 'struck', streak: 0.06 },
     backstab: 2.5,
     riposte: 2.94,
+    hitLine: [114, 154, 0],
     dust: 0.9,
     throw: { speed: 28, fast: 7.5, slow: 9, range: 20, spin: 0, damage: 18, posture: 24 },
   },
