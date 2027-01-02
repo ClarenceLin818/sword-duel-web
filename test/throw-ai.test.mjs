@@ -1,7 +1,7 @@
 // The AI opponent and throws that are drawn back: it draws its own, and gets out of the way of others'.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, pack, loadWeapons, THROW, WEAPON_IDS } from '../js/sim.js'; import { Bot, PRESETS } from '../js/bot.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { Sim, pack, loadWeapons, THROW, WEAPON_IDS } from '../js/rules/sim.js'; import { Bot, PRESETS } from '../js/rules/bot.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const chance=seed => () => (seed=(seed*16807)%2147483647)/2147483647;
 const duel=(set, seed, w=0) => { const d=new Sim({ endless:true }); d.s.phase='fight'; const [a,b]=d.s.f; a.w=b.w=WEAPON_IDS[w]; a.x=-2.5; b.x=2.5; a.z=b.z=0; return [d,new Bot(set,chance(seed))]; };

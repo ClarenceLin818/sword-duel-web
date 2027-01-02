@@ -1,11 +1,11 @@
-// covers: js/edges.js
+// covers: js/rules/edges.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
-import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/sim.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
+import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/rules/sim.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
 loadWeapons();
-import { SPOTS, place } from '../js/jump-spots.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { SPOTS, place } from '../js/definitions/jump-spots.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const alone=(Sim, opts={}, keep=[]) => { const g=new Sim({ seed:4, ...opts }); g.begin([0]); for (let i=1;i<g.s.f.length-1;i++) if (!keep.includes(i)) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9 }); return g; };
 const put=(g, x, z) => Object.assign(g.p,{ x, z, lx:x, lz:z, vx:0, vz:0 }), feet=g => g.p.aloft?g.p.base+soar(g.p):g.land.ground(g.p.x,g.p.z);
 // Runs from here towards a, jumps after so many ticks, and goes on until the player is down. Comes back with how far the jump went.

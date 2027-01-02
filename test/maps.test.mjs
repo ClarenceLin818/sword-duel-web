@@ -1,11 +1,11 @@
 // What has to be true of every map, whichever it is: a new one is checked by this as soon as its card is in catalog.js. And of the list itself: names, numbers, files, and that each level works without the others.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { textOf, importsOf, fetchesOf } from '../tools/scripts.mjs';
-import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/catalog.js';
-import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS } from '../js/sim.js';
-import { CAST, ROADS } from '../js/registry.js'; import { RUN, drawn, runCard } from '../js/run.js'; import { stageOf, runOf } from '../js/lands.js'; import { DEFAULT_KEYS } from '../js/input.js';
-import { Session } from '../js/session.js'; import { Recorder, replay, write, read } from '../js/log.js';
+import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/definitions/catalog.js';
+import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
+import { CAST, ROADS } from '../js/definitions/registry.js'; import { RUN, drawn, runCard } from '../js/rules/run.js'; import { stageOf, runOf } from '../js/engines/lands.js'; import { DEFAULT_KEYS } from '../js/app/input.js';
+import { Session } from '../js/online/session.js'; import { Recorder, replay, write, read } from '../js/online/log.js';
 const early=LEVELS.filter(l => has({ level:l.id })).length; await needAll();
-import { LANDS, landOf } from '../js/lands.js'; import { PICTURES } from '../js/level-map.js'; import { SPOTS } from '../js/jump-spots.js'; import { TIERS } from '../js/numbers.js'; import { MOBS } from '../js/mobs.js'; import { BOSSES } from '../js/bosses.js';
+import { LANDS, landOf } from '../js/engines/lands.js'; import { PICTURES } from '../js/drawing/level-map.js'; import { SPOTS } from '../js/definitions/jump-spots.js'; import { TIERS } from '../js/definitions/numbers.js'; import { MOBS } from '../js/engines/mobs.js'; import { BOSSES } from '../js/engines/bosses.js';
 loadWeapons();
 import { due } from './due.js';
 const file=f => new URL('../'+f,import.meta.url), once=(list, what) => assert.equal(new Set(list).size,list.length,`${what}: ${list}`), game=(id, more={}) => { const g=new (landOf(id).Sim)({ seed:4, ...more }); g.begin(Array(more.players||1).fill(0)); return g; };
@@ -37,7 +37,7 @@ for (const L of LANDS) {
   test(`maps, ${L.id}: its land can be forgotten and comes back the same`, async () => { const l=game(L.id).land; l.ground(5,0); const V=JSON.stringify(l.V), n=l.TRI.length; assert.ok(n>1000); l.forget(); assert.equal(l.V.length,0); l.ground(5,0); assert.equal(l.TRI.length,n); assert.equal(JSON.stringify(l.V),V); }); }
 
 // Each in a process of its own, with nothing else fetched: if a level leaned on another one's files, it would play differently there, or not at all.
-const PLAY=`const at=f => process.argv[1]+f; const { need, needAll, LEVELS }=await import(at('js/catalog.js')), id=process.argv[2], all=process.argv[3]==='all'; await (all?needAll():need({ level:id },false)); const S=await import(at('js/sim.js')), { landOf }=await import(at('js/lands.js')), { readFileSync }=await import('node:fs'); S.loadWeapons();
+const PLAY=`const at=f => process.argv[1]+f; const { need, needAll, LEVELS }=await import(at('js/definitions/catalog.js')), id=process.argv[2], all=process.argv[3]==='all'; await (all?needAll():need({ level:id },false)); const S=await import(at('js/rules/sim.js')), { landOf }=await import(at('js/engines/lands.js')), { readFileSync }=await import('node:fs'); S.loadWeapons();
 const g=new (landOf(id).Sim)({ seed:9, god:true }); g.begin([0]); let r=5; const rnd=() => (r=r*16807%2147483647)/2147483647; const M=g.land.MOBS; for (let k=0;k<M.length;k+=3) { const f=g.s.f[k+1]; Object.assign(g.p,{ x:f.x-2, z:f.z, lx:f.x-2, lz:f.z, sx:f.x-2, sz:f.z, up:f.up||0, top:!!f.top, state:'free' }); for (let i=0;i<150;i++) g.tick([S.pack({ loose:true, yaw:Math.PI/2, forward:rnd()<.4?1:0, attack:rnd()<.2, block:rnd()<.2 })]); }
 let h=0; for (const c of JSON.stringify(g.s)) h=h*31+c.charCodeAt(0)|0; console.log(h);`;
 { const run=promisify(execFile), play=(id, how) => run(process.execPath,['--input-type=module','-e',PLAY,file('').href,id,how]).then(r => r.stdout.trim());

@@ -1,8 +1,8 @@
-// The chest class (js/chests.js): what is in the chests, drawn anew for each game by the tier of the chest, and what every chest does.
+// The chest class (js/rules/chests.js): what is in the chests, drawn anew for each game by the tier of the chest, and what every chest does.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { textOf } from '../tools/scripts.mjs';
-import { loadWeapons, pack } from '../js/sim.js'; import { needAll, LEVELS as CARDS } from '../js/catalog.js'; await needAll(); loadWeapons();
-import { LOOT, LOOK, TIER, BOX, Chest, dealt, purseOf, picked, lookOf } from '../js/chests.js'; import { ITEM, has, of } from '../js/items.js';
-import { IslandSim, trail } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
+import { loadWeapons, pack } from '../js/rules/sim.js'; import { needAll, LEVELS as CARDS } from '../js/definitions/catalog.js'; await needAll(); loadWeapons();
+import { LOOT, LOOK, TIER, BOX, Chest, dealt, purseOf, picked, lookOf } from '../js/rules/chests.js'; import { ITEM, has, of } from '../js/definitions/items.js';
+import { IslandSim, trail } from '../js/engines/island.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
 const LEVELS=[IslandSim,CanyonSim,KingdomSim,CastleSim], SEEDS=Array.from({ length:300 },(_,i) => i*7919+1), names=t => LOOT[t].map(e => e.item).sort(), file=textOf;
 const SOULS=LOOT[2][0].times, copy=x => JSON.parse(JSON.stringify(x));
 test('chests: on every map each chest of tier 1 holds sometimes a healing pot, sometimes Souls and sometimes the spin attack, about equally often', () => {

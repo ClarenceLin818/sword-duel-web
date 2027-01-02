@@ -1,9 +1,9 @@
-// Whom a mob goes for among several players (ISLAND.threat in js/island.js), asked for by Clarence after play testers found the mobs too easy to steer.
+// Whom a mob goes for among several players (ISLAND.threat in js/engines/island.js), asked for by Clarence after play testers found the mobs too easy to steer.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack } from '../js/sim.js';
-import { IslandSim, ISLAND, seat } from '../js/island.js';
-import { MOBS } from '../js/island-map.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack } from '../js/rules/sim.js';
+import { IslandSim, ISLAND, seat } from '../js/engines/island.js';
+import { MOBS } from '../js/content/isle/island-map.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const T=ISLAND.threat, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13), idle=pack({ loose:true }), go=(yaw, o={}) => pack({ loose:true, yaw, ...o });
 const game=(players=2, opts={}) => { const g=new IslandSim({ seed:4, players, ...opts }); g.begin(Array(players).fill(0)); return g; }, us=g => g.seats.map(i => g.s.f[i]);

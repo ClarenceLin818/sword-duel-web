@@ -1,7 +1,7 @@
 // Which clip is shown for deaths and critical strikes (ends.js), what the rules remember for it, and whose side everybody is on.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, RULES, ARMS, pack, NEUTRAL } from '../js/sim.js'; import { needAll } from '../js/catalog.js'; import { deathOf, strikeOn, struckDead, dying, CAUSES } from '../js/ends.js'; import { ATTACK_TYPES } from '../js/attack-types.js'; import { EFFECTS } from '../js/effects.js'; import { EXTRA } from '../js/moves.js';
-loadWeapons(); await needAll(); const { MOBS }=await import('../js/mobs.js'), { BOSSES }=await import('../js/bosses.js'), { LANDS }=await import('../js/lands.js'), { KITS }=await import('../js/boss.js');
+import { loadWeapons, RULES, ARMS, pack, NEUTRAL } from '../js/rules/sim.js'; import { needAll } from '../js/definitions/catalog.js'; import { deathOf, strikeOn, struckDead, dying, CAUSES } from '../js/definitions/ends.js'; import { ATTACK_TYPES } from '../js/definitions/attack-types.js'; import { EFFECTS } from '../js/rules/effects.js'; import { EXTRA } from '../js/definitions/moves.js';
+loadWeapons(); await needAll(); const { MOBS }=await import('../js/engines/mobs.js'), { BOSSES }=await import('../js/engines/bosses.js'), { LANDS }=await import('../js/engines/lands.js'), { KITS }=await import('../js/engines/boss.js');
 const causes=CAUSES(ATTACK_TYPES,EFFECTS), WHO=[...MOBS.slice(1),...BOSSES];
 
 test('ends: the most special clip that is there counts, and everybody has one for any death', () => { const have=(...n) => k => n.includes(k);

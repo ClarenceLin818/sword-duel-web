@@ -1,12 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
-import { KNIGHT } from '../js/knight.js';
-import { MountedSim, MOUNTED, CHARGE, rides, reddens } from '../js/mounted.js';
-import { MOUNTED_MOVES as M, MOUNTED_CLIPS, bossPose, bossBones, tread, paceOf } from '../js/mounted-moves.js';
-import { PARTS } from '../js/mounted-model.js';
+import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES, FLOORS, WEAPON_IDS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
+import { KNIGHT } from '../js/content/kingdom/knight/knight.js';
+import { MountedSim, MOUNTED, CHARGE, rides, reddens } from '../js/content/kingdom/mounted/mounted.js';
+import { MOUNTED_MOVES as M, MOUNTED_CLIPS, bossPose, bossBones, tread, paceOf } from '../js/content/kingdom/mounted/mounted-moves.js';
+import { PARTS } from '../js/content/kingdom/mounted/mounted-model.js';
 
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const COMBO=['hew','cross','trample'];
 // He stands in the middle and looks at the player, d metres away.
@@ -35,7 +35,7 @@ test('mounted: nobody stands inside the horse, from the front, the side or behin
 test('mounted: he can be struck from behind, but not at a gallop, and keeps his back turned', () => { const g=face(2.3), [a,b]=g.s.f; a.z=-2.3; a.face=0; assert.ok(g.exposed(b)); g.tick(pack({ attack:true }),NEUTRAL); const was=b.face; for (let i=0;i<120&&!g.events.some(e => e.kind==='hit');i++) g.tick(NEUTRAL,NEUTRAL); assert.ok(b.backed); assert.equal(b.face,was); assert.ok(b.health<b.most);
   const h=face(9,{ map:1 }), c=h.s.f[1]; h.begins(c,h.s.f[0],'ridedown'); while (!rides(c)) h.tick(pack(h.keys),NEUTRAL); assert.ok(!h.exposed(c)); });
 // A level has none of him yet, so Orc Canyon's Bullhorns are mounted knights here.
-const { trail }=await import('../js/island.js'), { LAND, OBJECTS }=await import('../js/canyon-map.js'), { TrollSim }=await import('../js/troll.js'), { wakes }=await import('../js/mounted.js');
+const { trail }=await import('../js/engines/island.js'), { LAND, OBJECTS }=await import('../js/content/canyon/canyon-map.js'), { TrollSim }=await import('../js/content/canyon/troll/troll.js'), { wakes }=await import('../js/content/kingdom/mounted/mounted.js');
 const PLACES=LAND.MOBS.map(m => ({ ...m, kind:m.kind==='bullhorn'?'mounted':'troll' })), RIDERS=PLACES.flatMap((m,i) => m.kind==='mounted'?[i]:[]), OTHER={ name:'Troll', Sim:TrollSim, wide:.52, tall:1.25 };
 const LEVEL=trail({ land:{ ...LAND, MOBS:PLACES }, objects:OBJECTS, map:6, far:232, boss:{ ...MOUNTED, radius:.8 }, kinds:{ troll:OTHER, mounted:{ name:'Mounted Knight', Sim:MountedSim, wide:.75, tall:1.45, turns:2.6, wakes } } });
 const alone=k => { const g=new LEVEL.Sim({ seed:4 }); g.begin([0]); for (const i of g.mobs) if (i!==k+1&&i!==g.mobs.length) Object.assign(g.s.f[i],{ state:'dead', health:0, t:9, x:-300, z:-300 }); return g; };

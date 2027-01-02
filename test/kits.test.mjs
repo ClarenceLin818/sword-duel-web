@@ -1,8 +1,8 @@
 // What every boss and every big mob must have, so that a new one can't be missing something the others got.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
-import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/rules/sim.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/engines/boss.js';
+import { TYPES, NUMBERS } from '../js/definitions/numbers.js'; import { MobSim, charging } from '../js/engines/blocks.js'; import { drills } from '../js/rules/drills.js'; import { PIECES } from '../js/sound/music.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const ONE=['Scoutmaster','Troll Chieftain']; // has a single phase, as Clarence chose
 const BIG=MOBS.filter(m => m.kit), kits=[...BOSSES,...BIG];

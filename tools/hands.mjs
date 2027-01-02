@@ -2,14 +2,14 @@
 // The report "Natural weapon handling", approved by Clarence, 31 Dec 2026. It changes nothing; tools/census.mjs holds the counts.
 //   node tools/hands.mjs                 everybody        node tools/hands.mjs orcaxe troll   only these        --json  as data
 // Columns for each hand: neck: the nearest it comes to the base of the neck. ext: how stretched the arm is at the hit (1 = straight). elbow: the highest the elbow stands above the shoulder while the hand is below it.
-// body: how deep a fist, a forearm or the weapon goes into the trunk or the head of whoever holds it, and for how long; the trunk is a capsule from the hips to the neck and the head a ball, in the sizes of the rule `body` in js/handling.js, a little less, so that touching doesn't count. swing: how fast an elbow goes round the line from shoulder to hand, degrees a second, and when.
+// body: how deep a fist, a forearm or the weapon goes into the trunk or the head of whoever holds it, and for how long; the trunk is a capsule from the hips to the neck and the head a ball, in the sizes of the rule `body` in js/definitions/handling.js, a little less, so that touching doesn't count. swing: how fast an elbow goes round the line from shoulder to hand, degrees a second, and when.
 // past: how far the weapon points on beyond the arms at the end of a chop, degrees (0: one line, below 0 it is still held back).
 // wrist: the smallest angle between forearm and weapon (180 = in line, 90 = square, under 60 = folded back). free: a hand that is on no weapon; only neck and elbow of hands on a weapon count.
 import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { forNode, urlOf } from './scripts.mjs';
 const here=f => new URL('../'+f,import.meta.url);
-const { solve, J }=await import(forNode('pose','\nexport { J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/moves.js')), S=await import(here('js/sim.js'));
-const { BODY_SMALL, bodyOf }=await import(here('js/handling.js')), { needAll }=await import(here('js/catalog.js')); S.loadWeapons(); await needAll(); const { ARMS, WEAPON_IDS }=S;
-const { MOBS }=await import(here('js/mobs.js')), { BOSSES }=await import(here('js/bosses.js'));
+const { solve, J }=await import(forNode('pose','\nexport { J };')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA, MOVE_SETS, walkPose }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js'));
+const { BODY_SMALL, bodyOf }=await import(here('js/definitions/handling.js')), { needAll }=await import(here('js/definitions/catalog.js')); S.loadWeapons(); await needAll(); const { ARMS, WEAPON_IDS }=S;
+const { MOBS }=await import(here('js/engines/mobs.js')), { BOSSES }=await import(here('js/engines/bosses.js'));
 const add=(a,b,k=1) => a.map((v,i) => v+b[i]*k), sub=(a,b) => add(a,b,-1), dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], len=a => Math.hypot(...a), unit=a => { const l=len(a)||1; return a.map(v => v/l); };
 const angle=(a,b) => Math.acos(Math.max(-1,Math.min(1,dot(unit(a),unit(b)))))*180/Math.PI;
 // A hand is on a weapon when it is nearer than this to its line, in the big enemy's own measure (his fist and the shaft are about that thick).
@@ -32,7 +32,7 @@ function row(who, move, big, frames, hitAt, arm) {
   return o;
 }
 
-// The players and the enemies of their size: one skeleton, posed by js/pose.js.
+// The players and the enemies of their size: one skeleton, posed by js/definitions/pose.js.
 function small(who, id, rows) {
   const arm=56*1.06, type=ARMS[id].type, W=type==='sword'?{ walkPose }:MOVE_SETS[type];
   const frame=(t, q, clip) => { const r=q.root||0; q.fr[2]-=r; q.fl[2]-=r; q.root=0; if (q.go) q.go=[0,0,0]; const B=solve(q), P=k => { const v=J[k].clone().multiplyScalar(1.06).applyMatrix4(B[k]); return [v.x,v.y,v.z]; };
@@ -48,7 +48,7 @@ function small(who, id, rows) {
   }
 }
 
-// The big enemies: each places his own bones in his js/<id>-moves.js.
+// The big enemies: each places his own bones in his <id>-moves.js.
 async function giant(B, rows) {
   const K=B.kit, M=await import(urlOf(`${K.id==='toast'?'boss':K.id}-moves`)), B0=M.BODY, S1=M.SCALE||1, arm=(B0.upper?.length?B0.arm:B0.upper??B0.arm)+B0.fore;
   const frame=(t, q) => { const L=M.bossBones(q), hand=k => add(L['fore_'+k].at,L['fore_'+k].y,B0.fore), H={ r:hand('r'), l:hand('l') };
@@ -62,7 +62,7 @@ async function giant(B, rows) {
   if (M.bossWalk) rows.push(row(K.id,'walk',true,Array.from({ length:PHASES },(_,i) => frame(i,M.bossWalk(i/PHASES,1,0,1,0,0,{ hot:false, vx:0, vz:0 }))),null,arm));
 }
 
-// What nobody's own weapon may go through: see `body` in js/handling.js.
+// What nobody's own weapon may go through: see `body` in js/definitions/handling.js.
 const PROXY={ small:B => { const at=(k, v) => v.clone().multiplyScalar(1.06).applyMatrix4(B[k]).toArray(); return { trunk:[at('pelvis',J.pelvis),at('neck_01',J.neck_01)], ball:at('head',new Vector3(0,-1,142)), thick:BODY_SMALL.trunk*1.06, round:BODY_SMALL.head*1.06 }; },
   big:(S, L) => { const b=bodyOf(S,L); return b; } };
 const segPt=(p, a, b) => { const ab=sub(b,a), u=Math.max(0,Math.min(1,dot(sub(p,a),ab)/(dot(ab,ab)||1))); return len(sub(p,add(a,ab,u))); }, segSeg=(a, b, c, d) => { let m=1e9; for (let i=0;i<=20;i++) m=Math.min(m,segPt(add(a,sub(b,a),i/20),c,d)); return m; };

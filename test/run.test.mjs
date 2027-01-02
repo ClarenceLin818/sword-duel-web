@@ -1,12 +1,12 @@
 // A Run: what goes along from map to map, the chests that hold something one already has, the portal after the boss, and everybody being taken away to the next map.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, copyState, loft, STEP, TICK } from '../js/sim.js'; import { aimThrow, lands } from '../js/aim.js'; import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { STATS, LEVELS, points } from '../js/levels.js'; import { TYPES } from '../js/numbers.js';
-import { RUN, PORTAL, TELEPORT, packed, tidyPack, latecomer, handOver, runCard, drawn, beamed, AHEAD, geared } from '../js/run.js'; import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../js/lands.js'; import { codeIn, kindOf, newCode, Net } from '../js/net.js';
-import { CanyonSim } from '../js/canyon.js'; import { WAY } from '../js/area-level.js'; import { CastleSim } from '../js/castle.js'; import { KingdomSim } from '../js/kingdom.js'; import { THRONE, SPOTS, place } from '../js/throne.js';
-import { LAND as CANYON } from '../js/canyon-map.js'; import * as CASTLE from '../js/samurai-map.js'; import { LAND as KINGDOM } from '../js/kingdom-map.js';
+import { loadWeapons, pack, copyState, loft, STEP, TICK } from '../js/rules/sim.js'; import { aimThrow, lands } from '../js/rules/aim.js'; import { ISLAND } from '../js/engines/island.js'; import { Session } from '../js/online/session.js'; import { STATS, LEVELS, points } from '../js/definitions/levels.js'; import { TYPES } from '../js/definitions/numbers.js';
+import { RUN, PORTAL, TELEPORT, packed, tidyPack, latecomer, handOver, runCard, drawn, beamed, AHEAD, geared } from '../js/rules/run.js'; import { LANDS, landOf, tripOf, stageOf, runOf, singleOf } from '../js/engines/lands.js'; import { codeIn, kindOf, newCode, Net } from '../js/online/net.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js'; import { WAY } from '../js/engines/areas/area-level.js'; import { CastleSim } from '../js/content/castle/castle.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { THRONE, SPOTS, place } from '../js/content/kingdom/throne/throne.js';
+import { LAND as CANYON } from '../js/content/canyon/canyon-map.js'; import * as CASTLE from '../js/content/castle/samurai-map.js'; import { LAND as KINGDOM } from '../js/content/kingdom/kingdom-map.js';
 import { seedFor } from './sample/chests.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count, gives } from '../js/items.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count, gives } from '../js/definitions/items.js';
 loadWeapons();
 const DRAWN=drawn(1), at=n => ({ maps:DRAWN, at:n }); // the maps of a Run
 const MAPS=[['canyon',CanyonSim,CANYON,1,0],['castle',CastleSim,CASTLE,3,2]], USE=pack({ loose:true, map:ISLAND.box.button }), look=(more={}) => pack({ loose:true, yaw:Math.PI/2, ...more });

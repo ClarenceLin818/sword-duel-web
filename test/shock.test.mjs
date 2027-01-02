@@ -1,11 +1,11 @@
 // The shockwave every boss sends out when his second phase begins.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, copyState, NEUTRAL, RULES } from '../js/sim.js';
-import { BOSS, SHOCKWAVE, shocks, flares } from '../js/boss.js';
-import { BOSSES } from '../js/bosses.js';
-import { LANDS } from '../js/lands.js';
-import { drills } from '../js/drills.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, copyState, NEUTRAL, RULES } from '../js/rules/sim.js';
+import { BOSS, SHOCKWAVE, shocks, flares } from '../js/engines/boss.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { LANDS } from '../js/engines/lands.js';
+import { drills } from '../js/rules/drills.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const S=BOSS.shock, idle=n => Array(n).fill(NEUTRAL);
 // A boss who has just dropped to half his health, with players at these distances round him.

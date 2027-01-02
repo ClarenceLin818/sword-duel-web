@@ -1,14 +1,14 @@
-// covers: js/boss-gun.js
+// covers: js/engines/boss-gun.js
 // The Gods' offer: five deaths to the same boss, the shotgun on the ground, and the shotgun in a boss fight.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { pack, loadWeapons, NEUTRAL, copyState, RULES } from '../js/sim.js';
-import { BOSSES } from '../js/bosses.js';
-import { LANDS } from '../js/lands.js';
-import { ISLAND } from '../js/island.js';
-import { GIFT, died, nearGift } from '../js/gift.js';
-import { Session } from '../js/session.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, ITEM } from '../js/items.js';
+import { pack, loadWeapons, NEUTRAL, copyState, RULES } from '../js/rules/sim.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { LANDS } from '../js/engines/lands.js';
+import { ISLAND } from '../js/engines/island.js';
+import { GIFT, died, nearGift } from '../js/engines/gift.js';
+import { Session } from '../js/online/session.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, ITEM } from '../js/definitions/items.js';
 loadWeapons();
 const E=pack({ map:ISLAND.box.button }), FIRE=pack({ tool:ITEM.gun.no }), YES=pack({ map:GIFT.gives });
 const fight=(B, players=1) => { const sim=new B.Sim({ seed:5, players }); sim.begin(Array(players).fill(0),B.kit.spec.map); return sim; };

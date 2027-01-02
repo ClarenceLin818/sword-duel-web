@@ -1,10 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, WEAPON_IDS } from '../js/sim.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { CanyonSim } from '../js/canyon.js';
-import { KingdomSim } from '../js/kingdom.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { count } from '../js/items.js';
+import { loadWeapons, pack, WEAPON_IDS } from '../js/rules/sim.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { CanyonSim } from '../js/content/canyon/canyon.js';
+import { KingdomSim } from '../js/content/kingdom/kingdom.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { count } from '../js/definitions/items.js';
 loadWeapons();
 import { due } from './due.js';
 const TOP=14, SCOUTMASTER=13, game=(god, opts={}) => { const g=new IslandSim({ seed:4, god, ...opts }); g.begin([0]); return g; }, still=pack({ loose:true });

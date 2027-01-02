@@ -1,13 +1,13 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, copyState, pack, NEUTRAL, RULES, STEP, UNPARRYABLE, FLOORS } from '../js/sim.js';
-import { MOBS } from '../js/mobs.js';
-import { BOSSES } from '../js/bosses.js';
-import { WITCH, NAILS, VENOM, FLASK, KNIFE, HOW, flaskAt } from '../js/witch.js';
-import { POISON, healthy, dose, wears, gauge } from '../js/effects.js';
-import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, FEED, MAUL, SCALE, bossPose, bossBones, bossStretch, bossSticks, bossWalk, robe } from '../js/witch-moves.js';
-import { Session } from '../js/session.js';
-import { Recorder, replay, write, read, describe } from '../js/log.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, copyState, pack, NEUTRAL, RULES, STEP, UNPARRYABLE, FLOORS } from '../js/rules/sim.js';
+import { MOBS } from '../js/engines/mobs.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { WITCH, NAILS, VENOM, FLASK, KNIFE, HOW, flaskAt } from '../js/content/castle/witch/witch.js';
+import { POISON, healthy, dose, wears, gauge } from '../js/rules/effects.js';
+import { WITCH_MOVES as M, WITCH_CLIPS, WITCH_WILD, FEED, MAUL, SCALE, bossPose, bossBones, bossStretch, bossSticks, bossWalk, robe } from '../js/content/castle/witch/witch-moves.js';
+import { Session } from '../js/online/session.js';
+import { Recorder, replay, write, read, describe } from '../js/online/log.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 const WitchSim=BOSSES.find(b => b.kit.id==='witch').Sim; // as the game has her, with the shotgun for whoever is given it
 loadWeapons();
 const calm=(opts) => { const g=new WitchSim({ seed:5, ...opts }), n=g.opts.players; g.begin([0,1,2,0].slice(0,n)); while (g.s.phase==='count') g.tick(Array(Math.max(2,n)).fill(NEUTRAL)); const f=g.s.f[1]; f.wait=f.flitAt=1e9; g.events.length=0; return g; };

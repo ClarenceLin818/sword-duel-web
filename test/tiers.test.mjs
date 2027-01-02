@@ -1,9 +1,9 @@
 // The tiers of the maps: how many hits and parries every enemy takes, what they are worth and how hard they strike, on every map, in the level's own game.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons } from '../js/sim.js'; import { NUMBERS, TYPES, TIERS, COMPANY, ranked } from '../js/numbers.js'; import { STATS } from '../js/levels.js'; import { BossSim } from '../js/boss.js';
-import { IslandSim } from '../js/island.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js';
-import { MOBS as ISLE } from '../js/island-map.js'; import { LAND as ORCS } from '../js/canyon-map.js'; import { LAND as ROAD } from '../js/kingdom-map.js'; import { MOBS as CASTLE } from '../js/samurai-map.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons } from '../js/rules/sim.js'; import { NUMBERS, TYPES, TIERS, COMPANY, ranked } from '../js/definitions/numbers.js'; import { STATS } from '../js/definitions/levels.js'; import { BossSim } from '../js/engines/boss.js';
+import { IslandSim } from '../js/engines/island.js'; import { CanyonSim } from '../js/content/canyon/canyon.js'; import { KingdomSim } from '../js/content/kingdom/kingdom.js'; import { CastleSim } from '../js/content/castle/castle.js';
+import { MOBS as ISLE } from '../js/content/isle/island-map.js'; import { LAND as ORCS } from '../js/content/canyon/canyon-map.js'; import { LAND as ROAD } from '../js/content/kingdom/kingdom-map.js'; import { MOBS as CASTLE } from '../js/content/castle/samurai-map.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const MAPS=[[IslandSim,ISLE],[CanyonSim,ORCS.MOBS],[KingdomSim,ROAD.MOBS],[CastleSim,CASTLE]], COMBO=['slash1','slash2','slash3'];
 const each=fn => MAPS.forEach(([Sim,mobs],tier) => mobs.forEach((m,k) => { if (mobs.findIndex(o => o.kind===m.kind)===k) fn(Sim,m,k,tier); }));

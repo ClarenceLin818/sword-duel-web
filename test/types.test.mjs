@@ -1,8 +1,8 @@
 // covers: js/*-moves.js
-// Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
+// Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/definitions/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, gleam, tempo, RULES, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';
-import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();
+import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, gleam, tempo, RULES, warns, yellows, typeOf } from '../js/rules/sim.js'; import { CHARGED } from '../js/definitions/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/definitions/attack-types.js';
+import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js'; import { KITS, kitOf } from '../js/engines/boss.js'; import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 // Everybody, with the weapon he fights with: [name, a fresh fight against him, his entry in ARMS, his kit]
 const WHO=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))].map(m => { const make=opts => { const g=new m.Sim({ practice:true, seed:3, ...opts }); g.begin([0,0],0); g.s.phase='fight'; return g; }, f=make().s.f[1]; return { name:m.name, make, arms:ARMS[f.w], kit:kitOf(f) }; });

@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { camera } from './aim.js';
-import { loadWeapons, pack, RULES, ARMS } from '../js/sim.js';
-import { IslandSim, ISLAND } from '../js/island.js';
-import { SERGEANT } from '../js/sergeant.js';
-import { MOBS, CHESTS, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/island-map.js';
+import { loadWeapons, pack, RULES, ARMS } from '../js/rules/sim.js';
+import { IslandSim, ISLAND } from '../js/engines/island.js';
+import { SERGEANT } from '../js/content/isle/sergeant/sergeant.js';
+import { MOBS, CHESTS, SPAWN, SHOT, CAVE, at, open, ground, rock } from '../js/content/isle/island-map.js';
 import { seedFor } from './sample/chests.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { has, count, gives, takes } from '../js/items.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { has, count, gives, takes } from '../js/definitions/items.js';
 loadWeapons();
 const N=ISLAND.gun, SERG=10, MASTER=13, all=MOBS.map((_,k) => k+1).slice(0,13);
 const put=(f, x, z) => Object.assign(f,{ x, z, lx:x, lz:z }), kinds=(g,k) => g.events.filter(e => e.kind===k), hits=g => kinds(g,'hit').filter(e => e.move==='shotgun').map(e => e.by).sort((a,b) => a-b);

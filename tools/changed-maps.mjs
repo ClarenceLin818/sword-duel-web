@@ -1,6 +1,6 @@
 // Which levels a change belongs to, for the slow tests of single maps (test/due.js): test-quick leaves those out unless something of their map has changed.
 // A file is a level's own if its rules or its world bring it along, straight or through others, and neither all levels nor any enemy use it. So the area files belong to every map made of areas, and the level engine, the fight and the enemies to none: GitHub runs everything for those at every push.
-import path from 'node:path'; import { LEVELS, ENEMIES, CHIEFS } from '../js/catalog.js'; import { SCRIPTS, textOf, importsOf, fetchesOf } from './scripts.mjs';
+import path from 'node:path'; import { LEVELS, ENEMIES, CHIEFS } from '../js/definitions/catalog.js'; import { SCRIPTS, textOf, importsOf, fetchesOf } from './scripts.mjs';
 const brings=memo(f => importsOf(textOf(f)));
 function memo(fn) { const had=new Map(); return k => { if (!had.has(k)) had.set(k,fn(k)); return had.get(k); }; }
 const reach=roots => { const all=new Set(roots); for (const f of all) for (const g of brings(f)) all.add(g); return all; };

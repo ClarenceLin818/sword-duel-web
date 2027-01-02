@@ -1,9 +1,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { loadWeapons, pack, NEUTRAL } from '../js/sim.js';
-import { BOSSES } from '../js/bosses.js';
-import { ISLAND } from '../js/island.js';
-import { needAll } from '../js/catalog.js'; await needAll();
-import { count } from '../js/items.js';
+import { loadWeapons, pack, NEUTRAL } from '../js/rules/sim.js';
+import { BOSSES } from '../js/engines/bosses.js';
+import { ISLAND } from '../js/engines/island.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
+import { count } from '../js/definitions/items.js';
 loadWeapons();
 const heal=pack({ item:ISLAND.pot.no });
 const fight=(B, opts={}) => { const g=new B.Sim({ seed:1, ...opts }), n=opts.players||1; g.begin(Array(n).fill('quillblade')); const all=a => n>1?g.tick([a,...Array(n-1).fill(NEUTRAL)]):g.tick(a,NEUTRAL); while (g.s.phase!=='fight') all(NEUTRAL); g.s.f[1].wait=1e9; return [g,all]; };

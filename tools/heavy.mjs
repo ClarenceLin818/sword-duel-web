@@ -3,7 +3,7 @@
 //   node tools/heavy.mjs                everybody        node tools/heavy.mjs troll   only these        --json  as data
 // A value with ! misses its target.
 import { fileURLToPath } from 'node:url'; import { urlOf } from './scripts.mjs';
-import { needAll } from '../js/catalog.js'; import { loadWeapons } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js';
+import { needAll } from '../js/definitions/catalog.js'; import { loadWeapons } from '../js/rules/sim.js'; import { BOSSES } from '../js/engines/bosses.js'; import { MOBS } from '../js/engines/mobs.js';
 await needAll(); loadWeapons();
 const DT=1/120, deg=180/Math.PI;
 // Who hits with his own hands or claws: no shaft to turn and no edge to roll.

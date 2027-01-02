@@ -1,8 +1,8 @@
 // How everybody's arms and fists are placed (handling.js), step 2c-2 of the plan for weapon handling, approved by Clarence, 31 Dec 2026: one place for all, and its rules, which are switched on one by one (2c-3).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { register } from 'node:module';
 register('data:text/javascript,'+encodeURIComponent(`export const resolve=(name,context,next) => name==='three'?{ url:${JSON.stringify(new URL('../vendor/three.min.js',import.meta.url).href)}, shortCircuit:true }:next(name,context);`));
-import { HANDLING, clear, stretch, lowered, lined, freed } from '../js/handling.js'; import { SCRIPTS, textOf, urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/catalog.js'; import { ARMS, loadWeapons } from '../js/sim.js'; import { samplePose, EXTRA } from '../js/moves.js';
-const { solve, NECK, WRIST }=await import('../js/pose.js'), { Vector3 }=await import('three'); loadWeapons(); await needAll();
+import { HANDLING, clear, stretch, lowered, lined, freed } from '../js/definitions/handling.js'; import { SCRIPTS, textOf, urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/definitions/catalog.js'; import { ARMS, loadWeapons } from '../js/rules/sim.js'; import { samplePose, EXTRA } from '../js/definitions/moves.js';
+const { solve, NECK, WRIST }=await import('../js/definitions/pose.js'), { Vector3 }=await import('three'); loadWeapons(); await needAll();
 const BIG=['boss','orc','paladin','shogun','bullhorn','mounted','sumo','scoutmaster','witch','archer','wizard','troll','chieftain','grandwizard'], len=(a, b) => Math.hypot(...a.map((v,i) => v-b[i]));
 
 test('handling: every rule is on', () => { for (const [k,r] of Object.entries(HANDLING)) assert.equal(r.on,true,k); assert.equal(stretch(1,.99),HANDLING.arm.most); const v=[0,0,.01]; assert.equal(clear(v,[0,0,0],1,0),v); });

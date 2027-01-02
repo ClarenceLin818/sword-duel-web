@@ -1,8 +1,8 @@
 // Throws with the free camera go to what is under the reticle, and a throw that kills stays in the body. Asked for by Clarence.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/sim.js'; import { solve, aimThrow, under, lands } from '../js/aim.js'; import { flight } from '../js/moves.js';
-import { BrawlSim } from '../js/brawl.js'; import { LANDS } from '../js/lands.js';
-import { needAll } from '../js/catalog.js'; await needAll();
+import { Sim, pack, loadWeapons, loft, lofted, LOFT, THROW, WEAPON_IDS, NEUTRAL, SIGHT } from '../js/rules/sim.js'; import { solve, aimThrow, under, lands } from '../js/rules/aim.js'; import { flight } from '../js/definitions/moves.js';
+import { BrawlSim } from '../js/rules/brawl.js'; import { LANDS } from '../js/engines/lands.js';
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const far=(w, draw) => THROW[w].range*(1+THROW.draw.range*draw), near=(a, b, by, what) => assert.ok(Math.abs(a-b)<=by,`${what}: ${a.toFixed(3)} instead of ${b.toFixed(3)}`);
 // A camera like view.js has it, over the right shoulder and behind, that looks at a place.

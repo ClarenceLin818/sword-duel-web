@@ -1,14 +1,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/sim.js';
-import { MOBS, mobOf } from '../js/mobs.js';
+import { loadWeapons, pack, NEUTRAL, RULES, FLOORS, UNPARRYABLE, ARMS } from '../js/rules/sim.js';
+import { MOBS, mobOf } from '../js/engines/mobs.js';
 
-import { SCOUT } from '../js/scout.js';
-import { HOW } from '../js/blocks.js';
-import { WizardSim, WIZARD, STAFF, FIRE } from '../js/wizard.js';
-import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, SCALE, ROBE, robe, bossPose, bossBones, bossWalk, bossStretch, bossSticks } from '../js/wizard-moves.js';
-import { PARTS, PAINT } from '../js/wizard-model.js';
+import { SCOUT } from '../js/content/isle/scout/scout.js';
+import { HOW } from '../js/engines/blocks.js';
+import { WizardSim, WIZARD, STAFF, FIRE } from '../js/content/kingdom/wizard/wizard.js';
+import { WIZARD_MOVES as M, WIZARD_CLIPS, THROWN, SCALE, ROBE, robe, bossPose, bossBones, bossWalk, bossStretch, bossSticks } from '../js/content/kingdom/wizard/wizard-moves.js';
+import { PARTS, PAINT } from '../js/content/kingdom/wizard/wizard-model.js';
 
-import { needAll } from '../js/catalog.js'; await needAll();
+import { needAll } from '../js/definitions/catalog.js'; await needAll();
 loadWeapons();
 const face=(d, opts={}) => { const map=opts.map||0, g=new WizardSim({ seed:5, ...opts }); g.begin([opts.w||0,0],map); while (g.s.phase==='count') g.tick(pack({ map, weapon:opts.w||0 }),NEUTRAL); const [a,b]=g.s.f; b.wait=1e9; b.x=b.z=b.face=0; a.x=0; a.z=d; a.face=Math.PI; g.events.length=0; return g; };
 const run=(g, k, press=() => ({})) => { const [a,b]=g.s.f; g.begins(b,a,k); b.spLead=0; for (let i=0;i<400&&(b.state==='attack'||g.s.freeze>0);i++) g.tick(pack(press(b.t,b)),NEUTRAL); return g; };

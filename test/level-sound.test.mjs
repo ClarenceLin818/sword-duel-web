@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readdirSync } from 'node:fs';
-import { partAt, levelSound } from '../js/level-sound.js'; import { LANDS } from '../js/lands.js'; import { PLANS } from '../js/registry.js';
-import { urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/catalog.js'; await needAll(); for (const id of ['island','canyon','kingdom','samurai']) await import(urlOf(id+'-sound'));
+import { partAt, levelSound } from '../js/sound/level-sound.js'; import { LANDS } from '../js/engines/lands.js'; import { PLANS } from '../js/definitions/registry.js';
+import { urlOf } from '../tools/scripts.mjs'; import { needAll } from '../js/definitions/catalog.js'; await needAll(); for (const id of ['island','canyon','kingdom','samurai']) await import(urlOf(id+'-sound'));
 const at=f => new URL('../sounds/level/'+f,import.meta.url), files=P => [...Object.keys(P.loops).map(k => 'bed-'+k),...P.singles.flatMap(o => o.files),...Object.values(P.phrases).map(k => 'phrase-'+k)];
 
 test('every plan belongs to a level, has all its files, and no file is left over',() => { const used=new Set();

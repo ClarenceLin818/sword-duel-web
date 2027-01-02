@@ -2,7 +2,7 @@
 //   git worktree add ../before origin/main
 //   node tools/film.mjs /tmp/film --before ../before toast,smash,2.6 orcaxe,slash1,1.6 quillblade,dashAttack,2
 // --close: only him, near and from ahead, through the whole move, to judge how he holds his weapon: before and after beside each other in one clip.
-// --also neck.near=.5: with --close one more picture, of this copy with another number in js/handling.js, so that Clarence can choose between them.
+// --also neck.near=.5: with --close one more picture, of this copy with another number in js/definitions/handling.js, so that Clarence can choose between them.
 // --stills: no clips but four pictures of each attack with the same camera, before above after: as he stands, drawn back, at the hit and at the end of the blow. A tenth of the time, for looking while you draw.
 // An attack out of a dash or a roll is filmed with the dash or the roll before it, at real buttons, and every close clip runs on until he stands ready again.
 // An attack is who,move,distance[,hot]. who: a player's weapon, a mob or a boss, by its id. distance: in metres between the two. hot: 1 for a boss in the second phase. Without --before only the copy this tool is in is filmed.
@@ -17,7 +17,7 @@ const { chromium }=need(found);
 
 // The page that does the filming. It is built here and served from the copy that is filmed, so that both copies are filmed the same way.
 const PAGE=`<!doctype html><html data-version="1"><canvas id=c width=640 height=520></canvas><script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script><script type=module>
-import * as T from 'three'; import { View } from './js/view.js'; import * as S from './js/sim.js'; import { BOSSES } from './js/bosses.js'; import { MOBS } from './js/mobs.js'; import { needAll } from './js/catalog.js'; import * as H from './js/handling.js';
+import * as T from 'three'; import { View } from './js/drawing/view.js'; import * as S from './js/rules/sim.js'; import { BOSSES } from './js/engines/bosses.js'; import { MOBS } from './js/engines/mobs.js'; import { needAll } from './js/definitions/catalog.js'; import * as H from './js/definitions/handling.js';
 const get=u => fetch(u).then(r => r.json()); await needAll(true); S.loadWeapons(); const fighters=await get('data/fighters.json'), weapons=await get('data/weapons.json'), faces=await new T.TextureLoader().loadAsync('img/faces.png');
 window.film=async (who, move, d, hot, close, label, also, stills) => { close||=stills;
   if (also) { const [,rule,key,n]=also.match(/^(\\w+)\\.(\\w+)=(.+)$/); H.HANDLING[rule][key]=+n; }
