@@ -47,7 +47,7 @@ function drawn(m) {
 const reach=(q, chest, s, k, [out,up,far,curl,e]) => { q[s]=add(put(chest,[BODY.shoulder[0]*k,BODY.shoulder[1]-BODY.spine,0]),(v => chest.x.map((_,j) => chest.x[j]*v[0]+chest.y[j]*v[1]+chest.z[j]*v[2]))(aimed(out*k,up)),far); if (q[s][1]<.035) q[s][1]=.035; q[s+'c']=curl; q[s+'e']=e; };
 export function bossPose(clip, t, far=1) {
   if (clip.gait==='crawl') return { ...sprinting(clip,t), led:ledAt(clip,t), low:lowOf(clip) };
-  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), old=clip.shifts?+(t>clip.burst):+!!clip.old, q={ led:ledAt(clip,t), low:lowOf(clip), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], aside:0, low:track(L.low,t)[0], old, spin:0, up:0, fr:clip.footing[0](t), fl:clip.footing[1](t) };
+  t=Math.max(0,Math.min(clip.total,t)); const L=clip.lines, h=track(L.head,t), old=clip.shifts?+(t>clip.burst):+!!clip.old, q={ led:ledAt(clip,t), p:track(L.hips,t), c:track(L.body,t), turn:track(L.body,t+LEAD)[1]*.55, look:h[0], tilt:h[1], jaw:h[2], aside:0, low:track(L.low,t)[0], old, spin:0, up:0, fr:clip.footing[0](t), fl:clip.footing[1](t) };
   if (clip.shakes) for (const [a,b,much] of clip.shakes) { const k=ease((t-a)/.08)*(1-ease((t-b+.12)/.12)); q.look+=much*k*Math.sin(t*61); q.tilt+=much*1.3*k*Math.sin(t*47); q.c[1]+=much*.5*k*Math.sin(t*39); q.c[2]+=much*.35*k*Math.sin(t*53); }
   if (clip.air) { const [y]=track(clip.air,t); q.p[1]+=y; q.fr[1]+=y; q.fl[1]+=y; } // air: how high a leap carries all of her
   const chest=trunk(q).chest; for (const [s,k] of [['r',1],['l',-1]]) reach(q,chest,s,k,track(L[s],t));
