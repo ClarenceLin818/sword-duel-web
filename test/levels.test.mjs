@@ -3,10 +3,10 @@ import { Sim, loadWeapons, pack, copyState, RULES, STEP, ARMS, WEAPON_IDS, rate,
 import { pace } from '../js/boss.js';
 import { IslandSim, ISLAND } from '../js/island.js';
 import { ranked } from '../js/numbers.js'; import { LEVELS, STATS, outfit, points, level, price, buy, refuses, harder } from '../js/levels.js';
-import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { LAND as ORCS } from '../js/canyon-map.js'; import { MOBS as KINGDOM_MOBS } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
+import { MOBS, SPAWN, at } from '../js/island-map.js'; import { CanyonSim } from '../js/canyon.js'; import { KingdomSim } from '../js/kingdom.js'; import { CastleSim } from '../js/castle.js'; import { LAND as ORCS } from '../js/canyon-map.js'; import { LAND as ROAD } from '../js/kingdom-map.js'; import { MOBS as CASTLE_MOBS } from '../js/samurai-map.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 import { has, count } from '../js/items.js';
-const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,ORCS.MOBS],[KingdomSim,KINGDOM_MOBS],[CastleSim,CASTLE_MOBS]];
+const COSTS=LEVELS.costs, LISTS=()=>[[IslandSim,MOBS],[CanyonSim,ORCS.MOBS],[KingdomSim,ROAD.MOBS],[CastleSim,CASTLE_MOBS]];
 loadWeapons();
 const game=(opts={}, w=0) => { const g=new IslandSim({ seed:4, ...opts }); g.begin(Array(opts.players||1).fill(w)); return g; }, press=(o={}) => pack({ loose:true, yaw:0, ...o });
 const kinds=(g, k) => g.events.filter(e => e.kind===k), learn=(p, ...n) => { STATS.forEach((s,i) => p[s.field]=n[i]||0); return outfit(p,{ ...p }); }, BUY={ health:2, posture:3, damage:4, speed:5 };
@@ -23,7 +23,7 @@ test('levels: there is no limit, Souls alone decide how often one levels up, als
     const was=me(); was.health=0; g.set(was,'dead'); for (let i=0;i<60*8&&me()===was;i++) g.tick(all(0)); assert.notEqual(me(),was); for (let k=0;k<8;k++) { g.tick(all(2+k%4)); g.tick(all(0)); } assert.equal(up(),20);
     const other=g.s.f[g.seats[1]]; assert.equal(STATS.reduce((n,s) => n+points(other,s),0),0); assert.equal(refuses(other,g.costs),'poor'); } });
 test('levels: a Run gives about six levels on every map, the first tier is enough for more than three before the boss, and each level costs more than the one before by the same step', () => {
-  const p=outfit({}); let n=0; for (const [tier,list] of [[1,ORCS.MOBS],[2,KINGDOM_MOBS],[3,CASTLE_MOBS]]) { let got=0; for (const m of list) { if (m===list.at(-1)&&tier===1) assert.ok(got>=3); p.souls+=ranked(m.kind,tier).souls; while (buy(p,STATS[n%4],COSTS)) { n++; got++; } } assert.ok(got>=5&&got<=8,`${got} on tier ${tier}`); }
+  const p=outfit({}); let n=0; for (const [tier,list] of [[1,ORCS.MOBS],[2,ROAD.MOBS],[3,CASTLE_MOBS]]) { let got=0; for (const m of list) { if (m===list.at(-1)&&tier===1) assert.ok(got>=3); p.souls+=ranked(m.kind,tier).souls; while (buy(p,STATS[n%4],COSTS)) { n++; got++; } } assert.ok(got>=5&&got<=8,`${got} on tier ${tier}`); }
   const q=outfit({}); q.souls=1e6; for (let k=0;k<10;k++) { assert.equal(price(q,COSTS),COSTS.first+k*COSTS.more); assert.ok(buy(q,STATS[k%4],COSTS)); } assert.ok(COSTS.more>0); });
 test('levels: whoever is beaten pays once, and everyone in the game gets all of it', () => {
   for (const players of [1,3]) { const g=game({ players }), m=facing(g,1); m.health=1; g.J[0].resolve(0,'slash1'); assert.equal(m.state,'dead'); for (let i=0;i<30;i++) g.tick(g.seats.map(() => press())); for (const i of g.crew) assert.equal(g.s.f[i].souls,5); assert.equal(kinds(g,'souls').length,players); } });

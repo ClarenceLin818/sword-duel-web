@@ -37,10 +37,13 @@ export const ROADS=[
   { from:'tusks.out', to:'terrace.in', w:4 } ];
 
 // ---------- what only Orc Canyon has ----------
-// Big Chop and his arena, which one is thrown into. It is drawn from data/orcpit.json. Tall standards and smoke show from far away where it is.
+// Big Chop and his arena, which one is thrown into. It is drawn from data/orcpit.json. Tall standards, a great totem and smoke show from far away where it is.
+// The way back (Clarence, 31 Dec 2026: every map has one): the totem stands on the rim of the pit, and once Big Chop is beaten it falls across the gorge, on to the terrace with the catapult. TOTEM: the line it falls along and how thick it is; its back is flat, and that is what one walks on.
+const TOTEM={ from:[-20.4,-6.2], to:[-50.4,-3.9], half:1.5, falls:[1.3,3.2] }, TALL=Math.hypot(TOTEM.to[0]-TOTEM.from[0],TOTEM.to[1]-TOTEM.from[1]);
 made('bonepit',{ name:'The Bonepit', of:'canyon', free:{}, keeps:[['Big Chop is there',P => P.spots[0].kind==='chop']],
-  build:() => ({ arena:{ at:[0,0], r:21, up:0, boss:'Big Chop', exit:{ from:12, half:2.9 } }, spots:[{ id:'Big Chop', at:[0,0], face:[-16,0], kind:'chop' }], smoke:[[-4,-9,1.2],[6,10,1]],
-    moves:t => [{ at:[0,-1,0], parts:() => { for (const [a,h] of [[158,17],[202,17],[128,14],[232,14]]) t.standard(Math.cos(a*Math.PI/180)*21,Math.sin(a*Math.PI/180)*21,h); }, frame:(g, now) => { g.visible=!now.top&&!(now.now?.past>=0); } }] }) });
+  build:() => ({ arena:{ at:[0,0], r:21, up:0, boss:'Big Chop', exit:[{ from:12, half:2.9 },{ back:true, from:9.5, z:-6.1, half:2.4 }] }, back:true, bridge:{ from:[...TOTEM.from,0], to:[...TOTEM.to,-1], w:1.05 }, ways:[{ kind:'main', w:1.7, p:[[-9.6,-5.6,0],[-20.2,-6.2,0]] }], spots:[{ id:'Big Chop', at:[0,0], face:[-16,0], kind:'chop' }], smoke:[[-4,-9,1.2],[6,10,1]],
+    moves:t => [{ at:[0,-1,0], parts:() => { for (const [a,h] of [[158,17],[202,17],[128,14],[232,14]]) t.standard(Math.cos(a*Math.PI/180)*21,Math.sin(a*Math.PI/180)*21,h); }, frame:(g, now) => { g.visible=!now.top&&!(now.now?.past>=0); } },
+      { at:[TOTEM.from[0],-TOTEM.half,TOTEM.from[1]], parts:() => t.greatTotem(TALL,TOTEM.half), frame:(g, now) => { const past=now.now?.past??-1, [a,b]=TOTEM.falls, u=past<0?0:Math.min(1,Math.max(0,(past-a)/(b-a))), v=Math.max(0,past-b), over=Math.PI/2+Math.atan2(1,TALL); g.rotation.z=over*u**2.6-(u<1?0:.03*Math.exp(-v*5)*Math.abs(Math.sin(v*11))); g.rotation.y=Math.atan2(TOTEM.to[1]-TOTEM.from[1],TOTEM.from[0]-TOTEM.to[0]); } }] }) });
 // The Endzone, asked for by Clarence: what lies behind the boss. A road climbs from the pit to a great orc fortress: through its gatehouse, up an avenue of banners to the portal, and behind it, before the keep, the chest of tier 2.
 const YARD=5, WALL=[[47.0,6.4],[47.6,9.4],[50.4,13.8],[56,18],[63.5,20.4],[71.5,20],[79.4,17],[85.4,16.6],[91.6,17.2],[97.8,18.2],[105.6,16.4],[111.6,12],[115,6.2],[116,0]]; // how high its yard lies over the pit, and the line of its wall on the right-hand side, all the way round behind the keep; the left is the same
 made('fortress',{ name:'Endzone: the fortress', of:'canyon', free:{}, keeps:[['the chest of tier 2 stands there',P => P.chests[0].tier===2&&P.chests[0].after],['the portal opens there',P => !!P.portal],['nobody is there to fight',P => !P.spots]],

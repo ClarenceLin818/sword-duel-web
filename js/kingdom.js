@@ -1,12 +1,11 @@
 // Kingsbell Road: one player, or up to four friends, on the way from the fields up to Sir Brightmane, past Knights, Wizards and two Mounted Knights.
-// The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, a shortcut with a lever, two chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
+// The rules are Scout Island's (island.js), in a Run (run.js) everything earned comes along, and on its own it starts with the levels one would have by then. What is different is here: a tower with floors above each other, land beside the ways that one gets on to by jumping down, three chests, and what opens once Sir Brightmane is beaten: a drawbridge back and the doors of his castle.
 import { rested } from './tools.js';
 import { STEP, JUMP, ARMS, RULES, soar } from './sim.js';
 import { flight } from './moves.js';
 import { ISLAND, trail } from './island.js';
 import { PALADIN } from './paladin.js';
-import { OBJECTS } from './kingdom-objects.js';
-import * as LAND from './kingdom-map.js';
+import { LAND, OBJECTS } from './kingdom-map.js';
 import { THRONE, ROAR, REAP, dragged, rests, WATCH, KNEEL, RING, place, front, playerStands, stepsDown, reapAt, looter, hauled } from './throne.js';
 import { ThroneFight, ThronePair } from './throne-fight.js';
 import { opens } from './registry.js';
@@ -19,8 +18,7 @@ const { MOBS, BOSS, LEVER2, BRIDGE, DOOR, CAVE, ROOF, RIM, LAST, ground, storey,
 const SCENES=['crown','reign','kneel','roar','descend','loot','haul','dragged'];
 
 export const KINGDOM={
-  lever:ISLAND.lever,
-  bridge:{ near:3.2 },           // the same for the lever of the drawbridge, which works both ways and answers again once the bridge stands still
+  bridge:{ near:3.2 },           // how close one has to stand to the lever of the drawbridge, which works both ways and answers again once the bridge stands still
   doors:{ from:367.4, wide:3.6, lets:.55, ...PUSH }, // from here on, and this far from the middle, one can push the castle's doors. lets: the player lets go this long after the last shove. The rest is in push.js, which both great gates share
   throne:{ near:2.6, most:3, arc:.35, strikes:.55, line:1 }, // near: how close to the king one gets the prompt. most: whoever attacks him from further off begins the end from this far in front of him. arc, strikes: a blow counts as one at him if he is this nearly ahead (a cosine) and at most this much further off than it reaches. A blow counts from 0.6 of the way to its hit, because without a lock a lunge can go past him. line: the same for a thrown weapon, how far it may pass from his middle, in metres
   // With friends, once the king is dead. asks: how many seconds the others have to choose, and then they bend the knee. take, kneel: the numbers for the map that mean the two answers. walk: how fast one goes to kneel. ready: seconds before the fight begins, fallen: and after it is decided.
@@ -28,7 +26,7 @@ export const KINGDOM={
   hop:{ takes:.75, over:.9 },    // back over a wall on to a way: how many seconds it takes. Anything lower than over is an ordinary jump
 };
 // What a player has here besides Scout Island's, all numbers. up: the storey of the tower. su: the one of the place they are put back to. hop, heave: seconds since they began to climb over a wall, or to push the doors, or -1. hx, hy, hz: from where. jx, jy, jz: to where. top_: how high the wall is.
-const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['lever','since','bridge','lift','doors','crown'];
+const OWN={ up:0, su:0, hop:-1, heave:-1, hx:0, hy:0, hz:0, jx:0, jy:0, jz:0, high:0, vow:0, row:-1 }, WORLD=['since','bridge','lift','doors','crown'];
 // vow: 0 they haven't chosen, 1 they fight for the throne, 2 they bend the knee. row: their place among those who kneel, or -1.
 // What happens once the king is dead: 0 nothing yet, 1 the others choose, 5 if anybody wants the crown, the challengers roar one after the other, then the first player steps down from the throne and roars too, 2 they fight, each against all others, 3 the last one standing takes the crown off the first player's body, drags the beaten ones to the platform and sits down, 4 the last shot. If nobody wants it, 4 comes right after 1. Asked for by Clarence: one who wants it is enough for a fight.
 const ACT={ choose:1, fight:2, takes:3, last:4, roar:5 }, COURT={ act:0, span:0, reign:-1, heir:-1, fell:-1, prize:0, hauls:0, backs:0 };
@@ -38,13 +36,13 @@ const resting=i => ({ ...i, attack:false, block:false, rematch:false, dash:false
 const NOW={}; // the same object each time, because it is asked for very often
 
 export class KingdomSim extends ROAD.Sim {
-  // s.lever: seconds since somebody pulled it, or -1. s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1. s.crown: seconds since somebody began to take the throne, see throne.js, or -1.
+  // s.since: seconds since Sir Brightmane fell, or -1. s.bridge, s.lift, s.doors: seconds since the drawbridge began to come down, or to go up again, and since somebody laid hands on the doors, or -1. s.crown: seconds since somebody began to take the throne, see throne.js, or -1.
   // s.act: see ACT, and s.span: seconds since it began. s.reign: who sits on the throne, or -1. s.heir: who won the fight for it, or -1. s.fell: seconds since the fight for it was decided, or -1.
   // s.prize: where the winner of the fight gets the crown, 1 off the seat because whoever wore it has left, 2 they wear it already, 3 off the first player's body. s.hauls: the numbers of the players they drag away, one bit each. s.backs: the same for those who lie face up.
   begin(weapons) { super.begin(weapons); for (const k of WORLD) this.s[k]=-1; Object.assign(this.s,COURT); }
   arrive(i, w) { super.arrive(i,w); Object.assign(this.s.f[i],OWN,{ out:false }); }
   settle(k) { super.settle(k); const m=this.s.f[k+1]; m.up=MOBS[k].up||0; m.tied=MOBS[k].kind==='grandwizard'; } // tied: he never leaves the roof, not even by the stairs
-  // The square holds everyone as long as he stands. What is open afterwards, see `after` in kingdom-map.js.
+  // The square holds everyone as long as he stands. What is open afterwards, see `after` in kingdom-castle.js.
   get arena() { return !(this.s.since>=0); }
   get vows() { return KINGDOM.vow; } // the two answers to the question on the throne, as numbers for the map
   get freed() { const s=this.s; if (!(s.since>=0)) return null; NOW.bridge=s.bridge; NOW.lift=s.lift; NOW.doors=s.doors; return NOW; }
@@ -248,6 +246,7 @@ export class KingdomSim extends ROAD.Sim {
   // ---------- once Sir Brightmane is beaten ----------
   // That isn't the end: the way back and the castle open. It ends on the throne, or when the player falls who is on their own.
   get won() { return false; }
+  get cleared() { return this.s.since>=0; }
   frees() { const s=this.s; s.since=0; for (const i of this.seats) { s.f[i].top=s.f[i].fresh=false; } this.events.push({ kind:'freed', by:0, vs:TOP, tick:s.tick }); }
   // What a state that comes over the network has to hold besides Scout Island's.
   sound(s, us) { const storeys=f => Number.isInteger(f.up)&&f.up>=0&&f.up<=LAST; return super.sound(s,us)&&WORLD.every(k => Number.isFinite(s[k]))&&[s.act,s.reign,s.heir,s.prize,s.hauls,s.backs].every(Number.isInteger)&&s.prize>=0&&s.prize<=3&&s.hauls>=0&&s.hauls<16&&s.backs>=0&&s.backs<16&&s.act>=0&&s.act<=ACT.roar&&[s.span,s.fell].every(Number.isFinite)&&[s.reign,s.heir].every(i => i===-1||playerAt(i)>=0&&!!s.f[i])&&(s.act?s.reign>=0:true)&&(s.act!==ACT.takes||s.heir>=0)&&us.every(p => [0,1,2].includes(p.vow)&&Number.isInteger(p.row)&&p.row<KNEEL.length&&(p.vow!==2||p.row>=0))&&s.f.every(storeys)&&us.every(p => Object.keys(OWN).every(k => Number.isFinite(p[k]))&&storeys({ up:p.su })&&typeof p.out==='boolean'); }

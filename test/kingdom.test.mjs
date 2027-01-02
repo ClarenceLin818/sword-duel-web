@@ -4,9 +4,8 @@ import { ARMS, loadWeapons, pack, copyState, soar } from '../js/sim.js';
 import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
 import { KingdomSim, KINGDOM, clear } from '../js/kingdom.js';
 import { THRONE, ROAR, REAP, RING, LIMP, LANES, DROPS, SPOTS, dragged, rests, place, front, shotAt, finaleAt, roarAt, downAt, stepsDown, lootShot, haulShot, looter } from '../js/throne.js';
-import { OBJECTS, SOLID } from '../js/kingdom-objects.js';
-import { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHESTS, LEVER, LEVER2, GATES, WAYS, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, at, open, ground, stand, wild, storey } from '../js/kingdom-map.js';
-const [CHEST,CHEST2]=CHESTS;
+import { LAND, OBJECTS, KINGDOM_MAP, RECIPE } from '../js/kingdom-map.js'; import { mapOf } from '../js/area.js'; import { faults, kindFaults } from '../js/area-check.js';
+const { MOBS, FIRES, CANNON, SHOT, SPAWN, BOSS, CHESTS, LEVER2, SOLID, WAYS, BRIDGE, DOOR, CAVE, ROOF, RIM, THRONES, LAST, at, open, ground, stand, wild, storey }=LAND, [CHEST,CHEST2,CHEST3]=CHESTS;
 import { seedFor } from './sample/chests.js';
 import { needAll } from '../js/catalog.js'; await needAll();
 import { has, count, gives } from '../js/items.js';
@@ -20,13 +19,16 @@ const free=() => { const g=game(); beat(g,...all,BRIGHT); run(g,3); return g; },
 test('kingdom: everyone is there, on ground where they can stand and fight, and it climbs all the way', () => {
   const g=game(), count={}; for (const [k,m] of MOBS.entries()) { count[m.kind]=(count[m.kind]||0)+1; for (const [x,z] of m.patrol||[m.at]) { assert.ok(g.open(x,z,g.s.f[k+1])>0,`${m.kind} ${x} ${z}`); if (m.kind!=='bright') for (let a=0;a<6.28;a+=.8) assert.ok(Math.abs(ground(x+Math.cos(a)*.6,z+Math.sin(a)*.6,m.up||0)-ground(x,z,m.up||0))<.3,`${m.kind} ${x} ${z}`); } }
   assert.deepEqual(count,{ knight:12, wizard:6, grandwizard:1, mounted:2, bright:1 }); assert.equal(MOBS.at(-1).kind,'bright'); const h=[SPAWN.at,CANNON.at,BOSS.at].map(a => ground(...a)); assert.ok(h[1]>h[0]+10); });
-test('kingdom: every way can be walked in both directions, and the shortcut only once its gates are open', () => {
-  for (const W of WAYS) { if (W.p.some(q => q[0]>250)) continue; const g=game(); beat(g,...all); if (W.kind==='run') g.s.lever=9; for (const P of [W.p,[...W.p].reverse()]) { let from=P[0]; const o=2.4/Math.hypot(P[1][0]-from[0],P[1][1]-from[1]), k=g.open(from[0],from[1],g.p)>0?0:o; put(g,from[0]+(P[1][0]-from[0])*k,from[1]+(P[1][1]-from[1])*k); for (const q of P.slice(1)) { assert.ok(walk(g,q[0],q[1],2.6),`${W.kind}: stuck from ${from} to ${q} at ${g.p.x.toFixed(1)}, ${g.p.z.toFixed(1)}`); from=q; } } }
-  const g=game(); beat(g,...all); for (const { at:[x,z], dir:[u,w] } of GATES) { put(g,x-u*2,z-w*2); assert.ok(!walk(g,x+u*2,z+w*2,.8,300)); assert.ok(!clear([x-u*2,ground(x,z)+1.6,z-w*2],[x+u*2,ground(x,z)+1.6,z+w*2],g.shut)); } });
-test('kingdom: what stands in the way and what hides a player are what is drawn',due('kingdom'), async () => { const now=await (await import('../tools/kingdom-objects.mjs')).objects(); assert.deepEqual(OBJECTS,now.objects,'run node tools/kingdom-objects.mjs'); assert.deepEqual(SOLID,now.solid); });
-test('kingdom: the lever opens both gates, once and for everybody', () => {
-  const g=game({ players:2 }); beat(g,...all); put(g,...before({ at:LEVER.at, face:LEVER.face||[LEVER.at[0]-1,LEVER.at[1]-1] })); assert.equal(g.offer,'Pull the lever'); run(g,1,(i,k) => k?look(0):USE); assert.equal(kinds(g,'lever').length,1); assert.equal(g.spot,''); assert.ok(!g.through);
-  run(g,Math.ceil(KINGDOM.lever.opens*120)+2); assert.ok(g.through); assert.equal(g.shut.length,0); for (const G of GATES) assert.ok(g.open(...G.at,g.p)>0); assert.equal(g.found,'gates'); });
+test('kingdom: every way can be walked in both directions, and no gate or lever of a shortcut is left', () => {
+  for (const W of WAYS) { if (W.p.some(q => q[0]>250)) continue; const g=game(); beat(g,...all); for (const P of [W.p,[...W.p].reverse()]) { let from=P[0]; const o=2.4/Math.hypot(P[1][0]-from[0],P[1][1]-from[1]), k=g.open(from[0],from[1],g.p)>0?0:o; put(g,from[0]+(P[1][0]-from[0])*k,from[1]+(P[1][1]-from[1])*k); for (const q of P.slice(1)) { assert.ok(walk(g,q[0],q[1],2.6),`${W.kind}: stuck from ${from} to ${q} at ${g.p.x.toFixed(1)}, ${g.p.z.toFixed(1)}`); from=q; } } }
+  assert.ok(!LAND.GATES&&!LAND.LEVER); });
+test('kingdom: the map that is put together from its areas has nothing wrong with it, and neither have others with what Clarence said may change',due('kingdom'), () => { assert.deepEqual(faults(KINGDOM_MAP),[]);
+  const other=more => faults(mapOf({ ...RECIPE, areas:RECIPE.areas.map(a => more[a.id]?{ ...a, ...more[a.id], v:{ ...a.v, ...more[a.id].v } }:a) })), low={ 'storey 0, 1':'wizard', 'storey 1, 1':'wizard', 'on the roof':'grandwizard' };
+  assert.deepEqual(other({ tower:{ v:{ floors:2 }, who:low }, bridge:{ v:{ guard:'middle' }, who:{ 'on the bridge':'knight' } }, barracks:{ v:{ platforms:2 } } }),[]); assert.deepEqual(other({ tower:{ v:{ floors:5 }, who:low }, bridge:{ v:{ guard:'ends' } }, street:{ v:{ crew:3 } }, garden:{ v:{ size:5 } } }),[]); });
+for (const id of ['bridge','street','rampart','tower','green','lists']) test(`kingdom: the area "${id}" is sound by itself, at both ends of everything that may change`,due('kingdom'), () => assert.deepEqual(kindFaults(id,RECIPE.look),[]));
+test('kingdom: the third chest stands between the columns of the hall, and only whoever has pushed the doors open gets there', () => {
+  assert.deepEqual([CHEST,CHEST2,CHEST3].map(c => c.tier),[1,1,2]); const [x,z]=CHEST3.at, near=LAND.PILLARS.filter(([a,b]) => Math.hypot(a-x,b-z)<3); assert.equal(near.length,2); assert.ok(near.every(([a,b]) => Math.abs(b-z)<.5));
+  const g=free(); assert.ok(!(g.open(...before(CHEST3),g.p)>0)||!walk(Object.assign(g,{}),...before(CHEST3),.8,600)); const h=free(); h.s.doors=30; put(h,374,0); assert.ok(walk(h,389,0)&&walk(h,...before(CHEST3),.3),`stuck at ${h.p.x} ${h.p.z}`); assert.equal(h.offer,'Open the chest'); run(h,1,() => USE); assert.equal(kinds(h,'open').length,1); });
 test('kingdom: the large chest on the roof holds the spin attack and the small one a healing pot, for each player, and both stay after a fall', () => {
   const g=game({ players:2, seed:seedFor('spin','morepots') }); beat(g,...all); const press=i => { run(g,1,(_,k) => g.seats[k]===i?USE:look(0)); run(g,140); g.be(i); };
   for (const i of g.seats) { put(g,...before(CHEST),i,0); g.be(i); assert.notEqual(g.spot,'chest','not from the floor below'); put(g,...before(CHEST),i,LAST); g.be(i); if (!i) { assert.equal(g.offer,'Open the chest'); press(i); assert.ok(!has(g.p,'spin')); } assert.equal(g.offer,'Learn the spin attack'); press(i); assert.ok(has(g.s.f[i],'spin')); }

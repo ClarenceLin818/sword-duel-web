@@ -304,7 +304,8 @@ class Trail extends Sim {
   rides(p) { return p.shot>=0; } // something carries the player, and their buttons do nothing
   level(a, b) { return Math.abs(feet(a)-feet(b))<ISLAND.step; }
   // Can somebody be there? Also on the level strip in front of a ledge, see edges.js.
-  bears(x, z, f) { return this.open(x,z,f)>0||x<FAR&&rimmed(land,(X,Z) => this.open(X,Z)>0,this.solid,x,z,+!!this.through); }
+  bears(x, z, f) { return this.open(x,z,f)>0||x<FAR&&rimmed(land,(X,Z) => this.open(X,Z)>0,this.solid,x,z,this.stage); }
+  get stage() { return +!!this.through; } // whatever open and bars depend on besides the place, see edges.js
   get solid() { return (x,z,y) => this.bars(x,z,y); }
   // Nobody walks up or down something steeper than this.
   steep(x, z, a, f) { const u=Math.sin(a)*.45, v=Math.cos(a)*.45; return Math.abs((f?stand(f,x+u,z+v):ground(x+u,z+v))-(f?stand(f,x,z):ground(x,z)))>.75; }
@@ -742,7 +743,7 @@ class Trail extends Sim {
     if (!this.usable) return '';
     const p=this.p, up=p.up||0, near=({ at:q }, d) => { const [x,z]=at(...q); return Math.hypot(p.x-x,p.z-z)<=d; };
     if (this.s.portal>=PORTAL.opens&&near(land.PORTAL,PORTAL.near)) return 'portal';
-    for (const b of this.stock) if (b.waits(p,this.won)&&up===(b.spot.up||0)&&near(b.spot,BOX.near)) return b.id;
+    for (const b of this.stock) if (b.waits(p,this.cleared)&&up===(b.spot.up||0)&&near(b.spot,BOX.near)) return b.id;
     return land.LEVER&&!up&&this.s.lever<0&&near(land.LEVER,ISLAND.lever.near)?'lever':this.other; }
   get other() { return ''; }
   get prompts() { return {}; }
@@ -790,6 +791,7 @@ class Trail extends Sim {
 
   // Alone it ends when the player falls or Big Toast does. With friends whoever falls is back soon, so only beating him ends it.
   get won() { return !this.stands(TOP+1); }
+  get cleared() { return this.won; } // has the boss fallen, so that what lies behind him opens? The same, unless a level goes on after it
   // In a Run a portal opens then, and whoever steps through it takes everybody along to the next map. through: that player's number and one more, or 0.
   finish() {
     const s=this.s, run=!!this.opts.run; if (s.through) return this.departs(s.through-1); if (run&&this.won&&s.portal<0) { s.portal=0; this.events.push({ kind:'portal', by:0, vs:TOP+1, tick:s.tick }); }
