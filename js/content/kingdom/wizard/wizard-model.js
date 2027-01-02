@@ -1,31 +1,10 @@
 // The Wizard's body and his staff, as flat triangles, one group per bone, at a fighter's size. Built like brightmane-model.js, in the colours of Sir Brightmane's kingdom. His robe below the belt is in wizard-fire.js, because it bends with his legs.
+import { build } from '../../../engines/large-body-kit.js';
 import { BODY as S } from './wizard-moves.js';
 export const PAINT={ skin:'#F2B98A', shade:'#D9966B', cheek:'#E58F6E', nose:'#E9A57A', white:'#FFFDF6', ink:'#2B2636', beard:'#EDEFF4', beard2:'#C7CDDA', robe:'#2F5FB8', robe2:'#264E9C', deep:'#1F3F86', deep2:'#1A3573', cream:'#EFE6CF', lining:'#16264F', gold:'#F2B632', gold2:'#B97A1C', leather:'#6B4530', leather2:'#4A2F22', page:'#F3E7C8', wood:'#7A5236', wood2:'#5C3C29', crystal:'#FF9A3D', crystal2:'#FF6A2B', crystal3:'#FFD25E' };
 export const FURY={};
 
-// Turns every triangle of one convex piece outwards.
-const outward=make => (...a) => { const p=P, from=p.c.length; make(...a); const m=[0,0,0], n=(p.c.length-from)*3; for (let i=from*9;i<p.v.length;i++) m[i%3]+=p.v[i]/n;
-  for (let i=from;i<p.c.length;i++) { const [a,b,c]=[0,3,6].map(j => p.v.slice(i*9+j,i*9+j+3)), u=b.map((v,j) => v-a[j]), w=c.map((v,j) => v-a[j]), o=(u[1]*w[2]-u[2]*w[1])*(a[0]-m[0])+(u[2]*w[0]-u[0]*w[2])*(a[1]-m[1])+(u[0]*w[1]-u[1]*w[0])*(a[2]-m[2]); if (o<0) p.v.splice(i*9+3,6,...c,...b); } };
-let T=[], P; // P: the part being built
-const part=(bone, group='body') => { P={ bone, group, v:[], c:[] }; T.push(P); };
-const tri=(a,b,c,col) => { P.v.push(...a,...b,...c); P.c.push(col); };
-// Rings of points from bottom to top, closed at both ends. Every ring has the same number of points, going round the same way.
-const loft=outward((rings, col, cap=[1,1]) => { const n=rings[0].length, mid=r => [0,1,2].map(j => r.reduce((a,p) => a+p[j],0)/n);
-  for (let i=1;i<rings.length;i++) for (let k=0;k<n;k++) { const a=rings[i-1][k], b=rings[i-1][(k+1)%n], c=rings[i][(k+1)%n], d=rings[i][k], q=typeof col==='function'?col(i-1,k):col; tri(a,b,c,q); tri(a,c,d,q); }
-  const lo=rings[0], hi=rings.at(-1), l=mid(lo), h=mid(hi), q0=typeof col==='function'?col(0,0):col, q1=typeof col==='function'?col(rings.length-2,0):col; for (let k=0;k<n;k++) { if (cap[0]) tri(l,lo[(k+1)%n],lo[k],q0); if (cap[1]) tri(h,hi[k],hi[(k+1)%n],q1); } });
-const ring=(w, d, y, x=0, z=0, n=8, turn=.5, round=1) => Array.from({ length:n },(_,k) => { const a=(k+turn)/n*2*Math.PI, c=Math.cos(a), s=Math.sin(a), f=round===1?1/Math.max(Math.abs(c),Math.abs(s))**.55:1; return [x+w*c*f,y,z+d*s*f]; });
-// A block with soft corners: rows of [half width, half depth, height, shift forwards].
-const blob=(rows, col, x=0, n=8) => loft(rows.map(([w,d,y,z=0]) => ring(w,d,y,x,z,n)),col);
-const box=(x,y,z,w,h,d,col,b=.25) => { const e=Math.min(w,h,d)*b; blobAt(x,y,z,[[w-e,d-e,-h],[w,d,-h+e],[w,d,h-e],[w-e,d-e,h]],col); };
-const blobAt=(x,y,z,rows,col) => loft(rows.map(([w,d,u]) => { const e=.35, p=[[w,d*e],[w*e*1.6,d],[-w*e*1.6,d],[-w,d*e],[-w,-d*e],[-w*e*1.6,-d],[w*e*1.6,-d],[w,-d*e]]; return p.map(([a,b]) => [x+a,y+u,z+b]); }),col);
-const disc=outward((x,y,z,w,h,d,col,n=10) => { const f=[], b=[]; for (let k=0;k<n;k++) { const a=k/n*2*Math.PI; f.push([x+w*Math.cos(a)*.86,y+h*Math.sin(a)*.86,z+d]); b.push([x+w*Math.cos(a),y+h*Math.sin(a),z]); } for (let k=0;k<n;k++) { const j=(k+1)%n; tri([x,y,z+d],f[j],f[k],col); tri(f[k],f[j],b[j],col); tri(f[k],b[j],b[k],col); } }); // a flat button facing forwards
-const cone=outward((x,y,z,r,h,col,n=5) => { for (let k=0;k<n;k++) { const p=i => [x+r*Math.cos(i/n*2*Math.PI),y,z+r*Math.sin(i/n*2*Math.PI)]; tri(p(k),[x,y+h,z],p(k+1),col); tri([x,y-r*.5,z],p(k),p(k+1),col); } });
-
-const tube=(pts, col, n=6) => loft(pts.map(([x,y,z,r],i) => { const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)], d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], l=Math.hypot(...d)||1, u=d.map(v => v/l), s0=Math.abs(u[0])<.8?[1,0,0]:[0,0,1], k=s0[0]*u[0]+s0[1]*u[1]+s0[2]*u[2]; let s=s0.map((v,j) => v-u[j]*k); const m=Math.hypot(...s)||1; s=s.map(v => v/m); const t=[u[1]*s[2]-u[2]*s[1],u[2]*s[0]-u[0]*s[2],u[0]*s[1]-u[1]*s[0]];
-  return Array.from({ length:n },(_,q) => { const g=(q+.5)/n*2*Math.PI, c=Math.cos(g)*r, e=Math.sin(g)*r; return [x+s[0]*c+t[0]*e,y+s[1]*c+t[1]*e,z+s[2]*c+t[2]*e]; }); }),col); // round pieces along a bent line: [x, y, z, radius]
-// A triangle that faces the way it is told to.
-const facing=(a, b, c, to, col) => { const u=b.map((v,i) => v-a[i]), w=c.map((v,i) => v-a[i]), n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]; n[0]*to[0]+n[1]*to[1]+n[2]*to[2]<0?tri(a,c,b,col):tri(a,b,c,col); };
-
+export const PARTS=build(({ part, loft, ring, blob, box, disc, cone, tube, facing }) => {
 // ---------- body ----------
 part('pelvis'); blob([[.150,.130,.02],[.170,.142,.055],[.170,.142,.105],[.152,.132,.13]],'leather'); disc(0,.08,.138,.044,.044,.022,'gold',8); disc(0,.08,.158,.020,.020,.008,'gold2',6);
 box(-.170,-.035,.035,.030,.075,.062,'leather2',.2); box(-.184,-.035,.035,.024,.062,.050,'page',.1); box(-.206,-.035,.035,.010,.078,.064,'leather',.3); box(-.218,-.035,.035,.004,.020,.018,'gold',.2); tube([[-.160,.075,.035,.012],[-.180,.035,.035,.010]],'leather',5); // his book of spells
@@ -71,6 +50,4 @@ part('staff','staff'); { const C=S.mallow;
   for (const k of [-1,1]) tube([[k*.012,C-.130,0,.020],[k*.070,C-.095,0,.021],[k*.108,C-.025,0,.019],[k*.104,C+.050,0,.015],[k*.066,C+.110,0,.010],[k*.030,C+.130,0,.003]],(i) => i%2?'gold':'gold2',6);
   for (const k of [-1,1]) tube([[0,C-.120,k*.010,.014],[0,C-.075,k*.052,.012],[0,C-.030,k*.058,.003]],'gold2',5);
   loft([[-.074,.004],[-.030,.044],[.024,.048],[.084,.004]].map(([y,r]) => ring(r,r,C+y,0,0,6,.5,0)),(i,k) => ['crystal2','crystal','crystal3'][(i+k)%3]); }
-export const PARTS=T;
-// More pieces in the same style, for a mage who wears more than he does (grand-wizard-model.js).
-export const more=make => { const was=T; T=[]; make({ part, loft, ring, blob, box, disc, cone, tube, facing }); const made=T; T=was; return made; };
+});

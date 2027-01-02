@@ -1,9 +1,9 @@
 {
   "app": { "oneLetter": 4440, "longLines": 556 },
-  "content": { "oneLetter": 35693, "longLines": 3939 },
+  "content": { "oneLetter": 34617, "longLines": 3842 },
   "definitions": { "oneLetter": 2209, "longLines": 350 },
   "drawing": { "oneLetter": 7437, "longLines": 611 },
-  "engines": { "oneLetter": 8317, "longLines": 810 },
+  "engines": { "oneLetter": 8238, "longLines": 802 },
   "online": { "oneLetter": 923, "longLines": 103 },
   "rules": { "oneLetter": 3929, "longLines": 526 },
   "sound": { "oneLetter": 373, "longLines": 58 }

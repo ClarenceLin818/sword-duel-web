@@ -1,7 +1,7 @@
 // The orc's axe while it is out of his hands: spinning end over end, red because it can't be parried, with the way it will still go marked on the floor
 // and splinters where it bounces off. Only for show: where it is comes from the rules (OrcSim in big-chop.js).
 import * as T from 'three';
-import { Stamps } from '../../castle/sumo/sumo-view.js';
+import { FootDust } from '../../../drawing/foot-dust.js';
 import { HURL, RAMS, BODY, SCALE, bossPose, bossBones, BOSS_MOVES } from './big-chop-moves.js';
 import { THROWN, flies, ramming } from './big-chop.js';
 const clamp=x => Math.max(0,Math.min(1,x)), wrap=a => Math.atan2(Math.sin(a),Math.cos(a)), PARTS=32, LANE=.75, HIGH=2.65, TILT=25*Math.PI/180;
@@ -43,10 +43,9 @@ export class FlyingAxe {
 }
 
 // The dust of the shoulder charge: under the foot that scrapes the ground, behind his feet while he runs, and in front of them while he slides. His whole body flashes red together with his axe, and both stay red until he can't hurt anybody any more.
-export class Trample extends Stamps {
-  happened() {}
+export class Trample extends FootDust {
   draw(f, at, t, dt) {
-    this.tint(); this.t+=dt; const g=this.giant, s=Math.sin(f.face), c=Math.cos(f.face), kick=(k, n, v, size) => { const [x,z]=this.foot(at,f,k); for (let i=0;i<n;i++) this.puff(x,z,s*v,c*v,size); }; if (ramming(f)||f.move==='shoulder'&&f.state==='attack'&&t>RAMS.run-.15) g.warn.value=Math.max(g.warn.value,.80+.20*Math.cos(t*16));
+    this.tint(); this.time+=dt; const g=this.giant, s=Math.sin(f.face), c=Math.cos(f.face), kick=(k, n, v, size) => { const [x,z]=this.foot(at,f,k); for (let i=0;i<n;i++) this.puff(x,z,s*v,c*v,size); }; if (ramming(f)||f.move==='shoulder'&&f.state==='attack'&&t>RAMS.run-.15) g.warn.value=Math.max(g.warn.value,.80+.20*Math.cos(t*16));
     if (f.state==='attack'&&(f.move==='shoulder'||ramming(f))) g.hit.value=Math.max(g.hit.value,g.warn.value); // all of him hurts, so all of him turns red, asked for by Clarence
     if (dt>0&&f.state==='attack') {
       if (f.move==='shoulder'&&t>.68&&t<.88) kick('r',1,-3,1.6);

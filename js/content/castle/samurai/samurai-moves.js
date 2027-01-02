@@ -5,7 +5,7 @@ import { G, MOVE_SETS, walkPose, runPose, curve, prepare, addMomentum } from '..
 import { NUMBERS } from '../../../definitions/numbers.js';
 import { swing } from '../../../engines/small-enemies/key-poses.js';
 import { enlist, wield } from '../../../engines/small-enemies/small-enemy-moves.js';
-import { at, defence } from '../../canyon/orcs/small-orc-moves.js';
+import { at, defence } from '../../../engines/small-enemies/defence-clips.js';
 import { SAYA } from './samurai-armor.js';
 
 const two={ lw:1, l:[-.1,1.1,.42], hs:.18 }, FL=[-.16,0,-.20];
