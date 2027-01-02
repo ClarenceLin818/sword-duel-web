@@ -69,7 +69,8 @@ export const BOSS_DEFAULTS = {
   shock: { reach: 9, speed: 16, deep: 0.9, ...SHOCK, push: 13, stun: [0.7, 0.55], color: '#ff8a2a' },
 };
 
-// The start of a spec for a boss or anybody built like one: everything of BOSS_DEFAULTS (or of from), with that one's own numbers. export const
+// The start of a spec for a boss or anybody built like one: everything of BOSS_DEFAULTS (or of from), with that one's own numbers.
+// export const
 // TROLL={ ...built('troll'), name:'Troll', ... }
 // Of his numbers: parried is the posture he loses when an attack of his is parried, see parries in numbers.js. pause: how long he rests
 // between two strings, before and after half health. first: how long before his first one.
