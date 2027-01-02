@@ -1,6 +1,5 @@
 // The Shogun: a warlord half as tall again as a fighter, with one katana, and after half health with a short sword made of his own blood in the other hand. His size, moves and skeleton.
 // No drawing and no rules here, only numbers. Same layout as paladin-moves.js. Poses are drawn at a fighter's size and grown by SCALE. Metres, seconds, degrees; [right, up, forward].
-// How the moves were chosen and what they are called in the arts: samurai-level/fighting-style-research.md in the project's files.
 import { R, add, cross, across, aimed, frame, put, pointing, shoulderOf, legs, arm, ease, smooth, along, sharing, sub, dot, len, unit, elbow, hilted } from './body.js';
 import { ledAt, lowOf, restsOf } from './handling.js';
 import { VARIANTS } from './weapon-classes.js';

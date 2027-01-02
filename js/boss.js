@@ -81,7 +81,7 @@ export const TOAST=enlist({ id:'toast', spec:BOSS, M:BOSS_MOVES, clips:BOSS_CLIP
 // What begins in a level when mob m, who has this kit, notices somebody.
 export const wakes=(kit, m, now) => { const W=kit.wakes; for (const k in W) m[k]=now+W[k]; return Object.assign(m,kit.fresh); };
 // What hits in blow h, in this pose, is what one sees of his weapon and nothing else: the plan "Fair hits for every attack", approved by Clarence, 31 Dec 2026. A list of [from, to, radius at the end, radius before it], as seen from him.
-// The check for it is tools/fair.mjs. What is no weapon has a rule of its own: shocks along the ground, whole bodies and grabs.
+// The check for it is tools/floor.mjs. What is no weapon has a rule of its own: shocks along the ground, whole bodies and grabs.
 export const shape=(kit, q, h) => { const s=kit.sticks(q); return [...(h.by==='both'?['r','l']:[h.by]).filter(k => s[k]).map(k => [...s[k],kit.thick,.10]),...(kit.parts?.(q)||[])]; };
 // Where his weapons are during every hit, worked out once: for each half tick, [fist, head] per weapon, before he is moved and turned.
 const path=(kit, k) => kit.paths[k]??=(m => m.hits.map(h => { const rows=[]; for (let t=h.at;t<=h.end+STEP;t+=STEP) rows.push(shape(kit,kit.pose(m,t),h)); return rows; }))(kit.M[k]);

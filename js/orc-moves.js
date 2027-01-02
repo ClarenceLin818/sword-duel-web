@@ -53,7 +53,7 @@ export function bossWalk(phase, f, s, k) {
   o.turn=.58*o.c[1]; o.r[1]-=.02*w*k; o.r[2]+=.02+.03*w*k; return o; }
 
 // ---------- swings ----------
-// Attacks are drawn as arcs, not as poses (see animations/heavy-weapon-guide.md): each part of him has its own keys, so that hips start a blow, then the chest, the hands, and the axe head comes last.
+// Attacks are drawn as arcs, not as poses: each part of him has its own keys, so that hips start a blow, then the chest, the hands, and the axe head comes last.
 // Tracks, each a list of [time, value...]. axe: where the haft points [to the right of straight ahead, up] in degrees; more than 90 up is behind his head. The edge goes first during a blow by itself,
 // and turns back evenly in between, so the axe never flips; edge: [time, roll] sets it by hand, 0 = down, -90 = to his left, 90 = right, -180 = up. body: chest [bend, turn, lean]; the hips follow its turn
 // LEAD seconds earlier. hips: [right, up, forward]; slide: the right fist up the haft. right, left: steps as [foot leaves, foot lands, x, z] seen from his middle when it lands: in between it stays where it is

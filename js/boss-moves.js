@@ -53,7 +53,7 @@ export function bossWalk(phase, f, s, k) {
   o.r=[.48,.74-.02*w*k,.28+.08*w*k]; o.l=[-.48,.74+.02*w*k,.28-.08*w*k]; return o; }
 
 // ---------- swings ----------
-// Attacks are drawn as arcs, not as poses (see animations/heavy-weapon-guide.md): each part of him has its own keys, so that hips start a blow, then the chest, the arm, and the marshmallow comes last.
+// Attacks are drawn as arcs, not as poses: each part of him has its own keys, so that hips start a blow, then the chest, the arm, and the marshmallow comes last.
 // Tracks, each a list of [time, value...]. r, l: a stick and its arm: where the stick points [to the right of straight ahead, up] in degrees, more than 90 up is behind his head; then where the fist is from the shoulder,
 // as his chest is turned: [to the right, up] in degrees and how far. both: the same for r and, mirrored, for l. body: chest [bend, turn, lean]; the hips follow its turn LEAD seconds earlier. hips: [right, up, forward].
 // right, left: steps as [foot leaves, foot lands, x, z, height] seen from his middle when it lands: in between it stays where it is on the floor, whatever go and spin do.

@@ -24,7 +24,7 @@ const share=sharing('warhammer',NUMBERS.bright,.22);
 // How a heavy hammer is swung here. A key says where the hands are and where the hammer points as angles, so that both travel in arcs:
 // h: the right hand, seen from between his shoulders: [degrees to his right, degrees up, metres]. w: the hammer: [degrees to his right, degrees up]. Up may pass 90: then it is over his back.
 // s: how far the right hand has slid up the shaft, metres. High on the shaft to lift, down to the other hand to strike.
-// Rules and numbers for all this are in animations/heavy-weapon-guide.md. The order in every blow: feet, hips, chest, hands, and the hammer last. It trails behind the hands in the wind-up and passes them as it lands.
+// The order in every blow: feet, hips, chest, hands, and the hammer last. It trails behind the hands in the wind-up and passes them as it lands.
 // hits, go, aim, chain, ring: as in boss-moves.js. How far go really takes him depends on where the player stands, see BLOWS. run: the furthest it can.
 // steps: [foot, leaves the floor, lands, right, forward, height, lift], where it lands seen from his middle at that moment, and how high it is raised on the way if that is more than usual. Between steps a foot stays on its spot of floor, also while he turns. stops: when the hammer hits the ground and stops dead.
 const swing = share({ name:'Wide swing', side:'parryL', total:1.85, aim:.62, chain:1.12, ...HURT.swing, hits:[{ at:.78, end:1.00, by:'r' }], go:[[.40,0],[.74,1.05],[.96,1.2]], steps:[['r',.18,.44,.21,.13],['l',.42,.72,-.19,.30],['r',.90,1.12,.20,-.18],['r',1.30,1.52,.18,-.04],['l',1.52,1.74,-.17,.12]], keys:[

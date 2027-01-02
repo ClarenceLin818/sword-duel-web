@@ -2,7 +2,7 @@
 //
 // Four layers. A CLASS has the basic moves: their order, the rhythm of each, the side it is parried from, the sound and how it hurts. A VARIANT is one weapon of it: how fast it is as a whole, how heavy, and at most a few moves with a shape of their own.
 // Whoever CARRIES it brings damage and posture (numbers.js, for players weapons.js), his body and the attacks that only he has. How it looks is a model and nothing else.
-// So a change to a move here reaches everybody with a weapon of that class, and nobody can have the same blow with another wait: a variant only makes a whole move faster or slower. test/weapon-classes.test.mjs checks that for all of them. For people: docs/MOB_RULES.md.
+// So a change to a move here reaches everybody with a weapon of that class, and nobody can have the same blow with another wait: a variant only makes a whole move faster or slower. test/weapon-classes.test.mjs checks that for all of them.
 //
 // meets: an enemy with it steps up or back while he winds up, so that the part that strikes meets the body and not the haft (Clarence, 31 Dec 2026): so many metres beyond the middle of that part the middle of the player stands at the hit. A player's own step ends there too, but nobody moves a player back. Where that part is comes from the clips, see STRIKES in blades.js; how an enemy steps: SPACING and ScoutSim in scout.js; a player: spaced in sim.js.
 //
@@ -10,7 +10,7 @@
 // heavy: it hurts like a heavy blow when it ends a combo. ahead: when a sweeping blade is straight ahead. last: it ends a player's combo; chain is only for enemies who go on after it.
 //
 // rest: how a player, or the plain enemy with it, stands ready and holds a block with it: hips p, chest c, right fist g, where the weapon points d and its edge e, and how far below it the left fist is, hs (metres; the letters are explained at the top of moves.js). Others may stand in a way of their own.
-// hold: how the hands go in a blow of a player's. They circle the shoulders on long arms, in front of the chest, and never pass the neck (heavy-weapon-guide.md, rules 2 and 5).
+// hold: how the hands go in a blow of a player's. They circle the shoulders on long arms, in front of the chest, and never pass the neck.
 //   arms: how straight, 1 is stretched. low: metres under the shoulders in a level swing, and down at the end of a chop. ahead: most degrees the hands run ahead of the chest or trail it. So that the reach stays, the body stays back in the blow: away metres, upright degrees.
 //   lift: how much of the hands' own rise and fall a level swing keeps. line: a thrust runs this far under the shoulders, a little upwards. widen: degrees that a level swing is wound up further than its keys. floor: how low the head of the weapon may come. most: metres the hands may be from the neck.
 // The limits for everybody's arms, big and small, whatever they do, are in handling.js.

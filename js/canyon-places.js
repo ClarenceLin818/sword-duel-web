@@ -1,4 +1,4 @@
-// Orc Canyon: which areas it is made of, where each one stands, who stands there, and the roads between them. This is the file to change when somebody or something is added, moved or taken away. What the areas are: area-kinds.js, and at the end of this file the two that only this map has. How it works: docs/AREAS.md.
+// Orc Canyon: which areas it is made of, where each one stands, who stands there, and the roads between them. This is the file to change when somebody or something is added, moved or taken away. What the areas are: area-kinds.js, and at the end of this file the two that only this map has. How it works: area.js.
 // at: [x, z, height] of the middle, in metres. v: what differs from how the kind usually is, who: who stands on which spot, if not the usual one.
 import { made } from './area.js';
 import './area-kinds.js';

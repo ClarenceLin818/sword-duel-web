@@ -1,4 +1,4 @@
-// What every boss and every big mob must have, so that a new one can't be missing something the others got. Boxes that a machine can't tick, such as the music Clarence has to hear first, are in docs/NEW_BOSS.md.
+// What every boss and every big mob must have, so that a new one can't be missing something the others got.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, UNPARRYABLE, ARMS, RULES, warning } from '../js/sim.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { KITS, BossSim, wakes, shocks } from '../js/boss.js';
 import { TYPES, NUMBERS } from '../js/numbers.js'; import { MobSim, charging } from '../js/blocks.js'; import { drills } from '../js/drills.js'; import { PIECES } from '../js/music.js';

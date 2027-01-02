@@ -1,5 +1,5 @@
 // Every number that decides how hard an enemy is, side by side: this is the one file to open for a balance pass. Nothing but numbers, so that an engine can take it over as it stands.
-// After a change run: npm run roster (the same as a table in docs/ROSTER.md) and npm run balance (scripted fights against everybody). The players' weapons are in weapons.js, their health and the parry in RULES in sim.js, the prices of the level-ups in levels.js.
+// After a change run: npm run roster (prints the same as a table) and npm run balance (scripted fights against everybody). The players' weapons are in weapons.js, their health and the parry in RULES in sim.js, the prices of the level-ups in levels.js.
 //
 // How much health and posture an enemy has, and how many Souls he gives, follows from what TYPE of enemy he is and from the TIER of the map he stands on, asked for by Clarence (29 Dec 2026). Those two tables come first.
 // health, posture: what he has. A player has 100 of each. size: the same for a boss, as [health, posture] against one, two, three and four players.

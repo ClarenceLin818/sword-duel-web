@@ -1,6 +1,6 @@
-// Writes docs/ROSTER.md: every weapon, mob and boss with its health, posture and damage, side by side, read from the game's own code.
-// Run it after changing any of those numbers: node tools/roster.mjs   (a test checks that the file is up to date)
-// The numbers themselves live where the last column says. This file is only the view of them: never edit it by hand.
+// Prints every weapon, mob and boss with its health, posture and damage, side by side, read from the game's own code.
+// To look numbers up or compare them: node tools/roster.mjs
+// The numbers themselves live where the last column says.
 import fs from 'node:fs';
 const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
 const { loadWeapons, ARMS, RULES, WEAPON_IDS, ATTACKS }=await import(here('js/sim.js')); loadWeapons();
@@ -14,7 +14,7 @@ const classOf=S => S.name==='Armed'?Object.getPrototypeOf(S).name:S.name; // a b
 const fileOf=m => { const hit=fs.readdirSync(here('js/')).find(f => read('js/'+f).includes(`export class ${classOf(m.Sim)} `)); return hit?'js/'+hit:''; };
 export function roster() {
   const out=['# Roster: every number that decides a fight','',
-    'Made by `node tools/roster.mjs` from the game\'s code. Do not edit by hand: change the number where the last column says, then run the tool again.','',
+    'The numbers live where the last column says.','',
     `A player has ${RULES.health} health and ${RULES.posture} posture. A blocked hit costs ${RULES.blockCost}x the posture below, a clean hit ${RULES.hitCost}x. Parry window ${RULES.parryWindow} s.`,'',
     '## Weapons','','| Weapon | Damage of slash 1, 2, 3, thrust | Posture cost | Time to hit (s) | Where |','| --- | --- | --- | --- | --- |'];
   for (const id of WEAPON_IDS) { const a=ARMS[id], row=k => ATTACKS.map(m => n(a.M[m]?.[k])).join(' / '); out.push(`| ${id} | ${row('damage')} | ${row('posture')} | ${row('hit')} | js/weapons.js |`); }
@@ -35,7 +35,7 @@ export function roster() {
     out.push(`| ${b.name} | ${per.map(f => n(f.most)).join(' / ')} | ${per.map(f => n(f.brim)).join(' / ')} | ${b.kit.spec.hot?n(b.kit.spec.hot*100)+'% health':'none'} | ${moves(b.kit.M)} | ${where(b.kit.id,b)} |`); }
   // who has attacks of which type, see js/attack-types.js
   const all=[...MOBS.slice(1),...BOSSES.filter(b => !MOBS.some(m => m.kit===b.kit))], of=m => { const M=ARMS[new m.Sim({ practice:true }).s.f[1].w].M, by={}; for (const k in M) if (k!=='punch') (by[M[k].kind]??=[]).push(k+(M[k].red?'!':M[k].yellow?'*':'')); return by; }, has=all.map(of), types=Object.keys(ATTACK_TYPES).filter(t => has.some(h => h[t]));
-  out.push('','## Types of attack','','What each type has in common: docs/MOB_RULES.md. ! flashes red: neither a block nor a parry helps. * flashes yellow: a parry helps, a block doesn’t.','',`| Enemy | ${types.join(' | ')} |`,`| --- |${types.map(() => ' --- |').join('')}`); all.forEach((m,i) => out.push(`| ${m.name} | ${types.map(t => (has[i][t]||[]).join(', ')).join(' | ')} |`));
+  out.push('','## Types of attack','','! flashes red: neither a block nor a parry helps. * flashes yellow: a parry helps, a block doesn’t.','',`| Enemy | ${types.join(' | ')} |`,`| --- |${types.map(() => ' --- |').join('')}`); all.forEach((m,i) => out.push(`| ${m.name} | ${types.map(t => (has[i][t]||[]).join(', ')).join(' | ')} |`));
   return out.join('\n')+'\n';
 }
-if (process.argv[1]&&import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) { fs.mkdirSync(here('docs/'),{ recursive:true }); fs.writeFileSync(here('docs/ROSTER.md'),roster()); console.log('docs/ROSTER.md written'); }
+if (process.argv[1]&&import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) console.log(roster());

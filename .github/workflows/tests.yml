@@ -1,4 +1,4 @@
-# Every test and the browser check at each push to any branch, so that nobody has to run the whole suite in a thread. CLAUDE.md says how to read the result.
+# Every test and the browser check at each push to any branch, so that nobody has to run the whole suite in a thread.
 name: Tests
 on:
   push: { branches-ignore: [balance] } # only the nightly report is there

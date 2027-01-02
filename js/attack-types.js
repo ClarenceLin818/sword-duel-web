@@ -1,6 +1,6 @@
 // The types of attack. Every attack of every player, mob, mini-boss and boss is of one of these types, and what is the same about all attacks of a type stands here, once. Asked for by Clarence, 30 Dec 2026:
 // "a grab attack should have common characteristics regardless of which mob, boss or mini-boss performs the grab". Whoever has the attack brings only his own numbers (numbers.js) and clips.
-// This file knows nobody. enlist in boss.js, armWith in scout.js and loadWeapons in sim.js mark their moves with it, the rules read the marks, and test/types.test.mjs checks every attack of everybody. For people: docs/MOB_RULES.md.
+// This file knows nobody. enlist in boss.js, armWith in scout.js and loadWeapons in sim.js mark their moves with it, the rules read the marks, and test/types.test.mjs checks every attack of everybody.
 //
 // red: true: always flashes red, so neither a block nor a parry helps. false: never does. Without it each attack says so itself.
 // yellow: true: always flashes yellow: it goes through a block, but a parry stops it. Asked for by Clarence, 30 Dec 2026: "make charged attacks flash yellow, these can be parried but not blocked".
