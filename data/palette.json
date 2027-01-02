@@ -1,0 +1,6 @@
+{
+ "schema":1,
+ "swatches":["main","deep","light","mantle","dark","cloth","ochre","blade"],
+ "shared":{"light":"F4E8CF","dark":"2B2636","cloth":"4B4560","ochre":"E3A53C","blade":"EEF4F1"},
+ "team":{"Rooster":{"main":"D8412F","deep":"8E2433","mantle":"F08A4B"},"Heron":{"main":"1C9C98","deep":"135668","mantle":"8FD3C4"}}
+}

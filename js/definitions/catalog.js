@@ -16,7 +16,7 @@
 //   the way is in <name>-sound.js. rules, world: its rules, and how it is drawn.
 // arenas. floor: its room, for the rules. arena is how far one can go from the middle, spawn how far from it the two start, walls: how many
 // sides a cage has. picture: in img/. across: metres, for the menu. crowd: its sound: seconds: how long the loop is, people: somebody
-// cheers there, voice: whose cheers, if not the birds'. Its model is data/<id>.json.
+// cheers there, voice: whose cheers, if not the birds'. Its model is in data/arenas/<id>/: scene.json, and crowd.json where people is set.
 //   place: where in the menu. Fights keep the arena as its number in ARENAS, so a new one goes to the end.
 // enemies. the: his name in a sentence. who: what the practice menu says. weapon: what he holds, for the log. bot: he fights with buttons,
 // like a player, through the AI. basic: he has three blows, a block, a parry and nothing else. full, lacks, adds: see mobs.js.

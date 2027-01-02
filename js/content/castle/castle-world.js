@@ -24,9 +24,9 @@ function flat(tris, mat) { // [a, b, c, colour, how much lighter]
   const pos=[], col=[], k=new T.Color(), cache={}; for (const [a,b,c,h,j=0] of tris) { pos.push(...a,...b,...c); k.copy(cache[h]??=new T.Color(h)).multiplyScalar(1+j); for (let i=0;i<3;i++) col.push(k.r,k.g,k.b); }
   const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('color',new T.Float32BufferAttribute(col,3)); g.computeVertexNormals(); const m=new T.Mesh(g,mat); m.receiveShadow=true; return m; }
 
-// base: an arena file, for its light. arena: the Shogun's. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can walk through (see castle-map.js).
-export function buildSamurai(base, ramp, arena) { L.survey(); s0=7;
-  const G=new T.Group(), J={ ...base, ...LOOK }, M=LOOK.materials, solid=[], [bx,bz]=L.BOSS.at;
+// arena: the file of the Shogun's arena. Without a ramp nothing is drawn, and what comes back is every piece, and solid: what nobody can walk through (see castle-map.js).
+export function buildSamurai(ramp, arena) { L.survey(); s0=7;
+  const G=new T.Group(), J=LOOK, M=LOOK.materials, solid=[], [bx,bz]=L.BOSS.at;
   // ---------- the land ----------
   const land=[]; for (const t of L.TRI) { const [a,b,c]=t.map(i => L.V[i]); if (Math.max(a[1],b[1],c[1])<=L.LOW+.01) continue; const x=(a[0]+b[0]+c[0])/3, z=(a[2]+b[2]+c[2])/3, y=(a[1]+b[1]+c[1])/3;
     const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2], nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, up=Math.abs(ny)/Math.hypot(nx,ny,nz), Z=L.zoneAt(x,z), q=Z?null:floorAt(x,z), n=noise(x/7,z/7); let col;
@@ -248,7 +248,7 @@ export function buildSamurai(base, ramp, arena) { L.survey(); s0=7;
   const Q=L.DOOR, doors=[-1,1].map(e => moving([Q.x,23,e*Q.half],() => { const t=thing([0,0,0],0), z=u => -e*u, w=Q.long; for (let i=0;i<5;i++) t('box',[0,Q.high/2,z((i+.5)*w/5)],[0,0,0],[Q.thick-.08,w/5-.03,Q.high],i%2?'wood2':'wood'); t('box',[0,Q.high/2,z((Q.half-.01)/2)],[0,0,0],[Q.thick-.16,Q.half-.01,Q.high],'dark'); for (const f of [-1,1]) for (const u of [.7,2.6,4.6]) { t('box',[f*.2,u,z(w/2)],[0,0,0],[.1,w-.06,.34],'iron',TRIM); for (let i=0;i<4;i++) t('box',[f*.26,u,z(.4+i*.75)],[45,0,0],[.1,.17,.17],'gold',TRIM); } const b=thing([0,0,0],180); drop(b,[.27,3.65,e*w/2],1.25); t('box',[-.3,1.45,z(w-.5)],[45,0,0],[.1,.5,.5],'gold',TRIM); }));
 
   // ---------- the Shogun's arena ----------
-  if (arena) { const g=new T.Group(); g.add(...pieces({ ...arena, sky:LOOK.sky, pieces:arena.pieces.filter(p => p.visible&&!['far','gate','collision'].includes(p.group)&&!(p.name.startsWith('SM_Bush')&&bx+p.location.x/100<L.DOOR.x+1.6)).map(p => p.motion&&!(p.motion.kind in KINDS)?{ ...p, motion:undefined }:p) },ramp,{ uMid:{ value:new T.Vector3(bx,L.BOSS.up,bz) } })); g.position.set(bx,L.BOSS.up,bz); G.add(g); for (const m of g.children) m.updateMatrix(); }
+  if (arena) { const g=new T.Group(); g.add(...pieces({ ...arena, sky:LOOK.sky, pieces:arena.pieces.filter(p => !p.tags?.includes('arena-only')&&!(p.tags?.includes('bush')&&bx+p.location.x/100<L.DOOR.x+1.6)).map(p => p.motion&&!(p.motion.kind in KINDS)?{ ...p, motion:undefined }:p) },ramp,{ uMid:{ value:new T.Vector3(bx,L.BOSS.up,bz) } })); g.position.set(bx,L.BOSS.up,bz); G.add(g); for (const m of g.children) m.updateMatrix(); }
   const air=buildArena({ ...J, pieces:[] },ramp), sky=air.children[0]; G.userData.mood=air.userData.mood; /* the Shogun turns the sky red, see shogun-blood.js */ sky.scale.setScalar(3.6); sky.userData.air=true; G.add(sky);
   const ease=x => { x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }, shut=gates.map(g => g.position.y);
   // cam: where the camera is. now: { witch, doors, shuts }: seconds since the witch was beaten, and since the great gate was pushed, or -1, and how far it has fallen shut again, from 0 to 1. See shows in castle.js.
@@ -259,4 +259,4 @@ function pieces(J, ramp, over) { const g=buildArena({ ...J, fog:{ ...J.fog, fogD
 
 // For the view: how this level is drawn, out of the models of its arenas (by name, see data on its card). Its barriers and sounds come along with it.
 FORGET.castle=L.forget;
-WORLDS.castle=(M, ramp) => buildSamurai(M.kingdom,ramp,M.shogun);
+WORLDS.castle=(M, ramp) => buildSamurai(ramp,M.shogun);
