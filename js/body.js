@@ -1,5 +1,5 @@
 // The shared body of everybody big: how a skeleton is put together out of points and angles, how a pose is read out of a clip, and how two poses are mixed. For all the <name>-moves.js files, which bring only
-// sizes, clips and what is special about somebody (a horse, a robe, two swords). No drawing and no rules here, only numbers. How to make a new big enemy with it: docs/NEW_MOB.md.
+// sizes, clips and what is special about somebody (a horse, a robe, two swords). No drawing and no rules here, only numbers.
 // Metres, seconds, degrees; a point is [right, up, forward]. A bone is { at, x, y, z }: x points right, y up along the part (for arms, legs and weapons: from the joint outwards), z forwards.
 
 import { beat } from './weapon-classes.js';

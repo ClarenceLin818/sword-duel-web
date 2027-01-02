@@ -1,4 +1,4 @@
-// The sounds made for the Unreal version, played with the same pitches and volumes.
+// The sounds of the game, each with its pitch and volume.
 import { bossMusic, follower } from './music.js';
 import { levelSound, PLANS } from './level-sound.js';
 import { ARENAS, LEVELS } from './catalog.js';

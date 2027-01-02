@@ -111,7 +111,7 @@ test('nobody leaves the small arenas, by any move or at any corner', () => {
     for (const [k,o] of [['dash',{}],['roll',{}],['sprint',{}],['attack',{}],['jump',{sprint:1}]]) for (let a=0;a<24;a++) { const yaw=a*Math.PI/12, d=ready(4); d.s.map=map; const f=d.s.f[0]; f.x=Math.sin(yaw)*4.5; f.z=Math.cos(yaw)*4.5; d.s.f[1].x=-f.x; d.s.f[1].z=-f.z;
       for (let i=0;i<110;i++) { d.tick(look(yaw,{map,forward:1,...o,[k]:k==='sprint'||k==='attack'||i<3}),pack({map})); assert.ok(d.open(f.x,f.z)>-1e-6,k); far=Math.max(far,Math.hypot(f.x,f.z)); } }
     assert.ok(Math.abs(far-corner)<.06,map+' reaches '+far); } });
-test('aiming feels as it was measured in Unreal, to within a dozen degrees', () => {
+test('aiming is as forgiving as it was measured, to within a dozen degrees', () => {
   const hits=(w,gap,deg)=>{ const d=ready(gap); d.s.f[0].w=w; const to=camera(d,...d.s.f,Math.PI/2-deg*Math.PI/180); run(d,60,i=>look(to,i<4?{attack:1}:{})); return kinds(d).includes('hit'); };
   for (const [w,gap,lo,hi] of [['quillblade',1.44,-20,52],['quillblade',2.23,-15,30],['broadwing',1.44,-20,60],['broadwing',2.39,-15,25],['longbill',2.05,-15,15],['longbill',2.83,-15,15]]) { for (const a of [lo+1,0,hi-1]) assert.ok(hits(w,gap,a),`${w} ${gap} ${a}`); for (const a of [lo-12,hi+12]) assert.ok(!hits(w,gap,a),`${w} ${gap} ${a}`); } });
 test('an attack turns to an enemy near the aim and nowhere else, and a throw never does', () => {

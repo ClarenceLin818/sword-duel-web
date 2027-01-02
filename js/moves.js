@@ -182,7 +182,7 @@ const REACT = {
 const FINISH = {
   // From 0.48 s the whole pose is 6 cm higher than a flat pose, so the real models' collars and feet stay above the floor.
   // bones: extra turns in degrees for loose parts the stand-ins don't have [time, angle].
-  // Tails: plus is up towards the spine, minus is forward under the legs. Crest: up and over the crown. See characters/rev3/MODEL_NOTES.md.
+  // Tails: plus is up towards the spine, minus is forward under the legs. Crest: up and over the crown.
   defeat: { name:'Defeat', total:1.10, bones:{
       rooster:{ tail_01:[[.28,0],[.48,30]] },
       heron:{ crest_01:[[.28,0],[.48,52]], tail_01:[[.28,0],[.48,-60],[.60,-60],[.70,-14]] } }, keys:[
@@ -1165,7 +1165,7 @@ const speedOf = (q, before, dt) => { const o = {}, most = { p:3, g:9, l:9, d:25,
 const roundTo = (a, b, side, u) => { const n = v => { const l=Math.hypot(...v)||1; return v.map(x => x/l); }, p=n(a), q=n(b), yaw = v => { const y=Math.atan2(v[0],v[2]); return (y*side<-Math.PI/2 ? y+side*2*Math.PI : y); }, ya=yaw(p), yb=yaw(q), y=ya+(yb-ya)*u, h=Math.asin(p[1])+(Math.asin(q[1])-Math.asin(p[1]))*u; return [Math.sin(y)*Math.cos(h),Math.sin(h),Math.cos(y)*Math.cos(h)]; };
 
 // Moves for the axe and spear, in the same format as moves.js. Load moves.js first.
-// Sizes and meshes come from weapons/weapons.json. Each set is drawn for the first weapon named under fits. A second
+// Sizes and meshes come from data/weapons.json. Each set is drawn for the first weapon named under fits. A second
 // weapon of the type plays the same clips at its own speed.
 // One channel is new: hs, how far the left hand sits behind the right along the shaft, in metres (0.18 on the sword).
 // Clip ids are the weapon type, an underscore and the sword clip's name, such as axe_slash1 or spear_parryL.

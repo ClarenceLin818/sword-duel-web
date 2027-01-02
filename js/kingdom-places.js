@@ -1,4 +1,4 @@
-// Kingsbell Road: which areas it is made of, where each one stands, who stands there, and the roads between them. This is the file to change when somebody or something is added, moved or taken away. What the areas are: area-kinds.js, and kingdom-castle.js for the two that only this map has. What stands in them: kingdom-look.js. How it works: docs/AREAS.md.
+// Kingsbell Road: which areas it is made of, where each one stands, who stands there, and the roads between them. This is the file to change when somebody or something is added, moved or taken away. What the areas are: area-kinds.js, and kingdom-castle.js for the two that only this map has. What stands in them: kingdom-look.js. How it works: area.js.
 // at: [x, z, height] of the middle, in metres. turn: in degrees. flip: left and right the other way round. v: what differs from how the kind usually is, who: who stands on which spot.
 import './area-kinds.js';
 import { SQUARE } from './kingdom-castle.js';

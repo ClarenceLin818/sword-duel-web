@@ -1,5 +1,5 @@
 // The players' weapons: everything about each one that is a number or a word, in one place. A new weapon is one more entry here, its clips in moves.js and its model in data/weapons.json. How many the buttons have room for: MOST in sim.js.
-// After a change: npm run roster (the same as a table in docs/ROSTER.md). After a change of timing or reach also: node tools/blades.mjs.
+// After a change: npm run roster (prints the same as a table). After a change of timing or reach also: node tools/blades.mjs.
 // What all weapons have in common stays where it is used: SPECIAL, IMPACT, CRITICAL, RIPOSTE and THROW in moves.js, RULES in sim.js, BACKSTAB in backstab.js. They read their numbers per weapon from here, with each.
 //
 // line: what the menu says. Its class, its speed and its weight are those of the variant of the same name in weapon-classes.js: set (whose clips it uses), speed and weight are put in from there.

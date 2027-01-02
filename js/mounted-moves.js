@@ -78,7 +78,7 @@ export function tread(phase, v, w=0) {
 export function bossWalk(phase, f, s, k) { const o=copy(G), T=tread(phase,STRIDE.speed*k*Math.sign(f||1)); HOOVES.forEach((n,i) => { o[n]=T.feet[i].slice(0,3); }); o.p[1]+=T.up*k; o.hold=[1,1]; return o; }
 
 // ---------- attacks ----------
-// Drawn as tracks, not as poses (see animations/heavy-weapon-guide.md): each part has its own keys, so that the horse starts a blow, then the rider's chest, his fist, and the point of the blade comes last.
+// Drawn as tracks, not as poses: each part has its own keys, so that the horse starts a blow, then the rider's chest, his fist, and the point of the blade comes last.
 // Tracks are lists of [time, value...]. sword: where it points [to the right of straight ahead, up] in degrees; more than 90 up is behind his head. The others are named as in a pose. after: the move this one comes out of, with its speed. over: the sword goes on over his other side, so its angles are counted from there.
 const FPS=60, points = ([side,up]) => { const a=side*R, h=up*R; return [Math.sin(a)*Math.cos(h),Math.sin(h),Math.cos(a)*Math.cos(h)]; };
 const angles = v => { const y=unit(v); return [Math.atan2(y[0],y[2])/R,Math.asin(y[1])/R]; };

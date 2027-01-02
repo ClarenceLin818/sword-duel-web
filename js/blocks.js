@@ -3,7 +3,7 @@
 // MobSim: a big or unusual mob who fights by the bosses' rules (boss.js), but in rounds like a duelist. His combos, waits and favourite attacks come from the list of strings in his kit.
 // A grab needs no block: whoever has grabs and holds in his kit can do it, see grabs.js. Charges: he runs at somebody and through them. Throws: something flies out of his hand, or his staff or bow. Shots: the same with a charged one as well. Blinks: he vanishes and is somewhere else.
 // Tosses is for the Scout-like ones (scout.js), who have the combo, the block and the parry already: the grab with a throw over the shoulder.
-// What each block reads from the kit, the spec and the clips is written above it. docs/NEW_MOB.md shows how to put a mob together.
+// What each block reads from the kit, the spec and the clips is written above it.
 import { RULES, STEP, FLOORS, ATTACKS, ARMS, MOBILE, Sim, height } from './sim.js';
 import { goes } from './body.js';
 import { BossSim, kitOf } from './boss.js';

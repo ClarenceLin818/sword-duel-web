@@ -5,7 +5,7 @@ import { motionData, MOTION_HEAD, MOTION_BODY } from './motion.js';
 import { worldPolys } from './geom.js';
 import { LENS, thinPiece } from './lens.js';
 const S=.01, D=Math.PI/180;
-// Unreal (left-handed, z up) to three.js (right-handed, y up): swap y and z.
+// The arena files are in cm, left-handed with z up; three.js is in metres, right-handed with y up: swap y and z.
 const v3=([x,y,z]) => new T.Vector3(x*S,z*S,y*S), d3=([x,y,z]) => new T.Vector3(x,z,y);
 const noise=s => () => ((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296));
 

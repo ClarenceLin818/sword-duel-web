@@ -1,4 +1,4 @@
-// Are the hits of the big enemies fair? An attack may only hit where its weapon is seen, or where a shock runs over the ground. Asked for by Clarence, 31 Dec 2026, see docs/MOB_RULES.md.
+// Are the hits of the big enemies fair? An attack may only hit where its weapon is seen, or where a shock runs over the ground. Asked for by Clarence, 31 Dec 2026.
 // It plays every blow of everybody who fights with a kit (boss.js) against a player on a grid round him, and measures the floor, in square metres, on which the player is hit although nothing of the weapon is within GAP of them.
 // Part of the check in tools/edge.mjs, which prints it. test/fair.test.mjs fails if any attack goes above its limit there.
 import { needAll } from '../js/catalog.js'; import { loadWeapons, NEUTRAL, STEP } from '../js/sim.js'; import { shape, apart } from '../js/boss.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js';

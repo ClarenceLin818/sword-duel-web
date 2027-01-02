@@ -1,5 +1,5 @@
 // A round tower with rooms above each other: a flight of stairs along the wall from each storey to the next, and a roof with a low wall that one can jump off. The shape only: how high its floors are, where one can stand on each and what stops somebody. No drawing here.
-// Storeys: 0 is the ground floor, LAST the roof. An angle in here is in degrees from the door, seen from above; it grows the way the stairs climb. For the wizards' tower of Kingsbell Road, and for any map that has one (area.js, docs/AREAS.md).
+// Storeys: 0 is the ground floor, LAST the roof. An angle in here is in degrees from the door, seen from above; it grows the way the stairs climb. For the wizards' tower of Kingsbell Road, and for any map that has one (area.js).
 const D=Math.PI/180;
 export const TOWER={ r:14, wall:1.5, storey:5.5, high:5.05, door:{ half:9.5, high:4.4 }, stairs:{ arc:85, r:[9.95,12.5] }, roof:12.9, least:2, most:5 }; // in metres and degrees. r: to its outer side. roof: how far from the middle one can walk up there without climbing on to the wall
 export const RIM={ in:12.9, out:14.4, high:.7 }; // the wall round the roof: low enough to jump on to, and wide enough to stand on
