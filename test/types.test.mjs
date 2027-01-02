@@ -1,3 +1,4 @@
+// covers: js/*-moves.js
 // Every attack of every player, mob, mini-boss and boss keeps the rules of its type, see js/attack-types.js. Nobody is named here: whoever comes into the game is checked as well.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, thought, ARMS, CHARGES, UNPARRYABLE, WEAPON_IDS, warning, gleam, tempo, RULES, warns, yellows, typeOf } from '../js/sim.js'; import { CHARGED } from '../js/numbers.js'; import { ATTACK_TYPES, mark, sorted } from '../js/attack-types.js';

@@ -1,3 +1,4 @@
+// covers: js/wards.js
 // Clarence's table of 30 Dec 2026 (docs/MOB_RULES.md), enemy by enemy: who may block or parry, whose attacks flash, and what nobody can interrupt. Somebody new has to be put into ROLES, or the first test fails.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, thought, ARMS, WEAPON_IDS } from '../js/sim.js'; import { NUMBERS, TYPES } from '../js/numbers.js'; import { MOBS } from '../js/mobs.js'; import { BOSSES } from '../js/bosses.js'; import { kitOf } from '../js/boss.js'; import { needAll } from '../js/catalog.js'; await needAll();

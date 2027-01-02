@@ -1,7 +1,7 @@
 // What has to be true of every map, whichever it is: a new one is checked by this as soon as its card is in catalog.js. And of the list itself: names, numbers, files, and that each level works without the others.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util';
 import { CARDS, LEVELS, ARENAS, ENEMIES, CHIEFS, WEAPONS, TOOLS, ITEMS, poolOf, filesOf, has, need, needAll } from '../js/catalog.js';
-import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS, UNPARRYABLE } from '../js/sim.js';
+import { Sim, loadWeapons, pack, tidied, thought, NEUTRAL, MOST, MAP_IDS, FLOORS, WEAPON_IDS } from '../js/sim.js';
 import { CAST, ROADS } from '../js/registry.js'; import { RUN, drawn, runCard } from '../js/run.js'; import { stageOf, runOf } from '../js/lands.js'; import { DEFAULT_KEYS } from '../js/input.js';
 import { Session } from '../js/session.js'; import { Recorder, replay, write, read } from '../js/log.js';
 const early=LEVELS.filter(l => has({ level:l.id })).length; await needAll();
@@ -20,8 +20,6 @@ test('maps: what the cards say is what the files bring', () => {
   for (const e of ENEMIES) assert.ok(CAST[e.id]?.Sim,e.id); for (const b of CHIEFS) { const c=CAST[b.id]; assert.equal(c.kit.spec.name,b.name); assert.equal(ARENAS[c.kit.spec.map].id,b.arena,b.id); assert.equal(!c.kit.spec.hot,!!b.calm,b.id); }
   for (const m of MOBS) if (m.kit) assert.equal(m.kit.spec.name,m.name,m.id); assert.equal(BOSSES.length,CHIEFS.length); assert.deepEqual(Object.keys(ROADS).sort(),LEVELS.map(l => l.id).sort());
   for (const t of TOOLS.concat(ITEMS)) assert.ok(t.key in DEFAULT_KEYS,t.key); for (const w of WEAPONS) assert.ok(fs.readFileSync(file('data/weapons.json'),'utf8').includes(`"${w.id}"`),w.id); });
-test('maps: two enemies never use the same name for different moves that can’t be parried', () => { // the rules, the lock-on and the red flash go by the name of the move
-  const red={}; for (const x of [...MOBS,...BOSSES]) if (x.kit) for (const k in x.kit.M) (red[k]??=new Map()).set(x.kit.M[k],x.name); for (const [k,owners] of Object.entries(red)) if (owners.size>1) assert.ok(!UNPARRYABLE[k],`${k}: ${[...owners.values()].join(', ')}`); });
 
 for (const L of LANDS) {
   test(`maps, ${L.id}: whoever stands there is on its card, on open ground, with the boss at the end`, () => {

@@ -1,3 +1,4 @@
+// covers: js/boss-gun.js
 // The Gods' offer: five deaths to the same boss, the shotgun on the ground, and the shotgun in a boss fight.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { pack, loadWeapons, NEUTRAL, copyState, RULES } from '../js/sim.js';

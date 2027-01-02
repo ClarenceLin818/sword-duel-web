@@ -1,3 +1,4 @@
+// covers: js/*-moves.js
 // What every mob of the practice menu has to do, whoever he is. No test names anybody, so a new one is checked as soon as his card is in the catalog and he has a line in SAID, and nothing of this is copied into a file of his own. What only he does stands in test/<id>.test.mjs.
 // The attacks themselves (flashes, blocks, grabs) are in types.test.mjs, who may block and parry in roles.test.mjs, the kits of the big ones in kits.test.mjs, and with which part of a weapon they hit in fair.test.mjs and weapon-classes.test.mjs.
 import { test } from 'node:test'; import assert from 'node:assert/strict';

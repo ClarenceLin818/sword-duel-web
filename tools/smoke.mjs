@@ -1,4 +1,4 @@
-// Starts the game in a real browser without a window and begins every way to play once: the tutorial, a practice fight against everybody, every boss, every level and a Run. It finds what no test can see, because they only load the rules: a drawing or menu file that breaks, or a fight screen without its parts, as in version 128.
+// Starts the game in a real browser without a window and begins every way to play once: the tutorial, a practice fight against everybody, every boss, every level and a Run. It finds what no test can see, because they only load the rules: a drawing or menu file that breaks, a fight screen without its parts, as in version 128, a page of the menu that can't be opened, or a screen that changes the fight it shows. It doesn't play online: the pages for that stay closed.
 //   npm run smoke                      everything
 //   node tools/smoke.mjs sumo canyon   only those ways whose name has one of these words
 //   node tools/smoke.mjs --at ../x     another copy of the game
@@ -31,7 +31,13 @@ async function prepare() {
   window.seen=q => { const e=document.querySelector(q), r=e?.getBoundingClientRect(); return !!r&&r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'; };
   
   // Without a graphics card a picture takes up to a second, so only the first ones of a fight and then every tenth are drawn. The game and the fight screen go on in all of them.
-  window.drawn=0; let k=0; const v=window.duel.view, draw=v.draw; v.draw=function(...a) { if (window.drawn>3&&++k%10) return; const o=draw.apply(this,a); window.drawn++; return o; }; }
+  window.drawn=0; let k=0; const v=window.duel.view, draw=v.draw; v.draw=function(...a) { if (window.drawn>3&&++k%10) return; const was=state(), o=draw.apply(this,a); window.drawn++; if (was!==state()) window.wrote='the drawing'; return o; };
+  // The screen only looks at a fight. If it changed anything there, two players online would no longer see the same one.
+  window.wrote=''; const state=() => JSON.stringify(window.duel.G.sim.s), ui=window.duel.ui, frame=ui.frame; ui.frame=function(...a) { const was=state(), o=frame.apply(this,a); if (was!==state()) window.wrote='the fight screen'; return o; };
+  // Opens every page of the menu that can be reached from these, as the buttons do, and comes back. Gives the names of those that break. paged: all that were opened.
+  window.paged=new Set(); window.leafs=roots => { const broken=[], was=[ui.path,ui.open], seen=new Set(), visit=path => { const name=path.at(-1); if (seen.has(name)) return; seen.add(name); window.paged.add(name); let rows=[];
+    try { ui.open=true; ui.path=path; ui.draw(0); rows=ui.pages[name]().rows; } catch (e) { broken.push(`page ${path.join(' > ')}: ${e.message}`); } for (const r of rows) if (r.go) visit([...path,r.go]); };
+    for (const r of roots) visit([r]); [ui.path,ui.open]=was; ui.draw(0); return broken; }; }
 
 const nameOf=([kind,,id]) => [kind,id].filter(Boolean).join(' '), began=Date.now(); let ways=[], done=0;
 async function plays({ page, errors }, way) {
@@ -49,11 +55,14 @@ async function plays({ page, errors }, way) {
     // It goes on for two seconds of the game, with somebody walking and striking, and is drawn all the while.
     const at=await page.evaluate(() => window.duel.G.sim.s.now);
     await page.keyboard.down('KeyW'); await see('the game stands still, or nothing is drawn',at => window.duel.G.sim.s.now>at+2&&window.drawn>4,at); await page.keyboard.up('KeyW');
+    lacks.push(...await page.evaluate(() => window.leafs(['main',...(window.duel.G.island?window.duel.ui.all.map(([p]) => p):[])])));
+    const wrote=await page.evaluate(() => window.wrote); if (wrote) lacks.push(`${wrote} has changed the fight`);
     await page.evaluate(() => window.duel.G.leave()); await see('no way back to the menu',() => window.duel.G.mode==='title'&&!window.duel.G.loading&&window.duel.ui.open&&window.seen('#menu'));
   } catch (e) { lacks.push(e.message.split('\n')[0]); }
   const all=[...lacks,...new Set(errors.splice(0))]; done++; if (all.length) failed.push(`FAIL ${nameOf(way)}: ${all.slice(0,6).join('\n     ')}`); return !all.length; }
 // Several pages at once, each taking the next way. After a failure a page starts afresh, so that one broken way doesn't spoil the next.
 const first=await opened(); if (first.errors.length) failed.push(`FAIL title: ${[...new Set(first.errors)].slice(0,6).join('\n     ')}`); else {
+  const broken=await first.page.evaluate(() => window.leafs(['title'])); if (broken.length) failed.push(`FAIL title: ${broken.join('\n     ')}`);
   ways=(await first.page.evaluate(() => window.ways)).filter(w => !args.length||args.some(a => nameOf(w).includes(a))); const left=[...ways];
   const works=async at => { while (left.length) { const way=left.shift(); if (await plays(at,way)) continue; await at.page.close(); at=await opened(); } };
   await Promise.all(Array.from({ length:Math.min(4,os.availableParallelism(),ways.length) },async (_,i) => works(i?await opened():first))); }

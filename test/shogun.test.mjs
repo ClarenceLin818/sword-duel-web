@@ -1,3 +1,4 @@
+// covers: js/grabs.js
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, NEUTRAL, UNPARRYABLE, RULES } from '../js/sim.js';
 import { BOSSES } from '../js/bosses.js'; import { pace } from '../js/boss.js';

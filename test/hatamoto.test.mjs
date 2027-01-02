@@ -1,3 +1,4 @@
+// covers: js/grabs.js
 // The Hatamoto: a stronger Samurai with a charged sweep and a grab that throws the player over his shoulder.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { loadWeapons, pack, thought, NEUTRAL, ARMS, RULES, CHARGES, FLOORS } from '../js/sim.js';

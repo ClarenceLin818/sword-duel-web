@@ -1,0 +1,6 @@
+# What tools leave behind on a computer and nobody needs in the repo
+node_modules/
+package-lock.json
+*.pid
+*.log
+.DS_Store

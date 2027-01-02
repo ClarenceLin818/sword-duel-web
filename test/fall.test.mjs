@@ -1,3 +1,4 @@
+// covers: js/edges.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { Sim, loadWeapons, pack, copyState, RULES, AIR, JUMP, soar } from '../js/sim.js';
 import { IslandSim, ISLAND } from '../js/island.js';

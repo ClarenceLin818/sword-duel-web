@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
-import { loadWeapons, pack, RULES, copyState } from '../js/sim.js';
+import { loadWeapons, pack, NEUTRAL, RULES, copyState } from '../js/sim.js';
 import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
 import { CanyonSim } from '../js/canyon.js'; import { singleOf } from '../js/lands.js'; import { aimLeap } from '../js/aim.js'; import { WAY } from '../js/area-level.js';
 import { LAND, CANYON } from '../js/canyon-map.js';

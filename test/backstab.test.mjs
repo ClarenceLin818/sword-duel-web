@@ -1,3 +1,4 @@
+// covers: js/backstab.js
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, loadWeapons, pack, NEUTRAL, ARMS, WEAPON_IDS, BACKSTAB, copyState } from '../js/sim.js'; import { EXTRA } from '../js/moves.js'; import { BrawlSim } from '../js/brawl.js'; import { BOSSES } from '../js/bosses.js'; import { MOBS } from '../js/mobs.js'; import { IslandSim } from '../js/island.js';
 import { needAll } from '../js/catalog.js'; await needAll();

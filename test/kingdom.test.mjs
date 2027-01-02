@@ -1,3 +1,4 @@
+// covers: js/throne-fight.js
 import test from 'node:test'; import assert from 'node:assert/strict'; import { due } from './due.js';
 import { ARMS, loadWeapons, pack, copyState, soar } from '../js/sim.js';
 import { ISLAND } from '../js/island.js'; import { Session } from '../js/session.js'; import { codeIn, kindOf, newCode } from '../js/net.js'; import { LANDS, landOf } from '../js/lands.js'; import { ranked } from '../js/numbers.js';
