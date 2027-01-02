@@ -7,56 +7,370 @@ import { BrawlSim } from '../rules/brawl.js';
 import { MOBS, mobOf } from '../engines/mobs.js';
 import { Sim, TICK, WEAPON_IDS, MAP_IDS, thought, roundNumber } from '../rules/sim.js';
 
-export class Recorder { // a practice fight, or one against a boss: boss is his seed and who his id. In practice the opponent is kept as mob, his id in mobs.js, with a seed too if he decides for himself. only is the one attack a boss repeats, kept as god is, with its id. t holds what the AI pressed, once for each half tick it was asked
-  constructor(sim, weapons, map, boss, who='toast') { this.sim=sim; this.log={ mode:'practice', you:0, start:{ weapons, map, practice:!!sim.opts.practice, ...(sim.opts.mob?{ mob:sim.opts.mob, ...(boss!=null?{ seed:boss }:{}) }:boss!=null?{ boss, who }:{}) }, endless:[], god:[], only:[], a:[], b:[], t:[] }; }
+// A practice fight, or one against a boss: bossSeed is his seed and who his id. In practice the opponent is kept as mob, his id in mobs.js,
+// with a seed too if he decides for himself.
+// The log: a and b hold both fighters' buttons. t holds what the AI pressed, once for each half tick it was asked. only is the one attack a
+// boss repeats, kept as god is, with its id.
+export class Recorder {
+  constructor(sim, weapons, map, bossSeed, who = 'toast') {
+    this.sim = sim;
+    const mob = sim.opts.mob;
+    const hasSeed = bossSeed != null;
+    const opponent = mob ? { mob, ...(hasSeed ? { seed: bossSeed } : {}) } : hasSeed ? { boss: bossSeed, who } : {};
+    this.log = {
+      mode: 'practice',
+      you: 0,
+      start: { weapons, map, practice: !!sim.opts.practice, ...opponent },
+      endless: [],
+      god: [],
+      only: [],
+      a: [],
+      b: [],
+      t: [],
+    };
+  }
+
   // endless and god can be switched during a fight, so each is kept as [from which tick, on or off].
-  tick(a, b, said) { const L=this.log; for (const k of ['endless','god']) { const on=!!this.sim.opts[k]; if (!L[k].length?on||k==='endless':L[k].at(-1)[1]!==on) L[k].push([L.a.length,on]); } const only=this.sim.opts.only||''; if (only!==(L.only.at(-1)?.[1]??'')) L.only.push([L.a.length,only]); L.a.push(a); L.b.push(b); L.t.push(said); }
-  done(opponent) { return { ...this.log, opponent }; }
+  tick(firstInput, secondInput, thoughts) {
+    const log = this.log;
+    const tick = log.a.length;
+    for (const option of ['endless', 'god']) {
+      const isOn = !!this.sim.opts[option];
+      const changes = log[option];
+      if (!changes.length ? isOn || option === 'endless' : changes.at(-1)[1] !== isOn) changes.push([tick, isOn]);
+    }
+    const only = this.sim.opts.only || '';
+    if (only !== (log.only.at(-1)?.[1] ?? '')) log.only.push([tick, only]);
+    log.a.push(firstInput);
+    log.b.push(secondInput);
+    log.t.push(thoughts);
+  }
+
+  done(opponent) {
+    return { ...this.log, opponent };
+  }
 }
+
 // An online duel, up to the last tick both players' buttons are known for.
-export function logOnline(s, start) {
-  if (!s) return null; const n=Math.min(s.known??s.theirs.length,s.inputs[s.me].length,s.sim.s.tick), [a,b,...more]=s.inputs.map(q => q.slice(0,n)); // null where someone had left
-  return { mode:'online', you:s.me, start:{ ...start, practice:false }, endless:[], a, b, ...(more.length?{ more }:{}), t:null,
-    online:{ ping:Math.round(s.rtt), delay:s.delay, lateInputsReplayed:s.stats.rollbacks, deepestReplayTicks:s.stats.deepest, hostCorrections:s.stats.repairs, stalls:s.stats.stalls } };
+export function logOnline(session, start) {
+  if (!session) return null;
+  const known = session.known ?? session.theirs.length;
+  const tickCount = Math.min(known, session.inputs[session.me].length, session.sim.s.tick);
+  const [first, second, ...more] = session.inputs.map(inputs => inputs.slice(0, tickCount)); // null where someone had left
+  return {
+    mode: 'online',
+    you: session.me,
+    start: { ...start, practice: false },
+    endless: [],
+    a: first,
+    b: second,
+    ...(more.length ? { more } : {}),
+    t: null,
+    online: {
+      ping: Math.round(session.rtt),
+      delay: session.delay,
+      lateInputsReplayed: session.stats.rollbacks,
+      deepestReplayTicks: session.stats.deepest,
+      hostCorrections: session.stats.repairs,
+      stalls: session.stats.stalls,
+    },
+  };
 }
-// Plays a log again. each(sim, events) is called after every tick.
-export function replay(log, each) {
-  const S=log.start, sim=S.boss!=null?new BOSSES[bossNo(S.who)].Sim({ seed:S.boss, players:S.players||(S.pair?2:1) }):S.sides?new BrawlSim({ sides:S.sides, team:S.team }):new (S.mob?mobOf(S.mob).Sim:Sim)({ practice:S.practice, ...(S.mob?{ mob:S.mob }:{}), ...(S.seed!=null?{ seed:S.seed }:{}) }); sim.begin(S.weapons,S.map); let k=0, g=0, o=0; const god=log.god||[], only=log.only||[];
-  for (let i=0;i<log.a.length;i++) { while (k<log.endless.length&&log.endless[k][0]<=i) sim.opts.endless=log.endless[k++][1]; while (g<god.length&&god[g][0]<=i) sim.opts.god=god[g++][1]; while (o<only.length&&only[o][0]<=i) sim.opts.only=only[o++][1];
-    const said=log.t?[...log.t[i]]:null; sim.tick(log.more||S.sides?[log.a[i],log.b[i],...(log.more||[]).map(p => p[i])]:log.a[i],log.b[i],said?() => thought(said.shift()):undefined); each(sim,sim.events.splice(0)); }
+
+function createSim(start) {
+  if (start.boss != null) return new BOSSES[bossNo(start.who)].Sim({ seed: start.boss, players: start.players || (start.pair ? 2 : 1) });
+  if (start.sides) return new BrawlSim({ sides: start.sides, team: start.team });
+  return new (start.mob ? mobOf(start.mob).Sim : Sim)({
+    practice: start.practice,
+    ...(start.mob ? { mob: start.mob } : {}),
+    ...(start.seed != null ? { seed: start.seed } : {}),
+  });
+}
+
+// Plays a log again. onTick(sim, events) is called after every tick.
+export function replay(log, onTick) {
+  const start = log.start;
+  const sim = createSim(start);
+  sim.begin(start.weapons, start.map);
+  const changes = { endless: log.endless, god: log.god || [], only: log.only || [] };
+  const next = { endless: 0, god: 0, only: 0 }; // the number of the next change of each
+  for (let tick = 0; tick < log.a.length; tick++) {
+    for (const option in changes) {
+      const list = changes[option];
+      while (next[option] < list.length && list[next[option]][0] <= tick) sim.opts[option] = list[next[option]++][1];
+    }
+    const thoughts = log.t ? [...log.t[tick]] : null;
+    const hasSeveral = log.more || start.sides;
+    sim.tick(
+      hasSeveral ? [log.a[tick], log.b[tick], ...(log.more || []).map(inputs => inputs[tick])] : log.a[tick],
+      log.b[tick],
+      thoughts ? () => thought(thoughts.shift()) : undefined,
+    );
+    onTick(sim, sim.events.splice(0));
+  }
   return sim;
 }
 
-const NAMES={ slash1:'attack 1', slash2:'attack 2', slash3:'attack 3', slash4:'attack 4', slash5:'attack 5', thrust:'the charged attack', charge2:'the charged attack', charge3:'the charged attack', sprintAttack:'the sprint attack', dashAttack:'the dash attack', rollAttack:'the roll attack', jumpAttack:'the jump attack', critical:'the critical strike', shotgun:'the shotgun', spinAttack:'the spin attack', shockwave:'the shockwave', throw:'the throw', punchR:'a punch', punchL:'a punch' }, TO=['forwards','forwards and right','right','back and right','back','back and left','left','forwards and left'];
-const m=x => x.toFixed(2)+' m', sec=x => x.toFixed(2)+' s', own=n => n==='You'?'Your':n+'’s', verb=(n,v) => n==='You'?v:v==='miss'?'misses':v==='parry'?'parries':v==='dash'?'dashes':v+'s';
+// ---------- events in words ----------
+const ATTACK_NAMES = {
+  slash1: 'attack 1',
+  slash2: 'attack 2',
+  slash3: 'attack 3',
+  slash4: 'attack 4',
+  slash5: 'attack 5',
+  thrust: 'the charged attack',
+  charge2: 'the charged attack',
+  charge3: 'the charged attack',
+  sprintAttack: 'the sprint attack',
+  dashAttack: 'the dash attack',
+  rollAttack: 'the roll attack',
+  jumpAttack: 'the jump attack',
+  critical: 'the critical strike',
+  shotgun: 'the shotgun',
+  spinAttack: 'the spin attack',
+  shockwave: 'the shockwave',
+  throw: 'the throw',
+  punchR: 'a punch',
+  punchL: 'a punch',
+};
+
+const DIRECTIONS = ['forwards', 'forwards and right', 'right', 'back and right', 'back', 'back and left', 'left', 'forwards and left'];
+
+const IRREGULAR_VERBS = { miss: 'misses', parry: 'parries', dash: 'dashes' };
+const formatMetres = metres => metres.toFixed(2) + ' m';
+const formatSeconds = seconds => seconds.toFixed(2) + ' s';
+const formatOwner = name => (name === 'You' ? 'Your' : name + '’s');
+const conjugate = (name, verb) => (name === 'You' ? verb : IRREGULAR_VERBS[verb] || verb + 's');
+
 // The attacks of those who have their own are named in their kits, as far as those are loaded.
-export const attackName=k => { if (NAMES[k]) return NAMES[k]; const of=[...BOSSES,...MOBS].find(b => b.kit?.M[k]); return of&&'the '+of.kit.M[k].name.toLowerCase(); };
-// One event in words, or '' for those not worth a line. who(i) names a fighter.
-export function describe(e, who) {
-  const D=who(e.by), A=who(e.vs??(e.who==null?1-e.by:e.by===1?e.who:1)), mv=attackName(e.move), press=!(e.window>0&&e.pressed>e.window)?'':` Pressed ${sec(e.pressed)} before the hit; a parry needs ${sec(e.window)} or less.`;
-  switch (e.kind) {
-    case 'hit': return e.god?`${A} ${verb(A,'land')} ${mv} from ${m(e.dist)}: nothing happens, because God mode is on.`:`${A} ${verb(A,'land')} ${mv}${e.back?', from behind,':''} from ${m(e.dist)}: ${e.damage} damage${e.posture?` and ${e.posture} posture`:''}${e.steady?', but the attack goes on':''}.${e.guard?' Blocking doesn’t help against an attack that flashes yellow or red.':''}`;
-    case 'block': return `${D} ${verb(D,'block')} ${mv}: ${e.posture} posture.${press}`;
-    case 'burn': return `${e.move==='stream'?'The stream of lightning burns':e.move==='zap'?'The lightning still shocks':'The fire still burns'} ${D==='You'?'you':D}: ${e.damage} damage.`;
-    case 'parry': return `${D} ${verb(D,'parry')} ${mv}${e.window?`, pressed ${sec(e.pressed)} before the hit (${sec(e.window)} allowed)`:''}. ${A} ${verb(A,'take')} ${e.posture} posture.`;
-    case 'break': return `${own(D)} posture breaks.`;
-    case 'release': return `${D} ${verb(D,'throw')} ${D==='You'?'your':'their'} weapon.`; case 'pickup': return `${D} ${verb(D,'pick')} up ${D==='You'?'your':'their'} weapon.`;
-    case 'miss': return e.move==='throw'&&!e.through?`${D} ${verb(D,'miss')} with the throw.`:e.through==='wide'?`${D} ${verb(D,'miss')} with ${mv}, aimed too far to the side.`:e.through?`${own(D)} ${mv} passes ${e.through==='jump'?'under the jump':e.through==='critical'?'by a critical strike, which nothing can touch':'through the '+e.through}.`:`${D} ${verb(D,'miss')} with ${mv}: ${m(e.dist)} away, reach ${m(e.reach)}.`;
-    case 'grab': return `${A} ${verb(A,'grab')} ${D==='You'?'you':D} with ${mv}, which can’t be blocked or parried.`; case 'drop': return `${D} ${D==='You'?'are':'is'} thrown down.`;
-    case 'dash': case 'roll': case 'sprint': return `${D} ${verb(D,e.kind)} ${TO[e.way]}.`; case 'jump': return `${D} ${verb(D,'jump')}.`;
-    case 'ko': return e.by<0?'Both fall. The round is played again.':`${D} ${verb(D,'win')} the round.`; case 'go': return 'Fight.'; case 'shock': return 'A shockwave runs out from him.'; case 'ignite': return 'He is furious from now on, and attacks faster.'; case 'heal': return `The light gives him ${Math.round(e.amount)} health.`; case 'spoilt': return 'That was enough to stop his light.'; case 'map': return 'The map changes.';
-    default: return told(e,D); }
+export const attackName = move => {
+  if (ATTACK_NAMES[move]) return ATTACK_NAMES[move];
+  const owner = [...BOSSES, ...MOBS].find(opponent => opponent.kit?.M[move]);
+  return owner && 'the ' + owner.kit.M[move].name.toLowerCase();
+};
+
+// One event in words, or '' for those not worth a line. nameOf(i) names a fighter.
+export function describe(event, nameOf) {
+  const doer = nameOf(event.by);
+  const other = nameOf(event.vs ?? (event.who == null ? 1 - event.by : event.by === 1 ? event.who : 1));
+  const attack = attackName(event.move);
+  // "You miss", "The AI misses"
+  const does = verb => `${doer} ${conjugate(doer, verb)}`;
+  const otherDoes = verb => `${other} ${conjugate(other, verb)}`;
+  const doerInside = doer === 'You' ? 'you' : doer;
+  const doersOwn = doer === 'You' ? 'your' : 'their';
+  switch (event.kind) {
+    case 'hit':
+      return describeHit(event, otherDoes('land'), attack);
+    case 'block': {
+      const isLate = event.window > 0 && event.pressed > event.window;
+      const timing = isLate
+        ? ` Pressed ${formatSeconds(event.pressed)} before the hit; a parry needs ${formatSeconds(event.window)} or less.`
+        : '';
+      return `${does('block')} ${attack}: ${event.posture} posture.${timing}`;
+    }
+    case 'burn': {
+      const source = { stream: 'The stream of lightning burns', zap: 'The lightning still shocks' }[event.move] || 'The fire still burns';
+      return `${source} ${doerInside}: ${event.damage} damage.`;
+    }
+    case 'parry': {
+      const timing = event.window
+        ? `, pressed ${formatSeconds(event.pressed)} before the hit (${formatSeconds(event.window)} allowed)`
+        : '';
+      return `${does('parry')} ${attack}${timing}. ${otherDoes('take')} ${event.posture} posture.`;
+    }
+    case 'break':
+      return `${formatOwner(doer)} posture breaks.`;
+    case 'release':
+      return `${does('throw')} ${doersOwn} weapon.`;
+    case 'pickup':
+      return `${does('pick')} up ${doersOwn} weapon.`;
+    case 'miss':
+      return describeMiss(event, doer, attack);
+    case 'grab':
+      return `${otherDoes('grab')} ${doerInside} with ${attack}, which can’t be blocked or parried.`;
+    case 'drop':
+      return `${doer} ${doer === 'You' ? 'are' : 'is'} thrown down.`;
+    case 'dash':
+    case 'roll':
+    case 'sprint':
+      return `${does(event.kind)} ${DIRECTIONS[event.way]}.`;
+    case 'jump':
+      return `${does('jump')}.`;
+    case 'ko':
+      return event.by < 0 ? 'Both fall. The round is played again.' : `${does('win')} the round.`;
+    case 'go':
+      return 'Fight.';
+    case 'shock':
+      return 'A shockwave runs out from him.';
+    case 'ignite':
+      return 'He is furious from now on, and attacks faster.';
+    case 'heal':
+      return `The light gives him ${Math.round(event.amount)} health.`;
+    case 'spoilt':
+      return 'That was enough to stop his light.';
+    case 'map':
+      return 'The map changes.';
+    default:
+      return told(event, doer);
+  }
 }
-const pairs=a => { const out=[]; for (const x of a) { if (out.length&&out.at(-1)[0]===x) out.at(-1)[1]++; else out.push([x,1]); } return out; };
-export const unpairs=p => p.flatMap(([x,n]) => Array(n).fill(x));
-const r2=x => Math.round(x*100)/100;
+
+function describeHit(event, attackerLands, attack) {
+  const distance = formatMetres(event.dist);
+  if (event.god) return `${attackerLands} ${attack} from ${distance}: nothing happens, because God mode is on.`;
+  const direction = event.back ? ', from behind,' : '';
+  const posture = event.posture ? ` and ${event.posture} posture` : '';
+  const steady = event.steady ? ', but the attack goes on' : '';
+  const guard = event.guard ? ' Blocking doesn’t help against an attack that flashes yellow or red.' : '';
+  return `${attackerLands} ${attack}${direction} from ${distance}: ${event.damage} damage${posture}${steady}.${guard}`;
+}
+
+function describeMiss(event, doer, attack) {
+  const misses = `${doer} ${conjugate(doer, 'miss')} with`;
+  if (event.move === 'throw' && !event.through) return `${misses} the throw.`;
+  if (event.through === 'wide') return `${misses} ${attack}, aimed too far to the side.`;
+  if (!event.through) return `${misses} ${attack}: ${formatMetres(event.dist)} away, reach ${formatMetres(event.reach)}.`;
+  const passed =
+    { jump: 'under the jump', critical: 'by a critical strike, which nothing can touch' }[event.through] || 'through the ' + event.through;
+  return `${formatOwner(doer)} ${attack} passes ${passed}.`;
+}
+
+// ---------- the file ----------
+// Inputs hardly change from tick to tick, so the file keeps them as [input, how many times in a row].
+const pairs = inputs => {
+  const runs = [];
+  for (const input of inputs) {
+    if (runs.length && runs.at(-1)[0] === input) runs.at(-1)[1]++;
+    else runs.push([input, 1]);
+  }
+  return runs;
+};
+
+export const unpairs = runs => runs.flatMap(([input, count]) => Array(count).fill(input));
+const roundToHundredths = number => Math.round(number * 100) / 100;
+
+const CREW = ['Rooster', 'Heron', 'Yellow', 'Purple'];
+const SAMPLE_FIELDS = ['doing', 'for seconds', 'health', 'posture', 'x', 'z'];
+const TICKS_BETWEEN_SAMPLES = 6;
+
+function sampleFighter(sim, fighter) {
+  const isSprinting = fighter.sprint && fighter.state === 'free';
+  const doing = fighter.state === 'attack' ? fighter.move : sim.guarding(fighter) ? 'guard' : isSprinting ? 'sprint' : fighter.state;
+  return [
+    doing,
+    roundToHundredths(fighter.t),
+    fighter.health,
+    roundToHundredths(fighter.posture),
+    roundToHundredths(fighter.x),
+    roundToHundredths(fighter.z),
+  ];
+}
+
 // The file: readable lines first, then positions ten times a second, then the buttons to play it again from.
 export function write(log, version) {
-  const fight=[], samples=[], boss=BOSSES[bossNo(log.start.who)], mob=log.start.mob&&log.start.mob!=='duelist'?mobOf(log.start.mob):null, sides=log.start.sides, players=sides?.length||log.start.players||(log.start.pair?2:1), pair=!sides&&players>1, me=pair?seat(log.you):log.you, crew=['Rooster','Heron','Yellow','Purple'].slice(0,players), who=i => i===me?'You':sides?`Player ${i+1}`:log.start.boss!=null&&i===1?boss.name:log.mode==='practice'?mob?mob.name:'AI':players>2?crew[i&&i-1]:'Friend'; let n=0;
-  replay(log,(sim,events) => { const s=sim.s, round=roundNumber(s); for (const e of events) { const text=(e.kind==='go'?sides?`Fight. ${s.f.map((f,i) => `${who(i)}: ${f.w}, side ${sides[i]+1}`).join('; ')}.`:`Fight. Rooster has the ${s.f[0].w}, ${pair?crew.slice(1).map((c,k) => `${c} the ${s.f[k+2].w}`).join(', '):`${mob?mob.name:'Heron'} the ${s.f[1].w}`}.`:describe(e,who))||(e.kind==='swing'?`${who(e.by)} ${verb(who(e.by),'start')} ${attackName(e.move)}.`:e.kind==='charge'?`${who(e.by)} ${verb(who(e.by),'hold')} it into the charged attack.`:''); if (text) fight.push(`Round ${round}, ${sec(s.now)}: ${text}`); }
-    if (n++%6===0) samples.push([r2(n*TICK),round,s.phase,r2(sim.dist()),...s.f.flatMap(f => [f.state==='attack'?f.move:sim.guarding(f)?'guard':f.sprint&&f.state==='free'?'sprint':f.state,r2(f.t),f.health,r2(f.posture),r2(f.x),r2(f.z)])]); });
-  const each=['doing','for seconds','health','posture','x','z'];
-  return JSON.stringify({ about:'Sword Duel fight log, browser version', version, mode:log.mode, you:sides?`Player ${me+1}`:pair?crew[log.you]:me===0?'Rooster':'Heron', map:MAP_IDS[log.start.map], weapons:log.start.weapons.map((w,i) => i&&log.start.boss!=null&&!pair?boss.weapon:i&&mob?mob.weapon:WEAPON_IDS[w]), online:log.online, opponent:log.opponent, fight,
-    samples:{ columns:['seconds','round','phase','apart',...(sides?sides.flatMap((_,i) => each.map(x => `Player ${i+1} ${x}`)):[...each.map(x => 'Rooster '+x),...each.map(x => (pair?boss.name:mob?mob.name:'Heron')+' '+x),...crew.slice(1).flatMap(c => each.map(x => c+' '+x))])], rows:samples }, replay:{ start:log.start, endless:log.endless, ...(log.god?.length?{ god:log.god }:{}), ...(log.only?.length?{ only:log.only }:{}), a:pairs(log.a), b:pairs(log.b), more:log.more?.map(pairs), t:log.t&&pairs(log.t.map(x => x.join())) } });
+  const { start } = log;
+  const fight = [];
+  const samples = [];
+  const boss = BOSSES[bossNo(start.who)];
+  const mob = start.mob && start.mob !== 'duelist' ? mobOf(start.mob) : null;
+  const sides = start.sides;
+  const playerCount = sides?.length || start.players || (start.pair ? 2 : 1);
+  const isTeamAgainstBoss = !sides && playerCount > 1;
+  const me = isTeamAgainstBoss ? seat(log.you) : log.you;
+  const crew = CREW.slice(0, playerCount);
+
+  const nameOf = i => {
+    if (i === me) return 'You';
+    if (sides) return `Player ${i + 1}`;
+    if (start.boss != null && i === 1) return boss.name;
+    if (log.mode === 'practice') return mob ? mob.name : 'AI';
+    return playerCount > 2 ? crew[i && i - 1] : 'Friend';
+  };
+  const describeStart = fighters => {
+    if (sides) return `Fight. ${fighters.map((fighter, i) => `${nameOf(i)}: ${fighter.w}, side ${sides[i] + 1}`).join('; ')}.`;
+    const others = isTeamAgainstBoss
+      ? crew
+          .slice(1)
+          .map((name, i) => `${name} the ${fighters[i + 2].w}`)
+          .join(', ')
+      : `${mob ? mob.name : 'Heron'} the ${fighters[1].w}`;
+    return `Fight. Rooster has the ${fighters[0].w}, ${others}.`;
+  };
+  const describeForFile = (event, state) => {
+    const text = event.kind === 'go' ? describeStart(state.f) : describe(event, nameOf);
+    if (text) return text;
+    const doer = nameOf(event.by);
+    if (event.kind === 'swing') return `${doer} ${conjugate(doer, 'start')} ${attackName(event.move)}.`;
+    if (event.kind === 'charge') return `${doer} ${conjugate(doer, 'hold')} it into the charged attack.`;
+    return '';
+  };
+
+  let tickCount = 0;
+  replay(log, (sim, events) => {
+    const state = sim.s;
+    const round = roundNumber(state);
+    for (const event of events) {
+      const text = describeForFile(event, state);
+      if (text) fight.push(`Round ${round}, ${formatSeconds(state.now)}: ${text}`);
+    }
+    if (tickCount++ % TICKS_BETWEEN_SAMPLES === 0) {
+      samples.push([
+        roundToHundredths(tickCount * TICK),
+        round,
+        state.phase,
+        roundToHundredths(sim.dist()),
+        ...state.f.flatMap(fighter => sampleFighter(sim, fighter)),
+      ]);
+    }
+  });
+
+  const nameWeapon = (weapon, i) => {
+    if (i && start.boss != null && !isTeamAgainstBoss) return boss.weapon;
+    return i && mob ? mob.weapon : WEAPON_IDS[weapon];
+  };
+  const columnOwners = sides
+    ? sides.map((_, i) => `Player ${i + 1}`)
+    : ['Rooster', isTeamAgainstBoss ? boss.name : mob ? mob.name : 'Heron', ...crew.slice(1)];
+  return JSON.stringify({
+    about: 'Sword Duel fight log, browser version',
+    version,
+    mode: log.mode,
+    you: sides ? `Player ${me + 1}` : isTeamAgainstBoss ? crew[log.you] : me === 0 ? 'Rooster' : 'Heron',
+    map: MAP_IDS[start.map],
+    weapons: start.weapons.map(nameWeapon),
+    online: log.online,
+    opponent: log.opponent,
+    fight,
+    samples: {
+      columns: ['seconds', 'round', 'phase', 'apart', ...columnOwners.flatMap(owner => SAMPLE_FIELDS.map(field => `${owner} ${field}`))],
+      rows: samples,
+    },
+    replay: {
+      start,
+      endless: log.endless,
+      ...(log.god?.length ? { god: log.god } : {}),
+      ...(log.only?.length ? { only: log.only } : {}),
+      a: pairs(log.a),
+      b: pairs(log.b),
+      more: log.more?.map(pairs),
+      t: log.t && pairs(log.t.map(thoughts => thoughts.join())),
+    },
+  });
 }
-export const read=text => { const o=JSON.parse(text), r=o.replay; return { mode:o.mode, start:r.start, endless:r.endless, ...(r.god?{ god:r.god }:{}), ...(r.only?{ only:r.only }:{}), a:unpairs(r.a), b:unpairs(r.b), ...(r.more?{ more:r.more.map(unpairs) }:{}), t:r.t&&unpairs(r.t).map(x => x?x.split(',').map(Number):[]) }; };
+
+export const read = text => {
+  const file = JSON.parse(text);
+  const saved = file.replay;
+  return {
+    mode: file.mode,
+    start: saved.start,
+    endless: saved.endless,
+    ...(saved.god ? { god: saved.god } : {}),
+    ...(saved.only ? { only: saved.only } : {}),
+    a: unpairs(saved.a),
+    b: unpairs(saved.b),
+    ...(saved.more ? { more: saved.more.map(unpairs) } : {}),
+    t: saved.t && unpairs(saved.t).map(thoughts => (thoughts ? thoughts.split(',').map(Number) : [])),
+  };
+};

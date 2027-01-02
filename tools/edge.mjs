@@ -7,11 +7,11 @@
 // An axe or a hoe has to bite with the middle of its edge. BRUSH: as close as this beside the body still looks like a hit.
 // edge: it lands with the part that strikes (an axe's edge, a spear's point, the blade of a sword, the head of a club). shaft: another part of the weapon is on the body and that part is past it. air: nothing of it touches the body, by so many centimetres. close: his fist is inside the body.
 import fs from 'node:fs'; import { forNode, urlOf } from './scripts.mjs';
-const here=f => new URL('../'+f,import.meta.url), read=f => fs.readFileSync(here(f),'utf8');
+const here=f => new URL('../'+f,import.meta.url);
 const { solve }=await import(forNode('pose')), { Vector3 }=await import(here('vendor/three.min.js')), { samplePose, EXTRA }=await import(here('js/definitions/moves.js')), S=await import(here('js/rules/sim.js')), { height, ARMS, WEAPON_IDS, NEUTRAL, pack, thought, loadWeapons }=S;
 const { needAll }=await import(here('js/definitions/catalog.js')); loadWeapons(); await needAll();
 const { MOBS }=await import(here('js/engines/mobs.js')), { BOSSES }=await import(here('js/engines/bosses.js')), { Bot, PRESETS }=await import(here('js/rules/bot.js')), { kitOf }=await import(here('js/engines/boss.js'));
-const shapes={ ...JSON.parse(read('data/weapons.json')).weapons };
+const { each }=await import(here('js/definitions/weapons.js')), shapes=each(weapon => ({ hit:weapon.hitLine }));
 for (const [f,names] of [['scout',{ STICK:'scout' }],['depraved',{ SPLINTER:'depraved' }],['sergeant',{ STICKS:'sergeant' }],['knight',{ SWORD:'knight' }],['hatamoto',{ SWORD:'hatamoto' }],['samurai',{ KATANA:'samurai' }],['peasant',{ HOE:'peasant' }]]) { const M=await import(urlOf(f+'-model')), R=(await import(here('js/engines/mobs.js'))).MOBS.find(m => m.id===f); for (const k in names) { const arm=new R.Sim({ practice:true, mob:f }).spec.arm; shapes[arm]=M[k]; } }
 Object.assign(shapes,(await import(here('js/content/canyon/orcs/small-orc-model.js'))).WEAPONS);
 const { bossAxe }=await import(here('js/content/canyon/big-chop/big-chop-moves.js'));
