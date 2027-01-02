@@ -16,12 +16,13 @@ import { SPOTS, place } from '../definitions/jump-spots.js';
 import { Bot } from '../rules/bot.js';
 import { Tutorial, LESSONS } from './tutorial.js';
 import { View } from '../drawing/view.js';
-import { Input, aimed, LEVEL, MOUSE, nice as nameOf } from './input.js';
+import { Input, LEVEL, MOUSE, nice as nameOf } from './input.js';
 import { UI, MAPS, restore, defaults, botSettings } from './ui.js';
 import { Net, newCode, codeIn, kindOf, split, uneven, VERSION } from '../online/connection.js';
 import { Recorder, logOnline, write } from '../online/fight-log.js';
 import { mobOf, mobCalled } from '../engines/mobs.js';
 import { Session } from '../online/session.js';
+import { createTargetLock } from './target-lock.js';
 import { createEventSounds } from './event-sounds.js';
 import * as sound from '../sound/audio.js';
 
@@ -101,34 +102,6 @@ async function start() {
     // The sides in the waiting room, and whether a fight can start with them.
     get teams() { return split(G.room); }, get ready() { return G.room.length>1&&!(G.hostKind==='pvp'&&S.pvp==='Teams'&&uneven(G.teams)); },
     swap() { G.team=1-(G.room[G.net?.me?G.seat:0]?.side===1?1:0); G.changed(); ui.draw(); },
-    // Whom the lock can move to now. On Scout Island also mobs who haven't noticed anybody, but those only if the player sees them.
-    inReach() { const can=G.sim.targets(G.me); return G.island?can.filter(i => i===G.foe||G.sim.after(i)||G.sim.inView(i)):can; },
-    // The one of these the player looks at most nearly. Whoever is after somebody comes first unless he is far off to the side.
-    ahead(list) {
-      const s=G.sim.s, me=s.f[G.me],
-        cost=i => { const q=s.f[i], d=Math.atan2(q.x-me.x,q.z-me.z)-G.sim.sight(me,q,G.yaw()); return Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))+Math.hypot(q.x-me.x,q.z-me.z)*.02+(G.sim.after(i)?0:.5); };
-      return [...list].sort((a,b) => cost(a)-cost(b))[0]??-1; },
-    // The lock on Scout Island. The button takes any mob in view, and the lock ends with him. By itself the camera only locks on to the boss, once he is after somebody. Asked for by Clarence.
-    grip() {
-      const can=G.sim.targets(G.me), hot=can.filter(i => G.sim.chief(i)&&G.sim.after(i)), take=i => { input.foe=G.gripped=i; input.locked=true; if (G.sim.chief(i)) G.relock=false; };
-      if (!input.locked) { if (G.gripped>=0&&!hot.length) G.relock=S.aim==='Locked on'; G.gripped=-1; if (G.relock&&hot.length) take(G.ahead(hot)); return; }
-      if (G.gripped<0) { const i=G.ahead(can.filter(i => G.sim.after(i)||G.sim.inView(i))); if (i>=0) return take(i); }
-      else { const now=can.includes(input.foe)?input.foe:G.gripped; if (can.includes(now)) { G.gripped=now; input.foe=now; return; } if (G.relock&&hot.length) return take(hot[0]); }
-      input.locked=false; input.foe=G.gripped=-1; if (!hot.length) G.relock=S.aim==='Locked on'; },
-    // The lock in a free-for-all or a team fight: it ends when the one it holds falls, instead of moving on to the next one.
-    holds() {
-      const s=G.sim.s, now=G.gripped; G.gripped=-1; if (!input.locked||s.f[G.me].state==='dead') return;
-      if (s.f[now]?.state==='dead'&&G.sim.targets(G.me).length) { input.locked=false; input.foe=-1; } else G.gripped=G.foe; },
-    // Locks on to the next enemy to the right (1) or left (-1) on the screen.
-    // Locks on to the enemy the mouse is aimed at, if it has turned far enough towards one.
-    sway() {
-      if (!input.off) return;
-      const s=G.sim.s, me=s.f[G.me], can=G.inReach(), now=can.includes(input.foe)?input.foe:G.foe, to=i => Math.atan2(s.f[i].x-me.x,s.f[i].z-me.z), rest=can.filter(i => i!==now);
-      if (!rest.length) { input.off=0; return; } const a=aimed(input.off,rest.map(i => { const d=to(now)-to(i); return Math.atan2(Math.sin(d),Math.cos(d)); }));
-      if (a.to>=0) { input.foe=rest[a.to]; input.off=a.off; } },
-    hop(d) {
-      const s=G.sim.s, me=s.f[G.me], can=G.inReach(), now=can.includes(input.foe)?input.foe:G.foe, to=i => Math.atan2(s.f[i].x-me.x,s.f[i].z-me.z), turn=i => ((to(now)-to(i))*d%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
-      const next=can.filter(i => i!==now).sort((a,b) => turn(a)-turn(b))[0]; if (next!=null) input.foe=next; },
     changed() { G.net?.changed(); }, // name or weapon, for the others in the waiting room
     startParty() { G.net?.start(); },
     save() { try { localStorage.setItem('sword-duel',JSON.stringify(S)); } catch {} },
@@ -257,6 +230,7 @@ async function start() {
     const was=G.joining, party=G.net?.kind||G.hostKind; G.net=null; G.hosting=G.joining=false; G.link=''; G.problem=text;
     if (G.mode==='title') ui.root(was?'join':'title'), was||ui.go(INVITES[party]); else if (G.mode==='net') alone(); else ui.toast(text); };
 
+  const targetLock=createTargetLock({ G, input });
   const eventSounds=createEventSounds({ G, view, input, getUi:() => ui });
   // At the chest the button for it does nothing else, whatever else it is bound to, until it is let go.
   const grabs=i => { G.grab=!!(!ui.open&&i.interact&&(G.grab||G.island&&G.sim.offers||nearGift(G.sim.s.f[G.me]))); return G.grab?{ loose:i.loose, yaw:i.yaw, forward:i.forward, side:i.side, interact:true }:i; };
@@ -269,8 +243,8 @@ async function start() {
     if (held&&!input.locked&&G.sim.s.f[G.foe]&&(!G.island||G.sim.targets().length)) view.release(G.sim.s.f[G.me],G.sim.s.f[G.foe]); if (i.loose) i.yaw=G.yaw(); aloft(i); plunge(i);
     if (input.used&&S.lockUsed!=='On') { S.lockUsed='On'; G.save(); }
     // Taking your own weapon back from the floor in practice: for one tick you hold another one, because a change of weapon always fills the hand. It goes through the buttons, so the fight log still plays back exactly.
-    if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false; if (G.island) G.grip(); else if (G.brawl) G.holds();
-      if (!G.brawl&&!G.island) input.hops=input.off=0; else if (!input.locked) input.foe=-1; else { while (input.hops) { const d=Math.sign(input.hops); input.hops-=d; input.off=0; G.hop(d); } G.sway(); }
+    if (G.regain&&G.sim.s.f[G.me].armed) G.regain=false;
+    targetLock.update();
     // Crouching goes with the press alone, as one tick of its button, so that it never gets in the way of the shotgun's.
     if (G.island&&i.crouch&&!G.crouches&&G.sim.s.phase==='fight') G.orders.push(ISLAND.low.button); G.crouches=!!i.crouch;
     const tools=G.island||G.boss, order=tools&&!G.gap&&G.orders.shift()||0, use=tools&&G.sim.s.phase==='fight'?sent(G.sim.s.f[G.me],i):{}; G.gap=order>0;
