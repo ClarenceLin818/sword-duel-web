@@ -1,7 +1,7 @@
 {
   "app": { "oneLetter": 4440, "longLines": 556 },
   "content": { "oneLetter": 35693, "longLines": 3939 },
-  "definitions": { "oneLetter": 2209, "longLines": 350 },
+  "definitions": { "oneLetter": 27, "longLines": 4 },
   "drawing": { "oneLetter": 7437, "longLines": 611 },
   "engines": { "oneLetter": 8317, "longLines": 810 },
   "online": { "oneLetter": 923, "longLines": 103 },
