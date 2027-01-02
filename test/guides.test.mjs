@@ -64,7 +64,8 @@ function commandFault(text) {
   return null;
 }
 
-const codeHas = text => (/^\w+$/.test(text) ? new RegExp(`\\b${text}\\b`).test(CODE) : CODE.includes(text));
+// As whole words, so that sim.s isn't found in sim.state.
+const codeHas = text => new RegExp(`(?<!\\w)${text.replace(/[^\w\s]/g, '\\$&')}(?!\\w)`).test(CODE);
 export function faultsOf(guide, text) {
   const givenPaths = [];
   return [...text.matchAll(/`([^`]+)`/g)].map(([, quoted]) => {
@@ -81,8 +82,8 @@ test('guides: every path, command and name in them exists', () => {
 });
 
 test('guides: the check finds a wrong path, command and name', () => {
-  const wrong = '`js/rules/simm.js` `nobody.js` `npm run dance` `node tools/gone.mjs` `node tools/test-quick.mjs nobody` `NoSuchThing`';
-  assert.equal(faultsOf('AGENTS.md', wrong).length, 6);
+  const wrong = '`js/rules/simm.js` `nobody.js` `npm run dance` `node tools/gone.mjs` `node tools/test-quick.mjs nobody` `NoSuchThing` `sim.sta`';
+  assert.equal(faultsOf('AGENTS.md', wrong).length, 7);
   assert.deepEqual(faultsOf('js/rules/CONTEXT.md', '`sim.js` `js/engines/boss.js` `boss.js` `npm run lint` `BossSim`'), []);
 });
 
